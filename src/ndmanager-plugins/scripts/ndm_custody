@@ -481,6 +481,17 @@ ndm_all_gbases() {
 	return 0
 }
 
+# ndm_layout_of SESSION -> its layout's name ("flat" without a key)
+ndm_layout_of() {
+	if [ "$1" = "$_NDM_LAYOUT_SESSION" ]; then echo "$_NDM_LAYOUT"; return 0; fi
+	if [ ! -f "$1.yaml" ] || ! grep -q '^databank:' "$1.yaml" 2>/dev/null; then echo flat; return 0; fi
+	_ndm_resolve_io group-bases "$1" 2>/dev/null | awk 'NR==1 { print $2 }'
+}
+
+# ndm_yaml_flat_copy SRC DST: DST, a copy of the session YAML SRC naming the flat layout -- for a
+# session of its own made from a session's files (a sandbox stem beside them)
+ndm_yaml_flat_copy() { _ndm_resolve_io flat-copy "$1" "$2"; }
+
 # ndm_gbase_mk SESSION GROUP -> as ndm_gbase, the group's directory made first (for a writer)
 ndm_gbase_mk() {
 	local b

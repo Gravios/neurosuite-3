@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-11-28 | [ndm steps: re-extraction and the unmatched sub-cluster in the units databank layout](#2026-11-28--ndm-steps-re-extraction-and-the-unmatched-sub-cluster-in-the-units-databank-layout) |
 | 2026-11-28 | [ndm steps: alignment and spike clean-up in the units databank layout](#2026-11-28--ndm-steps-alignment-and-spike-clean-up-in-the-units-databank-layout) |
 | 2026-11-28 | [KiloKlustaKwik and ndm_klustakwik in the units databank layout](#2026-11-28--kiloklustakwik-and-ndmklustakwik-in-the-units-databank-layout) |
 | 2026-11-28 | [ndm steps: detect, extract and PCA in the units databank layout](#2026-11-28--ndm-steps-detect-extract-and-pca-in-the-units-databank-layout) |
@@ -358,6 +359,24 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-11-28 — ndm steps: re-extraction and the unmatched sub-cluster in the units databank layout
+
+`ndm_reextractspikes` and `ndm_subcluster_unmatched` read and write each group's files in its directory. The sub-cluster's KiloKlustaKwik sandbox gets a flat copy of the session YAML in a `units` session.
+
+<details>
+<summary>Details</summary>
+
+- **`ndm_reextractspikes`** resolves each group's `.spk`, `.fet`, `.clu` and `.pca` under the group's base. The re-extraction's merge is committed onto them, and the `.shadowmark` sidecar is written under the group's base. The temporary detection and merge stems stay at the session.
+- **`ndm_subcluster_unmatched`** reads the `.clu`, `.fet` and `.shadowmark` under the group's base. Its sandbox stem is a session of its own beside the session's files, so in a `units` session it gets a copy of the YAML that names the flat layout instead of the link. With the link, KiloKlustaKwik would look for the sandbox's files under `units/…`. The copy is removed after the run, as the link was.
+- **`ndm_custody`**: `ndm_layout_of SESSION` and `ndm_yaml_flat_copy SRC DST`.
+- **`ndm_resolve_io`**: `set_databank_text` and `write_flat_copy`, behind a `flat-copy` command.
+- **`test_steps_units_layout.py`**: `ndm_subcluster_unmatched` on a shadowmark of group 1 re-clusters the group's `.clu` in its directory, to the flat run's bytes. Its sandbox read the flat copy, which was removed after.
+- **Not tested**: `ndm_reextractspikes` itself, which needs `process_shadowcluster` and a full re-extraction. Its change is the group base.
+
+</details>
 
 ---
 

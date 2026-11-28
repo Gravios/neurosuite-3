@@ -33,7 +33,7 @@ __all__ = [
     # the databank layout: where a session's files are
     "Databank", "read_databank", "read_databank_text", "databank_line", "make_layout",
     "Session", "session_of_base", "locate_session", "group_files", "probes_from_yaml",
-    "strip_working_suffix", "flat_group_files_exist",
+    "strip_working_suffix", "flat_group_files_exist", "set_databank_text", "write_flat_copy",
     # backward-compatible Stage-1 names
     "resolve_input", "method_from_path",
 ]
@@ -687,6 +687,40 @@ def flat_group_files_exist(d, name):
     return False
 
 
+def set_databank_text(text, layout, version):
+    """The YAML text with its databank key set to ``layout``/``version``: the key it has
+    (flow form, or block form with its indented lines) replaced in place, else one line
+    added at the top; the rest of the text as it is."""
+    lines = text.split("\n")
+    out, i, placed = [], 0, False
+    new = databank_line(layout, version)
+    while i < len(lines):
+        if lines[i].startswith(DATABANK_KEY + ":"):
+            i += 1
+            while i < len(lines) and lines[i][:1] in (" ", "\t"):
+                i += 1
+            if not placed:
+                out.append(new)
+                placed = True
+            continue
+        out.append(lines[i])
+        i += 1
+    if not placed:
+        out.insert(0, new)
+    return "\n".join(out)
+
+
+def write_flat_copy(src, dst):
+    """A copy of the session YAML ``src`` at ``dst`` that names the flat layout: for a
+    session of its own beside a group's files (a sandbox, a sub-session)."""
+    with open(src, encoding="utf-8") as fh:
+        text = fh.read()
+    tmp = dst + ".nstmp"
+    with open(tmp, "w", encoding="utf-8") as fh:
+        fh.write(set_databank_text(text, "flat", 1))
+    os.replace(tmp, dst)
+
+
 # ── command line, for the bash mirror (ndm_custody) ─────────────────────────
 
 def _main(argv):
@@ -701,6 +735,7 @@ def _main(argv):
       group-files BASE G               -> one path per line
       ensure-group-dir BASE G          -> makes it; prints it
       flat-files DIR NAME              -> 1 when DIR holds NAME's group files in the flat layout, else 0
+      flat-copy SRC DST                -> DST: a copy of the YAML SRC that names the flat layout
       group-bases BASE                 -> "layout <name> <ok>", then "<g> <group base>" per spike group
                                           (the problem on stderr when not ok)
     """
@@ -724,6 +759,8 @@ def _main(argv):
         print(s.dir, s.name, s.layout.name, int(s.ok), sep="\n")
         if not s.ok:
             print(s.problem, file=__import__("sys").stderr)
+    elif cmd == "flat-copy":
+        write_flat_copy(a[0], a[1])
     elif cmd == "group-bases":
         s = session_of_base(a[0])
         print("layout", s.layout.name, int(s.ok))

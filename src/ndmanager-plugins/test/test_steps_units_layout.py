@@ -233,6 +233,28 @@ def main():
                   and f"[YAML] {os.path.join(gd, 't')}.yaml group 2" in r.stderr,
                   "a sub-session with its own flat YAML beside the group's files: its bases are its own", r.stderr[-800:])
 
+        # ndm_subcluster_unmatched on a shadowmark of group 1 (its largest cluster as the unmatched bin):
+        # its sandbox KiloKlustaKwik run reads a flat copy of the YAML in a units session
+        if KK:
+            sublog = {}
+            for d in (flat, units):
+                where = os.path.join(d, "units/probe_0001/spk_group_0001") if d == units else d
+                ids = np.fromfile(os.path.join(where, "s.clu.standard.1"), np.int32)[1:]
+                big = int(np.bincount(ids).argmax())
+                with open(os.path.join(where, "s.shadowmark.standard.1"), "w") as fh:
+                    fh.write(f"unmatched_id {big}\nn_unmatched {int(np.count_nonzero(ids == big))}\n")
+                r = subprocess.run(["bash", os.path.join(SCRIPTS, "ndm_subcluster_unmatched"), "s", "1"], cwd=d,
+                                   capture_output=True, text=True, env=env, timeout=300)
+                sublog[d] = (r.returncode, r.stdout + r.stderr)
+            cf = open(os.path.join(flat, "s.clu.standard.1"), "rb").read()
+            cu = open(os.path.join(units, "units/probe_0001/spk_group_0001/s.clu.standard.1"), "rb").read()
+            check(sublog[flat][0] == 0 and sublog[units][0] == 0 and cf == cu
+                  and os.path.isfile(os.path.join(units, "units/probe_0001/spk_group_0001/s.clu.standard.1.bak-sub"))
+                  and not os.path.exists(os.path.join(units, "s-unmatched-1.yaml"))
+                  and "not found or unreadable" not in sublog[units][1],
+                  "ndm_subcluster_unmatched: the group's .clu re-clustered in its directory, the flat run's bytes; its "
+                  "sandbox read a flat copy of the YAML, removed after", sublog[units][1][-1500:])
+
         # the steps that work on the untagged legacy names (<base>.res.<g>, <base>.spk.<g>)
         logs = {}
         for d in (flat, units):

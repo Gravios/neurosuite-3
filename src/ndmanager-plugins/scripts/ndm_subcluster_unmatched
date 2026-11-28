@@ -287,8 +287,10 @@ once()
     # Method-tagged artifacts, matching what ndm_reextractspikes wrote:
     # .clu.<method>.N and .fet.<method>.N (ndm_method_path resolves the dotted
     # name, falling back to the canonical form for the standard pipeline).
-    local cluFile=$(ndm_method_path "$session" clu "$group" "$method")
-    local fetFile=$(ndm_method_path "$session" fet "$group" "$method")
+    local gb
+    gb=$(ndm_gbase "$session" "$group") || return $GENERAL_ERROR     # the group's files (databank layout)
+    local cluFile=$(ndm_method_path "$gb" clu "$group" "$method")
+    local fetFile=$(ndm_method_path "$gb" fet "$group" "$method")
     inputs_missing "$session.$param_ext" "$cluFile" \
         && return $INPUTS_MISSING
     if [ ! -f "$fetFile" ]; then
@@ -312,7 +314,7 @@ once()
     # here is the residual bin".  If absent, we skip — the operator
     # should re-run ndm_reextractspikes / _stderiv to (re)produce the
     # sidecar before sub-clustering.
-    local markFile="$session.shadowmark.$method.$group"
+    local markFile="$gb.shadowmark.$method.$group"
     if [ ! -f "$markFile" ]; then
         echo_info "  group $group: no $markFile — shadowcluster did not run on this group; skipping"
         return $NO_ERROR
@@ -528,8 +530,15 @@ PYEOF
     # Symlink the live session yaml to the sandbox stem just for the
     # duration of the KK call.  The symlink is removed regardless of KK
     # exit status so a crash mid-run does not leave a stale link behind.
-    local yamlShim=""
-    if [ -f "$session.$param_ext" ]; then
+    # In a units session the sandbox is a session of its own beside the session's files: a
+    # copy of the YAML that names the flat layout, not the link (KiloKlustaKwik would look for
+    # the sandbox's files under units/... -- formats/databank.md).
+    local yamlShim="" yamlShimCopy=0
+    if [ -f "$session.$param_ext" ] && [ "$(ndm_layout_of "$session")" != flat ]; then
+        yamlShim="$sandboxStem.$param_ext"; yamlShimCopy=1
+        rm -f "$yamlShim"
+        ndm_yaml_flat_copy "$session.$param_ext" "$yamlShim" || { echo_error "  group $group: cannot write $yamlShim"; return $GENERAL_ERROR; }
+    elif [ -f "$session.$param_ext" ]; then
         yamlShim="$sandboxStem.$param_ext"
         # Refuse to clobber a pre-existing real file (defensive: shouldn't
         # happen given the cleanup above, but a half-aborted prior run
@@ -583,7 +592,7 @@ PYEOF
 
     # Tear down YAML shim regardless of outcome — leaves no dangling link
     # on the next invocation, even if KK crashed mid-run.
-    if [ -n "$yamlShim" ] && [ -L "$yamlShim" ]; then
+    if [ -n "$yamlShim" ] && { [ -L "$yamlShim" ] || [ "$yamlShimCopy" = 1 ]; }; then
         rm -f "$yamlShim"
     fi
 
