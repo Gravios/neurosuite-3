@@ -60,6 +60,8 @@ set(_ndm_scripts
     # process_drifttracker (installed via its own subdirectory).
     ndm_drifttracker
     ndm_xml2yaml
+    # Show a session's databank layout, or move its files to another (formats/databank.md).
+    ndm_databank
     pad process_renameevents_SPWR process_renameevents_TMaze
     process_reorderclusters process_spikegrouper rn
     # Spike subtraction pipeline (Python executables without .py extension)

@@ -143,4 +143,5 @@ the session's files. `ndm_group_dir_ensure` fails for it.
 
 Programs do not change. Moving a session to another layout lists each group's
 files in the old layout (`groupFiles`), asks the new layout where each one
-goes, and moves it.
+goes, and moves it. [`ndm_databank migrate`](../commands/ndm_databank.md) does
+this for any two layouts it knows.

@@ -48,6 +48,7 @@ Every step can also be run through [`ndm`](ndm.md): `ndm detectspikes` is
 | [`ndm_recolorchannels`](channel-manipulation.md) | Channel display colours (XML parameter files) |
 | [`ndm_concatenate`](channel-manipulation.md) | Concatenate a day's sessions |
 | [`ndm_xml2yaml`](ndm_xml2yaml.md) | Convert a legacy `.xml` parameter file |
+| [`ndm_databank`](ndm_databank.md) | Show the session's [databank layout](../formats/databank.md), or move its files to another (`flat` ↔ `units`) |
 | [`ndm_setupgroups`](ndm_setupgroups.md) | Channel groups and site positions from the probe library |
 | [`ndm_spikegrouper`](ndm_spikegrouper.md) | Split spike groups by spike coincidence |
 | [`ndm_estimategeometry`](ndm_estimategeometry.md) | Wire-bundle (tetrode/octrode) site layout from channel coherence → the group's `.probe` |

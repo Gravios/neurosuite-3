@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-11-28 | [ndm_databank: show a session's layout, move it to another](#2026-11-28--ndmdatabank-show-a-sessions-layout-move-it-to-another) |
 | 2026-11-28 | [session YAML: the databank key, units for a new session](#2026-11-28--session-yaml-the-databank-key-units-for-a-new-session) |
 | 2026-11-28 | [libneurosuite-core: the databank layout, where a session's files are](#2026-11-28--libneurosuite-core-the-databank-layout-where-a-sessions-files-are) |
 | 2026-11-27 | [ndmanager: the installed templates in the layout the reader reads](#2026-11-27--ndmanager-the-installed-templates-in-the-layout-the-reader-reads) |
@@ -353,6 +354,34 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-11-28 — ndm_databank: show a session's layout, move it to another
+
+`ndm_databank migrate SESSION` moves a flat session's spike-group files into `units/probe_<PPPP>/spk_group_<GGGG>/` and writes the key. `--to flat` moves them back. `show` says where each group's files are.
+
+<details>
+<summary>Details</summary>
+
+- **`ndm_databank show SESSION`** prints the layout and version. For each spike group it prints the group's directory and its file count. The groups are the ones the YAML lists, plus any group with files.
+- **`ndm_databank migrate SESSION [--to LAYOUT] [--dry-run]`** (default `units`):
+  - It moves every spike group's files, working copies' stages included (`.clu.standard.2.fc_unmix`), into the new layout's directories. Each group goes under its YAML probe (`probeId` + 1), or probe 0 without one.
+  - Session-wide files and other sessions' files stay where they are.
+  - It refuses, moving nothing and exiting 1, when a group has Klusters working copies (the session is open) or when a destination exists.
+  - A move that fails half-way puts back what it moved. The YAML is written last, so the session is in one layout or the other.
+  - It writes the key over a flow or block one, or adds one line after `parameters`. The rest of the YAML text is kept.
+  - A move to `flat` removes the group directories it empties.
+- **Registered** in the install list and in `ndm`'s step list (`ndm databank`). Its page is `commands/ndm_databank.md`, and it is listed in the command reference.
+- **`test_databank_migrate.py`** works on a flat session with two groups on two probes, a stage, an untagged group not in the YAML and another session's file. It checks:
+  - `show`, and that `--dry-run` moves nothing;
+  - negative controls: nothing moves with a `.pending` there, or when a destination exists;
+  - the put-back after a half-way failure (a probe directory that is a file), with the YAML unchanged;
+  - the units tree: each file keeps its content, the YAML gains one line, and a moved file locates as a units session and resolves;
+  - the way back to `flat`, which restores the file set the session started with;
+  - a block-form key replaced, not doubled, and an unknown layout refused.
+
+</details>
 
 ---
 

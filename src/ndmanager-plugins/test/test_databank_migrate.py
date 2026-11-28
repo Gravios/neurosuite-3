@@ -1,0 +1,168 @@
+#!/usr/bin/env python3
+"""ndm_databank moves a session between databank layouts, and says where its files are.
+
+A flat session: .dat .fil .nrs and the YAML, groups 1 and 2 in spikeDetection (group 2 on
+probeId 1), each with .res .spk .clu .fet, a stage of group 2 (.clu.standard.2.fc_unmix), an
+untagged .spk of a group 3 the YAML does not list, and another session's .clu beside them.
+
+  * show: the layout and each group with its file count;
+  * --dry-run lists the moves and moves nothing;
+  * migrate: every group file into units/probe_<id+1>/spk_group_<g>/ (group 2 into probe_0002;
+    group 3, no probe, into probe_0001), the session-wide files and the other session's file
+    where they were, and the YAML gains one line, databank: {layout: units, version: 1};
+    a moved file then locates as a units session;
+  * NEGATIVE CONTROLS: a group with a Klusters working copy (.pending) or a destination that
+    exists already: nothing moved, exit 1;
+  * a move that fails half-way (a probe directory that is a file) puts back what it moved and
+    leaves the YAML as it was;
+  * migrate --to flat: back to the files and names it started with, the units tree gone;
+  * a block-form key is replaced, not doubled.
+"""
+import os
+import subprocess
+import sys
+import tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+SCRIPTS = os.path.normpath(os.path.join(HERE, "..", "scripts"))
+TOOL = os.path.join(SCRIPTS, "ndm_databank")
+sys.path.insert(0, SCRIPTS)
+import ndm_resolve_io as nio  # noqa: E402
+
+fails = 0
+
+
+def check(ok, what, detail=""):
+    global fails
+    print(("  ok:   " if ok else "  FAIL: ") + what + ("" if ok else "\n        " + str(detail)))
+    fails += not ok
+
+
+YAML = """parameters:
+  version: '1.0'
+  creator: test
+acquisitionSystem: {nBits: 16, nChannels: 8, samplingRate: 20000}
+spikeDetection:
+  channelGroups:
+    - channels: [0, 1, 2, 3]
+      nSamples: 32
+    - channels: [4, 5, 6, 7]
+      nSamples: 32
+      probeId: 1
+"""
+
+WIDE = ["s.dat", "s.fil", "s.nrs", "t.clu.standard.1"]
+GROUP = ["s.%s.standard.%d" % (t, g) for g in (1, 2) for t in ("res", "spk", "clu", "fet")] + \
+        ["s.clu.standard.2.fc_unmix", "s.spk.3"]
+
+
+def run(*args):
+    return subprocess.run([sys.executable, TOOL] + list(args), capture_output=True, text=True)
+
+
+def make(d):
+    with open(os.path.join(d, "s.yaml"), "w") as fh:
+        fh.write(YAML)
+    for n in WIDE + GROUP:
+        with open(os.path.join(d, n), "w") as fh:
+            fh.write(n)                      # each file holds its own name: a move keeps its content
+
+
+def tree(d):
+    out = set()
+    for root, _, files in os.walk(d):
+        for f in files:
+            out.add(os.path.relpath(os.path.join(root, f), d))
+    return out
+
+
+def where(name):
+    g = int(name.split(".")[3] if name.count(".") >= 3 else name.split(".")[2])
+    probe = {1: 1, 2: 2}.get(g, 1)
+    return "units/probe_%04d/spk_group_%04d/%s" % (probe, g, name)
+
+
+def main():
+    with tempfile.TemporaryDirectory() as d:
+        make(d)
+        base = os.path.join(d, "s")
+        r = run("show", base)
+        check(r.returncode == 0 and "layout flat, version 1" in r.stdout and "group 1: .  (4 files)" in r.stdout
+              and "group 2: .  (5 files)" in r.stdout and "group 3: .  (1 file)" in r.stdout,
+              "show: a flat session, its groups and their files", r.stdout + r.stderr)
+
+        before = tree(d)
+        r = run("migrate", base, "--dry-run")
+        check(r.returncode == 0 and tree(d) == before and r.stdout.count(" -> ") == len(GROUP)
+              and "s.clu.standard.2 -> units/probe_0002/spk_group_0002/s.clu.standard.2" in r.stdout,
+              "--dry-run lists every move and moves nothing", r.stdout + r.stderr)
+
+        # NEGATIVE CONTROL: a working copy means the session is open
+        open(os.path.join(d, "s.clu.standard.1.pending"), "w").close()
+        r = run("migrate", base)
+        check(r.returncode == 1 and "working copies" in r.stderr and tree(d) == before | {"s.clu.standard.1.pending"},
+              "NEGATIVE CONTROL: a .pending working copy: nothing moved, exit 1", r.stderr)
+        os.remove(os.path.join(d, "s.clu.standard.1.pending"))
+        # NEGATIVE CONTROL: a destination that exists
+        os.makedirs(os.path.join(d, "units", "probe_0001", "spk_group_0001"))
+        with open(os.path.join(d, where("s.res.standard.1")), "w") as fh:
+            fh.write("other")
+        r = run("migrate", base)
+        check(r.returncode == 1 and "exists already" in r.stderr and os.path.exists(os.path.join(d, "s.res.standard.1")),
+              "NEGATIVE CONTROL: a destination that exists: nothing moved, exit 1", r.stderr)
+        os.remove(os.path.join(d, where("s.res.standard.1")))
+
+        # a move that fails half-way is put back
+        os.makedirs(os.path.join(d, "units"), exist_ok=True)
+        with open(os.path.join(d, "units", "probe_0002"), "w") as fh:
+            fh.write("in the way")
+        yaml_before = open(base + ".yaml").read()
+        r = run("migrate", base)
+        check(r.returncode == 1 and "back where they were" in r.stderr
+              and all(os.path.exists(os.path.join(d, n)) for n in GROUP) and open(base + ".yaml").read() == yaml_before,
+              "a move that fails half-way: the moved files are put back, the YAML unchanged", r.stderr)
+        os.remove(os.path.join(d, "units", "probe_0002"))
+
+        r = run("migrate", base)
+        after = tree(d)
+        want = {n for n in WIDE} | {"s.yaml"} | {where(n) for n in GROUP}
+        check(r.returncode == 0 and want <= after and not any(os.path.exists(os.path.join(d, n)) for n in GROUP),
+              "migrate: every group file under units/probe_<id+1>/spk_group_<g>/, the rest where it was",
+              sorted(after ^ want))
+        check(all(open(os.path.join(d, where(n))).read() == n for n in GROUP), "each file moved with its content")
+        y = open(base + ".yaml").read()
+        check(y == YAML.replace("  creator: test\n", "  creator: test\ndatabank: {layout: units, version: 1}\n"),
+              "the YAML gains one line after parameters, and is otherwise as it was", y)
+        s = nio.locate_session(os.path.join(d, where("s.clu.standard.2")))
+        check(s.ok and s.layout.name == "units" and os.path.samefile(s.dir, d)
+              and s.resolve("res", 2, "standard").found, "a moved file locates as a units session, and resolves")
+        r = run("show", base)
+        check("layout units" in r.stdout and "group 2: units/probe_0002/spk_group_0002/  (5 files)" in r.stdout,
+              "show: the units session", r.stdout)
+        r = run("migrate", base)
+        check(r.returncode == 0 and "nothing to move" in r.stdout, "migrate to the layout it has: nothing to do")
+
+        r = run("migrate", base, "--to", "flat")
+        check(r.returncode == 0 and tree(d) == before and not os.path.exists(os.path.join(d, "units"))
+              and "databank: {layout: flat, version: 1}" in open(base + ".yaml").read(),
+              "migrate --to flat: the files it started with, the units tree gone, the key says flat",
+              sorted(tree(d) ^ before))
+
+    with tempfile.TemporaryDirectory() as d:
+        make(d)
+        base = os.path.join(d, "s")
+        with open(base + ".yaml", "w") as fh:
+            fh.write(YAML.replace("acquisitionSystem:", "databank:\n  layout: flat\n  version: 1\nacquisitionSystem:"))
+        r = run("migrate", base)
+        y = open(base + ".yaml").read()
+        check(r.returncode == 0 and y.count("databank") == 1 and "databank: {layout: units, version: 1}" in y
+              and "  layout: flat" not in y and "acquisitionSystem:" in y,
+              "a block-form key is replaced, not doubled", y)
+        r = run("migrate", base, "--to", "hives")
+        check(r.returncode == 1 and "not known" in r.stderr, "a layout not known is refused")
+    print("FAILED" if fails else "PASSED", f"({fails} failure(s))" if fails else "")
+    return 1 if fails else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

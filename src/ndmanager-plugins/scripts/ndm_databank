@@ -1,0 +1,209 @@
+#!/usr/bin/env python3
+"""
+ndm_databank — a session's databank layout: show it, or move the session to another.
+
+Usage:
+    ndm_databank show SESSION
+    ndm_databank migrate SESSION [--to LAYOUT] [--dry-run]
+
+SESSION is the session base (<dir>/<session>), or its .yaml.
+
+The session YAML names the directory structure of its files
+(doc/ndmanager-plugins/formats/databank.md):
+
+    databank: {layout: units, version: 1}
+
+  flat  1   every file in the session directory (a session without the key)
+  units 1   each spike group's files in units/probe_<PPPP>/spk_group_<GGGG>/
+
+show     the layout, and for each spike group its directory and file count.
+migrate  moves every spike group's files (working copies and stages included) into
+         the directories of LAYOUT (default units), then writes the key into the
+         session YAML.  Session-wide files (.dat .fil .lfp .yaml .nrs ...) stay where
+         they are.  Nothing is moved when a destination file exists already, or when
+         a group has Klusters working copies (.pending: the session is open).  A move
+         that fails puts back what it moved; the YAML is written last, so the session
+         is in one layout or the other.  --dry-run lists the moves.
+
+Exits 0 on success, 1 on a refusal or failure, 2 on a usage error.
+"""
+import os
+import re
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ndm_resolve_io as nio  # noqa: E402
+
+
+def die(msg, code=1):
+    print("ndm_databank: " + msg, file=sys.stderr)
+    sys.exit(code)
+
+
+def session_base(arg):
+    base = arg[:-5] if arg.endswith(".yaml") else arg
+    if not os.path.isfile(base + ".yaml"):
+        die("no session YAML %s.yaml" % base)
+    return os.path.abspath(base)
+
+
+def groups_of(s):
+    """The spike groups of the session: those the YAML lists, and any with files."""
+    groups = set(s.probe_of_group)
+    if s.layout.name == "flat":
+        for n in os.listdir(s.dir):
+            a = nio.parse_anchor(nio.strip_working_suffix(n))
+            if a.ok and a.base == s.name and nio.is_per_group_type(a.type) and os.path.isfile(os.path.join(s.dir, n)):
+                groups.add(a.group)
+    else:
+        units = os.path.join(s.dir, "units")
+        for probe in (os.listdir(units) if os.path.isdir(units) else []):
+            pd = os.path.join(units, probe)
+            for leaf in (os.listdir(pd) if os.path.isdir(pd) else []):
+                m = re.match(r"^spk_group_(\d{4,})$", leaf)
+                if m:
+                    groups.add(int(m.group(1)))
+    return sorted(groups)
+
+
+def files_of(s, g):
+    """Every file of group g where the session's layout keeps it: each directory of g that
+    exists (a group's directory is found by its number, whatever probe the YAML says)."""
+    out = []
+    for rel in s.layout.existing_group_dirs(s.dir, g):
+        out += nio.group_files(nio.Session(os.path.join(s.dir, rel) if rel else s.dir, s.name), g)
+    return sorted(out)
+
+
+def show(s):
+    print("%s: databank layout %s, version %d%s" % (s.base(), s.layout.name, s.layout.version,
+                                                   "" if s.ok else "  (%s)" % s.problem))
+    for g in groups_of(s):
+        files = files_of(s, g)
+        rel = os.path.relpath(s.group_dir(g), s.dir)
+        print("  group %d: %s  (%d file%s)" % (g, "." if rel == "." else rel + "/", len(files), "" if len(files) == 1 else "s"))
+    return 0
+
+
+def write_databank(yaml_path, layout, version):
+    """Put databank: {layout, version} into the YAML, replacing the key it has (flow or
+    block), else after the parameters block; the rest of the text is kept as it is."""
+    with open(yaml_path, encoding="utf-8") as fh:
+        lines = fh.read().split("\n")
+    out, i, placed = [], 0, False
+    new = nio.databank_line(layout, version)
+    while i < len(lines):
+        ln = lines[i]
+        if ln.startswith("databank:"):
+            i += 1
+            while i < len(lines) and lines[i][:1] in (" ", "\t"):   # a block form's lines
+                i += 1
+            if not placed:
+                out.append(new)
+                placed = True
+            continue
+        out.append(ln)
+        i += 1
+    if not placed:
+        at = 0
+        for k, ln in enumerate(out):
+            if ln.startswith("parameters:"):
+                at = k + 1
+                while at < len(out) and (out[at][:1] in (" ", "\t")):
+                    at += 1
+                break
+        out.insert(at, new)
+    tmp = yaml_path + ".nstmp"
+    with open(tmp, "w", encoding="utf-8") as fh:
+        fh.write("\n".join(out))
+    os.replace(tmp, yaml_path)
+
+
+def migrate(s, to, dry_run):
+    target = nio.make_layout(to, 1)
+    if target is None:
+        die("layout '%s' is not known to this program" % to)
+    if not s.ok:
+        die(s.problem)
+    if s.layout.name == target.name:
+        print("%s is %s already; nothing to move" % (s.base(), to))
+        return 0
+    dest = nio.Session(s.dir, s.name, target)
+    dest.probe_of_group = dict(s.probe_of_group)
+    moves, refusals = [], []
+    for g in groups_of(s):
+        files = files_of(s, g)
+        open_copies = [f for f in files if f.endswith((".pending", ".pending.sync", ".pending.tmp", ".saving"))]
+        if open_copies:
+            refusals.append("group %d has Klusters working copies (%s): close the session first"
+                            % (g, os.path.basename(open_copies[0])))
+            continue
+        for f in files:
+            to_path = os.path.join(dest.group_dir(g), os.path.basename(f))
+            if os.path.exists(to_path):
+                refusals.append("%s exists already" % os.path.relpath(to_path, s.dir))
+            moves.append((f, to_path))
+    if refusals:
+        for r in refusals:
+            print("ndm_databank: " + r, file=sys.stderr)
+        die("nothing moved")
+    for src, dst in moves:
+        print("%s -> %s" % (os.path.relpath(src, s.dir), os.path.relpath(dst, s.dir)))
+    if dry_run:
+        print("(dry run: %d file%s, the YAML would say %s)" % (len(moves), "" if len(moves) == 1 else "s",
+                                                              nio.databank_line(to, 1)))
+        return 0
+    done = []
+    try:
+        for src, dst in moves:
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            os.rename(src, dst)
+            done.append((src, dst))
+        write_databank(s.yaml_path(), to, 1)
+    except OSError as e:
+        for src, dst in reversed(done):
+            try:
+                os.rename(dst, src)
+            except OSError as e2:
+                print("ndm_databank: could not put back %s: %s" % (dst, e2), file=sys.stderr)
+        die("the move failed (%s); the files moved are back where they were" % e)
+    # group directories the move emptied (units -> flat)
+    for src, _ in done:
+        d = os.path.dirname(src)
+        while os.path.abspath(d) != os.path.abspath(s.dir) and os.path.isdir(d) and not os.listdir(d):
+            os.rmdir(d)
+            d = os.path.dirname(d)
+    print("%s: %d file%s moved; databank layout %s, version 1" % (s.base(), len(done), "" if len(done) == 1 else "s", to))
+    return 0
+
+
+def main(argv):
+    if not argv or argv[0] in ("-h", "--help"):
+        print(__doc__.strip())
+        return 0
+    cmd, rest = argv[0], argv[1:]
+    if cmd not in ("show", "migrate") or not rest:
+        print(__doc__.strip(), file=sys.stderr)
+        return 2
+    to, dry = "units", False
+    args = []
+    i = 0
+    while i < len(rest):
+        if rest[i] == "--to" and i + 1 < len(rest):
+            to = rest[i + 1]
+            i += 2
+        elif rest[i] == "--dry-run":
+            dry = True
+            i += 1
+        else:
+            args.append(rest[i])
+            i += 1
+    if len(args) != 1:
+        print(__doc__.strip(), file=sys.stderr)
+        return 2
+    s = nio.session_of_base(session_base(args[0]))
+    return show(s) if cmd == "show" else migrate(s, to, dry)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

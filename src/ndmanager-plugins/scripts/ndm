@@ -44,6 +44,7 @@ reorderchannels	Reorder channels
 recolorchannels	Channel display colours (XML parameter files)
 concatenate	Concatenate a day'"'"'s sessions
 xml2yaml	Convert a legacy .xml parameter file
+databank	Show the databank layout, or move the session to another
 setupgroups	Channel groups and site positions from the probe library
 spikegrouper	Split spike groups by spike coincidence
 estimategeometry	Wire-bundle (tetrode/octrode) site layout from channel coherence
