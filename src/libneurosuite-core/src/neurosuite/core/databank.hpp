@@ -433,8 +433,37 @@ inline custody::Resolved supersampledRes(const Session& s, int group, int factor
                                          const std::string& preferred = std::string())
 { return custody::supersampledRes(s.groupBase(group), group, factor, preferred); }
 
-// Every file of group @p group: in its directory, named <session>.<per-group type>...<group>[.<stage>]
-// (working copies and staging files included), sorted.  Full paths.
+// ── which files are a group's ───────────────────────────────────────────────
+// A layout moves every file of a spike group, not only the types custody resolves: the
+// writers' own (.shadowmark, .strip, .wti, .eap, .tcl, .loc, .fibers, .chunks, ...) too.
+// A file of session @p name is group g's when it is
+//     <name>.<type>[.<method>...].<g>[.<stage>...]
+// -- the type starting with a letter, the first all-digit token after it the group -- and
+// the type is not one
+// of the session's own: the session-wide types (.fil .dat .lfp .eeg .yaml .yml .xml .nrs
+// .par), the probes' geometry (<name>.probe.<id>.probe) and NeuroScope's events
+// (<name>.evt.<id>).  A working copy's suffix (.pending, .saving) is read through.
+inline bool isSessionTypeForLayout(const std::string& type)
+{
+    return custody::isSessionWideType(type) || type == "yml" || type == "probe" || type == "evt";
+}
+
+// The group of the file named @p fileName in session @p name, or -1 when it is not a group's.
+inline int groupOfFile(const std::string& fileName, const std::string& name)
+{
+    const std::string fn = custody::stripWorkingSuffix(fileName);
+    if (name.empty() || fn.size() <= name.size() + 1 || fn.compare(0, name.size() + 1, name + ".") != 0) return -1;
+    const std::vector<std::string> parts = custody::splitDots(fn.substr(name.size() + 1));
+    // the type starts with a letter: jg.05.res.1 is session jg.05's, not jg's
+    if (parts.size() < 2 || parts[0].empty() || !std::isalpha(static_cast<unsigned char>(parts[0][0]))
+        || isSessionTypeForLayout(parts[0])) return -1;
+    for (std::size_t i = 1; i < parts.size(); ++i)
+        if (custody::isAllDigits(parts[i]) && parts[i].size() <= custody::kMaxOrderDigits) return std::stoi(parts[i]);
+    return -1;
+}
+
+// Every file of group @p group: in its directory, of the group by groupOfFile (working
+// copies, stages and the writers' own types included), sorted.  Full paths.
 inline std::vector<std::string> groupFiles(const Session& s, int group)
 {
     namespace fs = std::filesystem;
@@ -443,9 +472,7 @@ inline std::vector<std::string> groupFiles(const Session& s, int group)
     const std::string gd = s.groupDir(group);
     for (fs::directory_iterator it(gd.empty() ? fs::path(".") : fs::path(gd), ec), end; !ec && it != end; it.increment(ec)) {
         if (!it->is_regular_file(ec)) continue;
-        const std::string name = it->path().filename().generic_string();
-        const custody::Anchor a = custody::parseAnchor(custody::stripWorkingSuffix(name));
-        if (a.ok && a.base == s.name && a.group == group && custody::isPerGroupType(a.type))
+        if (groupOfFile(it->path().filename().generic_string(), s.name) == group)
             out.push_back(it->path().generic_string());
     }
     std::sort(out.begin(), out.end());
@@ -453,16 +480,15 @@ inline std::vector<std::string> groupFiles(const Session& s, int group)
 }
 
 // True when @p dir holds a file of a spike group of session @p name in the flat layout
-// (<name>.<per-group type>...<group>, a working copy or a stage included).  A writer of
-// a NEW session YAML asks this: a session whose groups are already there is flat.
+// (groupOfFile).  A writer of a NEW session YAML asks this: a session whose groups are
+// already there is flat.
 inline bool flatGroupFilesExist(const std::string& dir, const std::string& name)
 {
     namespace fs = std::filesystem;
     std::error_code ec;
     for (fs::directory_iterator it(dir.empty() ? fs::path(".") : fs::path(dir), ec), end; !ec && it != end; it.increment(ec)) {
         if (!it->is_regular_file(ec)) continue;
-        const custody::Anchor a = custody::parseAnchor(custody::stripWorkingSuffix(it->path().filename().generic_string()));
-        if (a.ok && a.base == name && custody::isPerGroupType(a.type)) return true;
+        if (groupOfFile(it->path().filename().generic_string(), name) >= 0) return true;
     }
     return false;
 }

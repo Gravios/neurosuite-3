@@ -139,6 +139,10 @@ int main(int argc, char** argv)
             for (const std::string& p : groupFiles(s, std::atoi(f[3].c_str())))
                 got += (got.empty() ? "" : ",") + fs::path(p).filename().generic_string();
             check(got == f[4], "group_files [" + f[2] + "] " + f[3] + " -> " + f[4] + " (got " + got + ")");
+        } else if (kind == "group_of_file") {
+            const int g = groupOfFile(f[1], f[2]);
+            const std::string got = g < 0 ? "-" : std::to_string(g);
+            check(got == f[3], "group_of_file " + f[1] + " (" + f[2] + ") -> " + f[3] + " (got " + got + ")");
         } else if (kind == "flat_files") {
             for (const std::string& p : csv(f[1])) touch(c / p);
             const bool got = flatGroupFilesExist(c.generic_string(), f[2]);

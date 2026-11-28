@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-11-28 | [databank: every file of a group moves with it, not only custody's types](#2026-11-28--databank-every-file-of-a-group-moves-with-it-not-only-custodys-types) |
 | 2026-11-28 | [ndm steps: re-extraction and the unmatched sub-cluster in the units databank layout](#2026-11-28--ndm-steps-re-extraction-and-the-unmatched-sub-cluster-in-the-units-databank-layout) |
 | 2026-11-28 | [ndm steps: alignment and spike clean-up in the units databank layout](#2026-11-28--ndm-steps-alignment-and-spike-clean-up-in-the-units-databank-layout) |
 | 2026-11-28 | [KiloKlustaKwik and ndm_klustakwik in the units databank layout](#2026-11-28--kiloklustakwik-and-ndmklustakwik-in-the-units-databank-layout) |
@@ -359,6 +360,29 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-11-28 — databank: every file of a group moves with it, not only custody's types
+
+A spike group's files are now every `<name>.<type>[.<method>].<g>[.<stage>]` that is not one of the session's own. `.shadowmark`, `.strip`, `.wti`, `.eap` and the other writers' types are placed in the group's directory, and `ndm_databank migrate` moves them, where until now only custody's types counted.
+
+<details>
+<summary>Details</summary>
+
+- **`databank::groupOfFile(fileName, name)`**: a file of the session is group *g*'s when it is named `<name>.<type>[.<method>…].<g>[.<stage>…]`.
+  - The type must start with a letter and must not be one of the session's own: the session-wide types, `.yml`, `.probe.<id>.probe` or `.evt.<id>`.
+  - The first all-digit token after the type is the group. Working-copy suffixes are read through.
+- **`groupFiles` and `flatGroupFilesExist`** use it, so `ndm_databank migrate` moves the writers' own types with their group: `.shadowmark`, `.strip`, `.wti`, `.eap`, `.tcl`, `.loc`, `.fibers`, `.chunks` and so on.
+  - Until now only custody's types counted (`res spk clu clc fet pca col model klg nst`), so these stayed at the top while the steps looked for them in the group's directory.
+  - `.dat.drift.<probe>`, `.probe.<id>.probe` and `.evt.<id>` stay at the session.
+- **Mirrors**: `ndm_resolve_io.group_of_file` (with a `group-of-file` command) and fiber-kit's `neuro_io.group_of_file` (fk-0047).
+- **`databank_vectors.tsv`** gains a `group_of_file` kind (27 rows), a `group_files` row with the writers' types and two `flat_files` rows. Both `contract.yaml` hashes are updated.
+  - Negative control: the old rule fails 8 rows.
+- **`test_databank_migrate.py`**: the writers' types move with their group, and the session's numbered files stay.
+- **Docs**: `formats/databank.md`, "Which files are a group's".
+
+</details>
 
 ---
 

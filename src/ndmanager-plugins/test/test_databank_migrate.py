@@ -3,7 +3,9 @@
 
 A flat session: .dat .fil .nrs and the YAML, groups 1 and 2 in spikeDetection (group 2 on
 probeId 1), each with .res .spk .clu .fet, a stage of group 2 (.clu.standard.2.fc_unmix), an
-untagged .spk of a group 3 the YAML does not list, and another session's .clu beside them.
+untagged .spk of a group 3 the YAML does not list, files of types custody does not resolve
+(.shadowmark, .wti, .eap, .strip: they move with their group), the session's own files that look
+numbered (.dat.drift.1, .probe.0.probe, .evt.1: they stay), and another session's .clu beside them.
 
   * show: the layout and each group with its file count;
   * --dry-run lists the moves and moves nothing;
@@ -51,9 +53,10 @@ spikeDetection:
       probeId: 1
 """
 
-WIDE = ["s.dat", "s.fil", "s.nrs", "t.clu.standard.1"]
+WIDE = ["s.dat", "s.fil", "s.nrs", "t.clu.standard.1", "s.dat.drift.1", "s.probe.0.probe", "s.evt.1"]
 GROUP = ["s.%s.standard.%d" % (t, g) for g in (1, 2) for t in ("res", "spk", "clu", "fet")] + \
-        ["s.clu.standard.2.fc_unmix", "s.spk.3"]
+        ["s.clu.standard.2.fc_unmix", "s.spk.3",
+         "s.shadowmark.standard.2", "s.wti.1", "s.eap.2.fc_unmix", "s.strip.1"]     # the writers' own types
 
 
 def run(*args):
@@ -77,7 +80,7 @@ def tree(d):
 
 
 def where(name):
-    g = int(name.split(".")[3] if name.count(".") >= 3 else name.split(".")[2])
+    g = nio.group_of_file(name, "s")
     probe = {1: 1, 2: 2}.get(g, 1)
     return "units/probe_%04d/spk_group_%04d/%s" % (probe, g, name)
 
@@ -87,8 +90,8 @@ def main():
         make(d)
         base = os.path.join(d, "s")
         r = run("show", base)
-        check(r.returncode == 0 and "layout flat, version 1" in r.stdout and "group 1: .  (4 files)" in r.stdout
-              and "group 2: .  (5 files)" in r.stdout and "group 3: .  (1 file)" in r.stdout,
+        check(r.returncode == 0 and "layout flat, version 1" in r.stdout and "group 1: .  (6 files)" in r.stdout
+              and "group 2: .  (7 files)" in r.stdout and "group 3: .  (1 file)" in r.stdout,
               "show: a flat session, its groups and their files", r.stdout + r.stderr)
 
         before = tree(d)
@@ -137,7 +140,7 @@ def main():
         check(s.ok and s.layout.name == "units" and os.path.samefile(s.dir, d)
               and s.resolve("res", 2, "standard").found, "a moved file locates as a units session, and resolves")
         r = run("show", base)
-        check("layout units" in r.stdout and "group 2: units/probe_0002/spk_group_0002/  (5 files)" in r.stdout,
+        check("layout units" in r.stdout and "group 2: units/probe_0002/spk_group_0002/  (7 files)" in r.stdout,
               "show: the units session", r.stdout)
         r = run("migrate", base)
         check(r.returncode == 0 and "nothing to move" in r.stdout, "migrate to the layout it has: nothing to do")

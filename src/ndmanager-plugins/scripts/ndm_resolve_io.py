@@ -33,7 +33,7 @@ __all__ = [
     # the databank layout: where a session's files are
     "Databank", "read_databank", "read_databank_text", "databank_line", "make_layout",
     "Session", "session_of_base", "locate_session", "group_files", "probes_from_yaml",
-    "strip_working_suffix", "flat_group_files_exist", "set_databank_text", "write_flat_copy",
+    "strip_working_suffix", "flat_group_files_exist", "set_databank_text", "write_flat_copy", "group_of_file",
     # backward-compatible Stage-1 names
     "resolve_input", "method_from_path",
 ]
@@ -665,10 +665,33 @@ def group_files(session, group):
         full = os.path.join(gd, n)
         if not os.path.isfile(full):
             continue
-        a = parse_anchor(strip_working_suffix(n))
-        if a.ok and a.base == session.name and a.group == group and is_per_group_type(a.type):
+        if group_of_file(n, session.name) == group:
             out.append(full)
     return sorted(out)
+
+
+def is_session_type_for_layout(type_):
+    """The session's own types, which stay in the session directory in every layout: the
+    session-wide ones, .yml, the probes' geometry (.probe.<id>.probe), NeuroScope's events."""
+    return type_ in (_SESSION_WIDE | {"yml", "probe", "evt"})
+
+
+def group_of_file(file_name, name):
+    """The spike group of the file named ``file_name`` in session ``name``, or -1: it is the
+    group's when named <name>.<type>[.<method>...].<g>[.<stage>...] -- the type starting with a
+    letter and not one of the session's own, the first all-digit token after it the group.
+    Custody's types and the writers' own (.shadowmark, .strip, .wti, .eap, ...) alike."""
+    fn = strip_working_suffix(file_name)
+    if not name or len(fn) <= len(name) + 1 or not fn.startswith(name + "."):
+        return -1
+    parts = fn[len(name) + 1:].split(".")
+    if len(parts) < 2 or not parts[0] or not parts[0][0].isalpha() or not parts[0][0].isascii() \
+            or is_session_type_for_layout(parts[0]):
+        return -1
+    for p in parts[1:]:
+        if _ascii_digits(p) and len(p) <= 9:
+            return int(p)
+    return -1
 
 
 def flat_group_files_exist(d, name):
@@ -681,8 +704,7 @@ def flat_group_files_exist(d, name):
     for n in names:
         if not os.path.isfile(os.path.join(d or ".", n)):
             continue
-        a = parse_anchor(strip_working_suffix(n))
-        if a.ok and a.base == name and is_per_group_type(a.type):
+        if group_of_file(n, name) >= 0:
             return True
     return False
 
@@ -736,6 +758,7 @@ def _main(argv):
       ensure-group-dir BASE G          -> makes it; prints it
       flat-files DIR NAME              -> 1 when DIR holds NAME's group files in the flat layout, else 0
       flat-copy SRC DST                -> DST: a copy of the YAML SRC that names the flat layout
+      group-of-file FILE NAME          -> the spike group of FILE in session NAME, or -
       group-bases BASE                 -> "layout <name> <ok>", then "<g> <group base>" per spike group
                                           (the problem on stderr when not ok)
     """
@@ -759,6 +782,9 @@ def _main(argv):
         print(s.dir, s.name, s.layout.name, int(s.ok), sep="\n")
         if not s.ok:
             print(s.problem, file=__import__("sys").stderr)
+    elif cmd == "group-of-file":
+        g = group_of_file(a[0], a[1])
+        print("-" if g < 0 else g)
     elif cmd == "flat-copy":
         write_flat_copy(a[0], a[1])
     elif cmd == "group-bases":

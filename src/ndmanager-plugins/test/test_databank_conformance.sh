@@ -70,6 +70,10 @@ while IFS= read -r line; do
             got="$(ndm_group_files "$C/s" "${F[3]}" | xargs -r -n1 basename | paste -sd, -)"
             [ "$got" = "${F[4]}" ] || bad "group_files [${F[2]}] ${F[3]} -> ${F[4]} (got $got)"
             ;;
+        group_of_file)
+            got="$(_ndm_resolve_io group-of-file "${F[1]}" "${F[2]}")"
+            [ "$got" = "${F[3]}" ] || bad "group_of_file ${F[1]} (${F[2]}) -> ${F[3]} (got $got)"
+            ;;
         flat_files)
             IFS=',' read -r -a files <<< "${F[1]}"
             for p in "${files[@]}"; do [ -n "$p" ] && touch_with "$C/$p"; done

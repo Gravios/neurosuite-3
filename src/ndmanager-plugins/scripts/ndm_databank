@@ -52,9 +52,9 @@ def groups_of(s):
     groups = set(s.probe_of_group)
     if s.layout.name == "flat":
         for n in os.listdir(s.dir):
-            a = nio.parse_anchor(nio.strip_working_suffix(n))
-            if a.ok and a.base == s.name and nio.is_per_group_type(a.type) and os.path.isfile(os.path.join(s.dir, n)):
-                groups.add(a.group)
+            g = nio.group_of_file(n, s.name)
+            if g >= 0 and os.path.isfile(os.path.join(s.dir, n)):
+                groups.add(g)
     else:
         units = os.path.join(s.dir, "units")
         for probe in (os.listdir(units) if os.path.isdir(units) else []):

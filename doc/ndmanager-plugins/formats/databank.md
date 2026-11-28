@@ -64,6 +64,32 @@ Session-wide files stay in the session directory in every layout: `.dat`,
 `.fil`, `.lfp`/`.eeg`, `.yaml`/`.xml`, `.nrs` and `.par`. So does any other
 file that does not belong to one spike group.
 
+## Which files are a group's
+
+A layout moves every file of a spike group, not only the types custody
+resolves. The writers' own types count too: `.shadowmark`, `.strip`, `.wti`,
+`.eap`, `.tcl`, `.loc`, `.fibers`, `.chunks` and others.
+
+A file of session `<name>` belongs to group *g* when it is named
+`<name>.<type>[.<method>…].<g>[.<stage>…]`. Two conditions apply:
+
+- The type starts with a letter. So `jg.05.res.1` belongs to session `jg.05`,
+  not to `jg`.
+- The first all-digit token after the type is the group.
+
+Working-copy suffixes (`.pending`, `.saving`) are ignored.
+
+The session's own files stay in the session directory, even when their names
+contain a number:
+
+- the session-wide types (`.fil .dat .lfp .eeg .yaml .yml .xml .nrs .par`) and
+  what is named after them (`.dat.drift.<probe>`);
+- the probes' geometry (`.probe.<id>.probe`);
+- NeuroScope's events (`.evt.<id>`).
+
+The check is `groupOfFile` (`group_of_file`; `ndm_resolve_io.py databank
+group-of-file`). `groupFiles` and `flatGroupFilesExist` use it.
+
 ## Using it
 
 **C++:**
