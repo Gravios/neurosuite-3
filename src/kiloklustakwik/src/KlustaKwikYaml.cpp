@@ -8,6 +8,8 @@
 
 #include <yaml-cpp/yaml.h>
 
+#include <neurosuite/core/databank.hpp>
+
 #include <cstdio>
 #include <cstring>
 #include <string>
@@ -198,4 +200,40 @@ KKYamlSpikeParams kkReadYamlSpikeParams(const char* fileBase, int elecNo)
     }
 
     return out;
+}
+
+// ---------------------------------------------------------------------------
+// kkSessionBases
+// ---------------------------------------------------------------------------
+bool kkSessionBases(const char* base, int elecNo, std::string& groupBase, std::string& sessionBase,
+                    std::string& problem)
+{
+    namespace db = neurosuite::databank;
+    const std::string b(base);
+    db::Session s;
+    if (!tryPath(base, ".yaml").empty()) {
+        // a session (or a session of its own beside a group's files): its layout, the probes
+        s = db::sessionOfBase(b);
+        std::map<int, int> probes;
+        try {
+            const YAML::Node groups = YAML::LoadFile(b + ".yaml")["spikeDetection"]["channelGroups"];
+            if (groups && groups.IsSequence())
+                for (std::size_t i = 0; i < groups.size(); ++i) {
+                    int pid = 0;
+                    try { if (groups[i]["probeId"]) pid = groups[i]["probeId"].as<int>(0); } catch (...) { pid = 0; }
+                    probes[static_cast<int>(i) + 1] = pid;
+                }
+        } catch (const YAML::Exception&) {}
+        s.setProbeOfGroup(probes);
+        if (!s.ok) { problem = s.problem; return false; }
+        groupBase = s.groupBase(elecNo);
+        sessionBase = s.base();
+        return true;
+    }
+    // the base of a group's files: the session is the one its directory is in
+    s = db::locateSession(b + ".fet." + std::to_string(elecNo));
+    if (!s.ok) { problem = s.problem; return false; }
+    groupBase = b;
+    sessionBase = s.base();
+    return true;
 }

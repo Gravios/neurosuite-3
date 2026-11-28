@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""The detect -> extract -> PCA steps in a units databank session.
+"""The detect -> extract -> PCA -> KlustaKwik steps in a units databank session.
 
 A session of two spike groups, group 2 on probeId 1, a .fil with spikes planted on both groups'
 channels.  The same session twice: flat (no databank key) and units (databank: {layout: units,
 version: 1}).  In each: ndm_detectspikes, ndm_extractspikes (standard and stderiv_S1),
-ndm_extractspikes --allMethods, and ndm_pca (with the PCA binaries).
+ndm_extractspikes --allMethods, ndm_pca, and ndm_klustakwik when KiloKlustaKwik is found
+(KILOKLUSTAKWIK_BIN, else KiloKlustaKwik or KiloKlustaKwik_cpu on PATH) -- KiloKlustaKwik is given
+the session's base and finds the group's directory and the session's YAML itself.
 
   - in the units session every group file is under units/probe_<id+1>/spk_group_<g>/ (group 2 under
     probe_0002) and none at the top; the session-wide files are where they were;
@@ -44,9 +46,13 @@ BINS = {k: find(v, k) for k, v in (
 if not all(BINS.values()) or not all(os.path.isfile(b) for b in BINS.values()):
     print(f"SKIPPED: engine binaries not found ({BINS})")
     sys.exit(0)
+KK = os.environ.get("KILOKLUSTAKWIK_BIN") or shutil.which("KiloKlustaKwik") or shutil.which("KiloKlustaKwik_cpu")
+if KK and not os.path.isfile(KK):
+    KK = None
 
 SR, NCH, NS, PEAK = 20000, 8, 32, 11
 fails = 0
+FULL = {}                     # session dir -> every step's whole output
 
 
 def check(ok, what, detail=""):
@@ -111,13 +117,17 @@ def files(d):
 
 def run_steps(d, env):
     log = ""
-    for script, args in (("ndm_detectspikes", []), ("ndm_extractspikes", []),
-                         ("ndm_extractspikes", ["--method", "stderiv_S1"]),
-                         ("ndm_extractspikes", ["--allMethods"]),
-                         ("ndm_pca", ["--method", "standard"]), ("ndm_pca", ["--method", "stderiv_S1"])):
+    steps = [("ndm_detectspikes", []), ("ndm_extractspikes", []),
+             ("ndm_extractspikes", ["--method", "stderiv_S1"]),
+             ("ndm_extractspikes", ["--allMethods"]),
+             ("ndm_pca", ["--method", "standard"]), ("ndm_pca", ["--method", "stderiv_S1"])]
+    if KK:
+        steps.append(("ndm_klustakwik", []))
+    for script, args in steps:
         r = subprocess.run(["bash", os.path.join(SCRIPTS, script), "s"] + args, cwd=d, capture_output=True,
                            text=True, env=env, timeout=600)
         log += f"== {script} {' '.join(args)} rc={r.returncode}\n" + r.stdout[-1500:] + r.stderr[-1500:]
+        FULL[d] = FULL.get(d, "") + r.stdout + r.stderr
         if r.returncode != 0:
             return False, log
     return True, log
@@ -130,6 +140,10 @@ def main():
         os.makedirs(bind)
         for name, path in BINS.items():
             os.symlink(os.path.abspath(path), os.path.join(bind, name))
+        if KK:
+            os.symlink(os.path.abspath(KK), os.path.join(bind, "KiloKlustaKwik"))
+        else:
+            print("  skip: KiloKlustaKwik not found; ndm_klustakwik not run")
         with open(os.path.join(bind, "xpathReader"), "w") as fh:
             fh.write("#!/bin/bash\necho stub\n")
         os.chmod(os.path.join(bind, "xpathReader"), 0o755)
@@ -155,12 +169,40 @@ def main():
               and all(n.split("/")[-1].endswith(".2") for n in g2) and len(g1) + len(g2) + 2 == len(fu),
               "every group file is in its group's directory: group 1 in probe_0001/spk_group_0001, group 2 (probeId 1) "
               "in probe_0002/spk_group_0002", sorted(fu))
-        flat_group = sorted(n for n in ff if n not in ("s.fil", "s.yaml"))
+        # (KiloKlustaKwik's .klg log and .model hold its paths and run time: not compared)
+        flat_group = sorted(n for n in ff if n not in ("s.fil", "s.yaml") and ".klg." not in n and ".model." not in n)
         same = [n for n in flat_group
                 if any(open(ff[n], "rb").read() == open(fu[u], "rb").read() for u in fu if u.endswith("/" + n))]
-        check(flat_group and same == flat_group and len(flat_group) == len(g1) + len(g2),
+        nlog = sum(1 for n in g1 + g2 if ".klg." in n or ".model." in n)
+        check(flat_group and same == flat_group and len(flat_group) + nlog == len(g1) + len(g2),
               f"every group file of the units session is byte for byte the flat one's ({len(same)} files)",
               sorted(set(flat_group) - set(same)))
+        if KK:
+            clus = sorted(n for n in fu if ".clu.standard." in n)
+            check(clus == ["units/probe_0001/spk_group_0001/s.clu.standard.1", "units/probe_0002/spk_group_0002/s.clu.standard.2"]
+                  and "not found or unreadable" not in FULL.get(units, "")
+                  and "[databank] group 2 files: units/probe_0002/spk_group_0002/s.*  session: s.*" in FULL.get(units, "")
+                  and "[YAML] s.yaml group 2" in FULL.get(units, "")
+                  and all(any(n.endswith(x) for n in g) for g, x in ((g1, "s.klg.1"), (g2, "s.klg.2"))),
+                  "KiloKlustaKwik, given the session's base, writes each group's .clu in its directory, the rate from the "
+                  "session's YAML", clus)
+            # KiloKlustaKwik given the base of a group's files (Klusters' recluster passes one): the session
+            # is found from the directory; and a session of its own there (a sub-session with a flat YAML
+            # copy beside it) is taken as it is
+            gd = os.path.join(units, "units", "probe_0002", "spk_group_0002")
+            r = subprocess.run([KK, os.path.join(gd, "s"), "2", "-Method", "standard"],
+                               cwd=units, capture_output=True, text=True, timeout=300)
+            check(r.returncode == 0 and f"session: {os.path.join(units, 's')}.*" in r.stderr
+                  and f"[YAML] {os.path.join(units, 's')}.yaml group 2" in r.stderr,
+                  "KiloKlustaKwik given a group's base finds the session's YAML three levels up", r.stderr[-800:])
+            shutil.copyfile(os.path.join(gd, "s.fet.standard.2"), os.path.join(gd, "t.fet.standard.2"))
+            with open(os.path.join(units, "s.yaml")) as fh, open(os.path.join(gd, "t.yaml"), "w") as out:
+                out.write(fh.read().replace("databank: {layout: units, version: 1}", "databank: {layout: flat, version: 1}"))
+            r = subprocess.run([KK, os.path.join(gd, "t"), "2", "-Method", "standard"],
+                               cwd=units, capture_output=True, text=True, timeout=300)
+            check(r.returncode == 0 and "[databank]" not in r.stderr and os.path.isfile(os.path.join(gd, "t.clu.standard.2"))
+                  and f"[YAML] {os.path.join(gd, 't')}.yaml group 2" in r.stderr,
+                  "a sub-session with its own flat YAML beside the group's files: its bases are its own", r.stderr[-800:])
 
         # NEGATIVE CONTROL: a change the comparison must see
         make(other, key, ns1=40)

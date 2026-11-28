@@ -61,3 +61,16 @@ struct KKYamlSpikeParams {
  * still proceed with command-line defaults in that case.
  */
 KKYamlSpikeParams kkReadYamlSpikeParams(const char* fileBase, int elecNo);
+
+/**
+ * @brief The two bases of a run: the group's and the session's (databank layout,
+ *        doc/ndmanager-plugins/formats/databank.md).
+ *
+ * @p base is what the caller passed: a session base (<session dir>/<session>, ndm_klustakwik),
+ * or the base of a group's files (Klusters' recluster, a flat temporary session).  In a flat
+ * session both are @p base; in a units one the group's files are under
+ * units/probe_<PPPP>/spk_group_<GGGG>/ and the session's (.yaml, .fil, .drift) three levels up.
+ * Returns false, with @p problem, for a layout or version this build does not know.
+ */
+bool kkSessionBases(const char* base, int elecNo, std::string& groupBase, std::string& sessionBase,
+                    std::string& problem);

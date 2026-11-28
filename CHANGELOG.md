@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-11-28 | [KiloKlustaKwik and ndm_klustakwik in the units databank layout](#2026-11-28--kiloklustakwik-and-ndmklustakwik-in-the-units-databank-layout) |
 | 2026-11-28 | [ndm steps: detect, extract and PCA in the units databank layout](#2026-11-28--ndm-steps-detect-extract-and-pca-in-the-units-databank-layout) |
 | 2026-11-28 | [klusters: a session in the units databank layout](#2026-11-28--klusters-a-session-in-the-units-databank-layout) |
 | 2026-11-28 | [ndm_databank: show a session's layout, move it to another](#2026-11-28--ndmdatabank-show-a-sessions-layout-move-it-to-another) |
@@ -356,6 +357,31 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-11-28 — KiloKlustaKwik and ndm_klustakwik in the units databank layout
+
+KiloKlustaKwik, given a session's base or a group's, reads and writes the group's files in its directory of a `units` session, and the YAML and `.fil` from the session directory. `ndm_klustakwik` sorts a units session.
+
+<details>
+<summary>Details</summary>
+
+- **`kkSessionBases`** (`KlustaKwikYaml.cpp`): from the base the caller passes and the group, it gives the group's base (`FileBase`) and the session's (`SessionBase`, new).
+  - When a YAML is beside the base, its layout and each group's `probeId` place the group's directory. That covers a session, or a session of its own such as Klusters' recluster sub-session with its flat YAML copy.
+  - Otherwise the base is a group's, and the session is the one its directory is in (`databank::locateSession`).
+  - A layout or version not known is refused.
+- **Session-wide files**: the YAML parameters and every `.fil` KlustaKwik reads (chunked residual PCA, phase 2b, refeaturize, timeshift, the fiber stage) come from `SessionBase`. The group's files stay under `FileBase`. A `[databank]` line says both when they differ.
+- **`ndm_klustakwik`**: the `.fet` and `.clu` under the group's base, with KiloKlustaKwik given the session's base.
+- **`test_steps_units_layout.py`** runs `ndm_klustakwik` when KiloKlustaKwik is found (ctest passes `KiloKlustaKwik_cpu`). It checks:
+  - each group's `.clu` is in its directory, and byte for byte the flat run's, with the YAML read from the session;
+  - KiloKlustaKwik given a group's base finds the session's YAML three levels up;
+  - a sub-session with its own flat YAML in a group's directory keeps its own bases.
+  - The `.klg`/`.model` files, which hold paths and run time, are not compared.
+- **Docs**: `doc/kiloklustakwik/README.md` (`FileBase`) and `formats/databank.md`.
+- **Not tested**: the CUDA/HIP/SYCL builds, which share these sources but were not built here.
+
+</details>
 
 ---
 

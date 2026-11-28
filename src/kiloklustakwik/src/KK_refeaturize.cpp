@@ -503,7 +503,7 @@ void KK::RefeaturizeFromShifts(const std::vector<int>& spikeShifts,
     FILE* resRFS = fopen(resPathRFS, "rb");
 
     char filPath[STRLEN + 8], spkPath[STRLEN + 16];
-    snprintf(filPath, sizeof(filPath), "%s.fil",     FileBase);
+    snprintf(filPath, sizeof(filPath), "%s.fil",     SessionBase);
     // Prefer canonical .spk.N; fall back to .spkD.N.  The .spk circular-shift
     // fallback (used when .fil is unavailable) still uses this handle.
     pickInputPath(spkPath, sizeof(spkPath), FileBase, "spk", ElecNo);
@@ -648,7 +648,7 @@ bool KK::EnsureFilGroupCache(int nChan)
     if (nChan <= 0 || NbTotalChannels <= 0) return false;
 
     char filPath[STRLEN + 8];
-    snprintf(filPath, sizeof(filPath), "%s.fil", FileBase);
+    snprintf(filPath, sizeof(filPath), "%s.fil", SessionBase);
     FILE* fp = fopen(filPath, "rb");
     if (!fp) {
         Output("EnsureFilGroupCache: %s not found — cache not built\n", filPath);

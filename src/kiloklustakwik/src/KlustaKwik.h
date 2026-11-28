@@ -98,7 +98,8 @@ inline constexpr float kDefaultPenaltyMix  = 0.0f;
 // True when MergeThresh was auto-calibrated from the data (it was 0), so it
 // still counts as a default for the prior.
 extern bool  MergeThreshAuto;
-extern char  FileBase[];
+extern char  FileBase[];      // the base of this group's files (databank layout: its directory)
+extern char  SessionBase[];   // the base of the session-wide files (.yaml, .fil)
 extern char  Method[];        // chain-of-custody method tag (standard|sdiff|stderiv)
 extern int   ElecNo;
 extern int   MinClusters;

@@ -2636,7 +2636,7 @@ static void AutoReextractAfterFinalize(int nChan,
     const std::string resLink  = tmpStem + ".res.1";
 
     char filReal[1024], resReal[1024], spkReal[1024];
-    snprintf(filReal, sizeof(filReal), "%s.fil",            FileBase);
+    snprintf(filReal, sizeof(filReal), "%s.fil",            SessionBase);
     resolveAnyC(resReal, sizeof(resReal), FileBase, "res", ElecNo);
     methodPathC(spkReal, sizeof(spkReal), FileBase, "spk", ElecNo);
 

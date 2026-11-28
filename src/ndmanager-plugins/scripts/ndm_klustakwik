@@ -64,7 +64,11 @@ once()
 	# Check input files.  The feature file is the method-tagged
 	# .fet.<method>.N produced by ndm_pca; KiloKlustaKwik resolves the same
 	# path via its Method parameter.
-	local fetfile=$(ndm_method_path "$session" fet "$electrodeGroup" "$method")
+	# The group's files: under its base (databank layout); KiloKlustaKwik, given the session,
+	# finds the same directory itself.
+	local gb
+	gb=$(ndm_gbase "$session" "$electrodeGroup") || return $GENERAL_ERROR
+	local fetfile=$(ndm_method_path "$gb" fet "$electrodeGroup" "$method")
 	inputs_missing "$session.$param_ext" && return $INPUTS_MISSING
 	if [ ! -f "$fetfile" ]
 	then
@@ -79,7 +83,7 @@ once()
 	#   built-in default: 0
 	# Set overwrite: 1 to force re-sorting a group whose .clu already exists.
 	overwrite=$(read_kk_param $electrodeGroup overwrite 0)
-	local clufile=$(ndm_method_path "$session" clu "$electrodeGroup" "$method")
+	local clufile=$(ndm_method_path "$gb" clu "$electrodeGroup" "$method")
 	if outputs_exist "$clufile"
 	then
 		if [ "$overwrite" = "1" ]

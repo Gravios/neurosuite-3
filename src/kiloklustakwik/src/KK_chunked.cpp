@@ -3350,7 +3350,7 @@ void KK::WritePhase15Checkpoint(const std::vector<int>& spikeShifts,
 
     // Open .fil for re-extraction of shifted spikes
     char filPath[STRLEN + 8];
-    snprintf(filPath, sizeof(filPath), "%s.fil", FileBase);
+    snprintf(filPath, sizeof(filPath), "%s.fil", SessionBase);
     FILE* filF = (NbTotalChannels > 0 && !GroupChannelIds.empty())
                ? fopen(filPath, "rb") : nullptr;
     if (!filF)

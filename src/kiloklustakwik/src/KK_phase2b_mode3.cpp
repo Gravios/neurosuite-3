@@ -733,7 +733,7 @@ void KK::RunPhase2bMode3Chunk(KK& Ks, const std::vector<int>& pts,
 
         // ── Re-extract / re-featurize setup ──────────────────────────────
         char filPathP71[STRLEN + 16] = {0};
-        pickInputPath(filPathP71, sizeof(filPathP71), FileBase, "fil", ElecNo);
+        pickInputPath(filPathP71, sizeof(filPathP71), SessionBase, "fil", ElecNo);
         FILE* filFpP71 = fopen(filPathP71, "rb");
 
         const float   sessionSamplesF   = timeRawMax - timeRawMin;

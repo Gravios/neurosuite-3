@@ -100,7 +100,22 @@ KiloKlustaKwik FileBase ElecNo [options]
 `FileBase.fet.<Method>.ElecNo` (see [File naming](#file-naming)).
 `NbChannels`, `NbSamplesPerSpike`, `PeakSampleIndex`, `NbTotalChannels` and
 `SamplingRate` are read from `FileBase.yaml`; pass them as options only to
-override the YAML or to run without one. Running `KiloKlustaKwik` with fewer
+override the YAML or to run without one.
+
+`FileBase` may be a session's base (`<session dir>/<session>`) or the base of
+one group's files. In a `units` session
+([databank layout](../ndmanager-plugins/formats/databank.md)) a group's
+files are in `units/probe_<PPPP>/spk_group_<GGGG>/`, and KiloKlustaKwik
+finds that directory itself:
+
+- It reads and writes the group's files (`.fet`, `.clu`, `.spk`, `.res`,
+  `.klg`, `.model`) there.
+- It reads the session-wide `.yaml` and `.fil` from the session directory.
+- When the two differ it prints both on a `[databank]` line.
+
+A base with a YAML beside it is a session of its own, such as Klusters'
+recluster sub-session. A layout or version this build does not know is
+refused. Running `KiloKlustaKwik` with fewer
 than two arguments prints every parameter with its default.
 
 Options are `-Name value` pairs. The parser ignores option names it does not

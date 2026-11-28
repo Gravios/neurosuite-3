@@ -38,6 +38,7 @@ char HelpString[] =
 
 // ---- Global parameter storage ---------------------------------------------
 char  FileBase[STRLEN]       = "tetrode";
+char  SessionBase[STRLEN]    = "";        // the session-wide files' base (.yaml, .fil): FileBase in a flat session
 char  Method[STRLEN]         = "standard";  // chain-of-custody: artifacts are <base>.<type>.<Method>.<elec>
 int   ElecNo                 = 1;
 int   MinClusters            = kDefaultMinClusters;
@@ -1030,6 +1031,21 @@ void SetupParams(int argc, char **argv) {
     strncpy(FileBase, argv[1], STRLEN - 1);
     ElecNo = atoi(argv[2]);
 
+    // FileBase is the base of this group's files, SessionBase the session's (.yaml, .fil):
+    // the same in a flat session; in a units one (databank layout) the group's files are in
+    // units/probe_<PPPP>/spk_group_<GGGG>/.  argv[1] may be either base.
+    {
+        std::string gb, sb, why;
+        if (!kkSessionBases(argv[1], ElecNo, gb, sb, why)) {
+            fprintf(stderr, "KlustaKwik: %s: %s; nothing done.\n", argv[1], why.c_str());
+            exit(1);
+        }
+        strncpy(FileBase, gb.c_str(), STRLEN - 1);
+        strncpy(SessionBase, sb.c_str(), STRLEN - 1);
+        if (gb != argv[1] || sb != argv[1])
+            fprintf(stderr, "[databank] group %d files: %s.*  session: %s.*\n", ElecNo, FileBase, SessionBase);
+    }
+
     // -----------------------------------------------------------------
     // Auto-fill spike-group params from the session YAML
     // -----------------------------------------------------------------
@@ -1051,16 +1067,16 @@ void SetupParams(int argc, char **argv) {
     // We use a struct of {global pointer, CLI name, YAML value} pairs
     // so the printed audit trail enumerates every field in one place.
     {
-        const KKYamlSpikeParams yp = kkReadYamlSpikeParams(FileBase, ElecNo);
+        const KKYamlSpikeParams yp = kkReadYamlSpikeParams(SessionBase, ElecNo);
         if (!yp.valid) {
             fprintf(stderr,
                 "[YAML] %s.yaml not found or unreadable for group %d — "
                 "every parameter must come from the command line.\n",
-                FileBase, ElecNo);
+                SessionBase, ElecNo);
         } else {
             fprintf(stderr, "[YAML] %s.yaml group %d: nChan=%d nSamp=%d "
                             "peak=%d nTotalChan=%d sampRate=%g\n",
-                    FileBase, ElecNo,
+                    SessionBase, ElecNo,
                     yp.nbChannels, yp.nbSamples, yp.peakSampleIndex,
                     yp.nTotalChannels, yp.samplingRate);
         }
@@ -1731,7 +1747,7 @@ int main(int argc, char **argv) {
         // but after argument parsing.
         // ---------------------------------------------------------------
         {
-            const KKYamlSpikeParams yp = kkReadYamlSpikeParams(FileBase, ElecNo);
+            const KKYamlSpikeParams yp = kkReadYamlSpikeParams(SessionBase, ElecNo);
             if (yp.valid && GroupChannelIds.empty() && !yp.channelIds.empty()) {
                 GroupChannelIds = yp.channelIds;
                 fprintf(stderr, "[YAML] GroupChannelIds=[");
