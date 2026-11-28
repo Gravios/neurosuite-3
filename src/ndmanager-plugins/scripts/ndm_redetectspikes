@@ -233,7 +233,9 @@ do
 	nChInGroup=$(yaml_read $session \
 		"//spikeDetection/channelGroups/group[$group]/channels/channel" \
 		| wc -w)
-	mergeSpecs="$mergeSpecs $session:$cleanStem:$group:$samplesInWaveform:$nChInGroup"
+	# the original files are the group's: under its base (databank layout); the cleaned stem's
+	# temporary files stay at the session
+	mergeSpecs="$mergeSpecs $(ndm_gbase "$session" "$group"):$cleanStem:$group:$samplesInWaveform:$nChInGroup"
 done
 
 process_mergespikes $mergeSpecs

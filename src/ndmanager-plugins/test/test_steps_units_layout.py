@@ -5,8 +5,8 @@ A session of two spike groups, group 2 on probeId 1, a .fil with spikes planted 
 channels.  The same session twice: flat (no databank key) and units (databank: {layout: units,
 version: 1}).  In each: ndm_detectspikes, ndm_extractspikes (standard and stderiv_S1),
 ndm_extractspikes --allMethods, ndm_alignspikes (re-cut from the session's .fil), ndm_pca, and
-ndm_klustakwik when KiloKlustaKwik is found; then ndm_spikecleaner and ndm_denoiseuniform on the
-untagged names
+ndm_klustakwik when KiloKlustaKwik is found; then ndm_spikecleaner, ndm_denoiseuniform, ndm_stripdat and
+ndm_redetectspikes on the untagged names
 (KILOKLUSTAKWIK_BIN, else KiloKlustaKwik or KiloKlustaKwik_cpu on PATH) -- KiloKlustaKwik is given
 the session's base and finds the group's directory and the session's YAML itself.
 
@@ -50,7 +50,8 @@ BINS = {k: find(v, k) for k, v in (
     ("process_alignspikes", "PROCESS_ALIGNSPIKES_BIN"),
     ("process_refeaturize", "PROCESS_REFEATURIZE_BIN"),
     ("process_spikecleaner", "PROCESS_SPIKECLEANER_BIN"),
-    ("process_denoiseuniform", "PROCESS_DENOISEUNIFORM_BIN"))}
+    ("process_denoiseuniform", "PROCESS_DENOISEUNIFORM_BIN"),
+    ("process_medianfilter", "PROCESS_MEDIANFILTER_BIN"))}
 if not all(BINS.values()) or not all(os.path.isfile(b) for b in BINS.values()):
     print(f"SKIPPED: engine binaries not found ({BINS})")
     sys.exit(0)
@@ -113,6 +114,18 @@ programs:
       - {{name: minAmplitude, value: 0, status: Optional}}
       - {{name: removeFlat, value: 1, status: Optional}}
       - {{name: dryRun, value: 0, status: Optional}}
+  - name: ndm_stripdat
+    parameters:
+      - {{name: redetectSpikes, value: 'no', status: Optional}}
+      - {{name: stripClusters, value: 'default', status: Optional}}
+      - {{name: overwrite, value: 'true', status: Optional}}
+      - {{name: subtractionMode, value: 'raw', status: Optional}}
+      - {{name: botmRidge, value: '1e-3', status: Optional}}
+      - {{name: autoStrip, value: 'true', status: Optional}}
+      - {{name: qualityTags, value: 'good,great,excellent', status: Optional}}
+  - name: ndm_hipass
+    parameters:
+      - {{name: windowHalfLength, value: 10, status: Optional}}
 """
 
 
@@ -128,6 +141,7 @@ def make(d, databank="", ns1=NS):
             for k, ch in enumerate(chans):
                 fil[c - 10:c + 22, ch] += w * (1.0, 0.7, 0.45, 0.25)[k if g == 1 else 3 - k]
     fil.round().clip(-32768, 32767).astype(np.int16).tofile(os.path.join(d, "s.fil"))
+    fil.round().clip(-32768, 32767).astype(np.int16).tofile(os.path.join(d, "s.dat"))   # the stripped .dat's source
     with open(os.path.join(d, "s.yaml"), "w") as fh:
         fh.write(yaml_text(databank, ns1))
 
@@ -189,17 +203,17 @@ def main():
 
         ff, fu = files(flat), files(units)
         top = sorted(n for n in fu if "/" not in n)
-        check(top == ["s.fil", "s.yaml"], "the units session keeps only the session-wide files at the top", top)
+        check(top == ["s.dat", "s.fil", "s.yaml"], "the units session keeps only the session-wide files at the top", top)
         g1 = sorted(n for n in fu if n.startswith("units/probe_0001/spk_group_0001/"))
         g2 = sorted(n for n in fu if n.startswith("units/probe_0002/spk_group_0002/"))
         def group_of(n):                   # the group in the name (custody's parse: a stage may follow it)
             return cst.parse_anchor(n.split("/")[-1]).group
         check(len(g1) >= 7 and len(g2) >= 7 and all(group_of(n) == 1 for n in g1)
-              and all(group_of(n) == 2 for n in g2) and len(g1) + len(g2) + 2 == len(fu),
+              and all(group_of(n) == 2 for n in g2) and len(g1) + len(g2) + 3 == len(fu),
               "every group file is in its group's directory: group 1 in probe_0001/spk_group_0001, group 2 (probeId 1) "
               "in probe_0002/spk_group_0002", sorted(fu))
         # (KiloKlustaKwik's .klg log and .model hold its paths and run time: not compared)
-        flat_group = sorted(n for n in ff if n not in ("s.fil", "s.yaml") and ".klg." not in n and ".model." not in n)
+        flat_group = sorted(n for n in ff if n not in ("s.dat", "s.fil", "s.yaml") and ".klg." not in n and ".model." not in n)
         same = [n for n in flat_group
                 if any(open(ff[n], "rb").read() == open(fu[u], "rb").read() for u in fu if u.endswith("/" + n))]
         nlog = sum(1 for n in g1 + g2 if ".klg." in n or ".model." in n)
@@ -268,13 +282,39 @@ def main():
                                    env=env, timeout=300)
                 logs[d] += f"== {script} rc={r.returncode}\n" + (r.stdout + r.stderr)[-1200:]
         legacy = [f"s.{t}.{g}" for g in (1, 2) for t in ("res", "spk")]
-        fu2 = files(units)
-        same = [n for n in legacy if any(u.endswith("/" + n) and "/spk_group_" in u
-                                         and open(fu2[u], "rb").read() == open(os.path.join(flat, n), "rb").read()
-                                         for u in fu2)]
-        check(same == legacy and "rc=0" in logs[units] and "rc=1" not in logs[units],
+
+        def same_legacy(names):
+            fu2 = files(units)
+            return [n for n in names if any(u.endswith("/" + n) and "/spk_group_" in u
+                                            and open(fu2[u], "rb").read() == open(os.path.join(flat, n), "rb").read()
+                                            for u in fu2)]
+        check(same_legacy(legacy) == legacy and "rc=0" in logs[units] and "rc=1" not in logs[units],
               "ndm_spikecleaner and ndm_denoiseuniform on the untagged names: in each group's directory, the flat run's bytes",
               logs[units][-1500:])
+
+        # ndm_stripdat (the sorted units subtracted from the session's .dat) and ndm_redetectspikes (spikes
+        # detected again in it, merged into the group's files)
+        for d in (flat, units):
+            for g, gdir in ((1, "units/probe_0001/spk_group_0001"), (2, "units/probe_0002/spk_group_0002")):
+                where = os.path.join(d, gdir) if d == units else d
+                src = os.path.join(where, f"s.clu.standard.{g}")
+                if os.path.isfile(src):
+                    shutil.copyfile(src, os.path.join(where, f"s.clu.{g}"))
+            logs[d] = ""
+            for script in ("ndm_stripdat", "ndm_redetectspikes"):
+                r = subprocess.run(["bash", os.path.join(SCRIPTS, script), "s"], cwd=d, capture_output=True, text=True,
+                                   env=env, timeout=600)
+                logs[d] += f"== {script} rc={r.returncode}\n" + (r.stdout + r.stderr)[-1500:]
+        clean_f = os.path.join(flat, "s-spkclean.dat")
+        clean_u = os.path.join(units, "s-spkclean.dat")
+        check(os.path.isfile(clean_u) and open(clean_u, "rb").read() == open(clean_f, "rb").read()
+              and "rc=0" in logs[units] and "rc=1" not in logs[units] and "rc=1" not in logs[flat],
+              "ndm_stripdat: the units session's s-spkclean.dat (at the top) is the flat one's -- the group's .res, .spk "
+              "and .clu read from its directory", logs[units][-2000:] + logs[flat][-800:])
+        merged = legacy + [f"s.clu.{g}" for g in (1, 2)]
+        check(same_legacy(merged) == merged,
+              "ndm_redetectspikes: the new spikes merged into each group's .res, .spk, .clu in its directory, "
+              "the flat run's bytes", sorted(set(merged) - set(same_legacy(merged))))
 
         # NEGATIVE CONTROL: a change the comparison must see
         make(other, key, ns1=40)
@@ -288,7 +328,7 @@ def main():
         r = subprocess.run(["bash", os.path.join(SCRIPTS, "ndm_detectspikes"), "s"], cwd=unknown, capture_output=True,
                            text=True, env=env, timeout=120)
         check(r.returncode != 0 and "version 9 is not known" in r.stderr + r.stdout
-              and sorted(files(unknown)) == ["s.fil", "s.yaml"],
+              and sorted(files(unknown)) == ["s.dat", "s.fil", "s.yaml"],
               "a layout version not known: the step refuses and writes nothing", (r.stdout + r.stderr)[-800:])
     finally:
         shutil.rmtree(td, ignore_errors=True)

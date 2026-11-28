@@ -369,8 +369,9 @@ PEOF
 groupSpecs=""
 for group in $(seq 1 $nElectrodeGroups)
 do
-	resFile=$session.res.$group
-	spkFile=$session.spk.$group
+	gb=$(ndm_gbase "$session" "$group") || exit $GENERAL_ERROR     # the group's files (databank layout)
+	resFile=$gb.res.$group
+	spkFile=$gb.spk.$group
 
 	if [ ! -f "$resFile" ] || [ ! -f "$spkFile" ]
 	then
@@ -389,7 +390,7 @@ do
 	check_mandatory_variable $nSamples   "missing nSamples for spike group $group"
 	check_mandatory_variable $peakSample "missing peakSampleIndex for spike group $group"
 
-	cluFile=$session.clu.$group
+	cluFile=$gb.clu.$group
 	[ ! -f "$cluFile" ] && cluFile="-"
 
 	# Attach the binary drift signal file for this probe (if it exists)
@@ -404,13 +405,13 @@ do
 
 	# ── Resolve strip spec for this group ────────────────────────────
 	# Priority:
-	#   1. Per-group sidecar $session.strip.$group  (user's explicit override)
+	#   1. Per-group sidecar <group base>.strip.$group  (user's explicit override)
 	#   2. Auto-generated from YAML 'units' quality labels (if autoStrip=true
 	#      and at least one 'units' entry exists for this group)
 	#   3. Global YAML stripClusters parameter
 	#   4. Built-in default: strip non-noise (exclude 0, 1)
-	sidecar="$session.strip.$group"
-	autoSidecar="$session.autostrip.$group"
+	sidecar="$gb.strip.$group"
+	autoSidecar="$gb.autostrip.$group"
 	# Remove stale auto-generated file from previous runs — we rebuild it
 	# each run so it stays in sync with the current YAML curation state.
 	rm -f "$autoSidecar"

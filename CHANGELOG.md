@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-11-28 | [ndm steps: stripdat and redetectspikes in the units databank layout](#2026-11-28--ndm-steps-stripdat-and-redetectspikes-in-the-units-databank-layout) |
 | 2026-11-28 | [databank: every file of a group moves with it, not only custody's types](#2026-11-28--databank-every-file-of-a-group-moves-with-it-not-only-custodys-types) |
 | 2026-11-28 | [ndm steps: re-extraction and the unmatched sub-cluster in the units databank layout](#2026-11-28--ndm-steps-re-extraction-and-the-unmatched-sub-cluster-in-the-units-databank-layout) |
 | 2026-11-28 | [ndm steps: alignment and spike clean-up in the units databank layout](#2026-11-28--ndm-steps-alignment-and-spike-clean-up-in-the-units-databank-layout) |
@@ -360,6 +361,25 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-11-28 — ndm steps: stripdat and redetectspikes in the units databank layout
+
+`ndm_stripdat` and `ndm_redetectspikes` read and merge each group's files in its directory. The stripped `.dat` stays at the session. The `units` step test now runs every check under ctest, KlustaKwik's included.
+
+<details>
+<summary>Details</summary>
+
+- **`ndm_stripdat`** reads each group's untagged `.res`, `.spk`, `.clu` and its `.strip`/`.autostrip` sidecars under the group's base. The session's `.dat`, the per-probe `.dat.drift.<n>` and the stripped `-spkclean.dat` stay at the session.
+- **`ndm_redetectspikes`** merges the spikes found again into the group's files under its base (`process_mergespikes`' original stem). The cleaned stem's temporary files stay at the session.
+- **`test_steps_units_layout.py`**: `ndm_stripdat`'s `s-spkclean.dat` in the units session is the flat run's. `ndm_redetectspikes`' merged `.res`/`.spk`/`.clu` in each group's directory are the flat run's bytes. The session now has a `.dat` too.
+- **Fix to the test's registration**:
+  - A binary of a subproject added after ndmanager-plugins (`KiloKlustaKwik_cpu`) was never passed to the test, so under ctest its KlustaKwik checks did not run; they had run only when the path was set by hand. The binaries are now passed with `$<TARGET_EXISTS:…>`, evaluated at generation.
+  - `process_medianfilter` was missing from the list, which made the whole test skip.
+  - Under ctest it now runs all 13 checks.
+
+</details>
 
 ---
 

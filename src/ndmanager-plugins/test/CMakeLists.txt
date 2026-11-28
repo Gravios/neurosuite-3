@@ -45,6 +45,7 @@ set(_ndm_bin_test_steps_units_layout
     PROCESS_REFEATURIZE_BIN           process_refeaturize
     PROCESS_SPIKECLEANER_BIN          process_spikecleaner
     PROCESS_DENOISEUNIFORM_BIN        process_denoiseuniform
+    PROCESS_MEDIANFILTER_BIN          process_medianfilter
     KILOKLUSTAKWIK_BIN                KiloKlustaKwik_cpu)
 set(_ndm_bin_test_extract_supersample
     PROCESS_EXTRACTSPIKES_BIN         process_extractspikes
@@ -78,10 +79,10 @@ foreach(_t IN LISTS _ndm_tests)
         set(_pairs ${_ndm_bin_${_name}})          # variable, target, variable, target ...
         while(_pairs)
             list(POP_FRONT _pairs _var _target)
-            if(TARGET ${_target})
-                set_property(TEST ndm_test_${_short} APPEND PROPERTY
-                    ENVIRONMENT "${_var}=$<TARGET_FILE:${_target}>")
-            endif()
+            # Evaluated when the build is generated, so a target of a subproject added after
+            # this one (KiloKlustaKwik_cpu) counts too; absent, the variable is left unset.
+            set_property(TEST ndm_test_${_short} APPEND PROPERTY
+                ENVIRONMENT "$<$<TARGET_EXISTS:${_target}>:${_var}=$<TARGET_FILE:${_target}>>")
         endwhile()
     endif()
 endforeach()
