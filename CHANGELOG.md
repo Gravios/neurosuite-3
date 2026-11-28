@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-11-28 | [databank.md: fiber-kit follows the layout](#2026-11-28--databankmd-fiber-kit-follows-the-layout) |
 | 2026-11-28 | [NeuroScope: a session file finds a group's .clu after a migration](#2026-11-28--neuroscope-a-session-file-finds-a-groups-clu-after-a-migration) |
 | 2026-11-28 | [ndm_setupgroups: new groups do not strand a units group's files](#2026-11-28--ndmsetupgroups-new-groups-do-not-strand-a-units-groups-files) |
 | 2026-11-28 | [process_aomconvert: a new session names its databank layout](#2026-11-28--processaomconvert-a-new-session-names-its-databank-layout) |
@@ -368,6 +369,24 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-11-28 — databank.md: fiber-kit follows the layout
+
+fiber-kit 0.74.1 reads and writes a units session's group files; `databank.md` says how (`neuro_io.layout_base`).
+
+<details>
+<summary>Details</summary>
+
+**Changes**
+
+- `databank.md` under *Using it*: fiber-kit's `neuro_io` works the other way round from the C++ and `ndm_resolve_io` rule. Its path functions take the session base and ask `layout_base(base, type, group)`. A group's base, or a base with no YAML beside it, passes through unchanged.
+- The program table: fiber-kit 0.74.1 and later follow the layout (fk-0049, fk-0050). This replaces the "not yet" row.
+
+Documentation only. The fiber-kit side is tested in fiber-kit (`test_neuro_io_units_layout.py`, `test_tune.py`).
+
+</details>
 
 ---
 

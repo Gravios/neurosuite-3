@@ -116,6 +116,11 @@ yet goes under probe 0.
 read the probes from the YAML themselves. Use `Session.group_base(g)`,
 `Session.resolve(...)`, `Session.method_path(...)` and the other methods.
 
+fiber-kit's `neuro_io` works the other way round. Its path functions
+(`session_path`, `resolve`, `resolve_any`, `resolve_input`, ...) take the
+session base and ask `layout_base(base, type, group)` for the group's base. A
+group's base, or a base with no YAML beside it, passes through unchanged.
+
 **bash:** a step's session is read once. `ndm_resolve_session` calls
 `ndm_layout_init`, which reads the layout and every group's base with one
 call. A layout or version the step does not know stops the step before it
@@ -184,7 +189,7 @@ session as if it were flat. Run it only on flat sessions.
 | `process_aomconvert` (`ndm_aom2dat`) | writes the key in the YAML it creates |
 | `ndm_setupgroups`, `ndm_plx2dat` | keep the key of the YAML they rewrite; `ndm_setupgroups` refuses groups that would strand a group's files (see below) |
 | NeuroScope | opens a group's `.clu` with the `.res` beside it. A `.nrs` keeps absolute paths; when one no longer exists, it looks in the session directory, then in the group's directories (`findSessionFile`) |
-| fiber-kit's tools | not yet |
+| fiber-kit (0.74.1 and later) | yes: `neuro_io`'s path functions take the session base and find the group's directory (`layout_base`); `fiber-pipeline` names the group's files there; a sub-session or a `fiber-tune` workspace is flat, with a flat YAML copy |
 
 ## A new session
 
