@@ -176,7 +176,9 @@ session as if it were flat. Run it only on flat sessions.
 | KiloKlustaKwik | given a session's base or a group's: finds the group's directory and the session's `.yaml` and `.fil` |
 | `ndm_databank`, `ndm_xml2yaml` | yes |
 | `ndm_extractemg` | yes: its `.emg.<id>`, `.res.emg.<id>` and `.spk.emg.<id>` are named by probe and stay at the session |
-| the session creators (`ndm_plx2dat`, `process_aomconvert`, `ndm_setupgroups`), NeuroScope, fiber-kit's tools | not yet |
+| `process_aomconvert` (`ndm_aom2dat`) | writes the key in the YAML it creates |
+| `ndm_setupgroups`, `ndm_plx2dat` | keep the key of the YAML they rewrite |
+| NeuroScope, fiber-kit's tools | not yet |
 
 ## A new session
 
@@ -184,9 +186,11 @@ A session YAML written from scratch gets `units`, version 1, which is the
 default for new sessions. The one exception is a directory that already holds
 a group's files in the flat layout, such as an XML session saved as YAML, or
 files from before the layouts existed. That session is flat, and its key says
-so. ParameterYamlWriter (ndmanager) and `ndm_xml2yaml` follow this rule. The check is `flatGroupFilesExist(dir, name)` (`flat_group_files_exist`,
+so. ParameterYamlWriter (ndmanager), `ndm_xml2yaml` and `process_aomconvert`
+(`ndm_aom2dat`) follow this rule. The check is `flatGroupFilesExist(dir, name)` (`flat_group_files_exist`,
 `ndm_flat_group_files`). A YAML that is edited or saved over keeps the key it
-has, so a session without one stays flat.
+has, so a session without one stays flat. This includes the steps that rewrite it:
+`ndm_setupgroups` and `ndm_plx2dat` (`process_plxyaml.py`).
 
 ## A layout or version not known
 

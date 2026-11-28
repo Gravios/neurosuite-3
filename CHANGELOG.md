@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-11-28 | [process_aomconvert: a new session names its databank layout](#2026-11-28--processaomconvert-a-new-session-names-its-databank-layout) |
 | 2026-11-28 | [databank: the EMG files stay at the session](#2026-11-28--databank-the-emg-files-stay-at-the-session) |
 | 2026-11-28 | [ndm steps: autoklusta, multichannel PCA and lfp in the units databank layout](#2026-11-28--ndm-steps-autoklusta-multichannel-pca-and-lfp-in-the-units-databank-layout) |
 | 2026-11-28 | [ndm steps: the drift steps in the units databank layout](#2026-11-28--ndm-steps-the-drift-steps-in-the-units-databank-layout) |
@@ -365,6 +366,28 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-11-28 — process_aomconvert: a new session names its databank layout
+
+The session YAML that `process_aomconvert` creates says `databank: {layout: units, version: 1}`, or `flat` beside flat group files; `ndm_setupgroups` and `ndm_plx2dat` are checked to keep the key.
+
+<details>
+<summary>Details</summary>
+
+**Changes**
+
+- `process_aomconvert` (`ndm_aom2dat`) writes `databank: {layout: units, version: 1}` in the session YAML it creates, with the session schema (`kSessionSchema`, 1.1) instead of `'1.0'`. When the directory already holds a flat group file of the session, it writes `flat` (`flatGroupFilesExist`), the same rule ParameterYamlWriter and `ndm_xml2yaml` follow.
+- `databank.md` names `process_aomconvert` among the writers of a new session. It also names the steps that rewrite a YAML and keep its key (`ndm_setupgroups`, `ndm_plx2dat`).
+
+**Tests** (`test_session_creators_databank.py`, new; `PROCESS_AOMCONVERT_BIN` from the build when HDF5 is found)
+
+- A synthetic AlphaOmega `.mat` (h5py) is converted twice. In an empty directory the YAML says `units`; in one holding `s.clu.1` it says `flat`. Both say schema 1.1. `ndm_resolve_io` reads the layout back and PyYAML reads the whole file. Negative control: main's `process_aomconvert` fails both checks.
+- `process_setupgroups.py` and `process_plxyaml.py` rewrite a units YAML, with the key in flow form and in block form. The key survives each time.
+- Without h5py or the binary, the conversion part is skipped.
+
+</details>
 
 ---
 
