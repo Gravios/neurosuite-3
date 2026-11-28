@@ -6,7 +6,7 @@ channels.  The same session twice: flat (no databank key) and units (databank: {
 version: 1}).  In each: ndm_detectspikes, ndm_extractspikes (standard and stderiv_S1),
 ndm_extractspikes --allMethods, ndm_alignspikes (re-cut from the session's .fil), ndm_pca, and
 ndm_klustakwik when KiloKlustaKwik is found; then ndm_spikecleaner, ndm_denoiseuniform, ndm_stripdat,
-ndm_redetectspikes and process_localise on the untagged names
+ndm_redetectspikes, process_localise and ndm_drifttracker on the untagged names
 (KILOKLUSTAKWIK_BIN, else KiloKlustaKwik or KiloKlustaKwik_cpu on PATH) -- KiloKlustaKwik is given
 the session's base and finds the group's directory and the session's YAML itself.
 
@@ -55,6 +55,9 @@ BINS = {k: find(v, k) for k, v in (
 if not all(BINS.values()) or not all(os.path.isfile(b) for b in BINS.values()):
     print(f"SKIPPED: engine binaries not found ({BINS})")
     sys.exit(0)
+PDT = os.environ.get("PROCESS_DRIFTTRACKER_BIN") or shutil.which("process_drifttracker")
+if PDT and not os.path.isfile(PDT):
+    PDT = None
 KK = os.environ.get("KILOKLUSTAKWIK_BIN") or shutil.which("KiloKlustaKwik") or shutil.which("KiloKlustaKwik_cpu")
 if KK and not os.path.isfile(KK):
     KK = None
@@ -181,6 +184,8 @@ def main():
         os.makedirs(bind)
         for name, path in BINS.items():
             os.symlink(os.path.abspath(path), os.path.join(bind, name))
+        if PDT:
+            os.symlink(os.path.abspath(PDT), os.path.join(bind, "process_drifttracker"))
         if KK:
             os.symlink(os.path.abspath(KK), os.path.join(bind, "KiloKlustaKwik"))
         else:
@@ -343,6 +348,28 @@ def main():
         check("rc=1" not in lo[flat] + lo[units] and same_legacy(loc) == loc and os.path.isfile(os.path.join(units, "s.loc.yaml")),
               "process_localise: each group's .spk and .clu read from its directory, its .loc there, the flat run's bytes; "
               "the .loc.yaml summary at the session", lo[flat][-700:] + "\n--- units ---\n" + lo[units][-700:])
+
+        # the drift steps: ndm_drifttracker runs on the untagged names; the Python drift processes,
+        # which need probe geometry and curated units, are checked for where they look
+        if PDT:
+            o = run_both("ndm_drifttracker")
+            # (its exit status is not checked: it ends on print_footer, which nothing defines -- found on
+            # main, not fixed here -- after writing its files)
+            dt = [f"s.clu.{g}.drift" for g in (1, 2)]
+            check(same_legacy(dt) == dt and "wrote units/probe_0002/spk_group_0002/s.clu.2.drift" in o[units][1],
+                  "ndm_drifttracker: each group's .clu.<g>.drift in its directory, the flat run's bytes", o[units][1])
+        else:
+            print("  skip: process_drifttracker not found; ndm_drifttracker not run")
+        sys.path.insert(0, SCRIPTS)
+        import process_driftcorrect as pdc                 # noqa: E402
+        import process_estimatedrift as ped                # noqa: E402
+        ub = os.path.join(units, "s")
+        g2 = os.path.join(units, "units", "probe_0002", "spk_group_0002", "s")
+        r = pdc.resolve_spk_path(ub, 2)
+        check(ped.group_base(ub, 2) == g2 and pdc.group_base(ub, 2) == g2 and r is not None
+              and r[0].startswith(g2 + ".spk.") and pdc.output_spk_path(ub, 2, False) == g2 + ".spkC.2",
+              "process_estimatedrift / process_driftcorrect look for group 2's files in probe_0002/spk_group_0002",
+              (ped.group_base(ub, 2), r))
 
         # NEGATIVE CONTROL: a change the comparison must see
         make(other, key, ns1=40)

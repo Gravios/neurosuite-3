@@ -121,6 +121,7 @@
  ***************************************************************************/
 
 #include <algorithm>
+#include <neurosuite/core/databank.hpp>   // which directory a group's files are in
 #include <neurosuite/core/fileops.hpp>
 #include <cerrno>
 #include <cmath>
@@ -2280,9 +2281,16 @@ int main(int argc, char** argv)
     fillFromYaml(p);
     if (!validateGeometry(p)) return 2;
 
-    // Build file paths.
+    // Build file paths: the group's files are under its base (databank.hpp: its directory in
+    // a units session); the session's YAML stays at sessionBase.
+    const neurosuite::databank::Session place = neurosuite::databank::sessionOfBase(p.sessionBase);
+    if (!place.ok) {
+        std::fprintf(stderr, "ERROR: %s: %s; nothing done\n", p.sessionBase.c_str(), place.problem.c_str());
+        return 2;
+    }
+    const std::string groupBase = place.groupBase(p.grp);
     auto path = [&](const std::string& ext) {
-        return p.sessionBase + "." + ext + "." + std::to_string(p.grp);
+        return groupBase + "." + ext + "." + std::to_string(p.grp);
     };
     const std::string resPath = path("res");
     const std::string cluPath = path("clu");
@@ -2319,7 +2327,7 @@ int main(int argc, char** argv)
     }
 
     const std::string outClu  = cluPath + "." + p.outCluTag;
-    const std::string outYaml = p.sessionBase + ".drift." +
+    const std::string outYaml = groupBase + ".drift." +
                                 std::to_string(p.grp) + ".yaml";
 
     if (p.verbose) {

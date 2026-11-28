@@ -82,6 +82,19 @@ from typing import Optional
 # Shared channel → site binding (probe_geometry.py, next to this script).
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import probe_geometry  # noqa: E402
+import ndm_resolve_io  # noqa: E402
+
+_GROUP_BASES = {}
+
+
+def group_base(session, group):
+    """The base of a spike group's files: ``session`` in a flat session, its directory
+    (units/probe_<PPPP>/spk_group_<GGGG>/<name>) in a units one (ndm_resolve_io, the
+    databank layout).  Session-wide files (.dat, .dat.drift.<n>, .drift) keep ``session``."""
+    key = (session, group)
+    if key not in _GROUP_BASES:
+        _GROUP_BASES[key] = ndm_resolve_io.session_of_base(session).group_base(group)
+    return _GROUP_BASES[key]
 
 # ─────────────────────────────────────────────────────────────────────────────
 # CLI
@@ -699,15 +712,16 @@ def estimate_shank_drift(
         weight_mode: str = "geometry",
 ) -> Optional[dict]:
 
-    res_path = f"{session}.res.{group_idx}"
-    clu_path = f"{session}.clu.{group_idx}"
+    gb = group_base(session, group_idx)
+    res_path = f"{gb}.res.{group_idx}"
+    clu_path = f"{gb}.clu.{group_idx}"
     # Prefer .spkD.N (stderiv pipeline) over .spk.N.  Same on-disk layout —
     # int16 sample-major, full nCG channels (the stderiv transform is
     # in-place, no channel is dropped: see STANDARDIZATION.md §3.3).
     # Channel-dropping happens at .fetD time, not .spkD time, so n_sites
     # is exactly len(depths) for both paths.
-    _spkD = f"{session}.spkD.{group_idx}"
-    _spk  = f"{session}.spk.{group_idx}"
+    _spkD = f"{gb}.spkD.{group_idx}"
+    _spk  = f"{gb}.spk.{group_idx}"
     spk_path = _spkD if os.path.isfile(_spkD) else _spk
 
     if not os.path.isfile(res_path) or not os.path.isfile(clu_path):

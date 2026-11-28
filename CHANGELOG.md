@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-11-28 | [ndm steps: the drift steps in the units databank layout](#2026-11-28--ndm-steps-the-drift-steps-in-the-units-databank-layout) |
 | 2026-11-28 | [ndm steps: collision decomposition and localisation in the units databank layout](#2026-11-28--ndm-steps-collision-decomposition-and-localisation-in-the-units-databank-layout) |
 | 2026-11-28 | [ndm steps: stripdat and redetectspikes in the units databank layout](#2026-11-28--ndm-steps-stripdat-and-redetectspikes-in-the-units-databank-layout) |
 | 2026-11-28 | [databank: every file of a group moves with it, not only custody's types](#2026-11-28--databank-every-file-of-a-group-moves-with-it-not-only-custodys-types) |
@@ -362,6 +363,30 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-11-28 — ndm steps: the drift steps in the units databank layout
+
+`ndm_estimatedrift`, `ndm_driftcorrect`, `ndm_applydrift` and `ndm_drifttracker` read and write each group's files in its directory. The session's `.dat`, `.dat.drift.<n>` and `.drift` stay at the session.
+
+<details>
+<summary>Details</summary>
+
+- **`process_estimatedrift.py`** reads each group's `.res`/`.clu`/`.spk` under the group's base (`group_base`, from `ndm_resolve_io`).
+- **`process_driftcorrect.py`** resolves each group's `.spk`, `.res` and its `.spkC`/`.spkCD` output under the group's base.
+- **`process_applydrift.py`** writes each group's `.chunks` under the group's base.
+- **`process_drifttracker`** is given the session's base and finds the group's directory itself, for the `.res`, `.clu`, `.spk`, the `.clu.<g>.drift` it writes and the `.drift.<g>.yaml`.
+- **The four `ndm_*` scripts** check their inputs under the group's base.
+- **What stays at the session**: the `.dat`, the per-probe `.dat.drift.<n>` and the `.drift`.
+- **`test_steps_units_layout.py`**:
+  - `ndm_drifttracker` writes each group's `.clu.<g>.drift` in its directory, the flat run's bytes.
+  - `process_estimatedrift`/`process_driftcorrect` look for group 2's files in `probe_0002/spk_group_0002`.
+  - The existing flat drift tests (`probe_average_drift`, `applydrift_fallback`) still pass.
+- **Found on main, not fixed here**: `ndm_drifttracker` calls `print_footer`, which nothing defines, and exits non-zero after writing its files. The test does not check its exit status.
+- **Not tested on a units session**: `ndm_estimatedrift`, `ndm_driftcorrect` and `ndm_applydrift` end to end. They need probe geometry and curated units.
+
+</details>
 
 ---
 

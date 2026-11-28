@@ -87,7 +87,7 @@ nSpikeGroups=$(yaml_count "$session" "//spikeDetection/channelGroups/group")
 # shared copy (matching process_driftcorrect.py's resolve_spk_path).
 spk_count=0
 for (( g=1; g<=nSpikeGroups; g++ )); do
-    ndm_resolve "$session" spk "$g" stderiv >/dev/null && (( spk_count++ ))
+    ndm_resolve "$(ndm_gbase "$session" "$g")" spk "$g" stderiv >/dev/null && (( spk_count++ ))
 done
 [ "$spk_count" -eq 0 ] && {
     echo_error "No .spk files found. Run ndm_extractspikes(_stderiv) first."

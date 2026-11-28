@@ -69,17 +69,18 @@ spkSuffix=$(read_script_parameter     "$session" ndm_drifttracker spkSuffix);   
 
 # Loop over spike groups
 for (( g=1; g<=nSpikeGroups; g++ )); do
-    # Skip groups without the input triple
-    [ ! -f "${session}.res.${g}" ] && continue
-    [ ! -f "${session}.clu.${g}" ] && continue
-    [ ! -f "${session}.${spkSuffix}.${g}" ] && {
-        echo_warning "skipping group $g: ${session}.${spkSuffix}.${g} missing"
+    # Skip groups without the input triple (the group's files: under its base, databank layout)
+    gb=$(ndm_gbase "$session" "$g") || exit $GENERAL_ERROR
+    [ ! -f "${gb}.res.${g}" ] && continue
+    [ ! -f "${gb}.clu.${g}" ] && continue
+    [ ! -f "${gb}.${spkSuffix}.${g}" ] && {
+        echo_warning "skipping group $g: ${gb}.${spkSuffix}.${g} missing"
         continue
     }
 
     # Avoid clobbering a prior run
-    outputs_exist "${session}.clu.${g}.drift" && {
-        echo_message "  group $g: ${session}.clu.${g}.drift exists; skipping"
+    outputs_exist "${gb}.clu.${g}.drift" && {
+        echo_message "  group $g: ${gb}.clu.${g}.drift exists; skipping"
         continue
     }
 

@@ -97,6 +97,19 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ndm_resolve_io
 
 
+_GROUP_BASES = {}
+
+
+def group_base(session, group):
+    """The base of a spike group's files: ``session`` in a flat session, its directory
+    (units/probe_<PPPP>/spk_group_<GGGG>/<name>) in a units one (ndm_resolve_io, the
+    databank layout).  Session-wide files (.dat, .dat.drift.<n>, .drift) keep ``session``."""
+    key = (session, group)
+    if key not in _GROUP_BASES:
+        _GROUP_BASES[key] = ndm_resolve_io.session_of_base(session).group_base(group)
+    return _GROUP_BASES[key]
+
+
 # ─────────────────────────────────────────────────────────────────────────────
 # CLI
 # ─────────────────────────────────────────────────────────────────────────────
@@ -299,7 +312,7 @@ def resolve_spk_path(session: str, group_idx: int) -> Optional[tuple[str, bool]]
     finds a .spk.stderiv.N that the legacy glued .spkD.N name would have missed.
     is_stderiv reflects the file actually resolved.
     """
-    r = ndm_resolve_io.resolve(session, "spk", group_idx, "stderiv")
+    r = ndm_resolve_io.resolve(group_base(session, group_idx), "spk", group_idx, "stderiv")
     if not r.found:
         return None
     return r.path, ndm_resolve_io.resolved_is_stderiv(r)
@@ -308,7 +321,7 @@ def resolve_spk_path(session: str, group_idx: int) -> Optional[tuple[str, bool]]
 def output_spk_path(session: str, group_idx: int, is_stderiv: bool) -> str:
     """``.spkC.N`` / ``.spkCD.N`` matching the input variant."""
     suffix = "spkCD" if is_stderiv else "spkC"
-    return f"{session}.{suffix}.{group_idx}"
+    return f"{group_base(session, group_idx)}.{suffix}.{group_idx}"
 
 
 def read_drift_signal(path: str) -> np.ndarray:
@@ -492,7 +505,7 @@ def process_group(session:               str,
         return 0
 
     # ── Read .res to align spikes with drift signal ────────────────────
-    res_path = f"{session}.res.{group_idx}"
+    res_path = f"{group_base(session, group_idx)}.res.{group_idx}"
     if not os.path.isfile(res_path):
         print(f"  group {group_idx}: missing {res_path} — cannot align "
               "drift to spike timestamps", file=sys.stderr)

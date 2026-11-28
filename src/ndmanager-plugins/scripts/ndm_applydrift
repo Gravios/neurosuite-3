@@ -145,12 +145,13 @@ if [ "$runKlustaKwik" = "true" ] || [ "$runKlustaKwik" = "1" ]; then
 
     overallStatus=$NO_ERROR
     for g in "${targetGroups[@]}"; do
-        chunksFile="$session.chunks.$g"
+        gb=$(ndm_gbase "$session" "$g") || exit $GENERAL_ERROR     # the group's files (databank layout)
+        chunksFile="$gb.chunks.$g"
         if [ ! -f "$chunksFile" ]; then
             echo_error "Chunks file $chunksFile missing — skipping group $g"
             continue
         fi
-        inputs_missing "$(ndm_method_path "$session" fet "$g" "$method")" && {
+        inputs_missing "$(ndm_method_path "$gb" fet "$g" "$method")" && {
             echo_message "  Group $g: .fet.$method.$g file missing — skipping"
             continue
         }

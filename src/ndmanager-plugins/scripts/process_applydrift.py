@@ -58,8 +58,12 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 from __future__ import annotations
 import argparse
+import os
 import sys
 import yaml
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ndm_resolve_io  # noqa: E402  (the databank layout: which directory a group's files are in)
 from pathlib import Path
 from typing import Optional
 
@@ -472,7 +476,8 @@ def main() -> int:
         target_groups = [args.source_group] + target_groups
 
     for g in target_groups:
-        out_path = f"{args.session}.chunks.{g}"
+        # a group's file: under the group's base (its directory in a units session)
+        out_path = f"{ndm_resolve_io.session_of_base(args.session).group_base(g)}.chunks.{g}"
         write_chunks_file(
             path          = out_path,
             boundaries    = boundaries,

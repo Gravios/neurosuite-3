@@ -54,7 +54,7 @@ nSpikeGroups=$(yaml_count "$session" "//spikeDetection/channelGroups/group")
 
 clu_count=0
 for (( g=1; g<=nSpikeGroups; g++ )); do
-    [ -f "$session.clu.$g" ] && (( clu_count++ ))
+    [ -f "$(ndm_gbase "$session" "$g").clu.$g" ] && (( clu_count++ ))
 done
 [ "$clu_count" -eq 0 ] && {
     echo_error "No .clu files found. Run spike sorting and curation first."; exit $INPUTS_MISSING; }
