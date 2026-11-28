@@ -4,7 +4,9 @@
 A session of two spike groups, group 2 on probeId 1, a .fil with spikes planted on both groups'
 channels.  The same session twice: flat (no databank key) and units (databank: {layout: units,
 version: 1}).  In each: ndm_detectspikes, ndm_extractspikes (standard and stderiv_S1),
-ndm_extractspikes --allMethods, ndm_pca, and ndm_klustakwik when KiloKlustaKwik is found
+ndm_extractspikes --allMethods, ndm_alignspikes (re-cut from the session's .fil), ndm_pca, and
+ndm_klustakwik when KiloKlustaKwik is found; then ndm_spikecleaner and ndm_denoiseuniform on the
+untagged names
 (KILOKLUSTAKWIK_BIN, else KiloKlustaKwik or KiloKlustaKwik_cpu on PATH) -- KiloKlustaKwik is given
 the session's base and finds the group's directory and the session's YAML itself.
 
@@ -28,6 +30,8 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCRIPTS = os.path.join(HERE, "..", "scripts")
+sys.path.insert(0, SCRIPTS)
+import ndm_resolve_io as cst   # noqa: E402
 
 
 def find(var, name):
@@ -42,7 +46,11 @@ BINS = {k: find(v, k) for k, v in (
     ("process_pca", "PROCESS_PCA_BIN"),
     ("process_mergefeatures", "PROCESS_MERGEFEATURES_BIN"),
     ("process_pca_stderiv", "PROCESS_PCA_STDERIV_BIN"),
-    ("process_medianthreshold", "PROCESS_MEDIANTHRESHOLD_BIN"))}
+    ("process_medianthreshold", "PROCESS_MEDIANTHRESHOLD_BIN"),
+    ("process_alignspikes", "PROCESS_ALIGNSPIKES_BIN"),
+    ("process_refeaturize", "PROCESS_REFEATURIZE_BIN"),
+    ("process_spikecleaner", "PROCESS_SPIKECLEANER_BIN"),
+    ("process_denoiseuniform", "PROCESS_DENOISEUNIFORM_BIN"))}
 if not all(BINS.values()) or not all(os.path.isfile(b) for b in BINS.values()):
     print(f"SKIPPED: engine binaries not found ({BINS})")
     sys.exit(0)
@@ -88,6 +96,23 @@ programs:
       - {{name: method, value: standard, status: Optional}}
       - {{name: noiseWindows, value: 100, status: Optional}}
       - {{name: dedupSamples, value: 0, status: Optional}}
+  - name: ndm_alignspikes
+    parameters:
+      - {{name: maxShift, value: 3, status: Optional}}
+      - {{name: minScore, value: 0.0, status: Optional}}
+      - {{name: method, value: standard, status: Optional}}
+      - {{name: topChannels, value: 0, status: Optional}}
+      - {{name: alignSigma, value: 0.0, status: Optional}}
+  - name: ndm_spikecleaner
+    parameters:
+      - {{name: removeFlatChannels, value: 1, status: Optional}}
+      - {{name: dryRun, value: 0, status: Optional}}
+  - name: ndm_denoiseuniform
+    parameters:
+      - {{name: uniformityThreshold, value: 0.30, status: Optional}}
+      - {{name: minAmplitude, value: 0, status: Optional}}
+      - {{name: removeFlat, value: 1, status: Optional}}
+      - {{name: dryRun, value: 0, status: Optional}}
 """
 
 
@@ -120,7 +145,9 @@ def run_steps(d, env):
     steps = [("ndm_detectspikes", []), ("ndm_extractspikes", []),
              ("ndm_extractspikes", ["--method", "stderiv_S1"]),
              ("ndm_extractspikes", ["--allMethods"]),
+             ("ndm_alignspikes", []),
              ("ndm_pca", ["--method", "standard"]), ("ndm_pca", ["--method", "stderiv_S1"])]
+    # (ndm_refeaturize is not run: on main it fails in process_mergefeatures whatever the layout)
     if KK:
         steps.append(("ndm_klustakwik", []))
     for script, args in steps:
@@ -165,8 +192,10 @@ def main():
         check(top == ["s.fil", "s.yaml"], "the units session keeps only the session-wide files at the top", top)
         g1 = sorted(n for n in fu if n.startswith("units/probe_0001/spk_group_0001/"))
         g2 = sorted(n for n in fu if n.startswith("units/probe_0002/spk_group_0002/"))
-        check(len(g1) >= 7 and len(g2) >= 7 and all(n.split("/")[-1].endswith(".1") for n in g1)
-              and all(n.split("/")[-1].endswith(".2") for n in g2) and len(g1) + len(g2) + 2 == len(fu),
+        def group_of(n):                   # the group in the name (custody's parse: a stage may follow it)
+            return cst.parse_anchor(n.split("/")[-1]).group
+        check(len(g1) >= 7 and len(g2) >= 7 and all(group_of(n) == 1 for n in g1)
+              and all(group_of(n) == 2 for n in g2) and len(g1) + len(g2) + 2 == len(fu),
               "every group file is in its group's directory: group 1 in probe_0001/spk_group_0001, group 2 (probeId 1) "
               "in probe_0002/spk_group_0002", sorted(fu))
         # (KiloKlustaKwik's .klg log and .model hold its paths and run time: not compared)
@@ -203,6 +232,27 @@ def main():
             check(r.returncode == 0 and "[databank]" not in r.stderr and os.path.isfile(os.path.join(gd, "t.clu.standard.2"))
                   and f"[YAML] {os.path.join(gd, 't')}.yaml group 2" in r.stderr,
                   "a sub-session with its own flat YAML beside the group's files: its bases are its own", r.stderr[-800:])
+
+        # the steps that work on the untagged legacy names (<base>.res.<g>, <base>.spk.<g>)
+        logs = {}
+        for d in (flat, units):
+            logs[d] = ""
+            for g, gdir in ((1, "units/probe_0001/spk_group_0001"), (2, "units/probe_0002/spk_group_0002")):
+                where = os.path.join(d, gdir) if d == units else d
+                for t in ("res", "spk"):
+                    shutil.copyfile(os.path.join(where, f"s.{t}.standard.{g}"), os.path.join(where, f"s.{t}.{g}"))
+            for script in ("ndm_spikecleaner", "ndm_denoiseuniform"):
+                r = subprocess.run(["bash", os.path.join(SCRIPTS, script), "s"], cwd=d, capture_output=True, text=True,
+                                   env=env, timeout=300)
+                logs[d] += f"== {script} rc={r.returncode}\n" + (r.stdout + r.stderr)[-1200:]
+        legacy = [f"s.{t}.{g}" for g in (1, 2) for t in ("res", "spk")]
+        fu2 = files(units)
+        same = [n for n in legacy if any(u.endswith("/" + n) and "/spk_group_" in u
+                                         and open(fu2[u], "rb").read() == open(os.path.join(flat, n), "rb").read()
+                                         for u in fu2)]
+        check(same == legacy and "rc=0" in logs[units] and "rc=1" not in logs[units],
+              "ndm_spikecleaner and ndm_denoiseuniform on the untagged names: in each group's directory, the flat run's bytes",
+              logs[units][-1500:])
 
         # NEGATIVE CONTROL: a change the comparison must see
         make(other, key, ns1=40)

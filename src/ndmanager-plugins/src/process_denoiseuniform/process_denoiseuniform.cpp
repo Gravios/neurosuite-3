@@ -107,6 +107,7 @@
 #include "process_denoiseuniform.h"
 
 #include <iostream>
+#include <neurosuite/core/databank.hpp>
 #include <neurosuite/core/fileio64.hpp>
 #include <neurosuite/core/fileops.hpp>
 #include <neurosuite/core/neurofileio.h>   // isBinaryCountHeader
@@ -287,8 +288,15 @@ int main(int argc, char *argv[])
     }
 
     // ---- positional args ----
-    string basename   = argv[1];
     string group      = argv[2];
+    // The group's files are under its base: the session's in a flat session, its directory
+    // in a units one (neurosuite/core/databank.hpp).  The base given is the session's.
+    const neurosuite::databank::Session session = neurosuite::databank::sessionOfBase(argv[1]);
+    if (!session.ok) {
+        fprintf(stderr, "process_denoiseuniform: %s: %s; nothing done\n", argv[1], session.problem.c_str());
+        return EXIT_FAILURE;
+    }
+    string basename   = session.groupBase(atoi(group.c_str()));
     int    nChannels  = atoi(argv[3]);
     int    nSamples   = atoi(argv[4]);
     int    resolution = atoi(argv[5]);

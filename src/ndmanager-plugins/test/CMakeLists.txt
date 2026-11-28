@@ -41,6 +41,10 @@ set(_ndm_bin_test_steps_units_layout
     PROCESS_MERGEFEATURES_BIN         process_mergefeatures
     PROCESS_PCA_STDERIV_BIN           process_pca_stderiv
     PROCESS_MEDIANTHRESHOLD_BIN       process_medianthreshold
+    PROCESS_ALIGNSPIKES_BIN           process_alignspikes
+    PROCESS_REFEATURIZE_BIN           process_refeaturize
+    PROCESS_SPIKECLEANER_BIN          process_spikecleaner
+    PROCESS_DENOISEUNIFORM_BIN        process_denoiseuniform
     KILOKLUSTAKWIK_BIN                KiloKlustaKwik_cpu)
 set(_ndm_bin_test_extract_supersample
     PROCESS_EXTRACTSPIKES_BIN         process_extractspikes

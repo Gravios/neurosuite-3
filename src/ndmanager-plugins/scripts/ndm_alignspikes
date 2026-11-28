@@ -133,7 +133,8 @@ for group in $(seq 1 $nElectrodeGroups); do
 
     # Resolve the shared waveform / timestamp files (fall back to the existing
     # copy when no method-tagged one exists).
-    spkFile=$(ndm_resolve_shared "$session" spk "$group" "$method")
+    gb=$(ndm_gbase "$session" "$group") || exit $GENERAL_ERROR      # the group's files (databank layout)
+    spkFile=$(ndm_resolve_shared "$gb" spk "$group" "$method")
     if [ ! -f "$spkFile" ]; then
         echo_warning "  group $group: no .spk for group $group (method $method) — skipping"
         nSkipped=$((nSkipped + 1))
@@ -145,7 +146,7 @@ for group in $(seq 1 $nElectrodeGroups); do
     # does.  ndm_resolve_shared only tries method -> standard -> untagged, so a .res
     # written under a different token (detection at stderiv, alignment asked for
     # stderiv_C5) was reported missing when it was right there.
-    resFile=$(ndm_resolve_any "$session" res "$group" "$method")
+    resFile=$(ndm_resolve_any "$gb" res "$group" "$method")
     if [ -z "$resFile" ] || [ ! -f "$resFile" ]; then
         echo_warning "  group $group: no .res for group $group (any method) — skipping"
         nSkipped=$((nSkipped + 1))
@@ -201,7 +202,7 @@ for group in $(seq 1 $nElectrodeGroups); do
     # Archive stale feature and PCA basis files so ndm_pca re-computes from
     # scratch (chain-of-custody: .fet.<method>.N / .pca.<method>.N).
     for ext in fet pca; do
-        f=$(ndm_method_path "$session" "$ext" "$group" "$method")
+        f=$(ndm_method_path "$gb" "$ext" "$group" "$method")
         if [ -f "$f" ]; then
             mv "$f" "${f}.prealign"
             echo_info "  group $group: moved $f → ${f}.prealign (re-run ndm_pca)"

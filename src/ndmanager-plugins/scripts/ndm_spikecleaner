@@ -118,10 +118,12 @@ once()
 		exit $GENERAL_ERROR
 	fi
 
-	# ---- required input files ----
+	# ---- required input files (the group's: under its base, databank layout) ----
+	local gs
+	gs=$(ndm_gbase "$session" "$electrodeGroup") || exit $GENERAL_ERROR
 	inputs_missing "$session.$param_ext" \
-	               "$session.res.$electrodeGroup" \
-	               "$session.spk.$electrodeGroup" \
+	               "$gs.res.$electrodeGroup" \
+	               "$gs.spk.$electrodeGroup" \
 		&& exit $INPUTS_MISSING
 
 	# ---- per-group parameters ----
@@ -144,8 +146,8 @@ once()
 		# Back up all files that may be modified (only if backup doesn't exist)
 		for ext in res spk fet clu
 		do
-			src="$session.$ext.$electrodeGroup"
-			dst="$backupDir/$src.bak"
+			src="$gs.$ext.$electrodeGroup"
+			dst="$backupDir/$(basename "$src").bak"
 			if [ -f "$src" ] && [ ! -f "$dst" ]
 			then
 				cp "$src" "$dst" && echo_info "  backed up: $dst"
@@ -157,18 +159,18 @@ once()
 
 		# process_spikecleaner needs the .spk.bak to re-read original waveforms
 		# when writing the filtered output — ensure the backup exists
-		if [ ! -f "$backupDir/$session.spk.$electrodeGroup.bak" ]
+		if [ ! -f "$backupDir/$(basename "$gs").spk.$electrodeGroup.bak" ]
 		then
-			echo_error "backup of $session.spk.$electrodeGroup was not created; aborting"
+			echo_error "backup of $gs.spk.$electrodeGroup was not created; aborting"
 			exit $GENERAL_ERROR
 		fi
 
 		# Symlink/copy the .spk.bak to the working dir so the binary can find it
 		# (process_spikecleaner looks for basename.spk.group.bak in the cwd)
-		if [ ! -f "$session.spk.$electrodeGroup.bak" ]
+		if [ ! -f "$gs.spk.$electrodeGroup.bak" ]
 		then
-			cp "$backupDir/$session.spk.$electrodeGroup.bak" \
-			   "$session.spk.$electrodeGroup.bak"
+			cp "$backupDir/$(basename "$gs").spk.$electrodeGroup.bak" \
+			   "$gs.spk.$electrodeGroup.bak"
 		fi
 	fi
 
@@ -191,7 +193,7 @@ once()
 	# ---- clean up the local .bak copy ----
 	if [ "$dryRun" -ne 1 ] 2>/dev/null
 	then
-		rm -f "$session.spk.$electrodeGroup.bak"
+		rm -f "$gs.spk.$electrodeGroup.bak"
 	fi
 }
 

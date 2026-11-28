@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-11-28 | [ndm steps: alignment and spike clean-up in the units databank layout](#2026-11-28--ndm-steps-alignment-and-spike-clean-up-in-the-units-databank-layout) |
 | 2026-11-28 | [KiloKlustaKwik and ndm_klustakwik in the units databank layout](#2026-11-28--kiloklustakwik-and-ndmklustakwik-in-the-units-databank-layout) |
 | 2026-11-28 | [ndm steps: detect, extract and PCA in the units databank layout](#2026-11-28--ndm-steps-detect-extract-and-pca-in-the-units-databank-layout) |
 | 2026-11-28 | [klusters: a session in the units databank layout](#2026-11-28--klusters-a-session-in-the-units-databank-layout) |
@@ -357,6 +358,26 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-11-28 — ndm steps: alignment and spike clean-up in the units databank layout
+
+`ndm_alignspikes`, `ndm_spikecleaner`, `ndm_denoiseuniform` and `ndm_refeaturize` follow the layout. Their binaries, given the session's base, find the group's directory themselves.
+
+<details>
+<summary>Details</summary>
+
+- **`process_alignspikes`, `process_spikecleaner` and `process_denoiseuniform`** are given the session's base, as before. They now work out the group's base themselves (`databank::sessionOfBase(base).groupBase(g)`): the group's files are under it, and `process_alignspikes`' `.fil` is at the session. A layout or version not known is refused.
+- **`ndm_alignspikes`** resolves the `.spk`/`.res` and archives the `.fet`/`.pca` under the group's base.
+- **`ndm_spikecleaner` and `ndm_denoiseuniform`** read and back up the group's untagged `.res`/`.spk`/`.fet`/`.clu` under its base. A backup is named after the file in the session's backup directory, and the spikecleaner's working `.bak` sits beside the group's files.
+- **`ndm_refeaturize`** reads the `.spk`, `.pca` and `.res` and writes the `.fet` under the group's base.
+- **`test_steps_units_layout.py`** now also runs:
+  - `ndm_alignspikes`, which re-cuts from the session's `.fil` in both sessions; all 22 group files match the flat run;
+  - `ndm_spikecleaner` and `ndm_denoiseuniform` on the untagged names, whose outputs in each group's directory are the flat run's bytes.
+- **Found, not fixed**: `ndm_refeaturize` fails on main, flat session included. `process_mergefeatures` refuses `process_refeaturize`'s output ("features.tmp size not a multiple of nFeatCols * 8"). Its script change here is the group base only, untested by a run.
+
+</details>
 
 ---
 

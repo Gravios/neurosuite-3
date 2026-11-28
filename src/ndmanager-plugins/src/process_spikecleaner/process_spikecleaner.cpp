@@ -60,6 +60,7 @@
 #define _FILE_OFFSET_BITS 64
 
 #include <algorithm>
+#include <neurosuite/core/databank.hpp>
 #include <neurosuite/core/fileio64.hpp>
 #include <cmath>
 #include <cstdint>
@@ -129,8 +130,15 @@ int main(int argc, char *argv[])
         return 1;
     }
 
-    const string basename   = argv[1];
     const string group      = argv[2];
+    // The group's files are under its base: the session's in a flat session, its directory
+    // in a units one (neurosuite/core/databank.hpp).  The base given is the session's.
+    const neurosuite::databank::Session session = neurosuite::databank::sessionOfBase(argv[1]);
+    if (!session.ok) {
+        cerr << "process_spikecleaner: " << argv[1] << ": " << session.problem << "; nothing done\n";
+        return 1;
+    }
+    const string basename   = session.groupBase(atoi(group.c_str()));
     const int    nChan      = atoi(argv[3]);
     const int    nSamples   = atoi(argv[4]);
     const int    resolution = atoi(argv[5]);

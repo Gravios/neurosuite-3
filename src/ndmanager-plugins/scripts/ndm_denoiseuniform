@@ -140,10 +140,12 @@ once()
 		exit $GENERAL_ERROR
 	fi
 
-	# ---- required input files ----
+	# ---- required input files (the group's: under its base, databank layout) ----
+	local gs
+	gs=$(ndm_gbase "$session" "$electrodeGroup") || exit $GENERAL_ERROR
 	inputs_missing "$session.$param_ext" \
-	               "$session.res.$electrodeGroup" \
-	               "$session.spk.$electrodeGroup" \
+	               "$gs.res.$electrodeGroup" \
+	               "$gs.spk.$electrodeGroup" \
 		&& exit $INPUTS_MISSING
 
 	# ---- per-group parameters ----
@@ -174,8 +176,8 @@ once()
 		# Back up all files that will be modified (only if backup doesn't already exist)
 		for ext in res spk clu fet
 		do
-			src="$session.$ext.$electrodeGroup"
-			dst="$backupDir/$src.bak"
+			src="$gs.$ext.$electrodeGroup"
+			dst="$backupDir/$(basename "$src").bak"
 			if [ -f "$src" ] && [ ! -f "$dst" ]
 			then
 				cp "$src" "$dst" && echo_info "  backed up: $dst"

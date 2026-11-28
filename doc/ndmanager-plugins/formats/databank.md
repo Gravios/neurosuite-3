@@ -136,6 +136,7 @@ session as if it were flat. Run it only on flat sessions.
 |---|---|
 | Klusters | opens a group's `.clu`; reads the session's `.yaml`, `.dat`, `.fil`, `.drift`; runs plugins and drift jobs in the session directory |
 | `ndm_detectspikes`, `ndm_extractspikes` (`--allMethods` too), `ndm_pca`, `ndm_klustakwik` | yes |
+| `ndm_alignspikes`, `ndm_spikecleaner`, `ndm_denoiseuniform`, `ndm_refeaturize` | yes (their binaries, given the session's base, find the group's directory themselves) |
 | KiloKlustaKwik | given a session's base or a group's: finds the group's directory and the session's `.yaml` and `.fil` |
 | `ndm_databank`, `ndm_xml2yaml` | yes |
 | the other `ndm_*` steps, NeuroScope, fiber-kit's tools | not yet |

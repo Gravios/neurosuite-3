@@ -90,6 +90,7 @@
 #define _FILE_OFFSET_BITS 64
 
 #include <cstdio>
+#include <neurosuite/core/databank.hpp>
 #include <neurosuite/core/fileio64.hpp>
 #include <neurosuite/core/fileops.hpp>
 #include <cstdlib>
@@ -634,9 +635,14 @@ int main(int argc, char* argv[])
     // method -> standard -> untagged and would miss it; resolveAny scans every
     // method-tagged copy.  The .spk stays on resolve() deliberately -- falling back
     // across methods there would align raw waveforms for a stderiv request.
-    const std::string resPath   = neurosuite::custody::resolveAny(basename, "res", electrodeGroup, method).path;
-    const std::string spkPath   = neurosuite::custody::resolve(basename, "spk", electrodeGroup, method).path;
-    const std::string filPath   = neurosuite::custody::sessionPath(basename, "fil");
+    // The group's files under its base, the .fil at the session's (databank.hpp: they differ
+    // in a units session).  basename is the session's base.
+    const neurosuite::databank::Session session = neurosuite::databank::sessionOfBase(basename);
+    if (!session.ok) die((basename + ": " + session.problem).c_str());
+    const std::string groupBase = session.groupBase(electrodeGroup);
+    const std::string resPath   = neurosuite::custody::resolveAny(groupBase, "res", electrodeGroup, method).path;
+    const std::string spkPath   = neurosuite::custody::resolve(groupBase, "spk", electrodeGroup, method).path;
+    const std::string filPath   = neurosuite::custody::sessionPath(session.base(), "fil");
 
     if (verbose) {
         fprintf(stderr, "process_alignspikes:\n");
@@ -1063,7 +1069,7 @@ int main(int argc, char* argv[])
         fprintf(stderr, "  edge-refused=%d", nEdgeRefused);
     fprintf(stderr, "\n");
     if (nShifted > 0) {
-        const std::vector<std::string> stale = otherSpkFiles(basename, electrodeGroup, spkPath);
+        const std::vector<std::string> stale = otherSpkFiles(groupBase, electrodeGroup, spkPath);
         if (!stale.empty()) {
             std::string list;
             for (const std::string& f : stale) list += (list.empty() ? "" : ", ") + f;
@@ -1075,8 +1081,8 @@ int main(int argc, char* argv[])
     fprintf(stderr,
             "  NOTE: delete %s.fet%s%d and %s.pca%s%d then re-run "
             "process_pca%s\n",
-            basename.c_str(), stderiv ? "D." : ".", electrodeGroup,
-            basename.c_str(), stderiv ? "D." : ".", electrodeGroup,
+            groupBase.c_str(), stderiv ? "D." : ".", electrodeGroup,
+            groupBase.c_str(), stderiv ? "D." : ".", electrodeGroup,
             stderiv ? "_stderiv" : "");
 
     return 0;

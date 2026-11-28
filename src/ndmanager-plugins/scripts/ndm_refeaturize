@@ -104,16 +104,18 @@ check_commands_installed xpathReader process_refeaturize process_mergefeatures
 once()
 {
 	local electrodeGroup=$1
+	local gb
+	gb=$(ndm_gbase "$session" "$electrodeGroup") || exit $GENERAL_ERROR     # the group's files (databank layout)
 
 	# Method-tagged artifact paths (chain-of-custody).  .res holds method-
 	# independent spike times: the one ndm_detectspikes writes, named from the
 	# session file (ndm_shared_res); a missing one reaches inputs_missing by name.
-	local spkfile=$(ndm_method_path "$session" spk "$electrodeGroup" "$method")
-	local pcafile=$(ndm_method_path "$session" pca "$electrodeGroup" "$method")
+	local spkfile=$(ndm_method_path "$gb" spk "$electrodeGroup" "$method")
+	local pcafile=$(ndm_method_path "$gb" pca "$electrodeGroup" "$method")
 	local resfile
 	resfile=$(ndm_shared_res "$session" "$electrodeGroup" "$method") || \
 		echo_warning "$(ndm_shared_res_missing "$session" "$electrodeGroup" "$resfile")"
-	local fetout=$(ndm_method_path "$session" fet "$electrodeGroup" "$method")
+	local fetout=$(ndm_method_path "$gb" fet "$electrodeGroup" "$method")
 
 	# Inputs: parameter file, the waveforms, the basis, and the spike times.
 	inputs_missing "$session.$param_ext" "$spkfile" "$pcafile" "$resfile" && exit $INPUTS_MISSING
