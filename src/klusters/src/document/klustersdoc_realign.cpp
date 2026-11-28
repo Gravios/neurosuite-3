@@ -3350,10 +3350,6 @@ bool KlustersDoc::nudgeClusterTimestamps(int clusterId, int deltaSamples)
     // loadPca's reference parameter.
     PcaBasis pca;
 
-    // Derive session base: strip ".<type>[.<variant>].N" (handles .spk.N,
-    // .spkD.N and dotted .spk.stderiv.N).
-    const QString sessionBase = stripFeatureSuffix(origSpkPath, "spk");
-
     // Pipeline detection — two independent signals.  Decoupling them fixes
     // Pipeline C (raw .spk + stderiv .fetD/.pcaD) which was previously
     // misclassified as a raw session because only the .spk variant was
@@ -3441,12 +3437,9 @@ bool KlustersDoc::nudgeClusterTimestamps(int clusterId, int deltaSamples)
     (void)isStderiv;
 
     // ── Open .fil/.dat for waveform re-extraction ─────────────────────────
-    // sessionBase is already the bare session path (no .spk/.spkD/.N suffix).
-    QString filPath;
-    if (QFileInfo::exists(sessionBase + QStringLiteral(".fil")))
-        filPath = sessionBase + QStringLiteral(".fil");
-    else
-        filPath = sessionBase + QStringLiteral(".dat");
+    // Session-wide: in the session directory, not beside the .spk, in a units
+    // session (databank.hpp).
+    const QString filPath = rawRecordingPath();
     FILE* filF = fopen(filPath.toLocal8Bit().constData(), "rb");
     const int64_t totalSamples = filF
         ? (static_cast<int64_t>(QFileInfo(filPath).size())
@@ -4506,7 +4499,7 @@ bool KlustersDoc::nudgeClusterTimestamps(int clusterId, int deltaSamples)
 // ─────────────────────────────────────────────────────────────────────────────
 QString KlustersDoc::rawRecordingPath() const
 {
-    const QString stem = documentDirectory() + QLatin1Char('/') + documentBaseName();
+    const QString stem = sessionBase();                 // session-wide: the session directory (databank.hpp)
     const QString fil  = stem + QStringLiteral(".fil");
     return QFileInfo::exists(fil) ? fil : stem + QStringLiteral(".dat");
 }

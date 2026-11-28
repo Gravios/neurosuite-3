@@ -721,6 +721,8 @@ void KlustersApp::slotRecluster(){
         // the .clu Klusters reads back, %group the group; %selection the ids it was asked to recluster.
         QMap<QString, QString> ctx = pluginContext();
         ctx.insert(QStringLiteral("base"), fileBaseName);
+        ctx.insert(QStringLiteral("groupbase"), fileBaseName);   // the sub-session is flat, in the group's directory
+        ctx.insert(QStringLiteral("layout"), QStringLiteral("flat"));
         ctx.insert(QStringLiteral("dir"), doc->documentDirectory());
         ctx.insert(QStringLiteral("final"), fileBaseName + QLatin1String(".clu.klusters.") + electrodeGroupID);
         argList = PluginRegistry::buildArgv(reclusterPlugin, reclusterPluginParams, ctx, clustersToRecluster);
@@ -798,10 +800,7 @@ void KlustersApp::slotRecluster(){
     // even if createFeatureFile fails the cleanup logic still finds
     // and removes the staged YAML.
     {
-        const QString origYaml = doc->documentDirectory()
-                               + QLatin1Char('/')
-                               + doc->documentBaseName()
-                               + QLatin1String(".yaml");
+        const QString origYaml = doc->sessionBase() + QLatin1String(".yaml");   // the session's (databank.hpp)
         const QString tempYaml = doc->documentDirectory()
                                + QLatin1Char('/')
                                + fileBaseName
@@ -813,14 +812,13 @@ void KlustersApp::slotRecluster(){
                                << origYaml << "to" << tempYaml
                                << "— KlustaKwik will fall back to "
                                   "default sampling rate";
+                } else {
+                    KlustersDoc::markYamlCopyFlat(tempYaml);   // a session of its own beside the group's files
                 }
             }
         } else {
             // .yml fallback (KKExp tries both extensions)
-            const QString origYml = doc->documentDirectory()
-                                  + QLatin1Char('/')
-                                  + doc->documentBaseName()
-                                  + QLatin1String(".yml");
+            const QString origYml = doc->sessionBase() + QLatin1String(".yml");
             const QString tempYml = doc->documentDirectory()
                                   + QLatin1Char('/')
                                   + fileBaseName

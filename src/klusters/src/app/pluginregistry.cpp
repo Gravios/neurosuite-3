@@ -205,8 +205,12 @@ QStringList PluginRegistry::buildArgv(const KlustersPlugin& plugin,
                 argv << pargs; placedParams = true;
             } else {
                 QString w = word;
-                for (auto it = context.constBegin(); it != context.constEnd(); ++it)
-                    w.replace(QLatin1Char('%') + it.key(), it.value());
+                // longest token first: %groupbase is not %group followed by "base"
+                QStringList keys = context.keys();
+                std::sort(keys.begin(), keys.end(), [](const QString& a, const QString& b) {
+                    return a.size() != b.size() ? a.size() > b.size() : a < b; });
+                for (const QString& k : keys)
+                    w.replace(QLatin1Char('%') + k, context.value(k));
                 argv << w;
             }
         }

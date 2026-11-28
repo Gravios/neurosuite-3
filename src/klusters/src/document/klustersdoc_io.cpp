@@ -279,6 +279,16 @@ int KlustersDoc::openDocument(const QString &url,QString& errorInformation, cons
     baseName         = QString::fromStdString(anchor.base);
     electrodeGroupID = QString::number(anchor.group);
 
+    // Where the session's files are (databank.hpp): the group's own files are beside the
+    // opened one in every layout; the session-wide ones (.yaml, .dat, .fil, .drift) are in the
+    // session directory, which in a units session is three levels up.  A layout or version
+    // this build does not know is refused: guessing would read and write the wrong files.
+    sessionPlace = neurosuite::databank::locateSession(QFile::encodeName(urlFileInfo.absoluteFilePath()).toStdString());
+    if (!sessionPlace.ok) {
+        errorInformation = tr("%1 cannot be opened: %2.").arg(fileName, QString::fromStdString(sessionPlace.problem));
+        return INCORRECT_CONTENT;
+    }
+
     //Create the files url to open (baseName.spk.x,baseName.clu.x,baseName.fet.x,baseName.par.x,baseName.par and baseName.yaml)
 
     // All siblings are resolved at the anchor's method (chain-of-custody).
@@ -349,7 +359,7 @@ int KlustersDoc::openDocument(const QString &url,QString& errorInformation, cons
     fetFileUrl = ownOfStage(fetFileUrl);
     //Parameter files
     // Parameter file: YAML only
-    const QString yamlParFileUrl = urlFileInfo.absolutePath() + QDir::separator() + baseName + ".yaml";
+    const QString yamlParFileUrl = sessionBase() + QStringLiteral(".yaml");
     parameterFile = yamlParFileUrl;
 
 
@@ -357,7 +367,7 @@ int KlustersDoc::openDocument(const QString &url,QString& errorInformation, cons
     QString parXFileUrl = urlFileInfo.absolutePath() + QDir::separator() + baseName +".par."+ electrodeGroupID;
 
 
-    QString parFileUrl = urlFileInfo.absolutePath() + QDir::separator() + baseName +".par";
+    QString parFileUrl = sessionBase() + QStringLiteral(".par");
 
 
     //Download the spike and fet files in temp files if necessary
@@ -1229,9 +1239,11 @@ int KlustersDoc::saveDocument(const QString& saveUrl, const char *format /*=0*/)
                 newGroup = fileParts.at(fileParts.count()-1);
         }
 
-        // The directory of the new .clu, not the file itself: absoluteFilePath()
-        // gave "<dir>/<new.clu>/<base>.yaml", which never exists.
-        newParameterFile = docUrlFileInfo.absolutePath() + QDir::separator() + newBaseName + ".yaml";
+        // The session YAML of the new .clu: beside it in a flat session, in the session
+        // directory when the target is in a units group directory (databank.hpp).
+        const neurosuite::databank::Session target =
+            neurosuite::databank::locateSession(QFile::encodeName(docUrlFileInfo.absoluteFilePath()).toStdString());
+        newParameterFile = QString::fromStdString(target.dir) + QDir::separator() + newBaseName + ".yaml";
         // Re-resolve the waveform triple at the new location, pinned to the
         // method parsed from the SaveAs target (chain-of-custody).
         const QString newBase = docUrlFileInfo.absolutePath() + QDir::separator() + newBaseName;
@@ -1415,6 +1427,7 @@ int KlustersDoc::saveDocument(const QString& saveUrl, const char *format /*=0*/)
         baseName         = newBaseName;
         electrodeGroupID = newGroup;
         parameterFile    = newParameterFile;
+        sessionPlace     = neurosuite::databank::locateSession(QFile::encodeName(saveUrl).toStdString());
         origSpkPath      = spkTarget;
         origResPath      = resTarget;
         origFetPath      = fetTarget;
@@ -1568,6 +1581,14 @@ QString KlustersDoc::documentBaseName() const{
 QString KlustersDoc::documentDirectory() const {
     QFileInfo docUrlFileInfo(docUrl);
     return docUrlFileInfo.absolutePath();
+}
+
+QString KlustersDoc::sessionDirectory() const {
+    return sessionPlace.dir.empty() ? documentDirectory() : QString::fromStdString(sessionPlace.dir);
+}
+
+QString KlustersDoc::sessionBase() const {
+    return sessionDirectory() + QLatin1Char('/') + baseName;
 }
 
 void KlustersDoc::loadUnitsFile(){

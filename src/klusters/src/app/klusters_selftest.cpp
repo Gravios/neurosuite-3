@@ -86,7 +86,8 @@
  *                                        "current") and report what a reload keeps
  *        {"saveas": "<path.clu>"}        File > Save As (a Save As under a token whose
  *                                        space exists adopts it and reopens there)
- *        {"dump": true, "cluster": <id>} the spaces, their files, whether each is held
+ *        {"dump": true, "cluster": <id>} the spaces, their files, whether each is held; the session's
+ *                                        base, databank layout and parameter file
  *                                        in memory, the loaded times (and phases) of
  *                                        the cluster's spikes
  * A modal dialog that opens during a step is closed (its default button) and
@@ -203,7 +204,19 @@ void KlustersApp::startSelfTest(const QString& specPath)
         configuration().setSupersampleInterp(spec.value(QStringLiteral("supersampleInterp")).toInt());
         if (doc) doc->setSupersampleInterp(interpFromPref(configuration().getSupersampleInterp()));
     }
+    // A box the open itself raises (a file it refuses: a layout it does not know, a missing
+    // .spk) would wait for a person before the step timer runs: say it and take its default.
+    QTimer openModals;
+    openModals.setInterval(kTickMs);
+    connect(&openModals, &QTimer::timeout, this, [] {
+        if (auto* box = qobject_cast<QMessageBox*>(QApplication::activeModalWidget())) {
+            qWarning().noquote() << "[selftest] at open:" << box->windowTitle() + QStringLiteral(": ") + box->text();
+            if (QPushButton* b = box->defaultButton()) b->click(); else box->reject();
+        }
+    });
+    openModals.start();
     openDocumentFile(QFileInfo(clu).absoluteFilePath());
+    openModals.stop();
     if (!doc || doc->url().isEmpty()) {
         qWarning().noquote() << "[selftest] could not open" << clu;
         selfTestFinish(2);
@@ -2086,6 +2099,16 @@ QJsonObject KlustersApp::selfTestDump(int clusterId) const
         d.insert(QStringLiteral("pendingFiles"), pending);
     }
     d.insert(QStringLiteral("clu"), doc->url());
+    // where the session is (databank.hpp): its session-wide base and layout, the parameter
+    // file read, and the bases a plugin is given
+    d.insert(QStringLiteral("sessionBase"), doc->sessionBase());
+    d.insert(QStringLiteral("layout"), doc->databankLayout());
+    d.insert(QStringLiteral("parameterFile"), doc->parameterFileUrl());
+    {
+        const QMap<QString, QString> ctx = pluginContext();
+        d.insert(QStringLiteral("pluginBase"), ctx.value(QStringLiteral("base")));
+        d.insert(QStringLiteral("pluginGroupBase"), ctx.value(QStringLiteral("groupbase")));
+    }
     d.insert(QStringLiteral("cluMethod"), doc->cluMethod());
     d.insert(QStringLiteral("active"), doc->activeFeatureMethod());
     d.insert(QStringLiteral("modified"), doc->isModified());

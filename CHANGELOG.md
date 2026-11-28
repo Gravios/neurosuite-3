@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-11-28 | [klusters: a session in the units databank layout](#2026-11-28--klusters-a-session-in-the-units-databank-layout) |
 | 2026-11-28 | [ndm_databank: show a session's layout, move it to another](#2026-11-28--ndmdatabank-show-a-sessions-layout-move-it-to-another) |
 | 2026-11-28 | [session YAML: the databank key, units for a new session](#2026-11-28--session-yaml-the-databank-key-units-for-a-new-session) |
 | 2026-11-28 | [libneurosuite-core: the databank layout, where a session's files are](#2026-11-28--libneurosuite-core-the-databank-layout-where-a-sessions-files-are) |
@@ -354,6 +355,40 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-11-28 — klusters: a session in the units databank layout
+
+Klusters opens a `.clu` in `units/probe_<PPPP>/spk_group_<GGGG>/`. The session's YAML, `.dat`, `.fil` and `.drift` are read from the session directory, and jobs run there. Plugins get the session's `%base` and the group's `%groupbase`.
+
+<details>
+<summary>Details</summary>
+
+- **At open** Klusters locates the session of the `.clu` (`databank::locateSession`). A layout or version this build does not know is refused with the reason, rather than guessed.
+- **`KlustersDoc::sessionDirectory()` / `sessionBase()`** are used for the session-wide files:
+  - the parameter files (`.yaml`, `.par`), including the YAML a Save As target's session has;
+  - the `.dat` of the trace view;
+  - the `.fil`/`.dat` that realign, nudge and re-extract cut from (`rawRecordingPath`; the nudge's own copy of that rule is gone);
+  - the `.drift` of Generate Probe Drift and Apply Drift.
+  A group's own files are beside the `.clu` in every layout and are found as before.
+- **Jobs**:
+  - Plugins, `ndm_estimatedrift` and `ndm_applydrift` run in the session directory.
+  - The plugin context's `%base` is the session base. New: `%groupbase` (the group's base, which is `%base` in a flat session) and `%layout`.
+  - A `<command>` template is substituted longest token first, so `%groupbase` is not read as `%group` + "base".
+- **YAML copies**: the recluster sub-session's YAML copy and KlustaKwik's temporary YAML are copied from the session's YAML. Because they sit in the group's directory, their databank key is set to `flat` (`KlustersDoc::markYamlCopyFlat`): each is a session of its own there.
+- **Self-test**:
+  - The dump adds `sessionBase`, `layout`, `parameterFile`, `pluginBase` and `pluginGroupBase`.
+  - A message box raised by the first open (a file Klusters refuses) is now answered and written to stderr. It used to wait for a person until the test timed out.
+- **`test_units_layout.py`**: the self-test session is made twice, flat and moved to `units` by `ndm_databank`, with a decoy `.fil` of zeros in the group's directory. It checks:
+  - the units dump;
+  - the realign of cluster 2, saved: the units session's `.res`, `.spk` and `.fet` are byte-identical to the flat one's, written in the group's directory;
+  - negative control: with the decoy as the recording, the realign refuses (Klusters checks the stored `.spk` against the recording), so a units realign that read the decoy would not have run;
+  - a layout version not known is not opened, with the reason said.
+- **Docs**: PLUGIN_API.md (the context tokens).
+- **Not tested**: NeuroScope launched from Klusters, the probe-sibling drift jobs on a units session (the `ndm_*` steps do not follow the layout yet), and real data.
+
+</details>
 
 ---
 

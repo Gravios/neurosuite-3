@@ -41,6 +41,7 @@
 #include <QFileInfo>
 #include <functional>
 #include <neurosuite/core/custody.hpp>        // header-only method-token policy
+#include <neurosuite/core/databank.hpp>       // header-only databank layout (which directory a file is in)
 namespace neurofileio { struct EapFile; struct SpkxFile; }  // currentEap(), extendedRecords(): the types are only named here
 #include <neurosuite/core/pca_projection.hpp>  // header-only PcaBasis/loadPca/pcaProjectionEnergy
 #include <neurosuite/core/stderiv_transform.hpp> // header-only spatialOrder/applyStderivTransform
@@ -253,6 +254,18 @@ public:
 
     /**Sends back the directory where is store the document.*/
     QString documentDirectory() const;
+
+    /**
+     * The directory of the session's session-wide files (.yaml, .dat, .fil, .drift, ...):
+     * the document's own directory in a flat session; in a units one (databank.hpp), the
+     * session directory the group's units/probe_<PPPP>/spk_group_<GGGG>/ is in.  A group's
+     * files are in documentDirectory() either way.
+     */
+    QString sessionDirectory() const;
+    /** <sessionDirectory()>/<documentBaseName()>: the base of the session-wide files. */
+    QString sessionBase() const;
+    /** The databank layout's name of the open session ("flat", "units"). */
+    QString databankLayout() const { return QString::fromStdString(sessionPlace.layout->name()); }
     /** Returns true if this session uses the stderiv pipeline.
      *
      *  Matches the chain-of-custody naming the loader actually builds —
@@ -1837,6 +1850,10 @@ public:
     /** Removes every file / link `<tmpBase>.*` -- the sub-session and whatever the engine wrote under it.
      *  Returns how many. */
     static int removeReclusterSubsession(const QString& tmpBase);
+    /** A copy of the session YAML put beside a group's files (the recluster sub-session, KlustaKwik's
+     *  temporary YAML) is a flat session of its own there: its databank key, when it names another
+     *  layout, is set to flat (databank.hpp).  False when it could not be rewritten. */
+    static bool markYamlCopyFlat(const QString& yamlPath);
     /** A hierarchical plan's children, after integrateReclusteredClusters took its .clu as the new parents:
      *  reads the final .clc at @p clcPath (one id per sub-session spike, the rows of the last
      *  createReclusterSubsession) and writes them, renumbered above the child layer's highest id, as the
@@ -2649,8 +2666,7 @@ public:
   * Informs if the data need it by the traceView are available.
   * @return true if the data are available, false otherwise.*/
     bool areTraceDataAvailable()const {
-        QFileInfo docInfo(docUrl);
-        const QString datUrl = docInfo.absolutePath() + "/" + docInfo.baseName() +".dat";
+        const QString datUrl = sessionBase() + QStringLiteral(".dat");
         QFileInfo datFileInfo = QFileInfo(datUrl);
         if(!datFileInfo.exists()) return false;
         else return true;
@@ -3377,6 +3393,9 @@ private:
 
     /**The path to the YAML parameter file. */
     QString parameterFile;
+
+    /**Where the open session's files are: its directory, name and databank layout (set at open).*/
+    neurosuite::databank::Session sessionPlace;
 
     /**Group-local channel indices selected in the waveform view; empty = all.*/
     QList<int> channelSelection;

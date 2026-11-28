@@ -694,8 +694,7 @@ void KlustersDoc::addClustersToActiveView(const QList<int>& clustersToShow){
 }
 
 void KlustersDoc::createProviders(){
-    QFileInfo docInfo(docUrl);
-    const QString datUrl = docInfo.absolutePath() + "/" + docInfo.baseName() +".dat";
+    const QString datUrl = sessionBase() + QStringLiteral(".dat");
 
     int resolution = clusteringData->getResolution();
     int voltageRange = clusteringData->getVoltageRange();

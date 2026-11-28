@@ -413,7 +413,7 @@ void KlustersApp::slotGenerateProbeDrift()
     }
 
     // If SESSION.drift already exists, ask whether to overwrite.
-    const QString driftPath = dir + QStringLiteral("/") + session + QStringLiteral(".drift");
+    const QString driftPath = doc->sessionBase() + QStringLiteral(".drift");   // session-wide
     if (QFile::exists(driftPath)) {
         int ret = QMessageBox::question(this, tr("Generate Probe Drift"),
             tr("%1 already exists.\nOverwrite it?").arg(driftPath),
@@ -454,7 +454,7 @@ void KlustersApp::slotGenerateProbeDrift()
          << QStringLiteral("sourceGroup=") + groupId;  // ndm_estimatedrift reads this
 
     // ndm_estimatedrift takes the session name; the bash script resolves the YAML.
-    bool ok = processWidget->startJob(dir, QStringLiteral("ndm_estimatedrift"), args);
+    bool ok = processWidget->startJob(doc->sessionDirectory(), QStringLiteral("ndm_estimatedrift"), args);
     if (!ok) {
         QMessageBox::critical(this, tr("Generate Probe Drift"),
             tr("Could not start ndm_estimatedrift.\n"
@@ -485,7 +485,7 @@ void KlustersApp::slotApplyDriftSiblings()
     const int     gid     = groupId.toInt();
 
     // SESSION.drift must exist.
-    const QString driftPath = dir + QStringLiteral("/") + session + QStringLiteral(".drift");
+    const QString driftPath = doc->sessionBase() + QStringLiteral(".drift");   // session-wide
     if (!QFile::exists(driftPath)) {
         QMessageBox::warning(this, tr("Apply Drift + Recluster Siblings"),
             tr("Drift file not found:\n  %1\n\n"
@@ -570,7 +570,7 @@ void KlustersApp::slotApplyDriftSiblings()
     args << session << groupId;
     args << targetGroups;
 
-    bool ok = processWidget->startJob(dir, QStringLiteral("ndm_applydrift"), args);
+    bool ok = processWidget->startJob(doc->sessionDirectory(), QStringLiteral("ndm_applydrift"), args);
     if (!ok) {
         QMessageBox::critical(this, tr("Apply Drift + Recluster Siblings"),
             tr("Could not start ndm_applydrift.\n"

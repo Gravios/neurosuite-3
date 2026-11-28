@@ -129,7 +129,9 @@ knowledge of Klusters internals:
 
 | token | value Klusters injects |
 | --- | --- |
-| `base` | session base path (the `<base>` of the open `.clu`) |
+| `base` | session base path: `<session dir>/<session>`, where the `.yaml`, `.dat` and `.fil` are |
+| `groupbase` | the open group's base: `<group dir>/<session>`, the base of the group's own files. In a flat session it is `base`. In a `units` session (the databank layout, `doc/ndmanager-plugins/formats/databank.md`) it is in `units/probe_<PPPP>/spk_group_<GGGG>/` |
+| `layout` | the session's databank layout, `flat` or `units` |
 | `group` | electrode group id of the active view |
 | `variant` | method/variant token of the open clustering (e.g. `stderiv`) |
 | `tag` | stage tag of the open clustering, if any |
@@ -150,7 +152,7 @@ the first word is the program and the rest is substituted:
 
 | token | value |
 | --- | --- |
-| `%base` `%group` `%variant` `%tag` `%nsamp` `%nchan` `%dir` | the context (as the `<consumes>` tokens); for a sub-session plugin `%base` is the SUB-SESSION's base name |
+| `%base` `%groupbase` `%layout` `%group` `%variant` `%tag` `%nsamp` `%nchan` `%dir` | the context (as the `<consumes>` tokens); for a sub-session plugin `%base` is the SUB-SESSION's base name. The engine runs in the session directory |
 | `%ticks` | samples per waveform of the space SHOWN (`%nsamp` × its super-sampling factor; `%nsamp` itself is always the recording's) |
 | `%spk` `%supersample` | the waveform space SHOWN: its `.spk`'s method token (`standard`, `stderiv_C5`, `standard_U4` in super-sample mode) and its super-sampling factor (1 when none), so an engine that fits waveforms follows the space Klusters is in (fiber-kit-manifold's `FK_MANIFOLD_SPK` defaults to `%spk`) |
 | `%final` | sub-session plugins: the `.clu` Klusters reads back (`<sub>.clu.klusters.<group>`) |

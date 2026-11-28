@@ -9149,9 +9149,14 @@ QMap<QString, QString> KlustersApp::pluginContext() const
     // /p/sirotaA-...-20120312.clu.stderiv.5.microfiber -> /p/sirotaA-...-20120312).
     const QString full = fi.absoluteFilePath();
     const int i = full.indexOf(QStringLiteral(".clu"));
-    ctx.insert(QStringLiteral("base"),
+    // %base is the SESSION's base -- <session dir>/<session>, where the .yaml, .dat and .fil
+    // are -- and %groupbase the open group's (<group dir>/<session>, its files' base); the two
+    // differ in a units session (databank.hpp: units/probe_<PPPP>/spk_group_<GGGG>/).
+    ctx.insert(QStringLiteral("base"), doc->sessionBase());
+    ctx.insert(QStringLiteral("groupbase"),
                (i > 0) ? full.left(i)
                        : fi.absolutePath() + QLatin1Char('/') + fi.completeBaseName());
+    ctx.insert(QStringLiteral("layout"), doc->databankLayout());
     const QString group = doc->currentElectrodeGroupID();
     ctx.insert(QStringLiteral("group"), group);
     // Resolve variant + tag from the file name, which follows the neurosuite
@@ -9315,7 +9320,7 @@ bool KlustersApp::launchPlugin(const KlustersPlugin& plugin, const QMap<QString,
         mPluginsMenu->setEnabled(false);
 
     NS3_DIAG() << "[plugin] run:" << program << args.join(QLatin1Char(' '));
-    const bool ok = mPluginProcess->startJob(doc->documentDirectory(), program, args);
+    const bool ok = mPluginProcess->startJob(doc->sessionDirectory(), program, args);
     if (!ok) {
         // startJob already logged the failure to the tab and emitted
         // processNotStarted (not wired here); finished() will not arrive, so

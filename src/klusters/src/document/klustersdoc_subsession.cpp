@@ -25,6 +25,9 @@
 #include "data.h"
 #include "subsessionfiles.h"
 
+#include <klustersshared/parameteryamlreader.h>
+#include <klustersshared/parameteryamlwriter.h>
+
 #include <QFile>
 #include <QFileInfo>
 #include <QDebug>
@@ -43,7 +46,6 @@ int KlustersDoc::createReclusterSubsession(QList<int>& clustersToRecluster, cons
     QString err;
     const QString dir = documentDirectory();
     const QString baseName = documentBaseName();
-    const QString base = dir + QLatin1Char('/') + baseName;
     const QString group = currentElectrodeGroupID();
     const qint64 nTotal = static_cast<qint64>(clusteringData->totalNbOfSpikes());
     auto fail = [&](const QString& why) { if (error) *error = why; return static_cast<int>(CREATION_ERROR); };
@@ -137,12 +139,15 @@ int KlustersDoc::createReclusterSubsession(QList<int>& clustersToRecluster, cons
 
     // 4. parameter files: copies.  5. the recording and the per-group models: symlinks.
     for (const char* ext : {".yaml", ".yml", ".xml"}) {
-        const QString src = base + QLatin1String(ext), dst = tmpBase + QLatin1String(ext);
+        const QString src = sessionBase() + QLatin1String(ext), dst = tmpBase + QLatin1String(ext);   // session-wide
         if (!QFile::exists(src)) continue;
         QFile::remove(dst);
-        if (QFile::copy(src, dst)) w << dst;
+        if (QFile::copy(src, dst)) {
+            w << dst;
+            if (QLatin1String(ext) != QLatin1String(".xml")) markYamlCopyFlat(dst);
+        }
     }
-    QStringList linkSources{ base + QLatin1String(".fil"), base + QLatin1String(".dat") };
+    QStringList linkSources{ sessionBase() + QLatin1String(".fil"), sessionBase() + QLatin1String(".dat") };
     for (const char* kind : {"nst", "pca", "eap", "tcl"})
         linkSources << groupFiles(dir, baseName, QLatin1String(kind), group);
     for (const QString& src : linkSources) {
@@ -245,4 +250,16 @@ int KlustersDoc::integrateReclusteredChildren(const QString& clcPath, QString* e
     }
     reclusterSubsessionRows.clear();
     return remap.size();
+}
+
+bool KlustersDoc::markYamlCopyFlat(const QString& yamlPath)
+{
+    ParameterYamlReader r;
+    if (!r.parseFile(yamlPath)) return false;
+    const neurosuite::databank::Databank d = r.getDatabank();
+    if (!d.present || d.layout == "flat") return true;
+    ParameterYamlWriter w;
+    if (!w.setBaseDocument(yamlPath)) return false;
+    w.setDatabank(QStringLiteral("flat"), 1);
+    return w.writeTofile(yamlPath);
 }
