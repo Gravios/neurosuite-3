@@ -90,6 +90,13 @@ if(NS_BUILD_TESTS)
     target_link_libraries(klustersshared_yamlwriter_test PRIVATE Neurosuite::qt yaml-cpp)
     add_test(NAME klustersshared_yamlwriter_test COMMAND klustersshared_yamlwriter_test)
 
+    # ndmanager's installed templates (File > Use Template) read back whole through
+    # ParameterYamlReader: the groups, the rate and every channel's colour and offset.
+    add_executable(klustersshared_ndmtemplates_test test/ndmtemplates_test.cpp)
+    target_link_libraries(klustersshared_ndmtemplates_test PRIVATE Neurosuite::qt yaml-cpp)
+    add_test(NAME klustersshared_ndmtemplates_test
+        COMMAND klustersshared_ndmtemplates_test "${CMAKE_CURRENT_SOURCE_DIR}/../..")
+
     # Saving keeps the file's layout (yamlformat.cpp, Qt-free): comments,
     # inline lists, quoting; round trips over the repository's templates.
     add_executable(klustersshared_yamlformat_test

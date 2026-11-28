@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-11-27 | [ndmanager: the installed templates in the layout the reader reads](#2026-11-27--ndmanager-the-installed-templates-in-the-layout-the-reader-reads) |
 | 2026-11-27 | [ndm_xml2yaml: numbers, files and empty keys as ndmanager writes them](#2026-11-27--ndmxml2yaml-numbers-files-and-empty-keys-as-ndmanager-writes-them) |
 | 2026-11-27 | [Klusters: a realign or nudge keeps the .res in time order](#2026-11-27--klusters-a-realign-or-nudge-keeps-the-res-in-time-order) |
 | 2026-11-27 | [Klusters: the residual-spike working stage is not copied again at open](#2026-11-27--klusters-the-residual-spike-working-stage-is-not-copied-again-at-open) |
@@ -350,6 +351,35 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-11-27 — ndmanager: the installed templates in the layout the reader reads
+
+File > Use Template opened sessions whose channel groups held no channels and whose channels had no colours: the templates were in an older layout.
+
+<details>
+<summary>Details</summary>
+
+**What was wrong.**  The sixteen `src/ndmanager/src/Template-<N>-<tetrodes|octrodes>-<rate>Hz.yaml`
+that ndmanager installs for File > Use Template were in an older layout than `ParameterYamlReader`
+reads: anatomical groups as bare lists of `{channel, skip}` (the reader wants
+`channels: [{id, skip}]`) and NeuroScope's channel display as one list of `{channel, color, ...,
+defaultOffset}` (the reader wants `channels: {colors: [...], offsets: [...]}`).  Read back, every
+template had the right number of anatomical groups but no channel in them, and no channel colour or
+offset.
+
+**Now.**  Those two sections are rewritten in the reader's layout, same channels, skip flags,
+colours and offsets; nothing else in the files changes (checked section by section when they were
+converted).
+
+**Test.**  `klustersshared_ndmtemplates_test` reads every template through `ParameterYamlReader`
+and checks what its name says: N anatomical and N spike groups of 4 or 8 consecutive channels, the
+rate, a colour and an offset for every channel.  NEGATIVE CONTROL: on the templates before this
+change, all 16 fail (groups without channels, 0 colours, 0 offsets).  Not tested: ndmanager's GUI
+opening one (File > Use Template).
+
+</details>
 
 ---
 

@@ -17,15 +17,15 @@ fieldPotentials:
 
 anatomicalDescription:
   channelGroups:
-    -
-      - channel: 0
-        skip: 0
-      - channel: 1
-        skip: 0
-      - channel: 2
-        skip: 0
-      - channel: 3
-        skip: 0
+    - channels:
+        - id: 0
+          skip: 0
+        - id: 1
+          skip: 0
+        - id: 2
+          skip: 0
+        - id: 3
+          skip: 0
 
 spikeDetection:
   channelGroups:
@@ -55,23 +55,29 @@ neuroscope:
     nSamples: 32
     peakSampleIndex: 16
   channels:
-    - channel: 0
-      color: "#46b648"
-      anatomyColor: "#46b648"
-      spikeColor: "#46b648"
-      defaultOffset: 0
-    - channel: 1
-      color: "#46b648"
-      anatomyColor: "#46b648"
-      spikeColor: "#46b648"
-      defaultOffset: 0
-    - channel: 2
-      color: "#46b648"
-      anatomyColor: "#46b648"
-      spikeColor: "#46b648"
-      defaultOffset: 0
-    - channel: 3
-      color: "#46b648"
-      anatomyColor: "#46b648"
-      spikeColor: "#46b648"
-      defaultOffset: 0
+    colors:
+      - channel: 0
+        color: "#46b648"
+        anatomyColor: "#46b648"
+        spikeColor: "#46b648"
+      - channel: 1
+        color: "#46b648"
+        anatomyColor: "#46b648"
+        spikeColor: "#46b648"
+      - channel: 2
+        color: "#46b648"
+        anatomyColor: "#46b648"
+        spikeColor: "#46b648"
+      - channel: 3
+        color: "#46b648"
+        anatomyColor: "#46b648"
+        spikeColor: "#46b648"
+    offsets:
+      - channel: 0
+        defaultOffset: 0
+      - channel: 1
+        defaultOffset: 0
+      - channel: 2
+        defaultOffset: 0
+      - channel: 3
+        defaultOffset: 0

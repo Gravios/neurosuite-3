@@ -17,42 +17,42 @@ fieldPotentials:
 
 anatomicalDescription:
   channelGroups:
-    -
-      - channel: 0
-        skip: 0
-      - channel: 1
-        skip: 0
-      - channel: 2
-        skip: 0
-      - channel: 3
-        skip: 0
-    -
-      - channel: 4
-        skip: 0
-      - channel: 5
-        skip: 0
-      - channel: 6
-        skip: 0
-      - channel: 7
-        skip: 0
-    -
-      - channel: 8
-        skip: 0
-      - channel: 9
-        skip: 0
-      - channel: 10
-        skip: 0
-      - channel: 11
-        skip: 0
-    -
-      - channel: 12
-        skip: 0
-      - channel: 13
-        skip: 0
-      - channel: 14
-        skip: 0
-      - channel: 15
-        skip: 0
+    - channels:
+        - id: 0
+          skip: 0
+        - id: 1
+          skip: 0
+        - id: 2
+          skip: 0
+        - id: 3
+          skip: 0
+    - channels:
+        - id: 4
+          skip: 0
+        - id: 5
+          skip: 0
+        - id: 6
+          skip: 0
+        - id: 7
+          skip: 0
+    - channels:
+        - id: 8
+          skip: 0
+        - id: 9
+          skip: 0
+        - id: 10
+          skip: 0
+        - id: 11
+          skip: 0
+    - channels:
+        - id: 12
+          skip: 0
+        - id: 13
+          skip: 0
+        - id: 14
+          skip: 0
+        - id: 15
+          skip: 0
 
 spikeDetection:
   channelGroups:
@@ -109,83 +109,101 @@ neuroscope:
     nSamples: 52
     peakSampleIndex: 26
   channels:
-    - channel: 0
-      color: "#46b648"
-      anatomyColor: "#46b648"
-      spikeColor: "#46b648"
-      defaultOffset: 0
-    - channel: 1
-      color: "#46b648"
-      anatomyColor: "#46b648"
-      spikeColor: "#46b648"
-      defaultOffset: 0
-    - channel: 2
-      color: "#46b648"
-      anatomyColor: "#46b648"
-      spikeColor: "#46b648"
-      defaultOffset: 0
-    - channel: 3
-      color: "#46b648"
-      anatomyColor: "#46b648"
-      spikeColor: "#46b648"
-      defaultOffset: 0
-    - channel: 4
-      color: "#aee562"
-      anatomyColor: "#aee562"
-      spikeColor: "#aee562"
-      defaultOffset: 0
-    - channel: 5
-      color: "#aee562"
-      anatomyColor: "#aee562"
-      spikeColor: "#aee562"
-      defaultOffset: 0
-    - channel: 6
-      color: "#aee562"
-      anatomyColor: "#aee562"
-      spikeColor: "#aee562"
-      defaultOffset: 0
-    - channel: 7
-      color: "#aee562"
-      anatomyColor: "#aee562"
-      spikeColor: "#aee562"
-      defaultOffset: 0
-    - channel: 8
-      color: "#d3881f"
-      anatomyColor: "#d3881f"
-      spikeColor: "#d3881f"
-      defaultOffset: 0
-    - channel: 9
-      color: "#d3881f"
-      anatomyColor: "#d3881f"
-      spikeColor: "#d3881f"
-      defaultOffset: 0
-    - channel: 10
-      color: "#d3881f"
-      anatomyColor: "#d3881f"
-      spikeColor: "#d3881f"
-      defaultOffset: 0
-    - channel: 11
-      color: "#d3881f"
-      anatomyColor: "#d3881f"
-      spikeColor: "#d3881f"
-      defaultOffset: 0
-    - channel: 12
-      color: "#ff5b3a"
-      anatomyColor: "#ff5b3a"
-      spikeColor: "#ff5b3a"
-      defaultOffset: 0
-    - channel: 13
-      color: "#ff5b3a"
-      anatomyColor: "#ff5b3a"
-      spikeColor: "#ff5b3a"
-      defaultOffset: 0
-    - channel: 14
-      color: "#ff5b3a"
-      anatomyColor: "#ff5b3a"
-      spikeColor: "#ff5b3a"
-      defaultOffset: 0
-    - channel: 15
-      color: "#ff5b3a"
-      anatomyColor: "#ff5b3a"
-      spikeColor: "#ff5b3a"
-      defaultOffset: 0
+    colors:
+      - channel: 0
+        color: "#46b648"
+        anatomyColor: "#46b648"
+        spikeColor: "#46b648"
+      - channel: 1
+        color: "#46b648"
+        anatomyColor: "#46b648"
+        spikeColor: "#46b648"
+      - channel: 2
+        color: "#46b648"
+        anatomyColor: "#46b648"
+        spikeColor: "#46b648"
+      - channel: 3
+        color: "#46b648"
+        anatomyColor: "#46b648"
+        spikeColor: "#46b648"
+      - channel: 4
+        color: "#aee562"
+        anatomyColor: "#aee562"
+        spikeColor: "#aee562"
+      - channel: 5
+        color: "#aee562"
+        anatomyColor: "#aee562"
+        spikeColor: "#aee562"
+      - channel: 6
+        color: "#aee562"
+        anatomyColor: "#aee562"
+        spikeColor: "#aee562"
+      - channel: 7
+        color: "#aee562"
+        anatomyColor: "#aee562"
+        spikeColor: "#aee562"
+      - channel: 8
+        color: "#d3881f"
+        anatomyColor: "#d3881f"
+        spikeColor: "#d3881f"
+      - channel: 9
+        color: "#d3881f"
+        anatomyColor: "#d3881f"
+        spikeColor: "#d3881f"
+      - channel: 10
+        color: "#d3881f"
+        anatomyColor: "#d3881f"
+        spikeColor: "#d3881f"
+      - channel: 11
+        color: "#d3881f"
+        anatomyColor: "#d3881f"
+        spikeColor: "#d3881f"
+      - channel: 12
+        color: "#ff5b3a"
+        anatomyColor: "#ff5b3a"
+        spikeColor: "#ff5b3a"
+      - channel: 13
+        color: "#ff5b3a"
+        anatomyColor: "#ff5b3a"
+        spikeColor: "#ff5b3a"
+      - channel: 14
+        color: "#ff5b3a"
+        anatomyColor: "#ff5b3a"
+        spikeColor: "#ff5b3a"
+      - channel: 15
+        color: "#ff5b3a"
+        anatomyColor: "#ff5b3a"
+        spikeColor: "#ff5b3a"
+    offsets:
+      - channel: 0
+        defaultOffset: 0
+      - channel: 1
+        defaultOffset: 0
+      - channel: 2
+        defaultOffset: 0
+      - channel: 3
+        defaultOffset: 0
+      - channel: 4
+        defaultOffset: 0
+      - channel: 5
+        defaultOffset: 0
+      - channel: 6
+        defaultOffset: 0
+      - channel: 7
+        defaultOffset: 0
+      - channel: 8
+        defaultOffset: 0
+      - channel: 9
+        defaultOffset: 0
+      - channel: 10
+        defaultOffset: 0
+      - channel: 11
+        defaultOffset: 0
+      - channel: 12
+        defaultOffset: 0
+      - channel: 13
+        defaultOffset: 0
+      - channel: 14
+        defaultOffset: 0
+      - channel: 15
+        defaultOffset: 0
