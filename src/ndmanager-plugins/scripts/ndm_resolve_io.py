@@ -701,6 +701,8 @@ def _main(argv):
       group-files BASE G               -> one path per line
       ensure-group-dir BASE G          -> makes it; prints it
       flat-files DIR NAME              -> 1 when DIR holds NAME's group files in the flat layout, else 0
+      group-bases BASE                 -> "layout <name> <ok>", then "<g> <group base>" per spike group
+                                          (the problem on stderr when not ok)
     """
     if len(argv) < 2 or argv[0] != "databank":
         print(_main.__doc__.strip(), file=__import__("sys").stderr)
@@ -722,6 +724,13 @@ def _main(argv):
         print(s.dir, s.name, s.layout.name, int(s.ok), sep="\n")
         if not s.ok:
             print(s.problem, file=__import__("sys").stderr)
+    elif cmd == "group-bases":
+        s = session_of_base(a[0])
+        print("layout", s.layout.name, int(s.ok))
+        if not s.ok:
+            print(s.problem, file=__import__("sys").stderr)
+        for g in sorted(s.probe_of_group):
+            print(g, s.group_base(g))
     elif cmd == "flat-files":
         print(int(flat_group_files_exist(a[0], a[1])))
     elif cmd in ("group-base", "base-for", "group-files", "ensure-group-dir"):

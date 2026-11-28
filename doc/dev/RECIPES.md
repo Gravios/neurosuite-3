@@ -267,7 +267,10 @@ designer and the docs in step. They fail until all four agree.
    [commands/ndm_functions.md](../ndmanager-plugins/commands/ndm_functions.md).
    Read its parameters with `read_script_parameter`. Resolve per-group inputs
    and outputs through `ndm_custody` (the naming rule is
-   [naming.md](../ndmanager-plugins/formats/naming.md)); do not build file
+   [naming.md](../ndmanager-plugins/formats/naming.md)), with the group's base
+   `ndm_gbase "$session" "$group"` (or `ndm_gbase_mk` for an output) rather
+   than `$session`, so the step works in a `units` session
+   ([databank.md](../ndmanager-plugins/formats/databank.md)). Do not build file
    names by hand. Add the script to the `install(PROGRAMS …)` list in
    `src/ndmanager-plugins/scripts/CMakeLists.txt`. A Python helper goes in the
    Python-helpers block of the same file.

@@ -433,6 +433,62 @@ ndm_session_dir_of()   { _ndm_resolve_io session-dir-of "$1" "$2"; }
 ndm_flat_group_files() { _ndm_resolve_io flat-files "$1" "$2"; }
 ndm_databank_text()    { _ndm_resolve_io layout-text "$1"; }
 
+# ── a step's session: its layout and group bases, read once ─────────────────
+# ndm_layout_init SESSION: reads SESSION.yaml's layout and every spike group's base into this
+# shell (one call), so ndm_gbase answers without another; a session without a YAML, or with no
+# key, is flat.  Returns 1, the reason on stderr, for a layout or version not known: a step
+# must not write into such a session.
+declare -gA _NDM_GB=()
+_NDM_LAYOUT_SESSION=""
+_NDM_LAYOUT="flat"
+ndm_layout_init() {
+	local s="$1" line g b out
+	_NDM_GB=(); _NDM_LAYOUT_SESSION="$s"; _NDM_LAYOUT="flat"
+	[ -f "$s.yaml" ] || return 0
+	grep -q '^databank:' "$s.yaml" 2>/dev/null || return 0      # no key: flat, no Python call
+	out="$(_ndm_resolve_io group-bases "$s")" || return 2
+	while IFS= read -r line; do
+		case "$line" in
+			"layout "*) set -- $line; _NDM_LAYOUT="$2"
+				[ "$3" = 1 ] || { _NDM_LAYOUT_SESSION=""; return 1; } ;;
+			*) g="${line%% *}"; b="${line#* }"; _NDM_GB[$g]="$b" ;;
+		esac
+	done <<< "$out"
+	return 0
+}
+
+# ndm_gbase SESSION GROUP -> the base of GROUP's files: SESSION itself in a flat session,
+# <dir>/units/probe_<PPPP>/spk_group_<GGGG>/<name> in a units one.  Pass it wherever an ndm_*
+# path function wants a base for a group's files; session-wide files keep SESSION.
+ndm_gbase() {
+	local s="$1" g="$2"
+	if [ "$s" = "$_NDM_LAYOUT_SESSION" ]; then
+		[ "$_NDM_LAYOUT" = flat ] && { echo "$s"; return 0; }
+		[ -n "${_NDM_GB[$g]-}" ] && { echo "${_NDM_GB[$g]}"; return 0; }
+	elif [ ! -f "$s.yaml" ] || ! grep -q '^databank:' "$s.yaml" 2>/dev/null; then
+		echo "$s"; return 0
+	fi
+	ndm_group_base "$s" "$g"
+}
+
+# ndm_all_gbases SESSION -> one base per line for globbing a session's group files: SESSION in a
+# flat session, each existing units/probe_*/spk_group_*/<name> in a units one.
+ndm_all_gbases() {
+	local s="$1" d n
+	if [ "$s" != "$_NDM_LAYOUT_SESSION" ] || [ "$_NDM_LAYOUT" = flat ]; then echo "$s"; return 0; fi
+	n="$(basename "$s")"
+	for d in "$(dirname "$s")"/units/probe_*/spk_group_*; do [ -d "$d" ] && echo "$d/$n"; done
+	return 0
+}
+
+# ndm_gbase_mk SESSION GROUP -> as ndm_gbase, the group's directory made first (for a writer)
+ndm_gbase_mk() {
+	local b
+	b="$(ndm_gbase "$1" "$2")" || return 2
+	mkdir -p "$(dirname "$b")" || return 2
+	echo "$b"
+}
+
 # ndm_locate_session FILE -> NDM_S_DIR NDM_S_NAME NDM_S_LAYOUT NDM_S_OK; returns 1 when not ok
 ndm_locate_session() {
 	local out

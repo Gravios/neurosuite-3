@@ -722,6 +722,13 @@ ndm_resolve_session()
 			NDM_SHIFTED=1
 		fi
 	fi
+	# Where the session's files are (doc/ndmanager-plugins/formats/databank.md): a group's
+	# files are under ndm_gbase "$session" <group>, the rest at "$session".  A layout or
+	# version this step does not know: stop before anything is read or written.
+	if ! ndm_layout_init "$session"; then
+		echo_error "$session: the session names a databank layout this step does not know; nothing done"
+		exit 1
+	fi
 }
 
 #////////////////////////////////////////////////////////////////////////////
@@ -1651,7 +1658,8 @@ ndm_sdiff_max_index()
 # token of the path; returns 0 iff the file exists.  Leaves NDM_M_* as they were.
 ndm_shared_res()
 {
-	local base="$1" group="$2" pref="${3:-}" det cand mm
+	local base="$1" group="$2" pref="${3:-}" det cand mm gb
+	gb="$(ndm_gbase "$base" "$group")"                 # the group's files (databank layout)
 	local sF="${NDM_M_FAMILY-}" sK="${NDM_M_KIND-}" sO="${NDM_M_ORDER-}" sL="${NDM_M_LAG-}" sD="${NDM_M_DIMS-}" sE="${NDM_M_ERROR-}" sU="${NDM_M_UP-}"
 	# The shared .res is base-rate: a _U<factor> preference asks for its base-rate token.
 	[ -n "$pref" ] && pref=$(ndm_base_rate_token "$pref")
@@ -1660,19 +1668,19 @@ ndm_shared_res()
 	NDM_RES_DETECT="$det"; NDM_R_METHOD=""
 	local rc=1 out=
 	if [ -n "$det" ]; then
-		out="$(ndm_method_path "$base" res "$group" "$det")"; NDM_R_METHOD="$det"
+		out="$(ndm_method_path "$gb" res "$group" "$det")"; NDM_R_METHOD="$det"
 		[ -f "$out" ] && rc=0
 	else
 		for mm in "$pref" standard stderiv sdiff; do
 			[ -z "$mm" ] && continue
-			cand="$(ndm_method_path "$base" res "$group" "$mm")"
+			cand="$(ndm_method_path "$gb" res "$group" "$mm")"
 			if [ -f "$cand" ]; then out="$cand"; NDM_R_METHOD="$mm"; rc=0; break; fi
 		done
 		if [ $rc -ne 0 ]; then
 			local LC_ALL=C
-			for cand in "$base.res."*".$group"; do
+			for cand in "$gb.res."*".$group"; do
 				[ -f "$cand" ] || continue
-				mm="${cand#"$base.res."}"; mm="${mm%".$group"}"
+				mm="${cand#"$gb.res."}"; mm="${mm%".$group"}"
 				case "$mm" in ''|*.*) continue ;; esac
 				ndm_check_method_token "$mm" || continue          # emg and the like
 				[ "$NDM_M_UP" = 1 ] || continue                   # a _U<f> .res holds ticks, never the shared one
@@ -1680,9 +1688,9 @@ ndm_shared_res()
 			done
 		fi
 		if [ $rc -ne 0 ]; then
-			cand="$(ndm_untagged_path "$base" res "$group")"
+			cand="$(ndm_untagged_path "$gb" res "$group")"
 			if [ -f "$cand" ]; then out="$cand"; rc=0
-			else out="$(ndm_method_path "$base" res "$group" "${pref:-standard}")"; NDM_R_METHOD="$pref"; fi
+			else out="$(ndm_method_path "$gb" res "$group" "${pref:-standard}")"; NDM_R_METHOD="$pref"; fi
 		fi
 	fi
 	NDM_M_FAMILY="$sF"; NDM_M_KIND="$sK"; NDM_M_ORDER="$sO"; NDM_M_LAG="$sL"; NDM_M_DIMS="$sD"; NDM_M_ERROR="$sE"; NDM_M_UP="$sU"
@@ -1698,8 +1706,9 @@ ndm_shared_res_missing()
 	local base="$1" group="$2" expected="$3" others= det
 	det=$(read_script_parameter -s ndm_detectspikes -a "" "$base" method)
 	xml_read_failed "$det" && det=
-	local LC_ALL=C cand
-	for cand in "$base.res."*".$group" "$base.res.$group"; do
+	local LC_ALL=C cand gb
+	gb="$(ndm_gbase "$base" "$group")"
+	for cand in "$gb.res."*".$group" "$gb.res.$group"; do
 		[ -f "$cand" ] && others="$others ${cand##*/}"
 	done
 	if [ -n "$det" ]; then
@@ -1841,7 +1850,7 @@ ndm_process_spikes()
 
 	# ── Parse command-line: <=1 positional (parameter file) + override flags ──
 	local methodOverride= methodOrderOverride= inputExtensionOverride= force= checkOnly= groupsOverride=
-	local supersampleOverride= interpOverride=
+	local supersampleOverride= interpOverride= gb=
 	local -a positionals=()
 	while [ $# -gt 0 ]; do
 		case "$1" in
@@ -2038,7 +2047,7 @@ ndm_process_spikes()
 		fi
 		local _outTok=$method
 		[ "$mode" = extract ] && _outTok=$outMethod
-		if [ -n "$force" ] || [ ${#onlyGroups[@]} -gt 0 ] || ! outputs_exist "$(ndm_method_path "$session" $outType "$group" "$_outTok")"; then
+		if [ -n "$force" ] || [ ${#onlyGroups[@]} -gt 0 ] || ! outputs_exist "$(ndm_method_path "$(ndm_gbase "$session" "$group")" $outType "$group" "$_outTok")"; then
 			electrodeGroups="$electrodeGroups $group"
 		fi
 	done
@@ -2365,8 +2374,8 @@ ndm_process_spikes()
 			for group in $electrodeGroups; do
 				local _tr
 				# (not in a command substitution: NDM_R_FOUND / NDM_R_METHOD are read)
-				ndm_supersampled_res "$session" "$group" "$supersample" "$method" > /dev/null || true
-				_tr=$(ndm_method_path "$session" res "$group" "$NDM_R_METHOD")
+				ndm_supersampled_res "$(ndm_gbase "$session" "$group")" "$group" "$supersample" "$method" > /dev/null || true
+				_tr=$(ndm_method_path "$(ndm_gbase "$session" "$group")" res "$group" "$NDM_R_METHOD")
 				tickRes[$group]="$_tr"
 				if [ "$NDM_R_FOUND" = 1 ]; then
 					tickResHad[$group]=1
@@ -2483,20 +2492,21 @@ ndm_process_spikes()
 		declare -i i=0
 		for group in $bGroups; do
 			i=$i+1
+			gb="$(ndm_gbase_mk "$session" "$group")" || { echo_error "group $group: cannot make its directory"; exit $GENERAL_ERROR; }
 			if [ "$mode" = detect ]; then
 				# Detection writes the session's shared spike times; discard the .spk
 				# it also produced (no detect-only engine mode) so detection
 				# contributes only the .res.
-				mv $tmp.res.$i "$(ndm_method_path "$session" res "$group" "$method")"
+				mv $tmp.res.$i "$(ndm_method_path "$gb" res "$group" "$method")"
 				rm -f $tmp.spk.$i
 			else
 				# Reused the shared .res unchanged; produce only the waveform file
 				# (under the _U token when super-sampled, with the group's tick .res
 				# written when it did not exist yet).
 				rm -f $tmp.res.$i
-				spkOut="$(ndm_method_path "$session" spk "$group" "$outMethod")"
+				spkOut="$(ndm_method_path "$gb" spk "$group" "$outMethod")"
 				mv $tmp.spk.$i "$spkOut"
-				[ ${#noiseArgs[@]} -gt 0 ] && mv $tmp.nst.$i "$(ndm_method_path "$session" nst "$group" "$outMethod")"
+				[ ${#noiseArgs[@]} -gt 0 ] && mv $tmp.nst.$i "$(ndm_method_path "$gb" nst "$group" "$outMethod")"
 				if [ "$supersample" != 1 ]; then
 					if [ "${tickResHad[$group]}" = 1 ]; then rm -f $tmp.resU.$i
 					elif [ -f $tmp.resU.$i ]; then mv $tmp.resU.$i "${tickRes[$group]}"; echo_info "   wrote ${tickRes[$group]##*/}"
@@ -2513,7 +2523,7 @@ ndm_process_spikes()
 					# The raw source is checked as well: a dead channel is mixed with its
 					# live neighbours by a spatial derivative, so it is not flat in the
 					# transformed .spk.
-					python3 "$SPIKEFILTER" --base "$session" --group "$group" \
+					python3 "$SPIKEFILTER" --base "$gb" --group "$group" \
 						--spk "$spkOut" --res "${sharedRes[$group]}" \
 						--nsamples "$samplesInWaveform" --nchannels "$nGroupCh" \
 						--source "$session.$inputExtension" --total-channels "$nChannels" \
@@ -2567,8 +2577,12 @@ ndm_extract_all_methods()
 	# ── Discover the methods ────────────────────────────────────────────────
 	local -A wave=() spkGroups=() features=() opaque=()
 	local -a order=()
-	local f t w
-	for f in "$session".spk.* "$session".nst.* "$session".fet.* "$session".pca.* "$session".clu.*; do
+	local f t w b
+	local -a files=()
+	while IFS= read -r b; do                       # every group's directory (databank layout)
+		files+=("$b".spk.* "$b".nst.* "$b".fet.* "$b".pca.* "$b".clu.*)
+	done < <(ndm_all_gbases "$session")
+	for f in "${files[@]}"; do
 		[ -f "$f" ] || continue
 		ndm_parse_anchor "$f"
 		[ "$NDM_A_OK" = 1 ] && [ "$NDM_A_BASE" = "$(basename "$session")" ] && [ -n "$NDM_A_METHOD" ] || continue

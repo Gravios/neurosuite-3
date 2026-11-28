@@ -191,19 +191,23 @@ check_commands_installed xpathReader process_pca process_mergefeatures
 once()
 {
 	local electrodeGroup=$1
+	# The group's files are under its base: the session's in a flat session, the group's
+	# directory in a units one (doc/ndmanager-plugins/formats/databank.md).
+	local gb
+	gb=$(ndm_gbase_mk "$session" "$electrodeGroup") || exit $GENERAL_ERROR
 
 	# Method-tagged artifact paths (chain-of-custody).  Waveforms and the ordinary
 	# basis are named by the waveform method; a _D lag feature space by the full token.
-	local spkfile=$(ndm_method_path "$session" spk "$electrodeGroup" "$waveMethod")
+	local spkfile=$(ndm_method_path "$gb" spk "$electrodeGroup" "$waveMethod")
 	# .res holds method-independent spike times -- the one ndm_detectspikes writes,
 	# named from the session file (ndm_shared_res), not .res.<method>.<group>, which
 	# need not exist.  When missing, the expected name reaches inputs_missing.
 	local resfile
 	resfile=$(ndm_shared_res "$session" "$electrodeGroup" "$waveMethod") || \
 		echo_warning "$(ndm_shared_res_missing "$session" "$electrodeGroup" "$resfile")"
-	local fetout=$(ndm_method_path "$session" fet "$electrodeGroup" "$waveMethod")
+	local fetout=$(ndm_method_path "$gb" fet "$electrodeGroup" "$waveMethod")
 	local lagfet=
-	[ -n "$featLag" ] && lagfet=$(ndm_method_path "$session" fet "$electrodeGroup" "$method")
+	[ -n "$featLag" ] && lagfet=$(ndm_method_path "$gb" fet "$electrodeGroup" "$method")
 
 	# Check input files
 	inputs_missing "$session.$param_ext" "$spkfile" "$resfile" && exit $INPUTS_MISSING
@@ -260,8 +264,8 @@ once()
 	local options="" tickres=
 	if [ "$upFactor" != 1 ]; then
 		# (not in a command substitution: NDM_R_FOUND / NDM_R_METHOD are read)
-		ndm_supersampled_res "$session" "$electrodeGroup" "$upFactor" "$waveMethod" > /dev/null || true
-		tickres=$(ndm_method_path "$session" res "$electrodeGroup" "$NDM_R_METHOD")
+		ndm_supersampled_res "$gb" "$electrodeGroup" "$upFactor" "$waveMethod" > /dev/null || true
+		tickres=$(ndm_method_path "$gb" res "$electrodeGroup" "$NDM_R_METHOD")
 		if [ "$NDM_R_FOUND" != 1 ]; then
 			echo_error "group $electrodeGroup: $(basename "$tickres") is missing -- the super-sampled waveforms' tick .res (ndm_extractspikes --supersample $upFactor writes it)"
 			exit $INPUTS_MISSING
@@ -324,7 +328,7 @@ once()
 	excludeClusters=$(read_script_parameter $session excludeClusters)
 	if check_optional_variable $excludeClusters
 	then
-		cluFile=$(ndm_method_path "$session" clu "$electrodeGroup" "$method")
+		cluFile=$(ndm_method_path "$gb" clu "$electrodeGroup" "$method")
 		if [ ! -f "$cluFile" ]
 		then
 			echo_error "excludeClusters=$excludeClusters but $cluFile is missing — run an initial PCA + clustering pass first, then re-run with excludeClusters set."

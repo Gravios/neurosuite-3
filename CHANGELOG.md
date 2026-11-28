@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-11-28 | [ndm steps: detect, extract and PCA in the units databank layout](#2026-11-28--ndm-steps-detect-extract-and-pca-in-the-units-databank-layout) |
 | 2026-11-28 | [klusters: a session in the units databank layout](#2026-11-28--klusters-a-session-in-the-units-databank-layout) |
 | 2026-11-28 | [ndm_databank: show a session's layout, move it to another](#2026-11-28--ndmdatabank-show-a-sessions-layout-move-it-to-another) |
 | 2026-11-28 | [session YAML: the databank key, units for a new session](#2026-11-28--session-yaml-the-databank-key-units-for-a-new-session) |
@@ -355,6 +356,35 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-11-28 — ndm steps: detect, extract and PCA in the units databank layout
+
+`ndm_detectspikes`, `ndm_extractspikes` (`--allMethods` too) and `ndm_pca` read and write each spike group's files in its directory of a `units` session. Every step reads the session's layout once, and refuses a layout it does not know.
+
+<details>
+<summary>Details</summary>
+
+- **`ndm_custody`**:
+  - `ndm_layout_init SESSION` reads the layout and every spike group's base with one call (`ndm_resolve_io.py databank group-bases`). A YAML without a key needs no call.
+  - `ndm_gbase SESSION GROUP` gives the base of the group's files from that cache, and `ndm_gbase_mk` does the same with the directory made.
+  - `ndm_all_gbases SESSION` gives one base per group directory, for globbing.
+- **`ndm_resolve_session`** (every step) calls `ndm_layout_init`. A layout or version the step does not know stops it before anything is read or written.
+- **`ndm_functions`** reads and writes each group's files under its base, while the `.fil`/`.dat` input and the parameters stay at the session:
+  - `ndm_shared_res` and `ndm_shared_res_missing`;
+  - detect and extract: the output check, the super-sampled tick `.res`, the `.res`/`.spk`/`.nst` written, and the post-extraction filter's `--base`;
+  - `--allMethods`' discovery of the session's methods, in every group directory.
+- **`ndm_pca`**: the `.spk`, `.res`, `.fet` (and lag `.fet`), the tick `.res` and the `.clu` of `excludeClusters`, under the group's base.
+- **`test_steps_units_layout.py`** (real engines): a two-group session, group 2 on `probeId` 1, is run flat and with the `units` key through detect, extract (standard and `stderiv_S1`), `--allMethods` and PCA. It checks:
+  - in the units session every group file is in its group's directory (group 2 under `probe_0002`), and only the `.fil` and `.yaml` are at the top;
+  - all 18 group files are byte for byte the flat run's;
+  - negative control: `nSamples` 40 gives another `.spk`;
+  - a layout version not known is refused, with nothing written.
+- **Docs**: `formats/databank.md` (the bash helpers, which programs follow the layout) and RECIPES §2.2 (a new step uses `ndm_gbase`).
+- **Not yet**: KiloKlustaKwik and `ndm_klustakwik` (next), and the other steps.
+
+</details>
 
 ---
 

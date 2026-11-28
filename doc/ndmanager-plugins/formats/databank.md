@@ -87,7 +87,21 @@ yet goes under probe 0.
 read the probes from the YAML themselves. Use `Session.group_base(g)`,
 `Session.resolve(...)`, `Session.method_path(...)` and the other methods.
 
-**bash:**
+**bash:** a step's session is read once. `ndm_resolve_session` calls
+`ndm_layout_init`, which reads the layout and every group's base with one
+call. A layout or version the step does not know stops the step before it
+reads or writes anything. Then:
+
+- `ndm_gbase "$session" "$group"`: the base of the group's files, from the
+  cache. Pass it wherever an `ndm_*` path function wants a base:
+  `ndm_method_path "$(ndm_gbase "$session" "$g")" spk "$g" "$method"`.
+  Session-wide files keep `"$session"`.
+- `ndm_gbase_mk "$session" "$group"`: the same, with the group's directory
+  made first, for a step that writes.
+- `ndm_all_gbases "$session"`: one base per line, to glob every group's
+  files.
+
+These also work outside a step:
 
 - `ndm_group_base "$session" "$group"`
 - `ndm_base_for "$session" "$type" "$group"`
@@ -112,6 +126,18 @@ read the probes from the YAML themselves. Use `Session.group_base(g)`,
    session directory is three levels up. Any other directory is the session
    directory of a `flat` session.
 4. The session YAML has the last word when it has the key.
+
+## Which programs follow it
+
+A program that does not follow the layout yet reads and writes a `units`
+session as if it were flat. Run it only on flat sessions.
+
+| Program | In a `units` session |
+|---|---|
+| Klusters | opens a group's `.clu`; reads the session's `.yaml`, `.dat`, `.fil`, `.drift`; runs plugins and drift jobs in the session directory |
+| `ndm_detectspikes`, `ndm_extractspikes` (`--allMethods` too), `ndm_pca` | yes |
+| `ndm_databank`, `ndm_xml2yaml` | yes |
+| KiloKlustaKwik, `ndm_klustakwik`, the other `ndm_*` steps, NeuroScope, fiber-kit's tools | not yet |
 
 ## A new session
 
