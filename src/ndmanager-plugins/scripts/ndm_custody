@@ -394,3 +394,49 @@ ndm_resolve_method() { local p; p="$(ndm_method_path "$1" "$2" "$3" "$4")"; echo
 # Shared resolve (method->standard->untagged fallback); echoes path, rc 0 if a
 # file was found.
 ndm_resolve_shared() { ndm_resolve "$1" "$2" "$3" "$4"; }
+
+# ── the databank layout: WHERE a session's files are ────────────────────────
+# Mirrors neurosuite::databank (databank.hpp) through ndm_resolve_io.py, which reads
+# the session YAML (bash has no YAML reader of its own).  The session YAML names the
+# layout, databank: {layout: units, version: 1}; without it a session is flat:
+#
+#   flat  1   <session dir>/<session>.<type>.<method>.<group>
+#   units 1   <session dir>/units/probe_<PPPP>/spk_group_<GGGG>/<session>.<type>.<method>.<group>
+#
+# A step passes "$(ndm_group_base "$session" "$group")" wherever the functions above
+# want a base for a group's files, and the session base for session-wide files.
+# Held to databank_vectors.tsv by test_databank_conformance.sh.
+
+_ndm_resolve_io() {
+	local here py
+	here="$(dirname "${BASH_SOURCE[0]}")"
+	if [ -f "$here/ndm_resolve_io.py" ]; then py="$here/ndm_resolve_io.py"
+	else py="$(command -v ndm_resolve_io.py)"; fi
+	[ -n "$py" ] || { echo "ndm_custody: ndm_resolve_io.py not found" >&2; return 2; }
+	python3 "$py" databank "$@"
+}
+
+# ndm_group_base SESSION GROUP [g:p,...]  -> the base of GROUP's files (SESSION = <dir>/<session>)
+ndm_group_base()       { _ndm_resolve_io group-base "$1" "$2" "${3:-}"; }
+# ndm_base_for SESSION TYPE GROUP         -> the group base for a per-group TYPE, SESSION otherwise
+ndm_base_for()         { _ndm_resolve_io base-for "$1" "$2" "$3"; }
+# ndm_group_dir_ensure SESSION GROUP      -> makes GROUP's directory and prints it (fails on a layout not known)
+ndm_group_dir_ensure() { _ndm_resolve_io ensure-group-dir "$1" "$2"; }
+# ndm_group_files SESSION GROUP           -> every file of GROUP, one per line
+ndm_group_files()      { _ndm_resolve_io group-files "$1" "$2"; }
+# ndm_group_dir_of LAYOUT VERSION GROUP PROBE -> the group directory of that layout
+ndm_group_dir_of()     { _ndm_resolve_io group-dir "$1" "$2" "$3" "$4"; }
+# ndm_session_dir_of LAYOUT DIR           -> the session directory of a group directory, or -
+ndm_session_dir_of()   { _ndm_resolve_io session-dir-of "$1" "$2"; }
+# ndm_databank_text TEXT                  -> present ok layout version known
+# ndm_flat_group_files DIR NAME           -> 1 when DIR holds session NAME's group files in the flat layout
+ndm_flat_group_files() { _ndm_resolve_io flat-files "$1" "$2"; }
+ndm_databank_text()    { _ndm_resolve_io layout-text "$1"; }
+
+# ndm_locate_session FILE -> NDM_S_DIR NDM_S_NAME NDM_S_LAYOUT NDM_S_OK; returns 1 when not ok
+ndm_locate_session() {
+	local out
+	out="$(_ndm_resolve_io locate "$1")" || return 2
+	{ IFS= read -r NDM_S_DIR; IFS= read -r NDM_S_NAME; IFS= read -r NDM_S_LAYOUT; IFS= read -r NDM_S_OK; } <<< "$out"
+	[ "$NDM_S_OK" = 1 ]
+}

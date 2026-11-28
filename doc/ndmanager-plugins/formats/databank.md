@@ -1,0 +1,146 @@
+# Databank layout — where a session's files are
+
+[File naming](naming.md) says what a file is called
+(`<session>.<type>.<method>.<group>[.<stage>]`) and which copy a program reads.
+The **databank layout** says which directory the file is in. The two are kept
+apart: a new directory structure is one layout class, and a program asks the
+session for its paths rather than building them.
+
+The layout code is in **`databank.hpp`**
+(`src/libneurosuite-core/src/neurosuite/core/databank.hpp`). It has three
+mirrors: **`ndm_resolve_io.py`** (`Session`, `locate_session`, `group_files`),
+**`ndm_custody`** (`ndm_group_base` and friends, through `ndm_resolve_io.py`)
+and fiber-kit's **`neuro_io`**. All of them are tested against one table,
+`src/libneurosuite-core/test/databank_vectors.tsv`, which fiber-kit also has
+(`contract.yaml` records its hash).
+
+## The key in the session YAML
+
+```yaml
+databank: {layout: units, version: 1}
+```
+
+A session YAML without the key is **flat, version 1**. That is the layout of
+every session made before the key existed. Writers put the key on one line in
+this flow form. Readers also accept the block form:
+
+```yaml
+databank:
+  layout: units
+  version: 1
+```
+
+Only the top-level key counts. Both `layout` and `version` must be there. If
+either is missing, or the value is not a mapping, the key is not understood.
+
+## Layouts
+
+| Layout | Version | A spike group's files |
+|---|---|---|
+| `flat` | 1 | `<session dir>/<session>.<type>.<method>.<group>` |
+| `units` | 1 | `<session dir>/units/probe_<PPPP>/spk_group_<GGGG>/<session>.<type>.<method>.<group>` |
+
+In `units`:
+
+- `PPPP` is the group's probe id **+ 1**, so probe id 0 is `probe_0001`. The
+  probe of group *g* is `spikeDetection.channelGroups[g-1].probeId`, or 0 when
+  the group has none, which is how the session reader treats a missing id.
+- `GGGG` is the spike group number, the same number as in the file name.
+  Group 9 is in `spk_group_0009` whatever its probe, because group numbers are
+  unique in a session.
+- Both numbers have at least 4 digits, with no upper limit (`spk_group_12345`).
+
+For example, group 9 on probe id 1:
+
+```
+<session dir>/
+  <session>.yaml  <session>.dat  <session>.fil  <session>.nrs …
+  units/probe_0002/spk_group_0009/
+    <session>.spk.standard.9  <session>.res.standard.9  <session>.clu.standard.9
+    <session>.fet.stderiv_C5.9  <session>.clu.standard.9.pending  …
+```
+
+Session-wide files stay in the session directory in every layout: `.dat`,
+`.fil`, `.lfp`/`.eeg`, `.yaml`/`.xml`, `.nrs` and `.par`. So does any other
+file that does not belong to one spike group.
+
+## Using it
+
+**C++:**
+
+1. Make a `databank::Session` with `sessionOfBase(base)`, or with
+   `locateSession(path)` for a file the user opened.
+2. Pass `session.groupBase(g)` wherever a `custody::` function wants a base for
+   a group's files, and `session.base()` for session-wide files.
+   `session.baseFor(type, g)` picks between the two. `databank::methodPath`,
+   `stagePath`, `resolve`, `resolveAny` and `supersampledRes` do this for you.
+3. Before a writer creates a group's first file, it calls
+   `session.ensureGroupDir(g)`.
+
+`databank.hpp` reads no YAML apart from the `databank` key, so it does not know
+each group's probe by itself. A program that reads the session YAML gives it
+the probes with `setProbeOfGroup`. Without that, a group's directory is found
+by its number, `units/probe_*/spk_group_<GGGG>`. A group that has no directory
+yet goes under probe 0.
+
+**Python:** `ndm_resolve_io.session_of_base(base)` and `locate_session(path)`
+read the probes from the YAML themselves. Use `Session.group_base(g)`,
+`Session.resolve(...)`, `Session.method_path(...)` and the other methods.
+
+**bash:**
+
+- `ndm_group_base "$session" "$group"`
+- `ndm_base_for "$session" "$type" "$group"`
+- `ndm_group_dir_ensure "$session" "$group"`
+- `ndm_group_files "$session" "$group"`
+- `ndm_locate_session "$file"`, which sets `NDM_S_DIR`, `NDM_S_NAME`,
+  `NDM_S_LAYOUT` and `NDM_S_OK`.
+
+`ndm_resolve_io.py databank …` is the command line underneath these.
+
+**Finding the session of a file:** `locateSession` /
+`locate_session` / `ndm_locate_session`.
+
+1. It takes the session name from the file name, ignoring a working-copy suffix
+   (`.pending`, `.saving`).
+2. If the session YAML is beside the file (`<dir>/<session>.yaml`), that
+   directory is the session's. No layout keeps the YAML in a group directory,
+   so a file there is in a session of its own, such as Klusters' recluster
+   sub-session or a copy.
+3. Otherwise it tries each layout on the file's directory. A directory that looks like
+   `units/probe_<PPPP>/spk_group_<GGGG>` is a `units` group directory, and its
+   session directory is three levels up. Any other directory is the session
+   directory of a `flat` session.
+4. The session YAML has the last word when it has the key.
+
+## A new session
+
+A session YAML written from scratch gets `units`, version 1, which is the
+default for new sessions. The one exception is a directory that already holds
+a group's files in the flat layout, such as an XML session saved as YAML, or
+files from before the layouts existed. That session is flat, and its key says
+so. The check is `flatGroupFilesExist(dir, name)` (`flat_group_files_exist`,
+`ndm_flat_group_files`). A YAML that is edited or saved over keeps the key it
+has, so a session without one stays flat.
+
+## A layout or version not known
+
+If the session names a layout or version that this program does not have, the
+`Session` is not `ok`, and its `problem` names the layout and version. A
+program must not write into such a session: guessing the paths would scatter
+the session's files. `ndm_group_dir_ensure` fails for it.
+
+## Adding a layout
+
+1. Write a `Layout` subclass in `databank.hpp` with `groupDir`,
+   `existingGroupDirs` and `sessionDirOf`. Add it to `makeLayout`, and to
+   `knownLayouts` if its group directories can be recognised.
+2. Write the same class in `ndm_resolve_io.py` (`_LAYOUTS`, `known_layouts`)
+   and in fiber-kit's `neuro_io`.
+3. Add rows to `databank_vectors.tsv` (`group_dir`, `session_dir_of`, `locate`,
+   `group_base`) and copy the table to fiber-kit. Update both `contract.yaml`
+   hashes.
+
+Programs do not change. Moving a session to another layout lists each group's
+files in the old layout (`groupFiles`), asks the new layout where each one
+goes, and moves it.

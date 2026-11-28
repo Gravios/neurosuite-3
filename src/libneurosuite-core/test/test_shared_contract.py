@@ -2,7 +2,7 @@
 """
 test_shared_contract.py — neurosuite-3 and fiber-kit agree on what they share.
 
-custody_vectors.tsv, pca_method_vectors.tsv, sdiff_expr_vectors.tsv,
+custody_vectors.tsv, databank_vectors.tsv, pca_method_vectors.tsv, sdiff_expr_vectors.tsv,
 stderiv_vectors.tsv and sdiff_grammar_vectors.tsv are shipped in BOTH
 repositories on purpose: each is one table run by every language mirror, so
 the implementations cannot drift apart.  So are the template-library reference
@@ -38,6 +38,7 @@ ROOT = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
 # file in this repo -> its path relative to the fiber-kit checkout
 SHARED = {
     "custody_vectors.tsv":     "test/custody_vectors.tsv",
+    "databank_vectors.tsv":    "test/databank_vectors.tsv",
     "pca_method_vectors.tsv":  "test/pca_method_vectors.tsv",
     "sdiff_expr_vectors.tsv":  "test/sdiff_expr_vectors.tsv",
     "stderiv_vectors.tsv":     "test/stderiv_vectors.tsv",

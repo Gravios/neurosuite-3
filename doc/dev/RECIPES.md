@@ -42,6 +42,7 @@ differ, fix the page.
 | `.pca` (PCAE basis) | `core/pca_projection.hpp` | [formats/pca.md](../ndmanager-plugins/formats/pca.md) | [CORE_API.md](../../src/libneurosuite-core/docs/CORE_API.md) §3.6 (the API) |
 | `.nst` (NSTE noise statistics) | `core/noise_stats.hpp` | [formats/nst.md](../ndmanager-plugins/formats/nst.md) | FILE_FORMATS.md §4.7 |
 | File naming, method tokens, resolution order | `core/custody.hpp` | [formats/naming.md](../ndmanager-plugins/formats/naming.md) | CORE_API.md §3.1, FILE_FORMATS.md §1.1 |
+| Which directory a file is in (databank layout, `databank:` key) | `core/databank.hpp` | [formats/databank.md](../ndmanager-plugins/formats/databank.md) | [formats/naming.md](../ndmanager-plugins/formats/naming.md) |
 | `.probe` | `src/libklustersshared/src/klustersshared/parameteryamlreader_probes.cpp`, `src/ndmanager-plugins/scripts/probe_geometry.py` | [formats/probe.md](../ndmanager-plugins/formats/probe.md) | [doc/libklustersshared/README.md](../libklustersshared/README.md) (the `probes:` section of the session YAML) |
 | `.drift`, `.chunks`, `.loc`, `.pos`, `.clc`/`.clp`/`.cli`, Plexon `.px*`, EMG files | the step that writes them | `doc/ndmanager-plugins/formats/<ext>.md` | — |
 
@@ -86,6 +87,7 @@ byte-identical copies are in `fiber-kit:test/`.
 | Table | What it pins | neurosuite-3 runners (ctest name) | fiber-kit runner |
 |---|---|---|---|
 | `custody_vectors.tsv` | naming, method tokens, waveform token, dropped channel | `core_test_custody_conformance`, `custody_conformance_python`, `custody_conformance_bash` | `test/test_custody_token_conformance.py` (some kinds) |
+| `databank_vectors.tsv` | the databank layout: the key, group directories, finding a file's session | `core_test_databank_conformance`, `databank_conformance_python`, `databank_conformance_bash` | `test/test_databank_conformance.py` |
 | `pca_method_vectors.tsv` | PCAE magic, version, `Method` values and helpers | `core_test_pca_method_conformance` | `test/test_pca_method_conformance.py` |
 | `stderiv_vectors.tsv` | the spatial derivative + temporal difference | `core_test_stderiv_vectors` | `test/test_stderiv_vectors.py` |
 | `sdiff_expr_vectors.tsv` | order-6 expressions | `core_test_sdiff_expr` | `test/test_sdiff_expr.py` |

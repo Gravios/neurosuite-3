@@ -12,6 +12,16 @@ add_test(NAME core_test_custody_conformance
          COMMAND core_test_custody_conformance
                  "${CMAKE_CURRENT_SOURCE_DIR}/custody_vectors.tsv")
 
+# The databank layout (databank.hpp: where a session's files are) against the
+# table its Python and bash mirrors run too (databank_conformance_python / _bash).
+add_executable(core_test_databank_conformance databank_conformance_test.cpp)
+target_compile_features(core_test_databank_conformance PRIVATE cxx_std_20)
+target_include_directories(core_test_databank_conformance
+    PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../src")
+add_test(NAME core_test_databank_conformance
+         COMMAND core_test_databank_conformance
+                 "${CMAKE_CURRENT_SOURCE_DIR}/databank_vectors.tsv")
+
 # .spk int16 waveform I/O + stage-tagged path composition round-trip.  Links the
 # library (unlike the header-only custody test) because readSpk/writeSpk/stagePath
 # live in neurofileio.cpp.
@@ -284,6 +294,10 @@ if(Python3_Interpreter_FOUND)
     add_test(NAME custody_conformance_python
              COMMAND ${Python3_EXECUTABLE}
                      "${CMAKE_CURRENT_SOURCE_DIR}/../../ndmanager-plugins/test/test_custody_conformance.py")
+    add_test(NAME databank_conformance_python
+             COMMAND ${Python3_EXECUTABLE}
+                     "${CMAKE_CURRENT_SOURCE_DIR}/../../ndmanager-plugins/test/test_databank_conformance.py"
+                     "${CMAKE_CURRENT_SOURCE_DIR}/databank_vectors.tsv")
 endif()
 
 # Run the bash mirror (ndm_custody) against the SAME vectors, completing the
@@ -294,6 +308,10 @@ if(BASH_PROGRAM)
              COMMAND ${BASH_PROGRAM}
                      "${CMAKE_CURRENT_SOURCE_DIR}/../../ndmanager-plugins/test/test_custody_conformance.sh"
                      "${CMAKE_CURRENT_SOURCE_DIR}/custody_vectors.tsv")
+    add_test(NAME databank_conformance_bash
+             COMMAND ${BASH_PROGRAM}
+                     "${CMAKE_CURRENT_SOURCE_DIR}/../../ndmanager-plugins/test/test_databank_conformance.sh"
+                     "${CMAKE_CURRENT_SOURCE_DIR}/databank_vectors.tsv")
 endif()
 
 # The vector tables above are shared, byte for byte, with fiber-kit, and

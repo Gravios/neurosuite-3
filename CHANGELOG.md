@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-11-28 | [libneurosuite-core: the databank layout, where a session's files are](#2026-11-28--libneurosuite-core-the-databank-layout-where-a-sessions-files-are) |
 | 2026-11-27 | [ndmanager: the installed templates in the layout the reader reads](#2026-11-27--ndmanager-the-installed-templates-in-the-layout-the-reader-reads) |
 | 2026-11-27 | [ndm_xml2yaml: numbers, files and empty keys as ndmanager writes them](#2026-11-27--ndmxml2yaml-numbers-files-and-empty-keys-as-ndmanager-writes-them) |
 | 2026-11-27 | [Klusters: a realign or nudge keeps the .res in time order](#2026-11-27--klusters-a-realign-or-nudge-keeps-the-res-in-time-order) |
@@ -351,6 +352,34 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-11-28 — libneurosuite-core: the databank layout, where a session's files are
+
+A session YAML can say which directory structure its files are in: `databank: {layout: units, version: 1}` puts every spike group's files in `units/probe_<PPPP>/spk_group_<GGGG>/`. The layout is its own piece (`databank.hpp`, with Python and bash mirrors held to one table), so programs ask a session for paths and a new structure is one class.
+
+<details>
+<summary>Details</summary>
+
+- **`databank.hpp`** (libneurosuite-core, header-only, std only like `custody.hpp`). It contains:
+  - `Databank` / `readDatabank`: the key, read without a YAML library, in its flow and block forms.
+  - `Layout`, with `FlatLayout` and `UnitsLayout`, and `makeLayout(name, version)`, which returns null for a layout or version this program does not know.
+  - `Session`, holding the directory, name and layout. `base()`, `groupBase(g)`, `baseFor(type, g)`, `ensureGroupDir(g)` and `setProbeOfGroup` are on it.
+  - `sessionOfBase` and `locateSession(path)`.
+  - The custody functions through a session (`methodPath`, `stagePath`, `resolve`, `resolveAny`, `supersampledRes`), and `groupFiles(session, g)`.
+- **`units` version 1** puts group *g* in `units/probe_<id+1>/spk_group_<g>/`, with 4 digits at least. Session-wide files stay at the top. Without the key a session is `flat` version 1, so no existing session changes.
+- **A layout or version not known** leaves the session not `ok`, with the reason. A program must not write into it.
+- **`flatGroupFilesExist(dir, name)`**: true when a directory already holds a session's group files in the flat layout. A writer of a new session YAML uses it, so that such a session stays flat.
+- **The mirrors**:
+  - `ndm_resolve_io.py`: `Session`, `session_of_base` and `locate_session`. These read each group's probe from `spikeDetection`. Also `group_files`, and an `ndm_resolve_io.py databank …` command line.
+  - `ndm_custody`: `ndm_group_base`, `ndm_base_for`, `ndm_group_dir_ensure`, `ndm_group_files`, `ndm_locate_session` and friends, through that command line.
+- **`databank_vectors.tsv`** holds all three to the same answers: the key, group directories, session directories, finding a file's session, a group's base with and without its probe known, a group's files, and flat group files. It is run by `core_test_databank_conformance`, `databank_conformance_python` and `databank_conformance_bash`. It is shared with fiber-kit, with its hash in `contract.yaml`.
+- **Negative control**: three breakages, made by hand, each fail rows of the table: probe id without the +1, a key without a version taken as understood, and a group's existing directory ignored.
+- **Docs**: `formats/databank.md` (new, canonical), plus links from naming.md, the formats index, RECIPES (§1.1, §2.1), STANDARDIZATION §2.10 and CORE_API.
+- **Not yet**: no program follows the layout. Klusters, NeuroScope, ndmanager, the plugins and fiber-kit still build flat paths. Writing the key into new sessions and the migrate tool come in the next patches.
+
+</details>
 
 ---
 

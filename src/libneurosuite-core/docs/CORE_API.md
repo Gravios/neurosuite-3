@@ -16,7 +16,7 @@ The code is the authority. Every statement below was read out of the headers in 
 
 | Area | Headers |
 |---|---|
-| On-disk formats and naming | `neurofileio.h/.cpp`, `custody.hpp` |
+| On-disk formats, naming and the databank layout | `neurofileio.h/.cpp`, `custody.hpp`, `databank.hpp` |
 | Waveform transforms and PCA | `stderiv_transform.hpp`, `pca_projection.hpp`, `pca_fit.hpp`, `spike_extract.hpp`, `supersample.hpp` |
 | Collision decomposition | `decollide.hpp`, `decollide_eap.hpp` |
 | Template classes and the template library | `templateclass.hpp`, `template_generate.hpp`, `running_stats.hpp`, `drift_partition.hpp`, `projectionscope.hpp` |
@@ -28,7 +28,7 @@ The code is the authority. Every statement below was read out of the headers in 
 
 `libneurosuite-core` is today the only realised Qt-free library and spans all three lower layers in one target:
 
-- `neuro-io`: `neurofileio`, `custody.hpp`;
+- `neuro-io`: `neurofileio`, `custody.hpp`, `databank.hpp`;
 - `neuro-core`: `templateclass.hpp`, `drift_partition.hpp`, `projectionscope.hpp`, `running_stats.hpp`;
 - `neuro-compute` (CPU only): `decollide*.hpp`, `template_generate.hpp`, `pca_projection.hpp`, `pca_fit.hpp`, `stderiv_transform.hpp`, `spike_extract.hpp`, `supersample.hpp`.
 

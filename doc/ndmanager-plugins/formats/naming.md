@@ -11,6 +11,10 @@ The policy lives in **`custody.hpp`**
 conformance vectors (`src/libneurosuite-core/test/custody_vectors.tsv`). Call
 sites do not decide strict-vs-fallback resolution themselves.
 
+A name says nothing about the directory the file is in. That is the session's
+[databank layout](databank.md): in a `units` session, `<base>` here is the
+group's directory plus the session name (`Session::groupBase`).
+
 **Contents:** [Naming model](#naming-model) ·
 [Artifact classes](#artifact-classes) ·
 [Resolution rules](#resolution-rules) · [Method tokens](#method-tokens) ·

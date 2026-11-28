@@ -7,8 +7,9 @@
 # binaries get their paths from the build, so under ctest they test this build's
 # binaries, not whatever is on PATH.
 #
-# test_custody_conformance.{py,sh} are registered by libneurosuite-core
-# (custody_conformance_python / _bash) next to the vector table they check.
+# test_custody_conformance.{py,sh} and test_databank_conformance.{py,sh} are
+# registered by libneurosuite-core (custody_conformance_python / _bash,
+# databank_conformance_python / _bash) next to the vector table they check.
 # =============================================================================
 find_package(Python3 COMPONENTS Interpreter)
 find_program(NDM_TEST_BASH bash)
@@ -16,7 +17,7 @@ find_program(NDM_TEST_BASH bash)
 file(GLOB _ndm_tests CONFIGURE_DEPENDS
      "${CMAKE_CURRENT_SOURCE_DIR}/test_*.py"
      "${CMAKE_CURRENT_SOURCE_DIR}/test_*.sh")
-list(FILTER _ndm_tests EXCLUDE REGEX "test_custody_conformance\\.(py|sh)$")
+list(FILTER _ndm_tests EXCLUDE REGEX "test_(custody|databank)_conformance\\.(py|sh)$")
 
 # test script -> the binaries it cross-checks (environment variable, target pairs)
 set(_ndm_bin_test_adapt_format PROCESS_REASSIGNSPIKES_BIN process_reassignspikes)
