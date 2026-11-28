@@ -141,6 +141,11 @@ These also work outside a step:
 
 `ndm_resolve_io.py databank …` is the command line underneath these.
 
+**A file a document names, after the session moved:**
+`findSessionFile(session, fileName)` (C++) looks in the session directory, then
+in each directory of the file's group. It is for a document that keeps absolute
+paths, such as NeuroScope's `.nrs`.
+
 **Finding the session of a file:** `locateSession` /
 `locate_session` / `ndm_locate_session`.
 
@@ -178,7 +183,8 @@ session as if it were flat. Run it only on flat sessions.
 | `ndm_extractemg` | yes: its `.emg.<id>`, `.res.emg.<id>` and `.spk.emg.<id>` are named by probe and stay at the session |
 | `process_aomconvert` (`ndm_aom2dat`) | writes the key in the YAML it creates |
 | `ndm_setupgroups`, `ndm_plx2dat` | keep the key of the YAML they rewrite; `ndm_setupgroups` refuses groups that would strand a group's files (see below) |
-| NeuroScope, fiber-kit's tools | not yet |
+| NeuroScope | opens a group's `.clu` with the `.res` beside it. A `.nrs` keeps absolute paths; when one no longer exists, it looks in the session directory, then in the group's directories (`findSessionFile`) |
+| fiber-kit's tools | not yet |
 
 ## A new session
 

@@ -498,6 +498,27 @@ inline bool flatGroupFilesExist(const std::string& dir, const std::string& name)
     return false;
 }
 
+// ── a file a document names, after the session moved ────────────────────────
+// Where the file named @p fileName (a name, no directory) of session @p s is now, for a
+// document that keeps absolute paths (NeuroScope's .nrs) when the path it has no longer
+// exists: in the session directory, else -- a group's file, after the session moved to
+// another layout (ndm_databank migrate) or to another place -- in a directory of its group
+// (any probe).  Empty when it is in neither.
+inline std::string findSessionFile(const Session& s, const std::string& fileName)
+{
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    const fs::path beside = fs::path(s.dir.empty() ? "." : s.dir) / fileName;
+    if (fs::is_regular_file(beside, ec)) return beside.generic_string();
+    const int g = groupOfFile(fileName, s.name);
+    if (g < 0 || !s.ok) return std::string();
+    for (const std::string& rel : s.layout->existingGroupDirs(s.dir, g)) {
+        const fs::path there = fs::path(s.dir.empty() ? "." : s.dir) / rel / fileName;
+        if (fs::is_regular_file(there, ec)) return there.generic_string();
+    }
+    return std::string();
+}
+
 } // namespace databank
 } // namespace neurosuite
 

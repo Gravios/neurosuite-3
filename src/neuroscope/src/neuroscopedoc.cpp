@@ -35,6 +35,7 @@
 
 // application specific includes
 #include "neuroscopedoc.h"
+#include <neurosuite/core/databank.hpp>   // findSessionFile: a group's file after the session moved
 #include "neuroscope.h"
 #include "neuroscopeview.h"
 #include "tracesprovider.h"
@@ -2520,6 +2521,8 @@ void NeuroscopeDoc::loadSession(SessionReader reader){
                 if(fileType == SessionFile::CLUSTER){
                     //If the file does not exist in the location specified in the session file (absolute path), look up in the directory
                     //where the session file is. This is useful if you moved your file or you backup them (<=> the absolute path is not good anymore)
+                    //A group's file may be in its group's directory instead: the session's databank layout
+                    //(doc/ndmanager-plugins/formats/databank.md), e.g. after ndm_databank migrate.
                     QFileInfo fileInfo = QFileInfo(fileUrl);
                     if(!fileInfo.exists()){
                         QList<int> ids = selectedClusters[fileUrl];
@@ -2528,6 +2531,12 @@ void NeuroscopeDoc::loadSession(SessionReader reader){
                         skippedClusters.remove(fileUrl);
                         QString fileName = QFileInfo(fileUrl).fileName();
                         fileUrl = QFileInfo(sessionUrl).absolutePath() + QDir::separator() + fileName;
+                        const QFileInfo sessionInfo(sessionUrl);
+                        const std::string found = neurosuite::databank::findSessionFile(
+                            neurosuite::databank::sessionOfBase(
+                                (sessionInfo.absolutePath() + QLatin1Char('/') + sessionInfo.completeBaseName()).toStdString()),
+                            fileName.toStdString());
+                        if (!found.empty()) fileUrl = QString::fromStdString(found);
                         selectedClusters.insert(fileUrl,ids);
                         skippedClusters.insert(fileUrl,skippedIds);
                     }

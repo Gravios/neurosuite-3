@@ -22,6 +22,13 @@ add_test(NAME core_test_databank_conformance
          COMMAND core_test_databank_conformance
                  "${CMAKE_CURRENT_SOURCE_DIR}/databank_vectors.tsv")
 
+# databank::findSessionFile: where a file a document names is after its session moved.
+add_executable(core_test_databank_find_file databank_find_file_test.cpp)
+target_compile_features(core_test_databank_find_file PRIVATE cxx_std_20)
+target_include_directories(core_test_databank_find_file
+    PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../src")
+add_test(NAME core_test_databank_find_file COMMAND core_test_databank_find_file)
+
 # .spk int16 waveform I/O + stage-tagged path composition round-trip.  Links the
 # library (unlike the header-only custody test) because readSpk/writeSpk/stagePath
 # live in neurofileio.cpp.

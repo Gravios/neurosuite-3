@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-11-28 | [NeuroScope: a session file finds a group's .clu after a migration](#2026-11-28--neuroscope-a-session-file-finds-a-groups-clu-after-a-migration) |
 | 2026-11-28 | [ndm_setupgroups: new groups do not strand a units group's files](#2026-11-28--ndmsetupgroups-new-groups-do-not-strand-a-units-groups-files) |
 | 2026-11-28 | [process_aomconvert: a new session names its databank layout](#2026-11-28--processaomconvert-a-new-session-names-its-databank-layout) |
 | 2026-11-28 | [databank: the EMG files stay at the session](#2026-11-28--databank-the-emg-files-stay-at-the-session) |
@@ -367,6 +368,29 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-11-28 — NeuroScope: a session file finds a group's .clu after a migration
+
+When a `.nrs` names a cluster file that is no longer there, NeuroScope looks in the session's directory, then in the group's directories of its databank layout (`databank::findSessionFile`).
+
+<details>
+<summary>Details</summary>
+
+**Changes**
+
+- New helper `databank::findSessionFile(session, fileName)` (`databank.hpp`): where a file named in a document is now. It looks first in the session directory. For a group's file it then looks in each directory of the group, whatever the probe. It returns empty when the file is in neither place, and for a session in a layout it does not know.
+- NeuroScope: a `.nrs` keeps each cluster file's absolute path. When that path no longer exists, NeuroScope looked only in the directory of the `.nrs`. It now asks `findSessionFile`, so a `.clu` that `ndm_databank migrate` moved into `units/probe_*/spk_group_*/` is found again. The `.res` is read from beside the `.clu`, as before, so it moved with it.
+- `databank.md`: the helper, and NeuroScope's row in the table.
+
+**Tests**
+
+- `core_test_databank_find_file` (new) builds a units session. A group's `.clu` is found in its group's directory, with the probe unknown. A session file is found at the top. A missing file, or another session's, gives empty. A copy at the top comes first. A flat session is looked up at the top. `version: 9` is not looked into.
+
+**Not tested:** NeuroScope reopening a `.nrs` after a migration (there is no NeuroScope test harness). NeuroScope builds.
+
+</details>
 
 ---
 
