@@ -7,7 +7,8 @@
  *  each spike group under its probe's directory.  ParameterYamlWriter gives a
  *  new session the units layout -- flat beside a directory already holding a
  *  session's group files in the flat layout -- and keeps a base document's key,
- *  or its absence, as it is.
+ *  or its absence, as it is.  A file that gives a units group with files
+ *  another probe moves its directory (setMoveGroupDirs) or is not written.
  *
  *  Self-contained (own main); the repository root is the first argument.
  ***************************************************************************/
@@ -199,6 +200,91 @@ int main(int argc, char** argv)
         ParameterYamlReader r3;
         r3.parseFile(p);
         report(r3.getDatabank().layout == "flat", "setDatabank sets it outright");
+    }
+
+    // ── a group given another probe: its directory moves with it, or nothing is written ──
+    // Session s: group 2 (channels 4-7) on probe 1, its files in units/probe_0002/spk_group_0002/.
+    // The probe tab now has one probe (id 0) with both shanks: writeProbesSection stamps group 2
+    // with probeId 0, so the file puts it in units/probe_0001/spk_group_0002/.
+    {
+        QTemporaryDir td;
+        const QDir sd(td.path());
+        const QString p = sd.filePath(QStringLiteral("s.yaml"));
+        const std::string units = std::string("databank: {layout: units, version: 1}\n") + kSession;
+        const QString from = sd.filePath(QStringLiteral("units/probe_0002/spk_group_0002"));
+        const QString to = sd.filePath(QStringLiteral("units/probe_0001/spk_group_0002"));
+        auto setUp = [&](const std::vector<std::string>& extra) {
+            QDir(sd.filePath(QStringLiteral("units"))).removeRecursively();
+            writeText(p, units);
+            QDir().mkpath(from);
+            writeText(from + QStringLiteral("/s.clu.standard.2"), "clu");
+            for (const std::string& n : extra) {
+                QDir().mkpath(QFileInfo(sd.filePath(QString::fromStdString(n))).absolutePath());
+                writeText(sd.filePath(QString::fromStdString(n)), "x");
+            }
+        };
+        auto writerFor = [&](ParameterYamlWriter& w) {
+            w.setBaseDocument(p);
+            ProbeEntry e;
+            e.id = 0;
+            e.probeFile = QStringLiteral("two-shanks.probe");
+            e.layoutKnown = true;
+            e.shankChannels = { {0, 1, 2, 3}, {4, 5, 6, 7} };
+            w.setProbesInformation({ e }, QString());
+        };
+        auto probeOf2 = [&]() {
+            ParameterYamlReader r;
+            r.parseFile(p);
+            return r.getProbeId(2);
+        };
+
+        setUp({});
+        ParameterYamlWriter w;
+        writerFor(w);
+        const auto moves = w.groupMoves(p);
+        report(moves.size() == 1 && moves[0].group == 2 && moves[0].fromRel == "units/probe_0002/spk_group_0002"
+                   && moves[0].toRel == "units/probe_0001/spk_group_0002" && !moves[0].blocked,
+               "groupMoves: group 2, given probe 0, moves from probe_0002 to probe_0001");
+        const bool wrote = w.writeTofile(p);
+        report(!wrote && readText(p) == units && QFile::exists(from + QStringLiteral("/s.clu.standard.2"))
+                   && w.problem().contains(QStringLiteral("group 2's files are in units/probe_0002/spk_group_0002/")),
+               "NEGATIVE CONTROL: without setMoveGroupDirs the write refuses; the YAML and the files as they were");
+
+        ParameterYamlWriter w2;
+        writerFor(w2);
+        w2.setMoveGroupDirs(true);
+        const bool wrote2 = w2.writeTofile(p);
+        report(wrote2 && probeOf2() == 0 && QFile::exists(to + QStringLiteral("/s.clu.standard.2"))
+                   && !QDir(sd.filePath(QStringLiteral("units/probe_0002"))).exists(),
+               "with setMoveGroupDirs: the directory moved to probe_0001, the emptied probe_0002 removed, "
+               "the YAML says probe 0");
+        ParameterYamlWriter w3;
+        writerFor(w3);
+        report(w3.groupMoves(p).empty(), "saved again: nothing to move");
+
+        setUp({ "units/probe_0001/spk_group_0002/s.res.standard.2" });
+        ParameterYamlWriter w4;
+        writerFor(w4);
+        w4.setMoveGroupDirs(true);
+        report(!w4.writeTofile(p) && readText(p) == units && w4.problem().contains(QStringLiteral("holds files already"))
+                   && QFile::exists(from + QStringLiteral("/s.clu.standard.2")),
+               "a destination that holds files: refused even with setMoveGroupDirs, nothing moved or written");
+
+        setUp({ "units/probe_0002/spk_group_0002/s.clu.standard.2.pending" });
+        ParameterYamlWriter w5;
+        writerFor(w5);
+        w5.setMoveGroupDirs(true);
+        report(!w5.writeTofile(p) && readText(p) == units && w5.problem().contains(QStringLiteral("working copies")),
+               "a group open in Klusters (.pending): refused, nothing written");
+
+        // flat: the directories do not name probes, so a probe change moves nothing
+        QDir(sd.filePath(QStringLiteral("units"))).removeRecursively();
+        writeText(p, kSession);
+        writeText(sd.filePath(QStringLiteral("s.clu.standard.2")), "clu");
+        ParameterYamlWriter w6;
+        writerFor(w6);
+        report(w6.groupMoves(p).empty() && w6.writeTofile(p) && probeOf2() == 0,
+               "a flat session: the probe changes, nothing to move");
     }
 
     std::printf(fails ? "databank_yaml_test: %d failure(s)\n" : "databank_yaml_test: all passed\n", fails);

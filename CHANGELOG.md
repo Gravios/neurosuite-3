@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-11-28 | [ndmanager: a save that gives a group another probe moves its directory](#2026-11-28--ndmanager-a-save-that-gives-a-group-another-probe-moves-its-directory) |
 | 2026-11-28 | [databank.md: fiber-kit follows the layout](#2026-11-28--databankmd-fiber-kit-follows-the-layout) |
 | 2026-11-28 | [NeuroScope: a session file finds a group's .clu after a migration](#2026-11-28--neuroscope-a-session-file-finds-a-groups-clu-after-a-migration) |
 | 2026-11-28 | [ndm_setupgroups: new groups do not strand a units group's files](#2026-11-28--ndmsetupgroups-new-groups-do-not-strand-a-units-groups-files) |
@@ -369,6 +370,42 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-11-28 — ndmanager: a save that gives a group another probe moves its directory
+
+In a units session, a save whose probe layout puts a group with files on another probe lists the directories to move and asks first; nothing is written without them, and a move that is not possible stops the save.
+
+<details>
+<summary>Details</summary>
+
+**Changes**
+
+- `databank.hpp`: `GroupMove`, `groupMoves(next)`, `applyGroupMoves`, `revertGroupMoves`. For a session whose layout and probes are those of the YAML about to be written, `groupMoves` gives one move per group directory on disk that the YAML does not name. A move is blocked when the destination holds files, when the group has directories under two probes, or when the directory holds Klusters working copies. `applyGroupMoves` makes the new probe directory, replaces an empty destination, removes an emptied probe directory, and puts back what it moved when a rename fails.
+- `ParameterYamlWriter::writeTofile` emits the file to its temporary path and reads it back. It reads the layout and each group's probe as every reader will see them, then asks `groupMoves`. A file that strands a group is not written (`problem()` says why) unless `setMoveGroupDirs(true)` is set. Then the directories move first, and are put back if the rename onto the YAML fails. A blocked move always refuses. New: `groupMoves(path)`, `setMoveGroupDirs`, `problem()`.
+- ndmanager: a save checks the moves before it writes. When there are any, Save, Save As and the first save of a new or imported file show the list and ask "Move their directories, then save?". No means nothing is saved. A refused move shows why, and nothing is saved. New statuses: `GROUP_MOVES_NEEDED` and `GROUP_MOVES_REFUSED` (`groupMovesDescription()`, `confirmGroupMoves()`).
+- `databank.md`: *Changing a group's probe* says what ndmanager does, and the table has a row for ndmanager.
+
+**Tests**
+
+- `core_test_databank_group_moves` (new) covers:
+  - no moves when the probes match the disk, or in flat;
+  - two groups swapping probes, applied;
+  - a rename that fails half-way, with everything put back;
+  - each blocking case;
+  - an empty destination.
+- `klustersshared_databank_yaml_test` covers the probe tab's stamping (`setProbesInformation` with one two-shank probe), which gives group 2 probe 0 while its files are in `probe_0002`:
+  - `groupMoves` names the move.
+  - Negative control: without `setMoveGroupDirs` the write refuses, and the YAML and the files are left as they were.
+  - With it, the directory moves, the emptied `probe_0002` goes, and the YAML says probe 0.
+  - Saving again finds nothing to move.
+  - A full destination and a `.pending` copy are refused.
+  - A flat session moves nothing.
+
+**Not tested:** ndmanager's question dialog and the retry. ndmanager has no GUI test harness, but it builds.
+
+</details>
 
 ---
 

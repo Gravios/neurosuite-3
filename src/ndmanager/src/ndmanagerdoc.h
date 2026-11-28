@@ -55,7 +55,10 @@ private:
     /**True while the document is backed by its own session file: opened
      * from it, or saved to it under its own name.  See isSaved().*/
     bool savedToOwnFile = false;
-    
+    /**See groupMovesDescription().*/
+    QString groupMovesText;
+    bool groupMovesConfirmed = false;
+
 public:
     /**Constructor.
  * @param parent the parent QWidget.
@@ -65,7 +68,19 @@ public:
 
     /**Information retun after a call to openFile/saveDocument/createFeatureFile*/
     enum OpenSaveCreateReturnMessage {OK=0,OPEN_ERROR=1,DOWNLOAD_ERROR=3,INCORRECT_FILE=4,SAVE_ERROR=5,
-                                      UPLOAD_ERROR=6,INCORRECT_CONTENT=7,CREATION_ERROR=8,PARSE_ERROR=9,MISSING_FILE=10,ALREADY_OPENED=11};
+                                      UPLOAD_ERROR=6,INCORRECT_CONTENT=7,CREATION_ERROR=8,PARSE_ERROR=9,MISSING_FILE=10,ALREADY_OPENED=11,
+                                      GROUP_MOVES_NEEDED=12,GROUP_MOVES_REFUSED=13};
+
+    /**In a units session (doc/ndmanager-plugins/formats/databank.md) a spike group's
+     * directory names its probe.  A save that gives a group with files another probe
+     * -- the probe tab's layout changed, or a group number now on another probe --
+     * returns GROUP_MOVES_NEEDED and writes nothing; groupMovesDescription() lists the
+     * directories to move.  After confirmGroupMoves() the next save moves them, then
+     * writes the file (and puts them back when the write fails).  GROUP_MOVES_REFUSED:
+     * a move is not possible (the destination holds files, the group is open in
+     * Klusters); groupMovesDescription() says why, and nothing is written.*/
+    const QString& groupMovesDescription() const { return groupMovesText; }
+    void confirmGroupMoves() { groupMovesConfirmed = true; }
 
     /**closes the actual document.*/
     void closeDocument();

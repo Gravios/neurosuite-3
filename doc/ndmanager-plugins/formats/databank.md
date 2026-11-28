@@ -188,6 +188,7 @@ session as if it were flat. Run it only on flat sessions.
 | `ndm_extractemg` | yes: its `.emg.<id>`, `.res.emg.<id>` and `.spk.emg.<id>` are named by probe and stay at the session |
 | `process_aomconvert` (`ndm_aom2dat`) | writes the key in the YAML it creates |
 | `ndm_setupgroups`, `ndm_plx2dat` | keep the key of the YAML they rewrite; `ndm_setupgroups` refuses groups that would strand a group's files (see below) |
+| ndmanager | writes the key in a new session; a save that gives a group another probe moves its directory, after asking (see below) |
 | NeuroScope | opens a group's `.clu` with the `.res` beside it. A `.nrs` keeps absolute paths; when one no longer exists, it looks in the session directory, then in the group's directories (`findSessionFile`) |
 | fiber-kit (0.74.1 and later) | yes: `neuro_io`'s path functions take the session base and find the group's directory (`layout_base`); `fiber-pipeline` names the group's files there; a sub-session or a `fiber-tune` workspace is flat, with a flat YAML copy |
 
@@ -216,7 +217,22 @@ To regroup such a session:
 2. Set up the groups.
 3. Move it back with `ndm_databank migrate SESSION`.
 
-ndmanager's probe page does not check this yet.
+ndmanager moves the directories instead. When a save would give a group with a
+directory on disk another probe (the Probes tab's layout changed), it lists the
+moves (`group 2: units/probe_0002/spk_group_0002/ → units/probe_0001/spk_group_0002/`)
+and asks first. On yes it moves each directory, then writes the YAML, and puts
+the directories back if the write fails. On no, nothing is saved. A move is
+refused, and nothing is saved, in three cases:
+
+- the destination holds files already;
+- the group has directories under two probes;
+- the directory holds Klusters working copies (`.pending`, `.saving`), because the
+  group is open in Klusters.
+
+The rule is in `databank.hpp` (`groupMoves`, `applyGroupMoves`,
+`revertGroupMoves`). Any program that writes the session YAML through
+ParameterYamlWriter gets it: `writeTofile` refuses a file that strands a group,
+unless `setMoveGroupDirs(true)` lets it move the directory.
 
 ## A layout or version not known
 

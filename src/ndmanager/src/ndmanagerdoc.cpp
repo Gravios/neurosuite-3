@@ -21,6 +21,7 @@
 #include <QMap>
 
 #include <QList>
+#include <QStringList>
 #include <QDebug>
 #include <QMessageBox>
 
@@ -268,7 +269,7 @@ ndManagerDoc::OpenSaveCreateReturnMessage ndManagerDoc::write(const QString& url
     QString probeLibraryPath;
     view->getProbeData(probes, probeLibraryPath);
 
-    auto doWrite = [&](auto& writer) -> bool {
+    auto doWrite = [&](auto& writer) {
         // Start from baseUrl as it is on disk now, so every key ndmanager does
         // not model -- per-group probeId, shankIndex, sitePositions_um,
         // klustakwik:, acquisition keys such as bitResolution_uV, top-level
@@ -297,13 +298,38 @@ ndManagerDoc::OpenSaveCreateReturnMessage ndManagerDoc::write(const QString& url
         writer.setProgramsInformation(programs);
         // Probe section — an empty list removes the base document's probes
         writer.setProbesInformation(probes, probeLibraryPath);
-        return writer.writeTofile(url);
     };
 
     NdManagerYamlWriter yamlWriter;
-    const bool status = doWrite(yamlWriter);
-    if(!status)
-        return CREATION_ERROR;
+    doWrite(yamlWriter);
+
+    // A group given another probe in a units session: its directory moves with it,
+    // once the user has agreed (groupMovesDescription()).
+    const bool confirmed = groupMovesConfirmed;
+    groupMovesConfirmed = false;
+    groupMovesText.clear();
+    const auto moves = yamlWriter.groupMoves(url);
+    QStringList lines, blocked;
+    for (const auto& m : moves) {
+        const QString line = QObject::tr("group %1: %2/ → %3/").arg(m.group)
+                                 .arg(QString::fromStdString(m.fromRel), QString::fromStdString(m.toRel));
+        lines << line;
+        if (m.blocked) blocked << line + QStringLiteral(" (") + QString::fromStdString(m.why) + QStringLiteral(")");
+    }
+    if(!blocked.isEmpty()){
+        groupMovesText = blocked.join(QLatin1Char('\n'));
+        return GROUP_MOVES_REFUSED;
+    }
+    if(!moves.empty() && !confirmed){
+        groupMovesText = lines.join(QLatin1Char('\n'));
+        return GROUP_MOVES_NEEDED;
+    }
+    yamlWriter.setMoveGroupDirs(confirmed);
+    const bool status = yamlWriter.writeTofile(url);
+    if(!status){
+        groupMovesText = yamlWriter.problem();
+        return groupMovesText.isEmpty() ? CREATION_ERROR : GROUP_MOVES_REFUSED;
+    }
 
     // A copy written elsewhere (Save as Default) leaves the session as it
     // was: still modified, still started from the same file.

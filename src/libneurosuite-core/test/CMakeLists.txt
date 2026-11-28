@@ -29,6 +29,13 @@ target_include_directories(core_test_databank_find_file
     PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../src")
 add_test(NAME core_test_databank_find_file COMMAND core_test_databank_find_file)
 
+# databank::groupMoves: a units group given another probe moves its directory.
+add_executable(core_test_databank_group_moves databank_group_moves_test.cpp)
+target_compile_features(core_test_databank_group_moves PRIVATE cxx_std_20)
+target_include_directories(core_test_databank_group_moves
+    PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../src")
+add_test(NAME core_test_databank_group_moves COMMAND core_test_databank_group_moves)
+
 # .spk int16 waveform I/O + stage-tagged path composition round-trip.  Links the
 # library (unlike the header-only custody test) because readSpk/writeSpk/stagePath
 # live in neurofileio.cpp.

@@ -4,6 +4,7 @@
 
 #include "parameteryamlwriter.h"
 #include "parameteryamlmodifier.h"       // matchExistingGroups
+#include "parameteryamlreader.h"            // what the written file says (sessionOfYaml)
 #include "parameteryamlreader_probes.h"  // writeProbesSection, ProbeEntry
 #include "yamlformat.h"                  // emitWithLayout
 
@@ -15,6 +16,7 @@
 #include <QFileInfo>
 #include <QDir>
 #include <QPair>
+#include <QStringList>
 
 #include <cmath>
 #include <fstream>
@@ -141,20 +143,36 @@ bool ParameterYamlWriter::setBaseDocument(const QString& path)
 // writeTofile  (atomic: write to .nstmp then rename)
 // ---------------------------------------------------------------------------
 
-bool ParameterYamlWriter::writeTofile(const QString& path)
+// The session a YAML at @p yamlPath describes: its directory and name, the layout and
+// each spike group's probe as the file at @p readFrom says (what every reader will see).
+static neurosuite::databank::Session sessionOfYaml(const QString& yamlPath, const QString& readFrom)
 {
-    const QString tmpPath = path + QLatin1String(".nstmp");
+    const QFileInfo fi(yamlPath);
+    ParameterYamlReader reader;
+    if (!reader.parseFile(readFrom)) {
+        neurosuite::databank::Session s;
+        s.dir = fi.absolutePath().toStdString();
+        s.name = fi.completeBaseName().toStdString();
+        s.ok = false;
+        return s;
+    }
+    return reader.getSession(fi.absolutePath() + QLatin1Char('/') + fi.completeBaseName());
+}
 
+static void decideDefaultDatabank(ParameterYamlWriter& w, bool& defaulted, const QString& path)
+{
     // A new YAML beside a session whose groups are already in the flat layout (an
     // XML session saved as YAML, a directory of files from before the layouts):
     // that session is flat, whatever the default for new ones.
-    if (databankDefaulted) {
-        const QFileInfo fi(path);
-        if (neurosuite::databank::flatGroupFilesExist(fi.absolutePath().toStdString(),
-                                                      fi.completeBaseName().toStdString()))
-            setDatabank(QStringLiteral("flat"), 1);
-    }
+    if (!defaulted) return;
+    const QFileInfo fi(path);
+    if (neurosuite::databank::flatGroupFilesExist(fi.absolutePath().toStdString(),
+                                                  fi.completeBaseName().toStdString()))
+        w.setDatabank(QStringLiteral("flat"), 1);
+}
 
+bool ParameterYamlWriter::emitTo(const QString& tmpPath)
+{
     try {
         std::ofstream out(tmpPath.toStdString());
         if (!out) {
@@ -176,16 +194,64 @@ bool ParameterYamlWriter::writeTofile(const QString& path)
         QFile::remove(tmpPath);
         return false;
     }
+    return true;
+}
+
+std::vector<neurosuite::databank::GroupMove> ParameterYamlWriter::groupMoves(const QString& path) const
+{
+    ParameterYamlWriter copy(*this);
+    copy.doc = YAML::Clone(doc);
+    decideDefaultDatabank(copy, copy.databankDefaulted, path);
+    const QString tmpPath = path + QLatin1String(".nsmoves");
+    if (!copy.emitTo(tmpPath)) return {};
+    const neurosuite::databank::Session next = sessionOfYaml(path, tmpPath);
+    QFile::remove(tmpPath);
+    return neurosuite::databank::groupMoves(next);
+}
+
+bool ParameterYamlWriter::writeTofile(const QString& path)
+{
+    lastProblem.clear();
+    const QString tmpPath = path + QLatin1String(".nstmp");
+    decideDefaultDatabank(*this, databankDefaulted, path);
+    if (!emitTo(tmpPath)) return false;
+
+    // The group directories the file needs moved (a group given another probe)
+    const neurosuite::databank::Session next = sessionOfYaml(path, tmpPath);
+    const std::vector<neurosuite::databank::GroupMove> moves = neurosuite::databank::groupMoves(next);
+    QStringList refusals;
+    for (const auto& m : moves) {
+        const QString from = QString::fromStdString(m.fromRel), to = QString::fromStdString(m.toRel);
+        if (m.blocked)
+            refusals << QStringLiteral("group %1 cannot move from %2/ to %3/: %4")
+                            .arg(m.group).arg(from, to, QString::fromStdString(m.why));
+        else if (!moveGroupDirs)
+            refusals << QStringLiteral("group %1's files are in %2/; this file puts group %1 in %3/")
+                            .arg(m.group).arg(from, to);
+    }
+    if (!refusals.isEmpty()) {
+        lastProblem = refusals.join(QLatin1Char('\n'));
+        QFile::remove(tmpPath);
+        return false;
+    }
+    std::string moveError;
+    if (!neurosuite::databank::applyGroupMoves(next, moves, &moveError)) {
+        lastProblem = QString::fromStdString(moveError);
+        QFile::remove(tmpPath);
+        return false;
+    }
 
     // Atomic replace
     if (QFile::exists(path) && !QFile::remove(path)) {
         qWarning() << "ParameterYamlWriter: cannot remove" << path;
         QFile::remove(tmpPath);
+        neurosuite::databank::revertGroupMoves(next, moves, moves.size());
         return false;
     }
     if (!QFile::rename(tmpPath, path)) {
         qWarning() << "ParameterYamlWriter: cannot rename" << tmpPath << "to" << path;
         QFile::remove(tmpPath);
+        neurosuite::databank::revertGroupMoves(next, moves, moves.size());
         return false;
     }
     return true;

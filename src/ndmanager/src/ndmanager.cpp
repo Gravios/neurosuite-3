@@ -356,6 +356,32 @@ bool ndManager::rejectXmlFile(const QString& url)
     return true;
 }
 
+int ndManager::saveMovingGroups(const std::function<int()>& save)
+{
+    int status = save();
+    if(status == ndManagerDoc::GROUP_MOVES_NEEDED){
+        const auto answer = QMessageBox::question(this, tr("Move spike group directories?"),
+            tr("This session keeps each spike group's files in a directory named after its probe "
+               "(units/probe_<n>/spk_group_<g>/).  The probe layout now puts these groups on other probes:\n\n%1\n\n"
+               "Move their directories, then save?  (No: nothing is saved.)").arg(doc->groupMovesDescription()),
+            QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
+        if(answer != QMessageBox::Yes)
+            return status;
+        doc->confirmGroupMoves();
+        status = save();
+    }
+    if(status == ndManagerDoc::GROUP_MOVES_REFUSED)
+        QMessageBox::critical(this, tr("Not saved"),
+            tr("The probe layout puts spike groups on other probes, and their directories cannot be moved:\n\n%1\n\n"
+               "Nothing was saved.").arg(doc->groupMovesDescription()));
+    return status;
+}
+
+static bool reportedByMoves(int status)
+{
+    return status == ndManagerDoc::GROUP_MOVES_NEEDED || status == ndManagerDoc::GROUP_MOVES_REFUSED;
+}
+
 QString ndManager::askSaveFileName(const QString& caption, const QString& start)
 {
     QFileDialog dialog(this, caption);
@@ -830,9 +856,11 @@ bool ndManager::slotSave(){
         const QString url = askSaveFileName(tr("Save as…"), initialPath);
         if(!url.isEmpty()){
             QApplication::setOverrideCursor(QCursor(Qt::WaitCursor));
-            const int saveStatus = doc->saveAs(url);
+            const int saveStatus = saveMovingGroups([&]{ return static_cast<int>(doc->saveAs(url)); });
             QApplication::restoreOverrideCursor();
-            if(saveStatus != ndManagerDoc::OK){
+            if(reportedByMoves(saveStatus)){
+                // reported (or declined) in saveMovingGroups
+            } else if(saveStatus != ndManagerDoc::OK){
                 QMessageBox::critical(this, tr("IO Error!"),tr("The file %1 could not be saved possibly because of insufficient file access permissions."
                                                                " You may consider saving your session file to another location.").arg(url));
             } else {
@@ -847,8 +875,10 @@ bool ndManager::slotSave(){
     }
     else{
         //Save the parameter file
-        const int saveStatus = doc->save();
-        if(saveStatus != ndManagerDoc::OK){
+        const int saveStatus = saveMovingGroups([&]{ return static_cast<int>(doc->save()); });
+        if(reportedByMoves(saveStatus)){
+            // reported (or declined) in saveMovingGroups
+        } else if(saveStatus != ndManagerDoc::OK){
             QMessageBox::critical(this, tr("IO Error!"),tr("The current file could not be saved possibly because of insufficient file access permissions."
                                                            " You may consider saving your session file to another location using the Save As entry in the File menu."));
         } else {
@@ -866,8 +896,10 @@ bool ndManager::slotSaveAs(){
     //Save the parameter file
     const QString url = askSaveFileName(tr("Save as…"), doc->url());
     if(!url.isEmpty()){
-        const int saveStatus = doc->saveAs(url);
-        if(saveStatus != ndManagerDoc::OK){
+        const int saveStatus = saveMovingGroups([&]{ return static_cast<int>(doc->saveAs(url)); });
+        if(reportedByMoves(saveStatus)){
+            // reported (or declined) in saveMovingGroups
+        } else if(saveStatus != ndManagerDoc::OK){
             QMessageBox::critical(this, tr("IO Error!"), tr("The file %1 could not be saved possibly because of insufficient file access permissions.").arg(url));
         } else {
             filePath = url;

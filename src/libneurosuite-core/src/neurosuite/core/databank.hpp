@@ -519,6 +519,105 @@ inline std::string findSessionFile(const Session& s, const std::string& fileName
     return std::string();
 }
 
+// ── a group that changes probe ──────────────────────────────────────────────
+// In units a group's directory names its probe.  A session YAML that gives a group another
+// probe -- or gives its number to a group on another probe -- names another directory for
+// its files than the one they are in.  A writer of such a YAML asks groupMoves() first: one
+// GroupMove per group directory on disk that the new YAML does not name.  It either refuses
+// (the files would be stranded) or moves each directory to where the YAML puts it
+// (applyGroupMoves) before it writes, and puts them back (revertGroupMoves) when the write
+// fails.  A move is blocked -- and the writer must refuse -- when the destination holds files
+// already, when the group has directories under two probes, or when the directory holds
+// Klusters working copies (.pending, .saving: the group is open).
+struct GroupMove {
+    int         group = 0;
+    std::string fromRel;           // relative to the session directory
+    std::string toRel;
+    bool        blocked = false;
+    std::string why;               // when blocked
+};
+
+// The moves a YAML whose layout and probes are @p next's needs (next.dir and next.name the
+// session's; next.probeOfGroup() the YAML's groups).  Empty for a layout whose directories do
+// not name probes (flat), or when every group's directory is where the YAML puts it.
+inline std::vector<GroupMove> groupMoves(const Session& next)
+{
+    namespace fs = std::filesystem;
+    std::vector<GroupMove> out;
+    if (!next.ok) return out;
+    std::error_code ec;
+    const fs::path root(next.dir.empty() ? "." : next.dir);
+    for (const auto& [group, probe] : next.probeOfGroup()) {
+        (void)probe;
+        const std::string want = next.groupDirRel(group);
+        std::vector<std::string> there;
+        for (const std::string& rel : next.layout->existingGroupDirs(next.dir, group))
+            if (rel != want) there.push_back(rel);
+        for (const std::string& rel : there) {
+            GroupMove m;
+            m.group = group;
+            m.fromRel = rel;
+            m.toRel = want;
+            if (there.size() > 1) {
+                m.blocked = true;
+                m.why = "group " + std::to_string(group) + " has directories under more than one probe";
+            }
+            const fs::path to = root / want;
+            if (!m.blocked && fs::exists(to, ec) && !fs::is_empty(to, ec)) {
+                m.blocked = true;
+                m.why = want + "/ holds files already";
+            }
+            for (fs::directory_iterator it(root / rel, ec), end; !m.blocked && !ec && it != end; it.increment(ec)) {
+                const std::string n = it->path().filename().generic_string();
+                if (custody::stripWorkingSuffix(n) != n) {
+                    m.blocked = true;
+                    m.why = rel + "/ holds Klusters working copies (" + n + "): close the session in Klusters first";
+                }
+            }
+            out.push_back(m);
+        }
+    }
+    return out;
+}
+
+// Undo the first @p done moves of @p moves (the last first).
+inline void revertGroupMoves(const Session& s, const std::vector<GroupMove>& moves, std::size_t done)
+{
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    const fs::path root(s.dir.empty() ? "." : s.dir);
+    for (std::size_t i = done; i-- > 0;) {
+        fs::create_directories((root / moves[i].fromRel).parent_path(), ec);
+        fs::rename(root / moves[i].toRel, root / moves[i].fromRel, ec);
+    }
+}
+
+// Move each directory of @p moves to where it goes (its probe directory made, an empty
+// destination replaced, an emptied probe directory removed).  False, with nothing moved and
+// @p err set, when one is blocked or a rename fails.
+inline bool applyGroupMoves(const Session& s, const std::vector<GroupMove>& moves, std::string* err = nullptr)
+{
+    namespace fs = std::filesystem;
+    for (const GroupMove& m : moves)
+        if (m.blocked) { if (err) *err = m.why; return false; }
+    const fs::path root(s.dir.empty() ? "." : s.dir);
+    for (std::size_t i = 0; i < moves.size(); ++i) {
+        std::error_code ec;
+        const fs::path from = root / moves[i].fromRel, to = root / moves[i].toRel;
+        fs::create_directories(to.parent_path(), ec);
+        if (fs::exists(to, ec) && fs::is_empty(to, ec)) fs::remove(to, ec);
+        fs::rename(from, to, ec);
+        if (ec) {
+            revertGroupMoves(s, moves, i);
+            if (err) *err = "cannot move " + moves[i].fromRel + "/ to " + moves[i].toRel + "/: " + ec.message();
+            return false;
+        }
+        const fs::path probeDir = from.parent_path();
+        if (fs::is_empty(probeDir, ec)) fs::remove(probeDir, ec);
+    }
+    return true;
+}
+
 } // namespace databank
 } // namespace neurosuite
 

@@ -25,6 +25,7 @@
 
 
 #include <QList>
+#include <functional>
 
 
 #include <QDockWidget>
@@ -280,6 +281,14 @@ private:
      * @return the file name, with a .yaml suffix unless it ends in .yaml or
      * .yml; empty when the user cancelled.*/
     QString askSaveFileName(const QString& caption, const QString& start);
+
+    /**Runs @p save (a Save or Save As of the document).  When it needs group
+     * directories moved (a units session whose probe layout gives a group with
+     * files another probe: ndManagerDoc::GROUP_MOVES_NEEDED), asks whether to move
+     * them and, on yes, runs it again; when the moves are refused, says why.
+     * @return the save's status; GROUP_MOVES_NEEDED / _REFUSED when nothing was
+     * written (already reported to the user).*/
+    int saveMovingGroups(const std::function<int()>& save);
 
     /**Starts another instance of this executable with arguments (main.cpp
      * understands a file, --new and --model FILE).

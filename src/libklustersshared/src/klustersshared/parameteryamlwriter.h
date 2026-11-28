@@ -40,6 +40,10 @@
 #include <channelcolorentry.h>
 #include "parameteryamlreader_probes.h"  // ProbeEntry
 
+#include <neurosuite/core/databank.hpp>   // GroupMove
+
+#include <vector>
+
 #include <yaml-cpp/yaml.h>
 
 /**
@@ -62,9 +66,27 @@ public:
      * Writes to path+".nstmp" then renames, so the original file is
      * never left in a partial state on crash.
      *
+     * In a units session a group's directory names its probe.  When the file
+     * would give a group with a directory on disk another probe (or give its
+     * number to a group on another probe), the write needs that directory moved
+     * (databank::groupMoves).  Without setMoveGroupDirs(true) it refuses, and
+     * nothing is written; with it, the directories are moved first and put back
+     * when the write fails.  A blocked move (the destination holds files, the
+     * group is open in Klusters) always refuses.  problem() says why.
+     *
      * @return true on success.
      */
     bool writeTofile(const QString& path);
+
+    /** The group directories a write of this document to @p path would move
+     *  (empty in a flat session, or when every group stays where it is). */
+    std::vector<neurosuite::databank::GroupMove> groupMoves(const QString& path) const;
+
+    /** Let writeTofile() move the group directories the document needs moved. */
+    void setMoveGroupDirs(bool move) { moveGroupDirs = move; }
+
+    /** Why the last writeTofile() returned false (empty for an I/O error it only logged). */
+    const QString& problem() const { return lastProblem; }
 
     /**
      * @brief Start from the parameter file at @p path instead of an empty document.
@@ -147,9 +169,13 @@ public:
     void setUnitsInformation(const QMap<int,QStringList>& units);
 
 private:
+    bool emitTo(const QString& tmpPath);   ///< the document's text at tmpPath
+
     YAML::Node doc;
     std::string baseText;   ///< text of the base document: its comments and layout are kept
     bool databankDefaulted = false;   ///< the fresh document's units default, not yet decided against the directory
+    bool moveGroupDirs = false;       ///< writeTofile() may move group directories (groupMoves)
+    QString lastProblem;
 
     static YAML::Node strNode(const QString& s);
 };
