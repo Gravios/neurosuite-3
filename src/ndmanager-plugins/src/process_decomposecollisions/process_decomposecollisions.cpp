@@ -164,6 +164,7 @@ static GroupParams read_group_params(const std::string &yaml_path, int group_idx
 // ── File I/O ──────────────────────────────────────────────────────────────
 
 #include <neurosuite/core/custody.hpp>   // shared chain-of-custody resolver
+#include <neurosuite/core/databank.hpp>  // which directory a group's files are in
 #include <neurosuite/core/neurofileio.h>    // .eap / .tcl read/write
 #include <neurosuite/core/decollide.hpp>    // decollide::Decomp / Component
 #include <neurosuite/core/decollide_eap.hpp>// applyDecompsToEap (Decomp -> .eap)
@@ -1109,28 +1110,38 @@ int main(int argc, char **argv)
 
     int n_written = 0;
 
+    // --session is the session's base; each group's files are under the group's base
+    // (databank.hpp: its directory in a units session).
+    const neurosuite::databank::Session sessionPlace = neurosuite::databank::sessionOfBase(args.session);
+    if (!sessionPlace.ok) {
+        fprintf(stderr, "process_decomposecollisions: %s: %s; nothing done\n",
+                args.session.c_str(), sessionPlace.problem.c_str());
+        return 1;
+    }
+
     // A single-group run (--group G) does only that group; otherwise groups 1..n_groups.
     const int g_lo = (args.single_group >= 1) ? args.single_group : 1;
     const int g_hi = (args.single_group >= 1) ? args.single_group : args.n_groups;
     for (int g = g_lo; g <= g_hi; ++g) {
         namespace cst = neurosuite::custody;
+        const std::string groupBase = sessionPlace.groupBase(g);
         // .clu is method-specific; a --clu-tag reads a curated stage instead of the
         // untagged canonical, and the .col output is tagged the same so stages do
         // not clobber one another.
         std::string clu_path = args.clu_tag.empty()
-            ? cst::methodPath(args.session, "clu", args.method, g)
-            : cst::stagePath (args.session, "clu", args.method, g, args.clu_tag);
+            ? cst::methodPath(groupBase, "clu", args.method, g)
+            : cst::stagePath (groupBase, "clu", args.method, g, args.clu_tag);
         std::string out_path = args.clu_tag.empty()
-            ? cst::methodPath(args.session, "col", args.method, g)
-            : cst::stagePath (args.session, "col", args.method, g, args.clu_tag);
+            ? cst::methodPath(groupBase, "col", args.method, g)
+            : cst::stagePath (groupBase, "col", args.method, g, args.clu_tag);
         // .res and raw .spk are shared across methods and tag-independent.  resolve()
         // walks method -> default -> untagged; when the session uses a method token
         // resolve() does not know (e.g. a .res.stderiv alongside a .clu.stderiv_C5_D34),
         // fall back to resolveAny(), which scans for any bare method token.
-        cst::Resolved res_r = cst::resolve(args.session, "res", g, args.method);
-        if (!res_r.found) res_r = cst::resolveAny(args.session, "res", g, args.method);
-        cst::Resolved spk_r = cst::resolve(args.session, "spk", g, args.method);
-        if (!spk_r.found) spk_r = cst::resolveAny(args.session, "spk", g, args.method);
+        cst::Resolved res_r = cst::resolve(groupBase, "res", g, args.method);
+        if (!res_r.found) res_r = cst::resolveAny(groupBase, "res", g, args.method);
+        cst::Resolved spk_r = cst::resolve(groupBase, "spk", g, args.method);
+        if (!spk_r.found) spk_r = cst::resolveAny(groupBase, "spk", g, args.method);
         std::string res_path = res_r.path;
         std::string spk_path = spk_r.path;
 
@@ -1211,7 +1222,7 @@ int main(int argc, char **argv)
         // Also record membership in .eap (+ .tcl classes) — the annotate-in-place
         // representation of the same decompositions (presence + integer offset);
         // amplitudes/fractional shifts remain in the .col just written.
-        write_eap_membership(args.session, g, args.clu_tag, n, gp.n_cells, records);
+        write_eap_membership(groupBase, g, args.clu_tag, n, gp.n_cells, records);
         ++n_written;
     }
 

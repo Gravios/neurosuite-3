@@ -5,8 +5,8 @@ A session of two spike groups, group 2 on probeId 1, a .fil with spikes planted 
 channels.  The same session twice: flat (no databank key) and units (databank: {layout: units,
 version: 1}).  In each: ndm_detectspikes, ndm_extractspikes (standard and stderiv_S1),
 ndm_extractspikes --allMethods, ndm_alignspikes (re-cut from the session's .fil), ndm_pca, and
-ndm_klustakwik when KiloKlustaKwik is found; then ndm_spikecleaner, ndm_denoiseuniform, ndm_stripdat and
-ndm_redetectspikes on the untagged names
+ndm_klustakwik when KiloKlustaKwik is found; then ndm_spikecleaner, ndm_denoiseuniform, ndm_stripdat,
+ndm_redetectspikes and process_localise on the untagged names
 (KILOKLUSTAKWIK_BIN, else KiloKlustaKwik or KiloKlustaKwik_cpu on PATH) -- KiloKlustaKwik is given
 the session's base and finds the group's directory and the session's YAML itself.
 
@@ -315,6 +315,34 @@ def main():
         check(same_legacy(merged) == merged,
               "ndm_redetectspikes: the new spikes merged into each group's .res, .spk, .clu in its directory, "
               "the flat run's bytes", sorted(set(merged) - set(same_legacy(merged))))
+
+        # ndm_decomposecollisions on the sorted groups, and ndm_localise on the untagged names
+        def run_both(script, *args):
+            out = {}
+            for d in (flat, units):
+                r = subprocess.run(["bash", os.path.join(SCRIPTS, script), "s"] + list(args), cwd=d,
+                                   capture_output=True, text=True, env=env, timeout=600)
+                out[d] = (r.returncode, (r.stdout + r.stderr)[-1500:])
+            return out
+        # (ndm_decomposecollisions is not run: on this session it finds fewer than two templates
+        # whatever the layout, and writes nothing -- found on main, not fixed here)
+        # process_localise.py on the untagged names, given the site count (ndm_localise counts an inline
+        # channel list as 0 sites whatever the layout -- found on main, not fixed here)
+        lo = {}
+        for d in (flat, units):
+            lo[d] = ""
+            for g in (1, 2):
+                gbase = cst.session_of_base(os.path.join(d, "s")).group_base(g)
+                r = subprocess.run([sys.executable, os.path.join(SCRIPTS, "process_localise.py"), "--session", "s",
+                                    "--param-file", "s.yaml", "--group", str(g), "--n-sites", "4", "--n-samples", str(NS),
+                                    "--sampling-rate", str(SR), "--method", "monopole", "--cluster-filter", "all",
+                                    "--output", os.path.relpath(gbase, d) + f".loc.{g}"],
+                                   cwd=d, capture_output=True, text=True, env=env, timeout=300)
+                lo[d] += f"== group {g} rc={r.returncode}\n" + (r.stdout + r.stderr)[-600:]
+        loc = [f"s.loc.{g}" for g in (1, 2)]
+        check("rc=1" not in lo[flat] + lo[units] and same_legacy(loc) == loc and os.path.isfile(os.path.join(units, "s.loc.yaml")),
+              "process_localise: each group's .spk and .clu read from its directory, its .loc there, the flat run's bytes; "
+              "the .loc.yaml summary at the session", lo[flat][-700:] + "\n--- units ---\n" + lo[units][-700:])
 
         # NEGATIVE CONTROL: a change the comparison must see
         make(other, key, ns1=40)

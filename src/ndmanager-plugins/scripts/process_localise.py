@@ -64,6 +64,7 @@ from typing import Optional
 # Shared channel → site binding (probe_geometry.py, next to this script).
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import probe_geometry  # noqa: E402
+import ndm_resolve_io  # noqa: E402  (the databank layout: which directory a group's files are in)
 
 import numpy as np
 import yaml
@@ -472,8 +473,11 @@ def main() -> int:
     xy_sites = xy_sites[:n_sites].astype(float)
 
     # ── Load spike waveforms ──────────────────────────────────────────────────
-    _spkD = f"{session}.spkD.{g}"
-    _spk  = f"{session}.spk.{g}"
+    # The group's files are under its base: the session's in a flat session, its
+    # directory in a units one (the .loc.yaml summary of every group stays the session's).
+    gbase = ndm_resolve_io.session_of_base(session).group_base(g)
+    _spkD = f"{gbase}.spkD.{g}"
+    _spk  = f"{gbase}.spk.{g}"
     is_stderiv = os.path.isfile(_spkD)
     spk_path   = _spkD if is_stderiv else _spk
     if is_stderiv:
@@ -488,7 +492,7 @@ def main() -> int:
           file=sys.stderr)
 
     # ── Load cluster assignments (optional) ───────────────────────────────────
-    clu_path = f"{session}.clu.{g}"
+    clu_path = f"{gbase}.clu.{g}"
     clu      = read_clu(clu_path)
     if clu is None:
         print(f"  No .clu.{g} found; localising all spikes", file=sys.stderr)

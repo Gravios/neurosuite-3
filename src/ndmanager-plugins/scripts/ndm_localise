@@ -70,13 +70,15 @@ PY_HELPER="${SCRIPT_DIR}/process_localise.py"
 run_group()
 {
     local g=$1
+    local gb
+    gb=$(ndm_gbase_mk "$session" "$g") || return $GENERAL_ERROR     # the group's files (databank layout)
 
-    inputs_missing "$session.$param_ext" "$session.spk.$g" && return $INPUTS_MISSING
+    inputs_missing "$session.$param_ext" "$gb.spk.$g" && return $INPUTS_MISSING
 
-    if outputs_exist "$session.loc.$g"; then
+    if outputs_exist "$gb.loc.$g"; then
         [ "$overwrite" = "1" ] || return $OUTPUTS_EXIST
-        echo_warning "overwrite=1: removing $session.loc.$g"
-        rm -f "$session.loc.$g"
+        echo_warning "overwrite=1: removing $gb.loc.$g"
+        rm -f "$gb.loc.$g"
     fi
 
     print_header "$session - Group $g — monopole localisation"
@@ -97,7 +99,7 @@ run_group()
         --n-bootstrap    "$nBootstrap" \
         --max-dist-um    "$maxDistUm" \
         ${probeLibrary:+--probe-library "$probeLibrary"} \
-        --output         "$session.loc.$g"
+        --output         "$gb.loc.$g"
 
     check_command_status python3
 }

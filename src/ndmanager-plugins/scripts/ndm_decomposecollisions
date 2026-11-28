@@ -85,7 +85,7 @@ nSpikeGroups=$(yaml_count "$session" "//spikeDetection/channelGroups/group")
 # Count curated groups (chain-of-custody: .clu.<method>.N)
 clu_count=0
 for (( g=1; g<=nSpikeGroups; g++ )); do
-    [ -f "$(ndm_method_path "$session" clu "$g" "$method")" ] && (( clu_count++ ))
+    [ -f "$(ndm_method_path "$(ndm_gbase "$session" "$g")" clu "$g" "$method")" ] && (( clu_count++ ))
 done
 [ "$clu_count" -eq 0 ] && {
     echo_error "No .clu files found. Run spike sorting and curation first."
@@ -95,7 +95,7 @@ echo_message "Found $clu_count/$nSpikeGroups curated spike groups"
 # Check at least one waveform file exists (shared raw .spk, with fallback).
 spk_count=0
 for (( g=1; g<=nSpikeGroups; g++ )); do
-    [ -f "$(ndm_resolve_shared "$session" spk "$g" "$method")" ] && (( spk_count++ ))
+    [ -f "$(ndm_resolve_shared "$(ndm_gbase "$session" "$g")" spk "$g" "$method")" ] && (( spk_count++ ))
 done
 [ "$spk_count" -eq 0 ] && {
     echo_error "No .spk waveform files found. Waveform data is required for collision decomposition."
@@ -107,9 +107,9 @@ done
 if [ "$overwrite" != "true" ]; then
     all_exist=true
     for (( g=1; g<=nSpikeGroups; g++ )); do
-        [ -f "$(ndm_method_path "$session" clu "$g" "$method")" ] && \
-        [ -f "$(ndm_resolve_shared "$session" spk "$g" "$method")" ] && \
-        [ ! -f "$(ndm_method_path "$session" col "$g" "$method")" ] && all_exist=false
+        [ -f "$(ndm_method_path "$(ndm_gbase "$session" "$g")" clu "$g" "$method")" ] && \
+        [ -f "$(ndm_resolve_shared "$(ndm_gbase "$session" "$g")" spk "$g" "$method")" ] && \
+        [ ! -f "$(ndm_method_path "$(ndm_gbase "$session" "$g")" col "$g" "$method")" ] && all_exist=false
     done
     if $all_exist; then
         echo_message "All .col files already exist; set overwrite=true to rerun"
@@ -139,5 +139,5 @@ status=$?
     echo_error "process_decomposecollisions failed (exit $status)"
     exit $GENERAL_ERROR; }
 
-echo_message "Collision sidecar files written: ${session}.col.1 … ${session}.col.${nSpikeGroups}"
+echo_message "Collision sidecar files written: .col.<method>.1 … .col.<method>.${nSpikeGroups}, each in its group's directory"
 exit $NO_ERROR

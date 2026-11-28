@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-11-28 | [ndm steps: collision decomposition and localisation in the units databank layout](#2026-11-28--ndm-steps-collision-decomposition-and-localisation-in-the-units-databank-layout) |
 | 2026-11-28 | [ndm steps: stripdat and redetectspikes in the units databank layout](#2026-11-28--ndm-steps-stripdat-and-redetectspikes-in-the-units-databank-layout) |
 | 2026-11-28 | [databank: every file of a group moves with it, not only custody's types](#2026-11-28--databank-every-file-of-a-group-moves-with-it-not-only-custodys-types) |
 | 2026-11-28 | [ndm steps: re-extraction and the unmatched sub-cluster in the units databank layout](#2026-11-28--ndm-steps-re-extraction-and-the-unmatched-sub-cluster-in-the-units-databank-layout) |
@@ -361,6 +362,24 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-11-28 — ndm steps: collision decomposition and localisation in the units databank layout
+
+`ndm_decomposecollisions` and `ndm_localise` read and write each group's files in its directory.
+
+<details>
+<summary>Details</summary>
+
+- **`process_decomposecollisions`** is given the session's base, as before. It now places each group's `.clu`, `.col`, `.res`, `.spk` and `.eap`/`.tcl` under the group's base (`databank::sessionOfBase(...).groupBase(g)`). A layout or version not known is refused. `ndm_decomposecollisions` checks the inputs and outputs there.
+- **`ndm_localise` and `process_localise.py`** read each group's `.spk`/`.clu` and write its `.loc` under the group's base. The `.loc.yaml` summary of every group stays at the session.
+- **`test_steps_units_layout.py`**: `process_localise` on the untagged names in each group's directory gives the flat run's bytes, with the `.loc.yaml` at the session.
+- **Found on main, not fixed here** (each fails on a flat session too):
+  - `ndm_localise` counts an inline channel list (`channels: [0, 1, 2, 3]`, the form ndmanager writes) as 0 sites, and `process_localise.py` then divides by zero. The test calls `process_localise.py` with the site count.
+  - `ndm_decomposecollisions` finds fewer than two templates on the test session and reports 8 sites for 4-channel groups. It is not run by the test; its change here is the group's base.
+
+</details>
 
 ---
 
