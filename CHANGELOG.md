@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-11-28 | [ndm_setupgroups: new groups do not strand a units group's files](#2026-11-28--ndmsetupgroups-new-groups-do-not-strand-a-units-groups-files) |
 | 2026-11-28 | [process_aomconvert: a new session names its databank layout](#2026-11-28--processaomconvert-a-new-session-names-its-databank-layout) |
 | 2026-11-28 | [databank: the EMG files stay at the session](#2026-11-28--databank-the-emg-files-stay-at-the-session) |
 | 2026-11-28 | [ndm steps: autoklusta, multichannel PCA and lfp in the units databank layout](#2026-11-28--ndm-steps-autoklusta-multichannel-pca-and-lfp-in-the-units-databank-layout) |
@@ -366,6 +367,30 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-11-28 — ndm_setupgroups: new groups do not strand a units group's files
+
+In a units session, `ndm_setupgroups` refuses new spike groups that would put a group with files under another probe's directory, and writes nothing.
+
+<details>
+<summary>Details</summary>
+
+**Changes**
+
+- `process_setupgroups.py` (`ndm_setupgroups`), before it writes, asks `ndm_resolve_io` where each new group's directory would be. In a units session, a group whose files are in a directory the new groups do not name gets one error line, and nothing is written. Such a group has been given another probe, or its number now belongs to a group on another probe. The message says how to regroup: migrate to flat, set up the groups, migrate back.
+- A session in a layout or version this program does not know: nothing is written, like the steps.
+- `databank.md`: a new section, *Changing a group's probe*. It notes that ndmanager's probe page does not check this yet.
+
+**Tests** (`test_session_creators_databank.py`)
+
+- Group 1 has `.clu` files in `probe_0001/spk_group_0001`, and the probe is changed to id 1: exit 1, the YAML byte-identical, the files where they were.
+- These cases are written: the same probe; another probe when the group's directory holds none of its files; a flat session.
+- `version: 9`: nothing written.
+- Negative control: main's `process_setupgroups.py` fails the two refusals.
+
+</details>
 
 ---
 

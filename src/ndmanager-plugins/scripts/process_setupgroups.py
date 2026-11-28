@@ -74,6 +74,7 @@ import yaml
 # Shared channel → site binding (probe_geometry.py, next to this script).
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import probe_geometry  # noqa: E402
+import ndm_resolve_io  # noqa: E402  (the databank layout: which directory a group's files are in)
 
 
 # ---------------------------------------------------------------------------
@@ -147,6 +148,29 @@ def parse_probe(probe_path: Path,
     geometries = [[list(p) if p is not None else None for p in sh]
                   for sh in probe_geometry.shank_positions(probe)]
     return shanks, geometries
+
+
+def stranded_groups(param_file: Path, spike_groups: list[dict]) -> list[str]:
+    """In a units session (doc/ndmanager-plugins/formats/databank.md) a group's files are in
+    units/probe_<probeId+1>/spk_group_<g>/.  Groups whose files are in a directory the new
+    groups would not name (another probe for that group number) would be left behind: one
+    line for each.  A session in a layout this program does not know: one line, as nothing may
+    be written into it."""
+    base = str(param_file.resolve())[:-len(param_file.suffix)] if param_file.suffix else str(param_file.resolve())
+    s = ndm_resolve_io.session_of_base(base)
+    if not s.ok:
+        return [s.problem]
+    if s.layout.name == "flat":
+        return []
+    new = ndm_resolve_io.Session(s.dir, s.name, s.layout)
+    new.probe_of_group = ndm_resolve_io.probes_from_yaml({"spikeDetection": {"channelGroups": spike_groups}})
+    out = []
+    for g in new.probe_of_group:
+        want = new.group_dir_rel(g)
+        for rel in s.layout.existing_group_dirs(s.dir, g):
+            if rel != want and ndm_resolve_io.group_files(ndm_resolve_io.Session(os.path.join(s.dir, rel), s.name), g):
+                out.append(f"group {g}'s files are in {rel}/; the new groups put group {g} in {want}/")
+    return out
 
 
 # ---------------------------------------------------------------------------
@@ -319,6 +343,17 @@ def main() -> None:
 
     if not anat_groups:
         print("ERROR: No groups were generated — check probe entries.", file=sys.stderr)
+        sys.exit(1)
+
+    # A units session keeps each group's files under its probe: new groups that move a group
+    # with files to another probe would leave the files behind.  Nothing is written.
+    stranded = stranded_groups(param_file, spike_groups)
+    if stranded:
+        for line in stranded:
+            print("ERROR: " + line, file=sys.stderr)
+        print("       Nothing written.  Move the session to the flat layout first\n"
+              "       (ndm_databank migrate SESSION --to flat), set up the groups, then\n"
+              "       migrate it back (ndm_databank migrate SESSION).", file=sys.stderr)
         sys.exit(1)
 
     # ------------------------------------------------------------------

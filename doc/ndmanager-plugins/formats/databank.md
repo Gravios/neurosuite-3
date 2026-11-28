@@ -177,7 +177,7 @@ session as if it were flat. Run it only on flat sessions.
 | `ndm_databank`, `ndm_xml2yaml` | yes |
 | `ndm_extractemg` | yes: its `.emg.<id>`, `.res.emg.<id>` and `.spk.emg.<id>` are named by probe and stay at the session |
 | `process_aomconvert` (`ndm_aom2dat`) | writes the key in the YAML it creates |
-| `ndm_setupgroups`, `ndm_plx2dat` | keep the key of the YAML they rewrite |
+| `ndm_setupgroups`, `ndm_plx2dat` | keep the key of the YAML they rewrite; `ndm_setupgroups` refuses groups that would strand a group's files (see below) |
 | NeuroScope, fiber-kit's tools | not yet |
 
 ## A new session
@@ -191,6 +191,21 @@ so. ParameterYamlWriter (ndmanager), `ndm_xml2yaml` and `process_aomconvert`
 `ndm_flat_group_files`). A YAML that is edited or saved over keeps the key it
 has, so a session without one stays flat. This includes the steps that rewrite it:
 `ndm_setupgroups` and `ndm_plx2dat` (`process_plxyaml.py`).
+
+## Changing a group's probe
+
+In `units` a group's directory names its probe. New spike groups that give a
+group another probe, or give its number to a group on another probe, would leave
+the group's files in the old directory. `ndm_setupgroups`
+(`process_setupgroups.py`) checks for this. When a group's files are in a
+directory the new groups do not name, it writes nothing and names the group.
+To regroup such a session:
+
+1. Move it to flat with `ndm_databank migrate SESSION --to flat`.
+2. Set up the groups.
+3. Move it back with `ndm_databank migrate SESSION`.
+
+ndmanager's probe page does not check this yet.
 
 ## A layout or version not known
 
