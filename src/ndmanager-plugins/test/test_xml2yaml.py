@@ -9,6 +9,8 @@
   * a program parameter without a value, a program without parameters or help: the key is left out,
     as ndmanager writes them, not written as ~;
   * generalInfo is written when the XML has none, as ndmanager writes it;
+  * the databank key: units for a session without group files yet; NEGATIVE CONTROL: flat when
+    the directory already holds the session's group files in the flat layout;
   * the rest as before: groups as channels: [{id, skip}], spike groups, units, NeuroScope colours.
 """
 import os
@@ -65,8 +67,10 @@ XML = """<?xml version='1.0'?>
 """
 
 
-def convert(xml):
+def convert(xml, beside=()):
     with tempfile.TemporaryDirectory() as d:
+        for name in beside:
+            open(os.path.join(d, name), "w").close()
         p = os.path.join(d, "s.xml")
         with open(p, "w") as f:
             f.write(xml)
@@ -106,6 +110,15 @@ def main():
           "a program without parameters or help has neither key", str(progs["ndm_lfp"]))
     check(y.get("generalInfo") == {"date": None, "experimenters": None, "description": None, "notes": None},
           "generalInfo is written when the XML has none", str(y.get("generalInfo")))
+
+    check(y.get("databank") == {"layout": "units", "version": 1}
+          and "databank: {layout: units, version: 1}" in text,
+          "a session without group files: databank units, version 1", str(y.get("databank")))
+    yf, _, _ = convert(XML.format(rate="20000", vr="20", lfp="1250"), beside=("s.dat", "s.clu.standard.1"))
+    check(yf.get("databank") == {"layout": "flat", "version": 1},
+          "NEGATIVE CONTROL: beside s.clu.standard.1 (flat), databank flat", str(yf.get("databank")))
+    yo, _, _ = convert(XML.format(rate="20000", vr="20", lfp="1250"), beside=("other.clu.standard.1",))
+    check(yo.get("databank", {}).get("layout") == "units", "another session's group files beside it do not count")
 
     groups = y["anatomicalDescription"]["channelGroups"]
     check(groups == [{"channels": [{"id": 0, "skip": 0}, {"id": 1, "skip": 1}]},

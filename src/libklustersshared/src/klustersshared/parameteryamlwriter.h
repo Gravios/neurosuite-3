@@ -79,6 +79,17 @@ public:
      *  session template's `template:` block from a session saved from it). */
     void removeTopLevel(const QString& key) { doc.remove(key.toStdString()); }
 
+    /**
+     * @brief The session's databank layout: databank: {layout, version} (databank.hpp).
+     *
+     * A fresh document gets units, version 1 -- the default directory structure,
+     * every spike group's files in units/probe_<PPPP>/spk_group_<GGGG>/ -- unless,
+     * when it is written, the directory it goes to already holds a group's files
+     * in the flat layout: that session is flat, and the key says so.  A base
+     * document keeps the key it has (none: flat).  Calling this sets it outright.
+     */
+    void setDatabank(const QString& layout, int version);
+
     // ---- Content setters ----
 
     void setGeneralInformation(GeneralInformation& gi);
@@ -138,6 +149,7 @@ public:
 private:
     YAML::Node doc;
     std::string baseText;   ///< text of the base document: its comments and layout are kept
+    bool databankDefaulted = false;   ///< the fresh document's units default, not yet decided against the directory
 
     static YAML::Node strNode(const QString& s);
 };

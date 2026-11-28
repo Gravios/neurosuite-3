@@ -7,12 +7,19 @@ Usage:
 
 If OUTPUT is omitted, writes SESSION.yaml in the same directory.
 The XML file is not modified.
+
+The YAML names the session's databank layout: units (each spike group's files
+in units/probe_<PPPP>/spk_group_<GGGG>/), unless the directory already holds the
+session's group files in the flat layout, when it is flat.
 """
 
 import sys
 import os
 import re
 from xml.etree import ElementTree as ET
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ndm_resolve_io  # noqa: E402  (the databank layout)
 
 
 # ---------------------------------------------------------------------------
@@ -442,6 +449,14 @@ def convert(xml_path, yaml_path):
     w.key(0, "parameters")
     w.kv(1, "version", version)
     w.kv(1, "creator", creator)
+
+    # Where the session's files are (doc/ndmanager-plugins/formats/databank.md): units,
+    # the default for a new session, unless the directory already holds this session's
+    # group files in the flat layout -- an XML session that has been sorted is flat.
+    name = os.path.basename(yaml_path)
+    name = name[:-5] if name.endswith(".yaml") else name
+    layout = "flat" if ndm_resolve_io.flat_group_files_exist(os.path.dirname(os.path.abspath(yaml_path)), name) else "units"
+    w.lines.append(ndm_resolve_io.databank_line(layout, 1))
 
     convert_general_info(root, w)
     convert_acquisition_system(root, w)

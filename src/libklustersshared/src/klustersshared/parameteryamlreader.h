@@ -103,6 +103,8 @@
 // yaml-cpp (libyaml-cpp-dev on Ubuntu/Debian)
 #include <yaml-cpp/yaml.h>
 
+#include <neurosuite/core/databank.hpp>
+
 #include <generalinformation.h>
 #include <fileinformation.h>
 #include <programinformation.h>
@@ -155,6 +157,21 @@ public:
 
     /** Returns the file format version string (e.g. "1.0"). */
     QString getVersion() const;
+
+    // ----------------------------------------------------------------
+    // Databank layout: which directory the session's files are in
+    // (databank.hpp; doc/ndmanager-plugins/formats/databank.md)
+    // ----------------------------------------------------------------
+
+    /** databank: {layout, version}; flat, version 1 when the file has no key. */
+    neurosuite::databank::Databank getDatabank() const;
+
+    /**
+     * The session whose base is @p base (<session dir>/<session>), in this file's
+     * layout, each spike group's probe set (getProbeId).  Session::ok is false,
+     * with the reason, for a layout or version this program does not know.
+     */
+    neurosuite::databank::Session getSession(const QString& base) const;
 
     // ----------------------------------------------------------------
     // Acquisition system

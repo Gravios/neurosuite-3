@@ -3,6 +3,8 @@
  ***************************************************************************/
 
 #include "parameteryamlreader.h"
+#include <QDir>
+#include <QFileInfo>
 
 #include <cmath>
 
@@ -331,6 +333,50 @@ QList<int> ParameterYamlReader::getChannelsByGroup(int electrodeGroupID) const
         result.append(nodeAs<int>(ch, -1));
     result.removeAll(-1);
     return result;
+}
+
+neurosuite::databank::Databank ParameterYamlReader::getDatabank() const
+{
+    // The rules of databank::readDatabankText and ndm_resolve_io.read_databank_text
+    // (databank_vectors.tsv), on the parsed document.
+    neurosuite::databank::Databank d;
+    const YAML::Node& r = root;
+    if (!r || !r.IsMap()) return d;
+    const YAML::Node n = r[neurosuite::databank::kKey()];
+    if (!n) return d;
+    d.present = true;
+    if (!n.IsMap()) { d.ok = false; return d; }
+    bool sawLayout = false, sawVersion = false;
+    const YAML::Node layout = n["layout"];
+    if (layout && layout.IsScalar()) { d.layout = layout.Scalar(); sawLayout = true; }
+    const YAML::Node version = n["version"];
+    if (version) {
+        const std::string v = version.IsScalar() ? version.Scalar() : std::string();
+        if (!v.empty() && v.size() <= 9 && v.find_first_not_of("0123456789") == std::string::npos) {
+            d.version = std::stoi(v);
+            sawVersion = true;
+        } else {
+            d.ok = false;
+        }
+    }
+    if (!sawLayout || !sawVersion || d.layout.empty()) d.ok = false;
+    return d;
+}
+
+neurosuite::databank::Session ParameterYamlReader::getSession(const QString& base) const
+{
+    namespace db = neurosuite::databank;
+    db::Session s;
+    const QFileInfo fi(base);
+    s.dir = QDir::cleanPath(fi.absolutePath()).toStdString();
+    s.name = fi.fileName().toStdString();
+    db::applyDatabank(s, getDatabank());
+    std::map<int, int> probes;
+    const auto groups = safeGet2(root, "spikeDetection", "channelGroups");
+    if (groups && groups.IsSequence())
+        for (int g = 1; g <= static_cast<int>(groups.size()); ++g) probes[g] = getProbeId(g);
+    s.setProbeOfGroup(probes);
+    return s;
 }
 
 int ParameterYamlReader::getProbeId(int electrodeGroupID) const

@@ -34,14 +34,15 @@ namespace contract {
 
 // Bumped whenever a value below changes, so two contract.yaml files can be
 // compared by one number first.
-inline constexpr int kContractVersion = 3;
+inline constexpr int kContractVersion = 4;
 
 // The ndm-plugin-protocol this build speaks; ndmanager skips a plugin that
 // declares a newer one.
 inline constexpr int kNdmPluginProtocol = 1;
 
-// parameters.version written into a session YAML.
-inline constexpr const char* kSessionSchema = "1.0";
+// parameters.version written into a session YAML.  1.1: the databank key
+// (databank.hpp) names the directory layout of the session's files.
+inline constexpr const char* kSessionSchema = "1.1";
 
 struct FormatVersion {
     std::string name;

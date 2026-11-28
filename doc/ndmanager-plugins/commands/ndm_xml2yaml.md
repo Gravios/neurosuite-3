@@ -23,6 +23,7 @@ Sections converted:
 | XML | YAML |
 |---|---|
 | root `version`, `creator` | `parameters: {version, creator}` |
+| — | `databank: {layout, version}` ([databank layout](../formats/databank.md)): `units`, or `flat` when the directory already holds the session's group files in the flat layout |
 | `generalInfo` | `generalInfo` (`date`, `experimenters`, `description`, `notes`); written with `~` values when the XML has none, as ndmanager writes it |
 | `acquisitionSystem` | `acquisitionSystem` (`nBits`, `nChannels`, `samplingRate`, `voltageRange`, `amplification`, `offset`) |
 | `fieldPotentials` | `fieldPotentials.lfpSamplingRate` |

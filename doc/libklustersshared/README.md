@@ -51,6 +51,7 @@ Key accessors:
 | NeuroScope display | `getScreenGain()`, `getChannelDisplayInfo()`, `getNeuroscopeVideoInfo()` |
 | Programs | `getPrograms()`, `getProgramParameter()`, `getProgramsInformation()` |
 | General info | `getDate()`, `getExperimenters()`, `getDescription()`, `getNotes()` |
+| Databank layout | `getDatabank()` (the `databank:` key), `getSession(base)`: a `databank::Session` in the session's layout, each spike group's probe set ([formats/databank.md](../ndmanager-plugins/formats/databank.md)) |
 
 **yaml-cpp 0.8 compatibility note:** yaml-cpp 0.8 changed `const operator[]` to produce an
 *invalid* node (rather than an undefined one) when a key is absent. All `ParameterYamlReader`
@@ -84,6 +85,11 @@ writer.setSpikeDetectionInformation(spikeGroups, information);
 writer.setChannelDisplayInformation(colorList, offsets);
 writer.writeTofile(path);  // atomic
 ```
+
+A fresh document carries `databank: {layout: units, version: 1}`, the default
+for new sessions. When the file is written next to the session's group files in
+the flat layout, `flat` is written instead. A base document keeps the key it
+has, or keeps having none. `setDatabank(layout, version)` sets the key outright.
 
 `setSpikeDetectionInformation()` also writes `neuroscope/spikes/nSamples` and
 `peakSampleIndex` automatically to keep both YAML schema locations in sync.
@@ -187,7 +193,9 @@ These are not part of the library; each lives in its application's `src/` direct
 The schema mirrors the original XML schema. Top-level keys:
 
 ```yaml
-parameters:        # version, creator
+parameters:        # version (the session schema, 1.1), creator
+databank:          # {layout, version}: which directory each file is in; none = flat, 1
+                   # (see formats/databank.md)
 generalInfo:       # date, experimenters, description, notes
 acquisitionSystem: # nBits, nChannels, samplingRate, voltageRange, amplification, offset
 fieldPotentials:   # lfpSamplingRate

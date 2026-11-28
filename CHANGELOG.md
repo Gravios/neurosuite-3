@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-11-28 | [session YAML: the databank key, units for a new session](#2026-11-28--session-yaml-the-databank-key-units-for-a-new-session) |
 | 2026-11-28 | [libneurosuite-core: the databank layout, where a session's files are](#2026-11-28--libneurosuite-core-the-databank-layout-where-a-sessions-files-are) |
 | 2026-11-27 | [ndmanager: the installed templates in the layout the reader reads](#2026-11-27--ndmanager-the-installed-templates-in-the-layout-the-reader-reads) |
 | 2026-11-27 | [ndm_xml2yaml: numbers, files and empty keys as ndmanager writes them](#2026-11-27--ndmxml2yaml-numbers-files-and-empty-keys-as-ndmanager-writes-them) |
@@ -352,6 +353,32 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-11-28 — session YAML: the databank key, units for a new session
+
+The session YAML carries its databank layout. The YAML reader reads it (`getDatabank`, `getSession`). A new session YAML from ndmanager's writer or `ndm_xml2yaml` is `units`, unless the directory already holds the session's group files flat, when it is `flat`. The session schema becomes 1.1.
+
+<details>
+<summary>Details</summary>
+
+- **`ParameterYamlReader`**:
+  - `getDatabank()` reads the key with the rules of `databank::readDatabankText` and `ndm_resolve_io`. The test runs every `databank` row of `databank_vectors.tsv` through the reader, 14 of 14.
+  - `getSession(base)` gives the session in its layout, with each spike group's probe from `getProbeId`. In a `units` session, group 2 with `probeId: 1` is under `units/probe_0002/spk_group_0002/`.
+- **`ParameterYamlWriter`**:
+  - A fresh document carries `databank: {layout: units, version: 1}` (flow form, after `parameters`).
+  - When it is written next to the session's group files in the flat layout, `flat` is written instead, as for an XML session saved as YAML (`databank::flatGroupFilesExist`). Another session's files next to it do not count.
+  - A base document keeps its key, or its absence. `setDatabank(layout, version)` sets the key outright.
+- **`ndm_xml2yaml`** writes the key by the same rule.
+- **Session schema 1.1** (`kSessionSchema`, `contract.yaml`, contract 4): a 1.1 session YAML may carry the databank key. fiber-kit's contract follows in its own patch.
+- **Tests**:
+  - `klustersshared_databank_yaml_test` (new). It has its own negative control: a new YAML is flat next to `rat.clu.standard.3`, and units without it.
+  - `test_xml2yaml.py` gains three checks.
+- **Docs**: the schema reference and reader/writer sections in `doc/libklustersshared/README.md`, the `ndm_xml2yaml` command page, and `formats/databank.md`.
+- **Not yet**: other writers of new sessions (`ndm_plx2dat`, `process_aomconvert`, ndmanager's probe page) still write no key, so their sessions are flat. The programs still build flat paths.
+
+</details>
 
 ---
 

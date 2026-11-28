@@ -119,7 +119,7 @@ A session YAML written from scratch gets `units`, version 1, which is the
 default for new sessions. The one exception is a directory that already holds
 a group's files in the flat layout, such as an XML session saved as YAML, or
 files from before the layouts existed. That session is flat, and its key says
-so. The check is `flatGroupFilesExist(dir, name)` (`flat_group_files_exist`,
+so. ParameterYamlWriter (ndmanager) and `ndm_xml2yaml` follow this rule. The check is `flatGroupFilesExist(dir, name)` (`flat_group_files_exist`,
 `ndm_flat_group_files`). A YAML that is edited or saved over keeps the key it
 has, so a session without one stays flat.
 

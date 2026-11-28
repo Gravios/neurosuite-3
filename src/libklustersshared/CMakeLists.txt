@@ -97,6 +97,13 @@ if(NS_BUILD_TESTS)
     add_test(NAME klustersshared_ndmtemplates_test
         COMMAND klustersshared_ndmtemplates_test "${CMAKE_CURRENT_SOURCE_DIR}/../..")
 
+    # The databank key in the session YAML: the reader as databank_vectors.tsv
+    # says, each group under its probe, and the writer's default for new sessions.
+    add_executable(klustersshared_databank_yaml_test test/databank_yaml_test.cpp)
+    target_link_libraries(klustersshared_databank_yaml_test PRIVATE Neurosuite::qt yaml-cpp)
+    add_test(NAME klustersshared_databank_yaml_test
+        COMMAND klustersshared_databank_yaml_test "${CMAKE_CURRENT_SOURCE_DIR}/../..")
+
     # Saving keeps the file's layout (yamlformat.cpp, Qt-free): comments,
     # inline lists, quoting; round trips over the repository's templates.
     add_executable(klustersshared_yamlformat_test

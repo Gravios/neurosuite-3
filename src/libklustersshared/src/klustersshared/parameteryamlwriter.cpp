@@ -7,10 +7,12 @@
 #include "parameteryamlreader_probes.h"  // writeProbesSection, ProbeEntry
 #include "yamlformat.h"                  // emitWithLayout
 
+#include <neurosuite/core/databank.hpp>           // the databank key, flat group files
 #include <neurosuite/core/version_contract.hpp>   // kSessionSchema
 
 #include <QDebug>
 #include <QFile>
+#include <QFileInfo>
 #include <QDir>
 #include <QPair>
 
@@ -91,6 +93,18 @@ ParameterYamlWriter::ParameterYamlWriter()
     params["version"] = neurosuite::contract::kSessionSchema;
     params["version"].SetTag("!");   // a string: written '1.0', not the number 1.0
     params["creator"] = "ndManager-yaml";
+    setDatabank(QStringLiteral("units"), 1);
+    databankDefaulted = true;
+}
+
+void ParameterYamlWriter::setDatabank(const QString& layout, int version)
+{
+    YAML::Node d(YAML::NodeType::Map);
+    d["layout"] = layout.toStdString();
+    d["version"] = version;
+    d.SetStyle(YAML::EmitterStyle::Flow);
+    doc[neurosuite::databank::kKey()] = d;
+    databankDefaulted = false;
 }
 
 // ---------------------------------------------------------------------------
@@ -113,6 +127,7 @@ bool ParameterYamlWriter::setBaseDocument(const QString& path)
     if (!base.IsMap()) return false;
 
     doc = base;
+    databankDefaulted = false;
     baseText = yamlformat::readText(path.toStdString());
     // The version/creator header is only filled in where the file lacks it:
     // like ParameterYamlModifier, a save does not restamp what it did not model.
@@ -129,6 +144,16 @@ bool ParameterYamlWriter::setBaseDocument(const QString& path)
 bool ParameterYamlWriter::writeTofile(const QString& path)
 {
     const QString tmpPath = path + QLatin1String(".nstmp");
+
+    // A new YAML beside a session whose groups are already in the flat layout (an
+    // XML session saved as YAML, a directory of files from before the layouts):
+    // that session is flat, whatever the default for new ones.
+    if (databankDefaulted) {
+        const QFileInfo fi(path);
+        if (neurosuite::databank::flatGroupFilesExist(fi.absolutePath().toStdString(),
+                                                      fi.completeBaseName().toStdString()))
+            setDatabank(QStringLiteral("flat"), 1);
+    }
 
     try {
         std::ofstream out(tmpPath.toStdString());
