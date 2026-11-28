@@ -94,12 +94,12 @@ else
 	# Resolve subtractSpikes: auto-detect when unset
 	if [ -z "$subtractSpikes" ] || [ "$subtractSpikes" = "auto" ]
 	then
-		if ls $session.spk.* >/dev/null 2>&1
-		then
-			subtractSpikes="yes"
-		else
-			subtractSpikes="no"
-		fi
+		# any group's spikes, in its directory of the databank layout
+		subtractSpikes="no"
+		while IFS= read -r gb
+		do
+			ls "$gb".spk.* >/dev/null 2>&1 && subtractSpikes="yes"
+		done < <(ndm_all_gbases "$session")
 	fi
 
 	if [ "$subtractSpikes" = "yes" ]

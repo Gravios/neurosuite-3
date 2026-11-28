@@ -167,9 +167,13 @@ session as if it were flat. Run it only on flat sessions.
 | `ndm_stripdat`, `ndm_redetectspikes` | yes (the group's files from its directory; the stripped `-spkclean.dat` at the session) |
 | `ndm_decomposecollisions`, `ndm_localise` | yes (the `.col`, `.eap`, `.tcl` and `.loc` in the group's directory; the `.loc.yaml` summary at the session) |
 | `ndm_estimatedrift`, `ndm_driftcorrect`, `ndm_applydrift`, `ndm_drifttracker` | yes (the group's files and `.chunks` in its directory; the `.dat.drift.<n>` and `.drift` at the session) |
+| `ndm_autoklusta`, `ndm_pca_multichannel` | yes (each group's `.clu.<g>.<label>`, features, `.split_candidates` and `.fetM` in its directory) |
+| `ndm_lfp` | yes (it looks for spikes in every group's directory before it strips them from the `.dat`) |
+| `ndm_clean`, `ndm_estimategeometry`, the converters and the other recording steps | yes: they read and write only session-wide files |
 | KiloKlustaKwik | given a session's base or a group's: finds the group's directory and the session's `.yaml` and `.fil` |
 | `ndm_databank`, `ndm_xml2yaml` | yes |
-| the other `ndm_*` steps, NeuroScope, fiber-kit's tools | not yet |
+| `ndm_extractemg` | its `.emg.<id>`, `.res.emg.<id>`, `.spk.emg.<id>` are named by probe, not spike group: see below |
+| the session creators (`ndm_plx2dat`, `process_aomconvert`, `ndm_setupgroups`), NeuroScope, fiber-kit's tools | not yet |
 
 ## A new session
 

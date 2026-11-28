@@ -102,16 +102,19 @@ else
 fi
 
 # Per-group file resolvers — Klusters ordering: SESSION.clu.<group>.<ext>
-# (the group number always precedes the trailing label).
-_raw_path() { local g=$1
-    if [ -n "$rawCluExt" ]; then echo "$session.clu.$g.$rawCluExt"
-    else echo "$session.clu.$g"; fi; }
-_cur_path() { local g=$1
-    if [ -n "$curatedCluExt" ]; then echo "$session.clu.$g.$curatedCluExt"
-    else echo "$session.clu.$g"; fi; }
-_out_path() { local g=$1
-    if [ -n "$outCluExt" ]; then echo "$session.clu.$g.$outCluExt"
-    else echo "$session.clu.$g"; fi; }
+# (the group number always precedes the trailing label), in the group's
+# directory of the session's databank layout.  A g that is not a group number
+# (0, N in messages) names the file at the session's base.
+_gb() { case "$1" in ''|0|*[!0-9]*) echo "$session" ;; *) ndm_gbase "$session" "$1" ;; esac; }
+_raw_path() { local g=$1 b; b=$(_gb "$g")
+    if [ -n "$rawCluExt" ]; then echo "$b.clu.$g.$rawCluExt"
+    else echo "$b.clu.$g"; fi; }
+_cur_path() { local g=$1 b; b=$(_gb "$g")
+    if [ -n "$curatedCluExt" ]; then echo "$b.clu.$g.$curatedCluExt"
+    else echo "$b.clu.$g"; fi; }
+_out_path() { local g=$1 b; b=$(_gb "$g")
+    if [ -n "$outCluExt" ]; then echo "$b.clu.$g.$outCluExt"
+    else echo "$b.clu.$g"; fi; }
 
 # Resolve the persistent, cross-session model location.  Explicit
 # modelPath wins; then $NEUROSUITE_AUTOKLUSTA_MODEL; else a per-key file

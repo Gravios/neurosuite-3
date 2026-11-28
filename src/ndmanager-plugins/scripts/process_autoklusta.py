@@ -106,6 +106,23 @@ from pathlib import Path
 
 import numpy as np
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ndm_resolve_io  # noqa: E402  (the databank layout: which directory a group's files are in)
+
+_GROUP_BASES = {}
+
+
+def group_base(session, g):
+    """The base of spike group g's files: the session's in a flat session, the group's
+    directory in a units one (doc/ndmanager-plugins/formats/databank.md).  A g that is not
+    a group number (a name in a message) gives the session's."""
+    if not isinstance(g, int):
+        return str(session)
+    key = (str(session), g)
+    if key not in _GROUP_BASES:
+        _GROUP_BASES[key] = ndm_resolve_io.session_of_base(str(session)).group_base(g)
+    return _GROUP_BASES[key]
+
 try:
     from scipy.stats import chi2
 except ImportError:
@@ -1044,23 +1061,23 @@ def raw_clu_path(args, g):
     version) — the group number always precedes the trailing label.
     --raw-clu-ext is that label; empty means the plain SESSION.clu.N."""
     if args.raw_clu_ext:
-        return f"{args.session}.clu.{g}.{args.raw_clu_ext}"
-    return f"{args.session}.clu.{g}"
+        return f"{group_base(args.session, g)}.clu.{g}.{args.raw_clu_ext}"
+    return f"{group_base(args.session, g)}.clu.{g}"
 
 
 def curated_clu_path(args, g):
     """Resolve the manually curated .clu for group g (Klusters ordering)."""
     if args.curated_clu_ext:
-        return f"{args.session}.clu.{g}.{args.curated_clu_ext}"
-    return f"{args.session}.clu.{g}"
+        return f"{group_base(args.session, g)}.clu.{g}.{args.curated_clu_ext}"
+    return f"{group_base(args.session, g)}.clu.{g}"
 
 
 def out_clu_path(args, g):
     """Resolve where mode=apply writes the curated .clu for group g
     (Klusters ordering SESSION.clu.<group>.<label>)."""
     if args.out_clu_ext:
-        return f"{args.session}.clu.{g}.{args.out_clu_ext}"
-    return f"{args.session}.clu.{g}"
+        return f"{group_base(args.session, g)}.clu.{g}.{args.out_clu_ext}"
+    return f"{group_base(args.session, g)}.clu.{g}"
 
 
 def resolve_input(session, ftype, group, prefer):
@@ -1118,7 +1135,7 @@ def iter_groups(args, load_curated):
     for gi in groups:
         raw_path = raw_clu_path(args, gi)
         cur_path = curated_clu_path(args, gi)
-        fet_path = fet_file(args.session, gi)
+        fet_path = fet_file(group_base(args.session, gi), gi)
         # Required: raw .clu and the feature file (.fetD.N preferred, else
         # .fet.N).  .res.N is optional — derived from the .fet ts column when
         # missing (see Group).  The .clu tag never applies to .fet/.spk/.res.
@@ -1139,7 +1156,7 @@ def iter_groups(args, load_curated):
         ns = n_samp[gi - 1] if gi - 1 < len(n_samp) else 32
         nc = n_chan[gi - 1] if gi - 1 < len(n_chan) else args.n_channels
         try:
-            yield Group(args.session, gi, raw_path, cur_path, nc, ns,
+            yield Group(group_base(args.session, gi), gi, raw_path, cur_path, nc, ns,
                         args.sampling_rate, noise, load_curated,
                         use_wf, args.refractory_ms)
         except Exception as e:                   # noqa: BLE001
@@ -1298,7 +1315,7 @@ def mode_apply(args):
             print(f"      discard->MUA {rep['discarded']}")
         cand = rep.get("split_candidates", [])
         if cand:
-            sc_path = f"{args.session}.split_candidates.{g.group}"
+            sc_path = f"{group_base(args.session, g.group)}.split_candidates.{g.group}"
             with open(sc_path, "w") as fh:
                 fh.write("# cluster  p_split  (review/split in Klusters; "
                          "autoklusta does not auto-split)\n")

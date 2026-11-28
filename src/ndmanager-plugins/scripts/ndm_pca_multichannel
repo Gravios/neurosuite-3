@@ -93,11 +93,15 @@ once()
 {
     local electrodeGroup=$1
 
+    # The group's files are in its directory of the databank layout
+    local gb
+    gb=$(ndm_gbase_mk "$session" "$electrodeGroup") || exit $GENERAL_ERROR
+
     # Check input files
-    inputs_missing "$session.$param_ext" $session.spk.$electrodeGroup && exit $INPUTS_MISSING
+    inputs_missing "$session.$param_ext" $gb.spk.$electrodeGroup && exit $INPUTS_MISSING
 
     # Check output file
-    local outputFile=$session.fetM.$electrodeGroup
+    local outputFile=$gb.fetM.$electrodeGroup
     outputs_exist $outputFile && return
 
     # Read parameters from session YAML
@@ -111,22 +115,22 @@ once()
 
     process_pca_multichannel \
         -g $electrodeGroup \
-        -f $session.fetM.$electrodeGroup.tmp \
+        -f $gb.fetM.$electrodeGroup.tmp \
         -n $nElectrodes \
         -w $waveformLength \
         -d $nFeatures \
         $options ${@:2} \
-        $session.spk.$electrodeGroup
+        $gb.spk.$electrodeGroup
     check_command_status process_pca_multichannel
 
     # Merge with timestamps to produce final .fetM
     process_mergefeatures \
-        $session.fetM.$electrodeGroup.tmp \
-        $session.res.$electrodeGroup \
+        $gb.fetM.$electrodeGroup.tmp \
+        $gb.res.$electrodeGroup \
         $outputFile
     check_command_status process_mergefeatures
 
-    rm -f $session.fetM.$electrodeGroup.tmp
+    rm -f $gb.fetM.$electrodeGroup.tmp
 }
 
 # Process groups

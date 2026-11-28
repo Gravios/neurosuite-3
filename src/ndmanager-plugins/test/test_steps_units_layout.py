@@ -6,7 +6,9 @@ channels.  The same session twice: flat (no databank key) and units (databank: {
 version: 1}).  In each: ndm_detectspikes, ndm_extractspikes (standard and stderiv_S1),
 ndm_extractspikes --allMethods, ndm_alignspikes (re-cut from the session's .fil), ndm_pca, and
 ndm_klustakwik when KiloKlustaKwik is found; then ndm_spikecleaner, ndm_denoiseuniform, ndm_stripdat,
-ndm_redetectspikes, process_localise and ndm_drifttracker on the untagged names
+ndm_redetectspikes, ndm_pca_multichannel, process_localise and ndm_drifttracker on the untagged
+names, ndm_autoklusta (train, then apply) on .clu.<g>.K/.final pairs, and whether ndm_lfp sees the
+groups' spikes
 (KILOKLUSTAKWIK_BIN, else KiloKlustaKwik or KiloKlustaKwik_cpu on PATH) -- KiloKlustaKwik is given
 the session's base and finds the group's directory and the session's YAML itself.
 
@@ -58,6 +60,9 @@ if not all(BINS.values()) or not all(os.path.isfile(b) for b in BINS.values()):
 PDT = os.environ.get("PROCESS_DRIFTTRACKER_BIN") or shutil.which("process_drifttracker")
 if PDT and not os.path.isfile(PDT):
     PDT = None
+PMC = os.environ.get("PROCESS_PCA_MULTICHANNEL_BIN") or shutil.which("process_pca_multichannel")
+if PMC and not os.path.isfile(PMC):
+    PMC = None
 KK = os.environ.get("KILOKLUSTAKWIK_BIN") or shutil.which("KiloKlustaKwik") or shutil.which("KiloKlustaKwik_cpu")
 if KK and not os.path.isfile(KK):
     KK = None
@@ -186,6 +191,8 @@ def main():
             os.symlink(os.path.abspath(path), os.path.join(bind, name))
         if PDT:
             os.symlink(os.path.abspath(PDT), os.path.join(bind, "process_drifttracker"))
+        if PMC:
+            os.symlink(os.path.abspath(PMC), os.path.join(bind, "process_pca_multichannel"))
         if KK:
             os.symlink(os.path.abspath(KK), os.path.join(bind, "KiloKlustaKwik"))
         else:
@@ -274,6 +281,51 @@ def main():
                   "ndm_subcluster_unmatched: the group's .clu re-clustered in its directory, the flat run's bytes; its "
                   "sandbox read a flat copy of the YAML, removed after", sublog[units][1][-1500:])
 
+        # ndm_autoklusta: train on (K, final) .clu pairs, then apply -- the .clu.<g>.<label> files, the
+        # features and the split candidates in each group's directory
+        if KK:
+            ak = {}
+            for d in (flat, units):
+                ak[d] = ""
+                for g, gdir in ((1, "units/probe_0001/spk_group_0001"), (2, "units/probe_0002/spk_group_0002")):
+                    where = os.path.join(d, gdir) if d == units else d
+                    for t in ("fet", "res", "spk"):
+                        shutil.copyfile(os.path.join(where, f"s.{t}.standard.{g}"), os.path.join(where, f"s.{t}.{g}"))
+                    clu = np.fromfile(os.path.join(where, f"s.clu.standard.{g}"), np.int32)
+                    clu.tofile(os.path.join(where, f"s.clu.{g}.K"))
+                    cur = clu.copy()
+                    cur[1:][cur[1:] == 3] = 2                     # the "curator" merged cluster 3 into 2
+                    cur.tofile(os.path.join(where, f"s.clu.{g}.final"))
+                base_yaml = open(os.path.join(d, "s.yaml")).read()
+                for mode in ("train", "apply"):
+                    with open(os.path.join(d, "s.yaml"), "w") as fh:
+                        fh.write(base_yaml + f"""  - name: ndm_autoklusta
+    parameters:
+      - {{name: mode, value: {mode}, status: Optional}}
+      - {{name: rawCluExt, value: K, status: Optional}}
+      - {{name: curatedCluExt, value: final, status: Optional}}
+      - {{name: outCluExt, value: auto, status: Optional}}
+      - {{name: modelPath, value: {os.path.join(d, 'ak.model')}, status: Optional}}
+      - {{name: curationLog, value: {os.path.join(d, 'ak.log')}, status: Optional}}
+""")
+                    r = subprocess.run(["bash", os.path.join(SCRIPTS, "ndm_autoklusta"), "s"], cwd=d,
+                                       capture_output=True, text=True, env=env, timeout=600)
+                    ak[d] += f"== {mode} rc={r.returncode}\n" + (r.stdout + r.stderr)[-1500:]
+                with open(os.path.join(d, "s.yaml"), "w") as fh:
+                    fh.write(base_yaml)
+            outs = [f"s.clu.{g}.auto" for g in (1, 2)]
+            fu2 = files(units)
+            stray = [n for n in fu2 if "/" not in n and (".clu." in n or ".split_candidates." in n)]
+            same_auto = [n for n in outs if any(u.endswith("/" + n) and "/spk_group_" in u
+                                                and open(fu2[u], "rb").read() == open(os.path.join(flat, n), "rb").read()
+                                                for u in fu2)]
+            check("rc=1" not in ak[flat] + ak[units] and "rc=2" not in ak[units] and "train: 2 group(s)" in ak[units]
+                  and same_auto == outs and not stray,
+                  "ndm_autoklusta: trained on each group's .clu.<g>.K/.final in its directory, the applied .clu.<g>.auto "
+                  "there, the flat run's bytes; nothing at the top", ak[units][-2500:] + "\n--- flat ---\n" + ak[flat][-800:])
+        else:
+            print("  skip: KiloKlustaKwik not found; ndm_autoklusta not run")
+
         # the steps that work on the untagged legacy names (<base>.res.<g>, <base>.spk.<g>)
         logs = {}
         for d in (flat, units):
@@ -320,6 +372,26 @@ def main():
         check(same_legacy(merged) == merged,
               "ndm_redetectspikes: the new spikes merged into each group's .res, .spk, .clu in its directory, "
               "the flat run's bytes", sorted(set(merged) - set(same_legacy(merged))))
+
+        # ndm_pca_multichannel on the untagged names (the merged .spk/.res above).  It calls
+        # read_xpath_int and read_xpath_count, which nothing defines (found on main, not fixed here):
+        # stubs give it this session's values, so what is checked is where it reads and writes
+        if PMC:
+            penv = dict(env)
+            penv["BASH_FUNC_read_xpath_count%%"] = "() { echo 2; }"
+            penv["BASH_FUNC_read_xpath_int%%"] = ("() { case \"$2\" in */channels) echo 4;; */nSamples) echo %d;; "
+                                                  "*/peakSampleIndex) echo %d;; */nFeatures) echo 3;; esac; }" % (NS, PEAK))
+            for d in (flat, units):
+                logs[d] = ""
+                r = subprocess.run(["bash", os.path.join(SCRIPTS, "ndm_pca_multichannel"), "s"], cwd=d,
+                                   capture_output=True, text=True, env=penv, timeout=600)
+                logs[d] += f"== ndm_pca_multichannel rc={r.returncode}\n" + (r.stdout + r.stderr)[-1500:]
+            fm = [f"s.fetM.{g}" for g in (1, 2)]
+            check(same_legacy(fm) == fm and not any(".fetM." in n for n in files(units) if "/" not in n),
+                  "ndm_pca_multichannel: each group's .fetM from its .spk and .res, in its directory, the flat run's bytes",
+                  logs[units][-1500:] + "\n--- flat ---\n" + logs[flat][-600:])
+        else:
+            print("  skip: process_pca_multichannel not found; ndm_pca_multichannel not run")
 
         # ndm_decomposecollisions on the sorted groups, and ndm_localise on the untagged names
         def run_both(script, *args):
@@ -377,6 +449,34 @@ def main():
         a = open(os.path.join(units, "units/probe_0001/spk_group_0001/s.spk.standard.1"), "rb").read()
         b = open(os.path.join(other, "units/probe_0001/spk_group_0001/s.spk.standard.1"), "rb").read() if oko else b""
         check(oko and a != b, "NEGATIVE CONTROL: group 1 with nSamples 40 gives another .spk", logo[-1500:])
+
+        # ndm_lfp looks for spikes (to strip them from the .dat first) in every group's directory:
+        # a stub ndm_stripdat says whether it was called (process_resample is a stub too)
+        lenv = dict(env)
+        lbin = os.path.join(td, "lfpbin")
+        os.makedirs(lbin)
+        for stub, body in (("ndm_stripdat", "echo STUB-STRIPDAT\nexit 1"), ("process_resample", "exit 0")):
+            with open(os.path.join(lbin, stub), "w") as fh:
+                fh.write("#!/bin/bash\n" + body + "\n")
+            os.chmod(os.path.join(lbin, stub), 0o755)
+        lenv["PATH"] = lbin + os.pathsep + env["PATH"]
+        lfp = {}
+        for name, key_, spikes in (("lfp_units", key, True), ("lfp_units_none", key, False), ("lfp_flat", "", True)):
+            d = os.path.join(td, name)
+            os.makedirs(os.path.join(d, "units", "probe_0001", "spk_group_0001"))
+            with open(os.path.join(d, "s.yaml"), "w") as fh:
+                fh.write(key_ + "acquisitionSystem: {nBits: 16, nChannels: 4, samplingRate: 20000}\n"
+                         "spikeDetection:\n  channelGroups:\n    - channels: [0, 1, 2, 3]\n"
+                         "programs:\n  - name: ndm_lfp\n    parameters:\n"
+                         "      - {name: samplingRate, value: 1250, status: Mandatory}\n")
+            open(os.path.join(d, "s.dat"), "wb").write(bytes(8000))
+            if spikes:
+                open(os.path.join(d, "units/probe_0001/spk_group_0001/s.spk.1" if key_ else "s.spk.1"), "wb").close()
+            r = subprocess.run(["bash", os.path.join(SCRIPTS, "ndm_lfp"), "s"], cwd=d, capture_output=True, text=True,
+                               env=lenv, timeout=120)
+            lfp[name] = "STUB-STRIPDAT" in r.stdout + r.stderr
+        check(lfp == {"lfp_units": True, "lfp_units_none": False, "lfp_flat": True},
+              "ndm_lfp: a group's .spk in its directory means the spikes are stripped first; none, not", lfp)
 
         # a layout version not known
         make(unknown, "databank: {layout: units, version: 9}\n")

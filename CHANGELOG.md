@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-11-28 | [ndm steps: autoklusta, multichannel PCA and lfp in the units databank layout](#2026-11-28--ndm-steps-autoklusta-multichannel-pca-and-lfp-in-the-units-databank-layout) |
 | 2026-11-28 | [ndm steps: the drift steps in the units databank layout](#2026-11-28--ndm-steps-the-drift-steps-in-the-units-databank-layout) |
 | 2026-11-28 | [ndm steps: collision decomposition and localisation in the units databank layout](#2026-11-28--ndm-steps-collision-decomposition-and-localisation-in-the-units-databank-layout) |
 | 2026-11-28 | [ndm steps: stripdat and redetectspikes in the units databank layout](#2026-11-28--ndm-steps-stripdat-and-redetectspikes-in-the-units-databank-layout) |
@@ -363,6 +364,32 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-11-28 — ndm steps: autoklusta, multichannel PCA and lfp in the units databank layout
+
+`ndm_autoklusta`, `ndm_pca_multichannel` and `ndm_lfp` find each spike group's files in its directory of the session's databank layout.
+
+<details>
+<summary>Details</summary>
+
+**Changes**
+
+- `process_autoklusta.py` asks `ndm_resolve_io` for each group's base (`group_base`, cached). The raw, curated and output `.clu.<g>.<label>` files, the features, `.res` and `.spk`, and `.split_candidates.<g>` are in the group's directory. The curation log and its directory stay at the session.
+- `ndm_autoklusta`: the `.clu` path functions use the group's base. A "group" that is not a number (`0`, `N` in messages) names the session's base.
+- `ndm_pca_multichannel`: the `.spk`, `.res` and the `.fetM` it writes are at `ndm_gbase_mk`. The session YAML stays at the session.
+- `ndm_lfp`: when `subtractSpikes` is unset it looks for spikes in every group's directory (`ndm_all_gbases`). Before, it looked only at the top, so in a units session it never stripped spikes from the `.dat`.
+- `databank.md`: the table lists these steps. It also lists the steps that only touch session-wide files (`ndm_clean`, `ndm_estimategeometry`, the converters), and `ndm_extractemg`, whose files are named by probe.
+
+**Tests** (`test_steps_units_layout.py`)
+
+- `ndm_autoklusta` trains on `.clu.<g>.K` / `.clu.<g>.final` pairs in each group's directory, then applies. The `.clu.<g>.auto` files must be in each group's directory, byte-identical to the flat run's, with nothing at the top. Negative control: with the two autoklusta files from main, this check fails.
+- `ndm_pca_multichannel`: each group's `.fetM` in its directory, byte-identical to the flat run's. On main the script calls `read_xpath_int` and `read_xpath_count`, which nothing defines, so it fails in every layout. The test gives it stubs and checks only where it reads and writes. Not fixed here.
+- `ndm_lfp`, with a stub `ndm_stripdat`, strips first when a units group has a `.spk`, does not when none has, and strips for a flat session. The script from main does not strip for the units session.
+- `PROCESS_PCA_MULTICHANNEL_BIN` is passed to the test.
+
+</details>
 
 ---
 

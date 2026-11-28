@@ -47,6 +47,7 @@ set(_ndm_bin_test_steps_units_layout
     PROCESS_DENOISEUNIFORM_BIN        process_denoiseuniform
     PROCESS_MEDIANFILTER_BIN          process_medianfilter
     PROCESS_DRIFTTRACKER_BIN          process_drifttracker
+    PROCESS_PCA_MULTICHANNEL_BIN      process_pca_multichannel
     KILOKLUSTAKWIK_BIN                KiloKlustaKwik_cpu)
 set(_ndm_bin_test_extract_supersample
     PROCESS_EXTRACTSPIKES_BIN         process_extractspikes
