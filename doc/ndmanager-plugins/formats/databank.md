@@ -85,7 +85,10 @@ contain a number:
 - the session-wide types (`.fil .dat .lfp .eeg .yaml .yml .xml .nrs .par`) and
   what is named after them (`.dat.drift.<probe>`);
 - the probes' geometry (`.probe.<id>.probe`);
-- NeuroScope's events (`.evt.<id>`).
+- NeuroScope's events (`.evt.<id>`);
+- `ndm_extractemg`'s files, which are named by probe, not by spike group:
+  `.emg.<id>`, and any type with the method `emg` (`.res.emg.<id>`,
+  `.spk.emg.<id>`).
 
 The check is `groupOfFile` (`group_of_file`; `ndm_resolve_io.py databank
 group-of-file`). `groupFiles` and `flatGroupFilesExist` use it.
@@ -172,7 +175,7 @@ session as if it were flat. Run it only on flat sessions.
 | `ndm_clean`, `ndm_estimategeometry`, the converters and the other recording steps | yes: they read and write only session-wide files |
 | KiloKlustaKwik | given a session's base or a group's: finds the group's directory and the session's `.yaml` and `.fil` |
 | `ndm_databank`, `ndm_xml2yaml` | yes |
-| `ndm_extractemg` | its `.emg.<id>`, `.res.emg.<id>`, `.spk.emg.<id>` are named by probe, not spike group: see below |
+| `ndm_extractemg` | yes: its `.emg.<id>`, `.res.emg.<id>` and `.spk.emg.<id>` are named by probe and stay at the session |
 | the session creators (`ndm_plx2dat`, `process_aomconvert`, `ndm_setupgroups`), NeuroScope, fiber-kit's tools | not yet |
 
 ## A new session

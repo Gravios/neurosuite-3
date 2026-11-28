@@ -5,7 +5,8 @@ A flat session: .dat .fil .nrs and the YAML, groups 1 and 2 in spikeDetection (g
 probeId 1), each with .res .spk .clu .fet, a stage of group 2 (.clu.standard.2.fc_unmix), an
 untagged .spk of a group 3 the YAML does not list, files of types custody does not resolve
 (.shadowmark, .wti, .eap, .strip: they move with their group), the session's own files that look
-numbered (.dat.drift.1, .probe.0.probe, .evt.1: they stay), and another session's .clu beside them.
+numbered (.dat.drift.1, .probe.0.probe, .evt.1, ndm_extractemg's per-probe .emg.1 .res.emg.1
+.spk.emg.0: they stay), and another session's .clu beside them.
 
   * show: the layout and each group with its file count;
   * --dry-run lists the moves and moves nothing;
@@ -53,7 +54,8 @@ spikeDetection:
       probeId: 1
 """
 
-WIDE = ["s.dat", "s.fil", "s.nrs", "t.clu.standard.1", "s.dat.drift.1", "s.probe.0.probe", "s.evt.1"]
+WIDE = ["s.dat", "s.fil", "s.nrs", "t.clu.standard.1", "s.dat.drift.1", "s.probe.0.probe", "s.evt.1",
+        "s.emg.1", "s.res.emg.1", "s.spk.emg.0"]                                   # EMG: named by probe
 GROUP = ["s.%s.standard.%d" % (t, g) for g in (1, 2) for t in ("res", "spk", "clu", "fet")] + \
         ["s.clu.standard.2.fc_unmix", "s.spk.3",
          "s.shadowmark.standard.2", "s.wti.1", "s.eap.2.fc_unmix", "s.strip.1"]     # the writers' own types

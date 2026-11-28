@@ -672,8 +672,14 @@ def group_files(session, group):
 
 def is_session_type_for_layout(type_):
     """The session's own types, which stay in the session directory in every layout: the
-    session-wide ones, .yml, the probes' geometry (.probe.<id>.probe), NeuroScope's events."""
-    return type_ in (_SESSION_WIDE | {"yml", "probe", "evt"})
+    session-wide ones, .yml, the probes' geometry (.probe.<id>.probe), NeuroScope's events,
+    ndm_extractemg's per-probe .emg.<id>."""
+    return type_ in (_SESSION_WIDE | {"yml", "probe", "evt", "emg"})
+
+
+def is_session_method_for_layout(method):
+    """A method whose files are the session's whatever their type: emg (.res.emg.<probe>)."""
+    return method == "emg"
 
 
 def group_of_file(file_name, name):
@@ -686,7 +692,7 @@ def group_of_file(file_name, name):
         return -1
     parts = fn[len(name) + 1:].split(".")
     if len(parts) < 2 or not parts[0] or not parts[0][0].isalpha() or not parts[0][0].isascii() \
-            or is_session_type_for_layout(parts[0]):
+            or is_session_type_for_layout(parts[0]) or is_session_method_for_layout(parts[1]):
         return -1
     for p in parts[1:]:
         if _ascii_digits(p) and len(p) <= 9:

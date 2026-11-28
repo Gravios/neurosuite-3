@@ -441,12 +441,17 @@ inline custody::Resolved supersampledRes(const Session& s, int group, int factor
 // -- the type starting with a letter, the first all-digit token after it the group -- and
 // the type is not one
 // of the session's own: the session-wide types (.fil .dat .lfp .eeg .yaml .yml .xml .nrs
-// .par), the probes' geometry (<name>.probe.<id>.probe) and NeuroScope's events
-// (<name>.evt.<id>).  A working copy's suffix (.pending, .saving) is read through.
+// .par), the probes' geometry (<name>.probe.<id>.probe), NeuroScope's events
+// (<name>.evt.<id>) and ndm_extractemg's per-probe EMG files (<name>.emg.<id>, and the
+// method emg: <name>.res.emg.<id>, <name>.spk.emg.<id>).  A working copy's suffix
+// (.pending, .saving) is read through.
 inline bool isSessionTypeForLayout(const std::string& type)
 {
-    return custody::isSessionWideType(type) || type == "yml" || type == "probe" || type == "evt";
+    return custody::isSessionWideType(type) || type == "yml" || type == "probe" || type == "evt" || type == "emg";
 }
+
+// A method whose files are the session's whatever their type: emg (named by probe).
+inline bool isSessionMethodForLayout(const std::string& method) { return method == "emg"; }
 
 // The group of the file named @p fileName in session @p name, or -1 when it is not a group's.
 inline int groupOfFile(const std::string& fileName, const std::string& name)
@@ -456,7 +461,7 @@ inline int groupOfFile(const std::string& fileName, const std::string& name)
     const std::vector<std::string> parts = custody::splitDots(fn.substr(name.size() + 1));
     // the type starts with a letter: jg.05.res.1 is session jg.05's, not jg's
     if (parts.size() < 2 || parts[0].empty() || !std::isalpha(static_cast<unsigned char>(parts[0][0]))
-        || isSessionTypeForLayout(parts[0])) return -1;
+        || isSessionTypeForLayout(parts[0]) || isSessionMethodForLayout(parts[1])) return -1;
     for (std::size_t i = 1; i < parts.size(); ++i)
         if (custody::isAllDigits(parts[i]) && parts[i].size() <= custody::kMaxOrderDigits) return std::stoi(parts[i]);
     return -1;

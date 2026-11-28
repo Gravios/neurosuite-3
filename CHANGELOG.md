@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-11-28 | [databank: the EMG files stay at the session](#2026-11-28--databank-the-emg-files-stay-at-the-session) |
 | 2026-11-28 | [ndm steps: autoklusta, multichannel PCA and lfp in the units databank layout](#2026-11-28--ndm-steps-autoklusta-multichannel-pca-and-lfp-in-the-units-databank-layout) |
 | 2026-11-28 | [ndm steps: the drift steps in the units databank layout](#2026-11-28--ndm-steps-the-drift-steps-in-the-units-databank-layout) |
 | 2026-11-28 | [ndm steps: collision decomposition and localisation in the units databank layout](#2026-11-28--ndm-steps-collision-decomposition-and-localisation-in-the-units-databank-layout) |
@@ -364,6 +365,29 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-11-28 — databank: the EMG files stay at the session
+
+`ndm_extractemg`'s per-probe `.emg`, `.res.emg` and `.spk.emg` files are the session's in every layout, not the spike group's that shares their number.
+
+<details>
+<summary>Details</summary>
+
+**Changes**
+
+- `groupOfFile` (`databank.hpp`), `group_of_file` (`ndm_resolve_io.py`) and fiber-kit's `neuro_io` (fk-0048, 0.73.2) treat the EMG files as session files. The type `emg` and any type with the method `emg` stay at the session. New helper `isSessionMethodForLayout` / `is_session_method_for_layout`.
+- Before this, `ndm_extractemg`'s `.res.emg.<id>` (named by probe, or by spike-detection group index when no probes are declared) counted as spike group `<id>`'s file. `ndm_databank migrate` would have moved it into that group's directory, where `ndm_extractemg` never looks.
+- `databank.md` lists the EMG files with the session's own.
+
+**Tests**
+
+- `databank_vectors.tsv`: new rows for `s.emg.0`, `s.res.emg.1`, `s.spk.emg.2`, a `.pending` working copy, `s.emgclean` and `s.res.emgfit.3`, which is still group 3's. A flat session holding only EMG files is not flat-with-groups. The `contract.yaml` hash is updated in both repositories.
+- Negative control: the conformance binary built before the change fails the 5 new EMG rows.
+- `test_databank_migrate.py`: `.emg.1`, `.res.emg.1` and `.spk.emg.0` stay where they were through migrate and back.
+
+</details>
 
 ---
 
