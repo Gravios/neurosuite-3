@@ -27,6 +27,13 @@ def text(el, default=None):
     return t if t else default
 
 
+def unreadable(el, t, default):
+    """A value that is there but not a number: said on stderr, the default used."""
+    tag = el.tag if el is not None else "?"
+    print(f"ndm_xml2yaml: <{tag}> {t!r} is not a number; {default!r} written instead", file=sys.stderr)
+    return default
+
+
 def intval(el, default=None):
     t = text(el)
     if t is None:
@@ -34,7 +41,20 @@ def intval(el, default=None):
     try:
         return int(t)
     except ValueError:
+        return unreadable(el, t, default)
+
+
+def numval(el, default=None):
+    """A number as the file has it: an int when it is whole ("20000", "20000.0"), else a float
+    ("32552.083").  ndManager writes rates, the voltage range and the gain as doubles."""
+    t = text(el)
+    if t is None:
         return default
+    try:
+        v = float(t)
+    except ValueError:
+        return unreadable(el, t, default)
+    return int(v) if v.is_integer() else v
 
 
 def floatval(el, default=None):
@@ -44,7 +64,7 @@ def floatval(el, default=None):
     try:
         return float(t)
     except ValueError:
-        return default
+        return unreadable(el, t, default)
 
 
 def yaml_str(s):
@@ -117,14 +137,14 @@ class YamlWriter:
 # ---------------------------------------------------------------------------
 
 def convert_general_info(root, w):
+    # Written whether or not the XML has it, as ndmanager writes it.
     gi = root.find("generalInfo")
-    if gi is None:
-        return
+    field = (lambda name: text(gi.find(name))) if gi is not None else (lambda name: None)
     w.key(0, "generalInfo")
-    w.kv(1, "date",          text(gi.find("date")))
-    w.kv(1, "experimenters", text(gi.find("experimenters")))
-    w.kv(1, "description",   text(gi.find("description")))
-    w.kv(1, "notes",         text(gi.find("notes")))
+    w.kv(1, "date",          field("date"))
+    w.kv(1, "experimenters", field("experimenters"))
+    w.kv(1, "description",   field("description"))
+    w.kv(1, "notes",         field("notes"))
 
 
 def convert_acquisition_system(root, w):
@@ -134,9 +154,9 @@ def convert_acquisition_system(root, w):
     w.key(0, "acquisitionSystem")
     w.kv(1, "nBits",         intval(acq.find("nBits"),         16))
     w.kv(1, "nChannels",     intval(acq.find("nChannels"),     0))
-    w.kv(1, "samplingRate",  intval(acq.find("samplingRate"),  0))
-    w.kv(1, "voltageRange",  intval(acq.find("voltageRange"),  20))
-    w.kv(1, "amplification", intval(acq.find("amplification"), 1000))
+    w.kv(1, "samplingRate",  numval(acq.find("samplingRate"),  0))
+    w.kv(1, "voltageRange",  numval(acq.find("voltageRange"),  20))
+    w.kv(1, "amplification", numval(acq.find("amplification"), 1000))
     w.kv(1, "offset",        intval(acq.find("offset"),        0))
 
 
@@ -145,22 +165,37 @@ def convert_field_potentials(root, w):
     if fp is None:
         return
     w.key(0, "fieldPotentials")
-    w.kv(1, "lfpSamplingRate", intval(fp.find("lfpSamplingRate")))
+    w.kv(1, "lfpSamplingRate", numval(fp.find("lfpSamplingRate")))
 
 
 def convert_files(root, w):
     files = root.find("files")
     if files is None:
         return
-    items = files.findall("file")
+    # A file without an extension names no file: NeuroScope's own .xml lists one per channel
+    # colour slot, empty.  Every reader keys the list by extension, so those are left out.
+    items = [f for f in files.findall("file") if text(f.find("extension"))]
+    dropped = len(files.findall("file")) - len(items)
+    if dropped:
+        print(f"ndm_xml2yaml: {dropped} <file> entr{'y' if dropped == 1 else 'ies'} without an extension "
+              "left out", file=sys.stderr)
     if not items:
         return
     w.key(0, "files")
     for f in items:
-        sr  = intval(f.find("samplingRate"))
-        ext = text(f.find("extension"))
-        w.list_item_kv(1, "samplingRate", sr,  first=True)
-        w.list_item_kv(1, "extension",    ext, first=False)
+        w.list_item_kv(1, "samplingRate", numval(f.find("samplingRate")), first=True)
+        w.list_item_kv(1, "extension",    text(f.find("extension")),     first=False)
+        # <channelMapping>: one <originalChannels> per channel of the file, numbered from 1 in
+        # order, holding the .dat channels it is made of -- ndmanager's {original: id, mapped: [...]}
+        cm = f.find("channelMapping")
+        lists = cm.findall("originalChannels") if cm is not None else []
+        if lists:
+            w.lines.append("    channelMapping:")
+            for i, oc in enumerate(lists, start=1):
+                chans = [intval(c) for c in oc.findall("channel")]
+                chans = [c for c in chans if c is not None]
+                w.lines.append(f"      - original: {i}")
+                w.lines.append(f"        mapped: [{', '.join(str(c) for c in chans)}]")
 
 
 def convert_anatomical_description(root, w):
@@ -377,10 +412,10 @@ def convert_programs(root, w):
                             except (ValueError, TypeError):
                                 pass
                 w.list_item_kv(3, "name",   pname,   first=True)
-                w.list_item_kv(3, "value",  pval,    first=False)
-                w.list_item_kv(3, "status", pstatus, first=False)
-        else:
-            w.lines.append(f"    parameters: ~")
+                if pval is not None:          # an empty value is left out, as ndmanager does
+                    w.list_item_kv(3, "value",  pval,    first=False)
+                if pstatus is not None:
+                    w.list_item_kv(3, "status", pstatus, first=False)
 
         # help — collapse whitespace, emit as double-quoted scalar
         if help_t:
@@ -389,8 +424,6 @@ def convert_programs(root, w):
             cleaned = re.sub(r'[ \t]+', ' ', help_t).strip()
             escaped = cleaned.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n")
             w.lines.append(f'    help: "{escaped}"')
-        else:
-            w.lines.append(f"    help: ~")
 
 
 # ---------------------------------------------------------------------------

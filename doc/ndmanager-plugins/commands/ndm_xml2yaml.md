@@ -23,15 +23,26 @@ Sections converted:
 | XML | YAML |
 |---|---|
 | root `version`, `creator` | `parameters: {version, creator}` |
-| `generalInfo` | `generalInfo` (`date`, `experimenters`, `description`, `notes`) |
+| `generalInfo` | `generalInfo` (`date`, `experimenters`, `description`, `notes`); written with `~` values when the XML has none, as ndmanager writes it |
 | `acquisitionSystem` | `acquisitionSystem` (`nBits`, `nChannels`, `samplingRate`, `voltageRange`, `amplification`, `offset`) |
 | `fieldPotentials` | `fieldPotentials.lfpSamplingRate` |
-| `files` | `files` (`samplingRate`, `extension`) |
+| `files` | `files` (`samplingRate`, `extension`, `channelMapping`); an entry without an extension is left out |
 | `anatomicalDescription` | `channelGroups` with `channels: [{id, skip}]` |
 | `spikeDetection` | `channelGroups` with `channels`, `nSamples`, `peakSampleIndex`, `nFeatures` (missing values: 52, 26, 3) |
 | `units` | `units` (dash-only placeholders such as `--` become null); `units: ~` when absent |
 | `neuroscope` | `neuroscope`: `miscellaneous`, `video`, `spikes`, `channels.colors`, `channels.offsets` |
-| `programs` | `programs` (`name`, `parameters`, `help`); `true`/`false` and numbers become YAML booleans and numbers |
+| `programs` | `programs` (`name`, `parameters`, `help`); `true`/`false` and numbers become YAML booleans and numbers; a parameter without a value has no `value` key, a program without parameters or help no `parameters` / `help` key, as ndmanager writes them |
+
+**Numbers** are written as the file has them: `samplingRate`, `voltageRange`, `amplification`,
+`lfpSamplingRate` and a file's `samplingRate` are an int when whole (`20000.0` → `20000`) and a
+float otherwise (`32552.083`, `2.5`).  A value that is not a number is reported on stderr and the
+default written (`samplingRate` 0, `voltageRange` 20, `amplification` 1000).
+
+**Files.** A `<file>` without an `<extension>` names no file (NeuroScope's own `.xml` lists one,
+empty, per channel colour slot); every reader keys the list by extension, so such entries are left
+out, with their count on stderr.  A `<channelMapping>` — one `<originalChannels>` per channel of the
+file, in order — becomes `channelMapping: [{original: 1, mapped: [...]}, {original: 2, ...}]`, the
+form ndmanager writes and reads.
 
 Not converted: anything outside these sections. A channel group with no
 channels is kept as `channels: []`, so every group keeps its number and still

@@ -27,7 +27,9 @@
 			<command>ndm_xml2yaml</command> converts a neurosuite/ndManager XML parameter file
 			to the YAML format used by neurosuite-3. All sections are preserved: generalInfo,
 			acquisitionSystem, fieldPotentials, files, anatomicalDescription, spikeDetection,
-			units, neuroscope (channel colors and offsets), and programs.
+			units, neuroscope (channel colors and offsets), and programs.  Rates, the voltage range and the
+			gain keep their fractional part; a file entry without an extension is left out; a channel
+			mapping is converted; empty program values, parameters and help are left out.
 		</para>
 		<para>
 			The original XML file is not modified. If no output path is provided, the YAML

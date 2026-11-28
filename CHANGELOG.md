@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-11-27 | [ndm_xml2yaml: numbers, files and empty keys as ndmanager writes them](#2026-11-27--ndmxml2yaml-numbers-files-and-empty-keys-as-ndmanager-writes-them) |
 | 2026-11-27 | [Klusters: a realign or nudge keeps the .res in time order](#2026-11-27--klusters-a-realign-or-nudge-keeps-the-res-in-time-order) |
 | 2026-11-27 | [Klusters: the residual-spike working stage is not copied again at open](#2026-11-27--klusters-the-residual-spike-working-stage-is-not-copied-again-at-open) |
 | 2026-11-27 | [Klusters: Add Residual Spikes saves into the open stage](#2026-11-27--klusters-add-residual-spikes-saves-into-the-open-stage) |
@@ -349,6 +350,39 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-11-27 — ndm_xml2yaml: numbers, files and empty keys as ndmanager writes them
+
+Fractional rates and voltage ranges were silently turned into 0 or a default; file entries without an extension, lost channel mappings and ~ for empty program keys did not match ndmanager's YAML.
+
+<details>
+<summary>Details</summary>
+
+**What was wrong** (compared with `ParameterYamlWriter`, which ndmanager saves with, and
+`ParameterYamlReader`):
+
+- Numbers were read as integers only.  A fractional `samplingRate` (`32552.083`) became `0`, a
+  fractional `lfpSamplingRate` `~`, a fractional `voltageRange` (`2.5`) or `amplification` the
+  default (20, 1000) -- silently.  ndmanager writes all of these as doubles.
+- `<file>` entries without an extension were written as `extension: ~` (NeuroScope's own `.xml` lists
+  one, empty, per channel colour slot: 14 in each CRCNS hc-1 file); a `<channelMapping>` was dropped.
+- Empty program values, parameter lists and help were written as `~`, where ndmanager leaves the key
+  out.
+- No `generalInfo` was written when the XML had none.
+
+**Now.**  `numval` keeps a number as the file has it (int when whole, float otherwise); a value that
+is not a number is reported on stderr with the default written (`intval` / `floatval` too).  Files
+without an extension are left out, with their count on stderr; `<channelMapping>` becomes
+`channelMapping: [{original: 1.., mapped: [...]}]`, numbered from 1 in order as ndmanager's mapping
+table is.  Empty `value`, `parameters` and `help` keys are left out.  `generalInfo` is always
+written.  Booleans stay YAML booleans (the readers take both).
+
+**Test.**  `test_xml2yaml.py` (9 checks).  NEGATIVE CONTROL: against the converter before this
+change, 8 of them fail; the ninth (groups and spike groups as before) passes on both.
+
+</details>
 
 ---
 
