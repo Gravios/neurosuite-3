@@ -8,6 +8,11 @@ number when the session declares no probes. Under the
 method token `emg` in place of `standard` / `stderiv`, and the probe id in
 the group position.
 
+Because the number is a probe's, not a spike group's, these files are the
+session's in every [databank layout](databank.md): in a `units` session they
+stay in the session directory, beside the `.dat`, and `ndm_databank migrate`
+does not move them.
+
 | File | Contents | Layout |
 |---|---|---|
 | `SESSION-emgclean.dat` | recording with the EMG component removed | int16, `nSamples × nChannels`, sample-major (same shape as `.dat`) |

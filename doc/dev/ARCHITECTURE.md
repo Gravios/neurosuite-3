@@ -177,6 +177,14 @@ hardware. Owns:
 - one **parameter model** + reader/writer, replacing the six per-app YAML
   readers (**not yet** — this is Stage 1).
 - the **session model** primitives the `.nrs` reader/writer build on.
+- the **databank layout** — which directory each file is in (**landed**:
+  `databank.hpp`, header-only). A `Layout` class per directory structure
+  (`FlatLayout`, `UnitsLayout`), chosen by the session YAML's `databank:` key;
+  a `Session` gives each group's base (`groupBase(g)`), which callers pass to
+  the custody (naming) functions. Naming and placement stay separate, so a new
+  structure is one class plus rows in `databank_vectors.tsv`, which the Python,
+  bash and fiber-kit mirrors also run
+  ([formats/databank.md](../ndmanager-plugins/formats/databank.md)).
 Apps consume the model via a thin adapter; they no longer carry a parser.
 
 **neuro-core.** The Qt-free data model the apps and engine share: `Array`,

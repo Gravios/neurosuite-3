@@ -83,13 +83,30 @@ writer.setAcquisitionSystemInformation(acqInfo);
 writer.setAnatomicalDescription(groups, attributes);
 writer.setSpikeDetectionInformation(spikeGroups, information);
 writer.setChannelDisplayInformation(colorList, offsets);
-writer.writeTofile(path);  // atomic
+writer.writeTofile(path);  // atomic; false and problem() when it would strand a group's files
 ```
 
 A fresh document carries `databank: {layout: units, version: 1}`, the default
 for new sessions. When the file is written next to the session's group files in
 the flat layout, `flat` is written instead. A base document keeps the key it
 has, or keeps having none. `setDatabank(layout, version)` sets the key outright.
+
+In a `units` session a group's directory names its probe. Before it writes,
+`writeTofile` reads the file back and asks `databank::groupMoves`. If the
+file gives a group with a directory on disk another probe, the write needs
+that directory moved. It refuses, writes nothing and sets `problem()`, unless
+the caller allows the move:
+
+```cpp
+const auto moves = writer.groupMoves(path);   // what a write to path would move
+writer.setMoveGroupDirs(true);                // move them first; put back if the write fails
+if (!writer.writeTofile(path)) qWarning() << writer.problem();
+```
+
+A blocked move always refuses: the destination holds files, the group has
+directories under two probes, or Klusters working copies are inside.
+ndmanager asks the user before it sets `setMoveGroupDirs`
+([Probes page](../ndmanager/README.md#moving-a-groups-files-with-its-probe)).
 
 `setSpikeDetectionInformation()` also writes `neuroscope/spikes/nSamples` and
 `peakSampleIndex` automatically to keep both YAML schema locations in sync.

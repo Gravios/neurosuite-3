@@ -28,6 +28,21 @@ If there is no `<base>.yaml`, the old KiloKlustaKwik text parameter files
 `<base>.par` and `<base>.par.N` are read instead. Legacy `.xml` parameter files
 are not read; convert them with `ndm_xml2yaml` (ndmanager-plugins).
 
+In a session in the `units` [databank layout](../ndmanager-plugins/formats/databank.md),
+a group's files are in its directory, so that is where you open them from:
+
+```bash
+klusters rat01/units/probe_0001/spk_group_0005/rat01.clu.standard.5
+```
+
+Klusters finds the session three directories up and reads `rat01.yaml`,
+`.dat`, `.fil` and `.drift` there. The group's own files, working copies and
+logs stay in its directory. Plugins and drift jobs run in the session directory.
+A plugin gets `%base` (the session's base), `%groupbase` (the group's) and
+`%layout` ([PLUGIN_API](../../src/klusters/docs/PLUGIN_API.md)). A YAML beside
+the opened file makes that directory the session's own. This covers Klusters'
+recluster sub-session, whose YAML copy says `databank: {layout: flat, version: 1}`.
+
 ---
 
 ## Files read and written

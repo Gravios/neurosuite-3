@@ -65,7 +65,11 @@ exit 11 when the parameter file or the `.mat` file is missing.
 `ndm_aom2dat` always passes `--no-yaml`. Run on its own,
 `process_aomconvert [options] input.mat SESSION` also writes a complete
 `SESSION.yaml` (overwriting an existing one) with spike groups and
-per-group KiloKlustaKwik settings:
+per-group KiloKlustaKwik settings. The new YAML names its
+[databank layout](../formats/databank.md): `databank: {layout: units,
+version: 1}`, the default for new sessions, or `flat` when the directory
+already holds a flat group file of the session (such as `SESSION.clu.1`).
+Its `parameters.version` is the session schema, `1.1`.
 
 | Option | Meaning |
 |---|---|

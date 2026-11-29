@@ -118,7 +118,7 @@ reads the same settings as the main sort.
 
 | Function | Sets / returns |
 |---|---|
-| `ndm_resolve_session [arg]` | `$session`: `arg` (extension stripped) if `arg.yaml`/`.yml`/`.xml` exists in the current directory, else the directory's name. Also `$directory` (directory name) and `$NDM_SHIFTED` (1 if `arg` was used) |
+| `ndm_resolve_session [arg]` | `$session`: `arg` (extension stripped) if `arg.yaml`/`.yml`/`.xml` exists in the current directory, else the directory's name. Also `$directory` (directory name) and `$NDM_SHIFTED` (1 if `arg` was used). Then reads the session's [databank layout](#databank-layout--where-a-groups-files-are) once (`ndm_layout_init`); a layout or version the step does not know **exits 1** before anything is read or written |
 | `ndm_input_extension default [override]` | `$inputExtension` from `override`, else the `inputExtension` parameter, else `default`; leading dots removed. `$NDM_INPUT_EXPLICIT=1` when the value was given rather than defaulted |
 | `ndm_input_missing` | Like `inputs_missing "$session.$param_ext" "$session.$inputExtension"`, except that an explicitly given input that does not exist **exits 1** with an error instead of returning 0 for a skip |
 | `ndm_parse_method "$@"` | `$NDM_METHOD` from `--method M` / `--method=M`; the other arguments in `$NDM_ARGS` |
@@ -131,6 +131,39 @@ Directory and file-name helpers used by `ndm_start` (layout
 `get_n_suffixes`, `list_suffixes`, `list_sessions directory suffixes…`,
 `extension_exists`, `common_prefix`, `prefix_has_date`. Also `round` and
 `test_time_delta`.
+
+## Databank layout — where a group's files are
+
+In a session whose YAML says `databank: {layout: units, version: 1}`, each
+spike group's files are in `units/probe_<id+1>/spk_group_<g>/`, and the
+session-wide files (`.dat`, `.fil`, `.yaml`, `.nrs`, ...) stay at the top
+([databank layout](../formats/databank.md)). A step builds a group's paths
+from the group's base, not from `$session`:
+
+```bash
+gb=$(ndm_gbase "$session" "$g")                       # read: the group's base
+spk=$(ndm_method_path "$gb" spk "$g" "$method")       # <gb>.spk.<method>.<g>
+out=$(ndm_gbase_mk "$session" "$g")                   # write: the directory made first
+nChannels=$(yaml_read $session "//acquisitionSystem/nChannels")   # session-wide: $session
+```
+
+In a flat session (no key) `ndm_gbase` returns `$session`, so the same code
+runs on both.
+
+| Function | Use |
+|---|---|
+| `ndm_layout_init session` | Reads the layout and every group's base with one call, into a cache. `ndm_resolve_session` calls it. Returns 1 for a layout or version not known |
+| `ndm_gbase session group` | The base of the group's files, from the cache: `session` in a flat session, `<dir>/units/probe_<PPPP>/spk_group_<GGGG>/<name>` in a units one |
+| `ndm_gbase_mk session group` | The same, with the group's directory made first (a step that writes) |
+| `ndm_all_gbases session` | One base per line, `session` or each existing group directory's, to glob every group's files (`while IFS= read -r gb; do ...; done < <(ndm_all_gbases "$session")`) |
+| `ndm_layout_of session` | The layout's name (`flat` without a key) |
+| `ndm_yaml_flat_copy src dst` | A copy of the session YAML that names the flat layout, for a sandbox session made from a session's files |
+| `ndm_group_base`, `ndm_base_for session type group`, `ndm_group_dir_ensure`, `ndm_group_files`, `ndm_flat_group_files` | The same questions without the cache, for use outside a step |
+| `ndm_locate_session file` | The session of a file: `NDM_S_DIR`, `NDM_S_NAME`, `NDM_S_LAYOUT`, `NDM_S_OK`; returns 1 when not ok |
+
+They all call `ndm_resolve_io.py databank …`, the Python copy of
+`databank.hpp`; `databank_vectors.tsv` holds the copies to the same answers
+(`test_databank_conformance.sh`).
 
 ## `ndm_custody` — file resolution (chain of custody)
 
@@ -171,6 +204,7 @@ Every type belongs to one class:
 
 - [Parameters](../parameters.md) — resolution order, `general`, `inputExtension`, KiloKlustaKwik tiers
 - [File naming](../formats/naming.md)
+- [Databank layout](../formats/databank.md)
 - [`ndm_start`](ndm_start.md)
 
 ---

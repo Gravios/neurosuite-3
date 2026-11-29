@@ -20,6 +20,15 @@ Produces `recording_001.dat` (interleaved int16) and a populated
 `recording_001.yaml` with calibrated per-group KiloKlustaKwik defaults.
 For other systems, see [format conversion](../ndmanager-plugins/commands/format-conversion.md).
 
+A new session YAML says `databank: {layout: units, version: 1}`: every
+step below writes each spike group's files into its own directory,
+`units/probe_<id+1>/spk_group_<N>/` (`recording_001/units/probe_0001/spk_group_0001/recording_001.clu.stderiv.1`, …),
+while the `.dat`, `.fil`, `.lfp` and `.yaml` stay at the top. The file
+names below are the same in both layouts; only the directory differs. A
+session from before the layouts existed is `flat`, with every file in one
+directory, and runs as it always did. `ndm_databank migrate recording_001`
+moves it to `units`. See [databank layout](../ndmanager-plugins/formats/databank.md).
+
 ### 2. Preprocess
 
 Run the standard preprocessing chain:
@@ -66,7 +75,8 @@ subspace reclustering, see
 Open one shank at a time:
 
 ```sh
-klusters recording_001.fet.stderiv.1
+klusters recording_001.fet.stderiv.1                                         # flat
+klusters units/probe_0001/spk_group_0001/recording_001.fet.stderiv.1         # units
 ```
 
 Or open the session YAML and pick a group. Standard editing

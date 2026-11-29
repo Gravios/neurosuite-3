@@ -76,6 +76,22 @@ overrides, `sdiffPairs`, a different `nSamples` — are lost and must be
 re-entered. The YAML is written back with PyYAML, so comments and the original
 formatting of the file are not preserved.
 
+In a session in the `units` [databank layout](../formats/databank.md) a
+group's directory names its probe (`units/probe_<id+1>/spk_group_<g>/`).
+New groups that would put a group whose files are there under another probe
+would leave those files behind, so the step stops, names each such group and
+writes nothing:
+
+```
+ERROR: group 1's files are in units/probe_0001/spk_group_0001/; the new groups put group 1 in units/probe_0002/spk_group_0001/
+```
+
+To regroup such a session, move it to flat (`ndm_databank migrate SESSION --to
+flat`), run `ndm_setupgroups`, then move it back (`ndm_databank migrate
+SESSION`). ndmanager's Probes page moves the directories itself, after asking.
+A session whose layout or version the step does not know is refused too. The
+`databank:` key itself is kept.
+
 ### Probe library search
 
 An absolute `probeFile` is used as is. A relative one is looked up in these

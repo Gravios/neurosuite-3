@@ -89,6 +89,8 @@ Layout of each format: [`ndmanager-plugins/formats/`](ndmanager-plugins/formats/
 | `.yaml` | Session parameters. The legacy parameter format is `.xml` (convert with `ndm_xml2yaml`); Klusters also opens the older `.par` files. |
 | `.nrs` | NeuroScope's own session file: display state (window layout, shown channels, colours) saved beside the session, not parameters; stored as YAML. |
 
+In a `units` session the per-group files (`.N`) are in the group's directory, not beside the `.yaml`: see [databank layout](ndmanager-plugins/formats/databank.md).
+
 ---
 
 ## Architecture concepts
@@ -112,6 +114,9 @@ Layout of each format: [`ndmanager-plugins/formats/`](ndmanager-plugins/formats/
 | **scope / chord / cheat-sheet** | A binding's applicability context; a multi-key/mouse combination; the generated key reference. INPUT_SYSTEM. |
 | **chain-of-custody / method / group** | Per-group file naming: `<base>.<type>.<method>.<group>` where *method* is the variant tag and *group* the trailing all-digit field. FILE_FORMATS §1.1. |
 | **group (curation)** | The G-key "group/merge" operation that combines selected clusters — distinct from a *spike group*. |
+| **databank layout** | Which directory each file of a session is in, named by `databank: {layout, version}` in the session YAML. Kept apart from the naming (chain of custody). [`formats/databank.md`](ndmanager-plugins/formats/databank.md). |
+| **flat** / **units** | The two layouts. `flat`: every file in the session directory (a YAML without the key). `units`: each spike group's files in `units/probe_<id+1>/spk_group_<g>/`, the session-wide files at the top; the default for new sessions. |
+| **session base / group base** | `<session dir>/<session>`, the base of the session-wide files; and the base of one spike group's files: the session base in a flat session, `<session dir>/units/probe_<PPPP>/spk_group_<GGGG>/<session>` in a units one. `Session::groupBase(g)` (`ndm_gbase`, `layout_base`). |
 
 ---
 

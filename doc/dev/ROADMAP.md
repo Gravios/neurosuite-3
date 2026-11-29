@@ -377,6 +377,21 @@ git history / `CHANGELOG.md` after roughly a quarter.)
 <details>
 <summary>Completed items</summary>
 
+### ✅ Databank layout: a directory per spike group *(2026-11-28)*
+
+New sessions keep each spike group's files in
+`units/probe_<id+1>/spk_group_<g>/`, named by `databank: {layout: units,
+version: 1}` in the session YAML; sessions without the key are `flat` and
+read as before. The layout is an abstraction of its own (`databank.hpp`,
+mirrored in `ndm_resolve_io.py`, `ndm_custody` and fiber-kit's `neuro_io`,
+held together by `databank_vectors.tsv`). A new structure is one `Layout`
+class. Klusters, NeuroScope, ndmanager, KiloKlustaKwik, every `ndm_*` step
+and fiber-kit 0.74.1 follow it; `ndm_databank migrate` moves a session
+between layouts. ns-0154 → ns-0172, fk-0046 → fk-0050. Reference:
+`doc/ndmanager-plugins/formats/databank.md`. Not yet run on a real
+recording in the units layout. ndmanager's move-the-directories dialog is
+not tested (no GUI harness).
+
 ### ✅ Klusters: Recluster Against References *(2026-11-23)*
 
 A cluster that is a mixture of known cells is sorted pooled with the clean

@@ -109,6 +109,8 @@ A display shows one trace file — the file that was opened (`.dat`, `.lfp`, `.f
 
 Cluster files are loaded via **File → Load Cluster File(s)…** A cluster file must follow the naming convention `basename.clu.N` or `basename.N.clu` (where N is an integer electrode group number). NeuroScope locates the corresponding `.res.N` (timestamps) in the same directory.
 
+In a session in the `units` [databank layout](../ndmanager-plugins/formats/databank.md), a group's `.clu` and `.res` are in its directory, `units/probe_<P>/spk_group_<G>/`: open them from there. The `.res` is still found beside the `.clu`.
+
 ### What gets loaded
 
 | File | Role | Required |
@@ -328,6 +330,8 @@ Each **Display** tab has its own independent time position, zoom level, visible 
 ## Session file (`.nrs`)
 
 The session file captures the full viewer state. On next open, neuroscope restores the loaded files, colors, channel positions, and time window for every display tab.
+
+Files are stored by absolute path. When a cluster file is no longer at its path (the session was moved or copied, or `ndm_databank migrate` moved its group files), NeuroScope looks for it by name: first in the directory of the `.nrs`, then in the directories of its spike group in the session's [databank layout](../ndmanager-plugins/formats/databank.md) (`units/probe_*/spk_group_<G>/`, whatever the probe).
 
 Structure:
 

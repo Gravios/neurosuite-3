@@ -766,6 +766,61 @@ Header-only `neurosuite::core::strsep(char**, const char*)` with the BSD semanti
 
 **Consumers.** `process_extractspikes`, `process_medianthreshold`, `process_alignspikes`, `extractspikes_common/extractspikes_detect.h`. Covered by the header-compile test `core_test_qt_keywords` only.
 
+### 3.26 `databank.hpp` — which directory a session's files are in
+
+Namespace `neurosuite::databank`. Header-only; reads no YAML apart from the `databank:` key. **The rules are in [`databank.md`](../../../doc/ndmanager-plugins/formats/databank.md); not repeated here.** In one paragraph: the session YAML's `databank: {layout, version}` names a `Layout` (`flat` 1 when the key is absent, `units` 1); a `Session` (directory, name, layout, each group's probe) gives the base of a group's files, `groupBase(g)`, which callers pass wherever a `custody::` function wants a base — `base()` for session-wide files. A layout or version not known leaves the `Session` not `ok`, and a program must not write into it. `groupOfFile` says which group a file belongs to (the type starts with a letter; the first all-digit token after it; the session's own types — `.yaml`, `.evt`, `.probe.<id>.probe`, the EMG files — belong to none). `locateSession` finds the session of a file the user opened. `findSessionFile` finds a file a document names after the session moved. `groupMoves` / `applyGroupMoves` / `revertGroupMoves` move a units group's directory when a YAML gives the group another probe.
+
+API surface (signatures only):
+
+```cpp
+struct Databank { std::string layout; int version; bool present, ok; };
+Databank    readDatabankText(const std::string& yamlText);
+Databank    readDatabank(const std::string& yamlPath);
+std::string databankLine(const std::string& layout, int version);   // databank: {layout: units, version: 1}
+
+class Layout;  class FlatLayout;  class UnitsLayout;                // name, version, groupDir, existingGroupDirs, sessionDirOf
+std::shared_ptr<const Layout> makeLayout(const std::string& name, int version);   // null when not known
+std::vector<std::shared_ptr<const Layout>> knownLayouts();
+
+class Session {                                                     // dir, name, layout, ok, problem
+    std::string base() const;  std::string yamlPath() const;
+    void setProbeOfGroup(const std::map<int, int>&);  const std::map<int, int>& probeOfGroup() const;
+    std::string groupDirRel(int g) const;  std::string groupDir(int g) const;
+    std::string groupBase(int g) const;    std::string baseFor(const std::string& type, int g) const;
+    bool ensureGroupDir(int g) const;
+};
+void    applyDatabank(Session&, const Databank&);
+Session sessionOfBase(const std::string& base);                     // reads <base>.yaml's key
+Session locateSession(const std::string& filePath);
+
+std::string methodPath(const Session&, type, method, group);       // and stagePath, untaggedPath, sessionPath,
+custody::Resolved resolve(const Session&, type, group, method);    // resolveAny, supersampledRes: custody's, in the layout
+
+int  groupOfFile(const std::string& fileName, const std::string& sessionName);    // -1: the session's own
+bool isSessionTypeForLayout(const std::string& type);  bool isSessionMethodForLayout(const std::string& method);
+std::vector<std::string> groupFiles(const Session&, int group);
+bool flatGroupFilesExist(const std::string& dir, const std::string& name);       // a new YAML there is flat
+
+std::string findSessionFile(const Session&, const std::string& fileName);        // "" when in neither place
+
+struct GroupMove { int group; std::string fromRel, toRel; bool blocked; std::string why; };
+std::vector<GroupMove> groupMoves(const Session& next);            // next: the YAML about to be written
+bool applyGroupMoves(const Session&, const std::vector<GroupMove>&, std::string* err = nullptr);
+void revertGroupMoves(const Session&, const std::vector<GroupMove>&, std::size_t done);
+```
+
+**Consumers.** libklustersshared (`ParameterYamlReader::getDatabank`/`getSession`, `ParameterYamlWriter`: the key of a new file and `groupMoves` before a write); klusters (the session's place, `%groupbase`/`%layout`, flat-marked YAML copies); kiloklustakwik (`kkSessionBases`); plugins `process_alignspikes`, `process_spikecleaner`, `process_denoiseuniform`, `process_decomposecollisions`, `process_drifttracker`, `process_aomconvert`; NeuroScope (`findSessionFile` for a `.nrs`'s cluster files); ndmanager (through the writer).
+
+**Twins — must stay in step:**
+
+| Twin | Language | Coverage |
+|---|---|---|
+| `src/ndmanager-plugins/scripts/ndm_resolve_io.py` | Python | `Session`, `session_of_base`, `locate_session`, `group_of_file`, `group_files`, a `databank` command line |
+| `src/ndmanager-plugins/scripts/ndm_custody` | bash | `ndm_layout_init`, `ndm_gbase`, `ndm_gbase_mk`, `ndm_all_gbases`, `ndm_group_base`, `ndm_locate_session`, … (through that command line) |
+| fiber-kit `neuro_io.py` | Python, other repo | the layouts, `group_of_file`, and `layout_base` (its path functions find the group's directory themselves) |
+
+All run [`databank_vectors.tsv`](../test/databank_vectors.tsv) (`core_test_databank_conformance`; fiber-kit holds a byte-identical copy, hashed in both `contract.yaml`). The filesystem cases have C++ tests of their own: `core_test_databank_find_file`, `core_test_databank_group_moves`.
+
 ---
 
 ## 4. Tests

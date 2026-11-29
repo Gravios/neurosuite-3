@@ -318,6 +318,32 @@ On save each group gets the `probeId` of the probe its channels are on and the `
 their shank (removed if they span shanks), and an existing `sitePositions_um` is refreshed
 from the probe file; a group on no probe loses a stale `probeId`.
 
+### Moving a group's files with its probe
+
+A session in the `units` [databank layout](../ndmanager-plugins/formats/databank.md) keeps each
+spike group's files in a directory named after its probe:
+`units/probe_<probeId+1>/spk_group_<group>/`. When a save would put a group that has such a
+directory on another probe, the files would be left behind. This happens when you add, remove
+or reorder probes, or change their offsets, so that a group's channels, or its number, end up
+on a different probe. ndmanager stops before writing and lists the moves:
+
+```
+group 2: units/probe_0002/spk_group_0002/ → units/probe_0001/spk_group_0002/
+```
+
+- **Yes** moves each directory, then saves the file. If the save fails, the directories are put
+  back.
+- **No** saves nothing; the session stays as it was on disk.
+
+A move that is not possible stops the save, with the reason:
+
+- the destination directory holds files already;
+- the group has directories under two probes;
+- the group is open in Klusters: its directory holds working copies (`.pending`, `.saving`).
+  Close it in Klusters and save again.
+
+A flat session (no `databank:` key, or `layout: flat`) has nothing to move.
+
 ### Workflow
 
 1. Open or create the session YAML and set the channel count; save it once.
@@ -327,7 +353,9 @@ from the probe file; a group on no probe loses a stale `probeId`.
 
 Alternatively list the probes in `probes:` and run `ndm_setupgroups` in a terminal (or as a
 pipeline step), which writes the groups, `probeId`, `shankIndex` and `sitePositions_um` into
-the YAML. It refuses to replace existing groups unless its `overwrite` parameter is true.
+the YAML. It refuses to replace existing groups unless its `overwrite` parameter is true. In a
+`units` session it also refuses groups that would put a group's files under another probe; it
+does not move them (see [`ndm_setupgroups`](../ndmanager-plugins/commands/ndm_setupgroups.md#overwriting)).
 
 ---
 
@@ -651,6 +679,13 @@ covered by `klustersshared_sessiontemplate_test`.
 
 Session parameter files are YAML. An old XML parameter file does not open in ndmanager;
 `ndm_xml2yaml` converts it.
+
+A new session file names its [databank layout](../ndmanager-plugins/formats/databank.md):
+`databank: {layout: units, version: 1}`, so each spike group's files go to
+`units/probe_<id+1>/spk_group_<g>/`. When the file is saved into a directory that already
+holds the session's group files in the flat layout, it says `flat` instead. A file that is
+opened and saved keeps the key it has, or keeps having none (flat). `ndm_databank` shows a
+session's layout and moves a session between layouts.
 
 Saving writes ndmanager's fields over the file the session was opened from and keeps
 everything else in it: keys and blocks ndmanager has no page for (`sourceRecording`,

@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-11-29 | [doc: the databank layout in the user guides and references](#2026-11-29--doc-the-databank-layout-in-the-user-guides-and-references) |
 | 2026-11-28 | [ndmanager: a save that gives a group another probe moves its directory](#2026-11-28--ndmanager-a-save-that-gives-a-group-another-probe-moves-its-directory) |
 | 2026-11-28 | [databank.md: fiber-kit follows the layout](#2026-11-28--databankmd-fiber-kit-follows-the-layout) |
 | 2026-11-28 | [NeuroScope: a session file finds a group's .clu after a migration](#2026-11-28--neuroscope-a-session-file-finds-a-groups-clu-after-a-migration) |
@@ -370,6 +371,42 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-11-29 — doc: the databank layout in the user guides and references
+
+ndmanager, Klusters, NeuroScope, the first-time-sort workflow, CORE_API, the shared YAML layer, the step helpers, the glossary and the roadmap describe the per-group directory layout.
+
+<details>
+<summary>Details</summary>
+
+**Changes**
+
+User guides:
+- **ndmanager** (`doc/ndmanager/README.md`): a new section, *Moving a group's files with its probe*, describes the dialog that lists the directory moves, what Yes and No do, and when a move is refused. *Parameter file format* says that a new session file is `units`, and when it is `flat`. The Probes page workflow notes that `ndm_setupgroups` refuses instead of moving.
+- **Klusters** (`doc/klusters/README.md`): *Launching* covers opening a group in a units session from its directory. Klusters reads the session's `.yaml`, `.dat`, `.fil` and `.drift` three directories up. Plugins run in the session directory with `%base`, `%groupbase` and `%layout`. The recluster sub-session's YAML copy says flat.
+- **NeuroScope** (`doc/neuroscope/README.md`): cluster files of a units session are opened from the group's directory. When a `.nrs`'s absolute path is gone, NeuroScope finds the file beside the `.nrs`, else in the group's directories.
+- **First-time sort** (`doc/workflows/first-time-sort.md`): where a new session's files go, the same file names in both layouts, the Klusters command for each, and `ndm_databank migrate` for an old session.
+
+Reference pages:
+- `CORE_API.md` §3.26 is new and covers `databank.hpp`:
+  - the API surface: key, layouts, `Session`, `groupOfFile`, `findSessionFile`, `groupMoves` / `applyGroupMoves` / `revertGroupMoves`;
+  - its consumers;
+  - its twins (`ndm_resolve_io.py`, `ndm_custody`, fiber-kit `neuro_io`) and their tests.
+- `doc/libklustersshared/README.md`: ParameterYamlWriter's `groupMoves`, `setMoveGroupDirs` and `problem()`.
+- `ndm_functions.md`: a new section on the databank layout. It shows how a step builds a group's paths (`ndm_gbase`, `ndm_gbase_mk`, `ndm_all_gbases`, ...). It also notes that `ndm_resolve_session` stops for a layout it does not know.
+- Command pages:
+  - `ndm_setupgroups.md`: the refusal, the error line, and how to regroup a units session.
+  - `ndm_aom2dat.md`: the key that `process_aomconvert` writes.
+  - `formats/emg.md`: the EMG files stay at the session.
+- `GLOSSARY.md`: *databank layout*, *flat / units*, *session base / group base*, and a note under the formats table.
+- `ARCHITECTURE.md` §2.2: the layout under neuro-io.
+- `ROADMAP.md`: a Done entry for the databank layout, with what is not yet tested.
+
+Documentation only; every new relative link and anchor resolves.
+
+</details>
 
 ---
 
