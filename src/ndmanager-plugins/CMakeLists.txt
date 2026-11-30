@@ -67,7 +67,6 @@ endif()
 # Subdirectories
 # ---------------------------------------------------------------------------
 add_subdirectory(scripts)
-add_subdirectory(descriptions)
 add_subdirectory(src)
 
 # Script tests (opt-in, run with ctest).  After src/, so the binaries they

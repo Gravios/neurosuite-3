@@ -13,7 +13,7 @@ keeps the tree buildable at every step. It is deliberately incremental: no
 big-bang rewrite, because the interactive apps (klusters especially) are daily
 tools and the GPU/Qt build cannot be exercised in every environment.
 
-**Contents:** [0. Where we are (progress to date)](#0-where-we-are-progress-to-date) · [1. Current structure](#1-current-structure) · [2. Target architecture](#2-target-architecture) · [3. Migration plan (staged, each step independently buildable)](#3-migration-plan-staged-each-step-independently-buildable) · [4. Conventions to standardize during the move](#4-conventions-to-standardize-during-the-move) · [5. Dead-code disposition (tracked, not yet actioned)](#5-dead-code-disposition-tracked-not-yet-actioned)
+**Contents:** [0. Where we are (progress to date)](#0-where-we-are-progress-to-date) · [1. Current structure](#1-current-structure) · [2. Target architecture](#2-target-architecture) · [3. Migration plan (staged, each step independently buildable)](#3-migration-plan-staged-each-step-independently-buildable) · [4. Conventions to standardize during the move](#4-conventions-to-standardize-during-the-move) · [5. Dead-code disposition](#5-dead-code-disposition)
 
 ---
 
@@ -123,9 +123,8 @@ copies.** Status of each:
   kernels compiled per-app in kiloklustakwik, klusters, and libklustersshared).
 - **libklustersshared is a grab-bag — OPEN.** It still holds Qt widgets, data
   types, parameter I/O, compute kernels, and file I/O in one library.
-- **Dead code retained — OPEN (tracked).** The QtXml/`QDomDocument` readers and
-  the `SpikeRealign` class are still present, unbuilt and uncalled, per the
-  "leave any QtXml alone" decision. See §5.
+- **Dead code retained — CLOSED (2026-11-30).** The unbuilt QtXml/`QDomDocument`
+  readers and writers are deleted (§5); the `SpikeRealign` class was already gone.
 
 ---
 
@@ -293,12 +292,9 @@ order above still holds: io → core/compute → engine internals → GUI.
 - Subproject layout and documentation conventions are now written down in
   `STANDARDIZATION.md` §2.7 (directory layout) and §2.8 (docs/changelog).
 
-## 5. Dead-code disposition (tracked, not yet actioned)
+## 5. Dead-code disposition
 
-All XML readers/writers are `QtXml`/`QDomDocument`-based and were left untouched
-by request. They are unbuilt and uncalled. Recommended eventual handling: move
-to an `attic/` or exclude with an explicit deprecation note rather than delete,
-so the QtXml decision is honored while signaling they are not live:
-`neuroscopexmlreader`, `klustersxmlreader`, `parameterxmlmodifier` (neuroscope +
-klusters), `parameterxmlcreator`, `sessionxmlwriter`, ndManager
-`descriptionwriter`, and the dead `SpikeRealign` class.
+The unbuilt `QtXml` readers and writers (`neuroscopexmlreader`,
+`klustersxmlreader`, `parameterxmlmodifier` in NeuroScope and Klusters,
+`parameterxmlcreator`, `sessionxmlwriter`) were deleted on 2026-11-30, when
+XML parameter files were retired; `ndm_xml2yaml` converts old sessions.

@@ -169,8 +169,9 @@ mechanical patch per word; the manual and the code should not need a translation
 
 ## 7. Code that is not used or not built
 
-- **Not in any `CMakeLists.txt`:** `klustersxmlreader.cpp` (589 lines),
-  `parameterxmlmodifier.cpp` (244), `waveformcomparewidget.cpp` (160).
+- **Not in any `CMakeLists.txt`:** `waveformcomparewidget.cpp` (160 lines).
+  *(2026-11-30: the unbuilt XML readers `klustersxmlreader.cpp` and
+  `parameterxmlmodifier.cpp` were deleted with the rest of the XML code.)*
 - **107 member functions (716 lines) whose name appears nowhere else in code.** *Corrected the
   same day:* this said 388 functions and 1,408 lines. The first count took a function defined
   inside its class body and called once for an unused one, and one of the examples given,
@@ -188,8 +189,8 @@ prints it.
 and 28 unused functions of four lines or more, among them `KlustersDoc::rejectLastRealign`,
 `EventsProvider::loadData` and `renameEvent`, `Data::saveClusters`. Left on purpose:
 
-- the two XML files: `doc/dev/ARCHITECTURE.md` records a decision to leave the QtXml readers
-  alone, and `doc/dev/ROADMAP.md` says to delete one of them. The two documents disagree;
+- the two XML files, which `doc/dev/ARCHITECTURE.md` and `doc/dev/ROADMAP.md` disagreed on
+  (*deleted on 2026-11-30, when XML parameter files were retired*);
 - `Data::clusterEnvelopeOverlap` and `invalidateClusterTemplate`: six comments define the
   merge-recommendation scan's contract by the first;
 - `KlustersDoc::isChildScopeHidden`: the only reader of `childScopeVisible`, which
@@ -255,8 +256,8 @@ and a line in `RECIPES.md` naming which of them a change to undo, jobs or input 
 
 1. ~~Register the 30 self-tests with `ctest`.~~ Done: `ctest -L selftest`, 36 tests, about
    three minutes.
-2. ~~Delete the three unbuilt files; triage the unused functions.~~ Done, but for the two XML
-   files (§7).
+2. ~~Delete the three unbuilt files; triage the unused functions.~~ Done; the two XML files
+   followed on 2026-11-30 (§7).
 3. ~~The command table (§3).~~ Done for the description, the registry and the edit lock;
    the per-state lists of `slotStateChanged` are not yet rows of it (§3).
 4. ~~Move the undo history into one object (§2, §9); update the two internal references.~~

@@ -22,7 +22,7 @@ Three things already exist in-tree and are reused verbatim:
 | Concern | Existing component | Reused as |
 | --- | --- | --- |
 | Descriptor format + parse | `ndmanager/descriptionyamlreader.{h,cpp}` → `ProgramInformation` (name, parameters[name/value/status], help) | the plugin descriptor parser |
-| Descriptor schema | `ndmanager-plugins/descriptions/*.xml` + `description.xsd` | the plugin descriptor schema, extended (§3) |
+| Descriptor schema | §3 of this page | the plugin descriptor schema |
 | External-process run + live log | `klusters/processwidget.{h,cpp}` (`QProcess childproc`, `finished(int,ExitStatus)`) | the plugin runner surface |
 
 `DescriptionYamlReader` should move from `ndmanager` to `libneurosuite-core`

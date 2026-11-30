@@ -290,8 +290,7 @@ other (e.g. `ParameterYamlWriter` with a "only these sections" set) so a
 section is written by one piece of code. Also: `klusters/src/compute/driftgeometry.cpp`
 and `ndmanager/src/probepage.cpp` parse the session file with yaml-cpp
 themselves before handing the root to the shared `readProbesSection` (read
-only; could go through `ParameterYamlReader::getRawRoot()`), and
-`klusters/src/document/parameterxmlmodifier.cpp` is unbuilt dead code to delete.
+only; could go through `ParameterYamlReader::getRawRoot()`).
 
 **Klusters — events from spike annotation.**
 Let a user label stretches of the recording from the spiking itself and

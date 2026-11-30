@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-11-30 | [the dead XML files are deleted](#2026-11-30--the-dead-xml-files-are-deleted) |
 | 2026-11-29 | [doc: the databank layout in the user guides and references](#2026-11-29--doc-the-databank-layout-in-the-user-guides-and-references) |
 | 2026-11-28 | [ndmanager: a save that gives a group another probe moves its directory](#2026-11-28--ndmanager-a-save-that-gives-a-group-another-probe-moves-its-directory) |
 | 2026-11-28 | [databank.md: fiber-kit follows the layout](#2026-11-28--databankmd-fiber-kit-follows-the-layout) |
@@ -371,6 +372,35 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-11-30 — the dead XML files are deleted
+
+XML parameter files are retired; the XML readers and writers that were no longer built, the XML templates and the XML program descriptions nothing read are deleted.
+
+<details>
+<summary>Details</summary>
+
+**Removed**
+
+- NeuroScope: `neuroscopexmlreader`, `parameterxmlcreator`, `parameterxmlmodifier` and `sessionxmlwriter` (`.cpp`/`.h`). None was in the build; `neuroscopeyamlreader` and `sessionyamlwriter` replaced them.
+- Klusters: `klustersxmlreader` and `parameterxmlmodifier` (`.cpp`/`.h`), also not built.
+- ndmanager:
+  - the 16 `Template-*.xml` files and `ndManagerDefault.xml` (only the `.yaml` twins are installed);
+  - `description.xsd`;
+  - the `hi*-nphys-xml.png` icons, which no MIME type uses.
+- `templates/template.xml` (`template.yaml` is the one installed).
+- The XML schemas: `parameter.xsd` in Klusters, NDManager and NeuroScope, and NeuroScope's `neuroscope_session.xsd`.
+- The XML element-name tables `tags.{h,cpp}` of Klusters (compiled, but included by nothing) and NeuroScope (not built). NDManager's, which its YAML code uses, stays.
+- `src/ndmanager-plugins/descriptions/`: 40 XML program descriptions, installed to `share/ndmanager/descriptions` but read by nothing. NDManager reads only YAML descriptions, and a step's parameters come from its template block.
+- `scripts/ndm_xml2yaml`: an older, uninstalled copy of the converter. The installed one in `src/ndmanager-plugins/scripts` stays, as the way to convert an XML session.
+
+**Docs:** the comments and pages that named these files no longer do: `ARCHITECTURE.md` §5, `ROADMAP.md`, `RECIPES.md`, the Klusters organisation audit and `PLUGIN_API.md`. The packaging tally script `src/ndmanager-plugins/check` no longer counts descriptions.
+
+No behaviour change: nothing removed was built, installed for use, or read. The build and the test suite are as before.
+
+</details>
 
 ---
 

@@ -139,7 +139,6 @@ set(klusters_SRCS
     views/spinbox.cpp
     jobs/savethread.cpp
     data/sortabletable.cpp
-    document/tags.cpp
     data/tracesprovider.cpp
     views/traceview.cpp
     views/tracewidget.cpp

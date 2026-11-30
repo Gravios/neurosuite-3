@@ -300,10 +300,9 @@ designer and the docs in step. They fail until all four agree.
      `src/ndmanager-plugins/cmake/md2man.py`. A `.docbook` page next to the
      script is used instead when there is one. A program (`process_<name>`)
      still needs its own `.docbook` for `add_manpage`;
-   - nothing in `src/ndmanager-plugins/descriptions/`: those XML files are
-     installed but not read (NDManager reads YAML). NDManager's description
-     of the step, its parameters with their help for the Plugins pages and
-     their **Add**, is the template block of step 3.
+   - nothing else for NDManager: its description of the step, its
+     parameters with their help for the Plugins pages and their **Add**, is
+     the template block of step 3.
 7. **A test.** Add `src/ndmanager-plugins/test/test_<name>.py` or `.sh`. It is
    registered as `ndm_test_<name>` on the next configure. If it runs the C++
    program, map the program in that directory's `CMakeLists.txt`, the way

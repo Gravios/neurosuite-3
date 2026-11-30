@@ -1,8 +1,8 @@
 /***************************************************************************
  * neuroscopeyamlreader.h
  *
- * Drop-in companion to NeuroscopeXmlReader that reads the YAML parameter
- * file.  Now a thin delegator to ParameterYamlReader (libklustersshared).
+ * Reads the session YAML parameter file: a thin delegator to
+ * ParameterYamlReader (libklustersshared).
  *
  * Copyright (C) 2024  neurosuite-3 contributors
  * SPDX-License-Identifier: GPL-3.0-or-later
@@ -20,7 +20,6 @@
 /**
  * @brief Reads neuroscope-relevant fields from a YAML parameter file.
  *
- * Mirrors NeuroscopeXmlReader's public API exactly.
  * All methods delegate to ParameterYamlReader.
  */
 class NeuroscopeYamlReader

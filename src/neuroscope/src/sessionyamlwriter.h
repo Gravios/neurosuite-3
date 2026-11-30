@@ -2,7 +2,6 @@
  * sessionyamlwriter.h
  *
  * Writes the NeuroScope session state to a YAML file (.nrs).
- * Replaces the old SessionXmlWriter (QDom-based).
  *
  * YAML layout
  * ──────────────────────────────────────────────────────────────────────────
