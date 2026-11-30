@@ -651,9 +651,13 @@ public:
     bool addResidualSpikesInWorkingStage(const KlustersDoc::ResidualSpikes& found, const QString& space,
                                          QString& summary, QMap<int, int>* newClusters = nullptr);
     /** After the document of a working stage is closed: its files become the target's (saved),
-     *  the target's row-indexed files they do not replace set aside as `.stalebkp`; or they are
-     *  removed (not saved).  @p log gets what was done. */
+     *  all of them in one commit, the target's row-indexed files they do not replace set aside
+     *  as `.stalebkp`; or they are removed (not saved).  A commit that fails leaves both stages
+     *  as they were and says so.  @p log gets what was done. */
     void finishWorkingStage(QString* log = nullptr);
+    /** The working stage's .clu when its install failed at the close: the rows are there, and a
+     *  reopen that was to open the target opens it instead (reopenKeepingState). */
+    QString workingStageKeptAt;
     /** Refuses @p what in a working stage (false when not in one): it would write or reopen
      *  files of a stage that is not saved yet. */
     bool refuseInWorkingStage(const QString& what);

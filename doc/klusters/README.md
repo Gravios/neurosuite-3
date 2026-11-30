@@ -1509,8 +1509,11 @@ from the files on disk.
   second copy of files that are themselves disposable); a realign or nudge makes them when
   it starts. Nothing of
   the open stage is touched until **Save**: then the working stage's files take the stage's
-  names, the stage's row-indexed files they do not replace (an old `.spkc`, `.spkr`, `.fetr`,
-  `.col`) are set aside as `.stalebkp`, and the stage is opened. **Closing without saving**
+  names, all of them in one commit as a save's files are ([all or nothing](#saving-all-or-nothing):
+  a crash part way is completed at the next open, a failure undone), the stage's row-indexed
+  files they do not replace (an old `.spkc`, `.spkr`, `.fetr`, `.col`) are set aside as
+  `.stalebkp`, and the stage is opened. If the commit fails, the stage is as it was, the
+  residual spikes stay in the working stage (a message says so) and that is what opens. **Closing without saving**
   (answering No) removes the working stage. A second add before saving replaces the working
   stage (`_rw2`). An untagged session's stage is `rs` (`rs2`, ... when taken), so the session's
   own files never change. In a working stage, Save As, Sort Spikes by Time, decollide,

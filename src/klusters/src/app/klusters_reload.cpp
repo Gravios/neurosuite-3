@@ -199,7 +199,11 @@ bool KlustersApp::reopenKeepingState(const QString& url, const QString& space)
     if (!space.isEmpty()) state.featureSpace = space;
     slotFileClose();
     if (mainDock) return false;                               // the close did not complete
-    openDocumentFile(url);
+    // A working stage whose install failed at the close (finishWorkingStage): its rows are still
+    // in the working stage, which is opened instead of the target it did not reach.
+    const QString open = workingStageKeptAt.isEmpty() ? url : workingStageKeptAt;
+    workingStageKeptAt.clear();
+    openDocumentFile(open);
     if (mainDock && doc && !doc->url().isEmpty()) restoreGuiStateLater(state);
     return true;
 }

@@ -20,6 +20,8 @@
 
 #include <neurosuite/core/custody.hpp>
 
+#include "filecommit.h"
+
 #include <QDebug>
 #include <QDir>
 #include <QFile>
@@ -108,7 +110,7 @@ bool sharedRowsType(const QString& type)
     return type == QLatin1String("res") || type == QLatin1String("spk") || type == QLatin1String("fet");
 }
 
-/** Replaces @p to with @p from (one rename; @p to need not exist). */
+/** Replaces @p to with @p from (one rename; @p to need not exist): a stale file set aside. */
 bool moveOver(const QString& from, const QString& to)
 {
     std::error_code ec;
@@ -204,16 +206,54 @@ void KlustersApp::finishWorkingStage(QString* log)
         const int n = removeStage(c, w.work);
         done << tr("working stage \"%1\" dropped (%2 file(s))").arg(w.work).arg(n);
     } else {
-        // the working stage's files take the target's names ...
+        // the working stage's files take the target's names, all of them or none: each is linked
+        // (copied where the filesystem has no hard links) as the target's staged file and the set
+        // is installed as one commit, with the journal a save uses -- an open of the target
+        // finishes a commit a crash interrupted.  The working stage's own files are removed only
+        // once its rows are in place: a commit that fails leaves both stages as they were.
         QSet<QString> replaced;
         const QString tail = QLatin1Char('.') + w.work;
-        int moved = 0;
-        QStringList failed;
+        std::vector<std::string> targets;
+        QString failure;
         for (const QString& f : filesOfStage(c, w.work)) {
             const QString to = f.left(f.size() - tail.size()) + QLatin1Char('.') + w.target;
-            if (moveOver(f, to)) { replaced.insert(to); ++moved; }
-            else failed << QFileInfo(f).fileName();
+            const std::string from = QFile::encodeName(f).toStdString(), dest = QFile::encodeName(to).toStdString();
+            const std::string st = filecommit::staged(dest);
+            std::error_code ec;
+            std::filesystem::remove(st, ec);
+            std::filesystem::create_hard_link(from, st, ec);
+            if (ec) {
+                std::error_code cc;
+                std::filesystem::copy_file(from, st, std::filesystem::copy_options::overwrite_existing, cc);
+                std::string fe;
+                if (cc || !filecommit::flushFile(st, &fe)) {
+                    failure = tr("could not stage %1: %2").arg(QFileInfo(to).fileName(),
+                                                               QString::fromStdString(cc ? cc.message() : fe));
+                    break;
+                }
+            }
+            targets.push_back(dest);
+            replaced.insert(to);
         }
+        if (failure.isEmpty()) {
+            const QFileInfo targetClu(cluOfStage(c, w.target));
+            const std::string journal = QFile::encodeName(targetClu.absolutePath() + QDir::separator() + QLatin1Char('.')
+                                                          + targetClu.fileName() + QStringLiteral(".commit")).toStdString();
+            std::string e;
+            if (!filecommit::commitStaged(targets, journal, &e)) failure = QString::fromStdString(e);
+        } else {
+            filecommit::discardStaged(targets);
+        }
+        if (!failure.isEmpty()) {
+            const QString text = tr("Residual spikes: stage \"%1\" was NOT saved (%2).  It is as it was; the residual "
+                                    "spikes are kept in stage \"%3\".").arg(w.target, failure, w.work);
+            qWarning().noquote() << "[residual spikes]" << text;
+            QMessageBox::warning(this, tr("Residual spikes not saved"), text);
+            workingStageKeptAt = w.workClu;                    // a reopen after this close opens it
+            if (log) *log = text;
+            return;
+        }
+        const int moved = static_cast<int>(targets.size());
         // ... and the target's row-indexed files they did not replace no longer match its rows.
         // When the saved stage keeps only its added rows, a full copy the target had of .res,
         // .spk or .fet is removed: its rows are the shared ones and the added ones, which the
@@ -231,7 +271,6 @@ void KlustersApp::finishWorkingStage(QString* log)
         done << tr("stage \"%1\" saved (%2 file(s))").arg(w.target).arg(moved);
         if (!aside.isEmpty()) done << tr("set aside as .stalebkp: %1").arg(aside.join(QStringLiteral(", ")));
         if (!removed.isEmpty()) done << tr("full copies the stage no longer needs, removed: %1").arg(removed.join(QStringLiteral(", ")));
-        if (!failed.isEmpty()) done << tr("NOT moved: %1").arg(failed.join(QStringLiteral(", ")));
     }
     const QString text = tr("Residual spikes: %1.").arg(done.join(QStringLiteral("; ")));
     qInfo().noquote() << "[residual spikes]" << text;

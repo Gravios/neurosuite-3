@@ -3641,7 +3641,7 @@ void KlustersApp::customEvent (QEvent* event){
                 target += w.target;
                 QTimer::singleShot(0, this, [this, target]() {
                     if (!doc || !doc->inWorkingStage()) return;
-                    if (reopenKeepingState(target))
+                    if (reopenKeepingState(target) && doc && doc->url() == target)
                         statusBar()->showMessage(tr("The residual spikes are saved in stage \"%1\".")
                                                      .arg(QFileInfo(target).fileName()), 8000);
                 });

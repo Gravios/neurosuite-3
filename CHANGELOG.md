@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-11-30 | [klusters: a working stage becomes its target all at once, or not at all](#2026-11-30--klusters-a-working-stage-becomes-its-target-all-at-once-or-not-at-all) |
 | 2026-11-30 | [klusters: marks not yet saved are saved with the clustering, and the close asks about them](#2026-11-30--klusters-marks-not-yet-saved-are-saved-with-the-clustering-and-the-close-asks-about-them) |
 | 2026-11-30 | [ndm: process_compactstage makes an old stage keep only its added rows](#2026-11-30--ndm-processcompactstage-makes-an-old-stage-keep-only-its-added-rows) |
 | 2026-11-30 | [klusters: a stage keeps only the rows it added](#2026-11-30--klusters-a-stage-keeps-only-the-rows-it-added) |
@@ -381,6 +382,21 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-11-30 — klusters: a working stage becomes its target all at once, or not at all
+
+Saving Add Residual Spikes' working stage installs its files as one commit, with the save's journal; a failure leaves both stages as they were instead of deleting the files not yet moved.
+
+<details>
+<summary>Details</summary>
+
+- `finishWorkingStage` renamed each `_rw` file onto the target in turn, with no journal: a crash part way left the target with a mix of old and new row files. When one rename failed (permissions; on Windows a file held open by another program), it logged "NOT moved" and then removed every `_rw` file left, so the new rows were lost and the target was left inconsistent.
+- Now each `_rw` file is hard-linked (copied where the filesystem has no hard links) as the target's `.saving` file. The set is installed with `filecommit::commitStaged` and the save's journal (`.<target clu>.commit`), so an open of the target finishes an interrupted install and a failed one is undone. The `_rw` files are removed only once the commit is in. On a failure both stages are as they were, a message says the residual spikes are kept in the working stage, and a File > Save in a working stage reopens that stage instead of the target it did not reach.
+- `test_working_stage_install.py`: added, closed and saved, with nothing left behind (negative control); then with the target `.clu`'s staged name blocked: not saved and said so, no file of the target made, every `_rw` file kept, no journal left; the same from File > Save, which reopens the working stage.
+
+</details>
 
 ---
 
