@@ -17,6 +17,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <filesystem>
+#include <cstring>
 #include <fstream>
 #include <iostream>
 #include <map>
@@ -165,6 +166,25 @@ int main(int argc, char** argv) {
         io.put(static_cast<char>(neurofileio::kSpkcVersion + 1));
         io.close();
         check(!neurofileio::readSpkc(P("a.spkc")).ok, "readSpkc rejects a newer version");
+    }
+    {   // .pct (the tree of local PCA spaces): the uint32 after the magic
+        neurosuite::pcatree::Tree t;
+        t.method = "raw"; t.group = 1; t.nChannels = 1; t.nSamples = 2;
+        check(neurosuite::pcatree::write(P("a.pct"), t), "pcatree::write");
+        std::ifstream in(P("a.pct"), std::ios::binary);
+        char head[8] = {0, 0, 0, 0, 0, 0, 0, 0};
+        in.read(head, 8);
+        uint32_t v = 0;
+        std::memcpy(&v, head + 4, 4);
+        check(v == neurosuite::pcatree::kVersion, "pcatree::write writes version " + std::to_string(neurosuite::pcatree::kVersion));
+        in.close();
+        check(neurosuite::pcatree::read(P("a.pct")).ok, "pcatree::read reads what pcatree::write wrote");
+        std::fstream io(P("a.pct"), std::ios::binary | std::ios::in | std::ios::out);
+        io.seekp(4);
+        const uint32_t next = neurosuite::pcatree::kVersion + 1;
+        io.write(reinterpret_cast<const char*>(&next), 4);   // reinterpret_cast: the version's bytes
+        io.close();
+        check(!neurosuite::pcatree::read(P("a.pct")).ok, "pcatree::read rejects a newer version");
     }
     {   // .pca (PCAE): the header's second int32
         neurosuite::core::PcaBasis b;

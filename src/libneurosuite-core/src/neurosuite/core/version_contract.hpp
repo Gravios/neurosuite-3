@@ -28,13 +28,14 @@
 #include "neurofileio.h"        // kWtiVersion, kWtlVersion, kTclVersion, kEapVersion
 #include "noise_stats.hpp"      // kNsteVersion
 #include "pca_projection.hpp"   // kPcaeVersion
+#include "pcatree.hpp"          // pcatree::kVersion
 
 namespace neurosuite {
 namespace contract {
 
 // Bumped whenever a value below changes, so two contract.yaml files can be
 // compared by one number first.
-inline constexpr int kContractVersion = 4;
+inline constexpr int kContractVersion = 5;   // 5: the .pct (pcatree.hpp)
 
 // The ndm-plugin-protocol this build speaks; ndmanager skips a plugin that
 // declares a newer one.
@@ -63,6 +64,7 @@ inline std::vector<FormatVersion> formats() {
         {"eap", kEapVersion, kEapVersion},
         {"spkc", kSpkcVersion, kSpkcVersion},
         {"nst", core::kNsteVersion, core::kNsteVersion},
+        {"pct", static_cast<int>(pcatree::kVersion), static_cast<int>(pcatree::kVersion)},
     };
 }
 

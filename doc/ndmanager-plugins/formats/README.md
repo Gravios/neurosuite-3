@@ -39,6 +39,7 @@ naming scheme, `SESSION.<type>.<method>.N` — start with
 | [`.spkr.<method>.N`](spkr.md) | Sparse residual waveforms: the partner's spike of a collision row |
 | [`.fetr.<method>.N`](fetr.md) | Sparse residual features: the `.spkr` records in a feature space |
 | [`.addrows.N.<stage>`, `<type>add`](addedrows.md) | A stage that keeps only the rows it added: their index and per-file deltas |
+| [`.pct.<method>.N`](pct.md) | The tree of local PCA spaces of a curation: a per-channel basis for each cluster after each step |
 | [`.spkx.<method>.N`](spkx.md) | Extended records of rows the recording does not hold (residual spikes added as rows) |
 | [`.tcl.N`](tcl.md) | Template-class registry |
 | [`.wti.N`](wti.md) | Template-waveform index |

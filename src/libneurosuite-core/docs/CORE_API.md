@@ -17,7 +17,7 @@ The code is the authority. Every statement below was read out of the headers in 
 | Area | Headers |
 |---|---|
 | On-disk formats, naming and the databank layout | `neurofileio.h/.cpp`, `custody.hpp`, `databank.hpp`, `addedrows.hpp` (a stage that keeps only the rows it added: [added rows](../../../doc/ndmanager-plugins/formats/addedrows.md)) |
-| Waveform transforms and PCA | `stderiv_transform.hpp`, `pca_projection.hpp`, `pca_fit.hpp`, `spike_extract.hpp`, `supersample.hpp` |
+| Waveform transforms and PCA | `stderiv_transform.hpp`, `pca_projection.hpp`, `pca_fit.hpp`, `spike_extract.hpp`, `supersample.hpp`, `pcatree.hpp` (the tree of local PCA spaces of a curation: [`.pct`](../../../doc/ndmanager-plugins/formats/pct.md)) |
 | Collision decomposition | `decollide.hpp`, `decollide_eap.hpp` |
 | Template classes and the template library | `templateclass.hpp`, `template_generate.hpp`, `running_stats.hpp`, `drift_partition.hpp`, `projectionscope.hpp` |
 | Portable file and string primitives | `fileio64.hpp`, `fileops.hpp`, `mappedfile.hpp/.cpp`, `strsep.hpp` |
@@ -110,6 +110,7 @@ dipsplit.hpp, watershed2d.hpp ─── std only
 tsne_embed.hpp, oblique_embed.hpp, waveformiou.hpp, mergerecommend.hpp ─── std only (tsne_embed: OpenMP if the includer uses it)
 spectral/*.h (static target Neurosuite::spectral) ─── std only (+ optional FFTW, Accelerate, CUDA, OpenMP)
 addedrows.hpp ─── custody.hpp, fileio64.hpp
+pcatree.hpp ─── pca_fit.hpp, pca_projection.hpp
 custody.hpp, decollide.hpp, running_stats.hpp, pca_projection.hpp, channel_expr.hpp ─── std only
 fileio64.hpp, fileops.hpp, strsep.hpp ─── std + platform C headers only
 mappedfile.hpp ─── neurosuite_core_export.h          mappedfile.cpp ─── POSIX mmap / Win32 file mapping

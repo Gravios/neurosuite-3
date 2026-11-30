@@ -147,6 +147,14 @@ target_include_directories(core_test_addedrows
     PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../src")
 add_test(NAME core_test_addedrows COMMAND core_test_addedrows)
 
+# The tree of local per-channel PCA spaces (pcatree.hpp): the aligned fit, the file round trip
+# and what is refused.  Header-only.
+add_executable(core_test_pcatree pcatree_test.cpp)
+target_compile_features(core_test_pcatree PRIVATE cxx_std_20)
+target_include_directories(core_test_pcatree
+    PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../src")
+add_test(NAME core_test_pcatree COMMAND core_test_pcatree)
+
 # Running mean/std summaries (running_stats.hpp): the lineage node payload math —
 # meanStdOfRecords + the EXACT weighted combine combineMeanStd.  Headline invariant:
 # combine(A,B) == summary(A∪B), which is why a node keeps no spikes.  Header-only.

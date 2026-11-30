@@ -82,10 +82,12 @@ inline void jacobiEigen(std::vector<double>& A, int D, std::vector<double>& eval
 // Fit a basis.  `sample(i, ch, s)` returns sample s (0 <= s < data2use, already
 // offset by recShift) of channel ch of spike i, for i in [0, nSpikes).  PCAE
 // readers take each eigenvector's sign as stored, so it is fixed here only for
-// determinism (the largest-magnitude entry positive).
+// determinism (the largest-magnitude entry positive).  @p eigenvalues, when given,
+// gets every eigenvalue of each channel's covariance, descending.
 inline bool fitPca(int nSpikes, int nCh, int data2use, int recShift, int nComp,
                    const std::function<double(int, int, int)>& sample, PcaBasis& out,
-                   Method method = Method::Standard, int nInputChannels = 0)
+                   Method method = Method::Standard, int nInputChannels = 0,
+                   std::vector<std::vector<double>>* eigenvalues = nullptr)
 {
     if (nSpikes < 2 || nCh < 1 || data2use < 1 || nComp < 1) return false;
     const int D = data2use;
@@ -113,6 +115,10 @@ inline bool fitPca(int nSpikes, int nCh, int data2use, int recShift, int nComp,
             for (int w = 0; w < u; ++w) C[static_cast<std::size_t>(u) * D + w] = C[static_cast<std::size_t>(w) * D + u];
         for (double& c : C) c /= (nSpikes - 1);
         jacobiEigen(C, D, eval, evec);
+        if (eigenvalues) {                          // every eigenvalue of the channel, descending
+            eigenvalues->resize(static_cast<std::size_t>(nCh));
+            (*eigenvalues)[static_cast<std::size_t>(ch)] = eval;
+        }
         std::vector<double>& ev = out.evec[static_cast<std::size_t>(ch)];
         for (int k = 0; k < nComp; ++k) {
             int big = 0;

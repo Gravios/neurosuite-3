@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-11-30 | [core: the tree of local PCA spaces of a curation (.pct)](#2026-11-30--core-the-tree-of-local-pca-spaces-of-a-curation-pct) |
 | 2026-11-30 | [klusters: the [save] line includes template generation and a working stage's install](#2026-11-30--klusters-the-save-line-includes-template-generation-and-a-working-stages-install) |
 | 2026-11-30 | [klusters: a working stage becomes its target all at once, or not at all](#2026-11-30--klusters-a-working-stage-becomes-its-target-all-at-once-or-not-at-all) |
 | 2026-11-30 | [klusters: marks not yet saved are saved with the clustering, and the close asks about them](#2026-11-30--klusters-marks-not-yet-saved-are-saved-with-the-clustering-and-the-close-asks-about-them) |
@@ -383,6 +384,30 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-11-30 — core: the tree of local PCA spaces of a curation (.pct)
+
+A file format and fit for a per-channel PCA basis of every cluster after every curation step, aligned inside the cluster, linked to the clusters it came from.
+
+<details>
+<summary>Details</summary>
+
+- **`neurosuite/core/pcatree.hpp`** (header-only, `neurosuite::pcatree`):
+  - the `.pct` format (`doc/ndmanager-plugins/formats/pct.md`), with `read` and `write`. A node holds its parents, who recorded it, the session and step, the action, cluster and layer, its status (kept or undone), its spike count and time span, a hash of its members (so a cluster is found again after a rename or an undo), the per-channel basis (mean and eigenvectors), and every eigenvalue of each channel, aligned and as stored. An alias node (a rename that moved no spike) has no basis and uses its parent's;
+  - `fitNode` fits a node on a cluster's spikes, aligned inside the cluster first (each spike shifted by up to 4 samples to best match the cluster's mean on its two largest channels, twice);
+  - `pathForClu`, and `Tree::basisOf` / `Tree::childrenOf`.
+- `pca_fit.hpp`: `fitPca` can return every eigenvalue of each channel.
+- **Shared with fiber-kit:** `contract.yaml` goes to contract 5 with `pct: {read: 1, write: 1}`. `golden.pct.1` must be reproduced byte for byte by each writer. `pct_fit_case.spk` and `.pct` hold integer records and `fitNode`'s fit of them, which each implementation must match within tolerance. `core_test_golden_formats`, `core_test_contract` and `test_shared_contract.py` check them.
+- **Why:** on sirotaA-jg-000005-20120312 group 8, the group-wide per-channel basis captures a median 88 % of a parent cluster's own top-3 variance (worst channel 82 %) and 83 % of a child's (75 %). The parent's basis captures 91 % of a child's (86 %). The axes turn as a cluster is cut down.
+- **`core_test_pcatree`** (19 checks):
+  - on jittered spikes, the aligned largest eigenvalue of the big channel is 3·10⁻⁵ of the unaligned one, and the mean shift applied equals the jitter's (negative control: maxShift 0, the same spectra);
+  - a sub-group with a bump on a small channel separates along that channel's first aligned component (d′ 4.7);
+  - the file round-trips byte for byte; the members hash ignores row order and changes with one row;
+  - refused: a bad magic, another version, a short file, trailing bytes, an alias without a parent, a partial basis, a window past the record, one spike.
+
+</details>
 
 ---
 

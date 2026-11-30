@@ -20,11 +20,13 @@
 // The content is spelled out once here and once in fiber-kit's test; keep the
 // two in step.
 #include "neurosuite/core/decollide_fit.hpp"
+#include "neurosuite/core/pcatree.hpp"
 #include <cstdlib>
 #include <algorithm>
 #include <cstring>
 #include <neurosuite/core/neurofileio.h>
 
+#include <cmath>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
@@ -116,6 +118,93 @@ static nf::SpkcFile spkc() {
     return f;
 }
 
+// golden.pct.1: a tree of local PCA spaces whose every value is exact in float32 -- a ROOT, a
+// node from it (children layer, undone), and an alias of both made by fiber-kit.
+namespace pt = neurosuite::pcatree;
+static pt::Tree pctTree() {
+    pt::Tree t;
+    t.method = "standard"; t.group = 1; t.nChannels = NCH; t.nSamples = NS;
+    auto basis = [](double s) {
+        neurosuite::core::PcaBasis b;
+        b.nCh = NCH; b.data2use = 3; b.recShift = 1; b.nComp = 2; b.centered = true;
+        b.method = neurosuite::core::Method::Standard; b.nInputChannels = 0;
+        for (int ch = 0; ch < NCH; ++ch) {
+            b.means.push_back({1.5 * s + ch, -2.25 * s, 0.125 * s - ch});
+            b.evec.push_back({0.5, -0.5, 0.75, 0.25 * s, 0.625, -0.125 * ch});
+        }
+        return b;
+    };
+    pt::Node r;
+    r.id = 0; r.source = "klusters"; r.session = "ab12cd34"; r.action = "ROOT"; r.step = -1; r.cluster = -1;
+    r.nSpikes = 9; r.members = pt::membersHash({0, 1, 2, 3, 4, 5, 6, 7, 8}); r.nFit = 9; r.tFirst = 100; r.tLast = 900;
+    r.basis = basis(1.0);
+    r.evalAligned = {{9.5f, 2.25f, 0.5f}, {4.0f, 1.0f, 0.25f}};
+    r.evalStored = r.evalAligned;
+    t.nodes.push_back(r);
+    pt::Node g;
+    g.id = 1; g.parents = {0}; g.source = "klusters"; g.session = "ab12cd34"; g.action = "GROUP"; g.step = 3;
+    g.cluster = 5; g.layer = 1; g.status = 1; g.nSpikes = 4; g.members = pt::membersHash({1, 4, 6, 8}); g.nFit = 4;
+    g.tFirst = 200; g.tLast = 800; g.maxShift = 4; g.meanAbsShift = 0.75f;
+    g.basis = basis(-2.0);
+    g.evalAligned = {{3.5f, 0.5f, 0.125f}, {2.0f, 0.75f, 0.0f}};
+    g.evalStored = {{12.0f, 0.5f, 0.125f}, {6.5f, 0.75f, 0.0f}};
+    t.nodes.push_back(g);
+    pt::Node a;
+    a.id = 2; a.parents = {1, 0}; a.source = "fiber-kit"; a.session = "polish"; a.action = "fiber-polish"; a.step = 0;
+    a.cluster = 7; a.nSpikes = 4; a.members = g.members; a.tFirst = 200; a.tLast = 800;
+    t.nodes.push_back(a);
+    return t;
+}
+
+// pct_fit_case.spk / .pct: records both repositories fit the same node on, and that node as
+// pcatree::fitNode fits it.  The records are integers from a formula (no floating point), so
+// they are the same bytes wherever this runs; the fit is compared within a tolerance.
+static constexpr int FIT_N = 120, FIT_NS = 24, FIT_NC = 4;
+static std::vector<int16_t> fitRecords() {
+    std::vector<int16_t> r(static_cast<size_t>(FIT_N) * FIT_NS * FIT_NC);
+    const int amp[FIT_NC] = {16, 5, 1, 1};
+    for (int i = 0; i < FIT_N; ++i) {
+        const int jit = (i * 37 % 5) - 2;
+        for (int s = 0; s < FIT_NS; ++s) {
+            const int t = s - 10 - jit;
+            const int base = (t >= -4 && t <= 4) ? -(64 - 4 * t * t) : (t > 4 && t <= 10) ? 2 * (t - 4) * (10 - t) : 0;
+            for (int ch = 0; ch < FIT_NC; ++ch) {
+                int v = amp[ch] * base;
+                const int u = s - 18 - jit;
+                if (ch == 3 && i % 4 == 0) v += u == 0 ? 24 : (u == 1 || u == -1) ? 12 : 0;
+                v += (i * 7 + s * 3 + ch * 5) % 11 - 5;
+                r[(static_cast<size_t>(i) * FIT_NS + s) * FIT_NC + ch] = static_cast<int16_t>(v);
+            }
+        }
+    }
+    return r;
+}
+static pt::Tree fitTree(const std::vector<int16_t>& rec) {
+    pt::Tree t;
+    t.method = "raw"; t.group = 1; t.nChannels = FIT_NC; t.nSamples = FIT_NS;
+    const pt::RecordFn record = [&](int64_t row) { return rec.data() + static_cast<size_t>(row) * FIT_NS * FIT_NC; };
+    std::vector<int64_t> all, some;
+    for (int i = 0; i < FIT_N; ++i) { all.push_back(i); if (i % 3) some.push_back(i); }
+    pt::FitParams p;
+    p.nComp = 3; p.recShift = 2; p.data2use = 20; p.alignChannels = 2; p.maxSpikes = 3000;
+    pt::Node r, g;
+    p.maxShift = 0;
+    pt::fitNode(record, FIT_NS, FIT_NC, all, nullptr, p, r);
+    r.id = 0; r.source = "klusters"; r.action = "ROOT";
+    p.maxShift = 3;
+    pt::fitNode(record, FIT_NS, FIT_NC, some, nullptr, p, g);
+    g.id = 1; g.parents = {0}; g.source = "klusters"; g.action = "GROUP"; g.cluster = 2;
+    t.nodes = {r, g};
+    return t;
+}
+static bool writeFitCase(const fs::path& d) {
+    const std::vector<int16_t> rec = fitRecords();
+    std::ofstream out(d / "pct_fit_case.spk", std::ios::binary);
+    out.write(reinterpret_cast<const char*>(rec.data()), static_cast<std::streamsize>(rec.size() * sizeof(int16_t)));   // reinterpret_cast: raw int16 records
+    out.close();
+    return static_cast<bool>(out) && pt::write((d / "pct_fit_case.pct").string(), fitTree(rec));
+}
+
 static bool writeAll(const fs::path& d) {
     const std::string b = (d / "golden").string();
     return nf::writeWti(b + ".wti.1", wti(false))
@@ -124,12 +213,13 @@ static bool writeAll(const fs::path& d) {
         && nf::writeWtl(b + ".wtl.1", wtl())
         && nf::writeEap(b + ".eap.1", EAP_N, EAP_T, EAP_GROUP, EAP_FLAGS, eap())
         && nf::writeTcl(b + ".tcl.1", tcl())
-        && nf::writeSpkc(b + ".spkc.standard.1", spkc());
+        && nf::writeSpkc(b + ".spkc.standard.1", spkc())
+        && pt::write(b + ".pct.1", pctTree());
 }
 
 static const char* const kFiles[] = {"golden.wti.1", "golden.wti.2", "golden.wtf.standard.1",
                                      "golden.wtl.1", "golden.eap.1", "golden.tcl.1",
-                                     "golden.spkc.standard.1"};
+                                     "golden.spkc.standard.1", "golden.pct.1"};
 
 static std::string slurp(const fs::path& p) {
     std::ifstream in(p, std::ios::binary);
@@ -155,7 +245,7 @@ int main(int argc, char** argv) {
     const fs::path golden = argv[1];
     if (argc > 2 && std::string(argv[2]) == "--write") {
         fs::create_directories(golden);
-        if (!writeAll(golden)) { std::printf("cannot write into %s\n", golden.c_str()); return 1; }
+        if (!writeAll(golden) || !writeFitCase(golden)) { std::printf("cannot write into %s\n", golden.c_str()); return 1; }
         std::printf("wrote the golden files into %s\n", golden.c_str());
         return 0;
     }
@@ -212,6 +302,54 @@ int main(int argc, char** argv) {
           "golden.spkc.standard.1: header");
     check(gs.rows == ws.rows && gs.waveforms == ws.waveforms, "golden.spkc.standard.1: the index and every sample");
     check(nf::spkcFind(gs, 4) == 1 && nf::spkcFind(gs, 5) == -1, "golden.spkc.standard.1: a listed row is found, another is not");
+
+    // golden.pct.1: every field of every node.
+    {
+        const pt::Tree g = pt::read(b + ".pct.1"), w = pctTree();
+        bool same = g.ok && g.method == w.method && g.group == w.group && g.nChannels == w.nChannels
+                    && g.nSamples == w.nSamples && g.nodes.size() == w.nodes.size();
+        for (size_t k = 0; same && k < g.nodes.size(); ++k) {
+            const pt::Node &x = g.nodes[k], &y = w.nodes[k];
+            same = x.id == y.id && x.parents == y.parents && x.source == y.source && x.session == y.session
+                && x.action == y.action && x.step == y.step && x.cluster == y.cluster && x.layer == y.layer
+                && x.status == y.status && x.nSpikes == y.nSpikes && x.members == y.members && x.nFit == y.nFit
+                && x.tFirst == y.tFirst && x.tLast == y.tLast && x.maxShift == y.maxShift && x.meanAbsShift == y.meanAbsShift
+                && x.basis.nCh == y.basis.nCh && x.basis.means == y.basis.means && x.basis.evec == y.basis.evec
+                && x.evalAligned == y.evalAligned && x.evalStored == y.evalStored;
+        }
+        check(same, "golden.pct.1: every field of every node");
+    }
+    // pct_fit_case: the records are the formula's, and fitNode fits the committed nodes again.
+    {
+        const std::vector<int16_t> rec = fitRecords();
+        const std::string spk = slurp(golden / "pct_fit_case.spk");
+        check(spk.size() == rec.size() * sizeof(int16_t) && std::memcmp(spk.data(), rec.data(), spk.size()) == 0,
+              "pct_fit_case.spk: the formula's records");
+        const pt::Tree want = pt::read((golden / "pct_fit_case.pct").string()), got = fitTree(rec);
+        bool close = want.ok && want.nodes.size() == 2 && got.nodes.size() == 2;
+        for (size_t k = 0; close && k < 2; ++k) {
+            const pt::Node &x = got.nodes[k], &y = want.nodes[k];
+            close = x.nFit == y.nFit && x.members == y.members && x.meanAbsShift == y.meanAbsShift
+                    && x.basis.nCh == y.basis.nCh && x.basis.nComp == y.basis.nComp;
+            for (int ch = 0; close && ch < x.basis.nCh; ++ch) {
+                const auto &ea = x.evalAligned[static_cast<size_t>(ch)], &eb = y.evalAligned[static_cast<size_t>(ch)];
+                for (size_t j = 0; close && j < ea.size(); ++j)
+                    close = std::fabs(ea[j] - eb[j]) <= 1e-4f * std::max(1.0f, std::fabs(eb[0]));
+                for (size_t s = 0; close && s < x.basis.means[static_cast<size_t>(ch)].size(); ++s)
+                    close = std::fabs(x.basis.means[static_cast<size_t>(ch)][s] - y.basis.means[static_cast<size_t>(ch)][s]) <= 1e-3;
+                const int D = x.basis.data2use;
+                for (int c = 0; close && c < x.basis.nComp; ++c) {
+                    // a component whose eigenvalue is not separated from the next is not compared
+                    if (c + 1 < static_cast<int>(eb.size()) && eb[static_cast<size_t>(c)] < 1.01f * eb[static_cast<size_t>(c + 1)]) continue;
+                    double dot = 0;
+                    for (int s = 0; s < D; ++s)
+                        dot += x.basis.evec[static_cast<size_t>(ch)][static_cast<size_t>(c * D + s)] * y.basis.evec[static_cast<size_t>(ch)][static_cast<size_t>(c * D + s)];
+                    close = dot > 0.9999;
+                }
+            }
+        }
+        check(close, "pct_fit_case.pct: fitNode fits the committed nodes again (spectra, means, separated components)");
+    }
 
     // The partner fit of a collision row, on cases shared with fiber-kit (inputs and the
     // expected result; written by fiber-kit's tools/gen_spkc_fit_cases.py, layout there).
