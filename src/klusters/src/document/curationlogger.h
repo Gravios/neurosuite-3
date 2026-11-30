@@ -51,6 +51,7 @@
 #include <QVariant>
 #include <QVector>
 #include <QFile>
+#include <QHash>
 #include <QTextStream>
 
 // ---------------------------------------------------------------------------
@@ -310,6 +311,13 @@ public:
 
     bool isOpen() const { return file.isOpen(); }
 
+    /** The session's id, written as "session_id" on every line ("" when closed). */
+    QString session() const { return file.isOpen() ? sessionId : QString(); }
+    /** The status of action @p actionIdx of this session: "good", "bad", or "" when it is not
+     *  known (never begun, or begun in another session).  A buffered entry's status now; one
+     *  already written, the status it was written with. */
+    QString statusOf(int actionIdx) const;
+
     /** Set the in-memory buffer capacity.  Should track the application's
      *  max-undos preference: the buffer holds exactly the entries the
      *  user can still revert via Ctrl+Z, so a 1:1 pairing between undo
@@ -491,4 +499,5 @@ private:
     qint64  openedMs          = 0;    ///< open() time, for SESSION_CLOSE duration_s
     QList<int> gestureStack;          ///< open gestures, outermost first
     QList<PendingEntry> pending;
+    QHash<int, QString> writtenStatus;   ///< actions already written: their last status
 };

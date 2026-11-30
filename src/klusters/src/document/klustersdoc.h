@@ -34,6 +34,7 @@
 
 // include files for QT
 #include <QObject>
+class QThreadPool;
 #include <QVector>
 #include <QString>
 #include <QStringList>
@@ -42,6 +43,7 @@
 #include <functional>
 #include <neurosuite/core/custody.hpp>        // header-only method-token policy
 #include <neurosuite/core/addedrows.hpp>      // header-only: a stage that keeps only the rows it added
+#include <neurosuite/core/pcatree.hpp>        // header-only: the tree of local PCA spaces of a curation
 #include <neurosuite/core/databank.hpp>       // header-only databank layout (which directory a file is in)
 #include <neurosuite/core/neurofileio.h>  // EapFile / TclRegistry: held by a save's collision table (CollisionSave)
 #include <neurosuite/core/pca_projection.hpp>  // header-only PcaBasis/loadPca/pcaProjectionEnergy
@@ -1775,6 +1777,11 @@ public:
      *  marks that differ from their sidecar.  Cheap when nothing changed (see
      *  filecommit::atParity).  The close prompt asks only when this is true. */
     bool differsFromDisk();
+
+    /** The tree of local PCA spaces recorded for this clustering (formats/pct.md): its nodes as
+     *  they are now, and a line on whether it is recorded. */
+    const neurosuite::pcatree::Tree& pcaTreeNodes() const { return pcaTree.tree; }
+    QString pcaTreeStatus() const;
     /**Sets the acquisition system gain.
     * @param acquisitionGain acquisition system gain.
     */
@@ -3297,8 +3304,61 @@ private:
         std::string          templatesText;    ///< its content (one unit id per line)
         bool                 writeTemplates = false;  ///< it differs from the file
         bool                 removeTemplates = false; ///< no unit is marked: the file goes after the commit
+        bool                 writePcaTree = false;    ///< the tree of local PCA spaces (formats/pct.md)
+        QString              pcaTreePath;              ///< of the clustering saved
+        neurosuite::pcatree::Tree pcaTreeFile;
     };
     SavePlan savePlan;
+
+    // ── the tree of local PCA spaces of the curation (klustersdoc_pcatree.cpp, formats/pct.md) ──
+    struct PcaTreeSource { int cluster = -1; int64_t node = -1; std::vector<int64_t> rows; };
+    struct PcaTreeFitted {
+        quint64 generation = 0;
+        int64_t id = -1;
+        bool ok = false;
+        std::string error;
+        neurosuite::core::PcaBasis basis;
+        std::vector<std::vector<float>> evalAligned, evalStored;
+        int32_t nFit = 0, maxShift = 0;
+        float meanAbsShift = 0.f;
+    };
+    struct PcaTreeState {
+        neurosuite::pcatree::Tree tree;        ///< read from the .pct, and this session's nodes
+        QString path, spkPath, session, disabledWhy, action;
+        bool active = false;                   ///< recording (the curation log is on, the file readable)
+        bool changed = false;                  ///< nodes not saved
+        bool recording = false;                ///< between a step's before and after
+        int nSamples = 0, nChannels = 0, layer = 0;
+        int64_t step = -1, nextId = 0;
+        neurosuite::pcatree::FitParams fit;
+        QHash<quint64, int64_t> byMembers[2];  ///< members hash -> newest node, per layer
+        QSet<int64_t> fitting;                 ///< nodes whose fit has not come back
+        std::vector<PcaTreeSource> sources;    ///< the step's clusters, as they were before it
+    };
+    PcaTreeState pcaTree;
+    std::unique_ptr<QThreadPool> pcaTreePool;  ///< one thread: the fits, in order
+    QMutex pcaTreeMutex;                       ///< guards pcaTreeDone
+    std::vector<PcaTreeFitted> pcaTreeDone;    ///< fits back from the thread, not yet in the tree
+    quint64 pcaTreeGeneration = 0;             ///< the document a fit was started for
+    /** After an open: the .pct of the .clu, or a new tree; off without the curation log, or
+     *  when the file there is unreadable or of another space (it is then left as it is). */
+    void pcaTreeOpen();
+    /** Waits for the fits under way and forgets the tree (a close, an open). */
+    void pcaTreeReset();
+    int64_t pcaTreeRoot();
+    int64_t pcaTreeAdd(const QString& action, int cluster, int layer, const std::vector<int64_t>& parents,
+                       std::vector<int64_t> rows, bool wholeGroup = false);
+    void pcaTreeDrain();
+    /** A logged step begins (logBefore / logChildBefore): its clusters' nodes, made if none has
+     *  their members yet; nothing for a step that moves no spike. */
+    void pcaTreeBefore(CurationLogger::ActionType action, const QList<int>& clusters, int layer);
+    /** It ended (logAfter / logChildAfter): a node for each cluster it left whose members no
+     *  node has, its parents the step's clusters it took spikes from. */
+    void pcaTreeAfter(const QList<int>& clusters);
+    /** For prepareSave: the tree with every fit back and this session's steps kept or undone as
+     *  the log says, and its file for @p saveUrl; false when there is nothing to write. */
+    bool pcaTreeForSave(const QString& saveUrl, neurosuite::pcatree::Tree& out, QString& path);
+    std::vector<int64_t> pcaTreeRows(int layer, int cluster) const;
     std::function<TemplateMarks(const QString&)> templateMarksSource;
     /** The work after a successful save (collision rows, .spkc, residuals, .spkr, .fetr), timed
      *  into the [save] line with @p inSave, the save's own parts. */

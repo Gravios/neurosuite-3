@@ -12,6 +12,7 @@
 #ifdef _OPENMP
 #include <omp.h>            // CPU-fallback realign parallelisation
 #endif
+#include <QThreadPool>
 #include <QElapsedTimer>    // opt-in per-phase realign timing
 #include <chrono>           // inter-cluster gap timestamp (steady_clock)
 /***************************************************************************
@@ -128,6 +129,9 @@ KlustersDoc::~KlustersDoc(){
         }
     }
     delete viewList;
+
+    // The PCA tree's fits read the waveforms and report back to this document: let them finish.
+    pcaTreeReset();
 
     // Pool jobs hold references to the Data objects: let every queued and
     // running job retire before Data is destroyed.  The views superseded
@@ -784,6 +788,7 @@ void KlustersDoc::logBefore(CurationLogger::ActionType action,
 
     lastLoggedActionIdx = curationLogger->beginAction(action, snaps);
     logActionOpen = true;
+    pcaTreeBefore(action, clusterIds, 0);
 }
 
 void KlustersDoc::logAfter(const QList<int>& clusterIds)
@@ -808,6 +813,7 @@ void KlustersDoc::logAfter(const QList<int>& clusterIds)
         s.actionHistoryDepth = clusterActionCount.value(s.clusterId, 0);
 
     curationLogger->commitAction(snaps);
+    pcaTreeAfter(clusterIds);
 }
 
 void KlustersDoc::logAfterNotUndoable(const QList<int>& clusterIds)
@@ -828,6 +834,7 @@ void KlustersDoc::logChildBefore(CurationLogger::ActionType action, const QList<
     lastLoggedActionIdx = curationLogger->beginAction(action, snaps);
     childEditLogIdx = lastLoggedActionIdx;
     logActionOpen = true;
+    pcaTreeBefore(action, childIds, 1);
 }
 
 void KlustersDoc::logChildAfter(const QList<int>& childIds)
@@ -835,8 +842,10 @@ void KlustersDoc::logChildAfter(const QList<int>& childIds)
     if (!curationLogger || !curationLogger->isOpen() || !logActionOpen)
         return;
     logActionOpen = false;
-    if (!childIds.isEmpty() && childData)
+    if (!childIds.isEmpty() && childData) {
         curationLogger->commitAction(snapshotClusters(childIds, 3.0, /*childLayer=*/true));
+        pcaTreeAfter(childIds);
+    }
     // Its step of the undo history is a child entry, not a level of the parent Data:
     // the entry is flipped by index when that step is undone (logChildUndoRedo).
     curationLogger->markCurrentActionRevertedByIndex();

@@ -186,6 +186,8 @@ void KlustersDoc::closeDocument(){
         delete childColorList;  childColorList = nullptr;
         activeData = nullptr;   activeColorList = nullptr;
     }
+    // The PCA tree's fits read the waveforms: they finish before the data goes.
+    pcaTreeReset();
     // The merged files of a stage that keeps only its added rows: built for the session (nothing
     // reads them now that the data is gone), rebuilt at the next open.
     removeAddedRowsFiles();
@@ -766,6 +768,9 @@ int KlustersDoc::openDocument(const QString &url,QString& errorInformation, cons
     // was held is of the document open before: its rows, its times, its feature values.
     resetCollisionRows();
     refreshCollisionRows();
+    // The tree of local PCA spaces of this clustering's curation (formats/pct.md).
+    pcaTreeOpen();
+    if (!pcaTree.active) qInfo().noquote() << "[pca tree]" << pcaTreeStatus();
 
     return OK;
 }
@@ -1087,6 +1092,9 @@ bool KlustersDoc::prepareSave(const QString& saveUrl){
         }
     }
 
+    // The tree of local PCA spaces: every fit back, then written in the same commit.
+    plan.writePcaTree = pcaTreeForSave(saveUrl, plan.pcaTreeFile, plan.pcaTreePath);
+
     savePlan = std::move(plan);
     savePlan.valid = true;
     return true;
@@ -1112,6 +1120,7 @@ void KlustersDoc::finishSave(bool ok, bool afterSaveNow){
         applySavedCollisionTable(savePlan.collision);
         if (savePlan.collision.write) eapBeforeSaveAs.clear();
         if (savePlan.removeTemplates) QFile::remove(savePlan.templatesPath);
+        if (savePlan.writePcaTree && savePlan.pcaTreePath == pcaTree.path) pcaTree.changed = false;
     }
     savePlan = SavePlan();
     if (ok) {
@@ -1490,6 +1499,18 @@ int KlustersDoc::saveDocument(const QString& saveUrl, const char *format /*=0*/)
             QFile::remove(QString::fromStdString(st));
             return abandon(tr("Could not write the template marks; nothing was saved:\n%1")
                                .arg(savePlan.templatesPath), SAVE_ERROR);
+        }
+        targets.push_back(target);
+    }
+
+    if (savePlan.writePcaTree) {
+        const std::string target = localPath(savePlan.pcaTreePath);
+        const std::string st = filecommit::staged(target);
+        std::string fe;
+        if (!neurosuite::pcatree::write(st, savePlan.pcaTreeFile, &fe) || !filecommit::flushFile(st, &fe)) {
+            QFile::remove(QString::fromStdString(st));
+            return abandon(tr("Could not write the tree of local PCA spaces; nothing was saved:\n%1\n%2")
+                               .arg(savePlan.pcaTreePath, QString::fromStdString(fe)), SAVE_ERROR);
         }
         targets.push_back(target);
     }

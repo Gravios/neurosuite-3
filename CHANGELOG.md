@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-11-30 | [klusters: the curation records its tree of local PCA spaces](#2026-11-30--klusters-the-curation-records-its-tree-of-local-pca-spaces) |
 | 2026-11-30 | [core: the tree of local PCA spaces of a curation (.pct)](#2026-11-30--core-the-tree-of-local-pca-spaces-of-a-curation-pct) |
 | 2026-11-30 | [klusters: the [save] line includes template generation and a working stage's install](#2026-11-30--klusters-the-save-line-includes-template-generation-and-a-working-stages-install) |
 | 2026-11-30 | [klusters: a working stage becomes its target all at once, or not at all](#2026-11-30--klusters-a-working-stage-becomes-its-target-all-at-once-or-not-at-all) |
@@ -384,6 +385,30 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-11-30 — klusters: the curation records its tree of local PCA spaces
+
+Each step that changes a cluster's members keeps the local per-channel PCA of the clusters it leaves, aligned inside them and linked to the clusters they came from; Save writes the tree as a .pct.
+
+<details>
+<summary>Details</summary>
+
+- With the curation log on, every logged step that changes members makes a node (`doc/ndmanager-plugins/formats/pct.md`) for each cluster it leaves: merges, splits, reclusters, region deletes, spike moves, watershed, child-layer edits. The node is the per-channel PCA of that cluster, aligned inside it, with the eigenvalues aligned and as stored. Its parents are the nodes of the step's clusters it took spikes from.
+- A cluster is known by its members (`pcatree::membersHash`). A rename (T, a sort, the renumber after a merge) therefore makes no node, and an undone step's clusters are found again as the nodes from before it; the undone step's own nodes are kept, with the status the curation log gives them. A cluster used before any node has its members gets an `OPEN` node from `ROOT` (the whole group, fitted as stored).
+- Fitted on a thread of its own, at idle priority so that it never delays a realign or a recluster, from a copy of the rows, in the `.clu`'s own space: its `.spk`, and the window and components of its `.pca`. At most 3,000 spikes per node.
+- Held in memory and written by Save in its commit as `<base>.pct.<method>.<group>[.<stage>]`. The tree is carried on across sessions. An existing `.pct` that cannot be read, or is of another space, is left as it is, and nothing is recorded for that clustering.
+- `CurationLogger::statusOf(actionIdx)` and `session()`.
+- `test_pca_tree.py`:
+  - merge 3 + 4, split 2 and undo it, rename 2, Save gives ROOT; OPEN for 2, 3 and 4 (their members hashed independently in Python); GROUP from the nodes of 3 and 4; the split's nodes undone, from 2's node;
+  - alignment shifts by the session's jitter (1.23 samples for ±2) and cuts the biggest channel's largest eigenvalue to 0.05 of the unaligned one;
+  - negative controls: the rename made no node; ROOT has equal spectra;
+  - a second session keeps the nodes, and its merge of the renamed 2 and the merged cluster comes from OPEN 2 and GROUP;
+  - negative controls: a `standard` session writes no tree; an unreadable `.pct` is left as it is.
+- On 0312 group 8 (a merge of two clusters of 44 and 465 spikes): 4 nodes, 20 KB, the `.pca`'s 25-sample window. The merge of the two largest clusters (250,577 and 226,952 spikes) could not be run on this 7 GB machine: the session alone was killed for memory, with or without the tree.
+
+</details>
 
 ---
 

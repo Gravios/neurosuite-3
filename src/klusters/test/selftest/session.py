@@ -235,3 +235,63 @@ def expand_stage(base, group, stage):
         written.append(f"{shared}.{stage}")
     os.remove(idx)
     return written
+
+
+# ── the tree of local PCA spaces (formats/pct.md) ─────────────────────────────
+
+def members_hash(rows):
+    """pcatree::membersHash: an order-free hash of a cluster's rows (0-based)."""
+    M = (1 << 64) - 1
+    h = 0
+    for r in rows:
+        z = (int(r) + 0x9E3779B97F4A7C15) & M
+        z = ((z ^ (z >> 30)) * 0xBF58476D1CE4E5B9) & M
+        z = ((z ^ (z >> 27)) * 0x94D049BB133111EB) & M
+        h = (h + (z ^ (z >> 31))) & M
+    return h ^ ((len(rows) * 0xD6E8FEB86659FD93) & M)
+
+
+def read_pct(path):
+    """A .pct as a dict: method, group, nChannels, nSamples, nodes (each a dict; bases as numpy)."""
+    import struct
+    b = open(path, "rb").read()
+    at = 0
+
+    def take(fmt):
+        nonlocal at
+        v = struct.unpack_from("<" + fmt, b, at)
+        at += struct.calcsize("<" + fmt)
+        return v if len(v) > 1 else v[0]
+
+    def text():
+        n = take("I")
+        nonlocal at
+        s = b[at:at + n].decode()
+        at += n
+        return s
+
+    assert b[:4] == b"PCTR", "not a PCA tree"
+    at = 4
+    version = take("I")
+    assert version == 1, version
+    t = {"method": text()}
+    t["group"], t["nChannels"], t["nSamples"] = take("iii")
+    nodes = []
+    for _ in range(take("Q")):
+        n = {"id": take("q")}
+        n["parents"] = [take("q") for _ in range(take("I"))]
+        n["source"], n["session"], n["action"] = text(), text(), text()
+        n["step"], n["cluster"], n["layer"], n["status"], _pad = take("qiBBH")
+        n["nSpikes"], n["members"], n["nFit"], n["tFirst"], n["tLast"], n["maxShift"], n["meanAbsShift"] = take("qQiqqif")
+        if n["nFit"] > 0:
+            nch, d, rs, nc, meth, nin = take("iiiiii")
+            n.update(nCh=nch, data2use=d, recShift=rs, nComp=nc)
+            n["means"], n["evec"], n["evalAligned"], n["evalStored"] = [], [], [], []
+            for _ch in range(nch):
+                for key, count in (("means", d), ("evec", d * nc), ("evalAligned", d), ("evalStored", d)):
+                    n[key].append(np.frombuffer(b, np.float32, count, at).copy())
+                    at += 4 * count
+        nodes.append(n)
+    assert at == len(b), "bytes after the last node"
+    t["nodes"] = nodes
+    return t

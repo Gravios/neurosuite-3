@@ -41,6 +41,35 @@ record's end takes the record's edge value. Unaligned, a cluster's leading local
 its alignment jitter and slow drift (cluster 227 of group 8, 2026-11-25). Both spectra are kept,
 so how much of a node's variance was jitter can be read off.
 
+## Klusters
+
+With the curation log on (any method but `standard`), Klusters records the tree as it curates.
+- **Nodes made.** Every logged step that changes members makes a node for each cluster it leaves
+  whose members no node has: merges, splits, reclusters, region deletes, spike moves, watershed,
+  child-layer edits. A realign or nudge moves no spike between clusters and makes none.
+- **Renames.** A cluster is found by its members (`members`), so a rename — T, a sort, the
+  renumber after a merge — makes none either.
+- **Parents.** A node's parents are the nodes of the step's clusters it took spikes from.
+- **OPEN nodes.** A cluster a step starts from that no node has gets an `OPEN` node from `ROOT`
+  first, fitted on its members as they are then.
+- **Undo.** An undone step's nodes are kept with status 1; the clusters it changed are found
+  again by their members, as the nodes from before it.
+- **Fitting.** On a thread of its own at idle priority (it never slows a realign or a recluster), from a copy of the rows, in the `.clu`'s own space: its
+  `.spk` and the window and components of its `.pca` (else the whole record, and the shown
+  components per channel). At most 3,000 spikes per node, aligned within ±4 samples; `ROOT` on
+  20,000, not aligned.
+- **Saving.** The tree is held in memory and written by Save in the same commit as the `.clu`.
+  An existing `.pct` that cannot be read, or is of another space, is left as it is, and nothing
+  is recorded for that clustering (the log says why).
+
+## fiber-kit
+
+fiber-kit (0.81) records one per pipeline step: `fiber-pipeline` runs `fiber-pcatree record`
+after each plan step. A node is made for each `out:` cluster with new members, from the nodes of
+the `in:` clusters it took spikes from. It is written as the `out:` stage's `.pct`, carrying on the
+`in:` stage's tree when that is of the same space. A Klusters curation of that stage carries on from
+it. Its nodes are steps, not the operations inside a step. See fiber-kit's `docs/pipeline.md`.
+
 ## Layout
 
 Little-endian. Strings are a `uint32` length followed by the bytes.

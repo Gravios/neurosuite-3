@@ -51,6 +51,7 @@ void CurationLogger::open(const QString& logPath,
 
     // Generate a short session token (first 8 hex chars of a UUID)
     sessionId = QUuid::createUuid().toString(QUuid::WithoutBraces).left(8);
+    writtenStatus.clear();
 
     file.setFileName(logPath);
     if (!file.open(QIODevice::Append | QIODevice::Text)) {
@@ -417,10 +418,18 @@ void CurationLogger::flushOldest()
 // Putting the "before"+"after" lines together (rather than chronological
 // begin/details/commit) is fine for ML loaders that join by action_idx,
 // and lets us emit everything in one tight burst per entry.
+QString CurationLogger::statusOf(int actionIdx) const
+{
+    for (const PendingEntry& e : pending)
+        if (e.actionIdx == actionIdx) return e.status;
+    return writtenStatus.value(actionIdx);
+}
+
 void CurationLogger::flushEntry(const PendingEntry& e, bool final)
 {
     if (!file.isOpen()) return;
     if (e.placeholder) return;   // hidden undo-stack twin: nothing to emit
+    writtenStatus.insert(e.actionIdx, e.status);
 
     for (const ClusterSnapshot& s : e.before)
         writeLine("before", "source", s, e.actionIdx, e.type, e.status, final, e.gestureIdx, e.trigger);

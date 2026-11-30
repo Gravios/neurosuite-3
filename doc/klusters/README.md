@@ -72,6 +72,7 @@ so all edits go back to the same files.
 | `.session.clu.<method>.N.commit`, `<file>.rollback` | Short-lived: the save's journal and the previous versions it moves aside while installing. A journal left by a crash is completed automatically on the next open |
 | `session.cur.<method>.<group>[.<stage>]` | **Append-only** JSON-line audit trail of every editing operation in this group's curation history. Schema in [Curation logging](#curation-logging). |
 | `session.cli.<method>.N` | Cluster information (structure, type, quality, notes) of the clustering, saved with it — [format](../ndmanager-plugins/formats/cli.md) |
+| `session.pct.<method>.N[.<stage>]` | The tree of local PCA spaces of the curation: a per-channel basis for each cluster after each step that changed its members, saved with the clustering (with the curation log on) — [format](../ndmanager-plugins/formats/pct.md) |
 | `.session.clu.<method>.N.autosave`, `.session.clc.<method>.N.autosave` | Crash-recovery copies of the unit (and atom) ids, written while there are unsaved changes; removed by a save or a normal close |
 
 ### File variant resolution
@@ -145,6 +146,11 @@ space; pick the `(.clu)` entry to go back.
   written. Cutting, grouping and **Recluster** work in it; **Realign** and
   **nudge** leave it first and run where they would have. A new selection
   needs a new fit: leave and press the key again.
+- **The tree of local PCA spaces.** With the curation log on, every step
+  that changes a cluster's members keeps the local PCA of each cluster it
+  leaves — fitted on that cluster's spikes, aligned inside it — linked to the
+  clusters it took spikes from. Save writes the tree as
+  `session.pct.<method>.N[.<stage>]` (see [`.pct`](../ndmanager-plugins/formats/pct.md)).
 - The box is locked while saving, realigning or reclustering.
 - Every base-rate space is held in memory: its `.fet` table and its `.spk`
   waveforms are loaded when the document opens (and refreshed after a switch,
