@@ -2917,7 +2917,9 @@ Q_SIGNALS:
     void scopeSortOrderChanged();
 
     /** A save finished, with the work after it (collision rows, residual records): @p summary
-     *  says how long each part took, for the status bar and the log ("[save] ..."). */
+     *  says how long each part took.  The application adds its own work after the save (template
+     *  generation, a working stage's install) and writes the line to the log ("[save] ...") and
+     *  the status bar. */
     void saveTimed(const QString& summary);
 
     /** Repopulate the child palette for the current parent.  Separate from

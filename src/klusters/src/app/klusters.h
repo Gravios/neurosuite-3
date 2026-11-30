@@ -658,6 +658,14 @@ public:
     /** The working stage's .clu when its install failed at the close: the rows are there, and a
      *  reopen that was to open the target opens it instead (reopenKeepingState). */
     QString workingStageKeptAt;
+    /** The [save] line of the last save (KlustersDoc::saveTimed), held until the application's
+     *  own work after it -- @p saveTail steps queued -- is done and appended. */
+    QString saveTiming;
+    int saveTail = 0;
+    void reportSaveTiming();
+    /** One of the application's steps after a save is done: @p part ("templates 812 ms") is added
+     *  to the line, which is written once the last one is. */
+    void saveTailDone(const QString& part);
     /** Refuses @p what in a working stage (false when not in one): it would write or reopen
      *  files of a stage that is not saved yet. */
     bool refuseInWorkingStage(const QString& what);

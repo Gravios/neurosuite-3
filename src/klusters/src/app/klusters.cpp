@@ -871,9 +871,12 @@ void KlustersApp::createMenus()
         else if(clusterPalette)
             slotUpdateShownClusters(clusterPalette->selectedClusters());
     });
-    // How long the last save took, part by part (the save itself and the work after it).
+    // How long the last save took, part by part: the save itself and the work after it -- the
+    // document's, then the application's (template generation, a working stage's install and
+    // reopen), which the line waits for.
     connect(doc, &KlustersDoc::saveTimed, this, [this](const QString& summary) {
-        statusBar()->showMessage(summary, 20000);
+        saveTiming = summary;
+        if (saveTail == 0) reportSaveTiming();
     });
     // An undo or redo of a cluster information change: the palette showing it re-reads.
     connect(doc, &KlustersDoc::undoRefused, this, [this](const QString& why) {
@@ -3628,8 +3631,15 @@ void KlustersApp::customEvent (QEvent* event){
             // A promotion waiting for this save reopens the session, which would
             // tear down a template run started now; the .wtf is regenerated on
             // the next save instead.
-            if(!mTemplateUnits.isEmpty() && !mPromoteAfterSave && !doc->inWorkingStage())
-                QTimer::singleShot(0, this, [this]() { runTemplateGeneration(); });
+            if(!mTemplateUnits.isEmpty() && !mPromoteAfterSave && !doc->inWorkingStage()) {
+                ++saveTail;
+                QTimer::singleShot(0, this, [this]() {
+                    QElapsedTimer t; t.start();
+                    const int n = static_cast<int>(mTemplateUnits.size());
+                    runTemplateGeneration();
+                    saveTailDone(tr("templates of %n unit(s) %1 ms", "", n).arg(t.elapsed()));
+                });
+            }
             // Add Residual Spikes' working stage, saved: its files become the target stage's
             // (finishWorkingStage, at the close), which is then opened with the displays kept.
             // Edited during the save: the next Save does it.
@@ -3639,9 +3649,13 @@ void KlustersApp::customEvent (QEvent* event){
                 QString target = w.workClu;
                 target.chop(w.work.size());
                 target += w.target;
+                ++saveTail;
                 QTimer::singleShot(0, this, [this, target]() {
-                    if (!doc || !doc->inWorkingStage()) return;
-                    if (reopenKeepingState(target) && doc && doc->url() == target)
+                    QElapsedTimer t; t.start();
+                    if (!doc || !doc->inWorkingStage()) { saveTailDone(QString()); return; }
+                    const bool installed = reopenKeepingState(target) && doc && doc->url() == target;
+                    saveTailDone(tr("working stage installed and reopened %1 ms").arg(t.elapsed()));
+                    if (installed)
                         statusBar()->showMessage(tr("The residual spikes are saved in stage \"%1\".")
                                                      .arg(QFileInfo(target).fileName()), 8000);
                 });
@@ -3924,6 +3938,22 @@ void KlustersApp::waitForSaveToFinish()
     // the document's state (snapshot dropped, modified flag, sibling paths) is
     // final before the close looks at it.
     QCoreApplication::sendPostedEvents(this, QEvent::User + 100);
+}
+
+void KlustersApp::reportSaveTiming()
+{
+    if (saveTiming.isEmpty()) return;
+    qInfo().noquote() << "[save]" << saveTiming;
+    statusBar()->showMessage(saveTiming, 20000);
+    saveTiming.clear();
+}
+
+void KlustersApp::saveTailDone(const QString& part)
+{
+    if (!part.isEmpty())
+        saveTiming += (saveTiming.contains(QStringLiteral("; then ")) ? QStringLiteral(", ") : QStringLiteral("; then ")) + part;
+    if (saveTail > 0) --saveTail;
+    if (saveTail == 0) reportSaveTiming();
 }
 
 void KlustersApp::slotFileSave()

@@ -2335,6 +2335,13 @@ marks and template marks not yet saved do). A save the close asks for does the
 work that follows a save (collision rows, `.spkc`, residual records) before the
 document closes.
 
+**How long it took.** Each save writes one line to the log and the status bar,
+`[save] Save: write 3 file(s) 17 ms, install 1 ms, working copies renewed 12 ms;
+then collision rows rebuilt 0 ms, …, templates of 2 unit(s) 812 ms`: the save's
+own parts (with the re-extract when **Re-extract spike waveforms on save** is
+on), then the work after it — collision rows, `.spkc`, residual records,
+`.fetr`, template generation, and a working stage's install and reopen — which
+keeps Klusters busy after "Save file done".
 
 ---
 

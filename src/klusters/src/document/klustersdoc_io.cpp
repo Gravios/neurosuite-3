@@ -1168,8 +1168,7 @@ void KlustersDoc::runAfterSave(const QStringList& inSave){
     }
     QString summary = QStringLiteral("Save: %1").arg(inSave.join(QStringLiteral(", ")));
     if (!after.isEmpty()) summary += QStringLiteral("; then %1").arg(after.join(QStringLiteral(", ")));
-    qInfo().noquote() << "[save]" << summary;
-    emit saveTimed(summary);
+    emit saveTimed(summary);                 // the application writes the [save] line (with its own work after)
 }
 
 bool KlustersDoc::stageIdTarget(const QString& path, int32_t header, const std::vector<int32_t>& ids,

@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-11-30 | [klusters: the [save] line includes template generation and a working stage's install](#2026-11-30--klusters-the-save-line-includes-template-generation-and-a-working-stages-install) |
 | 2026-11-30 | [klusters: a working stage becomes its target all at once, or not at all](#2026-11-30--klusters-a-working-stage-becomes-its-target-all-at-once-or-not-at-all) |
 | 2026-11-30 | [klusters: marks not yet saved are saved with the clustering, and the close asks about them](#2026-11-30--klusters-marks-not-yet-saved-are-saved-with-the-clustering-and-the-close-asks-about-them) |
 | 2026-11-30 | [ndm: process_compactstage makes an old stage keep only its added rows](#2026-11-30--ndm-processcompactstage-makes-an-old-stage-keep-only-its-added-rows) |
@@ -382,6 +383,21 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-11-30 — klusters: the [save] line includes template generation and a working stage's install
+
+The timing line a save writes now waits for the application's work after it, so it names everything that keeps Klusters busy after Save.
+
+<details>
+<summary>Details</summary>
+
+- The `[save]` line from ns-0179 stopped at the document's work after the save. It left out what the application does next: template generation for the marked units, synchronous on the GUI thread (about 4 s for 20 units of 0312 group 8), and for a working stage its close, install and reopen.
+- The application now writes the line itself (log and status bar) once both are done: `...; then collision rows rebuilt 1 ms, templates of 2 unit(s) 812 ms` / `..., working stage installed and reopened 2310 ms`. It is still one line per save.
+- `test_save_timing.py`: with a template unit marked, the line ends with the template generation; a working stage's Save adds its install and reopen; each is one line.
+
+</details>
 
 ---
 
