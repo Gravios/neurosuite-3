@@ -97,6 +97,7 @@ Every step can also be run through [`ndm`](ndm.md): `ndm detectspikes` is
 | [`ndm_redetectspikes`](ndm_redetectspikes.md) | Detect again on the stripped recording |
 | [`ndm_decomposecollisions`](ndm_decomposecollisions.md) | Decompose collisions → `.col`, `.eap`, `.tcl` |
 | [`process_initeap`](process_initeap.md) | Seed the template-class layer (`.eap`, `.tcl`) |
+| [`process_compactstage`](process_compactstage.md) | Make a full-copy stage keep only the rows it added |
 | [`ndm_localise`](ndm_localise.md) | Per-spike source positions → `.loc` |
 
 ## 7. Drift

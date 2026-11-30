@@ -20,7 +20,7 @@ DOC = os.path.join(ROOT, "doc", "ndmanager-plugins")
 SCRIPTS = os.path.join(ROOT, "src", "ndmanager-plugins", "scripts")
 
 # Documented helpers besides the ndm_* scripts.
-EXTRA = ["kk_build_prior.py", "kk_resolve_prior.py", "process_initeap"]
+EXTRA = ["kk_build_prior.py", "kk_resolve_prior.py", "process_initeap", "process_compactstage"]
 
 fails = 0
 

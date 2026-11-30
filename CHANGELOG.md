@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-11-30 | [ndm: process_compactstage makes an old stage keep only its added rows](#2026-11-30--ndm-processcompactstage-makes-an-old-stage-keep-only-its-added-rows) |
 | 2026-11-30 | [klusters: a stage keeps only the rows it added](#2026-11-30--klusters-a-stage-keeps-only-the-rows-it-added) |
 | 2026-11-30 | [core: a stage's added rows, kept beside the group's files](#2026-11-30--core-a-stages-added-rows-kept-beside-the-groups-files) |
 | 2026-11-30 | [klusters: a save says how long each part took](#2026-11-30--klusters-a-save-says-how-long-each-part-took) |
@@ -379,6 +380,25 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-11-30 — ndm: process_compactstage makes an old stage keep only its added rows
+
+A stage written with full copies of the group's .res, .spk and .fet shrinks to the index and deltas of the rows it added, with the copies removed.
+
+<details>
+<summary>Details</summary>
+
+- `process_compactstage --session S --group G --stage T [--push-shared 0|1] [--dry-run 0|1]` (`doc/ndmanager-plugins/commands/process_compactstage.md`). It finds the added rows: the ones the stage's `.spkx` names, else the rows its `.res` holds beyond the group's, by time, with a tie resolved by the `.spk` record. It then writes the index and a delta per full copy and removes the copies. Each file is written beside its target and moved into place, the index last and the copies removed last, so an interrupted run leaves a stage that opens as it did.
+- When a group row differs in the stage (a realign made there alone), it writes nothing and exits 2. With `--push-shared 1` it writes the stage's rows into the group's files, as Klusters does on a save. A full copy with no group file beside it is kept.
+- `test_compact_stage.py` (a Klusters selftest; ctest passes `COMPACTSTAGE_BIN`):
+  - a stage Add Residual Spikes wrote, expanded to full copies and compacted again, gives back the index and deltas byte for byte, and Klusters opens it;
+  - without the `.spkx`, a planted tie is resolved by the record (negative control: by time alone the wrong row is taken);
+  - a changed group row is refused, then pushed with `--push-shared 1` (only that row changes);
+  - `--dry-run` and an already compact stage write nothing.
+
+</details>
 
 ---
 

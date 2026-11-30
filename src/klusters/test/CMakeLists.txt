@@ -374,6 +374,12 @@ if(Python3_Interpreter_FOUND AND TARGET klusters)
             SKIP_RETURN_CODE 77
             TIMEOUT 1800
             LABELS "selftest")
+        # test_compact_stage runs process_compactstage (ndmanager-plugins); evaluated when the build
+        # is generated, so a target of a subproject added after this one counts too.
+        if(_t STREQUAL "compact_stage")
+            set_property(TEST klusters_selftest_${_t} APPEND PROPERTY ENVIRONMENT
+                "$<$<TARGET_EXISTS:process_compactstage>:COMPACTSTAGE_BIN=$<TARGET_FILE:process_compactstage>>")
+        endif()
         if(_t IN_LIST _klu_selftests_timed)
             set_tests_properties(klusters_selftest_${_t} PROPERTIES RUN_SERIAL TRUE)
         endif()

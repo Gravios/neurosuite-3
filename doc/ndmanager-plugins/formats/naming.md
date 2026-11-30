@@ -50,7 +50,7 @@ group's directory plus the session name (`Session::groupBase`).
   stage `<stage>_rw`) — keeps only the rows it added: an index `<base>.addrows.<group>.<stage>`
   and, per shared `.res` / `.spk` / `.fet`, a delta `<base>.<type>add[.<method>].<group>.<stage>`
   of those rows ([added rows](addedrows.md)). An older such stage holds full copies under the
-  same tag (`<base>.spk.<method>.<group>.<stage>`). Klusters
+  same tag (`<base>.spk.<method>.<group>.<stage>`; `process_compactstage` converts it). Klusters
   opens a tagged `.clu` on the shared files with the added rows merged in when there is an index,
   else on the tagged `.spk` / `.fet` / `.res` when they exist, else on the shared ones.
 

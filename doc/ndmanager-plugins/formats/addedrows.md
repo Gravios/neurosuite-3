@@ -94,7 +94,12 @@ The merged file Klusters builds while the stage is open is
 
 A stage written before 2026-11-30 (or one Add Residual Spikes could not keep
 beside the group's files) still holds `<group file>.<stage>` full copies.
-Klusters reads them as before.
+Klusters reads them as before. [`process_compactstage`](../commands/process_compactstage.md)
+converts one:
+
+```bash
+process_compactstage --session rat01 --group 1 --stage rs
+```
 
 When both are present, the index wins: a stage with an index reads the
 deltas and ignores any full copy beside them.

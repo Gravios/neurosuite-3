@@ -1527,7 +1527,8 @@ from the files on disk.
   only its added rows too. So does one made from an older full-copy stage whose group rows are
   the group's. Otherwise the new stage is a full copy, and the summary says why. In such a
   stage **Save As**, **Sort Spikes by Time** and building a super-sampled space are refused.
-  An older full-copy stage opens as before.
+  An older full-copy stage opens as before;
+  [`process_compactstage`](../ndmanager-plugins/commands/process_compactstage.md) converts it.
 - **Extended records (`.spkx`).** A new row is a window *less* another unit's spike, so the
   recording does not hold it: cut again from the recording it would be the collision it was
   taken out of. The stage keeps each new row's record over the window and half a window either
