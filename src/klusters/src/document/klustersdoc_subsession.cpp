@@ -13,7 +13,7 @@
 //                              name is what the finish path turns into <tmp>.clu.klusters.<g>, the final
 //                              .clu the engine is asked to deliver; `klusters` is no variant a stage reads)
 //   <tmp>.clu.<v>.<g>[.<tag>]  the SEED: the selection's current ids from the ACTIVE layer
-//   <tmp>.yaml / .yml / .xml   copies of the parameter files
+//   <tmp>.yaml / .yml          copies of the parameter files
 //   <tmp>.fil .dat .nst.* .pca.* .eap.* .tcl.*   SYMLINKS to the session's (nothing large is copied)
 //
 // The rows are in time order (Data::createFeatureFileSorted fills the recluster table that way), the
@@ -138,13 +138,13 @@ int KlustersDoc::createReclusterSubsession(QList<int>& clustersToRecluster, cons
     }
 
     // 4. parameter files: copies.  5. the recording and the per-group models: symlinks.
-    for (const char* ext : {".yaml", ".yml", ".xml"}) {
+    for (const char* ext : {".yaml", ".yml"}) {
         const QString src = sessionBase() + QLatin1String(ext), dst = tmpBase + QLatin1String(ext);   // session-wide
         if (!QFile::exists(src)) continue;
         QFile::remove(dst);
         if (QFile::copy(src, dst)) {
             w << dst;
-            if (QLatin1String(ext) != QLatin1String(".xml")) markYamlCopyFlat(dst);
+            markYamlCopyFlat(dst);
         }
     }
     QStringList linkSources{ sessionBase() + QLatin1String(".fil"), sessionBase() + QLatin1String(".dat") };

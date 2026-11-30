@@ -355,7 +355,7 @@ once()
     rm -f "$sandboxFet" "$sandboxClu" \
           "$sandboxStem.fet.$group" "$sandboxStem.clu.$group" \
           "$sandboxStem.klg.$group" "$sandboxStem.temp.clu.$group" \
-          "$sandboxStem.yaml" "$sandboxStem.yml" "$sandboxStem.xml"
+          "$sandboxStem.yaml" "$sandboxStem.yml"
 
     # Pass 1: extract unmatched rows to sandbox .fet using the unmatched
     # id supplied by the shadowmark sidecar.

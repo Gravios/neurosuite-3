@@ -196,7 +196,7 @@ A `recluster` plugin never touches the session files.  Klusters writes the selec
 | `<sub>.spk.<v>.<g>`, `<sub>.fet.<v>.<g>` | row subsets of every waveform / feature variant on disk |
 | `<sub>.fet.klusters.<g>` | the open clustering's features (the built-in recluster's file; `%final` is its `.clu` twin) |
 | `<sub>.clu.<v>.<g>[.<tag>]` | the SEED: the selection's current ids from the active layer |
-| `<sub>.yaml` / `.xml` | copies of the parameter files |
+| `<sub>.yaml` / `.yml` | copies of the parameter files |
 | `<sub>.fil`, `.dat`, `.nst.*`, `.pca.*`, `.eap.*`, `.tcl.*` | symlinks to the session's |
 
 Rows are in time order, identical in every file, so the engine's final `.clu` (one id per sub-session

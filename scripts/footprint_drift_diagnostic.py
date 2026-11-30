@@ -57,7 +57,6 @@ WHAT WOULD INVALIDATE THE MODEL:
 import argparse
 import csv
 import sys
-import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import numpy as np
@@ -76,7 +75,7 @@ except ImportError:
 
 def parse_session_params(session_path: Path, group: int):
     """Extract nChannelsInGroup, nSamples, peakSampleIndex, samplingRate
-    from the session YAML (canonical) or .xml (legacy fallback).
+    from the session YAML.
     Returns dict with keys nChanGroup, nSamples, peakIdx, samplingRate,
     channelList.
 
@@ -95,7 +94,6 @@ def parse_session_params(session_path: Path, group: int):
 
     `group` is 1-based on the CLI (matches Klusters convention)."""
     yaml_path = session_path.with_suffix(".yaml")
-    xml_path = session_path.with_suffix(".xml")
 
     if yaml_path.is_file():
         try:
@@ -131,38 +129,9 @@ def parse_session_params(session_path: Path, group: int):
             "schemaSource": str(yaml_path),
         }
 
-    if xml_path.is_file():
-        tree = ET.parse(xml_path)
-        root = tree.getroot()
-        sr_node = root.find(".//acquisitionSystem/samplingRate")
-        sampling_rate = float(sr_node.text) if sr_node is not None else 20000.0
-        sd_groups = root.findall(".//spikeDetection/channelGroups/group")
-        if group < 1 or group > len(sd_groups):
-            raise ValueError(
-                f"group {group} out of range (XML has {len(sd_groups)} groups)"
-            )
-        g = sd_groups[group - 1]
-        chans = [int(c.text) for c in g.findall("./channels/channel")]
-        n_samples_node = g.find("./nSamples")
-        peak_node = g.find("./peakSampleIndex")
-        n_samples = int(n_samples_node.text) if n_samples_node is not None else 32
-        peak_idx = int(peak_node.text) if peak_node is not None else 16
-        return {
-            "nChanGroup": len(chans),
-            "nSamples": n_samples,
-            "peakIdx": peak_idx,
-            "samplingRate": sampling_rate,
-            "channelList": chans,
-            "schemaSource": str(xml_path),
-        }
-
     raise FileNotFoundError(
-        f"Neither {yaml_path} nor {xml_path} found — session params unavailable"
+        f"{yaml_path} not found — session params unavailable"
     )
-
-
-# Back-compat alias (callers using the old name still work)
-parse_xml = parse_session_params
 
 
 def read_spkD(session_path: Path, group: int, n_chan: int, n_samples: int) -> np.ndarray:

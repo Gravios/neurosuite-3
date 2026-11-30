@@ -104,7 +104,7 @@ cleanFil=$cleanStem.fil
 
 echo_info "High-pass filtering $cleanDat → $cleanFil"
 
-# Chunk size: read from session XML (same parameter as ndm_hipass), default 128 MiB
+# Chunk size: read from the session YAML (same parameter as ndm_hipass), default 128 MiB
 chunkSize=$(yaml_read $session \
 	"//program/n[.='ndm_hipass']/../parameters/parameter/n[.='chunkSize']/../value")
 chunkSize=${chunkSize:-134217728}

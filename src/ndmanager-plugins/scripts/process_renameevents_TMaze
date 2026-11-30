@@ -18,10 +18,10 @@
 program=$(basename $0)
 if [ $# -ne 1 ]
 then
-	echo_error "usage: $program xml-file"
+	echo_error "usage: $program SESSION"
 	exit $GENERAL_ERROR
 fi
-session=${1%.xml}
+session=${1%.yaml}; session=${session%.yml}
 
 # Transform arcane codes into human-readable event messages
 [ -z "$(ls $session*evt 2> /dev/null)" ] && exit $NO_ERROR

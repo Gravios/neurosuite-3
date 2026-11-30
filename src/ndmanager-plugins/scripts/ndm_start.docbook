@@ -38,7 +38,7 @@
 				<term><replaceable>template</replaceable></term>
 				<listitem>
 					<para>
-						template parameter file, <filename>.yaml</filename>, <filename>.yml</filename> or (legacy) <filename>.xml</filename>, given with or without its extension. Optional: the default is the name of the current directory.
+						template parameter file, <filename>.yaml</filename> or <filename>.yml</filename>, given with or without its extension (a legacy <filename>.xml</filename> is refused: convert it with <command>ndm xml2yaml</command>). Optional: the default is the name of the current directory.
 					</para>
 				</listitem>
 			</varlistentry>
@@ -113,7 +113,7 @@ RadialMaze-Rat-15-20090718-03-sleep-filtered.smr
 
 		<refsect2><title>Template parameter file</title>
 			<para>
-				The template parameter file can have any arbitrary name. It is copied into each data directory as <filename><replaceable>directory</replaceable>.yaml</filename> (same extension as the template), with the session date set from the directory name (<literal>generalInfo.date</literal> in YAML, <literal>&lt;date&gt;</literal> in XML).
+				The template parameter file can have any arbitrary name. It is copied into each data directory as <filename><replaceable>directory</replaceable>.yaml</filename> (same extension as the template), with the session date set from the directory name (<literal>generalInfo.date</literal>).
 			</para>
 		</refsect2>
 

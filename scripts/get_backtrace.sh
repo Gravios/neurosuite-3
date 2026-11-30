@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Run this to get a backtrace of the ndmanager crash.
 # Requires: gdb (sudo apt install gdb)
-# Usage: ./get_backtrace.sh path/to/jg05-20120316.xml
+# Usage: ./get_backtrace.sh path/to/jg05-20120316.yaml
 
-XML="${1:-}"
-if [ -z "$XML" ]; then
-    echo "Usage: $0 path/to/session.xml"
+SESSION="${1:-}"
+if [ -z "$SESSION" ]; then
+    echo "Usage: $0 path/to/session.yaml"
     exit 1
 fi
 
@@ -17,7 +17,7 @@ echo "Copy and paste the full backtrace output."
 echo ""
 
 LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe QT_XCB_GL_INTEGRATION=none \
-gdb -ex run -ex "bt full" -ex quit --args ndmanager "$XML" 2>&1 | tee /tmp/ndmanager_crash.txt
+gdb -ex run -ex "bt full" -ex quit --args ndmanager "$SESSION" 2>&1 | tee /tmp/ndmanager_crash.txt
 
 echo ""
 echo "Backtrace saved to /tmp/ndmanager_crash.txt"

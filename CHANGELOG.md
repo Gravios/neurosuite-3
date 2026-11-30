@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-11-30 | [ndm: the scripts' XML fallbacks are removed; ndm_recolorchannels edits YAML](#2026-11-30--ndm-the-scripts-xml-fallbacks-are-removed-ndmrecolorchannels-edits-yaml) |
 | 2026-11-30 | [klusters: plugin descriptors are YAML](#2026-11-30--klusters-plugin-descriptors-are-yaml) |
 | 2026-11-30 | [ndm steps read YAML only; xpathReader and libxml2 are removed](#2026-11-30--ndm-steps-read-yaml-only-xpathreader-and-libxml2-are-removed) |
 | 2026-11-30 | [the dead XML files are deleted](#2026-11-30--the-dead-xml-files-are-deleted) |
@@ -374,6 +375,34 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-11-30 — ndm: the scripts' XML fallbacks are removed; ndm_recolorchannels edits YAML
+
+The last XML paths in the scripts go: `ndm_start` takes YAML templates only, `ndm_recolorchannels` edits the session YAML, and `ndm_clean`'s `xml` flag becomes `parameterFiles`. A re-run of `ndm_start` no longer always warns that the folder's YAML was modified.
+
+<details>
+<summary>Details</summary>
+
+**Changed**
+
+- `ndm_start`: the template is `.yaml` or `.yml`; a template that is only `NAME.xml` exits 1 with `ndm xml2yaml NAME.xml`. The XML branches (program list, graph root, the `<date>` edit) are gone.
+- `ndm_recolorchannels` edits the session YAML (it edited XML files only): `color`, `anatomyColor` and `spikeColor` of each channel's `neuroscope: channels: colors:` entry. Only those values change; comments, order and layout stay. `SESSION` alone finds `SESSION.yaml` / `.yml`; a channel without an entry is reported; a bad `-c`, an XML file or a file without the colours list exits 1 unchanged.
+- `ndm_clean`: the flag `xml` is renamed `parameterFiles` (`xml` is still read). It deletes the per-session `.yaml` / `.yml`; a legacy `.xml` is left alone, since neurosuite-3 neither reads nor writes one.
+- `ndm_concatenate` refuses a session that is only `SESSION.xml`, as the other steps do. `ndm_stripdat` no longer tries `SESSION.xml` as YAML. `ndm_subcluster_unmatched` no longer cleans a sandbox `.xml`. `process_renameevents_SPWR` / `_TMaze` take `SESSION`. The `ndm` shell completion offers `.yaml` / `.yml` sessions only.
+- Klusters' recluster sub-session copies `SESSION.yaml` / `.yml`, not a `SESSION.xml`. ndmanager no longer treats `.xml` as a parameter-file extension when it names the session's probe and pipeline files.
+- Top-level `scripts/`: `run_klustakwik*` find the session from its `.yaml`; `footprint_drift_diagnostic.py` and `view_pca_eigenvectors.py` read the YAML only; `get_backtrace.sh` and the `run_kkexp_*` notes name the YAML.
+
+**Fixed**
+
+- `ndm_start` re-run on a folder warned "modified since last batch processing" every time and stopped on `mv -i`: the `diff -I "  date: "` that ignores the date line split its pattern into words and always failed. It is `diff -I '^  date: '` now.
+
+**Docs:** `ndm_start.md` and its docbook, `channel-manipulation.md` (`ndm_recolorchannels`) and its docbook, `ndm_clean.md`, `ndm_stripdat.md`, the commands index, `PLUGIN_API.md` §3b; the comments in `ndm_hipass`, `ndm_redetectspikes`, `ndm_spikegrouper` and others that named XML.
+
+**Tests:** `test_recolorchannels.sh` — block and flow entries recoloured with nothing else changed (byte comparison), a missing channel; NEGATIVE CONTROLS: an XML file, three bad `-c`, no colours list, each exit 1 with the file unchanged. `test_start_clean_yaml.sh` — `ndm_start` dates the folder's YAML, a re-run does not warn, an XML template is refused; NEGATIVE CONTROL: an edited folder YAML warns; `ndm_clean` deletes per-session YAMLs, keeps `SESSION.yaml` and the `.xml` files; `parameterFiles: false` and `xml: false` keep them. On the previous tree the re-run, the refusal and the clean checks fail.
+
+</details>
 
 ---
 

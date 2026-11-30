@@ -6,7 +6,7 @@
 	</refmeta>
 
 	<refnamediv>
-		<refname>ndm_recolorchannels</refname><refpurpose>change channel colors in a XML parameter file.</refpurpose>
+		<refname>ndm_recolorchannels</refname><refpurpose>change channel display colors in a session YAML.</refpurpose>
 	</refnamediv>
 
 	<refsynopsisdiv>
@@ -19,7 +19,7 @@
 			<option>-c</option> <replaceable>channel1</replaceable>[-<replaceable>channel2</replaceable>],<replaceable>color</replaceable>...
 		</arg>
 		<arg choice="plain">
-			<replaceable>xml_file</replaceable>
+			<replaceable>SESSION.yaml</replaceable>
 		</arg>
 		</cmdsynopsis>
 	</refsynopsisdiv>
@@ -27,7 +27,10 @@
 	<refsect1>
 		<title>Description</title>
 		<para>
-			<command>ndm_recolorchannels</command> changes channel colors in a XML parameter file.
+			<command>ndm_recolorchannels</command> changes channel display colors in a session YAML: the
+			color, anatomyColor and spikeColor of each channel's entry in neuroscope: channels: colors:.
+			Only those values change; comments, order and layout stay.  A legacy XML file is refused,
+			with the command that converts it (ndm xml2yaml).
 		</para>
 	</refsect1>
 
@@ -43,10 +46,10 @@
 				</listitem>
 			</varlistentry>
 			<varlistentry>
-				<term><replaceable>xml_file</replaceable></term>
+				<term><replaceable>SESSION.yaml</replaceable></term>
 				<listitem>
 					<para>
-						XML parameter file
+						session parameter file (SESSION alone: SESSION.yaml or SESSION.yml)
 					</para>
 				</listitem>
 			</varlistentry>
@@ -56,7 +59,7 @@
 			For example, to recolor tetrode 1 in red, tetrode 2 in green and channel 17 in blue:
 		</para>
 		<programlisting>
-# ndm_recolorchannels -c 0-3,ff0000 -c 4-7,00ff00 -c 17,0000ff file.xml
+# ndm_recolorchannels -c 0-3,ff0000 -c 4-7,00ff00 -c 17,0000ff session.yaml
 		</programlisting>
 	</refsect1>
 

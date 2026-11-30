@@ -13,7 +13,7 @@ Usage
 
 Options
   --pca-dir DIR       directory containing .pca.N / .pcaD.N files (default: cwd)
-  --sampling-rate HZ  for x-axis labelling in ms (default: auto from .yaml/.xml)
+  --sampling-rate HZ  for x-axis labelling in ms (default: auto from the session .yaml)
   --save PREFIX       save figures as PREFIX_<variant>_groupN.pdf instead of displaying
   --variant {raw,stderiv,both}
                       which variant(s) to display (default: both)
@@ -184,8 +184,8 @@ def read_pca_file(path):
 
 
 def detect_sampling_rate(session_name, pca_dir):
-    """Try to read samplingRate from a .yaml or .xml session file."""
-    for ext in (".yaml", ".yml", ".xml"):
+    """Try to read samplingRate from the .yaml / .yml session file."""
+    for ext in (".yaml", ".yml"):
         path = os.path.join(pca_dir, session_name + ext)
         if not os.path.exists(path):
             path = session_name + ext

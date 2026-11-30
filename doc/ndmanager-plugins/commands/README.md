@@ -45,7 +45,7 @@ Every step can also be run through [`ndm`](ndm.md): `ndm detectspikes` is
 | [`ndm_mergedat`](channel-manipulation.md) | Merge `.dat` files of parallel systems channel-wise |
 | [`ndm_extractchannels`](channel-manipulation.md) | Keep, scale or re-reference channels |
 | [`ndm_reorderchannels`](channel-manipulation.md) | Reorder channels |
-| [`ndm_recolorchannels`](channel-manipulation.md) | Channel display colours (XML parameter files) |
+| [`ndm_recolorchannels`](channel-manipulation.md) | Channel display colours in the session YAML |
 | [`ndm_concatenate`](channel-manipulation.md) | Concatenate a day's sessions |
 | [`ndm_xml2yaml`](ndm_xml2yaml.md) | Convert a legacy `.xml` parameter file |
 | [`ndm_databank`](ndm_databank.md) | Show the session's [databank layout](../formats/databank.md), or move its files to another (`flat` ↔ `units`) |

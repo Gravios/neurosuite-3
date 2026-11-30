@@ -41,7 +41,7 @@ resample	Resample .dat files to a common rate
 mergedat	Merge .dat files of parallel systems channel-wise
 extractchannels	Keep, scale or re-reference channels
 reorderchannels	Reorder channels
-recolorchannels	Channel display colours (XML parameter files)
+recolorchannels	Channel display colours in the session YAML
 concatenate	Concatenate a day'"'"'s sessions
 xml2yaml	Convert a legacy .xml parameter file
 databank	Show the databank layout, or move the session to another

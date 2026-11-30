@@ -32,8 +32,8 @@
 #//   Original .res, .spk (and .fet / .clu if present) are copied to
 #//   <session>_spikecleaner_backup/ before modification.
 #//
-#//   Parameter file (YAML or XML)
-#//   ----------------------------
+#//   Parameter file (YAML)
+#//   ---------------------
 #//   Optional program-specific parameters under ndm_spikecleaner:
 #//
 #//     removeFlatChannels    1 = also remove constant (non-zero) channels

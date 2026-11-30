@@ -181,7 +181,7 @@ private:
     /** Directory of the session file; empty while it has none. */
     QString sessionDir() const;
 
-    /** Session file name without its .yaml/.yml/.xml extension. */
+    /** Session file name without its .yaml/.yml extension. */
     QString sessionStem() const;
 
     enum class ExistingFile { Write, Keep, Cancel };

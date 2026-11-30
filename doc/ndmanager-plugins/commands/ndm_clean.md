@@ -23,14 +23,14 @@ name:
 | Parameter | Deletes | Keeps |
 |---|---|---|
 | `wideband` | every file ending in `dat` whose name does not contain `SESSION.dat` | `SESSION.dat` |
-| `xml` | every `*.xml`, `*.yaml`, `*.yml` | `SESSION.xml`, `SESSION.yaml`, `SESSION.yml` |
+| `parameterFiles` | every `*.yaml`, `*.yml` (a legacy `*.xml` is left alone) | `SESSION.yaml`, `SESSION.yml` |
 | `hipass` | `SESSION.fil` | — |
 | `spots` | every `*spots` file | — |
 | `pos` | every file ending in `pos` whose name does not contain `SESSION.pos` | `SESSION.pos` |
 
 The patterns are broad. With the defaults, `wideband` also deletes
 `SESSION-spkclean.dat` ([`ndm_stripdat`](ndm_stripdat.md)) and
-`SESSION-emgclean.dat` (`ndm_extractemg`), and `xml` also deletes YAML outputs
+`SESSION-emgclean.dat` (`ndm_extractemg`), and `parameterFiles` also deletes YAML outputs
 such as `SESSION.plexon.yaml` ([`ndm_plx2dat`](ndm_plx2dat.md)). Set those
 flags to `false` when you need such files, and run `ndm_clean` only after the
 `.fil` is no longer needed (it is the input of spike detection and
@@ -44,7 +44,7 @@ block to change a default (see [parameters](../parameters.md)).
 | Name | Default | Meaning |
 |---|---|---|
 | `wideband` | `true` | Delete the single-session wide-band `.dat` files |
-| `xml` | `true` | Delete the single-session parameter files (`.xml`, `.yaml`, `.yml`) |
+| `parameterFiles` | `true` | Delete the single-session parameter files (`.yaml`, `.yml`). Its old name, `xml`, is still read |
 | `hipass` | `true` | Delete `SESSION.fil` |
 | `spots` | `false` | Delete `.spots` files |
 | `pos` | `false` | Delete single-session `.pos` files |

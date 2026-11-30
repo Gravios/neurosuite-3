@@ -64,14 +64,14 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 
-# Auto-detect basename from .xml if not supplied
+# Auto-detect basename from the session YAML if not supplied
 if [[ -z "$BASENAME" ]]; then
-    local_xml=(*.xml(N))
-    if [[ ${#local_xml[@]} -eq 0 ]]; then
+    local_yaml=(*.yaml(N))
+    if [[ ${#local_yaml[@]} -eq 0 ]]; then
         echo "Could not detect basename. Supply it as the first argument." >&2
         exit 1
     fi
-    BASENAME="${local_xml[1]:r}"
+    BASENAME="${local_yaml[1]:r}"
     echo "No basename supplied – using detected: $BASENAME"
 fi
 

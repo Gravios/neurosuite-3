@@ -7,7 +7,7 @@ ndm_start [template.yaml] [base1 base2 ...]
 NDM_PIPELINE=<name> ndm_start [template.yaml] [base1 ...]
 ```
 
-**Input:** a template parameter file (`.yaml`, `.yml` or legacy `.xml`) in the
+**Input:** a template parameter file (`.yaml` or `.yml`) in the
 current directory, the data directories `<base>-<suffix>/` beside it, and
 optionally a pipeline file `<template>.ndm.<name>.pipeline`
 
@@ -24,11 +24,12 @@ directory, decides which plugins to run and in which order, and calls them one
 after another.
 
 Run it from the directory that holds the template and the data directories.
-Only the base name of the first argument is used (`.xml`, `.yaml`, `.yml` are
+Only the base name of the first argument is used (`.yaml`, `.yml` are
 stripped), and the parameter file is looked up in the current directory as
-`<name>.yaml`, then `.yml`, then `.xml`. Without arguments the template is
-named after the current directory. If no parameter file is found, `ndm_start`
-exits with 11.
+`<name>.yaml`, then `.yml`. Without arguments the template is named after the
+current directory. If no parameter file is found, `ndm_start` exits with 11; a
+template that is only a legacy `<name>.xml` exits 1 with the command that
+converts it ([`ndm xml2yaml`](ndm_xml2yaml.md)).
 
 ### Directory layout
 
@@ -54,9 +55,9 @@ warning):
 
 1. Create `B/` if needed, copy the template into it and `cd` there.
 2. Write the date found in `B` (`YYYYMMDD` or `YYYY-MM-DD`) into the `date:`
-   field (`<date>` in XML); warn if the name holds no date.
-3. Rename the copy to `B.yaml`. If `B.yaml` already exists and differs, warn
-   and ask (`mv -i`) before replacing it.
+   field; warn if the name holds no date.
+3. Rename the copy to `B.yaml`. If `B.yaml` already exists and differs in more
+   than its `date:` line, warn and ask (`mv -i`) before replacing it.
 4. List the sessions: the file names in every `../B-<suffix>/`, cut before
    `-<suffix>`. For each session `S`, copy `B.yaml` to `S.yaml`; if `S.yaml`
    exists and differs, warn and ask (`cp -i`).
@@ -74,7 +75,7 @@ this order:
 | # | Mode | Used when | Plugin order |
 |---|---|---|---|
 | 1 | Pipeline file | `<template>.ndm.<name>.pipeline` exists in the current directory and lists at least one plugin | Topological sort of the file's graph |
-| 2 | In-YAML graph | `programs[0]` of the template is `ndm_start` (for an `.xml` template: any `<program>` is named `ndm_start`) | Order of `programs:` |
+| 2 | In-YAML graph | `programs[0]` of the template is `ndm_start` | Order of `programs:` |
 | 3 | Legacy flags | neither of the above | Fixed sequence gated by the flag parameters |
 
 The chosen mode is printed (`ndm_start: pipeline file '…'`, `in-YAML graph
@@ -109,7 +110,7 @@ NDM_PIPELINE=best ndm_start RadialMaze.yaml        # RadialMaze.ndm.best.pipelin
 ```
 
 **2 — In-YAML graph.** Every `programs:` entry after `ndm_start` is run, in
-file order (with XML, every `<program>` except `ndm_start`). There is no
+file order. There is no
 `enabled` field here: an entry in the list is run. `templates/template.yaml`
 starts with `ndm_start` and lists every plugin, so a session copied from it
 unchanged runs all of them; trim `programs:` or use a pipeline file. A

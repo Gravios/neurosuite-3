@@ -89,7 +89,7 @@ Set in the `ndm_stripdat` block (see [parameters](../parameters.md)):
 | `overwrite` | `false` | `true`: regenerate `session-spkclean.dat` even if it exists. |
 | `subtractionMode` | `raw` | `raw`, `model` or `botm`; anything else is an error. |
 | `botmRidge` | `1e-3` | `botm` only: fraction of trace(*C*)/dim added to the covariance diagonal before inversion. Raise it if inversion fails on short recordings. |
-| `autoStrip` | `true` | Generate `session.autostrip.N` from the YAML `units:` block. Not done for XML parameter files. |
+| `autoStrip` | `true` | Generate `session.autostrip.N` from the YAML `units:` block. Not done when the session has no YAML. |
 | `qualityTags` | `good,great,excellent` | Comma-separated `quality` labels that count as strip-worthy for `autoStrip`. |
 
 `nChannels`, `samplingRate` and `nBits` (default 16) come from

@@ -2,7 +2,7 @@
 
 #////////////////////////////////////////////////////////////////////////////
 #//
-#//   Change channel colors in XML parameter file
+#//   Change channel display colours in a session YAML
 #//
 #//   copyright       (C) 2008-2010 by Michaël Zugaro
 #//   email           michael.zugaro@college-de-france.fr
@@ -20,41 +20,45 @@ source ndm_functions
 
 # Parse parameters
 program=$(basename $0)
-declare -i n=0
+pairs=()
 while true
 do
 	case $1 in
 		-h|--help)
 			echo ""
-			echo "usage: $program [OPTIONS] xml_file"
-			echo " xml_file           xml parameter file"
+			echo "usage: $program [OPTIONS] SESSION.yaml"
+			echo " SESSION.yaml       session parameter file (SESSION alone: SESSION.yaml or SESSION.yml)"
 			echo " -c ch1-ch2,color   range of channel IDs (counted from 0) and hexadecimal color code"
 			echo "                    (e.g. 000000 = black, ffffff = white, ff0000 = bright red, etc.)"
 			echo ""
+			echo " Sets color, anatomyColor and spikeColor of each channel's neuroscope: channels: colors:"
+			echo " entry; the rest of the file is left as it is."
+			echo ""
 			echo " For example, to recolor tetrode 1 in red, tetrode 2 in green and channel 17 in blue:"
-			echo " # $program -c 0-3,ff0000 -c 4-7,00ff00 -c 17,0000ff file.xml"
+			echo " # $program -c 0-3,ff0000 -c 4-7,00ff00 -c 17,0000ff session.yaml"
 			echo ""
 			exit $NO_ERROR
 			;;
 		-c)
-			rgb=$(echo $2|cut -f 2 -d ',')
-			channels=$(echo $2|cut -f 1 -d ',')
-			first=$(echo $channels|cut -f 1 -d '-')
-			last=$(echo $channels|cut -f 2 -d '-')
-			[ -z "$last" ] && last=$first
-			k=$(($last-$first+1))
-			for ((i=0;i<$k;i++))
+			rgb=${2#*,}
+			channels=${2%%,*}
+			first=${channels%%-*}
+			last=${channels#*-}
+			if ! [[ "$first" =~ ^[0-9]+$ && "$last" =~ ^[0-9]+$ && "$rgb" =~ ^[0-9a-fA-F]{6}$ && "$2" == *,* ]] || [ "$last" -lt "$first" ]
+			then
+				echo_error "bad -c '$2' (expected FIRST[-LAST],RRGGBB, e.g. 0-3,ff0000)"
+				exit $GENERAL_ERROR
+			fi
+			for ((i=first;i<=last;i++))
 			do
-				channel[$n]=$(($first+$i))
-				color[$n]=$rgb
-				n=$n+1
+				pairs+=("$i:$rgb")
 			done
 			shift 2
 			;;
 		*)
 			if [ -z "$1" ]
 			then
-				echo_error "missing xml_file"
+				echo_error "missing parameter file"
 				exit $GENERAL_ERROR
 			elif [ "${1:0:1}" == '-' ]
 			then
@@ -67,15 +71,75 @@ do
 	esac
 done
 
-# Check parameter file
+# The parameter file: SESSION.yaml / SESSION.yml, or SESSION; a legacy .xml is refused
 file=$1
+case "$file" in
+	*.xml) ndm_reject_xml "${file%.xml}" ;;
+	*.yaml|*.yml) ;;
+	*)
+		if [ -f "$file.yaml" ]; then file=$file.yaml
+		elif [ -f "$file.yml" ]; then file=$file.yml
+		elif [ -f "$file.xml" ]; then ndm_reject_xml "$file"
+		fi
+		;;
+esac
 [ ! -f "$file" ] && echo_error "missing parameter file '$file'" && exit $GENERAL_ERROR
+[ ${#pairs[@]} -eq 0 ] && exit $NO_ERROR
 
-command=""
-for ((i=0;i<n;i++))
-do
-	s="<channel>${channel[$i]}<\/channel>"
-	command='/'$s'/N;/'$s'/N;/'$s'/s/#....../#'${color[$i]}'/g;'$command
-done
+# Replace the colour values in place: only those scalars change, so comments, order and layout stay.
+python3 - "$file" "${pairs[@]}" <<'PYEOF' || exit $GENERAL_ERROR
+import os, sys
+import yaml
 
-[ ! -z "$command" ] && ndm_sed_inplace "$file" -e "$command"
+path, pairs = sys.argv[1], sys.argv[2:]
+want = {}
+for p in pairs:                                   # the last -c for a channel wins
+    ch, rgb = p.split(":")
+    want[int(ch)] = rgb.lower()
+
+with open(path, encoding="utf-8") as fh:
+    text = fh.read()
+try:
+    root = yaml.compose(text)
+except yaml.YAMLError as e:
+    sys.exit(f"{path}: not valid YAML: {e}")
+
+
+def get(node, key):
+    if isinstance(node, yaml.MappingNode):
+        for k, v in node.value:
+            if isinstance(k, yaml.ScalarNode) and k.value == key:
+                return v
+    return None
+
+
+colors = get(get(get(root, "neuroscope"), "channels"), "colors")
+if not isinstance(colors, yaml.SequenceNode):
+    sys.exit(f"{path}: no neuroscope: channels: colors: list (set the colours once in ndmanager)")
+
+spans, done = [], set()
+for entry in colors.value:
+    ch = get(entry, "channel")
+    try:
+        c = int(ch.value) if isinstance(ch, yaml.ScalarNode) else None
+    except ValueError:
+        c = None
+    if c not in want:
+        continue
+    for key in ("color", "anatomyColor", "spikeColor"):
+        v = get(entry, key)
+        if isinstance(v, yaml.ScalarNode):
+            spans.append((v.start_mark.index, v.end_mark.index, f'"#{want[c]}"'))
+    done.add(c)
+
+missing = sorted(set(want) - done)
+if missing:
+    print(f"warning: no colour entry for channel(s) {', '.join(map(str, missing))}: left as they are",
+          file=sys.stderr)
+for start, end, new in sorted(spans, reverse=True):
+    text = text[:start] + new + text[end:]
+tmp = path + ".recolor.tmp"
+with open(tmp, "w", encoding="utf-8") as fh:
+    fh.write(text)
+os.replace(tmp, path)
+PYEOF

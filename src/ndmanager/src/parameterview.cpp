@@ -1235,14 +1235,13 @@ QString ParameterView::sessionBasePath() const
     const QString url = doc.url();
     if (url.isEmpty()) return QString();
     QFileInfo fi(url);
-    // Strip the parameter-file extension (.yaml, .yml, .xml).  Anything
+    // Strip the parameter-file extension (.yaml, .yml).  Anything
     // else is left intact — e.g. a user-named "session.archived.yaml"
     // becomes "session.archived" which is a fine pipeline-file basename.
     QString stem = fi.completeBaseName();
     const QString suffix = fi.suffix().toLower();
     if (suffix == QLatin1String("yaml") ||
-        suffix == QLatin1String("yml") ||
-        suffix == QLatin1String("xml")) {
+        suffix == QLatin1String("yml")) {
         // completeBaseName already strips the final extension, so stem is
         // already correct.
     } else {

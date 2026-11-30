@@ -35,8 +35,8 @@
 #//   before modification.  Other files (.clu, .fet) are also backed up and
 #//   filtered when present.
 #//
-#//   Parameter file (YAML or XML)
-#//   ----------------------------
+#//   Parameter file (YAML)
+#//   ---------------------
 #//   Optional program-specific parameters under the script name
 #//   ndm_denoiseuniform:
 #//

@@ -81,13 +81,12 @@ fi
 check_commands_installed process_medianfilter
 windowHalfLength=$(read_script_parameter $session windowHalfLength)
 # chunkSize: bytes to process per pass (default 64 GiB).
-# Can be overridden per-session in the XML <ndm_hipass> parameters block.
-# Uses yaml_read directly with the correct <n> element XPath (not read_script_parameter
-# which incorrectly searches for <name> elements).
+# Can be overridden per session in the session YAML's ndm_hipass block (read with
+# yaml_read's program-parameter path).
 chunkSize=$(yaml_read $session "//program/n[.='ndm_hipass']/../parameters/parameter/n[.='chunkSize']/../value")
 chunkSize=${chunkSize:-134217728}   # default: 128 MiB = 128*1024*1024
 
-# Cap at 512 MiB regardless of what the XML says, to prevent OOM on large
+# Cap at 512 MiB regardless of the session's value, to prevent OOM on large
 # multi-channel recordings where the old 64 GiB default caused bad_alloc.
 maxChunkSize=536870912   # 512 MiB
 if [ "$chunkSize" -gt "$maxChunkSize" ] 2>/dev/null; then

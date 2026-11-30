@@ -52,8 +52,8 @@ OUT_DIR=/datum/staging_kkexp_v5/group${GROUP}
 mkdir -p "${OUT_DIR}"
 cp -av "${SESSION_DIR}/${SESSION_BASE}".{fet,fil,res,spk,clu}.${GROUP} "${OUT_DIR}/" \
     2>/dev/null || true
-# .xml is required for nChan/nSamplesPerSpike discovery.
-cp -av "${SESSION_DIR}/${SESSION_BASE}.xml" "${OUT_DIR}/" 2>/dev/null || true
+# the session YAML is required for nChan/nSamplesPerSpike discovery.
+cp -av "${SESSION_DIR}/${SESSION_BASE}.yaml" "${OUT_DIR}/" 2>/dev/null || true
 
 cd "${OUT_DIR}"
 
@@ -206,4 +206,4 @@ grep -E "\[Phase 5\] WARNING: MergeChunkModels produced" "${LOG}" || echo "  (no
 
 echo "" | tee -a "${LOG}"
 echo "Done.  Open in klusters:" | tee -a "${LOG}"
-echo "  klusters ${OUT_DIR}/${SESSION_BASE}.xml" | tee -a "${LOG}"
+echo "  klusters ${OUT_DIR}/${SESSION_BASE}.yaml" | tee -a "${LOG}"

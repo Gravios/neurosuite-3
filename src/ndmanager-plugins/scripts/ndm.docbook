@@ -407,7 +407,7 @@
 					<term><command moreinfo="refentry">ndm_recolorchannels</command></term>
 					<listitem>
 						<para>
-							change channel colors in a XML parameter file.
+							change channel display colors in a session YAML.
 						</para>
 					</listitem>
 				</varlistentry>

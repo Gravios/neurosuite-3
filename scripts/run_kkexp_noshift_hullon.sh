@@ -22,7 +22,7 @@
 #
 # Pre-conditions: patches 0001-0010 applied to neurosuite-3 and the
 # binary rebuilt.  Run from the directory containing
-# sirotaA-jg-000005-20120312.fet.6 / .spk.6 / .res.6 / .fil / .xml.
+# sirotaA-jg-000005-20120312.fet.6 / .spk.6 / .res.6 / .fil / .yaml.
 #
 # Expected runtime on the user's nphy-069 (Ryzen 9800X3D, 16 threads):
 #   ~5-15 min on 189k spikes / 36 chunks, depending on how aggressive

@@ -37,13 +37,13 @@ print_header "$session - Cleaning"
 # ////////////////////////////////////////////////////////////////////////////////////////////////
 
 delete_wideband=$(read_script_parameter $session wideband)
-delete_xml=$(read_script_parameter $session xml)
+delete_params=$(read_script_parameter $session parameterFiles xml)   # xml: its old name
 delete_hipass=$(read_script_parameter $session hipass)
 delete_spots=$(read_script_parameter $session spots)
 delete_pos=$(read_script_parameter $session pos)
 
 check_optional_variable $delete_wideband || delete_wideband=true
-check_optional_variable $delete_xml || delete_xml=true
+check_optional_variable $delete_params || delete_params=true
 check_optional_variable $delete_hipass || delete_hipass=true
 check_optional_variable $delete_spots || delete_spots=false
 check_optional_variable $delete_pos || delete_pos=false
@@ -57,10 +57,11 @@ then
 	wideband_files=$(ls *dat | grep -v $session.dat 2>/dev/null)
 	[ ! -z "$wideband_files" ] && rm -f $wideband_files
 fi
-if $delete_xml
+if $delete_params
 then
-	# Remove per-session parameter files (xml, yaml, yml) but keep the directory-level one
-	param_files=$(ls *.xml *.yaml *.yml 2>/dev/null | grep -v "^$session\.xml$" | grep -v "^$session\.yaml$" | grep -v "^$session\.yml$" || true)
+	# Remove per-session parameter files (yaml, yml) but keep the directory-level one.  A legacy
+	# .xml is not touched: neurosuite-3 neither reads nor writes one.
+	param_files=$(ls *.yaml *.yml 2>/dev/null | grep -v "^$session\.yaml$" | grep -v "^$session\.yml$" || true)
 	[ ! -z "$param_files" ] && rm -f $param_files
 fi
 if $delete_spots

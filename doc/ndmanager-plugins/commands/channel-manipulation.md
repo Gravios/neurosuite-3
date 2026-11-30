@@ -1,9 +1,9 @@
 # Channel and data manipulation
 
 Scripts that resample, merge, select, reorder and concatenate `.dat`
-files, plus a legacy colour editor for XML parameter files.
+files, plus a colour editor for the session YAML.
 
-**Contents:** [`ndm_resample`](#ndm_resample--resample-per-suffix-dat-files) · [`ndm_mergedat`](#ndm_mergedat--merge-per-suffix-dat-files) · [`ndm_extractchannels`](#ndm_extractchannels--keep-a-subset-of-channels) · [`ndm_reorderchannels`](#ndm_reorderchannels--permute-channels) · [`ndm_recolorchannels`](#ndm_recolorchannels--channel-colours-in-an-xml-file) · [`ndm_concatenate`](#ndm_concatenate--concatenate-the-sessions-of-a-directory)
+**Contents:** [`ndm_resample`](#ndm_resample--resample-per-suffix-dat-files) · [`ndm_mergedat`](#ndm_mergedat--merge-per-suffix-dat-files) · [`ndm_extractchannels`](#ndm_extractchannels--keep-a-subset-of-channels) · [`ndm_reorderchannels`](#ndm_reorderchannels--permute-channels) · [`ndm_recolorchannels`](#ndm_recolorchannels--channel-colours-in-the-session-yaml) · [`ndm_concatenate`](#ndm_concatenate--concatenate-the-sessions-of-a-directory)
 
 Except for `ndm_recolorchannels`, each takes the session YAML (or nothing,
 to use the current directory name) as its only argument and reads its
@@ -170,28 +170,31 @@ required.
 
 ---
 
-## `ndm_recolorchannels` — channel colours in an XML file
+## `ndm_recolorchannels` — channel colours in the session YAML
 
 ### Synopsis
 
 ```bash
-ndm_recolorchannels -c FIRST[-LAST],RRGGBB [-c ...] SESSION.xml
+ndm_recolorchannels -c FIRST[-LAST],RRGGBB [-c ...] SESSION.yaml
 ```
 
-**Input / output:** `SESSION.xml`, edited in place
+**Input / output:** `SESSION.yaml` (or `SESSION.yml`; `SESSION` alone finds either), edited in place
 
 ### Description
 
 Sets the NeuroScope display colour of a range of channels (0-based,
-inclusive) to a hexadecimal colour without `#`. It works on legacy XML
-parameter files only and takes no parameters from the `programs:`
-section. For a YAML session, edit the NeuroScope channel colours in
-the YAML or in ndManager. Display only — it has no effect on any
-processing.
+inclusive) to a hexadecimal colour without `#`: the `color`,
+`anatomyColor` and `spikeColor` of the channel's entry in
+`neuroscope: channels: colors:`. Only those values change; comments, order
+and layout stay. A channel without an entry is reported and left alone; a
+file without the list (set the colours once in ndManager) exits 1 unchanged.
+A legacy `SESSION.xml` is refused, with the command that converts it
+([`ndm xml2yaml`](ndm_xml2yaml.md)). It takes no parameters from the
+`programs:` section. Display only — it has no effect on any processing.
 
 ```bash
 # tetrode 1 red, tetrode 2 green, channel 17 blue
-ndm_recolorchannels -c 0-3,ff0000 -c 4-7,00ff00 -c 17,0000ff session.xml
+ndm_recolorchannels -c 0-3,ff0000 -c 4-7,00ff00 -c 17,0000ff session.yaml
 ```
 
 ---

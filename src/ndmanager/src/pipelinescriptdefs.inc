@@ -357,7 +357,7 @@
 // ── output ──
 { "ndm_clean", "Clean", "Remove intermediate files", "output", "",
     {{ "wideband", "true", "Optional" },
-     { "xml", "true", "Optional" },
+     { "parameterFiles", "true", "Optional" },
      { "hipass", "true", "Optional" },
      { "spots", "false", "Optional" },
      { "pos", "false", "Optional" }} },

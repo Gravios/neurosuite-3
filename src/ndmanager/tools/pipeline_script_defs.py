@@ -142,7 +142,7 @@ META = [
      [("timeRange", ""), "inputExtension"], False),   # template value is an example
     # ── Output ──
     ("ndm_clean", "Clean", "Remove intermediate files", "output", "",
-     ["hipass", "wideband", "xml", "pos", "spots"], False),
+     ["hipass", "wideband", "parameterFiles", "pos", "spots"], False),
 ]
 
 

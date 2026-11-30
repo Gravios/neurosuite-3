@@ -268,7 +268,7 @@ mapGroupToProbeIdx()
 import sys, yaml, os
 group   = int(sys.argv[1])
 session = sys.argv[2]
-yamlfile = next((session + e for e in ('.yaml', '.yml', '.xml')
+yamlfile = next((session + e for e in ('.yaml', '.yml')
                  if os.path.isfile(session + e)), None)
 if not yamlfile:
     print(1); sys.exit(0)
@@ -320,7 +320,7 @@ tag_set     = set(tag_list)
 yamlfile = next((session + e for e in ('.yaml', '.yml')
                  if os.path.isfile(session + e)), None)
 if not yamlfile:
-    sys.exit(1)                  # XML-only sessions: skip auto-gen
+    sys.exit(1)                  # no session YAML: skip auto-gen
 try:
     with open(yamlfile) as f:
         param = yaml.safe_load(f)

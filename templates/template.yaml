@@ -3777,7 +3777,7 @@ programs:
       # - name: wideband
       #   value: 'true'
       #   status: Optional
-      # - name: xml
+      # - name: parameterFiles
       #   value: 'true'
       #   status: Optional
       # - name: hipass
@@ -3798,9 +3798,10 @@ programs:
 
       Delete single-session wideband data files (default = true).
 
-      # xml
+      # parameterFiles
 
-      Delete single-session xml files (default = true).
+      Delete the single-session parameter files, .yaml and .yml (default =
+      true; its old name, xml, is still read).  A legacy .xml is left alone.
 
       # hipass
 

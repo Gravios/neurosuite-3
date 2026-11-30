@@ -60,9 +60,9 @@ exit /b 1
 
 :end_parse_args
 
-:: Auto-detect basename from .xml if not supplied
+:: Auto-detect basename from the session YAML if not supplied
 if "!BASENAME!"=="" (
-    for %%F in (*.xml) do (
+    for %%F in (*.yaml) do (
         set BASENAME=%%~nF
         goto found_basename
     )

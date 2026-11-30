@@ -152,7 +152,7 @@ if [ -n "$thresholdNoise" ]; then
     fi
 fi
 
-# Fallback defaults — normally supplied by the XML descriptor.
+# Fallback defaults — normally supplied by the session's ndm_reextractspikes block.
 reextractThresholdFactor=${reextractThresholdFactor:-$(unset LANG && echo "$thresholdFactor 0.75" \
     | awk '{printf "%g", $1 * $2}')}
 reextractMinClusterSize=${reextractMinClusterSize:-50}

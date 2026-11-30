@@ -7,7 +7,7 @@
 #   ndm <step> <TAB>          session files; for a step that takes a spike
 #                             group (ndm klustakwik, pca, localise, ...), the
 #                             session's group numbers as well
-#   session arguments         *.yaml / *.yml / *.xml files and folders
+#   session arguments         *.yaml / *.yml files and folders
 #
 # A step's options and whether it takes a group come from the usage line the
 # step prints on a wrong command line ("usage: ... [electrodeGroup] [--force]"),
@@ -44,18 +44,17 @@ _ndm_step_usage()
 # Session files and folders matching the word.
 _ndm_sessions()
 {
-    compgen -f -X '!*.@(yaml|yml|xml)' -- "$1"
+    compgen -f -X '!*.@(yaml|yml)' -- "$1"
     compgen -d -- "$1"
 }
 
 # Session arguments the way the steps resolve them: the stem (or the file) of
-# an existing SESSION.yaml / .yml / .xml.
+# an existing SESSION.yaml / .yml.
 _ndm_is_session()
 {
-    local stem=${1%.xml}
-    stem=${stem%.yaml}
+    local stem=${1%.yaml}
     stem=${stem%.yml}
-    [ -n "$stem" ] && { [ -f "$stem.yaml" ] || [ -f "$stem.yml" ] || [ -f "$stem.xml" ]; }
+    [ -n "$stem" ] && { [ -f "$stem.yaml" ] || [ -f "$stem.yml" ]; }
 }
 
 # The words of an option's value in a usage bracket "--name a|b|c" (not the
@@ -105,9 +104,10 @@ _ndm_step()
     # The value of an option.
     if [ -n "$pending" ]; then
         if [ "$pending" = --inputExtension ]; then
-            # The extensions of the session's own files: SESSION.<ext>.
+            # The extensions of the session's own files: SESSION.<ext> (not a parameter file,
+            # nor a legacy SESSION.xml).
             local stem=${session:-${PWD##*/}} f exts=""
-            stem=${stem%.yaml}; stem=${stem%.yml}; stem=${stem%.xml}
+            stem=${stem%.yaml}; stem=${stem%.yml}
             for f in $(compgen -f -- "$stem."); do
                 f=${f#"$stem."}
                 case "$f" in yaml|yml|xml|"") ;; *) exts="$exts"$'\n'"$f" ;; esac

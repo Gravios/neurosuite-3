@@ -1001,8 +1001,7 @@ QString ProbePage::sessionStem() const
     // session.yaml -> session; a name without a parameter-file extension
     // is used whole (as ParameterView::sessionBasePath does).
     const QString suffix = fi.suffix().toLower();
-    if (suffix == QLatin1String("yaml") || suffix == QLatin1String("yml")
-        || suffix == QLatin1String("xml"))
+    if (suffix == QLatin1String("yaml") || suffix == QLatin1String("yml"))
         return fi.completeBaseName();
     return fi.fileName();
 }
