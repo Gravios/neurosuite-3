@@ -36,6 +36,7 @@
 #include <QTimer>
 
 #include <algorithm>
+#include <iterator>
 
 void KlustersApp::populateFeatureSpaceCombo()
 {
@@ -75,7 +76,10 @@ void KlustersApp::populateFeatureSpaceCombo()
         for (int c : doc->localPcaClusters()) ids << QString::number(c);
         const QString shownIds = ids.size() > 4 ? QStringList(ids.mid(0, 4)).join(QStringLiteral(", ")) + QStringLiteral(", …")
                                                 : ids.join(QStringLiteral(", "));
-        featureSpaceCombo->addItem(tr("local PCA  (%1)").arg(shownIds), KlustersDoc::localPcaMethod());
+        const int64_t node = doc->localPcaNode();
+        featureSpaceCombo->addItem(node >= 0 ? tr("local PCA  (node %1: %2)").arg(node).arg(shownIds.isEmpty() ? tr("group") : shownIds)
+                                             : tr("local PCA  (%1)").arg(shownIds),
+                                   KlustersDoc::localPcaMethod());
         featureSpaceCombo->setItemData(featureSpaceCombo->count() - 1,
             tr("A per-channel PCA fitted on %1 %2 alone and applied to every spike.\n"
                "In memory only; pick another space, or press the key again, to leave it.")
@@ -168,6 +172,11 @@ void KlustersApp::slotToggleLocalPca()
         statusBar()->showMessage(tr("Local PCA: select the clusters to fit it on first."), 5000);
         return;
     }
+    // One cluster the curation has a node of: its stored space (formats/pct.md).
+    if (selected.size() == 1) {
+        const int64_t node = doc->pcaTreeNodeOf(selected.first(), childScope);
+        if (node >= 0) { showPcaTreeNodeSpace(node); return; }
+    }
     const int oldDims = doc->nbDimensions();
     const QString from = doc->activeFeatureMethod();
     QString log, err;
@@ -191,6 +200,94 @@ void KlustersApp::slotToggleLocalPca()
     slotStatusMsg(tr("Local PCA of %1 %2 (fitted on them, every spike projected), in place of the %3 features.  "
                      "Shift+Y or another space leaves it; nothing is written.")
                       .arg(selected.size()).arg(childScope ? tr("children") : tr("clusters"), from));
+}
+
+bool KlustersApp::showPcaTreeNodeSpace(int64_t id)
+{
+    if (!doc || doc->url().isEmpty()) return false;
+    if ((featureSpaceCombo && !featureSpaceCombo->isEnabled()) || fileJobRunning()) {
+        statusBar()->showMessage(tr("Wait for the running job to finish before changing the feature space."), 5000);
+        return false;
+    }
+    // A local PCA shown is left first, for the space it was entered from: the node's is shown in its place.
+    QString from = doc->activeFeatureMethod();
+    if (doc->isLocalPcaSpace()) {
+        from = doc->localPcaReturnMethod();
+        if (!showFeatureSpace(from, /*syncFirst*/ false)) return false;
+    }
+    const int oldDims = doc->nbDimensions();
+    QString log, err;
+    QApplication::setOverrideCursor(Qt::WaitCursor);
+    QApplication::processEvents(QEventLoop::ExcludeUserInputEvents);
+    const bool ok = doc->showPcaTreeNode(id, log, &err);
+    QApplication::restoreOverrideCursor();
+    if (!ok) {
+        statusBar()->showMessage(tr("Local PCA: %1").arg(err), 8000);
+        KlustersView* active = activeView();
+        for (KlustersView* v : doc->viewListCopy())
+            if (v) v->reloadWaveformsAndCorrelograms(v == active);
+        return false;
+    }
+    if (!log.trimmed().isEmpty()) qInfo().noquote() << "[local PCA]" << log.trimmed();
+    refreshAfterFeatureSpaceSwitch(oldDims);
+    populateFeatureSpaceCombo();
+    applyFeatureSpaceLocks();
+    const neurosuite::pcatree::Node* n = doc->pcaTreeNode(id);
+    const QString what = !n ? QString() : n->cluster < 0 ? tr("the whole group")
+        : tr("%1 of %2 %3, %4 spikes").arg(QString::fromStdString(n->action), n->layer == 1 ? tr("child") : tr("cluster"))
+              .arg(n->cluster).arg(n->nSpikes);
+    slotStatusMsg(tr("Local PCA of node %1 (%2), in place of the %3 features.  View > Local PCA: Up / Down the Tree, "
+                     "Next Sibling move in the tree; Shift+Y or another space leaves it.").arg(id).arg(what, from));
+    return true;
+}
+
+int64_t KlustersApp::currentPcaTreeNode()
+{
+    if (!doc) return -1;
+    if (doc->isLocalPcaSpace() && doc->localPcaNode() >= 0) return doc->localPcaNode();
+    KlustersView* view = activeView();
+    const bool childScope = doc->isChildClusteringActive();
+    const QList<int> selected = (childScope && childPaletteA) ? childPaletteA->selectedClusters()
+                                                              : (view ? view->clusters() : QList<int>());
+    return selected.size() == 1 ? doc->pcaTreeNodeOf(selected.first(), childScope) : -1;
+}
+
+void KlustersApp::slotLocalPcaUp()
+{
+    const int64_t at = currentPcaTreeNode();
+    const neurosuite::pcatree::Node* n = at >= 0 ? doc->pcaTreeNode(at) : nullptr;
+    if (!n) { statusBar()->showMessage(tr("Local PCA: no node of the tree here -- select one cluster the curation has a node of."), 6000); return; }
+    // From another space the selected cluster's own node is the first step.
+    if (!doc->isLocalPcaSpace() || doc->localPcaNode() < 0) { showPcaTreeNodeSpace(at); return; }
+    if (n->parents.empty()) { statusBar()->showMessage(tr("Local PCA: node %1 is the top of the tree.").arg(at), 5000); return; }
+    showPcaTreeNodeSpace(n->parents.front());
+}
+
+void KlustersApp::slotLocalPcaDown()
+{
+    const int64_t at = currentPcaTreeNode();
+    if (at < 0 || !doc->pcaTreeNode(at)) { statusBar()->showMessage(tr("Local PCA: no node of the tree here -- select one cluster the curation has a node of."), 6000); return; }
+    if (!doc->isLocalPcaSpace() || doc->localPcaNode() < 0) { showPcaTreeNodeSpace(at); return; }
+    const std::vector<int64_t> kids = doc->pcaTreeNodes().childrenOf(at);
+    int64_t next = -1;
+    for (auto it = kids.rbegin(); it != kids.rend() && next < 0; ++it)
+        if (doc->pcaTreeNodeKept(*it)) next = *it;               // the newest step still kept
+    if (next < 0 && !kids.empty()) next = kids.back();
+    if (next < 0) { statusBar()->showMessage(tr("Local PCA: nothing was made from node %1.").arg(at), 5000); return; }
+    showPcaTreeNodeSpace(next);
+}
+
+void KlustersApp::slotLocalPcaSibling()
+{
+    const int64_t at = currentPcaTreeNode();
+    const neurosuite::pcatree::Node* n = at >= 0 ? doc->pcaTreeNode(at) : nullptr;
+    if (!n) { statusBar()->showMessage(tr("Local PCA: no node of the tree here -- select one cluster the curation has a node of."), 6000); return; }
+    if (!doc->isLocalPcaSpace() || doc->localPcaNode() < 0) { showPcaTreeNodeSpace(at); return; }
+    if (n->parents.empty()) { statusBar()->showMessage(tr("Local PCA: the top of the tree has no sibling."), 5000); return; }
+    const std::vector<int64_t> sibs = doc->pcaTreeNodes().childrenOf(n->parents.front());
+    const auto it = std::find(sibs.begin(), sibs.end(), at);
+    if (sibs.size() < 2 || it == sibs.end()) { statusBar()->showMessage(tr("Local PCA: node %1 has no sibling.").arg(at), 5000); return; }
+    showPcaTreeNodeSpace(std::next(it) == sibs.end() ? sibs.front() : *std::next(it));
 }
 
 void KlustersApp::slotCycleFeatureSpace(int step)

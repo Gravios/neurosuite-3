@@ -633,6 +633,15 @@ public:
     /** View > Local PCA of the Selection (Shift+Y): show, or leave, the per-channel PCA space
      *  fitted on the selected clusters (KlustersDoc::showLocalPcaSpace). */
     void slotToggleLocalPca();
+    /** The tree of local PCA spaces (formats/pct.md): its first parent, its newest child, the next
+     *  node of the same parent, from the node shown (or the selected cluster's). */
+    void slotLocalPcaUp();
+    void slotLocalPcaDown();
+    void slotLocalPcaSibling();
+    /** Shows node @p id's space, leaving a local PCA shown first. */
+    bool showPcaTreeNodeSpace(int64_t id);
+    /** The node to move from: the one shown, else the single selected cluster's (-1: none). */
+    int64_t currentPcaTreeNode();
     /** Clusters > Mark Collisions: search the selected clusters (or the children selected in the
      *  child view) for rows holding a second cluster's spike and, on confirmation, name the
      *  partners in the stage's membership (KlustersDoc::scanCollisions / markCollisions). */
@@ -1758,6 +1767,9 @@ private:
     QAction *mNextFeatureSpace     = nullptr;   ///< View > Next Feature Space (Ctrl+Tab)
     QAction *mPreviousFeatureSpace = nullptr;   ///< View > Previous Feature Space (Ctrl+Shift+Tab)
     QAction *mLocalPcaSpace        = nullptr;   ///< View > Local PCA of the Selection (Shift+Y)
+    QAction *mLocalPcaUp           = nullptr;   ///< View > Local PCA: Up the Tree
+    QAction *mLocalPcaDown         = nullptr;   ///< View > Local PCA: Down the Tree
+    QAction *mLocalPcaSibling      = nullptr;   ///< View > Local PCA: Next Sibling
     QAction *mMarkCollisions       = nullptr;   ///< Clusters > Mark Collisions
     QAction *mAddResidualSpikes    = nullptr;   ///< Clusters > Add Residual Spikes as Clusters
     QAction *mRebuildExtendedRecords = nullptr; ///< Clusters > Rebuild Residual Spikes' Extended Records

@@ -2132,6 +2132,7 @@ QJsonObject KlustersApp::selfTestDump(int clusterId) const
     }
     d.insert(QStringLiteral("cluMethod"), doc->cluMethod());
     d.insert(QStringLiteral("active"), doc->activeFeatureMethod());
+    d.insert(QStringLiteral("localPcaNode"), static_cast<double>(doc->isLocalPcaSpace() ? doc->localPcaNode() : -1));
     d.insert(QStringLiteral("modified"), doc->isModified());
     d.insert(QStringLiteral("supersampleFactor"), doc->supersampleFactor());
     d.insert(QStringLiteral("phaseColumn"), doc->supersamplePhaseColumn());

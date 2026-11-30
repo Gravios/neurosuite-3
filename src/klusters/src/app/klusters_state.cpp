@@ -185,6 +185,9 @@ void KlustersApp::slotStateChanged(const QString& state)
         mNextFeatureSpace->setEnabled(false);
         mPreviousFeatureSpace->setEnabled(false);
         mLocalPcaSpace->setEnabled(false);
+        mLocalPcaUp->setEnabled(false);
+        mLocalPcaDown->setEnabled(false);
+        mLocalPcaSibling->setEnabled(false);
         mMarkCollisions->setEnabled(false);
         mAddResidualSpikes->setEnabled(false);
         mRebuildExtendedRecords->setEnabled(false);
@@ -269,6 +272,9 @@ void KlustersApp::slotStateChanged(const QString& state)
         mNextFeatureSpace->setEnabled(true);
         mPreviousFeatureSpace->setEnabled(true);
         mLocalPcaSpace->setEnabled(true);
+        mLocalPcaUp->setEnabled(true);
+        mLocalPcaDown->setEnabled(true);
+        mLocalPcaSibling->setEnabled(true);
         mMarkCollisions->setEnabled(true);
         mAddResidualSpikes->setEnabled(true);
         mRebuildExtendedRecords->setEnabled(true);

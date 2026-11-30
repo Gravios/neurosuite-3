@@ -452,9 +452,20 @@ QList<CommandSpec> KlustersApp::commandTable()
             .shortcut(Qt::SHIFT | Qt::Key_Y)
             .toolTip(tr("Show the selected clusters in a feature space of their own: a per-channel PCA\n"
                      "fitted on their spikes alone (parents, or the children selected in the child view)\n"
-                     "and applied to every spike.  It replaces the features on screen until you press\n"
-                     "the key again or pick another space; nothing is written, and realign and nudge\n"
-                     "leave it first.")).editing();
+                     "and applied to every spike.  One cluster the curation has a node of in its tree\n"
+                     "of local PCA spaces is shown in that node's stored space.  It replaces the features\n"
+                     "on screen until you press the key again or pick another space; nothing is written,\n"
+                     "and realign and nudge leave it first.")).editing();
+    t << CommandSpec("action.localPcaUp", "View", tr("Local PCA: Up the &Tree"), ON(triggered, slotLocalPcaUp))
+            .toolTip(tr("In the tree of local PCA spaces the curation recorded: show the space of the\n"
+                     "cluster(s) the shown one was made from (its first parent), up to the whole group.\n"
+                     "From another space, it starts at the selected cluster's node.")).editing();
+    t << CommandSpec("action.localPcaDown", "View", tr("Local PCA: Down the Tr&ee"), ON(triggered, slotLocalPcaDown))
+            .toolTip(tr("In the tree of local PCA spaces: show the space of the newest cluster made from\n"
+                     "the shown one (a step taken back counts only when nothing else was made).")).editing();
+    t << CommandSpec("action.localPcaSibling", "View", tr("Local PCA: Next Si&bling"), ON(triggered, slotLocalPcaSibling))
+            .toolTip(tr("In the tree of local PCA spaces: show the next cluster made from the same\n"
+                     "parent as the shown one (the other half of a split, say).")).editing();
     t << CommandSpec("action.sortSpikesByTime", "", tr("Sort Spikes by &Time"), ON(triggered, slotSortSpikesByTime))
             .toolTip(tr("Realign and nudge keep each spike in its own row, so the .res can drift "
                      "out of time order.  This sorts the saved .res by time and moves the same "

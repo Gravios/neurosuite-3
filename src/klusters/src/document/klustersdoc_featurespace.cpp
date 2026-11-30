@@ -232,7 +232,7 @@ bool KlustersDoc::switchFeatureSpace(const QString& method, QString& errorInform
     activeFetPath = target.fetPath;
     activeSpkPath = target.spkPath;
     // Left the local PCA space, if that was shown: its table is gone with it.
-    localPcaTable.reset(); localPcaReturn.clear(); localPcaFittedOn.clear(); localPcaChildLayer = false;
+    localPcaTable.reset(); localPcaReturn.clear(); localPcaFittedOn.clear(); localPcaChildLayer = false; localPcaNodeId = -1;
     if (neurosuite::custody::supersampleOf(method.toStdString()) > 1)
         shownOnDemand.insert(method);              // preloadFeatureSpaces keeps it from now on
     return true;
@@ -294,7 +294,6 @@ bool KlustersDoc::showLocalPcaSpace(const QList<int>& clusters, bool childLayer,
     const int nCh      = shown.valid() ? std::min(shown.nCh, nChan) : nChan;
     const int recShift = shown.valid() ? shown.recShift : 0;
     const int data2use = shown.valid() ? shown.data2use : nSamp;
-    const int nPca     = nCh * nComp;
 
     const std::shared_ptr<const QByteArray> spk = SpkMemoryCache::instance().get(activeSpkPath);
     if (!spk || static_cast<qint64>(spk->size()) != static_cast<qint64>(nSpikes) * static_cast<qint64>(rowElems * sizeof(int16_t)))
@@ -316,6 +315,19 @@ bool KlustersDoc::showLocalPcaSpace(const QList<int>& clusters, bool childLayer,
         shown.valid() ? shown.nInputChannels : 0);
     if (!fitted) return fail(tr("The local PCA could not be fitted."));
 
+    log << "local PCA: " << nCh << " ch x " << nComp << " components over samples " << recShift << "+" << data2use
+        << " of " << nSamp << ", fitted on " << fitN << " of the " << fitRows.size() << " spikes of "
+        << clusters.size() << ((childLayer && childData) ? " children" : " clusters") << "; ";
+    return installLocalPca(pca, waveforms, nChan, rowElems, shownTable, clusters, childLayer, -1, log, error);
+}
+
+bool KlustersDoc::installLocalPca(const neurosuite::core::PcaBasis& pca, const int16_t* waveforms, int nChan,
+                                  size_t rowElems, const std::shared_ptr<neurofileio::FetBinaryFile>& shownTable,
+                                  const QList<int>& clusters, bool childLayer, int64_t node, QTextStream& log, QString* error)
+{
+    auto fail = [&](const QString& why) { if (error) *error = why; return false; };
+    const int64_t nSpikes = static_cast<int64_t>(clusteringData->totalNbOfSpikes());
+    const int nPca = pca.nCh * pca.nComp, recShift = pca.recShift;
     // The new table: the local PCA columns, then the shown table's columns from the same
     // position on (its extra features and the time); with fewer columns there, only its time.
     const int srcF  = shownTable->nFeatures;
@@ -358,12 +370,65 @@ bool KlustersDoc::showLocalPcaSpace(const QList<int>& clusters, bool childLayer,
     localPcaFittedOn   = clusters;
     localPcaChildLayer = childLayer && childData;
     localPcaTable      = table;
+    localPcaNodeId     = node;
     activeMethod       = localPcaMethod();
-    log << "local PCA: " << nCh << " ch x " << nComp << " components over samples " << recShift << "+" << data2use
-        << " of " << nSamp << ", fitted on " << fitN << " of the " << fitRows.size() << " spikes of "
-        << clusters.size() << (localPcaChildLayer ? " children" : " clusters") << "; " << nSpikes << " spikes projected, "
-        << nDims << " columns\n";
+    log << nSpikes << " spikes projected, " << nDims << " columns\n";
     return true;
+}
+
+int64_t KlustersDoc::pcaTreeNodeOf(int cluster, bool childLayer) const
+{
+    if (!pcaTree.active || cluster <= 1) return -1;
+    const int layer = (childLayer && childData) ? 1 : 0;
+    const std::vector<int64_t> rows = pcaTreeRows(layer, cluster);
+    if (rows.size() < 2) return -1;
+    return pcaTree.byMembers[layer].value(neurosuite::pcatree::membersHash(rows), -1);
+}
+
+const neurosuite::pcatree::Node* KlustersDoc::pcaTreeNode(int64_t id) const
+{
+    return pcaTree.tree.find(id);
+}
+
+bool KlustersDoc::pcaTreeNodeKept(int64_t id) const
+{
+    const neurosuite::pcatree::Node* n = pcaTree.tree.find(id);
+    if (!n) return false;
+    if (n->session == pcaTree.session.toStdString() && n->action != "OPEN" && n->action != "ROOT" && curationLogger)
+        return curationLogger->statusOf(static_cast<int>(n->step)) != QLatin1String("bad");
+    return n->status == 0;
+}
+
+bool KlustersDoc::showPcaTreeNode(int64_t id, QString& logOut, QString* error)
+{
+    QTextStream log(&logOut);
+    auto fail = [&](const QString& why) { if (error) *error = why; return false; };
+    if (!clusteringData) return fail(tr("No document is open."));
+    if (isLocalPcaSpace()) return fail(tr("The local PCA space is already shown."));
+    pcaTreeDrain();                                          // a fit just back
+    const neurosuite::pcatree::Node* n = pcaTree.tree.find(id);
+    if (!n) return fail(tr("The tree has no node %1.").arg(id));
+    if (pcaTree.fitting.contains(id)) return fail(tr("Node %1 is still being fitted; try again in a moment.").arg(id));
+    const neurosuite::pcatree::Node* b = pcaTree.tree.basisOf(id);
+    if (!b) return fail(tr("Node %1 has no basis, nor has any node above it.").arg(id));
+    // The waveforms the tree was fitted in: the .clu's own space.
+    const int64_t nSpikes = static_cast<int64_t>(clusteringData->totalNbOfSpikes());
+    const int nChan = pcaTree.nChannels;
+    const size_t rowElems = static_cast<size_t>(pcaTree.nChannels) * static_cast<size_t>(pcaTree.nSamples);
+    const std::shared_ptr<const QByteArray> spk = SpkMemoryCache::instance().get(pcaTree.spkPath);
+    if (!spk || static_cast<qint64>(spk->size()) != nSpikes * static_cast<qint64>(rowElems * sizeof(int16_t)))
+        return fail(tr("The waveforms of the tree (%1) cannot be held in memory.").arg(QFileInfo(pcaTree.spkPath).fileName()));
+    const std::shared_ptr<neurofileio::FetBinaryFile> shownTable = clusteringData->featureTableCopy();
+    if (!shownTable || shownTable->nSpikes != nSpikes || shownTable->nFeatures < 2)
+        return fail(tr("The feature table shown cannot be copied."));
+    const QList<int> clusters = n->cluster >= 0 ? QList<int>{n->cluster} : QList<int>();
+    log << "local PCA of node " << id << " (" << QString::fromStdString(n->action) << ", cluster " << n->cluster
+        << ", " << n->nSpikes << " spikes" << (b != n ? QStringLiteral(", the basis of node %1").arg(b->id) : QString())
+        << "): " << b->basis.nCh << " ch x " << b->basis.nComp << " components over samples " << b->basis.recShift << "+"
+        << b->basis.data2use << "; ";
+    // reinterpret_cast: the .spk's raw int16 records
+    return installLocalPca(b->basis, reinterpret_cast<const int16_t*>(spk->constData()), nChan, rowElems, shownTable,
+                           clusters, n->layer == 1, id, log, error);
 }
 
 // Reload the shown space from its files as they are now (its working copies

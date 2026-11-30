@@ -145,7 +145,7 @@ void KlustersDoc::closeDocument(){
     baseName.clear();
     originMethod.clear();
     activeMethod.clear();
-    localPcaTable.reset(); localPcaReturn.clear(); localPcaFittedOn.clear(); localPcaChildLayer = false;
+    localPcaTable.reset(); localPcaReturn.clear(); localPcaFittedOn.clear(); localPcaChildLayer = false; localPcaNodeId = -1;
     activeFetPath.clear();
     activeSpkPath.clear();
     discardSyncedFeatureSpaces();

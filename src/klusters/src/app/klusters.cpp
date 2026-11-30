@@ -597,6 +597,9 @@ void KlustersApp::createMenus()
     mPreviousFeatureSpace = addCommand(nullptr, "action.previousFeatureSpace");
     connect(mPreviousFeatureSpace, &QAction::triggered, this, [this]() { slotCycleFeatureSpace(-1); });
     mLocalPcaSpace = addCommand(nullptr, "action.localPcaSpace");
+    mLocalPcaUp = addCommand(nullptr, "action.localPcaUp");
+    mLocalPcaDown = addCommand(nullptr, "action.localPcaDown");
+    mLocalPcaSibling = addCommand(nullptr, "action.localPcaSibling");
     mMarkCollisions = addCommand(nullptr, "action.markCollisions");
     mAddResidualSpikes = addCommand(nullptr, "action.addResidualSpikes");
     mRebuildExtendedRecords = addCommand(nullptr, "action.rebuildExtendedRecords");
@@ -813,7 +816,8 @@ void KlustersApp::createMenus()
                       mNextSpike, mPreviousSpike, nullptr, showHideLabels });
     fill(toolbarsMenu, { viewMainToolBar, viewActionBar, viewToolBar, viewParameterBar, viewClusterInfo, mViewStatusBar });
     fill(viewMenu, { mShowReservedClusters, nullptr, mShowChildPalette, mFollowSelectionInMatrices, mShowTemplatePalette, nullptr,
-                     mChunkMode, mPrevChunk, mNextChunk, nullptr, mNextFeatureSpace, mPreviousFeatureSpace, mLocalPcaSpace, nullptr,
+                     mChunkMode, mPrevChunk, mNextChunk, nullptr, mNextFeatureSpace, mPreviousFeatureSpace, mLocalPcaSpace,
+                     mLocalPcaUp, mLocalPcaDown, mLocalPcaSibling, nullptr,
                      mUpdateDisplay, mUpdateErrorMatrix, nullptr });
     viewMenu->addMenu(waveFormsMenu);
     viewMenu->addMenu(correlationsMenu);

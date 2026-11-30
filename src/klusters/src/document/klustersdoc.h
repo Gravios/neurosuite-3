@@ -35,6 +35,7 @@
 // include files for QT
 #include <QObject>
 class QThreadPool;
+class QTextStream;
 #include <QVector>
 #include <QString>
 #include <QStringList>
@@ -2595,6 +2596,18 @@ public:
     /** The clusters the shown local PCA was fitted on, and whether they are children. */
     QList<int> localPcaClusters() const { return localPcaFittedOn; }
     bool localPcaOnChildren() const { return localPcaChildLayer; }
+    /** The node of the tree of local PCA spaces shown (showPcaTreeNode), -1 for a fit on a selection. */
+    int64_t localPcaNode() const { return localPcaNodeId; }
+    /** The node whose members are cluster @p cluster's now (in the child layer with @p childLayer),
+     *  -1 when none is: the cluster has changed since any node was made of it, or nothing is recorded. */
+    int64_t pcaTreeNodeOf(int cluster, bool childLayer) const;
+    const neurosuite::pcatree::Node* pcaTreeNode(int64_t id) const;
+    /** Whether node @p id's step stands: a step of this session undone since is not (the curation
+     *  log says so now); a node of an earlier session as it was saved. */
+    bool pcaTreeNodeKept(int64_t id) const;
+    /** The local PCA space of node @p id of the tree: its stored basis (an alias's ancestor's),
+     *  applied to every spike of the .clu's own waveforms, as showLocalPcaSpace shows a fit. */
+    bool showPcaTreeNode(int64_t id, QString& logOut, QString* error);
 
     /** Bring another method space up to date with this session's spike times.
      *  Realign / nudge only rewrite the .clu space's .spk/.fet, so another
@@ -3083,6 +3096,12 @@ private:
     // The local PCA space while it is shown (showLocalPcaSpace): its table, the space it was
     // entered from and what it was fitted on.  Dropped by the switch that leaves it.
     std::shared_ptr<const neurofileio::FetBinaryFile> localPcaTable;
+    int64_t    localPcaNodeId = -1;
+    /** The local PCA table of @p pca over @p waveforms (records of @p rowElems, @p nChan channels)
+     *  installed in place of @p shownTable's PCA columns -- showLocalPcaSpace and showPcaTreeNode. */
+    bool installLocalPca(const neurosuite::core::PcaBasis& pca, const int16_t* waveforms, int nChan, size_t rowElems,
+                         const std::shared_ptr<neurofileio::FetBinaryFile>& shownTable, const QList<int>& clusters,
+                         bool childLayer, int64_t node, QTextStream& log, QString* error);
     QString    localPcaReturn;
     QList<int> localPcaFittedOn;
     bool       localPcaChildLayer = false;

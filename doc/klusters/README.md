@@ -151,6 +151,14 @@ space; pick the `(.clu)` entry to go back.
   leaves — fitted on that cluster's spikes, aligned inside it — linked to the
   clusters it took spikes from. Save writes the tree as
   `session.pct.<method>.N[.<stage>]` (see [`.pct`](../ndmanager-plugins/formats/pct.md)).
+  **Shift+Y** on one cluster the tree has a node of shows that node's stored
+  space (no fit). **View → Local PCA: Up the Tree** shows the space of the
+  cluster(s) the shown one was made from — its first parent, up to the whole
+  group; **Down the Tree** the newest cluster made from it (a step taken back
+  only when nothing else was made); **Next Sibling** the next cluster made
+  from the same parent (the other half of a split). The *Space* box names the
+  node. These three have no key by default: bind them in Preferences → Input
+  or put them on the radial menu.
 - The box is locked while saving, realigning or reclustering.
 - Every base-rate space is held in memory: its `.fet` table and its `.spk`
   waveforms are loaded when the document opens (and refreshed after a switch,
@@ -1181,7 +1189,8 @@ line says how many were left.
 | Split ▸ Split Off Spurious Spikes | Ctrl+Space | For each selected cluster, keeps its core and splits the spikes that are not it into a new cluster; see [below](#split-off-spurious-spikes--a-clusters-core-and-the-rest) |
 | View ▸ Time-Chunk Mode | — | Steps through the session one chunk of the length you enter at a time, with only that chunk's clusters active; **Previous Chunk** / **Next Chunk** move between chunks |
 | Spikes ▸ Sync Feature Spaces, View ▸ Next / Previous Feature Space, Spikes ▸ Sort Spikes by Time | — / `Ctrl+Tab` / `Ctrl+Shift+Tab` / — | See [Feature spaces](#feature-spaces--one-clu-through-another-method) |
-| View ▸ Local PCA of the Selection | `Shift+Y` | A per-channel PCA fitted on the selected clusters alone, shown in place of the features; see [Feature spaces](#feature-spaces--one-clu-through-another-method) |
+| View ▸ Local PCA of the Selection | `Shift+Y` | A per-channel PCA fitted on the selected clusters alone, shown in place of the features; one cluster the curation has a node of is shown in that node's stored space. See [Feature spaces](#feature-spaces--one-clu-through-another-method) |
+| View ▸ Local PCA: Up the Tree / Down the Tree / Next Sibling | — (bind in Preferences → Input) | Move in the tree of local PCA spaces: the space of the cluster(s) the shown one was made from, of the newest cluster made from it, of the next one made from the same parent |
 
 ### Split Burst Followers — two similar cells, told apart by their bursts
 

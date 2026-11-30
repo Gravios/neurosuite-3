@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-11-30 | [klusters: move through the tree of local PCA spaces](#2026-11-30--klusters-move-through-the-tree-of-local-pca-spaces) |
 | 2026-11-30 | [klusters: the curation records its tree of local PCA spaces](#2026-11-30--klusters-the-curation-records-its-tree-of-local-pca-spaces) |
 | 2026-11-30 | [core: the tree of local PCA spaces of a curation (.pct)](#2026-11-30--core-the-tree-of-local-pca-spaces-of-a-curation-pct) |
 | 2026-11-30 | [klusters: the [save] line includes template generation and a working stage's install](#2026-11-30--klusters-the-save-line-includes-template-generation-and-a-working-stages-install) |
@@ -385,6 +386,28 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-11-30 — klusters: move through the tree of local PCA spaces
+
+Shift+Y on a cluster the curation has a node of shows that node's stored space, and three View commands move up to the space it was made from, down to what was made from it, and across to its siblings.
+
+<details>
+<summary>Details</summary>
+
+- **Shift+Y** on a single cluster (or child) whose members are a node of the tree shows that node's stored space: its basis, or for an alias its ancestor's, applied to every spike of the `.clu`'s own waveforms. Nothing is refitted. Two or more clusters, or one the tree has no node of, are fitted on the selection as before.
+- **View → Local PCA: Up the Tree** (`action.localPcaUp`) shows the first parent's space, up to the whole group. **Down the Tree** (`action.localPcaDown`) shows the newest node made from the shown one; a step taken back is used only when nothing else was made. **Next Sibling** (`action.localPcaSibling`) shows the next node made from the same parent. From another space each starts at the selected cluster's node. They have no default key; bind them in Preferences → Input or put them on the radial menu. The *Space* box names the node.
+- `KlustersDoc::showPcaTreeNode`, `pcaTreeNodeOf`, `pcaTreeNodeKept`. The projection that `showLocalPcaSpace` installs is shared (`installLocalPca`). The selftest's `dump` reports `localPcaNode`.
+- `test_pca_tree_navigation.py`:
+  - Shift+Y on the merged cluster shows the GROUP node: the probed rows' features are their numpy projection on the basis read from the `.pct`, within rounding (negative control: not the previous features);
+  - Up gives OPEN 3, ROOT, and stays at ROOT; Down from ROOT gives OPEN 2 (the newest); Next Sibling gives OPEN 3; Down gives GROUP;
+  - from OPEN 2, whose two SPLIT nodes were both undone, Down gives the newer;
+  - Shift+Y leaves, value for value;
+  - negative control: with two clusters selected Shift+Y fits on the selection.
+- `commands.golden.json`: the three commands, and the new Shift+Y tooltip.
+
+</details>
 
 ---
 
