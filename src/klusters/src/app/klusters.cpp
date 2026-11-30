@@ -860,6 +860,10 @@ void KlustersApp::createMenus()
         else if(clusterPalette)
             slotUpdateShownClusters(clusterPalette->selectedClusters());
     });
+    // How long the last save took, part by part (the save itself and the work after it).
+    connect(doc, &KlustersDoc::saveTimed, this, [this](const QString& summary) {
+        statusBar()->showMessage(summary, 20000);
+    });
     // An undo or redo of a cluster information change: the palette showing it re-reads.
     connect(doc, &KlustersDoc::undoRefused, this, [this](const QString& why) {
         // After the command that asked: it ends by writing its own line to the status bar.

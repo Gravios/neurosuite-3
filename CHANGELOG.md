@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-11-30 | [klusters: a save says how long each part took](#2026-11-30--klusters-a-save-says-how-long-each-part-took) |
 | 2026-11-30 | [doc: the handbooks and pages describe YAML parameter files](#2026-11-30--doc-the-handbooks-and-pages-describe-yaml-parameter-files) |
 | 2026-11-30 | [ndm: the scripts' XML fallbacks are removed; ndm_recolorchannels edits YAML](#2026-11-30--ndm-the-scripts-xml-fallbacks-are-removed-ndmrecolorchannels-edits-yaml) |
 | 2026-11-30 | [klusters: plugin descriptors are YAML](#2026-11-30--klusters-plugin-descriptors-are-yaml) |
@@ -376,6 +377,29 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-11-30 — klusters: a save says how long each part took
+
+Every save writes one line to the log and the status bar with the time of each part, the save itself and the work after it, so a slow save names what is slow.
+
+<details>
+<summary>Details</summary>
+
+**Added**
+
+- After every save Klusters writes one line to its log, and the same text to the status bar for 20 s. It says how long each part took:
+  - the save itself, on the save thread: the re-extract of every spike when *Preferences → Re-extract spikes on save* is on, the files written, their install, and the working copies;
+  - the work after it, on the GUI thread: the collision offsets in the `.eap`, the collision rows rebuilt, the `.spkc`, the residuals with their `.spkr`, and the `.fetr` of every feature space.
+
+  For example: `[save] Save: write 3 file(s) 17 ms, install 1 ms, working copies renewed 12 ms; then collision offsets (.eap) 0 ms, collision rows rebuilt 0 ms`. A save that keeps Klusters busy for a minute names the part that does. The work after the save runs on the GUI thread, so it is part of the wait even after "Save file done".
+
+**Measured:** a plain save (a cluster moved with T) on 0312 g8 (815,728 spikes, 246 clusters, a hierarchical session without an `.eap`): 17 ms to write the `.clu`/`.clc`/`.clp`, 1 ms to install, 12 ms for the working copies. The slow part is not the file write there; on a session with an `.eap`, the line names it.
+
+**Tests:** `test_save_timing.py` — a T then Save gives one `[save]` line naming the files written, their install and the collision rows, each in ms; NEGATIVE CONTROL: without the Save, no line.
+
+</details>
 
 ---
 

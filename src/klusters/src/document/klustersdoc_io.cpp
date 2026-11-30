@@ -1068,11 +1068,17 @@ void KlustersDoc::finishSave(bool ok){
     // Read by the app AFTER this (the save-done event decides whether to reopen
     // the session in the adopted space): keep it past the plan's reset.
     lastSaveAdoptedSpace = ok && savePlan.adoptedSpace;
+    const QStringList inSave = savePlan.timing;
     savePlan = SavePlan();
     if (ok) {
         // The saved .spk is read through a fresh reader: the corrected collision rows are
         // rebuilt against it once the save has unwound, and written out for other tools.
-        QTimer::singleShot(0, this, [this]() {
+        QTimer::singleShot(0, this, [this, inSave]() {
+            // How long each part took: the save itself (on the SaveThread) and the work here,
+            // on the GUI thread, which keeps Klusters busy after "Save file done".
+            QStringList after;
+            QElapsedTimer phase; phase.start();
+            auto timed = [&](const QString& what) { after << QStringLiteral("%1 %2 ms").arg(what).arg(phase.restart()); };
             carryEapToSavedName();                   // a Save As: the membership table follows
             // The times just saved are the ones the .eap must hold for: write the offsets the
             // last rebuild fitted (they are relative to these times), then rebuild from the file.
@@ -1087,8 +1093,10 @@ void KlustersDoc::finishSave(bool ok){
                 } else if (!why.isEmpty()) {
                     qWarning().noquote() << "[collision rows]" << why;
                 }
+                timed(QStringLiteral("collision offsets (.eap)"));
             }
             refreshCollisionRows();
+            timed(QStringLiteral("collision rows rebuilt"));
             // With the preference off the file is left alone: an .spkc written now would say
             // "no row is corrected" of a stage whose .eap names partners.
             const QString path = spkcPathFor(activeFeatureMethod());
@@ -1096,6 +1104,7 @@ void KlustersDoc::finishSave(bool ok){
                 && (collisionRowsActive() > 0 || QFileInfo::exists(path))) {
                 QString why;
                 if (!writeSpkc(path, &why)) qWarning().noquote() << "[collision rows]" << why;
+                timed(QStringLiteral(".spkc"));
             }
             // The partners' spikes of the same rows (formats/spkr.md), brought up to the saved
             // times first.  Like the .spkc: with the preference off the file is left alone.
@@ -1104,12 +1113,19 @@ void KlustersDoc::finishSave(bool ok){
                 && (collisionRowsActive() > 0 || QFileInfo::exists(residualPath))) {
                 QString why;
                 rebuildResiduals();
+                timed(QStringLiteral("residuals rebuilt"));
                 if (!writeSpkr(residualPath, &why)) qWarning().noquote() << "[residuals]" << why;
                 else {
+                    timed(QStringLiteral(".spkr"));
                     writeFetrFiles();              // the same records in every feature space (formats/fetr.md)
+                    timed(QStringLiteral(".fetr in every feature space"));
                     if (residualsOn) pushResiduals();
                 }
             }
+            QString summary = QStringLiteral("Save: %1").arg(inSave.join(QStringLiteral(", ")));
+            if (!after.isEmpty()) summary += QStringLiteral("; then %1").arg(after.join(QStringLiteral(", ")));
+            qInfo().noquote() << "[save]" << summary;
+            emit saveTimed(summary);
         });
         unitsInfoModified = false;
         removeRescueFiles();               // the real files now hold what they protected
@@ -1179,6 +1195,10 @@ int KlustersDoc::saveDocument(const QString& saveUrl, const char *format /*=0*/)
     // pending set it rewrites the real .spk directly, outside the commit.)  Plain
     // Save only and non-fatal: on failure the existing .spk is left in place and
     // the save proceeds.
+    QElapsedTimer phase; phase.start();
+    auto timed = [&](const QString& what) {
+        savePlan.timing << QStringLiteral("%1 %2 ms").arg(what).arg(phase.restart());
+    };
     if (!isSaveAs && clusteringData
         && configuration().getReextractSpikesOnSave()) {
         QString reLog;
@@ -1202,6 +1222,7 @@ int KlustersDoc::saveDocument(const QString& saveUrl, const char *format /*=0*/)
         qWarning().noquote()
             << "[saveDocument]" << (reOk ? "re-extract:" : "re-extract FAILED:")
             << reLog;
+        timed(QStringLiteral("re-extract of every spike (Preferences: re-extract on save)"));
     }
 
     // ── where the session goes (Save As), worked out before anything moves ──
@@ -1391,6 +1412,8 @@ int KlustersDoc::saveDocument(const QString& saveUrl, const char *format /*=0*/)
         }
     }
 
+    timed(QStringLiteral("write %1 file(s)").arg(targets.size()));
+
     // ── phase 2: install them all, or none ──────────────────────────────────
     // The journal sits next to the .clu it commits; openDocument() finishes a
     // commit a crash interrupted.
@@ -1419,6 +1442,7 @@ int KlustersDoc::saveDocument(const QString& saveUrl, const char *format /*=0*/)
         }
         targets.clear();
     }
+    timed(QStringLiteral("install"));
 
     // ── the session follows the files ───────────────────────────────────────
     if (isSaveAs) {
@@ -1451,6 +1475,8 @@ int KlustersDoc::saveDocument(const QString& saveUrl, const char *format /*=0*/)
         }
     }
     renewPendingAfterCommit(waveformsStaged || isSaveAs);
+    timed(waveformsStaged || isSaveAs ? QStringLiteral("working copies renewed (waveforms)")
+                                      : QStringLiteral("working copies renewed"));
 
     // Save As may name another method (saMethod): the .clu now belongs to it,
     // and its pending copies were re-seeded by renewPendingAfterCommit.  Only

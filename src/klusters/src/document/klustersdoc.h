@@ -2861,6 +2861,10 @@ Q_SIGNALS:
      *  in that order.  Display only; no cluster is renumbered. */
     void scopeSortOrderChanged();
 
+    /** A save finished, with the work after it (collision rows, residual records): @p summary
+     *  says how long each part took, for the status bar and the log ("[save] ..."). */
+    void saveTimed(const QString& summary);
+
     /** Repopulate the child palette for the current parent.  Separate from
      *  hierarchyChanged: that signal also drives the deferred post-edit automation
      *  and the merge-recommendation refresh, so emitting it from a generic palette
@@ -3230,6 +3234,7 @@ private:
         QString              unitsPath;        ///< the clustering's cluster-information file (unitsidecar.h)
         std::string          unitsText;        ///< its content, from the snapshot
         bool                 writeUnits = false;///< there is something to record, or a file to update
+        QStringList          timing;           ///< saveDocument's phases and their times ("commit 12 ms")
     };
     SavePlan savePlan;
 
