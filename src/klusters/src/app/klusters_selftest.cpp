@@ -15,6 +15,8 @@
  *        {"nudge": [<cluster>, <delta>]} nudgeClusterTimestamps + the follow
  *        {"supersample": <factor>}       buildSupersampledSpace (no Save As offer)
  *        {"follow": true}                followMovedSpikes now
+ *        {"templateMarks": [ids]}        Clusters > Mark as Template on those clusters (a toggle);
+ *                                        reports "marked" and the "sidecar" they are saved to
  *        {"burstFollowers": [a, b]}      Split > Split Burst Followers on two clusters;
  *                                        with "mixed": c, references a and b sort cluster c;
  *                                        with "children": true, the ids are children
@@ -1412,6 +1414,25 @@ bool KlustersApp::selfTestRunStep(const QJsonObject& step, QJsonObject& result)
             views.append(v);
         }
         result.insert(QStringLiteral("waveformViews"), views);
+        return true;
+    }
+    if (step.contains(QStringLiteral("templateMarks"))) {
+        // {"templateMarks": [ids]}: Clusters > Mark as Template on those clusters (a toggle, as the
+        // action is).  Reports the units marked after it and the sidecar they are kept in.
+        QList<int> ids;
+        for (const QJsonValue& v : step.value(QStringLiteral("templateMarks")).toArray()) ids.append(v.toInt());
+        if (!clusterPalette || !activeView()) { result.insert(QStringLiteral("error"), QStringLiteral("no palette")); return false; }
+        doc->setActiveClustering(false);
+        clusterPalette->selectItems(ids);
+        doc->shownClustersUpdate(ids, *activeView());
+        slotToggleTemplate();
+        QList<int> marked = mTemplateUnits.values();
+        std::sort(marked.begin(), marked.end());
+        QJsonArray a;
+        for (int id : marked) a.append(id);
+        result.insert(QStringLiteral("marked"), a);
+        result.insert(QStringLiteral("sidecar"), templatesSidecarPath());
+        result.insert(QStringLiteral("modified"), doc->isModified());
         return true;
     }
     if (step.contains(QStringLiteral("moveToEnd"))) {

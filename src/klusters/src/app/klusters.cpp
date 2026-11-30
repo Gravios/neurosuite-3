@@ -240,6 +240,17 @@ KlustersApp::KlustersApp()
     // The saved super-sampling interpolator reaches the document from the start, not
     // only when the preferences dialog reports a change (applyPreferences).
     doc->setSupersampleInterp(interpFromPref(configuration().getSupersampleInterp()));
+    // The template marks are saved with the clustering (in the save's own commit), and marks not
+    // saved are a change the close asks about.
+    doc->setTemplateMarksSource([this](const QString& clu) {
+        KlustersDoc::TemplateMarks m;
+        m.path = templatesSidecarPathFor(clu);
+        m.valid = !m.path.isEmpty();
+        QList<int> ids = mTemplateUnits.values();
+        std::sort(ids.begin(), ids.end());
+        for (int id : ids) m.text += QString::number(id) + QLatin1Char('\n');
+        return m;
+    });
 
 
     createMenus();
@@ -3611,10 +3622,9 @@ void KlustersApp::customEvent (QEvent* event){
                 slotStateChanged("SavingDoneState");
                 return;
             }
-            // Persist the template-unit set next to the just-saved clustering and,
-            // if any unit is marked, (re)write their .wtf from the saved files.
-            // Deferred: run the generator off this event-handler stack.
-            saveTemplateMarks();
+            // The template-unit set was saved with the clustering (prepareSave); if any unit is
+            // marked, (re)write their .wtf from the saved files.  Deferred: run the generator off
+            // this event-handler stack.
             // A promotion waiting for this save reopens the session, which would
             // tear down a template run started now; the .wtf is regenerated on
             // the next save instead.
@@ -9542,19 +9552,23 @@ void KlustersApp::slotToggleTemplate()
 
 QString KlustersApp::templatesSidecarPath() const
 {
-    if (doc->url().isEmpty())
-        return QString();
-    const QMap<QString, QString> ctx = pluginContext();
-    const QString base = ctx.value(QStringLiteral("base"));
-    const QString grp  = ctx.value(QStringLiteral("group"));
-    if (base.isEmpty() || grp.isEmpty())
-        return QString();
-    const QString var = ctx.value(QStringLiteral("variant"));
-    const QString tag = ctx.value(QStringLiteral("tag"));
-    QString p = base + QStringLiteral(".templates");
-    if (!var.isEmpty()) p += QLatin1Char('.') + var;     // variant before the group token
-    p += QLatin1Char('.') + grp;
-    if (!tag.isEmpty()) p += QLatin1Char('.') + tag;     // stage tag after
+    return doc->url().isEmpty() ? QString() : templatesSidecarPathFor(doc->url());
+}
+
+QString KlustersApp::templatesSidecarPathFor(const QString& clu) const
+{
+    // <session base>.templates[.<variant>].<group>[.<tag>]: the session's directory (the group's in
+    // a flat session), the variant before the group token, the stage tag after -- the .clu's own.
+    const QFileInfo fi(clu);
+    const neurosuite::custody::Anchor a = neurosuite::custody::parseAnchor(fi.fileName().toStdString());
+    if (!a.ok || a.group < 0) return QString();
+    const neurosuite::databank::Session where =
+        neurosuite::databank::locateSession(QFile::encodeName(fi.absoluteFilePath()).toStdString());
+    const QString dir = where.dir.empty() ? fi.absolutePath() : QString::fromStdString(where.dir);
+    QString p = dir + QLatin1Char('/') + QString::fromStdString(a.base) + QStringLiteral(".templates");
+    if (!a.method.empty()) p += QLatin1Char('.') + QString::fromStdString(a.method);
+    p += QLatin1Char('.') + QString::number(a.group);
+    if (!a.suffix.empty()) p += QLatin1Char('.') + QString::fromStdString(a.suffix);
     return p;
 }
 
@@ -9576,25 +9590,6 @@ void KlustersApp::loadTemplateMarks()
     }
     if (!mTemplateUnits.isEmpty())
         slotStatusMsg(tr("%n template unit(s) loaded.", "", int(mTemplateUnits.size())));
-}
-
-void KlustersApp::saveTemplateMarks() const
-{
-    const QString path = templatesSidecarPath();
-    if (path.isEmpty())
-        return;
-    if (mTemplateUnits.isEmpty()) {
-        QFile::remove(path);                             // no marks -> no stale sidecar
-        return;
-    }
-    QList<int> ids = mTemplateUnits.values();
-    std::sort(ids.begin(), ids.end());
-    QByteArray out;
-    for (int id : ids) out += QByteArray::number(id) + '\n';
-    QFile f(path);
-    if (f.open(QIODevice::WriteOnly | QIODevice::Truncate))
-        f.write(out);
-    // best-effort: a failed sidecar write must not break the save
 }
 
 QStringList KlustersApp::availableSpkVariants() const

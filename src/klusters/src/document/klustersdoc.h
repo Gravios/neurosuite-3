@@ -43,7 +43,7 @@
 #include <neurosuite/core/custody.hpp>        // header-only method-token policy
 #include <neurosuite/core/addedrows.hpp>      // header-only: a stage that keeps only the rows it added
 #include <neurosuite/core/databank.hpp>       // header-only databank layout (which directory a file is in)
-namespace neurofileio { struct EapFile; struct SpkxFile; }  // currentEap(), extendedRecords(): the types are only named here
+#include <neurosuite/core/neurofileio.h>  // EapFile / TclRegistry: held by a save's collision table (CollisionSave)
 #include <neurosuite/core/pca_projection.hpp>  // header-only PcaBasis/loadPca/pcaProjectionEnergy
 #include <neurosuite/core/stderiv_transform.hpp> // header-only spatialOrder/applyStderivTransform
 #include <neurosuite/core/spike_extract.hpp>     // header-only SpikeWindowSpec (re-extract / follow)
@@ -197,8 +197,25 @@ public:
 
     /** GUI thread, once the save that prepareSave() set up has finished (or was
     * not started): drops the snapshot and any staged sibling it left behind.
-    * A failed save leaves the document modified. */
-    void finishSave(bool ok);
+    * A failed save leaves the document modified.  After a successful one the work that
+    * follows a save (collision rows, .spkc, residual records, .fetr) runs from the event
+    * loop; with @p afterSaveNow it runs before this returns -- a save the close asked for,
+    * whose document is closed next. */
+    void finishSave(bool ok, bool afterSaveNow = false);
+
+    /** The template-unit marks of a clustering (Clusters > Mark as Template): the sidecar
+     *  <session base>.templates[.<method>].<group>[.<stage>] and what it holds (one unit id
+     *  per line; empty: none marked, and no file). */
+    struct TemplateMarks {
+        bool    valid = false;
+        QString path;
+        QString text;
+    };
+    /** Where the marks are kept (the application): read by prepareSave(), so the sidecar is
+     *  written in the save's own commit, and by differsFromDisk(), so marks not saved are a
+     *  change the close asks about.  @p source gets the .clu being saved. */
+    void setTemplateMarksSource(std::function<TemplateMarks(const QString& cluUrl)> source)
+    { templateMarksSource = std::move(source); }
 
     /** Saves the document under the file name containes in @p url, writing the
     * snapshot prepareSave() took (called from the GUI thread without one,
@@ -1754,7 +1771,8 @@ public:
     /** Whether the open clustering differs from what is on disk: the unit and
      *  child ids against the .clu/.clc, each working copy (.spk/.res/.fet and the
      *  synced feature spaces) against its file, uncommitted realign batches,
-     *  and edited cluster information.  Cheap when nothing changed (see
+     *  edited cluster information, collision marks not yet saved and template
+     *  marks that differ from their sidecar.  Cheap when nothing changed (see
      *  filecommit::atParity).  The close prompt asks only when this is true. */
     bool differsFromDisk();
     /**Sets the acquisition system gain.
@@ -2121,13 +2139,30 @@ public:
     qint64 collisionRowsActive() const;
     /** True when corrected rows are held for another .spk than the one read now. */
     bool collisionRowsStale() const;
-    /** Writes the offsets the last rebuild fitted into the stage's .eap (the stage's own file:
-     *  a stage that read the base .eap gets its own) and takes the times as they are now as
-     *  the ones those offsets hold for.  Called at Save.  @p changed: cells rewritten.
-     *  False when there is nothing to write or the file cannot be written. */
-    /** @p marksOnly: write only the marks not yet saved (markCollisions), and nothing when
-     *  there are none -- what Save does while the preference is off. */
-    bool writeCollisionOffsets(int* changed = nullptr, QString* error = nullptr, bool marksOnly = false);
+    /** What a Save writes of the collision table: the stage's .eap with the offsets the last
+     *  rebuild fitted brought to the times being saved, and the marks not yet saved (with the
+     *  classes they made, for the .tcl).  Staged by saveDocument in the save's own commit. */
+    struct CollisionSave {
+        bool                     write = false;     ///< something differs from the file
+        std::string              eapTarget;         ///< the stage's own .eap of the clustering saved
+        neurofileio::EapFile     eap;
+        bool                     writeTcl = false;  ///< the marks made classes
+        std::string              tclTarget;
+        neurofileio::TclRegistry tcl;
+        bool                     marks = false;     ///< pending marks are in it
+        bool                     marksOnly = false; ///< the preference is off: only the marks
+        std::vector<qint64>      refTimes;          ///< the times the offsets hold for (not marksOnly)
+        int                      changed = 0;       ///< offsets rewritten
+        qint64                   markedRows = 0, markedCells = 0;
+    };
+    /** The collision table a Save of @p cluUrl writes (@p marksOnly: only the marks not yet
+     *  saved -- what Save does while the preference is off).  On the GUI thread (it reads the
+     *  times).  True with out.write false when there is nothing to write; false with @p error
+     *  when the table cannot be written (the rest of the save goes ahead, the marks stay). */
+    bool collisionTableToSave(const QString& cluUrl, bool marksOnly, CollisionSave& out, QString* error) const;
+    /** After a save that wrote @p saved: the marks are no longer pending and the offsets hold
+     *  for the times saved. */
+    void applySavedCollisionTable(const CollisionSave& saved);
     /** The stage's .eap, else (a stage without one) the untagged base .eap; @p inherited says which. */
     QString stageEapPath(bool* inherited = nullptr) const;
     /** Writes the corrected rows shown now as a sparse .spkc at @p path (an empty one when there are none). */
@@ -3255,8 +3290,17 @@ private:
         std::string          unitsText;        ///< its content, from the snapshot
         bool                 writeUnits = false;///< there is something to record, or a file to update
         QStringList          timing;           ///< saveDocument's phases and their times ("commit 12 ms")
+        CollisionSave        collision;        ///< the .eap (and .tcl) of the marks and offsets, from the snapshot
+        QString              templatesPath;    ///< the template-marks sidecar of the clustering saved
+        std::string          templatesText;    ///< its content (one unit id per line)
+        bool                 writeTemplates = false;  ///< it differs from the file
+        bool                 removeTemplates = false; ///< no unit is marked: the file goes after the commit
     };
     SavePlan savePlan;
+    std::function<TemplateMarks(const QString&)> templateMarksSource;
+    /** The work after a successful save (collision rows, .spkc, residuals, .spkr, .fetr), timed
+     *  into the [save] line with @p inSave, the save's own parts. */
+    void runAfterSave(const QStringList& inSave);
 
     /** The open stage's added rows (formats/addedrows.md): its index and the merged files built
      *  or named for it, each with the shared file and the delta it is made of.  Mutable: the
@@ -3691,9 +3735,11 @@ private:
     QString stageOwnEapPath() const;
     /** <base>.tcl.<group>, the session's class registry. */
     QString groupTclPath() const;
-    /** Writes the classes the pending marks made to the .tcl, widened to the @p eapColumns of
-     *  the table it goes with; false (with @p error) when a column they took is no longer free. */
-    bool writePendingClasses(int eapColumns, QString* error);
+    /** The session's .tcl (@p path, of the clustering @p cluUrl) with the classes the pending
+     *  marks made, widened to the @p eapColumns of the table it goes with; false (with @p error)
+     *  when a column they took is no longer free.  Writes nothing. */
+    bool pendingClassesTcl(int eapColumns, const QString& cluUrl, neurofileio::TclRegistry& reg,
+                           std::string& path, QString* error) const;
     QList<int>           pendingParentSelection;     // parent parents to select after the post-edit realign+renumber (first = primary)
     QList<int>           pendingChildSelection;     // children to select after the child palette rebuild
     QVector<dataType>    reclusterSubsessionRows;   // the last sub-session's feature rows, in its spike order

@@ -1182,6 +1182,7 @@ private:
     void slotGenerateTemplateForSelection();
     /** <base>.templates[.<variant>].<group>[.<tag>] for the open document ("" if none). */
     QString templatesSidecarPath() const;
+    QString templatesSidecarPathFor(const QString& clu) const;   ///< the sidecar of the clustering @p clu
 
     // ── template palette (§11.5) ──────────────────────────────────────────────
     void slotTemplateClassSelected(int col);   ///< palette selection -> overlay active class
@@ -1191,7 +1192,6 @@ private:
     void reloadTemplatePalette();               ///< (re)load the palette for the open group+stage
     void updateTemplatePanelVisibility();       ///< show with the child panel while Templates mode is on
     void loadTemplateMarks();                  ///< replace mTemplateUnits from the sidecar (no-op if none)
-    void saveTemplateMarks() const;            ///< write mTemplateUnits to the sidecar (removes it when empty)
     // runTemplateGeneration() — "After a successful save, run parent-template for
     // the marked units (all available spk variants) so their .wtf is rewritten
     // from the saved files" — is now declared in the PUBLIC section (above), so

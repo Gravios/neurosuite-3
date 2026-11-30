@@ -159,15 +159,17 @@ std::vector<int> KlustersDoc::collisionClassHomes(const neurofileio::EapFile& ea
     return home;
 }
 
-bool KlustersDoc::writePendingClasses(int eapColumns, QString* error)
+bool KlustersDoc::pendingClassesTcl(int eapColumns, const QString& cluUrl, neurofileio::TclRegistry& reg,
+                                    std::string& path, QString* error) const
 {
     namespace nf = neurofileio;
-    if (pendingMarks.classes.empty()) return true;
     auto fail = [&](const QString& why) { if (error) *error = why; return false; };
-    const QString path = groupTclPath();
-    if (path.isEmpty()) return fail(QStringLiteral("the session's name does not parse"));
-    nf::TclRegistry reg = nf::readTcl(path.toStdString());
-    if (!reg.ok && QFileInfo::exists(path)) return fail(QStringLiteral("%1 is not a valid .tcl registry").arg(path));
+    std::string base, stage; int group = 0;
+    if (!sessionAnchor(cluUrl, base, group, stage)) return fail(QStringLiteral("the session's name does not parse"));
+    path = neurosuite::custody::untaggedPath(base, "tcl", group);
+    reg = nf::readTcl(path);
+    if (!reg.ok && QFileInfo::exists(QString::fromStdString(path)))
+        return fail(QStringLiteral("%1 is not a valid .tcl registry").arg(QString::fromStdString(path)));
     // As wide as the .eap it goes with (formats/eap.md: the two are widened together), and
     // never narrower than it was.
     int columns = std::max(128, eapColumns);
@@ -180,9 +182,8 @@ bool KlustersDoc::writePendingClasses(int eapColumns, QString* error)
     reg.nClasses = static_cast<int>(reg.entries.size());
     for (const PendingClass& c : pendingMarks.classes)
         if (reg.entries[static_cast<std::size_t>(c.col)].status != nf::TclStatus::Free)
-            return fail(QStringLiteral("class %1 of %2 was taken since the collisions were marked").arg(c.col).arg(path));
-    std::string base, stage; int group = 0;
-    sessionAnchor(url(), base, group, stage);
+            return fail(QStringLiteral("class %1 of %2 was taken since the collisions were marked")
+                            .arg(c.col).arg(QString::fromStdString(path)));
     const std::string today = QDate::currentDate().toString(Qt::ISODate).toStdString();
     for (const PendingClass& c : pendingMarks.classes) {
         nf::TclEntry& t = reg.entries[static_cast<std::size_t>(c.col)];
@@ -192,7 +193,6 @@ bool KlustersDoc::writePendingClasses(int eapColumns, QString* error)
         t.created = today;
         t.mergedInto = -1;
     }
-    if (!nf::writeTcl(path.toStdString(), reg)) return fail(QStringLiteral("could not write %1").arg(path));
     return true;
 }
 
@@ -536,12 +536,12 @@ void KlustersDoc::applyCollisionFeatures(const std::shared_ptr<const SpkOverlay>
     for (const int c : clusters) notifyClusterFeaturesReprojected(c);
 }
 
-bool KlustersDoc::writeCollisionOffsets(int* changed, QString* error, bool marksOnly)
+bool KlustersDoc::collisionTableToSave(const QString& cluUrl, bool marksOnly, CollisionSave& out, QString* error) const
 {
     namespace nf = neurofileio;
-    if (changed) *changed = 0;
+    out = CollisionSave();
     auto fail = [&](const QString& why) { if (error) *error = why; return false; };
-    if (!clusteringData || collisionRefEap.isEmpty()) return false;
+    if (!clusteringData || collisionRefEap.isEmpty()) return true;      // no table read: nothing to hold
     const qint64 nSpikes = static_cast<qint64>(clusteringData->totalNbOfSpikes());
     const bool marks = !pendingMarks.empty();
     if (marksOnly && !marks) return true;
@@ -556,9 +556,9 @@ bool KlustersDoc::writeCollisionOffsets(int* changed, QString* error, bool marks
         if (nf::eapPresent(cell) && cell != v) { cell = v; ++n; }
     }
     // The stage's own file: a stage that read the base .eap gets its own, as the template
-    // classes do (TemplateClassStore::save).
+    // classes do (TemplateClassStore::save).  Of the clustering being saved (Save As: the new name).
     std::string base, stage; int group = 0;
-    if (!sessionAnchor(url(), base, group, stage)) return fail(QStringLiteral("the session's name does not parse"));
+    if (!sessionAnchor(cluUrl, base, group, stage)) return fail(QStringLiteral("the session's name does not parse"));
     std::string target = neurosuite::custody::untaggedPath(base, "eap", group);
     if (!stage.empty()) target += "." + stage;
     // A partner no fit placed still has its offset for the OLD times: bring it to the times being
@@ -588,32 +588,46 @@ bool KlustersDoc::writeCollisionOffsets(int* changed, QString* error, bool marks
             }
         }
     }
+    // The offsets on disk hold for the times as they are -- unless only the marks are written:
+    // those were stored for the times the file already holds for.
+    if (!marksOnly) {
+        out.refTimes.resize(static_cast<std::size_t>(nSpikes));
+        for (qint64 i = 0; i < nSpikes; ++i) out.refTimes[static_cast<std::size_t>(i)] = timeNow(i);
+    }
+    out.eapTarget = target;
     // Nothing differs from the file: it is left alone (a stage reading the base .eap does not get
     // a copy for nothing), and the times it holds for stay the ones it was read at.
-    if (n == 0 && !marks) return true;
-    // The classes first: a table naming a class the registry does not hold is worse than marks
-    // that stay pending.
-    if (marks) {
-        QString why;
-        if (!writePendingClasses(eap.nClasses, &why)) return fail(why);
-    }
-    if (!nf::writeEap(target, eap.nSpikes, eap.nClasses, eap.group, eap.flags, eap.cells))
-        return fail(QStringLiteral("could not write %1").arg(QString::fromStdString(target)));
-    if (marks) {
-        qInfo().noquote() << "[collision rows] membership changes written to"
-                          << QFileInfo(QString::fromStdString(target)).fileName() << "(" << pendingMarks.rows.size()
-                          << "rows marked," << pendingMarks.cells.size() << "cells in all )";
+    if (n == 0 && !marks) { out.refTimes.clear(); return true; }
+    // The classes the marks made go to the .tcl in the same commit: a table naming a class the
+    // registry does not hold is never on disk.
+    if (marks && !pendingMarks.classes.empty()
+        && !pendingClassesTcl(eap.nClasses, cluUrl, out.tcl, out.tclTarget, error))
+        return false;
+    out.writeTcl = marks && !pendingMarks.classes.empty();
+    out.eap = std::move(eap);
+    out.write = true;
+    out.marks = marks;
+    out.marksOnly = marksOnly;
+    out.changed = n;
+    out.markedRows = static_cast<qint64>(pendingMarks.rows.size());
+    out.markedCells = static_cast<qint64>(pendingMarks.cells.size());
+    return true;
+}
+
+void KlustersDoc::applySavedCollisionTable(const CollisionSave& saved)
+{
+    if (!saved.write) return;
+    const QString target = QString::fromStdString(saved.eapTarget);
+    if (saved.changed > 0)
+        qInfo().noquote() << "[collision rows]" << saved.changed << "fitted offsets written to" << QFileInfo(target).fileName();
+    if (saved.marks) {
+        qInfo().noquote() << "[collision rows] membership changes written to" << QFileInfo(target).fileName()
+                          << "(" << saved.markedRows << "rows marked," << saved.markedCells << "cells in all )";
         pendingMarks.clear();
     }
-    // The offsets on disk now hold for the times as they are -- unless only the marks were
-    // written: those were stored for the times the file already holds for.
-    if (!marksOnly) {
-        collisionRefTimes.resize(static_cast<std::size_t>(nSpikes));
-        for (qint64 i = 0; i < nSpikes; ++i) collisionRefTimes[static_cast<std::size_t>(i)] = timeNow(i);
-    }
-    collisionRefEap = QString::fromStdString(target);
-    if (changed) *changed = n;
-    return true;
+    if (!saved.marksOnly && static_cast<qint64>(saved.refTimes.size()) == static_cast<qint64>(clusteringData ? clusteringData->totalNbOfSpikes() : 0))
+        collisionRefTimes = saved.refTimes;
+    collisionRefEap = target;
 }
 
 void KlustersDoc::refreshCollisionRows()

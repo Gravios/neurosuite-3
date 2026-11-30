@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-11-30 | [klusters: marks not yet saved are saved with the clustering, and the close asks about them](#2026-11-30--klusters-marks-not-yet-saved-are-saved-with-the-clustering-and-the-close-asks-about-them) |
 | 2026-11-30 | [ndm: process_compactstage makes an old stage keep only its added rows](#2026-11-30--ndm-processcompactstage-makes-an-old-stage-keep-only-its-added-rows) |
 | 2026-11-30 | [klusters: a stage keeps only the rows it added](#2026-11-30--klusters-a-stage-keeps-only-the-rows-it-added) |
 | 2026-11-30 | [core: a stage's added rows, kept beside the group's files](#2026-11-30--core-a-stages-added-rows-kept-beside-the-groups-files) |
@@ -380,6 +381,30 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-11-30 — klusters: marks not yet saved are saved with the clustering, and the close asks about them
+
+Collision marks and template marks count as unsaved changes and are written in the save's own commit; a close-time save no longer loses them.
+
+<details>
+<summary>Details</summary>
+
+- **The close asked nothing about marks.** `differsFromDisk()` did not look at collision marks (Clusters > Mark Collisions, held in memory until Save) or template marks (Mark as Template), so a session with only marks closed without asking and lost them. Reproduced: 57 marks, close, `.eap` unchanged. Both now count as a change.
+- **A close-time Save lost collision marks.** The marks were written after the save, from the event loop. For a save the close asked for, that ran after the document had closed and cleared them: the `.clu` was saved, the `.eap` was not. Reproduced.
+- **Written in the save's own commit.** `prepareSave` (GUI thread) builds the stage's `.eap`: the offsets the last rebuild fitted, brought to the times being saved, plus the marks not yet saved. It also builds the `.tcl` of the classes those marks made, and the template-marks sidecar. `saveDocument` stages these with the `.clu`/`.res`, so they are installed all together or not at all. If the table cannot be written (it no longer fits the session, or a class was taken since), the rest is saved, the marks stay pending, and the save says so. A Save As that wrote the new name's `.eap` no longer copies the old one over it afterwards.
+- **A close-time save** runs the post-save work (collision rows, `.spkc`, residuals, `.spkr`, `.fetr`) before the document closes.
+- **Template marks:** the document gets the marks from the application (`setTemplateMarksSource`). `KlustersApp::saveTemplateMarks` is gone; an empty set removes the sidecar after the commit.
+- New selftest step `{"templateMarks": [ids]}`.
+- `test_save_marks.py`:
+  - a Save writes the marks in its commit;
+  - marks only, then close: asked, and Yes writes the same `.eap` and `.tcl` byte for byte (negative control: No leaves them as they were);
+  - marks plus an edit: the `.clu` and the same `.eap`;
+  - template marks: asked, and Yes writes the sidecar (negative control: No, none); Save writes it and unmarking removes it;
+  - negative control: nothing done, nothing asked.
+
+</details>
 
 ---
 

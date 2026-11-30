@@ -1056,12 +1056,43 @@ bool KlustersDoc::prepareSave(const QString& saveUrl){
         }
     }
 
+    // The collision table (the offsets the last rebuild fitted, at the times being saved, and the
+    // marks not yet saved) and the template marks: written in the save's own commit, so a save
+    // that reports done has written them -- and a close right after it does not lose them.
+    {
+        QString why;
+        const bool marksOnly = !configuration().getCorrectCollisionRows();
+        if ((!marksOnly || hasPendingCollisionMarks())
+            && !collisionTableToSave(saveUrl, marksOnly, plan.collision, &why)) {
+            plan.collision = CollisionSave();
+            const QString note = hasPendingCollisionMarks()
+                ? tr("The collision marks not yet saved were not written (they are kept until the next save):\n%1").arg(why)
+                : tr("The collision offsets were not written:\n%1").arg(why);
+            lastSaveWarningMessage = lastSaveWarningMessage.isEmpty() ? note : lastSaveWarningMessage + QStringLiteral("\n\n") + note;
+        }
+    }
+    if (templateMarksSource) {
+        const TemplateMarks marks = templateMarksSource(saveUrl);
+        if (marks.valid && !marks.path.isEmpty()) {
+            plan.templatesPath = marks.path;
+            plan.templatesText = marks.text.toStdString();
+            std::string current;
+            const bool exists = QFileInfo::exists(marks.path);
+            if (exists) {
+                std::ifstream in(localPath(marks.path), std::ios::binary);
+                current.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+            }
+            plan.writeTemplates = !plan.templatesText.empty() && (!exists || current != plan.templatesText);
+            plan.removeTemplates = plan.templatesText.empty() && exists;
+        }
+    }
+
     savePlan = std::move(plan);
     savePlan.valid = true;
     return true;
 }
 
-void KlustersDoc::finishSave(bool ok){
+void KlustersDoc::finishSave(bool ok, bool afterSaveNow){
     // saveDocument discards what it staged on every failure; this catches a save
     // that stopped in between.
     filecommit::discardStaged(savePlan.staged);
@@ -1075,64 +1106,20 @@ void KlustersDoc::finishSave(bool ok){
     // the session in the adopted space): keep it past the plan's reset.
     lastSaveAdoptedSpace = ok && savePlan.adoptedSpace;
     const QStringList inSave = savePlan.timing;
+    if (ok) {
+        // Written in the commit: the marks are saved, the offsets hold for the saved times.  A Save
+        // As that wrote the new name's .eap has nothing left to carry over.
+        applySavedCollisionTable(savePlan.collision);
+        if (savePlan.collision.write) eapBeforeSaveAs.clear();
+        if (savePlan.removeTemplates) QFile::remove(savePlan.templatesPath);
+    }
     savePlan = SavePlan();
     if (ok) {
         // The saved .spk is read through a fresh reader: the corrected collision rows are
-        // rebuilt against it once the save has unwound, and written out for other tools.
-        QTimer::singleShot(0, this, [this, inSave]() {
-            // How long each part took: the save itself (on the SaveThread) and the work here,
-            // on the GUI thread, which keeps Klusters busy after "Save file done".
-            QStringList after;
-            QElapsedTimer phase; phase.start();
-            auto timed = [&](const QString& what) { after << QStringLiteral("%1 %2 ms").arg(what).arg(phase.restart()); };
-            carryEapToSavedName();                   // a Save As: the membership table follows
-            // The times just saved are the ones the .eap must hold for: write the offsets the
-            // last rebuild fitted (they are relative to these times), then rebuild from the file.
-            // Marks not yet saved (markCollisions) are written whatever the preference says.
-            const bool corrected = configuration().getCorrectCollisionRows();
-            if (corrected || hasPendingCollisionMarks()) {
-                int changed = 0; QString why;
-                if (writeCollisionOffsets(&changed, &why, !corrected)) {
-                    if (changed > 0)
-                        qInfo().noquote() << "[collision rows]" << changed << "fitted offsets written to"
-                                          << QFileInfo(collisionRefEap).fileName();
-                } else if (!why.isEmpty()) {
-                    qWarning().noquote() << "[collision rows]" << why;
-                }
-                timed(QStringLiteral("collision offsets (.eap)"));
-            }
-            refreshCollisionRows();
-            timed(QStringLiteral("collision rows rebuilt"));
-            // With the preference off the file is left alone: an .spkc written now would say
-            // "no row is corrected" of a stage whose .eap names partners.
-            const QString path = spkcPathFor(activeFeatureMethod());
-            if (configuration().getCorrectCollisionRows() && !path.isEmpty()
-                && (collisionRowsActive() > 0 || QFileInfo::exists(path))) {
-                QString why;
-                if (!writeSpkc(path, &why)) qWarning().noquote() << "[collision rows]" << why;
-                timed(QStringLiteral(".spkc"));
-            }
-            // The partners' spikes of the same rows (formats/spkr.md), brought up to the saved
-            // times first.  Like the .spkc: with the preference off the file is left alone.
-            const QString residualPath = spkrPathFor(activeFeatureMethod());
-            if (configuration().getCorrectCollisionRows() && !residualPath.isEmpty()
-                && (collisionRowsActive() > 0 || QFileInfo::exists(residualPath))) {
-                QString why;
-                rebuildResiduals();
-                timed(QStringLiteral("residuals rebuilt"));
-                if (!writeSpkr(residualPath, &why)) qWarning().noquote() << "[residuals]" << why;
-                else {
-                    timed(QStringLiteral(".spkr"));
-                    writeFetrFiles();              // the same records in every feature space (formats/fetr.md)
-                    timed(QStringLiteral(".fetr in every feature space"));
-                    if (residualsOn) pushResiduals();
-                }
-            }
-            QString summary = QStringLiteral("Save: %1").arg(inSave.join(QStringLiteral(", ")));
-            if (!after.isEmpty()) summary += QStringLiteral("; then %1").arg(after.join(QStringLiteral(", ")));
-            qInfo().noquote() << "[save]" << summary;
-            emit saveTimed(summary);
-        });
+        // rebuilt against it once the save has unwound, and written out for other tools.  A
+        // save the close asked for runs it now: the document is closed next.
+        if (afterSaveNow) runAfterSave(inSave);
+        else QTimer::singleShot(0, this, [this, inSave]() { runAfterSave(inSave); });
         unitsInfoModified = false;
         removeRescueFiles();               // the real files now hold what they protected
         // The files on disk now hold these decisions; let the log hold them too,
@@ -1142,6 +1129,47 @@ void KlustersDoc::finishSave(bool ok){
     } else {
         modified = true;
     }
+}
+
+void KlustersDoc::runAfterSave(const QStringList& inSave){
+    if (!clusteringData) return;
+    // How long each part took: the save itself (on the SaveThread) and the work here,
+    // on the GUI thread, which keeps Klusters busy after "Save file done".
+    QStringList after;
+    QElapsedTimer phase; phase.start();
+    auto timed = [&](const QString& what) { after << QStringLiteral("%1 %2 ms").arg(what).arg(phase.restart()); };
+    carryEapToSavedName();                   // a Save As: the membership table follows
+    refreshCollisionRows();
+    timed(QStringLiteral("collision rows rebuilt"));
+    // With the preference off the file is left alone: an .spkc written now would say
+    // "no row is corrected" of a stage whose .eap names partners.
+    const QString path = spkcPathFor(activeFeatureMethod());
+    if (configuration().getCorrectCollisionRows() && !path.isEmpty()
+        && (collisionRowsActive() > 0 || QFileInfo::exists(path))) {
+        QString why;
+        if (!writeSpkc(path, &why)) qWarning().noquote() << "[collision rows]" << why;
+        timed(QStringLiteral(".spkc"));
+    }
+    // The partners' spikes of the same rows (formats/spkr.md), brought up to the saved
+    // times first.  Like the .spkc: with the preference off the file is left alone.
+    const QString residualPath = spkrPathFor(activeFeatureMethod());
+    if (configuration().getCorrectCollisionRows() && !residualPath.isEmpty()
+        && (collisionRowsActive() > 0 || QFileInfo::exists(residualPath))) {
+        QString why;
+        rebuildResiduals();
+        timed(QStringLiteral("residuals rebuilt"));
+        if (!writeSpkr(residualPath, &why)) qWarning().noquote() << "[residuals]" << why;
+        else {
+            timed(QStringLiteral(".spkr"));
+            writeFetrFiles();              // the same records in every feature space (formats/fetr.md)
+            timed(QStringLiteral(".fetr in every feature space"));
+            if (residualsOn) pushResiduals();
+        }
+    }
+    QString summary = QStringLiteral("Save: %1").arg(inSave.join(QStringLiteral(", ")));
+    if (!after.isEmpty()) summary += QStringLiteral("; then %1").arg(after.join(QStringLiteral(", ")));
+    qInfo().noquote() << "[save]" << summary;
+    emit saveTimed(summary);
 }
 
 bool KlustersDoc::stageIdTarget(const QString& path, int32_t header, const std::vector<int32_t>& ids,
@@ -1425,6 +1453,48 @@ int KlustersDoc::saveDocument(const QString& saveUrl, const char *format /*=0*/)
         }
     }
 
+    // The collision table (.eap, and the .tcl of the classes the marks made) and the template
+    // marks: of the snapshot, installed with the ids and the times they hold for.
+    if (savePlan.collision.write) {
+        const CollisionSave& c = savePlan.collision;
+        std::string fe;
+        const std::string st = filecommit::staged(c.eapTarget);
+        if (!neurofileio::writeEap(st, c.eap.nSpikes, c.eap.nClasses, c.eap.group, c.eap.flags, c.eap.cells)
+            || !filecommit::flushFile(st, &fe)) {
+            QFile::remove(QString::fromStdString(st));
+            return abandon(tr("Could not write the collision table; nothing was saved:\n%1")
+                               .arg(QString::fromStdString(c.eapTarget)), SAVE_ERROR);
+        }
+        targets.push_back(c.eapTarget);
+        if (c.writeTcl) {
+            const std::string tst = filecommit::staged(c.tclTarget);
+            if (!neurofileio::writeTcl(tst, c.tcl) || !filecommit::flushFile(tst, &fe)) {
+                QFile::remove(QString::fromStdString(tst));
+                return abandon(tr("Could not write the class registry; nothing was saved:\n%1")
+                                   .arg(QString::fromStdString(c.tclTarget)), SAVE_ERROR);
+            }
+            targets.push_back(c.tclTarget);
+        }
+    }
+    if (savePlan.writeTemplates) {
+        const std::string target = localPath(savePlan.templatesPath);
+        const std::string st = filecommit::staged(target);
+        std::string fe;
+        bool ok;
+        {
+            std::ofstream out(st, std::ios::binary | std::ios::trunc);
+            out << savePlan.templatesText;
+            out.close();
+            ok = static_cast<bool>(out);
+        }
+        if (!ok || !filecommit::flushFile(st, &fe)) {
+            QFile::remove(QString::fromStdString(st));
+            return abandon(tr("Could not write the template marks; nothing was saved:\n%1")
+                               .arg(savePlan.templatesPath), SAVE_ERROR);
+        }
+        targets.push_back(target);
+    }
+
     // A stage that keeps only the rows it added: what was staged for a merged file is split into
     // the stage's added rows and the shared rows (written when one changed: a realign), so the
     // three install together.
@@ -1516,7 +1586,19 @@ int KlustersDoc::saveDocument(const QString& saveUrl, const char *format /*=0*/)
 
 bool KlustersDoc::differsFromDisk(){
     if (!clusteringData || docUrl.isEmpty()) return false;
-    if (unitsInfoModified || !pendingRealign.empty()) return true;
+    if (unitsInfoModified || !pendingRealign.empty() || hasPendingCollisionMarks()) return true;
+    if (templateMarksSource) {
+        const TemplateMarks marks = templateMarksSource(docUrl);
+        if (marks.valid && !marks.path.isEmpty()) {
+            std::string current;
+            const bool exists = QFileInfo::exists(marks.path);
+            if (exists) {
+                std::ifstream in(localPath(marks.path), std::ios::binary);
+                current.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+            }
+            if (marks.text.isEmpty() ? exists : (!exists || current != marks.text.toStdString())) return true;
+        }
+    }
 
     auto idsDiffer = [](const QString& path, const std::vector<int32_t>& ids){
         const std::string p = localPath(path);
@@ -1572,7 +1654,7 @@ bool KlustersDoc::canCloseView(){
             int saveStatus;
             QApplication::setOverrideCursor(QCursor(Qt::WaitCursor));
             saveStatus = prepareSave(saveURL) ? saveDocument(saveURL) : SAVE_ERROR;
-            finishSave(saveStatus == OK);
+            finishSave(saveStatus == OK, /*afterSaveNow*/ true);    // the document is closed next
             QApplication::restoreOverrideCursor();
             if(saveStatus != OK){
                 switch(QMessageBox::question(nullptr, tr("I/O Error !"),

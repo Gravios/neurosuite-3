@@ -1132,8 +1132,10 @@ line says how many were left.
 ### Template library
 
 - **Clusters → Mark/Unmark as Template** toggles the selected clusters as
-  template units. On **Save** their linked template waveforms (`.wtf`) are
-  written in every available method.
+  template units. The set is kept in `<session>.templates.<method>.<group>[.<stage>]`
+  (one unit per line), written by **Save** with the clustering; marks not saved are a
+  change the close asks about. After the save their linked template waveforms (`.wtf`)
+  are written in every available method.
 - **Clusters → Generate Template for Selected Cluster(s)** runs fiber-template
   for the selected clusters now (save first: it reads the files on disk).
 - **Displays → New Template Library Display** shows the library.
@@ -1393,8 +1395,9 @@ its own; bind one in **Preferences → Input**.
   not changed, and a marked row is from then on a collision row like any other: shown, averaged
   and realigned with the partner subtracted, its offset following realign and nudge.
 - **When it is written.** The marks are held in memory and applied to every read of the `.eap`;
-  Save writes the `.eap` and the `.tcl`, with the preference on or off. Closing without saving
-  drops them. Undo does not take a mark back.
+  Save writes the `.eap` and the `.tcl` with the clustering, in the same all-or-nothing commit,
+  with the preference on or off. Marks not saved are a change: closing asks to save them (Yes
+  writes them; No drops them). Undo does not take a mark back.
 - **A row that names another cluster's class.** A sorter names every spike's class, and nothing
   renames it when the spike is moved to another cluster. The `.clu` says whose spike a row is, so
   a marked row that names one class of another cluster has that class taken out and gets its own
@@ -2315,11 +2318,20 @@ What is already on disk is not rewritten: the `.clu`, `.clc`, `.clp` and the
 when it was last known equal to its file, so an untouched 300 MB `.spk` is
 recognised without being read.
 
+The same commit holds the collision table (the `.eap` with the offsets the
+last collision-row rebuild fitted and the marks not yet saved, and the `.tcl`
+of the classes they made) and the template-unit marks: a save that has
+finished has written them.
+
 While a save runs, the clustering cannot be edited: input to the window is
 held, the cursor shows the wait state, and a "Saving…" box appears if it takes
 more than a moment. Closing the window then shows "Waiting for the save to
 finish before closing…", and afterwards asks to save only if the clustering
-still differs from the files (an edit that was undone does not count).
+still differs from the files (an edit that was undone does not count; collision
+marks and template marks not yet saved do). A save the close asks for does the
+work that follows a save (collision rows, `.spkc`, residual records) before the
+document closes.
+
 
 ---
 
