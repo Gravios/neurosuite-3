@@ -936,8 +936,6 @@ private:
     /**The url of the parameter file.*/
     QString parameterUrl;
 
-    /**True when the parameter file is YAML (.yaml/.yml); false for XML (.xml).*/
-
     /**Reference on the channelPalette used to specify the traces display.*/
     ChannelPalette& displayChannelPalette;
 
@@ -1186,13 +1184,13 @@ private:
     //Functions
 
     /**Loads the session information, trigger the creation of displays.
-    * @param reader xml parser which has loaded the session file.
+    * @param reader the reader which has loaded the session file.
     */
     template<typename SessionReader>
     void loadSession(SessionReader reader);
 
     /**Loads the document information for either the parameter file of the session file.
-    * @param reader xml parser which has loaded the session file.
+    * @param reader the reader which has loaded the parameter file.
     */
     void loadDocumentInformation(NeuroscopeYamlReader reader);
 

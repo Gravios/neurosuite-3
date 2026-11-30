@@ -51,7 +51,7 @@
 	<keywordset>
 		<keyword>KDE</keyword>
 		<keyword>NDManager</keyword>
-		<keyword>XML</keyword>
+		<keyword>YAML</keyword>
 		<keyword>Manager</keyword>
 	</keywordset>
 </bookinfo>
@@ -137,7 +137,7 @@
 		<sect2 id="example1-parameters" xreflabel="Example&nbsp;1">
 			<title>Creating a Template Parameter File</title>
 			<para>
-			Open &ndmanager;. To create a custom template parameter file from a standard template, select <menuchoice> <guimenu>File</guimenu> <guimenuitem>Use Template...</guimenuitem> </menuchoice> and select <filename>Template-8-tetrodes-20000Hz.xml</filename> in <filename>/usr/share/ndmanager/templates/</filename>. In the <guilabel>General</guilabel> page, enter the name of the experimenter(s) and a description of the experiment (ignore the date and notes). In the <guilabel>Acquisition System</guilabel> page, change the sampling rate (19531.25). In the <guilabel>Video</guilabel> page, enter the sampling rate (25), width (320) and height (240).
+			Open &ndmanager;. To create a custom template parameter file from a standard template, select <menuchoice> <guimenu>File</guimenu> <guimenuitem>Use Template...</guimenuitem> </menuchoice> and select <filename>Template-8-tetrodes-20000Hz.yaml</filename> in <filename>/usr/share/ndmanager/templates/</filename>. In the <guilabel>General</guilabel> page, enter the name of the experimenter(s) and a description of the experiment (ignore the date and notes). In the <guilabel>Acquisition System</guilabel> page, change the sampling rate (19531.25). In the <guilabel>Video</guilabel> page, enter the sampling rate (25), width (320) and height (240).
 			</para>
 			<para>
 			The <guilabel>Anatomical Groups</guilabel> and <guilabel>Spike Groups</guilabel> pages are already filled. Each line lists the channels belonging to the corresponding tetrode: <guilabel>0 1 2 3</guilabel> for line&nbsp;1, <guilabel>4 5 6 7</guilabel> for line&nbsp;2... <guilabel>28 29 30 31</guilabel> for line&nbsp;8 (note that channels are numbered from&nbsp;0). Also indicated are the number of samples per waveform to extract from the wideband data (32 is appropriate for approximately 20&nbsp;kHz), the location of the peak sample (16, i.e. at the center), and the number of features per channel for the PCA (in practice, a value of 3 is appropriate for a tetrode).
@@ -171,14 +171,14 @@
 				</mediaobject>
 			</screenshot>
 			<para>
-			Save the file as e.g. <filename>8-tetrodes.xml</filename> next to your data directories, and quit.
+			Save the file as e.g. <filename>8-tetrodes.yaml</filename> next to your data directories, and quit.
 			</para>
 		</sect2>
 
 		<sect2 id="example1-process">
 			<title>Processing the Data</title>
 			<para>
-			Now open a terminal, cd to the directory where your data is located, and type: <programlisting> ndm_start 8-tetrodes.xml Example1-20110718 Example1-20110719 Example1-20110720</programlisting> and let &ndmanager; automatically process all your data. Here is a brief extract of the output messages:
+			Now open a terminal, cd to the directory where your data is located, and type: <programlisting> ndm_start 8-tetrodes.yaml Example1-20110718 Example1-20110719 Example1-20110720</programlisting> and let &ndmanager; automatically process all your data. Here is a brief extract of the output messages:
 			</para>
 			<screenshot>
 				<screeninfo>Processing the Data</screeninfo>
@@ -257,7 +257,7 @@
 		<sect2 id="example2-parameters">
 			<title>Creating a Template Parameter File</title>
 			<para>
-			Creating the template parameter file is similar to <xref linkend="example1-parameters"/> (you can start from the standard template <filename>Template-16-tetrodes-20000Hz.xml</filename>). The main difference is that the data were recorded using two devices in parallel, resulting in separate files for the first and last 32&nbsp;channels. &ndmanager; will thus have to merge them together. This is done by <application>ndm_mergedat</application>:
+			Creating the template parameter file is similar to <xref linkend="example1-parameters"/> (you can start from the standard template <filename>Template-16-tetrodes-20000Hz.yaml</filename>). The main difference is that the data were recorded using two devices in parallel, resulting in separate files for the first and last 32&nbsp;channels. &ndmanager; will thus have to merge them together. This is done by <application>ndm_mergedat</application>:
 			</para>
 			<screenshot>
 				<screeninfo>Template Parameter File</screeninfo>
@@ -299,14 +299,14 @@
 				</mediaobject>
 			</screenshot>
 			<para>
-			Save the file as e.g. <filename>16-tetrodes.xml</filename> next to your data directories, and quit.
+			Save the file as e.g. <filename>16-tetrodes.yaml</filename> next to your data directories, and quit.
 			</para>
 		</sect2>
 
 		<sect2 id="example2-process">
 			<title>Processing the Data</title>
 			<para>
-			Now open a terminal, cd to the directory where your data is located, and type: <programlisting> ndm_start 16-tetrodes.xml Example2-20110813</programlisting> and let &ndmanager; automatically process all your data. Here is a brief extract of the output messages:
+			Now open a terminal, cd to the directory where your data is located, and type: <programlisting> ndm_start 16-tetrodes.yaml Example2-20110813</programlisting> and let &ndmanager; automatically process all your data. Here is a brief extract of the output messages:
 			</para>
 			<screenshot>
 				<screeninfo>Processing the Data</screeninfo>
@@ -371,7 +371,7 @@
 		<sect2>
 			<title>Creating a Template Parameter File</title>
 			<para>
-			Open &ndmanager;. To create a custom template parameter file from a standard template, select <menuchoice> <guimenu>File</guimenu> <guimenuitem>Use Template...</guimenuitem> </menuchoice> and select <filename>Template-2-tetrodes-32552Hz.xml</filename> in <filename>/usr/share/ndmanager/templates/</filename>. In the <guilabel>General</guilabel> page, enter the name of the experimenter(s) and a description of the experiment (ignore the date and notes). In the <guilabel>Video</guilabel> page, enter the sampling rate (25), width (768) and height (576).
+			Open &ndmanager;. To create a custom template parameter file from a standard template, select <menuchoice> <guimenu>File</guimenu> <guimenuitem>Use Template...</guimenuitem> </menuchoice> and select <filename>Template-2-tetrodes-32552Hz.yaml</filename> in <filename>/usr/share/ndmanager/templates/</filename>. In the <guilabel>General</guilabel> page, enter the name of the experimenter(s) and a description of the experiment (ignore the date and notes). In the <guilabel>Video</guilabel> page, enter the sampling rate (25), width (768) and height (576).
 			</para>
 			<para>
 			The <guilabel>Anatomical Groups</guilabel> and <guilabel>Spike Groups</guilabel> pages are already filled. Each line lists the channels belonging to the corresponding tetrode: <guilabel>0 1 2 3</guilabel> for line&nbsp;1, and <guilabel>4 5 6 7</guilabel> for line&nbsp;2 (note that channels are numbered from&nbsp;0). Also indicated are the number of samples per waveform to extract from the wideband data (52 is appropriate for approximately 32&nbsp;kHz), the location of the peak sample (26, i.e. at the center), and the number of features per channel for the PCA (in practice, a value of 3 is appropriate for a tetrode).
@@ -405,14 +405,14 @@
 				</mediaobject>
 			</screenshot>
 			<para>
-			Save the file as e.g. <filename>2-tetrodes.xml</filename> next to your data directories, and quit.
+			Save the file as e.g. <filename>2-tetrodes.yaml</filename> next to your data directories, and quit.
 			</para>
 		</sect2>
 
 		<sect2 id="example3-process">
 			<title>Processing the Data</title>
 			<para>
-			Now open a terminal, cd to the directory where your data is located, and type: <programlisting> ndm_start 2-tetrodes.xml Example3-20110718 Example3-20110719</programlisting> and let &ndmanager; automatically process all your data. Here is a brief extract of the output messages:
+			Now open a terminal, cd to the directory where your data is located, and type: <programlisting> ndm_start 2-tetrodes.yaml Example3-20110718 Example3-20110719</programlisting> and let &ndmanager; automatically process all your data. Here is a brief extract of the output messages:
 			</para>
 			<screenshot>
 				<screeninfo>Processing the Data</screeninfo>
@@ -473,7 +473,7 @@
 		<sect2 id="more-neuroscope">
 			<title>Editing a Parameter File with NeuroScope</title>
 			<para>
-			Parameter files can be created and graphically edited using <ulink url="http://neuroscope.sourceforge.net">NeuroScope</ulink>. If you open a wideband data file (<filename>.dat</filename> file) but do not have a corresponding parameter file (<filename>.xml</filename> file), <application>NeuroScope</application> will present a dialog to gather minimum information and create one for you.
+			Parameter files can be created and graphically edited using <ulink url="http://neuroscope.sourceforge.net">NeuroScope</ulink>. If you open a wideband data file (<filename>.dat</filename> file) but do not have a corresponding parameter file (<filename>.yaml</filename> file), <application>NeuroScope</application> will present a dialog to gather minimum information and create one for you.
 			</para>
 			<screenshot>
 				<screeninfo>NeuroScope Creating a Parameter File</screeninfo>
@@ -1082,26 +1082,26 @@ assuming this is how you supplied information about units in the <guilabel>Units
 <sect1 id="parameter_files">
 <title>Parameter Files</title>
 <para>
-Generic file name:  <filename>base.xml</filename>
+Generic file name:  <filename>base.yaml</filename> (or <filename>base.yml</filename>)
 </para>
 <para>
-Format: <acronym>XML</acronym>
+Format: <acronym>YAML</acronym>
 </para>
 <para>
-&ndmanager; creates and updates the parameter file. You should not have to directly manipulate this file. For information, the schema of the parameter file (parameter.xsd) in part of the source package.
+&ndmanager; creates and updates the parameter file. You should not have to directly manipulate this file. Older parameter files in <acronym>XML</acronym> (<filename>base.xml</filename>) do not open: convert them with <command>ndm_xml2yaml</command>.
 </para>
 </sect1>
 
 <sect1 id="description_files">
 <title>Script Description Files</title>
 <para>
-Generic file name:  <filename>name.xml</filename>
+Generic file name:  <filename>name.yaml</filename>
 </para>
 <para>
-Format: <acronym>XML</acronym>
+Format: <acronym>YAML</acronym>
 </para>
 <para>
-The parameter file contains a section dedicated to the scripts used to process the data. Those scripts can be described separately in script description files; &ndmanager; loads and creates the script description files. You should not have to directly manipulate this file. For information, the schema of the script description file (description.xsd) in part of the source package.
+The parameter file contains a section dedicated to the scripts used to process the data. Those scripts can be described separately in script description files; &ndmanager; loads and creates the script description files. You should not have to directly manipulate this file.
 </para>
 </sect1>
 </chapter>

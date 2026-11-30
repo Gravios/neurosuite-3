@@ -23,7 +23,7 @@
 
 
 /**
-  * This class contains the XML tags used in the xml files.
+  * The key names of the parameter file (they were the XML tags of its former format).
   *@author Lynn Hazan
   */
 

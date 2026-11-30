@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-11-30 | [doc: the handbooks and pages describe YAML parameter files](#2026-11-30--doc-the-handbooks-and-pages-describe-yaml-parameter-files) |
 | 2026-11-30 | [ndm: the scripts' XML fallbacks are removed; ndm_recolorchannels edits YAML](#2026-11-30--ndm-the-scripts-xml-fallbacks-are-removed-ndmrecolorchannels-edits-yaml) |
 | 2026-11-30 | [klusters: plugin descriptors are YAML](#2026-11-30--klusters-plugin-descriptors-are-yaml) |
 | 2026-11-30 | [ndm steps read YAML only; xpathReader and libxml2 are removed](#2026-11-30--ndm-steps-read-yaml-only-xpathreader-and-libxml2-are-removed) |
@@ -375,6 +376,26 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-11-30 — doc: the handbooks and pages describe YAML parameter files
+
+The pages that still described XML parameter files, the NDManager and Klusters handbooks among them, describe the YAML ones.
+
+<details>
+<summary>Details</summary>
+
+**Docs**
+
+- Klusters' handbook (`index.docbook`): *The Parameter File* is `base.yaml`, with a YAML example in place of the XML one and its `parameter.xsd` pointer; an XML file is not read (`ndm_xml2yaml` converts it), and without a YAML the obsolete `.par` files are. The mentions of "the XML parameter file" say YAML.
+- NDManager's handbook: *Parameter Files* and *Script Description Files* are YAML; the worked examples save and start `*.yaml` templates (`Template-*.yaml`, `ndm_start 8-tetrodes.yaml …`).
+- `doc/ndmanager/README.md` (`ndm_start`'s template lookup, the pipeline files' `<session>`), `doc/klusters/README.md` (the sub-session's copies), `doc/libklustersshared/README.md` (`ParameterYamlReader`), `ROADMAP.md` (the collision descriptor's name).
+- Comments: NDManager's `tags.h` and `ndmanageryamlreader.h`; NeuroScope's `neuroscopedoc.h` (a comment left from a deleted member, the readers' parameter docs).
+
+No code change.
+
+</details>
 
 ---
 

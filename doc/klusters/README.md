@@ -2055,7 +2055,7 @@ Klusters writes the selection as a **sub-session** in the session folder, under
 the same temporary base the recluster uses (`<base>--<ids>--<date>`): the
 selected spikes' rows of every `.res`, `.spk` and `.fet` of the group (every
 waveform and feature variant, in time order), a seed `.clu` with their current
-ids, copies of the session's `.yaml`/`.xml`, and symlinks to the `.fil`, `.dat`
+ids, copies of the session's `.yaml`/`.yml`, and symlinks to the `.fil`, `.dat`
 and the group's `.nst`/`.pca`/`.eap`/`.tcl`, so the stages that read the
 recording (realign `--reextract`, deconvolution, the consensus envelope) read
 the real one.  It then runs the fiber-kit command (settings key

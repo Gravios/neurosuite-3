@@ -492,7 +492,7 @@ the live pass above.
 ### ✅ Collision decomposition in Klusters *(2026-10-02 → 10-09)*
 
 `process_decomposecollisions` runs from Klusters' Plugins menu: its
-descriptor (`plugins/descriptions/process_decomposecollisions.xml`,
+descriptor (`plugins/descriptions/process_decomposecollisions.yaml`,
 integration `decollide-apply`) prefills the open group, and Klusters applies
 the accepted records of the `.col` sidecar it writes through the same
 grow-and-stage path as the targeted decollide (a lasso against a pinned

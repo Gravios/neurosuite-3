@@ -1,7 +1,7 @@
 /***************************************************************************
  * ndmanageryamlreader.h
  *
- * Drop-in companion to ndmanager's XmlReader.  Now a thin delegator to
+ * ndmanager's parameter-file reader: a thin delegator to
  * ParameterYamlReader — all the actual parsing logic lives in libklustersshared.
  *
  * Copyright (C) 2024  neurosuite-3 contributors
@@ -30,7 +30,7 @@
 /**
  * @brief Reads ndmanager-relevant fields from a YAML parameter file.
  *
- * Mirrors the ndmanager XmlReader public API.  All methods delegate to
+ * Keeps the accessor API of the XML reader it replaced.  All methods delegate to
  * ParameterYamlReader; no parsing logic lives here.
  */
 class NdManagerYamlReader
@@ -87,7 +87,7 @@ public:
 
     // ---- Video ----
     // Reads width, height, samplingRate from the top-level "video" section,
-    // using the same map keys as XmlReader::getVideoInfo().
+    // keyed width / height / samplingRate.
     void getVideoInfo(QMap<QString,double>& videoInformation) const
     { reader.getTopLevelVideoInfo(videoInformation); }
     void getNeuroscopeVideoInfo(NeuroscopeVideoInfo& videoInfo) const

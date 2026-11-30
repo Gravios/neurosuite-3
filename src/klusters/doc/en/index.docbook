@@ -438,7 +438,7 @@ The <guilabel>Trace View</guilabel> displays spikes on the wide-band signals. Th
 </para>
 <note>
 <para>
-This feature requires additional information available only in the <acronym>XML</acronym> parameter file, and cannot be activated when using the obsolete flat text parameter files (see <link linkend="parameter_files">data format</link>).
+This feature requires additional information available only in the <acronym>YAML</acronym> parameter file, and cannot be activated when using the obsolete flat text parameter files (see <link linkend="parameter_files">data format</link>).
 </para>
 </note>
 
@@ -1161,111 +1161,38 @@ sampleN3_electrodeN2_spikeN1
 <sect2 id="parameter-file">
 <title>The Parameter File</title>
 <para>
-Generic file name: <filename>base.xml</filename>
+Generic file name: <filename>base.yaml</filename> (or <filename>base.yml</filename>)
 </para>
 <para>
-Format: <acronym>XML</acronym>
+Format: <acronym>YAML</acronym>
 </para>
 <para>
-The parameter file is a generic file which contains information required by many related programs; &klusters; only needs a subset of this information. Note for advanced users: the schema describing the parameter file can be found in the source archive (<filename>src/parameter.xsd</filename>). Here is an example:
+The parameter file is a generic file which contains information required by many related programs; &klusters; only needs a subset of this information: the acquisition system and, for each spike group, its channels, the number of samples per waveform, the peak sample and the number of features. It is usually written by NDManager. A minimal example:
 <programlisting>
 <![CDATA[
-<parameters creator="par2xml" version="1.0" >	
-  <acquisitionSystem>
-    <nBits>16</nBits>
-    <nChannels>16</nChannels>
-    <samplingRate>20000</samplingRate>
-    <voltageRange>20</voltageRange>
-    <amplification>1000</amplification>
-    <offset>0</offset>
-  </acquisitionSystem>
-  <fieldPotentials>
-    <lfpSamplingRate>1250</lfpSamplingRate>
-  </fieldPotentials>
-  <anatomicalDescription>
-    <channelGroups>
-      <group>
-        <channel>0</channel>
-        <channel>2</channel>
-        <channel>7</channel>
-      </group>
-      <group>
-        <channel>3</channel>
-        <channel>4</channel>
-        <channel>5</channel>
-        <channel>6</channel>
-      </group>
-      <group>
-        <channel>8</channel>
-        <channel>10</channel>
-        <channel>15</channel>
-      </group>
-      <group>
-        <channel>11</channel>
-        <channel>12</channel>
-        <channel>13</channel>
-        <channel>14</channel>
-      </group>
-    </channelGroups>
-  </anatomicalDescription>
-  <spikeDetection>
-    <channelGroups>
-      <group>
-        <channels>
-          <channel>0</channel>
-          <channel>2</channel>
-          <channel>7</channel>
-        </channels>
-        <nSamples>32</nSamples>
-        <peakSampleIndex>16</peakSampleIndex>
-        <nFeatures>4</nFeatures>
-      </group>
-      <group>
-        <channels>
-          <channel>3</channel>
-          <channel>4</channel>
-          <channel>5</channel>
-          <channel>6</channel>
-        </channels>
-        <nSamples>32</nSamples>
-        <peakSampleIndex>16</peakSampleIndex>
-        <nFeatures>3</nFeatures>
-      </group>
-      <group>
-        <channels>
-          <channel>8</channel>
-          <channel>10</channel>
-          <channel>15</channel>
-        </channels>
-        <nSamples>32</nSamples>
-        <peakSampleIndex>16</peakSampleIndex>
-        <nFeatures>4</nFeatures>
-      </group>
-      <group>
-        <channels>
-          <channel>11</channel>
-          <channel>12</channel>
-          <channel>13</channel>
-          <channel>14</channel>
-        </channels>
-        <nSamples>32</nSamples>
-        <peakSampleIndex>16</peakSampleIndex>
-        <nFeatures>3</nFeatures>
-      </group>
-    </channelGroups>
-  </spikeDetection>
-</parameters>
+acquisitionSystem:
+  nBits: 16
+  nChannels: 16
+  samplingRate: 20000
+  voltageRange: 20
+  amplification: 1000
+  offset: 0
+spikeDetection:
+  channelGroups:
+    - channels: [0, 1, 2, 3]
+      nSamples: 32
+      peakSampleIndex: 16
+      nFeatures: 3
+    - channels: [4, 5, 6, 7]
+      nSamples: 32
+      peakSampleIndex: 16
+      nFeatures: 3
 ]]>
 </programlisting>
 </para>
 <para>
-As mentioned earlier, &klusters; belongs to a larger framework for neurophysiological data analysis, also comprising  <ulink url="http://neuroscope.sourceforge.net">&neuroscope;</ulink>. If you use &neuroscope; to create your spike extraction groups, a basic parameter file will be created for you and you will only need to add the <emphasis>nSamples</emphasis>, <emphasis>peakSampleIndex</emphasis> and <emphasis>nFeatures</emphasis> tags.
+Older parameter files in <acronym>XML</acronym> (<filename>base.xml</filename>) are not read; convert them with <command>ndm_xml2yaml</command> from the NDManager plugins.  Without a <filename>base.yaml</filename>, &klusters; reads the obsolete flat text parameter files (see <link linkend="obsolete-parameter-files">the following section</link>).
 </para>
-<note>
-<para>
-Obsolete flat text parameter files (see <link linkend="obsolete-parameter-files">the following section</link>) can easily be converted into an <acronym>XML</acronym> parameter file, using <application>par2xml</application> (type <command>par2xml --help</command> for details). This is included in the archive <filename>parameters.tar.gz</filename> and can be downloaded from <ulink url="http://klusters.sourceforge.net">&klusters;'s website</ulink>.
-</para>
-</note>
 <para>
 Most tags are self-explanatory, but some tags may need clarification:
 </para>
@@ -1321,7 +1248,7 @@ Each <emphasis>group</emphasis> tag inside the <emphasis>spikeDetection</emphasi
 <sect2 id="obsolete-parameter-files">
 <title>Obsolete Parameter Files</title>
 <para>
-Starting from version 1.5, the parameter file format was changed from two flat text files to the single <acronym>XML</acronym> file described in the previous section (as mentioned in the documentation for previous versions of &klusters;, the flat text format was temporary -&nbsp;it was mostly used for backwards compatibility with legacy software&nbsp;- and destined to be replaced with a more flexible one). However, &klusters; is backward compatible and can still read these parameter files, which are described in the following paragraphs.
+Starting from version 1.5, the parameter file format was changed from two flat text files to a single <acronym>XML</acronym> file, since replaced by the <acronym>YAML</acronym> file described in the previous section (as mentioned in the documentation for previous versions of &klusters;, the flat text format was temporary -&nbsp;it was mostly used for backwards compatibility with legacy software&nbsp;- and destined to be replaced with a more flexible one). However, &klusters; is backward compatible and can still read these parameter files, which are described in the following paragraphs.
 </para>
 <sect3 id="general-parameter-file">
 <title>The General Parameter File</title>

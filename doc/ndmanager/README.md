@@ -459,7 +459,7 @@ independent of the session schema and lets you keep multiple named variants per 
 | **Save Pipeline As…** | File menu, Pipeline toolbar | Ctrl+Alt+Shift+P | `<session>.ndm.<name>.pipeline` (prompts for name; asks before overwriting) |
 | **Load Pipeline…** | File menu | — | replaces graph from selected `*.pipeline` file |
 
-`<session>` is the session file's path without its `.yaml` / `.yml` / `.xml` extension, so
+`<session>` is the session file's path without its `.yaml` / `.yml` extension, so
 both saves need a session file of their own: on a document made with **New** or from a
 template that has not been saved yet, they refuse with "Save the session file first".
 
@@ -519,8 +519,9 @@ ndm_start Rat.yaml Rat-20200101 Rat-20200102   # only these directories
 ```
 
 `ndm_start [parameter_file] [directory ...]` runs in the current directory. The parameter
-file argument is reduced to its stem (directory part and `.yaml` / `.yml` / `.xml` dropped)
-and `<stem>.yaml`, `.yml` or `.xml` must exist **in the current directory** — `ndm_start
+file argument is reduced to its stem (directory part and `.yaml` / `.yml` dropped)
+and `<stem>.yaml` or `.yml` must exist **in the current directory** (a legacy `<stem>.xml` is
+refused, naming `ndm xml2yaml`) — `ndm_start
 /elsewhere/Rat.yaml` does not read `/elsewhere`. Without arguments the stem is the current
 directory's name. Without directory arguments, the directories are discovered as `*-<suffix>`
 entries (first suffix of `ndm_start`'s `suffixes` parameter) with that suffix stripped; each is

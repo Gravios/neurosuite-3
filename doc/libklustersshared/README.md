@@ -21,9 +21,8 @@ individual applications — everything is centralised here.
 
 #### `ParameterYamlReader`
 
-Parses a YAML parameter file once (`parseFile()`) and exposes the same accessor API as the
-legacy XML readers. Applications can switch from XML to YAML by changing the reader type with
-minimal code changes.
+Parses a YAML parameter file once (`parseFile()`) and exposes the session's fields through
+accessors (it replaced the XML readers, which are deleted).
 
 ```cpp
 ParameterYamlReader reader;
@@ -207,7 +206,7 @@ These are not part of the library; each lives in its application's `src/` direct
 
 ## YAML schema reference
 
-The schema mirrors the original XML schema. Top-level keys:
+The schema follows the sections of the former XML parameter file (`ndm xml2yaml` converts one). Top-level keys:
 
 ```yaml
 parameters:        # version (the session schema, 1.1), creator
