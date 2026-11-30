@@ -25,7 +25,7 @@ endforeach()
 # The plugins: no Qt, so no windeployqt; their other DLLs are scanned below.
 set(_ns_plugin_paths "")
 if(_ns_plugins)
-    file(GLOB _ns_plugin_paths "${_ns_bin}/process_*.exe" "${_ns_bin}/xpathReader.exe")
+    file(GLOB _ns_plugin_paths "${_ns_bin}/process_*.exe")
 endif()
 if(NOT _ns_paths AND NOT _ns_plugin_paths)
     message(WARNING "neurosuite-3 deploy: no installed program found in ${_ns_bin}")
@@ -53,7 +53,7 @@ else()
                     "Run <Qt>\\bin\\windeployqt.exe on the installed programs.")
 endif()
 
-# ── 2. Other linked DLLs: vcpkg (yaml-cpp, GSL, libxml2), oneAPI, MSVC ──────
+# ── 2. Other linked DLLs: vcpkg (yaml-cpp, GSL), oneAPI, MSVC ────────────────
 # Qt is left to windeployqt; Windows' own DLLs are never copied.  On Windows the
 # scan reads the programs with dumpbin, which is on PATH in the Visual Studio
 # and oneAPI command prompts; without it file(GET_RUNTIME_DEPENDENCIES) would

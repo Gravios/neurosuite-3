@@ -2106,7 +2106,7 @@ Documentation copyright 2004 - 2007 Michaël B. Zugaro <email>michael.zugaro@coll
 <sect1 id="requirements">
 <title>Requirements</title>
 <para>
-&klusters; requires QT >= 4.8 and <ulink url="http://www.xmlsoft.org/downloads.html">libxml2</ulink> >= 2.5.4
+&klusters; requires Qt 6.4 or newer and yaml-cpp
 </para>
 <para>
 To build &klusters; from source, you will also need the corresponding devel packages and an ANSI C++ Standard compliant compiler (gcc version 3.2.2 is known to work).

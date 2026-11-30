@@ -308,7 +308,6 @@ The progressbar v6 drop suppressed `process_pca_stderiv`'s noisy
 - `process_pca` — quiet
 - `process_medianfilter` — TBD, check
 - `process_decomposecollisions` — TBD, check
-- `xpathReader` — TBD, often verbose
 
 Standard: plugins should print **only** errors and (under `-v`) major
 phase transitions.  Per-spike, per-channel, per-record progress info

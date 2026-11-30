@@ -14,7 +14,6 @@ SCRIPTS="$HERE/../scripts"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 mkdir -p "$TMP/bin" "$TMP/s"
-printf '#!/bin/bash\necho stub\n' > "$TMP/bin/xpathReader"
 printf '#!/bin/bash\ncat > /dev/null\necho 1,1,1,1:1,1\n' > "$TMP/bin/process_medianthreshold"
 for b in process_extractspikes process_extractspikes_sdiff process_extractspikes_stderiv; do
     cat > "$TMP/bin/$b" <<'ENGINE'

@@ -35,7 +35,7 @@ print_header "$session - Converting video"
 inputs_missing "$session.$param_ext" && exit $INPUTS_MISSING
 
 # Check required programs
-check_commands_installed xpathReader avconv
+check_commands_installed avconv
 
 # ////////////////////////////////////////////////////////////////////////////////////////////////
 # // Read Parameters

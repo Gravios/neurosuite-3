@@ -293,7 +293,7 @@ if ${DO_BREW}; then
 
     # ── Required ──────────────────────────────────────────────────────────────
     log "Installing required packages…"
-    brew install --quiet cmake qt yaml-cpp libxml2 gsl pkg-config
+    brew install --quiet cmake qt yaml-cpp gsl pkg-config
 
     # ── OpenMP via libomp ─────────────────────────────────────────────────────
     # Apple Clang does not bundle OpenMP; libomp provides it.
@@ -383,15 +383,6 @@ if ${DO_OPENMP} && [[ -n "$BREW_PREFIX" ]]; then
     fi
 fi
 
-# libxml2 from Homebrew (macOS ships an old one; brew's is newer and includes headers)
-LIBXML2_PREFIX=""
-if [[ -n "$BREW_PREFIX" ]]; then
-    if [[ -f "${BREW_PREFIX}/opt/libxml2/lib/cmake/libxml2/libxml2-config.cmake" ]] || \
-       [[ -f "${BREW_PREFIX}/opt/libxml2/lib/pkgconfig/libxml-2.0.pc" ]]; then
-        LIBXML2_PREFIX="${BREW_PREFIX}/opt/libxml2"
-    fi
-fi
-
 # yaml-cpp, gsl — found automatically if Homebrew is in CMAKE_PREFIX_PATH
 YAML_PREFIX="${BREW_PREFIX}/opt/yaml-cpp"
 GSL_PREFIX="${BREW_PREFIX}/opt/gsl"
@@ -404,8 +395,8 @@ RPATH_LIST="${PREFIX}/lib"
 [[ -n "${QT_LIB_DIR:-}" ]]      && RPATH_LIST="${RPATH_LIST};${QT_LIB_DIR}"
 [[ -n "${LIBOMP_PREFIX}" ]]     && RPATH_LIST="${RPATH_LIST};${LIBOMP_PREFIX}/lib"
 [[ -n "${BREW_PREFIX}" ]]       && RPATH_LIST="${RPATH_LIST};${BREW_PREFIX}/lib"
-# Homebrew opt dirs for keg-only formulae (libxml2, yaml-cpp, gsl)
-for _keg in libxml2 yaml-cpp gsl; do
+# Homebrew opt dirs for keg-only formulae (yaml-cpp, gsl)
+for _keg in yaml-cpp gsl; do
     _keg_lib="${BREW_PREFIX}/opt/${_keg}/lib"
     [[ -d "$_keg_lib" ]] && RPATH_LIST="${RPATH_LIST};${_keg_lib}"
 done
@@ -449,7 +440,7 @@ QT_FLAG=()
 
 # CMAKE_PREFIX_PATH additions for keg-only Homebrew formulae
 BREW_CMAKE_PREFIX="${PREFIX}"
-for _p in "${BREW_PREFIX}" "${BREW_PREFIX}/opt/libxml2" \
+for _p in "${BREW_PREFIX}" \
            "${BREW_PREFIX}/opt/yaml-cpp" "${BREW_PREFIX}/opt/gsl" \
            "${BREW_PREFIX}/opt/libsamplerate" "${BREW_PREFIX}/opt/ffmpeg"; do
     [[ -d "$_p" ]] && BREW_CMAKE_PREFIX="${BREW_CMAKE_PREFIX};${_p}"
@@ -501,7 +492,7 @@ cmake_build "libklustersshared" "${SOURCE_BASE}/src/libklustersshared" \
 
 # =============================================================================
 # 3/7  klusters
-# Deps: Qt6 (Core, Gui, Widgets, Xml, PrintSupport), libklustersshared
+# Deps: Qt6 (Core, Gui, Widgets, PrintSupport), libklustersshared
 # Optional: OpenMP (via libomp), GPU backends (disabled on macOS)
 # =============================================================================
 cmake_build "klusters" "${SOURCE_BASE}/src/klusters" \
@@ -512,7 +503,7 @@ cmake_build "klusters" "${SOURCE_BASE}/src/klusters" \
 
 # =============================================================================
 # 4/7  neuroscope
-# Deps: Qt6 (Core, Gui, Widgets, Xml, PrintSupport), libklustersshared
+# Deps: Qt6 (Core, Gui, Widgets, PrintSupport), libklustersshared
 # =============================================================================
 cmake_build "neuroscope" "${SOURCE_BASE}/src/neuroscope" \
     "${PREFIX_PATH_FLAG}" \
@@ -520,7 +511,7 @@ cmake_build "neuroscope" "${SOURCE_BASE}/src/neuroscope" \
 
 # =============================================================================
 # 5/7  ndmanager
-# Deps: Qt6 (Core, Gui, Widgets, Xml), libklustersshared
+# Deps: Qt6 (Core, Gui, Widgets), libklustersshared
 # =============================================================================
 cmake_build "ndmanager" "${SOURCE_BASE}/src/ndmanager" \
     "${PREFIX_PATH_FLAG}" \
@@ -528,7 +519,7 @@ cmake_build "ndmanager" "${SOURCE_BASE}/src/ndmanager" \
 
 # =============================================================================
 # 6/7  ndmanager-plugins
-# Deps: LibXml2 (required), GSL (required), pkg-config (required)
+# Deps: GSL (required), pkg-config (required)
 # Optional: OpenMP, libsamplerate (brew install --with-libsamplerate),
 #           FFmpeg (brew install --with-ffmpeg), CUDA (disabled)
 # No Qt6 or libklustersshared dependency.

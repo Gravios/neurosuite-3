@@ -32,7 +32,7 @@ param_ext=$(param_file_ext "$session")
 print_header "$session - Converting SMI files -> sts"
 
 # Check required programs
-check_commands_installed xpathReader process_nlxconvert
+check_commands_installed process_nlxconvert
 
 # Check input/output files
 inputs_missing "$session.$param_ext" && exit $INPUTS_MISSING

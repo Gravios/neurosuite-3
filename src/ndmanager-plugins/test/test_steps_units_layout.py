@@ -197,9 +197,6 @@ def main():
             os.symlink(os.path.abspath(KK), os.path.join(bind, "KiloKlustaKwik"))
         else:
             print("  skip: KiloKlustaKwik not found; ndm_klustakwik not run")
-        with open(os.path.join(bind, "xpathReader"), "w") as fh:
-            fh.write("#!/bin/bash\necho stub\n")
-        os.chmod(os.path.join(bind, "xpathReader"), 0o755)
         env = dict(os.environ)
         env["PATH"] = bind + os.pathsep + os.path.abspath(SCRIPTS) + os.pathsep + env.get("PATH", "")
 

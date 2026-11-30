@@ -45,7 +45,7 @@ scripts\install-deps-windows.bat
 
 It installs, skipping whatever is already there: Git, the Visual Studio 2022
 Build Tools with the C++ workload (MSVC, Windows SDK, CMake, Ninja), Python
-(only to download Qt), vcpkg with yaml-cpp, GSL, libxml2 and libsamplerate, and
+(only to download Qt), vcpkg with yaml-cpp, GSL and libsamplerate, and
 Qt 6.8.3 for MSVC through aqtinstall (no Qt account needed). It then writes a
 `CMakeUserPresets.json` (git-ignored) with a `windows` preset (MSVC) and a
 `windows-sycl` preset (Intel `icx`), so the build is, in the **x64 Native Tools
@@ -314,7 +314,7 @@ README. `ci-linux.yml`, `ci-windows.yml` and `ci-macos.yml` run on pushes to
   `-Werror=shadow` must wait for a green baseline there.
 - **`ci-windows.yml`** builds the GUI programs (Klusters, NeuroScope,
   NDManager), their libraries and the ndmanager-plugins programs with MSVC on
-  `windows-2022`, against Qt 6.8 and vcpkg's yaml-cpp, GSL and libxml2. HDF5
+  `windows-2022`, against Qt 6.8 and vcpkg's yaml-cpp and GSL. HDF5
   and FFmpeg are not installed, so `process_aomconvert` and
   `process_extractleds` are skipped; libsamplerate is not installed, so
   `process_resample` compiles its bundled copy. KiloKlustaKwik is skipped

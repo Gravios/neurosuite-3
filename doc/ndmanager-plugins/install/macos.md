@@ -11,7 +11,7 @@ plugins.
 install the ones the plugins need yourself:
 
 ```bash
-brew install cmake ninja pkg-config libxml2 yaml-cpp gsl libomp bash python
+brew install cmake ninja pkg-config yaml-cpp gsl libomp bash python
 brew install ffmpeg      # optional: process_extractleds
 brew install hdf5        # optional: process_aomconvert (ndm_aom2dat)
 ```

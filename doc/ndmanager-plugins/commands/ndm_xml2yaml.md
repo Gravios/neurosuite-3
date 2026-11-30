@@ -59,11 +59,10 @@ To give the session probe geometry (needed by `ndm_estimatedrift`,
 file already has groups, and `ndm_setupgroups` refuses to replace them
 otherwise. This rebuilds both group lists from the probe library.
 
-Use the YAML from then on. The shared readers in
-[`ndm_functions`](ndm_functions.md) prefer `SESSION.yaml` over
-`SESSION.xml` when both exist; the XML path is kept only for old sessions
-and does not carry newer fields (`probes:`, per-group `klustakwik:` or
-`sdiffPairs`, method tokens).
+Use the YAML from then on: neurosuite-3 reads no XML parameter file. A step
+whose session has only `SESSION.xml` stops with a message naming this
+converter ([`ndm_functions`](ndm_functions.md)); with `SESSION.yaml` beside
+it, the XML is ignored.
 
 ## Parameters
 
@@ -73,7 +72,7 @@ None. The template's `ndm_xml2yaml` block has an empty parameter list.
 
 - [`ndm_setupgroups`](ndm_setupgroups.md)
 - [`.probe` format](../formats/probe.md)
-- [ndmanager](../../ndmanager/README.md) — opens XML and saves YAML
+- [ndmanager](../../ndmanager/README.md) — refuses an XML file and names this converter
 
 ---
 

@@ -38,9 +38,9 @@ needs stops it with an error naming the parameter.
 
 A step is run with the session as its only argument — `ndm_hipass
 SESSION.yaml`, `ndm_hipass SESSION`, or no argument inside a directory named
-after the session. Legacy `.xml` parameter files are still read through
-`xpathReader`, but convert them once with
-[`ndm_xml2yaml`](commands/ndm_xml2yaml.md).
+after the session. Legacy `.xml` parameter files are not read: a step whose
+session has only a `SESSION.xml` stops and names the converter,
+[`ndm xml2yaml`](commands/ndm_xml2yaml.md).
 
 ## How a step looks a parameter up
 

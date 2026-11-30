@@ -12,7 +12,7 @@
 	<refsect1>
 		<title>Description</title>
 		<para>
-			This is a collection of command-line tools to process electrophysiological signals, video and behavioral events. They are similar to <command>ndm</command> scripts, except that parameters are read from the command-line rather than from the session parameter file (<filename>SESSION.yaml</filename>; an XML file is only a fallback). Under normal circumstances, you should not need to use these tools directly: instead, you should simply run <command>ndm_start</command> and let it automatically handle all processing tasks (see the manual page for <command>ndm</command> for details).
+			This is a collection of command-line tools to process electrophysiological signals, video and behavioral events. They are similar to <command>ndm</command> scripts, except that parameters are read from the command-line rather than from the session parameter file (<filename>SESSION.yaml</filename>). Under normal circumstances, you should not need to use these tools directly: instead, you should simply run <command>ndm_start</command> and let it automatically handle all processing tasks (see the manual page for <command>ndm</command> for details).
 		</para>
 	</refsect1>
 	<refsect1>
@@ -259,21 +259,6 @@
 							<listitem>
 								<para>
 									extract LEDs from a video (<replaceable>.mpg</replaceable>, <replaceable>.avi</replaceable>, etc.) file.
-								</para>
-							</listitem>
-						</varlistentry>
-					</variablelist>
-				</listitem>
-			</varlistentry>
-			<varlistentry>
-				<term>Miscellaneous</term>
-				<listitem>
-					<variablelist>
-						<varlistentry>
-							<term><command moreinfo="refentry">xpathReader</command></term>
-							<listitem>
-								<para>
-									read information from an XML file using XPath syntax queries.
 								</para>
 							</listitem>
 						</varlistentry>

@@ -12,7 +12,7 @@ SCRIPTS="$HERE/../scripts"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 mkdir -p "$TMP/bin" "$TMP/s"
-for b in process_butterworth process_medianfilter process_resample xpathReader; do
+for b in process_butterworth process_medianfilter process_resample; do
     printf '#!/bin/bash\necho "%s ARGS: $*"\n' "$b" > "$TMP/bin/$b"
 done
 chmod +x "$TMP/bin/"*

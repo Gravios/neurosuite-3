@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-11-30 | [ndm steps read YAML only; xpathReader and libxml2 are removed](#2026-11-30--ndm-steps-read-yaml-only-xpathreader-and-libxml2-are-removed) |
 | 2026-11-30 | [the dead XML files are deleted](#2026-11-30--the-dead-xml-files-are-deleted) |
 | 2026-11-29 | [doc: the databank layout in the user guides and references](#2026-11-29--doc-the-databank-layout-in-the-user-guides-and-references) |
 | 2026-11-28 | [ndmanager: a save that gives a group another probe moves its directory](#2026-11-28--ndmanager-a-save-that-gives-a-group-another-probe-moves-its-directory) |
@@ -372,6 +373,32 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-11-30 — ndm steps read YAML only; xpathReader and libxml2 are removed
+
+The `ndm_*` steps no longer read XML parameter files: a session with only `SESSION.xml` stops with a message naming `ndm xml2yaml`. `xpathReader`, their XML reader, is removed, and with it libxml2.
+
+<details>
+<summary>Details</summary>
+
+**Changed**
+
+- `ndm_functions`: the YAML readers are the only readers. `read_script_parameter`, `yaml_read` and `yaml_count` no longer fall back to `xpathReader` on `SESSION.xml`; the `xml_read` / `xml_count` aliases and the dispatch overrides are gone. `xml_read_failed` is renamed `param_read_failed`.
+- A step whose session has only a `SESSION.xml` (named as `SESSION`, `SESSION.xml`, or by the folder) stops with exit 1 and `SESSION.xml is a legacy XML parameter file, which neurosuite-3 no longer reads; convert it with: ndm xml2yaml SESSION.xml` (`ndm_reject_xml`), before it reads or writes anything. A `SESSION.yaml` beside a stale `SESSION.xml` is the session, as before.
+- `param_file_ext` gives `yml` when only `SESSION.yml` exists, else `yaml`.
+
+**Removed**
+
+- `xpathReader` (`src/ndmanager-plugins/src/xpathReader`) and the `check_commands_installed xpathReader` in 23 steps: a YAML-only install no longer needs it.
+- libxml2, which only `xpathReader` used, from the build dependencies: the root `CMakeLists.txt` package list, `ci-linux.yml`, `ci-windows.yml` (vcpkg), `install-deps-windows.ps1`, the three `build-neurosuite` scripts and the Windows deploy (which now copies only `process_*.exe`). `docs.yml` still installs `libxml2-utils` for `xmllint`, which builds the docs site.
+
+**Docs:** the install pages, `BUILD.md`, `INSTALL.md`, the dependency tables, `parameters.md`, `ndm_functions.md`, `ndm_clean.md`, the process docbook and the GUI handbooks' requirements. NDManager's handbook describes **Actions → Query** as it now works (a `/`-separated YAML path over every `*.yaml`/`*.yml`), not as an XQuery that needed `xpathReader`.
+
+**Tests:** `test_xml_session_refused.sh` — `ndm_hipass` on a session with only `s.xml` (given as `s`, as `s.xml`, and by the folder) exits 1, names `ndm xml2yaml s.xml`, runs no filter and writes no `.fil`; NEGATIVE CONTROL: with `s.yaml` beside the stale `s.xml` the step runs. On the previous tree the three refusals fail (the step first wanted `xpathReader`). The `xpathReader` stand-ins are dropped from ten tests.
+
+</details>
 
 ---
 

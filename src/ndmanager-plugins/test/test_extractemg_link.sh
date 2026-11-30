@@ -17,7 +17,6 @@ cat > "$TMP/bin/process_extractemg" <<'SH'
 base=${@: -1}
 : > "$base-emgclean.dat"; : > "$base.res.emg.1"; : > "$base.spk.emg.1"; : > "$base.emg.1"
 SH
-printf '#!/bin/bash\nexit 0\n' > "$TMP/bin/xpathReader"
 chmod +x "$TMP/bin/"*
 cd "$TMP/s"
 : > s.dat

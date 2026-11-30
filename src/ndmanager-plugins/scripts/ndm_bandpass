@@ -45,7 +45,7 @@ outputs_exist $session.fil && exit $OUTPUTS_EXIST
 ndm_input_missing && exit $INPUTS_MISSING
 
 # Check required programs
-check_commands_installed xpathReader process_medianfilter process_lowpass
+check_commands_installed process_medianfilter process_lowpass
 
 # ////////////////////////////////////////////////////////////////////////////////////////////////
 # // Read Parameters

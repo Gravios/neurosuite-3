@@ -9,9 +9,9 @@
 #     compiler its runtime (libmmd, svml_dispmd, libiomp5md, sycl8, ...);
 #   - for a SYCL build, the Unified Runtime adapters (ur_*.dll), which the SYCL
 #     runtime loads by name at run time, so no dependency scan sees them.
-# The ndmanager-plugins programs (process_*.exe, xpathReader.exe) are installed
-# to the same bin directory and need no Qt, but do link vcpkg's GSL, libxml2
-# and yaml-cpp; their DLLs are copied the same way.
+# The ndmanager-plugins programs (process_*.exe) are installed to the same bin
+# directory and need no Qt, but do link vcpkg's GSL and yaml-cpp; their DLLs
+# are copied the same way.
 #
 # ns_windows_deploy() adds one install step that does all of this.  It is a
 # no-op on other platforms and with -DNS_DEPLOY_RUNTIME=OFF.  A missing tool or

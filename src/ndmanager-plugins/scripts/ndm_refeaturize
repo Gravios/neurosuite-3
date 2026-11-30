@@ -98,7 +98,7 @@ fi
 
 print_header "$session - Re-featurizing spikes [method=$method]"
 
-check_commands_installed xpathReader process_refeaturize process_mergefeatures
+check_commands_installed process_refeaturize process_mergefeatures
 [ "$methodFamily" = stderiv ] && check_commands_installed process_pca_stderiv
 
 once()

@@ -94,7 +94,7 @@ ndm_print_help()
 	fi
 	cat <<HELP
 
-The session is SESSION.yaml (or .xml) given on the command line, or else the one
+The session is SESSION.yaml given on the command line, or else the one
 named after the current folder.  The step's parameters are read from its entry
 under programs: in that file.  Reference:
 https://gravios.github.io/neurosuite-3/ndmanager-plugins/commands/
@@ -141,7 +141,7 @@ esac
 # 3) print header to indicate current processing step
 # 4) check for existing output files (exist => exit $OUTPUTS_EXIST)
 # 5) check for missing input files (missing => exit $INPUTS_MISSING)
-# 6) read XML parameter file
+# 6) read the session's YAML parameter file
 # 7) process
 # 8) check for processing errors and return error code
 
@@ -483,150 +483,22 @@ outputs_exist()
 #//  Read parameter file (read, count and test variables)
 #////////////////////////////////////////////////////////////////////////////
 
-# Read data from the parameter file for current session (low level)
-#  usage: xml_read file xpath
-#  Transparent YAML fallback: if a .yaml parameter file exists alongside
-#  (or instead of) the .xml file, yaml_read handles the query and
-#  xpathReader is never called.  All existing scripts work unchanged.
-xml_read()
-{
-	local file=$1
-	local xpath=$2
-
-	local session=${file%.xml}
-	session=${session%.yaml}
-	local yamlfile
-	yamlfile=$(find_yaml_file "$session")
-	if [ -n "$yamlfile" ]; then
-		yaml_read "$session" "$xpath"
-		return
-	fi
-	xpathReader "${session}.xml" "$xpath"
-}
-
-# Count items in a given list in the parameter file for current session
-#  usage: xml_count file xpath
-#  YAML fallback: counts list length via yaml_read on YAML sessions.
-xml_count()
-{
-	local file=$1
-	local xpath=$2
-
-	local session=${file%.xml}
-	session=${session%.yaml}
-	local yamlfile
-	yamlfile=$(find_yaml_file "$session")
-	if [ -n "$yamlfile" ]; then
-		# Use Python to count list elements directly — do not use yaml_read
-		# here because yaml_read collects all leaf values, not list items.
-		python3 - "$yamlfile" "$xpath" << 'PYEOF'
-import sys, yaml, re
-def resolve(doc, xpath):
-    parts = re.split(r'/(?![^\[]*\])', re.sub(r'^/+', '', xpath))
-    node = doc
-    for p in parts:
-        if node is None: return None
-        m = re.match(r'^(.+)\[(\d+)\]$', p)
-        if m:
-            key, idx = m.group(1), int(m.group(2))
-            node = node.get(key) if isinstance(node, dict) else None
-            node = node[idx-1] if isinstance(node, list) and 0<idx<=len(node) else None
-        else:
-            node = node.get(p) if isinstance(node, dict) else None
-    return node
-
-# Surface YAML parse / I/O errors; swallow only traversal-time errors.
-try:
-    with open(sys.argv[1]) as f:
-        doc = yaml.safe_load(f)
-except yaml.YAMLError as e:
-    print(f"xml_count: {sys.argv[1]}: YAML parse error: {e}", file=sys.stderr)
-    sys.exit(1)
-except OSError as e:
-    print(f"xml_count: {sys.argv[1]}: {e}", file=sys.stderr)
-    sys.exit(1)
-
-try:
-    node = resolve(doc, sys.argv[2])
-    print(len(node) if isinstance(node, list) else (0 if node is None else 1))
-except Exception: print(0)
-PYEOF
-		return
-	fi
-	xpathReader --count "${session}.xml" "$xpath"
-}
-
-# Make sure a variable was assigned after reading the parameter file
-#  usage: xml_read_failed variable
-#  example: xml_read_failed $ok && echo "Unknown parameter 'ok'."
-xml_read_failed()
+# True when a value read from the parameter file is missing (empty, or "(null)")
+#  usage: param_read_failed variable
+#  example: param_read_failed $ok && echo "Unknown parameter 'ok'."
+param_read_failed()
 {
 	[ -z "$1" ] || [ "$1" == "(null)" ]
 }
 
-# Read script parameter from the parameter file for current session (high level)
-# A single parameter can have different names in different versions of the script, which can all be tested
+# Read a script parameter from the session's parameter file (high level).
+# A single parameter can have different names in different versions of the script, which can all be tested.
 #  usage: read_script_parameter [-s script_name] [-a alternative_script_name] file name1 [name2...]
-# By default, read parameter for currently running script. Alternatively, parameters for a different script
-# can be read using -s and -a options if necessary.
+# By default, read the parameter of the running script; -s and -a read another script's.
+# The file is the session's YAML (doc/ndmanager-plugins/parameters.md).
 read_script_parameter()
 {
-	local xpath
-	local name
-	local value
-	local script=$program
-	local alt_script=$alt_program
-
-	# Process options
-	while true
-	do
-		case "$1" in
-			-s)
-				script=$2
-				shift 2
-				;;
-			-a)
-				alt_script=$2
-				shift 2
-				;;
-			*)
-				break
-				;;
-		esac
-	done
-
-	local file=$1
-	file=${file%.xml}.xml
-	shift
-
-	# Try using name of current script
-	for name in $*
-	do
-		xpath="//program/name[.='$script']/../parameters/parameter/name[.='$name']/../value"
-		value=$(xml_read $file $xpath)
-		xml_read_failed $value || break
-	done
-	# Failed? try using former (legacy) name of current script
-	if xml_read_failed $value && [ ! -z "$alt_script" ]
-	then
-		for name in $*
-		do
-			xpath="//program/name[.='$alt_script']/../parameters/parameter/name[.='$name']/../value"
-			value=$(xml_read $file $xpath)
-			xml_read_failed $value || break
-		done
-	fi
-	# Failed? try reading from 'general' parameters
-	if xml_read_failed $value
-	then
-		for name in $*
-		do
-			xpath="//program/name[.='general']/../parameters/parameter/name[.='$name']/../value"
-			value=$(xml_read $file $xpath)
-			xml_read_failed $value || break
-		done
-	fi
-	echo $value
+	read_yaml_script_parameter "$@"
 }
 
 # Make sure a variable was assigned after reading the parameter file
@@ -638,7 +510,7 @@ check_mandatory_variable()
 	local description=${!n}
 
 	# if the variable is unassigned, we receive only one parameter (the description of the variable)
-	if [ $n -eq 1 ] || xml_read_failed $1
+	if [ $n -eq 1 ] || param_read_failed $1
 	then
 		echo_error "$description (check parameter file)."
 		exit $GENERAL_ERROR
@@ -650,7 +522,7 @@ check_mandatory_variable()
 #  example: check_optional_variable $ok || echo "Unknown variable 'ok'."
 check_optional_variable()
 {
-	! xml_read_failed $1
+	! param_read_failed $1
 }
 
 # Make sure all variables are empty after reading the parameter file
@@ -660,7 +532,7 @@ check_empty_variables()
 {
 	for var in $*
 	do
-		xml_read_failed $var || return 1
+		param_read_failed $var || return 1
 	done
 	return 0
 }
@@ -676,7 +548,9 @@ check_empty_variables()
 #//
 #//  Resolution order:
 #//    1. If $1 looks like a session — i.e. a parameter file with that base
-#//       name exists in the current directory (.yaml, .yml, or .xml) — use it.
+#//       name exists in the current directory (.yaml or .yml) — use it.
+#//       A session whose only parameter file is a legacy SESSION.xml stops
+#//       the step, with the command that converts it (ndm xml2yaml).
 #//    2. Otherwise, derive the session from the current directory's basename.
 #//
 #//  Side effects (globals set):
@@ -706,22 +580,33 @@ check_empty_variables()
 #//      [ "$NDM_SHIFTED" = 0 ] && positionals=("$session" "${positionals[@]}")
 #////////////////////////////////////////////////////////////////////////////
 
+# A session whose parameter file is a legacy SESSION.xml: XML parameter files are
+# retired, so stop with the command that converts it.
+#  usage: ndm_reject_xml session
+ndm_reject_xml()
+{
+	echo_error "$1.xml is a legacy XML parameter file, which neurosuite-3 no longer reads; convert it with: ndm xml2yaml $1.xml"
+	exit $GENERAL_ERROR
+}
+
 ndm_resolve_session()
 {
 	NDM_SHIFTED=0
 	directory=$(basename "$(pwd)")
-	session=${directory%.xml}
-	session=${session%.yaml}
+	session=${directory%.yaml}
 	session=${session%.yml}
 	if [ -n "${1:-}" ]; then
-		local cand=${1%.xml}
-		cand=${cand%.yaml}
+		local cand=${1%.yaml}
 		cand=${cand%.yml}
-		if [ -f "${cand}.yaml" ] || [ -f "${cand}.yml" ] || [ -f "${cand}.xml" ]; then
+		cand=${cand%.xml}
+		if [ -f "${cand}.yaml" ] || [ -f "${cand}.yml" ]; then
 			session=$cand
 			NDM_SHIFTED=1
+		elif [ -f "${cand}.xml" ]; then
+			ndm_reject_xml "$cand"
 		fi
 	fi
+	[ -f "${session}.yaml" ] || [ -f "${session}.yml" ] || [ ! -f "${session}.xml" ] || ndm_reject_xml "$session"
 	# Where the session's files are (doc/ndmanager-plugins/formats/databank.md): a group's
 	# files are under ndm_gbase "$session" <group>, the rest at "$session".  A layout or
 	# version this step does not know: stop before anything is read or written.
@@ -759,8 +644,7 @@ ndm_resolve_session()
 #//
 #//  Usage: read_kk_param [-b <caller_block>] <group> <paramName> <default>
 #//  Requires $session to be set in the caller's scope (the session stem
-#//  used by yaml_read, matching the xml_read / read_script_parameter
-#//  convention elsewhere in ndm_functions).
+#//  used by yaml_read and read_script_parameter elsewhere in ndm_functions).
 #////////////////////////////////////////////////////////////////////////////
 
 read_kk_param()
@@ -779,7 +663,7 @@ read_kk_param()
 	# Tier 1: per-group spikeDetection.channelGroups[group].klustakwik.<n>
 	local value
 	value=$(yaml_read "$session" "//spikeDetection/channelGroups/group[$group]/klustakwik/$name")
-	if ! xml_read_failed "$value"
+	if ! param_read_failed "$value"
 	then
 		echo "$value"
 		return
@@ -791,7 +675,7 @@ read_kk_param()
 	if [ -n "$caller_block" ] && [ "$caller_block" != "ndm_klustakwik" ]
 	then
 		value=$(read_script_parameter -s "$caller_block" "$session" "$name")
-		if ! xml_read_failed "$value"
+		if ! param_read_failed "$value"
 		then
 			echo "$value"
 			return
@@ -804,7 +688,7 @@ read_kk_param()
 	# caller's name (e.g. ndm_subcluster_unmatched) and miss the user's
 	# ndm_klustakwik configuration block.
 	value=$(read_script_parameter -s ndm_klustakwik "$session" "$name")
-	if ! xml_read_failed "$value"
+	if ! param_read_failed "$value"
 	then
 		echo "$value"
 		return
@@ -815,10 +699,11 @@ read_kk_param()
 }
 
 #////////////////////////////////////////////////////////////////////////////
-#//  Read YAML parameter file (parallel to xml_read / read_script_parameter)
+#//  Read the session's YAML parameter file
 #//
-#//  These functions mirror the XML reading API exactly so that ndm_ scripts
-#//  can support both .xml and .yaml parameter files with minimal changes.
+#//  Paths are written XPath-style (//acquisitionSystem/nChannels,
+#//  //program/name[.='ndm_hipass']/../parameters/...), the form the steps
+#//  have always used; yaml_read maps them onto the YAML tree.
 #//
 #//  Requires: python3 with the pyyaml package (pip install pyyaml, or
 #//            apt install python3-yaml on Debian/Ubuntu).
@@ -829,12 +714,6 @@ read_kk_param()
 #//  session basename (no extension) and look for <session>.yaml first,
 #//  then fall back to <session>.yml.
 #//
-#//  Transparent dispatch
-#//  --------------------
-#//  The existing xml_read and read_script_parameter functions are overridden
-#//  below to auto-detect the file format.  Scripts that currently call
-#//  xml_read / read_script_parameter will transparently use the YAML reader
-#//  when a .yaml file is present, with no changes to the calling script.
 #////////////////////////////////////////////////////////////////////////////
 
 # ---- Low-level YAML reader ------------------------------------------------
@@ -903,8 +782,7 @@ PYEOF
 #  usage: find_yaml_file session
 find_yaml_file()
 {
-	local session=${1%.xml}
-	session=${session%.yaml}
+	local session=${1%.yaml}
 	session=${session%.yml}
 	if [ -f "${session}.yaml" ]; then echo "${session}.yaml"
 	elif [ -f "${session}.yml" ]; then echo "${session}.yml"
@@ -924,10 +802,8 @@ yaml_read()
 	local file=$1
 	local xpath=$2
 
-	# Normalise: strip the basename extension so we can re-add .yaml
-	local session=${file%.xml}
 	local yamlfile
-	yamlfile=$(find_yaml_file "$session")
+	yamlfile=$(find_yaml_file "$file")
 	[ -z "$yamlfile" ] && return
 
 	python3 - "$yamlfile" "$xpath" << 'PYEOF'
@@ -968,7 +844,7 @@ def xpath_simple(doc, xpath):
                         else:
                             results.append(str(v).strip())
                 else:
-                    # scalar list item — the XML element name is implicit
+                    # scalar list item — the path's last name (channel) names no YAML key
                     results.append(str(item).strip())
             return ' '.join(results) if results else None
         elif isinstance(node, dict):
@@ -1015,7 +891,7 @@ except OSError as e:
     sys.exit(1)
 
 # XPath traversal — internal logic errors stay silent (preserves the "key
-# not found" semantics that callers rely on via xml_read_failed).
+# not found" semantics that callers rely on via param_read_failed).
 try:
     xpath = sys.argv[2]
     # Detect program-parameter pattern (has predicate on name/n element)
@@ -1059,7 +935,7 @@ read_yaml_script_parameter()
 	local file=$1
 	shift
 	local yamlfile
-	yamlfile=$(find_yaml_file "${file%.xml}")
+	yamlfile=$(find_yaml_file "$file")
 	[ -z "$yamlfile" ] && return
 
 	local value name
@@ -1067,22 +943,22 @@ read_yaml_script_parameter()
 	# Try current script name
 	for name in "$@"; do
 		value=$(yaml_read "$file" "//program/name[.='${script}']/../parameters/parameter/name[.='${name}']/../value")
-		xml_read_failed "$value" || break
+		param_read_failed "$value" || break
 	done
 
 	# Try legacy / alternative script name
-	if xml_read_failed "$value" && [ -n "$alt_script" ]; then
+	if param_read_failed "$value" && [ -n "$alt_script" ]; then
 		for name in "$@"; do
 			value=$(yaml_read "$file" "//program/name[.='${alt_script}']/../parameters/parameter/name[.='${name}']/../value")
-			xml_read_failed "$value" || break
+			param_read_failed "$value" || break
 		done
 	fi
 
 	# Try 'general' parameters
-	if xml_read_failed "$value"; then
+	if param_read_failed "$value"; then
 		for name in "$@"; do
 			value=$(yaml_read "$file" "//program/name[.='general']/../parameters/parameter/name[.='${name}']/../value")
-			xml_read_failed "$value" || break
+			param_read_failed "$value" || break
 		done
 	fi
 
@@ -1090,11 +966,11 @@ read_yaml_script_parameter()
 }
 
 # Count items in a YAML file matching an XPath-style list selector.
-# Supports the same XPath patterns used by xml_count:
+# The XPath-style list selector the steps use:
 #   //spikeDetection/channelGroups/group  → counts items in the channelGroups list
 #
-# The last path segment is treated as the XML element name that wraps each list
-# item.  In YAML the wrapper element is gone — the list items are direct children
+# The last path segment names one list item (group, channel), which is no key
+# in the YAML — the list items are direct children
 # of channelGroups.  So we navigate to the parent of the last segment and count
 # list items there.  If the parent itself is a list we count its length.
 #
@@ -1105,7 +981,7 @@ yaml_count()
 	local xpath=$2
 
 	local yamlfile
-	yamlfile=$(find_yaml_file "${file%.xml}")
+	yamlfile=$(find_yaml_file "$file")
 	[ -z "$yamlfile" ] && echo 0 && return
 
 	python3 - "$yamlfile" "$xpath" << 'PYEOF'
@@ -1145,8 +1021,8 @@ try:
     xpath = re.sub(r'^/+', '', xpath)
     parts = xpath.split('/')
 
-    # Strategy: try parent of last segment first (the XML wrapper element is
-    # absent in YAML; groups are direct list items under channelGroups).
+    # Strategy: try parent of last segment first (the item name is no YAML
+    # key; groups are direct list items under channelGroups).
     # e.g. //spikeDetection/channelGroups/group
     #   -> navigate to spikeDetection/channelGroups, count list items there.
     parent = get_nested(doc, parts[:-1])
@@ -1170,124 +1046,16 @@ except Exception:
 PYEOF
 }
 
-# Return the parameter file extension for a given session basename.
-# Checks for .yaml/.yml first, falls back to .xml.
-# This is used by ndm_start to determine which file to copy and pass around.
+# Return the parameter file extension for a given session basename: yml when
+# only <session>.yml exists, else yaml (a missing file is reported as .yaml).
+# This is used by ndm_start and the steps to name the session's parameter file.
 #  usage: param_file_ext session
 param_file_ext()
 {
-	local session=${1%.xml}
-	session=${session%.yaml}
+	local session=${1%.yaml}
 	session=${session%.yml}
-	if [ -f "${session}.yaml" ]; then echo "yaml"
-	elif [ -f "${session}.yml" ]; then echo "yml"
-	else echo "xml"
-	fi
-}
-
-# ---- Transparent dispatch overrides ---------------------------------------
-# Override xml_read, xml_count, and read_script_parameter to auto-detect format.
-# If a .yaml/.yml file exists alongside the .xml file, it takes precedence.
-# This allows all existing ndm_ scripts to work with YAML files unchanged.
-
-_orig_xml_count()
-{
-	local file=$1
-	local xpath=$2
-	file=${file%.xml}.xml
-	xpathReader --count "$file" "$xpath"
-}
-
-xml_count()
-{
-	local file=$1
-	local yamlfile
-	yamlfile=$(find_yaml_file "${file%.xml}")
-	if [ -n "$yamlfile" ]; then
-		yaml_count "$file" "$2"
-	else
-		_orig_xml_count "$file" "$2"
-	fi
-}
-
-_orig_xml_read()
-{
-	local file=$1
-	local xpath=$2
-	file=${file%.xml}.xml
-	xpathReader "$file" "$xpath"
-}
-
-xml_read()
-{
-	local file=$1
-	local yamlfile
-	yamlfile=$(find_yaml_file "${file%.xml}")
-	if [ -n "$yamlfile" ]; then
-		yaml_read "$file" "$2"
-	else
-		_orig_xml_read "$file" "$2"
-	fi
-}
-
-_orig_read_script_parameter()
-{
-	local xpath name value
-	local script=$program
-	local alt_script=$alt_program
-
-	while true; do
-		case "$1" in
-			-s) script=$2;     shift 2 ;;
-			-a) alt_script=$2; shift 2 ;;
-			*)  break ;;
-		esac
-	done
-
-	local file=$1
-	file=${file%.xml}.xml
-	shift
-
-	for name in "$@"; do
-		xpath="//program/name[.='$script']/../parameters/parameter/name[.='$name']/../value"
-		value=$(xpathReader "$file" "$xpath")
-		xml_read_failed "$value" || break
-	done
-	if xml_read_failed "$value" && [ -n "$alt_script" ]; then
-		for name in "$@"; do
-			xpath="//program/name[.='$alt_script']/../parameters/parameter/name[.='$name']/../value"
-			value=$(xpathReader "$file" "$xpath")
-			xml_read_failed "$value" || break
-		done
-	fi
-	if xml_read_failed "$value"; then
-		for name in "$@"; do
-			xpath="//program/name[.='general']/../parameters/parameter/name[.='$name']/../value"
-			value=$(xpathReader "$file" "$xpath")
-			xml_read_failed "$value" || break
-		done
-	fi
-	echo "$value"
-}
-
-read_script_parameter()
-{
-	# Peek at the file argument (after any -s/-a options)
-	local args=("$@")
-	local i=0
-	while [ $i -lt ${#args[@]} ]; do
-		case "${args[$i]}" in
-			-s|-a) i=$((i+2)) ;;
-			*) break ;;
-		esac
-	done
-	local file="${args[$i]}"
-	local yamlfile
-	yamlfile=$(find_yaml_file "${file%.xml}")
-	if [ -n "$yamlfile" ]; then
-		read_yaml_script_parameter "$@"
-	else
-		_orig_read_script_parameter "$@"
+	if [ ! -f "${session}.yaml" ] && [ -f "${session}.yml" ]; then echo "yml"
+	else echo "yaml"
 	fi
 }
 
@@ -1472,7 +1240,7 @@ filename_date()
 	echo $d
 }
 
-# Format date for XML <date> tag
+# Format a date for the parameter file's generalInfo date
 #  usage: format_date YYYYMMDD
 #  usage: format_date YYYY-MM-DD
 #  outputs: YYYY-MM-DD
@@ -1664,7 +1432,7 @@ ndm_shared_res()
 	# The shared .res is base-rate: a _U<factor> preference asks for its base-rate token.
 	[ -n "$pref" ] && pref=$(ndm_base_rate_token "$pref")
 	det=$(read_script_parameter -s ndm_detectspikes -a "" "$base" method)
-	xml_read_failed "$det" && det=
+	param_read_failed "$det" && det=
 	NDM_RES_DETECT="$det"; NDM_R_METHOD=""
 	local rc=1 out=
 	if [ -n "$det" ]; then
@@ -1705,7 +1473,7 @@ ndm_shared_res_missing()
 {
 	local base="$1" group="$2" expected="$3" others= det
 	det=$(read_script_parameter -s ndm_detectspikes -a "" "$base" method)
-	xml_read_failed "$det" && det=
+	param_read_failed "$det" && det=
 	local LC_ALL=C cand gb
 	gb="$(ndm_gbase "$base" "$group")"
 	for cand in "$gb.res."*".$group" "$gb.res.$group"; do
@@ -1754,17 +1522,17 @@ ndm_extract_preflight()
 	nCh=$(yaml_read "$sess" "//acquisitionSystem/nChannels")
 	nBits=$(yaml_read "$sess" "//acquisitionSystem/nBits")
 	sr=$(yaml_read "$sess" "//acquisitionSystem/samplingRate")
-	xml_read_failed "$nCh" && _pf_err "acquisitionSystem.nChannels is missing"
-	xml_read_failed "$nBits" && _pf_err "acquisitionSystem.nBits is missing"
-	xml_read_failed "$sr" && _pf_err "acquisitionSystem.samplingRate is missing"
+	param_read_failed "$nCh" && _pf_err "acquisitionSystem.nChannels is missing"
+	param_read_failed "$nBits" && _pf_err "acquisitionSystem.nBits is missing"
+	param_read_failed "$sr" && _pf_err "acquisitionSystem.samplingRate is missing"
 	nG=$(yaml_count "$sess" "//spikeDetection/channelGroups/group")
 	[ "${nG:-0}" -gt 0 ] 2>/dev/null || { _pf_err "spikeDetection.channelGroups has no group"; return 1; }
 	for g in $(seq 1 "$nG"); do
 		if [ -n "$only" ]; then case " $only " in *" $g "*) : ;; *) continue ;; esac; fi
 		chans=$(yaml_read "$sess" "//spikeDetection/channelGroups/group[$g]/channels/channel")
-		xml_read_failed "$chans" && continue                  # empty group: skipped by the run
+		param_read_failed "$chans" && continue                  # empty group: skipped by the run
 		nChG=$(echo $chans | wc -w | tr -d ' ')   # BSD wc pads with blanks
-		if ! xml_read_failed "$nCh"; then
+		if ! param_read_failed "$nCh"; then
 			for c in $chans; do
 				case "$c" in *[!0-9]*) _pf_err "group $g: channel '$c' is not a channel number"; continue ;; esac
 				[ "$c" -lt "$nCh" ] || _pf_err "group $g: channel $c is beyond nChannels ($nCh)"
@@ -1772,8 +1540,8 @@ ndm_extract_preflight()
 		fi
 		ns=$(yaml_read "$sess" "//spikeDetection/channelGroups/group[$g]/nSamples")
 		ps=$(yaml_read "$sess" "//spikeDetection/channelGroups/group[$g]/peakSampleIndex")
-		if xml_read_failed "$ns"; then _pf_err "group $g: nSamples is missing"
-		elif xml_read_failed "$ps"; then _pf_err "group $g: peakSampleIndex is missing"
+		if param_read_failed "$ns"; then _pf_err "group $g: nSamples is missing"
+		elif param_read_failed "$ps"; then _pf_err "group $g: peakSampleIndex is missing"
 		else
 			case "$ns$ps" in
 				*[!0-9]*) _pf_err "group $g: nSamples ($ns) and peakSampleIndex ($ps) must be whole numbers" ;;
@@ -1785,7 +1553,7 @@ ndm_extract_preflight()
 		fi
 		[ "$fam" = stderiv ] || continue
 		pairs=$(yaml_read "$sess" "//spikeDetection/channelGroups/group[$g]/sdiffPairs")
-		xml_read_failed "$pairs" && pairs=
+		param_read_failed "$pairs" && pairs=
 		pairs=${pairs//[[:space:]]/}
 		if [ -z "$pairs" ]; then
 			withoutPairs=$((withoutPairs + 1))
@@ -1810,7 +1578,7 @@ ndm_extract_preflight()
 	for g in $(seq 1 "$nG"); do
 		if [ -n "$only" ]; then case " $only " in *" $g "*) : ;; *) continue ;; esac; fi
 		chans=$(yaml_read "$sess" "//spikeDetection/channelGroups/group[$g]/channels/channel")
-		xml_read_failed "$chans" && continue
+		param_read_failed "$chans" && continue
 		local _r
 		_r=$(ndm_shared_res "$sess" "$g" "$m") || _pf_err "$(ndm_shared_res_missing "$sess" "$g" "$_r")"
 	done
@@ -1994,10 +1762,10 @@ ndm_process_spikes()
 
 	if [ "$mode" = detect ]; then
 		print_header "$session - Detecting spikes [method=$method]"
-		check_commands_installed xpathReader process_medianthreshold $binary
+		check_commands_installed process_medianthreshold $binary
 	else
 		print_header "$session - Extracting waveforms [method=$method]"
-		check_commands_installed xpathReader $binary
+		check_commands_installed $binary
 	fi
 
 	# Input data extension (default fil): lets a step run on an alternative,
@@ -2037,7 +1805,7 @@ ndm_process_spikes()
 		# A group with no channels (kept in the file so later groups keep their
 		# numbers, e.g. an empty XML group converted by ndm_xml2yaml) has
 		# nothing to detect: skip it rather than fail the whole run.
-		if xml_read_failed "$(yaml_read $session "//spikeDetection/channelGroups/group[$group]/channels/channel")"; then
+		if param_read_failed "$(yaml_read $session "//spikeDetection/channelGroups/group[$group]/channels/channel")"; then
 			if [ ${#onlyGroups[@]} -gt 0 ]; then
 				echo_error "--group $group: that spike group has no channels"; exit $GENERAL_ERROR
 			fi

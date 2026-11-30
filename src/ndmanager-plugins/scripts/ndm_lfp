@@ -49,7 +49,7 @@ ndm_input_extension dat
 outputs_exist $session.lfp && exit $OUTPUTS_EXIST
 ndm_input_missing && exit $INPUTS_MISSING
 
-check_commands_installed xpathReader process_resample
+check_commands_installed process_resample
 
 # ////////////////////////////////////////////////////////////////////////////////////////////////
 # // Read Parameters

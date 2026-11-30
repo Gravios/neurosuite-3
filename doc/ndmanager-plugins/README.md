@@ -85,7 +85,6 @@ carries on.
 | yaml-cpp | YAML parameter files (C++) | yes |
 | GSL | `process_pca`, `process_pca_multichannel` (`ndm_pca`) | yes (configure fails without it) |
 | Python 3 with PyYAML, NumPy | YAML access from the scripts; the Python steps (drift, localisation, collisions, set-up, priors, curation) | yes |
-| libxml2, `xpathReader` | legacy `.xml` parameter files | yes |
 | OpenMP | parallel processing throughout | recommended |
 | SciPy | the waveform-adaptation fit (`adaptmodel.py`, used by `process_reassignspikes`) and `ndm_autoklusta`; elsewhere a refinement with a fallback — sub-sample drift in `ndm_estimatedrift`, least-squares in `ndm_localise`, the curve fit in `process_subtractspikes` | yes for those steps |
 | scikit-learn, joblib | `ndm_autoklusta` | yes for that step |

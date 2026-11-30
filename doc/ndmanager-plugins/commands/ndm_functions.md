@@ -16,8 +16,8 @@ Every bash `ndm_*` script sources `ndm_functions`. It defines the exit codes,
 messages, input/output checks, parameter-file readers, session-name
 resolution and the shared spike-processing driver, and it sources
 [`ndm_custody`](#ndm_custody--file-resolution-chain-of-custody), the bash
-copy of the file-naming policy. It needs `python3` with PyYAML for YAML
-parameter files and `xpathReader` for XML ones.
+copy of the file-naming policy. It needs `python3` with PyYAML for the YAML
+parameter files.
 
 This page lists the helpers a plugin author uses. The parameter resolution
 rules themselves are described in [parameters](../parameters.md).
@@ -79,8 +79,9 @@ uses it to decide whether a step failed.
 ## Parameter files
 
 The YAML readers take a session base name (no extension) and use
-`SESSION.yaml`, then `SESSION.yml`. When neither exists, the same calls fall
-back to `xpathReader` on `SESSION.xml`. A YAML parse error (e.g. a tab
+`SESSION.yaml`, then `SESSION.yml`. XML parameter files are not read: a
+session with only a `SESSION.xml` stops the step with an error that names
+[`ndm xml2yaml`](ndm_xml2yaml.md) (`ndm_reject_xml`). A YAML parse error (e.g. a tab
 character) is printed on stderr; a key that is not there gives an empty
 string. Booleans come back as `true` / `false`; a stored `~` reads as unset.
 
@@ -91,10 +92,9 @@ string. Booleans come back as `true` / `false`; a stored `~` reads as unset.
 | `yaml_count SESSION xpath` | Length of a list, e.g. `//spikeDetection/channelGroups/group` |
 | `yaml_read_key file dot.path` | One value by dotted key path, list items by 0-based index |
 | `find_yaml_file SESSION` | `SESSION.yaml`, `SESSION.yml` or empty |
-| `param_file_ext SESSION` | `yaml`, `yml` or `xml` |
+| `param_file_ext SESSION` | `yml` when only `SESSION.yml` exists, else `yaml` |
 | `check_mandatory_variable $v "description"` | Exit 1 with "description (check parameter file)" if `$v` is empty |
 | `check_optional_variable $v` | Returns 0 if `$v` is set |
-| `xml_read`, `xml_count` | Older names of `yaml_read` / `yaml_count`, same dispatch |
 
 ### `read_kk_param` — KiloKlustaKwik parameters
 
@@ -118,7 +118,7 @@ reads the same settings as the main sort.
 
 | Function | Sets / returns |
 |---|---|
-| `ndm_resolve_session [arg]` | `$session`: `arg` (extension stripped) if `arg.yaml`/`.yml`/`.xml` exists in the current directory, else the directory's name. Also `$directory` (directory name) and `$NDM_SHIFTED` (1 if `arg` was used). Then reads the session's [databank layout](#databank-layout--where-a-groups-files-are) once (`ndm_layout_init`); a layout or version the step does not know **exits 1** before anything is read or written |
+| `ndm_resolve_session [arg]` | `$session`: `arg` (extension stripped) if `arg.yaml`/`.yml` exists in the current directory, else the directory's name. A session whose only parameter file is `SESSION.xml` **exits 1** with the command that converts it (`ndm_reject_xml`). Also `$directory` (directory name) and `$NDM_SHIFTED` (1 if `arg` was used). Then reads the session's [databank layout](#databank-layout--where-a-groups-files-are) once (`ndm_layout_init`); a layout or version the step does not know **exits 1** before anything is read or written |
 | `ndm_input_extension default [override]` | `$inputExtension` from `override`, else the `inputExtension` parameter, else `default`; leading dots removed. `$NDM_INPUT_EXPLICIT=1` when the value was given rather than defaulted |
 | `ndm_input_missing` | Like `inputs_missing "$session.$param_ext" "$session.$inputExtension"`, except that an explicitly given input that does not exist **exits 1** with an error instead of returning 0 for a skip |
 | `ndm_parse_method "$@"` | `$NDM_METHOD` from `--method M` / `--method=M`; the other arguments in `$NDM_ARGS` |

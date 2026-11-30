@@ -73,9 +73,6 @@ def main():
         bind = os.path.join(td, "bin"); os.makedirs(bind)
         for name, path in list(BINS.items()) + (list(PCA_BINS.items()) if HAVE_PCA else []):
             os.symlink(os.path.abspath(path), os.path.join(bind, name))
-        with open(os.path.join(bind, "xpathReader"), "w") as fh:
-            fh.write("#!/bin/bash\necho stub\n")
-        os.chmod(os.path.join(bind, "xpathReader"), 0o755)
         sd = os.path.join(td, "s"); os.makedirs(sd)
         base = os.path.join(sd, "s")
         rng = np.random.default_rng(3)

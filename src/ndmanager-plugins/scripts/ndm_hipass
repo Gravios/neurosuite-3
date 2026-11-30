@@ -62,7 +62,7 @@ nChannels=$(yaml_read $session "//acquisitionSystem/nChannels")
 check_mandatory_variable $nChannels "missing number of channels"
 
 if [ "$filter" = butterworth ]; then
-	check_commands_installed xpathReader process_butterworth
+	check_commands_installed process_butterworth
 	samplingRate=$(yaml_read $session "//acquisitionSystem/samplingRate")
 	check_mandatory_variable $samplingRate "missing sampling rate"
 	highPassHz=$(read_script_parameter $session highPassHz)
@@ -78,7 +78,7 @@ if [ "$filter" = butterworth ]; then
 	exit $NO_ERROR
 fi
 
-check_commands_installed xpathReader process_medianfilter
+check_commands_installed process_medianfilter
 windowHalfLength=$(read_script_parameter $session windowHalfLength)
 # chunkSize: bytes to process per pass (default 64 GiB).
 # Can be overridden per-session in the XML <ndm_hipass> parameters block.

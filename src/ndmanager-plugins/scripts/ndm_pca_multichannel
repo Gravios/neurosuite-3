@@ -87,7 +87,7 @@ electrodeGroup=${positionals[1]:-}
 
 print_header "$session - Computing multi-channel PCA features"
 
-check_commands_installed xpathReader process_pca_multichannel process_mergefeatures
+check_commands_installed process_pca_multichannel process_mergefeatures
 
 once()
 {

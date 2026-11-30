@@ -68,7 +68,7 @@ post-sorting analysis pipeline:
 
 Several steps optionally use GPU acceleration.
 
-**Depends on:** CMake, OpenMP, libxml2 (`xpathReader`), libhdf5
+**Depends on:** CMake, OpenMP, libhdf5
 (AlphaOmega conversion), yaml-cpp, numpy. CUDA optional for
 `process_medianfilter`, `process_medianthreshold`, `process_butterworth`,
 `process_lowpass`, `process_spikegrouper`, `process_decomposecollisions`
@@ -283,8 +283,9 @@ All tools share a single session `.yaml` parameter file. See
 [ndmanager/README.md](ndmanager/README.md) for the full schema and a
 worked example. The GUIs do not read legacy XML parameter files
 (ndmanager refuses them; Klusters opens `.yaml` or the old `.par`
-files); only the `ndm_*` scripts still fall back to reading a legacy
-`.xml` through `xpathReader`. Convert legacy files with `ndm_xml2yaml`.
+files), and neither do the `ndm_*` steps: a session with only a
+`SESSION.xml` stops with a message naming the converter. Convert legacy
+files with `ndm xml2yaml`.
 
 ---
 

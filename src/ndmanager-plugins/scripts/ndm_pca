@@ -184,7 +184,7 @@ esac
 print_header "$session - Computing PCA for spike sorting [method=$method]"
 
 # Check required programs
-check_commands_installed xpathReader process_pca process_mergefeatures
+check_commands_installed process_pca process_mergefeatures
 [ "$upFactor" != 1 ] && check_commands_installed python3
 [ "$methodFamily" = stderiv ] && check_commands_installed process_pca_stderiv
 

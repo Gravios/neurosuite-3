@@ -13,7 +13,6 @@ SCRIPTS="$HERE/../scripts"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 mkdir -p "$TMP/bin" "$TMP/s"
-printf '#!/bin/bash\necho stub\n' > "$TMP/bin/xpathReader"
 cat > "$TMP/bin/process_pca" <<'TOOL'
 #!/bin/bash
 echo "process_pca $*" >> "$ARGLOG"

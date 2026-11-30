@@ -45,7 +45,7 @@ param_ext=$(param_file_ext "$session")
 print_header "$session - Second-round spike detection on cleaned .dat"
 
 # Check required programs
-check_commands_installed xpathReader process_medianfilter \
+check_commands_installed process_medianfilter \
 	process_medianthreshold process_extractspikes process_mergespikes
 
 # Check required parameter file

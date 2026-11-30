@@ -46,7 +46,7 @@ Then restart and follow the [Linux CPU guide](linux-cpu.md) inside the WSL termi
 
 ## Option B — The plugins on their own
 
-The normal route is the whole project ([Installing → Windows](../../INSTALL.md#windows)), whose install also copies the vcpkg DLLs (GSL, libxml2, yaml-cpp), and puts `bin` on PATH. The steps below build only the plugins; their install does none of the DLL or PATH steps.
+The normal route is the whole project ([Installing → Windows](../../INSTALL.md#windows)), whose install also copies the vcpkg DLLs (GSL, yaml-cpp), and puts `bin` on PATH. The steps below build only the plugins; their install does none of the DLL or PATH steps.
 
 ### Prerequisites
 
@@ -64,9 +64,9 @@ The normal route is the whole project ([Installing → Windows](../../INSTALL.md
    C:\vcpkg\bootstrap-vcpkg.bat
    ```
 
-4. **GSL**, **libxml2** and **yaml-cpp** (required), **libsamplerate** (optional; a bundled copy is compiled otherwise), **HDF5** (optional; `process_aomconvert`):
+4. **GSL** and **yaml-cpp** (required), **libsamplerate** (optional; a bundled copy is compiled otherwise), **HDF5** (optional; `process_aomconvert`):
    ```powershell
-   vcpkg install gsl:x64-windows libxml2:x64-windows yaml-cpp:x64-windows
+   vcpkg install gsl:x64-windows yaml-cpp:x64-windows
    vcpkg install libsamplerate:x64-windows hdf5:x64-windows
    ```
 
@@ -133,7 +133,6 @@ pacman -S --needed \
   mingw-w64-ucrt-x86_64-cmake \
   mingw-w64-ucrt-x86_64-ninja \
   mingw-w64-ucrt-x86_64-gcc \
-  mingw-w64-ucrt-x86_64-libxml2 \
   mingw-w64-ucrt-x86_64-gsl \
   mingw-w64-ucrt-x86_64-yaml-cpp \
   mingw-w64-ucrt-x86_64-python-yaml \

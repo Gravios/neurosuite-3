@@ -13,7 +13,7 @@ yourself, the ones the plugins need are:
 ```bash
 sudo apt install \
   cmake build-essential pkg-config \
-  libxml2-dev libyaml-cpp-dev libgsl-dev \
+  libyaml-cpp-dev libgsl-dev \
   python3-yaml python3-numpy python3-scipy \
   libgomp1
 ```

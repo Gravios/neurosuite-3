@@ -32,7 +32,7 @@ param_ext=$(param_file_ext "$session")
 print_header "$session - Converting SMR files -> dat"
 
 # Check required programs
-check_commands_installed xpathReader process_smrconvert
+check_commands_installed process_smrconvert
 
 # Check input files
 inputs_missing "$session.$param_ext" && exit $INPUTS_MISSING

@@ -6,7 +6,7 @@ NeuroScope is part of neurosuite-3, together with Klusters, NDManager, the NDMan
 
 ## Requirements
 
-Qt 6.4 or newer, yaml-cpp and libxml2, a C++20 compiler (GCC, Clang, MSVC 2022 or Intel oneAPI) and CMake 3.22 or newer. The build can install the dependencies itself (see below). Linux is the reference platform; Windows 10/11 and macOS are supported.
+Qt 6.4 or newer, yaml-cpp, a C++20 compiler (GCC, Clang, MSVC 2022 or Intel oneAPI) and CMake 3.22 or newer. The build can install the dependencies itself (see below). Linux is the reference platform; Windows 10/11 and macOS are supported.
 
 ## Compilation and Installation {#compilation}
 

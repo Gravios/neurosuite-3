@@ -36,7 +36,7 @@ outputs_exist $session.spots && exit $OUTPUTS_EXIST
 inputs_missing "$session.$param_ext" && exit $INPUTS_MISSING
 
 # Check required programs
-check_commands_installed xpathReader process_extractleds
+check_commands_installed process_extractleds
 
 # ////////////////////////////////////////////////////////////////////////////////////////////////
 # // Read Parameters

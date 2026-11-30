@@ -81,7 +81,7 @@ can be run again at any time:
   (compiler, Windows SDK, CMake, Ninja), through `winget`; installing Visual
   Studio shows a UAC prompt;
 - **Python 3**, only if Qt has to be downloaded;
-- **vcpkg** in `C:\vcpkg` with yaml-cpp, GSL, libxml2 and libsamplerate (the
+- **vcpkg** in `C:\vcpkg` with yaml-cpp, GSL and libsamplerate (the
   vcpkg bundled with Visual Studio cannot install these and is passed over);
 - **Qt 6.8.3** for MSVC in `C:\Qt`, through aqtinstall (no Qt account);
 - a `CMakeUserPresets.json` with the presets `windows` and `windows-sycl`.

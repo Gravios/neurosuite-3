@@ -26,7 +26,7 @@
 #   sudo apt-get install -y \
 #       build-essential cmake ninja-build git pkg-config \
 #       qt6-base-dev libgl-dev libxkbcommon-dev libxcb-cursor0 \
-#       libyaml-cpp-dev libxml2-dev libgsl-dev libsamplerate0-dev \
+#       libyaml-cpp-dev libgsl-dev libsamplerate0-dev \
 #       libavcodec-dev libavformat-dev libavutil-dev libswscale-dev \
 #       ffmpeg python3
 #
@@ -334,7 +334,7 @@ cmake_build "libklustersshared" "${SOURCE_BASE}/libklustersshared"
 
 # =============================================================================
 # 3/7  klusters
-# Deps: Qt6 (Core, Gui, Widgets, Xml, PrintSupport), libklustersshared
+# Deps: Qt6 (Core, Gui, Widgets, PrintSupport), libklustersshared
 # Optional: OpenMP (auto, via libgomp bundled with GCC), CUDA, HIP, SYCL
 # =============================================================================
 cmake_build "klusters" "${SOURCE_BASE}/klusters" \
@@ -343,19 +343,19 @@ cmake_build "klusters" "${SOURCE_BASE}/klusters" \
 
 # =============================================================================
 # 4/7  neuroscope
-# Deps: Qt6 (Core, Gui, Widgets, Xml, PrintSupport), libklustersshared
+# Deps: Qt6 (Core, Gui, Widgets, PrintSupport), libklustersshared
 # =============================================================================
 cmake_build "neuroscope" "${SOURCE_BASE}/neuroscope"
 
 # =============================================================================
 # 5/7  ndmanager
-# Deps: Qt6 (Core, Gui, Widgets, Xml), libklustersshared
+# Deps: Qt6 (Core, Gui, Widgets), libklustersshared
 # =============================================================================
 cmake_build "ndmanager" "${SOURCE_BASE}/ndmanager"
 
 # =============================================================================
 # 6/7  ndmanager-plugins
-# Deps: LibXml2 (REQUIRED), GSL (REQUIRED), pkg-config
+# Deps: GSL (REQUIRED), pkg-config
 # Optional: OpenMP, libsamplerate (system pkg recommended over vendored 0.1.8),
 #           FFmpeg/libav (process_extractleds), CUDA (process_medianfilter,
 #           process_medianthreshold, process_spikegrouper)

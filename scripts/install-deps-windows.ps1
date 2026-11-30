@@ -13,7 +13,7 @@
                                    when any Visual Studio 2022 with the C++
                                    tools is installed
     3. Python 3                    winget Python.Python.3.12 (for the Qt download)
-    4. vcpkg and its libraries     yaml-cpp, GSL, libxml2, libsamplerate;
+    4. vcpkg and its libraries     yaml-cpp, GSL, libsamplerate;
                                    HDF5 / FFmpeg with -WithHdf5 / -WithFfmpeg
     5. Qt 6 for MSVC               aqtinstall (no Qt account needed)
     6. CMakeUserPresets.json       presets `windows` (MSVC) and `windows-sycl`
@@ -220,7 +220,7 @@ else {
     }
     Invoke-Checked ([IO.Path]::Combine($VcpkgRoot, 'bootstrap-vcpkg.bat')) @('-disableMetrics')
 }
-$ports = @('yaml-cpp', 'gsl', 'libxml2', 'libsamplerate')
+$ports = @('yaml-cpp', 'gsl', 'libsamplerate')
 if ($WithHdf5)   { $ports += 'hdf5' }
 if ($WithFfmpeg) { $ports += 'ffmpeg' }
 # --vcpkg-root: the developer prompts' VCPKG_ROOT may still name Visual Studio's copy.

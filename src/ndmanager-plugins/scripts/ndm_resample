@@ -32,7 +32,7 @@ param_ext=$(param_file_ext "$session")
 print_header "$session - Resampling individual data files"
 
 # Check required programs
-check_commands_installed xpathReader process_resample
+check_commands_installed process_resample
 
 # Check input files
 inputs_missing "$session.$param_ext" && exit $INPUTS_MISSING

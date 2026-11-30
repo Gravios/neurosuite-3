@@ -36,8 +36,6 @@ flags to `false` when you need such files, and run `ndm_clean` only after the
 `.fil` is no longer needed (it is the input of spike detection and
 re-extraction).
 
-`xpathReader` must be installed, even for YAML sessions.
-
 ## Parameters
 
 None of these is in the template by default; add them to the `ndm_clean`

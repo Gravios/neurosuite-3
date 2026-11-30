@@ -229,7 +229,7 @@ if %DO_VCPKG%==1 (
     echo %BOLD%=================================================%RESET%
 
     :: Always required
-    set "VCPKG_PKGS=yaml-cpp:x64-windows libxml2:x64-windows gsl:x64-windows"
+    set "VCPKG_PKGS=yaml-cpp:x64-windows gsl:x64-windows"
 
     if %WITH_LIBSAMPLERATE%==1 set "VCPKG_PKGS=!VCPKG_PKGS! libsamplerate:x64-windows"
     if %WITH_FFMPEG%==1        set "VCPKG_PKGS=!VCPKG_PKGS! ffmpeg:x64-windows"
@@ -373,23 +373,23 @@ call :cmake_build "libklustersshared" "%SOURCE_BASE%\libklustersshared"
 if errorlevel 1 exit /b 1
 
 :: ── 3. klusters ──────────────────────────────────────────────────────────────
-:: Deps: Qt6 (Core, Gui, Widgets, Xml, PrintSupport), libklustersshared
+:: Deps: Qt6 (Core, Gui, Widgets, PrintSupport), libklustersshared
 :: Optional: OpenMP (bundled with MSVC), CUDA, HIP, SYCL
 call :cmake_build "klusters" "%SOURCE_BASE%\klusters" %GPU_FLAGS% %CUDA_ARCH_FLAG%
 if errorlevel 1 exit /b 1
 
 :: ── 4. neuroscope ─────────────────────────────────────────────────────────────
-:: Deps: Qt6 (Core, Gui, Widgets, Xml, PrintSupport), libklustersshared
+:: Deps: Qt6 (Core, Gui, Widgets, PrintSupport), libklustersshared
 call :cmake_build "neuroscope" "%SOURCE_BASE%\neuroscope"
 if errorlevel 1 exit /b 1
 
 :: ── 5. ndmanager ─────────────────────────────────────────────────────────────
-:: Deps: Qt6 (Core, Gui, Widgets, Xml), libklustersshared
+:: Deps: Qt6 (Core, Gui, Widgets), libklustersshared
 call :cmake_build "ndmanager" "%SOURCE_BASE%\ndmanager"
 if errorlevel 1 exit /b 1
 
 :: ── 6. ndmanager-plugins ─────────────────────────────────────────────────────
-:: Deps: LibXml2 (required), GSL (required), OpenMP (optional), libsamplerate
+:: Deps: GSL (required), OpenMP (optional), libsamplerate
 ::       (optional, bundled fallback), FFmpeg (optional, process_extractleds only)
 :: No Qt6 or libklustersshared dependency.
 call :cmake_build "ndmanager-plugins" "%SOURCE_BASE%\ndmanager-plugins" %CUDA_ARCH_FLAG%

@@ -36,7 +36,7 @@ inputs_missing "$session.$param_ext" && exit $INPUTS_MISSING
 outputs_exist $session.dat && exit $OUTPUTS_EXIST
 
 # Check required programs
-check_commands_installed xpathReader process_merge
+check_commands_installed process_merge
 
 # ////////////////////////////////////////////////////////////////////////////////////////////////
 # // Read Parameters

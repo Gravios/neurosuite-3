@@ -1065,22 +1065,14 @@ Selecting <menuchoice> <guimenu>Actions</guimenu> <guimenuitem>Show Processing M
 <chapter id="queries">
 <title>Queries</title>
 <para>
-Queries are a means to look for specific information in several parameter files at once. For instance, you might want to list all the pyramidal cells that you have recorded in area CA1 of the hippocampus during the course of an experiment comprising several dozens of recordings. Here is how you would proceed. Select <menuchoice> <guimenu>Actions</guimenu> <guimenuitem>Query</guimenuitem> </menuchoice>. This will open a small dialog where you can type a query (in standard <acronym>XQuery</acronym> form) and a path, i.e. a starting directory under which all parameter files will be analyzed. In our example, you would type the following query:
+Queries are a means to look for specific information in several parameter files at once. For instance, you might want to list all the pyramidal cells that you have recorded in area CA1 of the hippocampus during the course of an experiment comprising several dozens of recordings. Here is how you would proceed. Select <menuchoice> <guimenu>Actions</guimenu> <guimenuitem>Query</guimenuitem> </menuchoice>. This will open a small dialog where you type a path and a starting directory under which every YAML parameter file (<filename>*.yaml</filename>, <filename>*.yml</filename>) is read. The path is a list of keys separated by <literal>/</literal>; a key is a map key, the index of a list element (from 0), or <literal>*</literal> for every key or element. In our example, you would type:
 </para>
 <programlisting>
-//units/unit[type='PC' and structure='CA1']/*
+units/*/structure
 </programlisting>
 <para>
-assuming this is how you supplied information about units in the <guilabel>Units</guilabel> page. &ndmanager; will then search parameter files for all pyramidal cells recorded from CA1, and list them graphically. The output can be saved to disk either in <acronym>HTML</acronym> format (which can then be viewed using any browser), or in plain text format (which can then be used as an input for batch processing scripts).
+assuming this is how you supplied information about units in the <guilabel>Units</guilabel> page. &ndmanager; will then list the structure of every unit in every parameter file, one line per match, with the file and the concrete path (for instance <literal>units/3/structure</literal>), so the CA1 units can be picked out. The output can be saved to disk either in <acronym>HTML</acronym> format (which can then be viewed using any browser), or in plain text format (which can then be used as an input for batch processing scripts).
 </para>
-<note>
-<para>
-In order to use this functionality, the program <filename>xpathReader</filename> must be installed. This program is available on NDManager's <ulink url="http://ndmanager.sourceforge.net">website</ulink> on Sourceforge.
-</para>
-<para>
-<acronym>XQuery</acronym> is a standard query language for <acronym>XML</acronym> data. Detailed information is available on hundreds of websites around the internet.
-</para>
-</note>
 </chapter>
 
 
@@ -1351,7 +1343,7 @@ information here.
 -->
 
 <para>
-&ndmanager; requires QT >= 4.8 and <ulink url="http://www.xmlsoft.org/downloads.html">libxml2</ulink> >= 2.5.4
+&ndmanager; requires Qt 6.4 or newer and yaml-cpp
 </para>
 <para>
 To build &ndmanager; from source, you will also need the corresponding devel packages and an ANSI C++ Standard compliant compiler (gcc version 3.2.2 is known to work).

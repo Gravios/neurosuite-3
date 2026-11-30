@@ -24,7 +24,6 @@ SCRIPTS="$HERE/../scripts"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 mkdir -p "$TMP/bin" "$TMP/s"
-printf '#!/bin/bash\necho stub\n' > "$TMP/bin/xpathReader"
 for b in process_extractspikes process_extractspikes_sdiff process_extractspikes_stderiv; do
     cat > "$TMP/bin/$b" <<'ENGINE'
 #!/bin/bash
