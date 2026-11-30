@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-11-30 | [core: a stage's added rows, kept beside the group's files](#2026-11-30--core-a-stages-added-rows-kept-beside-the-groups-files) |
 | 2026-11-30 | [klusters: a save says how long each part took](#2026-11-30--klusters-a-save-says-how-long-each-part-took) |
 | 2026-11-30 | [doc: the handbooks and pages describe YAML parameter files](#2026-11-30--doc-the-handbooks-and-pages-describe-yaml-parameter-files) |
 | 2026-11-30 | [ndm: the scripts' XML fallbacks are removed; ndm_recolorchannels edits YAML](#2026-11-30--ndm-the-scripts-xml-fallbacks-are-removed-ndmrecolorchannels-edits-yaml) |
@@ -377,6 +378,25 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-11-30 — core: a stage's added rows, kept beside the group's files
+
+A header-only layout for a stage that keeps only the rows it added: an index of where they sit among the stage's rows, and per group file a delta of those rows. Readers merge, writers split.
+
+<details>
+<summary>Details</summary>
+
+- `neurosuite/core/addedrows.hpp` (header-only, `neurosuite::addedrows`):
+  - the index `<base>.addrows.<group>.<stage>` (magic `NSAR`, version 1, the group's row count, then the stage row of each added row), with `readIndex`, `writeIndex` and `validate`;
+  - the delta `<base>.<type>add[.<method>].<group>.<stage>` per group `.res`/`.spk`/`.fet`: the group file's header, then the added rows;
+  - `merge` builds the stage's rows from the group file and the delta;
+  - `split` writes them back, each half only when one of its rows changed (the delta is compared with the current one);
+  - `alignByTimes`, `resolveTies`, `sharedRowsDiffering` and `extractDelta` find the added rows of a stage that holds full copies. `resolveTies` handles an added row at a group row's time, using the record to tell which row is the group's.
+- `core_test_addedrows`: 44 checks on `.res`, `.spk` and `.fet` layouts. Negative controls: a delta of the wrong size; an index for another row count; a split with no current delta; a tie by time alone; a moved or missing group row.
+
+</details>
 
 ---
 

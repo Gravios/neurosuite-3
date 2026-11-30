@@ -139,6 +139,14 @@ target_include_directories(core_test_wti
 target_link_libraries(core_test_wti PRIVATE Neurosuite::core)
 add_test(NAME core_test_wti COMMAND core_test_wti)
 
+# A stage that adds rows keeps only those rows (addedrows.hpp): the index, merge and split of
+# .res/.spk/.fet, the alignment of a stage's own full files.  Header-only.
+add_executable(core_test_addedrows addedrows_test.cpp)
+target_compile_features(core_test_addedrows PRIVATE cxx_std_20)
+target_include_directories(core_test_addedrows
+    PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../src")
+add_test(NAME core_test_addedrows COMMAND core_test_addedrows)
+
 # Running mean/std summaries (running_stats.hpp): the lineage node payload math —
 # meanStdOfRecords + the EXACT weighted combine combineMeanStd.  Headline invariant:
 # combine(A,B) == summary(A∪B), which is why a node keeps no spikes.  Header-only.
