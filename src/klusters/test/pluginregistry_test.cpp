@@ -1,8 +1,14 @@
-// pluginregistry_test.cpp -- the plugin descriptor contract: typed parameters, the <command>
-// template and <input>, buildArgv, and the per-plugin defaults store (PluginSettings).
+// pluginregistry_test.cpp -- the plugin descriptor contract: the YAML descriptor, typed parameters,
+// the command: template and input:, buildArgv, and the per-plugin defaults store (PluginSettings).
 //
-//   * parseDescriptor reads <type>/<min>/<max>/<step>/<choices>/<help> under a parameter, and
-//     <input>/<command> under <klusters>; a `recluster` kind without <input> runs on the sub-session;
+//   * parseDescriptor reads type/min/max/step/choices/help under a parameter, and input/command
+//     under klusters:; a `recluster` kind without input: runs on the sub-session; choices and
+//     consumes are a YAML list or one string; a number is kept as the text it is written as;
+//   * a descriptor that does not load says why: a YAML syntax error (its line), no program name,
+//     a parameter that is not a mapping, a list where a value belongs, an XML descriptor (names
+//     `ndm xml2yaml`); reload lists them in broken(), but skips an .xml that a .yaml of the same
+//     name beside it replaces;
+//   * every descriptor shipped in src/klusters/plugins/descriptions loads;
 //   * effectiveType: declared wins, else inferred (true/false -> Bool, 12 -> Int, 0.125 -> Real with
 //     3 decimals, *_path / a/b.c -> Path, choices -> Choice, else Text);
 //   * buildArgv with a template: %tokens substituted, %selection one argument per id, %params where
@@ -10,12 +16,14 @@
 //     omitted, a list value split, %tokens in a value substituted; without a template: the positional form;
 //   * PluginSettings: values() overlays stored on descriptor defaults, store() keeps only what differs
 //     and drops stale keys, reset(), overridden(); the group name escapes '/'.
-// QtCore only, own main, run via ctest.
+// QtCore and yaml-cpp, own main, run via ctest.
 #include "pluginregistry.h"
 #include "pluginsettings.h"
 
 #include <QCoreApplication>
+#include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QSettings>
 #include <QTemporaryDir>
 
@@ -31,66 +39,110 @@ static void check(bool ok, const std::string& what)
 }
 static std::string S(const QStringList& l) { return l.join(QLatin1Char(' ')).toStdString(); }
 
-static const char* kDescriptor = R"(<?xml version="1.0"?>
-<program>
-  <n>fiber-kit-recluster</n>
-  <parameters>
-    <parameter><n>profile</n><value></value><status>Optional</status><type>choice</type>
-      <choices>|base|exp|best</choices><help>config profile</help></parameter>
-    <parameter><n>chunks</n><value>all</value><status>Optional</status></parameter>
-    <parameter><n>theta</n><value>0.125</value><status>Optional</status><min>0</min><max>1</max></parameter>
-    <parameter><n>knn</n><value>12</value><status>Mandatory</status><type>int</type><min>1</min></parameter>
-    <parameter><n>verbose</n><value>false</value><status>Optional</status></parameter>
-    <parameter><n>plan-file</n><value></value><status>Optional</status><type>path</type></parameter>
-    <parameter><n>methods</n><value>standard stderiv</value><status>Optional</status></parameter>
-  </parameters>
-  <help>Run a fiber-kit plan on the selection.</help>
-  <klusters>
-    <kind>recluster</kind>
-    <produces>triple</produces>
-    <integration>recluster-integrate</integration>
-    <selection>clusters</selection>
-    <command>fk run %group --session %base --final-clu %final %params</command>
-  </klusters>
-</program>
+static const char* kDescriptor = R"(# a comment
+program:
+  name: fiber-kit-recluster
+  parameters:
+    - name: profile
+      value: ""
+      status: Optional
+      type: choice
+      choices: ["", base, exp, best]
+      help: config profile
+    - {name: chunks, value: all, status: Optional}
+    - {name: theta, value: 0.125, status: Optional, min: 0, max: 1}
+    - {name: knn, value: 12, status: Mandatory, type: INT, min: 1}
+    - {name: verbose, value: false, status: Optional}
+    - {name: plan-file, value: "", status: Optional, type: path}
+    - {name: methods, value: standard stderiv, status: Optional}
+    - {value: no-name, status: Optional}
+  help: |-
+    Run a fiber-kit plan
+    on the selection.
+klusters:
+  kind: recluster
+  produces: triple
+  integration: recluster-integrate
+  selection: clusters
+  command: "fk run %group   --session %base --final-clu %final %params"
 )";
 
 int main(int argc, char** argv)
 {
     QCoreApplication app(argc, argv);
     QTemporaryDir td;
-    const QString path = td.filePath("fiber-kit-recluster.xml");
+    const QString path = td.filePath("fiber-kit-recluster.yaml");
     { QFile f(path); f.open(QIODevice::WriteOnly); f.write(kDescriptor); }
 
     const KlustersPlugin p = PluginRegistry::parseDescriptor(path);
     check(p.valid && p.error.isEmpty() && p.name == "fiber-kit-recluster" && p.parameters.size() == 7, "descriptor parsed, 7 parameters");
-    {   // a descriptor that is not well-formed XML (a `--` inside the comment) does not load, and says why
-        const QString bad = td.filePath("broken.xml");
-        QFile f(bad); f.open(QIODevice::WriteOnly);
-        f.write("<?xml version=\"1.0\"?>\n<!-- the profile -- edit it -->\n<program><n>x</n></program>\n"); f.close();
+    check(p.help == "Run a fiber-kit plan\non the selection.", "the program help, a literal block");
+    {   // descriptors that do not load, and say why
+        auto write = [&](const QString& name, const char* text) {
+            const QString f = td.filePath(name);
+            QFile o(f); o.open(QIODevice::WriteOnly); o.write(text); o.close();
+            return f;
+        };
+        const QString bad = write("broken.yaml", "program:\n  name: x\n  parameters: [\n");
         const KlustersPlugin b = PluginRegistry::parseDescriptor(bad);
-        check(!b.valid && b.error.startsWith("line 2") && b.descriptorPath == bad, "a malformed descriptor: valid=false, error names the line: " + b.error.toStdString());
-        const QString noname = td.filePath("noname.xml");
-        QFile g(noname); g.open(QIODevice::WriteOnly); g.write("<program><parameters/></program>\n"); g.close();
+        check(!b.valid && b.error.startsWith("line ") && b.descriptorPath == bad,
+              "a YAML syntax error: valid=false, error names the line: " + b.error.toStdString());
+        const QString noname = write("noname.yaml", "program:\n  parameters: []\n");
         check(!PluginRegistry::parseDescriptor(noname).valid && PluginRegistry::parseDescriptor(noname).error.contains("program name"),
-              "a descriptor without <n> says so");
+              "a descriptor without program: name: says so");
+        const QString notmap = write("notmap.yaml", "program:\n  name: x\n  parameters:\n    - just a string\n");
+        const KlustersPlugin nm = PluginRegistry::parseDescriptor(notmap);
+        check(!nm.valid && nm.error.contains("parameter 1 is not a mapping"), "a parameter that is not a mapping: " + nm.error.toStdString());
+        const QString listval = write("listval.yaml", "program:\n  name: x\n  parameters:\n    - {name: a, value: [1, 2]}\n");
+        const KlustersPlugin lv = PluginRegistry::parseDescriptor(listval);
+        check(!lv.valid && lv.error.contains("parameter 1") && lv.error.contains("'value'"),
+              "a list where a value belongs: " + lv.error.toStdString());
+        const QString xml = write("old-plugin.xml", "<program><n>old-plugin</n></program>\n");
+        const KlustersPlugin x = PluginRegistry::parseDescriptor(xml);
+        check(!x.valid && x.error.contains("ndm xml2yaml old-plugin.xml"), "an XML descriptor is not read, and names the converter: " + x.error.toStdString());
+        // an .xml that a .yaml of the same name replaces is left alone by reload
+        const QString replacedXml = write("fiber-kit-recluster.xml", "<program><n>fiber-kit-recluster</n></program>\n");
+        // choices as one string, consumes as a list
+        const QString alt = write("alt.yaml", "program:\n  name: alt\n  parameters:\n"
+                                              "    - {name: mode, value: '', choices: '|a|b'}\n"
+                                              "klusters: {kind: analysis, consumes: [base, group]}\n");
+        const KlustersPlugin a = PluginRegistry::parseDescriptor(alt);
+        check(a.valid && a.parameters.size() == 1 && a.parameters[0].choices == QStringList{"", "a", "b"}
+              && a.consumes == QStringList{"base", "group"}, "choices as one string, consumes as a list");
         qputenv("KLUSTERS_PLUGIN_PATH", td.path().toLocal8Bit());
         PluginRegistry reg; reg.reload();
         bool found = false;
         for (const KlustersPlugin& k : reg.plugins()) found |= (k.name == "fiber-kit-recluster");
-        check(found && reg.broken().size() == 2 && reg.broken()[0].descriptorPath == bad,
-              "reload loads the good descriptor and keeps the broken ones with their errors (" + std::to_string(reg.broken().size()) + ")");
-        QFile::remove(bad); QFile::remove(noname);
+        QStringList brokenNames;
+        for (const KlustersPlugin& k : reg.broken()) brokenNames << QFileInfo(k.descriptorPath).fileName();
+        check(found && reg.plugins().size() == 2 && brokenNames == QStringList{"broken.yaml", "listval.yaml", "noname.yaml", "notmap.yaml", "old-plugin.xml"},
+              "reload loads the good descriptors, keeps the broken ones with their errors, skips the replaced .xml: "
+              + S(brokenNames));
+        for (const QString& f : {bad, noname, notmap, listval, xml, replacedXml, alt}) QFile::remove(f);
+    }
+    {   // the descriptors Klusters ships
+        QDir shipped(QStringLiteral(KLUSTERS_SHIPPED_DESCRIPTORS));
+        const QStringList files = shipped.entryList(QStringList{QStringLiteral("*.yaml")}, QDir::Files, QDir::Name);
+        QStringList loaded;
+        for (const QString& f : files) {
+            const KlustersPlugin k = PluginRegistry::parseDescriptor(shipped.filePath(f));
+            if (k.valid && !k.kind.isEmpty() && !k.help.isEmpty()) loaded << k.name;
+            else check(false, "shipped descriptor " + f.toStdString() + ": " + k.error.toStdString());
+        }
+        check(loaded == QStringList{"fiber-refiber", "fiber-template", "klustakwik", "process_decomposecollisions"},
+              "the four shipped descriptors load, each with its kind and help: " + S(loaded));
+        check(shipped.entryList(QStringList{QStringLiteral("*.xml")}, QDir::Files).isEmpty(), "no XML descriptor is shipped");
     }
     check(p.kind == "recluster" && p.input.isEmpty() && p.runsOnSubsession(), "a recluster kind runs on the sub-session by default");
-    check(p.command == "fk run %group --session %base --final-clu %final %params", "the <command> template");
+    check(p.command == "fk run %group --session %base --final-clu %final %params", "the command: template (white space simplified)");
     const PluginParameter& prof = p.parameters[0];
     check(prof.effectiveType() == PluginParameter::Type::Choice && prof.choices == QStringList{"", "base", "exp", "best"}
           && prof.help == "config profile", "choice parameter with its choices and help");
     check(p.parameters[1].effectiveType() == PluginParameter::Type::Text, "'all' is Text");
     check(p.parameters[2].effectiveType() == PluginParameter::Type::Real && p.parameters[2].decimals() == 3
           && p.parameters[2].min == "0" && p.parameters[2].max == "1", "0.125 is Real with 3 decimals, range read");
-    check(p.parameters[3].effectiveType() == PluginParameter::Type::Int && p.parameters[3].mandatory(), "declared int, mandatory");
+    check(p.parameters[3].effectiveType() == PluginParameter::Type::Int && p.parameters[3].mandatory() && p.parameters[3].value == "12",
+          "declared int (INT, case ignored), mandatory");
     check(p.parameters[4].effectiveType() == PluginParameter::Type::Bool, "false is Bool");
     check(p.parameters[5].effectiveType() == PluginParameter::Type::Path, "declared path");
     PluginParameter inferredPath; inferredPath.name = "out_dir"; inferredPath.value = "";

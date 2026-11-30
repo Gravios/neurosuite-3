@@ -1,0 +1,37 @@
+# A Klusters plugin descriptor: src/klusters/docs/PLUGIN_API.md §3.
+program:
+  name: fiber-template
+  parameters:
+    - {name: variants, value: standard stderiv_C5_D34, status: Mandatory}
+    - {name: clu-variant, value: stderiv_C5_D34, status: Mandatory}
+    - {name: clu-tag, value: "", status: Optional}
+    - {name: out-tag, value: "", status: Optional}
+    - {name: links, value: drift adapt, status: Optional}
+    - {name: n-chunks, value: 6, status: Optional}
+    - {name: n-energy, value: 5, status: Optional}
+    - {name: units, value: "", status: Optional}
+    - {name: nsamp, value: "", status: Mandatory}
+    - {name: nchan, value: "", status: Mandatory}
+    - {name: sr, value: 32552, status: Optional}
+  help: |-
+    Store a marked unit's waveform as a LINKED template series, written one .wtf
+    file per method (variant) and stage (tag) next to the session — the template
+    library.  A template is not one global median but a linked series of per-bin
+    medians, like a fiber's per-chunk geometry:
+      * link=drift  — a median per time chunk (tracks probe/tissue drift);
+      * link=adapt  — a median per spike-energy bin (tracks within-burst adaptation).
+    Both are built in every requested spk variant and row-aligned to a shared
+    .wti index (one .wti per group+stage names each .wtf row: unit, link, bin).
+
+    Reads the clustering files ON DISK (save first if you have unsaved edits).
+    nsamp and nchan are prefilled from the open group; variants is the list of .spk
+    methods to template; clu-variant / clu-tag identify the units .clu to read;
+    units restricts to specific unit ids (empty = all).  Klusters runs this
+    automatically on save for the clusters you Mark as Template.
+    Engine: the fiber-kit 'fiber-template' console script.
+klusters:
+  kind: analysis
+  consumes: base group
+  produces: none
+  integration: none
+  selection: none

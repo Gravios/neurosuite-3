@@ -1,0 +1,21 @@
+# A Klusters plugin descriptor: src/klusters/docs/PLUGIN_API.md §3.
+program:
+  name: klustakwik
+  parameters:
+    - {name: max-clusters, value: 200, status: Optional}
+    - {name: min-size, value: 20, status: Optional}
+    - {name: seed, value: 42, status: Optional}
+  help: |-
+    Re-partition the selected cluster(s) with KlustaKwik (CEM Gaussian-mixture)
+    on the PCA features of their waveforms.  The output .clu is fed through the
+    existing recluster integration so the new sub-clusters replace the source(s) on
+    the active view, with one undo step.
+
+    This descriptor registers the built-in recluster backend as a plugin so an
+    alternative backend can be dropped in beside it under the same interface.
+klusters:
+  kind: recluster
+  consumes: base group selection
+  produces: clu
+  integration: recluster-integrate
+  selection: clusters

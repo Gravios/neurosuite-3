@@ -157,13 +157,15 @@ add_test(NAME klusters_test_curationlogger COMMAND klusters_test_curationlogger)
 endif()
 
 # pluginregistry + pluginsettings -- the plugin descriptor contract (typed parameters, the
-# <command> template, buildArgv) and the per-plugin defaults store.  QtCore only.
+# command: template, buildArgv) and the per-plugin defaults store.  QtCore and yaml-cpp.
 if (Qt6_FOUND)
 add_executable(klusters_test_pluginregistry pluginregistry_test.cpp
     "${_klu_src}/app/pluginregistry.cpp" "${_klu_src}/prefs/pluginsettings.cpp")
 target_compile_features(klusters_test_pluginregistry PRIVATE cxx_std_20)
 target_include_directories(klusters_test_pluginregistry PRIVATE ${_klu_inc})
-target_link_libraries(klusters_test_pluginregistry PRIVATE Qt6::Core)
+target_link_libraries(klusters_test_pluginregistry PRIVATE Qt6::Core yaml-cpp)
+target_compile_definitions(klusters_test_pluginregistry PRIVATE
+    KLUSTERS_SHIPPED_DESCRIPTORS="${CMAKE_CURRENT_SOURCE_DIR}/../plugins/descriptions")
 add_test(NAME klusters_test_pluginregistry COMMAND klusters_test_pluginregistry)
 endif()
 

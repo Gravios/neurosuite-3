@@ -35,6 +35,13 @@
 			The original XML file is not modified. If no output path is provided, the YAML
 			file is written in the same directory as the XML file with the same base name.
 		</para>
+		<para>
+			A Klusters plugin descriptor (root <literal>&lt;program&gt;</literal>, or
+			<literal>&lt;parameter&gt;</literal> holding one) is converted to the YAML descriptor
+			Klusters reads: a <literal>program:</literal> block (name, parameters with their
+			type, bounds, choices and help, help) and the <literal>klusters:</literal> block.
+			Values are kept as the text they were; XML comments are not carried over.
+		</para>
 	</refsect1>
 
 	<refsect1>

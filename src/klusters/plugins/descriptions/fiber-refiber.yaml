@@ -1,0 +1,28 @@
+# A Klusters plugin descriptor: src/klusters/docs/PLUGIN_API.md §3.
+program:
+  name: fiber-refiber
+  parameters:
+    - {name: variant, value: stderiv, status: Optional}
+    - {name: tag, value: microfiber, status: Optional}
+    - {name: min-cos, value: 0.85, status: Optional}
+    - {name: dy-um, value: 6, status: Optional}
+    - {name: dz-um, value: 8, status: Optional}
+    - {name: dlogA, value: 0.25, status: Optional}
+    - {name: clique, value: 0, status: Optional}
+    - {name: out-tag, value: "", status: Optional}
+  help: |-
+    Group the per-spike microfiber atom layer (.clc) into fibers by raw-position
+    + median-template-shape co-gating, then write the .clu/.clc/.clp triple.  The .clc
+    atoms are preserved verbatim; only .clu/.clp change.  Intended for the atoms
+    produced by a 'replace' spike-recluster: the recluster makes atoms, this makes
+    fibers from them.  After it runs, Klusters reloads the triple and the atoms
+    appear as children of the new fibers.
+
+    Prerequisite: a .clc atom layer next to the open clustering (e.g. the output of a
+    replace-recluster).  Engine: the fiber-kit 'fiber-refiber' console script.
+klusters:
+  kind: refiber
+  consumes: base group
+  produces: triple
+  integration: hierarchy-reload
+  selection: none

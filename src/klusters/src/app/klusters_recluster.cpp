@@ -716,7 +716,7 @@ void KlustersApp::slotRecluster(){
     QString runExecutable = reclusteringExecutable;
     QStringList argList;
     if (fiberKit && reclusterPluginSet) {
-        // A `recluster` plugin: its <command> (or positional form) with the sub-session as the context --
+        // A `recluster` plugin: its command template (or positional form) with the sub-session as the context --
         // %base is the sub-session's base name (relative: the job runs in the session directory), %final
         // the .clu Klusters reads back, %group the group; %selection the ids it was asked to recluster.
         QMap<QString, QString> ctx = pluginContext();

@@ -8,6 +8,11 @@ Usage:
 If OUTPUT is omitted, writes SESSION.yaml in the same directory.
 The XML file is not modified.
 
+A Klusters plugin descriptor (root <program>, or <parameter> holding one) is
+converted to the YAML descriptor Klusters reads (src/klusters/docs/PLUGIN_API.md):
+    ndm_xml2yaml PLUGIN.xml            writes PLUGIN.yaml beside it
+Its values are kept as the text they were; XML comments are not carried over.
+
 The YAML names the session's databank layout: units (each spike group's files
 in units/probe_<PPPP>/spk_group_<GGGG>/), unless the directory already holds the
 session's group files in the flat layout, when it is flat.
@@ -434,12 +439,102 @@ def convert_programs(root, w):
 
 
 # ---------------------------------------------------------------------------
+# Klusters plugin descriptors
+# ---------------------------------------------------------------------------
+
+DESCRIPTOR_PARAMETER_KEYS = ("type", "min", "max", "step", "choices", "help")
+DESCRIPTOR_KLUSTERS_KEYS = ("kind", "input", "consumes", "produces", "integration", "selection", "command")
+
+
+def descriptor_program(root):
+    """The <program> element of a Klusters plugin descriptor (root <program>, or root <parameter>
+    holding one), or None for anything else (a session parameter file's root is <parameters>)."""
+    if root.tag == "program":
+        return root
+    if root.tag == "parameter":
+        return root.find("program")
+    return None
+
+
+def yaml_block(indent, key, s):
+    """key: |- with the text as a literal block (its lines as they are, trailing spaces cut)."""
+    pad = "  " * (indent + 1)
+    lines = [ln.rstrip() for ln in s.strip("\n").rstrip().split("\n")]
+    while lines and not lines[0].strip():
+        lines.pop(0)
+    body = [pad + ln if ln else "" for ln in lines]
+    return [f"{'  ' * indent}{key}: |-"] + body
+
+
+def convert_descriptor(root, source_name):
+    """The YAML text of the Klusters plugin descriptor whose XML root is ``root``: a program: block
+    (name, parameters, help) and the klusters: block -- src/klusters/docs/PLUGIN_API.md.  Every value
+    is kept as the text it was (no number or boolean coercion: Klusters reads them as text)."""
+    prog = descriptor_program(root)
+    lines = [f"# A Klusters plugin descriptor (src/klusters/docs/PLUGIN_API.md),",
+             f"# converted from {source_name} by ndm xml2yaml.",
+             "program:"]
+    name = text(prog.find("n") if prog.find("n") is not None else prog.find("name"))
+    lines.append(f"  name: {yaml_str(name or '')}")
+    params = prog.find("parameters")
+    plist = params.findall("parameter") if params is not None else []
+    if plist:
+        lines.append("  parameters:")
+    for p in plist:
+        pname = text(p.find("n") if p.find("n") is not None else p.find("name"))
+        if not pname:
+            continue
+        value = p.find("value")
+        value = "" if value is None or value.text is None else value.text.strip()
+        status = text(p.find("status"))
+        extra = {k: p.find(k) for k in DESCRIPTOR_PARAMETER_KEYS if p.find(k) is not None}
+        head = f"name: {yaml_str(pname)}, value: {yaml_str(value)}"
+        if status:
+            head += f", status: {yaml_str(status)}"
+        if not extra:
+            lines.append(f"    - {{{head}}}")
+            continue
+        lines.append(f"    - name: {yaml_str(pname)}")
+        lines.append(f"      value: {yaml_str(value)}")
+        if status:
+            lines.append(f"      status: {yaml_str(status)}")
+        for k, el in extra.items():
+            t = (el.text or "").strip()
+            if k == "choices":
+                lines.append("      choices: [" + ", ".join(yaml_str(c.strip()) for c in t.split("|")) + "]")
+            elif k == "help" and "\n" in t:
+                lines.extend(yaml_block(3, "help", t))
+            else:
+                lines.append(f"      {k}: {yaml_str(t)}")
+    help_el = prog.find("help")
+    if help_el is not None and (help_el.text or "").strip():
+        lines.extend(yaml_block(1, "help", help_el.text))
+    kl = prog.find("klusters")
+    if kl is None:
+        kl = root.find("klusters")
+    if kl is not None:
+        lines.append("klusters:")
+        for k in DESCRIPTOR_KLUSTERS_KEYS:
+            el = kl.find(k)
+            t = re.sub(r"\s+", " ", (el.text or "")).strip() if el is not None else ""
+            if t:
+                lines.append(f"  {k}: {yaml_str(t)}")
+    return "\n".join(lines) + "\n"
+
+
+# ---------------------------------------------------------------------------
 # Top-level converter
 # ---------------------------------------------------------------------------
 
 def convert(xml_path, yaml_path):
     tree = ET.parse(xml_path)
     root = tree.getroot()
+
+    if descriptor_program(root) is not None:
+        with open(yaml_path, "w") as f:
+            f.write(convert_descriptor(root, os.path.basename(xml_path)))
+        print(f"Written: {yaml_path} (a Klusters plugin descriptor)")
+        return
 
     w = YamlWriter()
 

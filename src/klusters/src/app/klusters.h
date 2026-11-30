@@ -858,7 +858,7 @@ public:
      *  `fk run ... --session ... --final-clu ...`: the plan of the session folder's fiber-kit.yaml) runs
      *  on it; the final .clu replaces the selection as a recluster does, one undo step. */
     void slotReclusterFiberKit();
-    /** Run a `recluster` plugin (one whose <input> is the sub-session) on the selection: the
+    /** Run a `recluster` plugin (one whose input is the sub-session) on the selection: the
      *  sub-session is written, the plugin's command runs on it, and its final .clu replaces the
      *  selection as a recluster does.  The Plugins menu and Shift+Q come here. */
     void startSubsessionRecluster(const KlustersPlugin& plugin, const QMap<QString, QString>& params);
@@ -1078,7 +1078,7 @@ private:
     void populatePluginsMenu();
     void slotReloadPlugins();
     /** Resolve base/group/variant/tag from the open document for a plugin's
-     *  <consumes> contract. */
+     *  consumes contract. */
     QMap<QString, QString> pluginContext() const;
 
     // ── Plugin runner (phase 2: execute + integrate; see docs/PLUGIN_API.md) ──
@@ -1089,7 +1089,7 @@ private:
     // perturb a recluster in flight.  The recluster-integrate kind stays on the
     // built-in Recluster action until phase 3 unifies the two code paths.
     /** Resolve the invocation, run it in the plugin output tab, then dispatch by
-     *  <integration> on success.  No-op (with a dialog) if a job is already
+     *  integration on success.  No-op (with a dialog) if a job is already
      *  running or no document is open. */
     void runPlugin(const KlustersPlugin& plugin, const QMap<QString, QString>& params);
     /** QProcess::finished handler for mPluginProcess: unlock, report failure, or

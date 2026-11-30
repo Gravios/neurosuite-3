@@ -3,12 +3,14 @@
 #include <QCoreApplication>
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QProcess>
 #include <QStandardPaths>
-#include <QXmlStreamReader>
 #include <QRegularExpression>
 #include <QDebug>
 #include <algorithm>
+
+#include <yaml-cpp/yaml.h>
 
 QStringList PluginRegistry::discoveryDirs()
 {
@@ -32,86 +34,135 @@ QStringList PluginRegistry::discoveryDirs()
     return dirs;
 }
 
+namespace {
+
+/** The value of @p key in the mapping @p map as text: empty when the key is absent or null, its text
+ *  as written when it is a scalar (`0.125` stays "0.125").  A list or a map where a value belongs sets
+ *  @p error (the first error wins) and gives empty. */
+QString scalarAt(const YAML::Node& map, const char* key, const QString& where, QString& error)
+{
+    const YAML::Node v = map[key];
+    if (!v || v.IsNull())
+        return {};
+    if (!v.IsScalar()) {
+        if (error.isEmpty())
+            error = QObject::tr("%1: '%2' is a list or a map, not a value").arg(where, QLatin1String(key));
+        return {};
+    }
+    return QString::fromStdString(v.Scalar());
+}
+
+/** A list given either as a YAML list of values or as one string split at @p sep (empty entries kept
+ *  only when @p keepEmpty: `choices: "|base|exp"` has the empty "unset" entry first). */
+QStringList listAt(const YAML::Node& map, const char* key, const QString& where, QString& error,
+                   const QRegularExpression& sep, bool keepEmpty)
+{
+    const YAML::Node v = map[key];
+    QStringList out;
+    if (!v || v.IsNull())
+        return out;
+    if (v.IsSequence()) {
+        for (const YAML::Node& item : v) {
+            if (item.IsNull()) { out << QString(); continue; }
+            if (!item.IsScalar()) {
+                if (error.isEmpty())
+                    error = QObject::tr("%1: an entry of '%2' is a list or a map").arg(where, QLatin1String(key));
+                return {};
+            }
+            out << QString::fromStdString(item.Scalar()).trimmed();
+        }
+        return out;
+    }
+    if (!v.IsScalar()) {
+        if (error.isEmpty())
+            error = QObject::tr("%1: '%2' is a map, not a list").arg(where, QLatin1String(key));
+        return out;
+    }
+    out = QString::fromStdString(v.Scalar()).split(sep, keepEmpty ? Qt::KeepEmptyParts : Qt::SkipEmptyParts);
+    for (QString& c : out) c = c.trimmed();
+    return out;
+}
+
+} // namespace
+
 KlustersPlugin PluginRegistry::parseDescriptor(const QString& path)
 {
     KlustersPlugin p;
     p.descriptorPath = path;
 
     QFile f(path);
-    if (!f.open(QIODevice::ReadOnly | QIODevice::Text)) {
+    if (!f.open(QIODevice::ReadOnly)) {
         p.error = QObject::tr("cannot read: %1").arg(f.errorString());
         return p;
     }
+    if (path.endsWith(QLatin1String(".xml"), Qt::CaseInsensitive)) {
+        p.error = QObject::tr("an XML descriptor, which Klusters no longer reads; convert it with: ndm xml2yaml %1")
+                      .arg(QFileInfo(path).fileName());
+        return p;
+    }
 
-    QXmlStreamReader xml(&f);
-    bool inParameters = false;
-    bool inParam = false;
-    PluginParameter cur;
+    YAML::Node root;
+    try {
+        root = YAML::Load(f.readAll().toStdString());
+    } catch (const YAML::Exception& e) {
+        p.error = QObject::tr("line %1, column %2: %3").arg(e.mark.line + 1).arg(e.mark.column + 1)
+                      .arg(QString::fromStdString(e.msg));
+        return p;
+    }
 
-    while (!xml.atEnd() && !xml.hasError()) {
-        const QXmlStreamReader::TokenType tok = xml.readNext();
-        if (tok == QXmlStreamReader::StartElement) {
-            const QStringView nm = xml.name();
-            if (nm == u"parameters") {
-                inParameters = true;
-            } else if (nm == u"parameter" && inParameters) {
-                inParam = true;
-                cur = PluginParameter();
-            } else if (nm == u"n") {
-                const QString t = xml.readElementText();
-                if (inParam)             cur.name = t;
-                else if (p.name.isEmpty()) p.name = t;   // program-level name (first <n> before <parameters>)
-            } else if (nm == u"value" && inParam) {
-                cur.value = xml.readElementText();
-            } else if (nm == u"status" && inParam) {
-                cur.status = xml.readElementText();
-            } else if (nm == u"type" && inParam) {
-                cur.type = xml.readElementText().trimmed().toLower();
-            } else if (nm == u"min" && inParam) {
-                cur.min = xml.readElementText().trimmed();
-            } else if (nm == u"max" && inParam) {
-                cur.max = xml.readElementText().trimmed();
-            } else if (nm == u"step" && inParam) {
-                cur.step = xml.readElementText().trimmed();
-            } else if (nm == u"choices" && inParam) {
-                cur.choices = xml.readElementText().split(QLatin1Char('|'));
-                for (QString& c : cur.choices) c = c.trimmed();
-            } else if (nm == u"help" && inParam) {
-                cur.help = xml.readElementText().trimmed();
-            } else if (nm == u"help") {
-                p.help = xml.readElementText().trimmed();
-            } else if (nm == u"input") {
-                p.input = xml.readElementText().trimmed().toLower();
-            } else if (nm == u"command") {
-                p.command = xml.readElementText().simplified();
-            } else if (nm == u"kind") {
-                p.kind = xml.readElementText().trimmed();
-            } else if (nm == u"consumes") {
-                p.consumes = xml.readElementText().split(QLatin1Char(' '), Qt::SkipEmptyParts);
-            } else if (nm == u"produces") {
-                p.produces = xml.readElementText().trimmed();
-            } else if (nm == u"integration") {
-                p.integration = xml.readElementText().trimmed();
-            } else if (nm == u"selection") {
-                p.selection = xml.readElementText().trimmed();
-            }
-        } else if (tok == QXmlStreamReader::EndElement) {
-            const QStringView nm = xml.name();
-            if (nm == u"parameters") {
-                inParameters = false;
-            } else if (nm == u"parameter" && inParam) {
-                inParam = false;
+    const YAML::Node program = root.IsMap() ? root["program"] : YAML::Node();
+    QString& err = p.error;
+    if (program && program.IsMap()) {
+        p.name = scalarAt(program, "name", QStringLiteral("program"), err).trimmed();
+        p.help = scalarAt(program, "help", QStringLiteral("program"), err).trimmed();
+        const YAML::Node params = program["parameters"];
+        if (params && !params.IsNull() && !params.IsSequence() && err.isEmpty())
+            err = QObject::tr("program: 'parameters' is not a list");
+        if (params && params.IsSequence()) {
+            static const QRegularExpression bar(QStringLiteral("\\|"));
+            int index = 0;
+            for (const YAML::Node& entry : params) {
+                ++index;
+                const QString where = QObject::tr("parameter %1").arg(index);
+                if (!entry.IsMap()) {
+                    if (err.isEmpty())
+                        err = QObject::tr("%1 is not a mapping (name: value: status: ...)").arg(where);
+                    continue;
+                }
+                PluginParameter cur;
+                cur.name   = scalarAt(entry, "name", where, err).trimmed();
+                cur.value  = scalarAt(entry, "value", where, err);
+                cur.status = scalarAt(entry, "status", where, err).trimmed();
+                cur.type   = scalarAt(entry, "type", where, err).trimmed().toLower();
+                cur.min    = scalarAt(entry, "min", where, err).trimmed();
+                cur.max    = scalarAt(entry, "max", where, err).trimmed();
+                cur.step   = scalarAt(entry, "step", where, err).trimmed();
+                cur.choices = listAt(entry, "choices", where, err, bar, true);
+                cur.help   = scalarAt(entry, "help", where, err).trimmed();
                 if (!cur.name.isEmpty())
                     p.parameters.append(cur);
             }
         }
     }
 
-    if (xml.hasError())
-        p.error = QObject::tr("line %1, column %2: %3").arg(xml.lineNumber()).arg(xml.columnNumber()).arg(xml.errorString().trimmed());
-    else if (p.name.isEmpty())
-        p.error = QObject::tr("no program name (<n> before <parameters>)");
-    p.valid = p.error.isEmpty();
+    const YAML::Node klusters = root.IsMap() ? root["klusters"] : YAML::Node();
+    if (klusters && !klusters.IsNull() && !klusters.IsMap() && err.isEmpty())
+        err = QObject::tr("'klusters' is not a mapping");
+    if (klusters && klusters.IsMap()) {
+        static const QRegularExpression space(QStringLiteral("\\s+"));
+        const QString where = QStringLiteral("klusters");
+        p.kind        = scalarAt(klusters, "kind", where, err).trimmed();
+        p.input       = scalarAt(klusters, "input", where, err).trimmed().toLower();
+        p.command     = scalarAt(klusters, "command", where, err).simplified();
+        p.consumes    = listAt(klusters, "consumes", where, err, space, false);
+        p.produces    = scalarAt(klusters, "produces", where, err).trimmed();
+        p.integration = scalarAt(klusters, "integration", where, err).trimmed();
+        p.selection   = scalarAt(klusters, "selection", where, err).trimmed();
+    }
+
+    if (err.isEmpty() && p.name.isEmpty())
+        err = QObject::tr("no program name (program: name:)");
+    p.valid = err.isEmpty();
     return p;
 }
 
@@ -195,7 +246,7 @@ QStringList PluginRegistry::buildArgv(const KlustersPlugin& plugin,
     const QStringList pargs = paramArgs(plugin, params, context);
 
     if (!plugin.command.isEmpty()) {
-        // The <command> template: %tokens from the context, %selection/%children as one argument per
+        // The command: template: %tokens from the context, %selection/%children as one argument per
         // id, %params where the parameters go (appended when the template has none).
         bool placedParams = false;
         for (const QString& word : QProcess::splitCommand(plugin.command)) {
@@ -219,7 +270,7 @@ QStringList PluginRegistry::buildArgv(const KlustersPlugin& plugin,
     }
 
     argv << plugin.name;
-    // Resolved <consumes> tokens, positional, in declared order.
+    // Resolved consumes: tokens, positional, in declared order.
     for (const QString& tok : plugin.consumes) {
         if (tok == QLatin1String("selection") || tok == QLatin1String("children")) {
             for (int c : selection)
@@ -241,9 +292,17 @@ void PluginRegistry::reload()
         QDir dir(d);
         if (!dir.exists())
             continue;
-        const QStringList files = dir.entryList(QStringList{QStringLiteral("*.xml")},
+        const QStringList files = dir.entryList(QStringList{QStringLiteral("*.yaml"), QStringLiteral("*.yml"),
+                                                            QStringLiteral("*.xml")},
                                                 QDir::Files, QDir::Name);
         for (const QString& f : files) {
+            // An XML descriptor is listed as not loaded (it says how to convert it), unless a YAML of the
+            // same name beside it has replaced it.
+            if (f.endsWith(QLatin1String(".xml"), Qt::CaseInsensitive)) {
+                const QString stem = f.left(f.size() - 4);
+                if (files.contains(stem + QLatin1String(".yaml")) || files.contains(stem + QLatin1String(".yml")))
+                    continue;
+            }
             const KlustersPlugin p = parseDescriptor(dir.filePath(f));
             if (!p.valid) {
                 qWarning().noquote() << "[plugins]" << p.descriptorPath << "not loaded:" << p.error;

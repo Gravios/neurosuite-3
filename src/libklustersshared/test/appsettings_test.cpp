@@ -91,7 +91,7 @@ int main(int argc, char **argv)
     }
     const QString oldKlustersData = appData(QStringLiteral("sourceforge"), QStringLiteral("klusters"));
     const QString oldNdData       = appData(QStringLiteral("sourceforge"), QStringLiteral("ndmanager"));
-    check(writeFile(oldKlustersData + QStringLiteral("/plugins/descriptions/p.xml"), "<plugin/>"),
+    check(writeFile(oldKlustersData + QStringLiteral("/plugins/descriptions/p.yaml"), "program: {name: p}\n"),
           "setup: an old Klusters plugin description");
     check(writeFile(oldNdData + QStringLiteral("/templates/rat.template.yaml"), "acquisitionSystem: {}\n"),
           "setup: an old NDManager session template");
@@ -123,7 +123,7 @@ int main(int argc, char **argv)
           "the theme is in ~/.config/neurosuite-3/appearance.conf");
 #endif
     const QString newKlustersData = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
-    check(readFile(newKlustersData + QStringLiteral("/plugins/descriptions/p.xml")) == "<plugin/>",
+    check(readFile(newKlustersData + QStringLiteral("/plugins/descriptions/p.yaml")) == "program: {name: p}\n",
           "the plugin description came over");
 #ifdef Q_OS_LINUX
     check(newKlustersData == data + QStringLiteral("/neurosuite-3/klusters"),
@@ -132,7 +132,7 @@ int main(int argc, char **argv)
     {
         QSettings old(QSettings::NativeFormat, QSettings::UserScope, legacySettingsOrg(), QStringLiteral("klusters"));
         check(old.value(QStringLiteral("nbUndo")).toInt() == 7, "the old settings file is left in place");
-        check(QFileInfo::exists(oldKlustersData + QStringLiteral("/plugins/descriptions/p.xml")),
+        check(QFileInfo::exists(oldKlustersData + QStringLiteral("/plugins/descriptions/p.yaml")),
               "the old data folder is left in place");
     }
 
@@ -145,14 +145,14 @@ int main(int argc, char **argv)
         old.setValue(QStringLiteral("nbUndo"), 9);         // an old build still running
         old.setValue(QStringLiteral("newInOld"), 1);
         old.sync();
-        writeFile(oldKlustersData + QStringLiteral("/plugins/descriptions/q.xml"), "<plugin2/>");
+        writeFile(oldKlustersData + QStringLiteral("/plugins/descriptions/q.yaml"), "program: {name: q}\n");
         const QStringList again = neurosuite::migrateLegacySettings();
         QSettings s2;
         s2.setFallbacksEnabled(false);
         check(again.isEmpty(), "a second start copies nothing");
         check(s2.value(QStringLiteral("nbUndo")).toInt() == 3, "a setting in the new place is not overwritten");
         check(!s2.contains(QStringLiteral("newInOld")), "settings are copied once, not merged later");
-        check(!QFileInfo::exists(newKlustersData + QStringLiteral("/plugins/descriptions/q.xml")),
+        check(!QFileInfo::exists(newKlustersData + QStringLiteral("/plugins/descriptions/q.yaml")),
               "an existing data folder is not added to");
     }
 

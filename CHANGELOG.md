@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-11-30 | [klusters: plugin descriptors are YAML](#2026-11-30--klusters-plugin-descriptors-are-yaml) |
 | 2026-11-30 | [ndm steps read YAML only; xpathReader and libxml2 are removed](#2026-11-30--ndm-steps-read-yaml-only-xpathreader-and-libxml2-are-removed) |
 | 2026-11-30 | [the dead XML files are deleted](#2026-11-30--the-dead-xml-files-are-deleted) |
 | 2026-11-29 | [doc: the databank layout in the user guides and references](#2026-11-29--doc-the-databank-layout-in-the-user-guides-and-references) |
@@ -373,6 +374,31 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-11-30 — klusters: plugin descriptors are YAML
+
+Klusters reads YAML plugin descriptors, and no longer XML ones; the four it ships are converted, and `ndm xml2yaml` converts a descriptor.
+
+<details>
+<summary>Details</summary>
+
+**Changed**
+
+- `PluginRegistry` reads `*.yaml` / `*.yml` descriptors (yaml-cpp): the ndmanager `program:` block (`name`, `parameters`, `help`), with a parameter's `type`, `min`, `max`, `step`, `choices`, `help`, and the `klusters:` block (`kind`, `input`, `command`, `consumes`, `produces`, `integration`, `selection`). Every value is read as the text it is written as. `choices` and `consumes` are a YAML list or one string.
+- A descriptor that does not load says why, in *Preferences → Plugins*, the *Plugins* menu and the console as before: a YAML syntax error with its line and column, a missing `program: name:`, a parameter that is not a mapping, a list or map where a value belongs.
+- An `*.xml` descriptor is not read. It is listed as not loaded with `convert it with: ndm xml2yaml NAME.xml`, unless a `NAME.yaml` / `NAME.yml` beside it replaces it, when it is passed over.
+- The four shipped descriptors (`fiber-refiber`, `fiber-template`, `klustakwik`, `process_decomposecollisions`) are YAML, converted by `ndm xml2yaml`; field by field they read as the XML did. They install as before to `share/klusters/plugins/descriptions`.
+- `ndm_xml2yaml` converts a Klusters plugin descriptor (root `<program>`, or `<parameter>` holding one) to the YAML descriptor, keeping values as their text and quoting `%…` / `@…@`.
+
+**Note:** fiber-kit's `fk install klusters-plugin` installs XML descriptors until fiber-kit follows (0.77.0 installs YAML). An installed `fiber-kit-recluster.xml` / `fiber-kit-manifold.xml` shows as not loaded until then; `ndm xml2yaml` on it, or the newer fiber-kit, brings it back.
+
+**Docs:** `PLUGIN_API.md` §1–§6 (the schema in YAML, the load errors, XML descriptors); `ndm_xml2yaml.md` and its docbook (*Plugin descriptors*).
+
+**Tests:** `klusters_test_pluginregistry` — the fixture is YAML; a YAML syntax error, no name, a parameter that is not a mapping, a list where a value belongs, an XML descriptor (names the converter); reload's broken list, with an `.xml` that a `.yaml` of the same name replaces passed over; choices as a string and consumes as a list; the four shipped descriptors load with their kind and help, and none is XML (32 checks). `test_xml2yaml_descriptor.py` — both descriptor shapes, every field, `%` / `@` quoting, entities; NEGATIVE CONTROL: a session file is still converted as a session. `appsettings_test`'s migration fixture is named `p.yaml`.
+
+</details>
 
 ---
 

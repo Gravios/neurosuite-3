@@ -371,7 +371,7 @@ QList<CommandSpec> KlustersApp::commandTable()
     t << CommandSpec("recluster.engine.fiberkit", "Recluster", tr("fiber-kit"))
             .toolTip(tr("Recluster runs the fiber-kit plan on the selection's sub-session "
                      "(the fiber-kit-recluster plugin's defaults, else the preferences' command)")).checkable();
-    // The REFINE mode: fiber-kit's manifold plugin.  A refine engine (descriptor <integration>refine)
+    // The REFINE mode: fiber-kit's manifold plugin.  A refine engine (descriptor integration: refine)
     // runs on the children of the selected unit(s) and installs its children under the SAME parents --
     // nothing moves between units and no id changes -- where a recluster engine replaces the selection
     // with new clusters.  Built in so the wheel's Plugin ring carries it; enabled when the descriptor is

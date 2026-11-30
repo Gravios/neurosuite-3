@@ -6,7 +6,8 @@
 ndm_xml2yaml SESSION.xml [OUTPUT.yaml]
 ```
 
-**Input:** an ndManager / NeuroScope XML parameter file
+**Input:** an ndManager / NeuroScope XML parameter file, or a Klusters plugin
+descriptor (see [Plugin descriptors](#plugin-descriptors))
 
 **Output:** `OUTPUT.yaml`, or `SESSION.yaml` next to the input (an `.xml` /
 `.XML` extension is replaced); an existing file is overwritten without asking
@@ -50,6 +51,25 @@ channels is kept as `channels: []`, so every group keeps its number and still
 matches its `.spk.N` / `.clu.N` files; `ndm_detectspikes` and
 `ndm_extractspikes` skip such a group. The XML format has no `probes:`
 section, so the output has no probe geometry.
+
+### Plugin descriptors
+
+Klusters reads YAML plugin descriptors only
+([PLUGIN_API.md §3](../../../src/klusters/docs/PLUGIN_API.md#3-descriptor-schema-ndmanager-program--a-klusters-block));
+for an `.xml` in a plugin directory it shows `ndm xml2yaml NAME.xml`. An XML whose root is
+`<program>`, or `<parameter>` holding a `<program>`, is converted as a descriptor:
+
+| XML | YAML |
+|---|---|
+| `<program><n>` | `program: name:` |
+| `<parameters><parameter>` | `program: parameters:` — `name`, `value`, `status`, and `type`, `min`, `max`, `step`, `choices` (a list; the empty "unset" entry kept), `help` when present |
+| `<help>` | `program: help:` as a literal block, its line breaks kept |
+| `<klusters>` (beside `<program>` or inside it) | `klusters:` — `kind`, `input`, `consumes`, `produces`, `integration`, `selection`, `command` (its white space folded to single spaces) |
+
+Values are kept as their text (`0.125`, `4.0`, an empty value as `""`; no number or boolean
+conversion), quoted where YAML would read them otherwise (`"%variant"`, `"@CONFIG@"`). XML comments
+are not carried over. Put the YAML beside the XML (the default) and *Plugins → Reload Plugins*:
+the `.xml` is then passed over.
 
 ### After conversion
 

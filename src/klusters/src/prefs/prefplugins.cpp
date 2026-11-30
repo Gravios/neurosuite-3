@@ -84,7 +84,7 @@ QWidget* makePluginsOverviewPage(const QList<KlustersPlugin>& plugins, QWidget* 
                                  const QList<KlustersPlugin>& broken)
 {
     QString text = QObject::tr(
-        "Plugins are external programs described by an XML descriptor (src/klusters/docs/PLUGIN_API.md). "
+        "Plugins are external programs described by a YAML descriptor (src/klusters/docs/PLUGIN_API.md). "
         "Each installed plugin has a page here with the DEFAULTS its parameters open with in the run dialog "
         "(Plugins menu); a <i>recluster</i> plugin runs on the selected clusters' spikes exported as a "
         "sub-session and its result replaces the selection, like a KlustaKwik recluster.<br><br>"

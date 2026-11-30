@@ -8998,7 +8998,7 @@ void KlustersApp::slotShowShortcutHelp()
 // ---------------------------------------------------------------------------
 // Plugins menu (descriptor discovery + parameter dialog + process runner).
 // Selecting an entry opens PluginDialog for its parameters, then runPlugin()
-// executes the resolved invocation and dispatches by <integration> on success
+// executes the resolved invocation and dispatches by its integration on success
 // (see docs/PLUGIN_API.md).  The recluster-integrate kind is still handled by
 // the built-in Recluster action (phase 3 unifies them).
 // ---------------------------------------------------------------------------
@@ -9213,7 +9213,7 @@ QMap<QString, QString> KlustersApp::pluginContext() const
 
 // ---------------------------------------------------------------------------
 // Plugin runner (phase 2): run the resolved invocation in a dedicated
-// ProcessWidget output tab, then dispatch by <integration>.  See the header for
+// ProcessWidget output tab, then dispatch by its integration.  See the header for
 // why this is independent of the recluster process slots.
 // ---------------------------------------------------------------------------
 void KlustersApp::runPlugin(const KlustersPlugin& plugin, const QMap<QString, QString>& params)
@@ -9288,7 +9288,7 @@ bool KlustersApp::launchPlugin(const KlustersPlugin& plugin, const QMap<QString,
         return false;
 
     const QMap<QString, QString> ctx = pluginContext();
-    // The selection the descriptor asked for: <selection>children</selection> is the child palette's
+    // The selection the descriptor asked for: selection: children is the child palette's
     // children (it was always the parent palette's clusters, so a `children` engine got parent ids).
     QList<int> sel;
     if (plugin.selection == QLatin1String("children") && childPanel && childPanel->isVisible() && childPalette)

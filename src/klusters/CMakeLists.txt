@@ -166,7 +166,7 @@ add_subdirectory(doc)
 # (<prefix>/share/klusters/plugins/descriptions — the app-relative fallback in
 # PluginRegistry::discoveryDirs).  Without this the Plugins menu finds nothing
 # unless $KLUSTERS_PLUGIN_PATH is set.  install(DIRECTORY plugins/descriptions …)
-# places the 'descriptions' folder (and its *.xml) under the destination.
+# places the 'descriptions' folder (and its *.yaml) under the destination.
 install(DIRECTORY plugins/descriptions
         DESTINATION share/klusters/plugins)
 

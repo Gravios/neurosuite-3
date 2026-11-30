@@ -1,0 +1,43 @@
+# A Klusters plugin descriptor: src/klusters/docs/PLUGIN_API.md §3.
+program:
+  name: process_decomposecollisions
+  parameters:
+    - {name: session, value: "", status: Mandatory}
+    - {name: method, value: "", status: Mandatory}
+    - {name: clu-tag, value: "", status: Optional}
+    - {name: group, value: "", status: Mandatory}
+    - {name: n-samp, value: "", status: Mandatory}
+    - {name: n-channels, value: "", status: Mandatory}
+    - {name: param-file, value: "", status: Optional}
+    - {name: max-shift-samp, value: 10, status: Optional}
+    - {name: corr-threshold, value: 0.85, status: Optional}
+    - {name: residual-threshold, value: 0.25, status: Optional}
+    - {name: min-snr-rms, value: 4.0, status: Optional}
+    - {name: min-spikes-template, value: 30, status: Optional}
+    - {name: exclude-noise, value: 1, status: Optional}
+    - {name: overwrite, value: 1, status: Optional}
+  help: |-
+    Full-group collision decomposition (the batch counterpart to the targeted
+    lasso decollide).  Builds a mean-waveform template per unit, then for every spike
+    tries to explain it as a shifted, scaled sum of two templates (matching pursuit).
+    Each accepted two-template fit is written to a .col sidecar
+    (<base>.col.<method>.<group>[.<clu-tag>]); on success Klusters grows a
+    decollided stage from the accepted records — each collision spike replaced by its
+    two clean constituents in res/clu/spk and the in-memory .fet — and opens it.
+
+    Reads the clustering files ON DISK (save first if you have unsaved edits).
+    session / method / group / n-samp / n-channels and the open stage's clu-tag are
+    prefilled from the open group; clu-tag empty reads the untagged canonical clu.
+    param-file is an optional session YAML for per-group nSamples/peak/channels (the
+    n-samp prefill already covers the open group, so it is only needed for a
+    peak-centred correlation window).  Tuning: a fit passes when its best single-unit
+    correlation clears corr-threshold, its two-template residual is below
+    residual-threshold, and each component's amplitude clears min-snr-rms x the RMS
+    noise; templates with fewer than min-spikes-template spikes are skipped and
+    exclude-noise drops clusters 0/1 from the template set.
+    Engine: the ndmanager-plugins 'process_decomposecollisions' console tool.
+klusters:
+  kind: recluster
+  produces: none
+  integration: decollide-apply
+  selection: none
