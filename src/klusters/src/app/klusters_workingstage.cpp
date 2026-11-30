@@ -88,14 +88,24 @@ QString typeOf(const CluName& c, const QString& path)
     return QFileInfo(path).fileName().mid(c.base.size() + 1).section(QLatin1Char('.'), 0, 0);
 }
 
-/** Types whose rows are the spikes': a stage's file of one of these is stale beside other rows. */
+/** Types whose rows are the spikes': a stage's file of one of these is stale beside other rows.
+ *  (The added-rows index and deltas, formats/addedrows.md, describe rows too.) */
 bool rowIndexed(const QString& type)
 {
     static const QSet<QString> types{QStringLiteral("res"), QStringLiteral("clu"), QStringLiteral("clc"),
                                      QStringLiteral("spk"), QStringLiteral("spkx"), QStringLiteral("spkc"),
                                      QStringLiteral("spkr"), QStringLiteral("fet"), QStringLiteral("fetr"),
-                                     QStringLiteral("col"), QStringLiteral("eap")};
+                                     QStringLiteral("col"), QStringLiteral("eap"),
+                                     QStringLiteral("addrows"), QStringLiteral("resadd"), QStringLiteral("spkadd"),
+                                     QStringLiteral("fetadd")};
     return types.contains(type);
+}
+
+/** A full copy of the group's rows (.res .spk .fet): a stage that keeps only its added rows has
+ *  them in its index and deltas instead. */
+bool sharedRowsType(const QString& type)
+{
+    return type == QLatin1String("res") || type == QLatin1String("spk") || type == QLatin1String("fet");
 }
 
 /** Replaces @p to with @p from (one rename; @p to need not exist). */
@@ -204,14 +214,23 @@ void KlustersApp::finishWorkingStage(QString* log)
             if (moveOver(f, to)) { replaced.insert(to); ++moved; }
             else failed << QFileInfo(f).fileName();
         }
-        // ... and the target's row-indexed files they did not replace no longer match its rows
-        QStringList aside;
-        for (const QString& f : filesOfStage(c, w.target))
-            if (!replaced.contains(f) && rowIndexed(typeOf(c, f)) && moveOver(f, f + QStringLiteral(".stalebkp")))
-                aside << QFileInfo(f).fileName();
+        // ... and the target's row-indexed files they did not replace no longer match its rows.
+        // When the saved stage keeps only its added rows, a full copy the target had of .res,
+        // .spk or .fet is removed: its rows are the shared ones and the added ones, which the
+        // stage now holds (Add Residual Spikes kept only the added rows because the target's
+        // other rows were the shared files' as they are).
+        const bool addedOnly = QFileInfo::exists(c.dir + c.base + QStringLiteral(".addrows.") + QString::number(c.group)
+                                                 + QLatin1Char('.') + w.target);
+        QStringList aside, removed;
+        for (const QString& f : filesOfStage(c, w.target)) {
+            if (replaced.contains(f) || !rowIndexed(typeOf(c, f))) continue;
+            if (addedOnly && sharedRowsType(typeOf(c, f)) && QFile::remove(f)) removed << QFileInfo(f).fileName();
+            else if (moveOver(f, f + QStringLiteral(".stalebkp"))) aside << QFileInfo(f).fileName();
+        }
         removeStage(c, w.work);                                 // what is left of it (.pending, .bak)
         done << tr("stage \"%1\" saved (%2 file(s))").arg(w.target).arg(moved);
         if (!aside.isEmpty()) done << tr("set aside as .stalebkp: %1").arg(aside.join(QStringLiteral(", ")));
+        if (!removed.isEmpty()) done << tr("full copies the stage no longer needs, removed: %1").arg(removed.join(QStringLiteral(", ")));
         if (!failed.isEmpty()) done << tr("NOT moved: %1").arg(failed.join(QStringLiteral(", ")));
     }
     const QString text = tr("Residual spikes: %1.").arg(done.join(QStringLiteral("; ")));

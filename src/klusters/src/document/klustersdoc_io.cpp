@@ -186,6 +186,9 @@ void KlustersDoc::closeDocument(){
         delete childColorList;  childColorList = nullptr;
         activeData = nullptr;   activeColorList = nullptr;
     }
+    // The merged files of a stage that keeps only its added rows: built for the session (nothing
+    // reads them now that the data is gone), rebuilt at the next open.
+    removeAddedRowsFiles();
     //Remove the temp files if any
     tmpCluFile.clear();
     tmpSpikeFile.clear();
@@ -298,15 +301,16 @@ int KlustersDoc::openDocument(const QString &url,QString& errorInformation, cons
 
     // A stage that holds its OWN rows.  Most stages are another labelling of the group's rows
     // and share its .spk/.fet/.res; a stage that adds rows (decollide's <stage>_dc, Add Residual
-    // Spikes' <stage>_rs) writes its own, under its tag.  Those are the files the tagged .clu
-    // belongs to: without this the tagged .clu was read against the untagged .spk and refused
-    // ("holds N entries but the spike file implies M").
+    // Spikes' <stage>_rs) has rows of its own, under its tag: a full copy of each file, or only
+    // the rows it added (formats/addedrows.md), which are merged with the shared ones into the
+    // "<shared>.<stage>.merged" file the session then reads.  Those are the files the tagged
+    // .clu belongs to: without this the tagged .clu was read against the untagged .spk and
+    // refused ("holds N entries but the spike file implies M").
     const QString stageTag = neurosuite::custody::isClusterIdType(anchorType.toStdString())
                                  ? QString::fromStdString(anchor.suffix) : QString();
-    const auto ownOfStage = [&stageTag](const QString& shared) {
-        if (stageTag.isEmpty()) return shared;
-        const QString own = shared + QLatin1Char('.') + stageTag;
-        return QFileInfo::exists(own) ? own : shared;
+    removeAddedRowsFiles();                          // a previous stage's, if a close did not
+    const auto ownOfStage = [this, &stageTag](const QString& shared) {
+        return stageTag.isEmpty() ? shared : stageRowsFile(shared, stageTag);
     };
     spkFileUrl = ownOfStage(spkFileUrl);
 
@@ -323,6 +327,7 @@ int KlustersDoc::openDocument(const QString &url,QString& errorInformation, cons
             : resolveFeature(urlFileInfo.absolutePath() + QDir::separator() + baseName,
                              "clu", electrodeGroupID, sessionMethod);
     docUrl = cluFileUrl;
+    if (!addedRows.indexPath.isEmpty()) addedRows.forDoc = docUrl;
 
     const QString cluFileName = QFileInfo(cluFileUrl).fileName();
     cluFileSaveUrl = urlFileInfo.absolutePath() + QDir::separator() + "." + cluFileName + ".autosave";
@@ -661,8 +666,9 @@ int KlustersDoc::openDocument(const QString &url,QString& errorInformation, cons
     origFetPath = fetFileUrl;
     // clu original == docUrl (set above); clu pending set in initPendingFiles.
     // Files that are themselves a working copy (openNextWithoutWorkingCopies) are not copied
-    // again: the session reads and saves them directly until a realign needs the copies.
-    if (noSeedOnNextOpen) {
+    // again: the session reads and saves them directly until a realign needs the copies.  So
+    // are the merged files of a stage that keeps only its added rows: built for this session.
+    if (noSeedOnNextOpen || keepsAddedRowsOnly()) {
         noSeedOnNextOpen = false;
         pendingSpkPath.clear(); pendingResPath.clear();
         pendingFetPath.clear(); pendingCluPath.clear();
@@ -1174,6 +1180,13 @@ int KlustersDoc::saveDocument(const QString& saveUrl, const char *format /*=0*/)
                                .arg(originMethod);
         return SAVE_ERROR;
     }
+    // Save As re-resolves the .spk/.res/.fet at the new name: the group's shared files, which do
+    // not hold the rows a stage added.
+    if (isSaveAs && stageHasOwnRows()) {
+        lastSaveErrorMessage = tr("This stage holds rows of its own (Add Residual Spikes or a decollide), which "
+                                  "Save As cannot carry to another name.  Use Save.");
+        return SAVE_ERROR;
+    }
 
     // What is written was captured on the GUI thread by prepareSave().  A caller
     // on the GUI thread that skipped it gets one here; the SaveThread cannot take
@@ -1412,6 +1425,13 @@ int KlustersDoc::saveDocument(const QString& saveUrl, const char *format /*=0*/)
         }
     }
 
+    // A stage that keeps only the rows it added: what was staged for a merged file is split into
+    // the stage's added rows and the shared rows (written when one changed: a realign), so the
+    // three install together.
+    {
+        QString splitError;
+        if (!stageAddedRowsSplit(targets, &splitError)) return abandon(splitError, SAVE_ERROR);
+    }
     timed(QStringLiteral("write %1 file(s)").arg(targets.size()));
 
     // ── phase 2: install them all, or none ──────────────────────────────────

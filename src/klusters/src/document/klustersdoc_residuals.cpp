@@ -42,6 +42,7 @@
 
 #include "configuration.h"
 #include "data.h"
+#include "filecommit.h"
 #include "residualtwins.h"
 #include "spkoverlay.h"
 
@@ -250,13 +251,129 @@ QList<KlustersDoc::ResidualSpace> residualSpacesOf(const KlustersDoc& doc, const
 
 } // namespace
 
-QString KlustersDoc::ownOfStage(const QString& shared) const
+QString KlustersDoc::ownOfStage(const QString& shared, bool build) const
 {
     if (docUrl.isEmpty() || shared.isEmpty()) return shared;
     const neurosuite::custody::Anchor anchor = neurosuite::custody::parseAnchor(QFileInfo(docUrl).fileName().toStdString());
     if (!anchor.ok || anchor.suffix.empty() || !neurosuite::custody::isClusterIdType(anchor.type)) return shared;
-    const QString own = shared + QLatin1Char('.') + QString::fromStdString(anchor.suffix);
+    return stageRowsFile(shared, QString::fromStdString(anchor.suffix), build);
+}
+
+QString KlustersDoc::stageRowsFile(const QString& shared, const QString& stage, bool build) const
+{
+    namespace ar = neurosuite::addedrows;
+    if (shared.isEmpty() || stage.isEmpty()) return shared;
+    const QFileInfo fi(shared);
+    const neurosuite::custody::Anchor a = neurosuite::custody::parseAnchor(fi.fileName().toStdString());
+    // The stage keeps only the rows it added: its index is beside the group's files.
+    if (a.ok && a.suffix.empty() && ar::overlayType(a.type)) {
+        const QString index = QString::fromStdString(ar::indexPath(
+            (fi.absolutePath() + QLatin1Char('/') + QString::fromStdString(a.base)).toStdString(), a.group, stage.toStdString()));
+        if (addedRows.indexPath != index) {
+            addedRows.indexPath = index;
+            addedRows.forDoc = docUrl;
+            addedRows.index = QFileInfo::exists(index) ? ar::readIndex(QFile::encodeName(index).toStdString()) : ar::Index();
+            if (QFileInfo::exists(index) && !addedRows.index.ok)
+                qWarning().noquote() << "[added rows]" << QString::fromStdString(addedRows.index.error);
+        }
+        if (addedRows.index.ok) {
+            const QString delta = QString::fromStdString(ar::deltaPathFor(fi.absoluteFilePath().toStdString(), stage.toStdString()));
+            if (!delta.isEmpty() && QFileInfo::exists(delta)) {
+                const QString merged = QString::fromStdString(ar::mergedPathFor(fi.absoluteFilePath().toStdString(), stage.toStdString()));
+                if (!addedRows.files.contains(merged))
+                    addedRows.files.insert(merged, AddedRowsFile{fi.absoluteFilePath(), delta, ar::headerBytes(a.type), false});
+                if (build && !ensureStageFile(merged)) return shared;      // its row count then refuses it
+                return merged;
+            }
+        }
+    }
+    const QString own = shared + QLatin1Char('.') + stage;
     return QFileInfo::exists(own) ? own : shared;
+}
+
+bool KlustersDoc::ensureStageFile(const QString& path) const
+{
+    auto it = addedRows.files.find(path);
+    if (it == addedRows.files.end() || it->built) return true;
+    QElapsedTimer t; t.start();
+    std::string why;
+    if (!neurosuite::addedrows::merge(QFile::encodeName(it->shared).toStdString(), QFile::encodeName(it->delta).toStdString(),
+                                      it->header, addedRows.index, QFile::encodeName(path).toStdString(), &why)) {
+        qWarning().noquote() << "[added rows] could not build" << QFileInfo(path).fileName() << ":" << QString::fromStdString(why);
+        return false;
+    }
+    it->built = true;
+    qInfo().noquote() << "[added rows]" << QFileInfo(path).fileName() << "built from" << QFileInfo(it->shared).fileName()
+                      << "and" << QFileInfo(it->delta).fileName() << "in" << t.elapsed() << "ms";
+    return true;
+}
+
+qint64 KlustersDoc::stageFileSize(const QString& path) const
+{
+    const auto it = addedRows.files.constFind(path);
+    if (it == addedRows.files.constEnd() || it->built) return QFileInfo(path).size();
+    const std::int64_t rec = neurosuite::addedrows::recordBytes(QFile::encodeName(it->shared).toStdString(), it->header,
+                                                                addedRows.index.nShared);
+    return rec > 0 ? it->header + addedRows.index.total() * rec : -1;
+}
+
+bool KlustersDoc::stageHasOwnRows() const
+{
+    if (keepsAddedRowsOnly()) return true;
+    const neurosuite::custody::Anchor a = neurosuite::custody::parseAnchor(QFileInfo(docUrl).fileName().toStdString());
+    if (!a.ok || a.suffix.empty()) return false;
+    const QString tag = QLatin1Char('.') + QString::fromStdString(a.suffix);
+    return origResPath.endsWith(tag) || origResPath.endsWith(tag + QStringLiteral(".merged"));
+}
+
+void KlustersDoc::removeAddedRowsFiles()
+{
+    for (auto it = addedRows.files.constBegin(); it != addedRows.files.constEnd(); ++it) {
+        QFile::remove(it.key());
+        QFile::remove(it.key() + QStringLiteral(".pending"));
+    }
+    addedRows = AddedRowsState();
+}
+
+bool KlustersDoc::stageAddedRowsSplit(std::vector<std::string>& targets, QString* error)
+{
+    namespace ar = neurosuite::addedrows;
+    if (addedRows.files.isEmpty()) return true;
+    std::vector<std::string> extra;
+    for (const std::string& t : targets) {
+        const auto it = addedRows.files.constFind(QFile::decodeName(t.c_str()));
+        if (it == addedRows.files.constEnd()) continue;
+        const std::string delta = QFile::encodeName(it->delta).toStdString();
+        const std::string shared = QFile::encodeName(it->shared).toStdString();
+        const ar::SplitResult r = ar::split(filecommit::staged(t), shared, delta, it->header, addedRows.index,
+                                            filecommit::staged(delta), filecommit::staged(shared));
+        if (!r.ok) {
+            if (error) *error = tr("Could not split %1 into the stage's added rows and the shared rows; nothing was "
+                                   "saved:\n%2").arg(QFileInfo(it.key()).fileName(), QString::fromStdString(r.error));
+            filecommit::discardStaged(extra);
+            return false;
+        }
+        // Only the half whose rows changed is written (a nudge of the group's rows leaves the
+        // delta, one of the added rows the group's file).
+        std::vector<std::string> written;
+        if (r.deltaChanged) written.push_back(delta);
+        if (r.sharedChanged) written.push_back(shared);
+        std::string fe;
+        for (const std::string& w : written) {
+            if (!filecommit::flushFile(filecommit::staged(w), &fe)) {
+                if (error) *error = tr("Could not write the split of %1:\n%2").arg(QFileInfo(it.key()).fileName(), QString::fromStdString(fe));
+                extra.insert(extra.end(), written.begin(), written.end());
+                filecommit::discardStaged(extra);
+                return false;
+            }
+        }
+        extra.insert(extra.end(), written.begin(), written.end());
+        qInfo().noquote() << "[added rows]" << QFileInfo(it.key()).fileName() << ":" << r.addedChanged << "added row(s) changed"
+                          << (r.deltaChanged ? "(delta written)," : "(delta kept),") << r.rowsChanged << "shared row(s) changed"
+                          << (r.sharedChanged ? "(written to " + QFileInfo(it->shared).fileName() + ")" : QStringLiteral("(shared file kept)"));
+    }
+    targets.insert(targets.end(), extra.begin(), extra.end());
+    return true;
 }
 
 QString KlustersDoc::spkrPathFor(const QString& method) const

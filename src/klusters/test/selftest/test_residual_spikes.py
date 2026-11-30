@@ -59,8 +59,10 @@ def read_eap_cells(path, n):
 
 
 def stage(base, tag):
-    return dict(clu=S.read_clu(f"{base}.clu.standard.1.{tag}"), res=S.read_res(f"{base}.res.standard.1.{tag}"),
-                spk=S.read_spk(f"{base}.spk.standard.1.{tag}", S.NSAMP, NCH), fet=S.read_fet(f"{base}.fet.standard.1.{tag}"))
+    """The stage's rows: it keeps only the rows it added (formats/addedrows.md); S.stage_file merges them in."""
+    return dict(clu=S.read_clu(f"{base}.clu.standard.1.{tag}"), res=S.read_res(S.stage_file(base, "res", "standard", 1, tag)),
+                spk=S.read_spk(S.stage_file(base, "spk", "standard", 1, tag), S.NSAMP, NCH),
+                fet=S.read_fet(S.stage_file(base, "fet", "standard", 1, tag)))
 
 
 def pca_of(base, method="standard", ncomp=S.NCOMP):
@@ -150,6 +152,15 @@ def main():
 
         g = stage(base, "rs")
         k = len(spikes)
+        # the stage keeps only the rows it added: an index, and the added rows of each file
+        idx = S.read_addrows(S.addrows_path(base, 1, "rs")) if S.keeps_added_rows(base, 1, "rs") else None
+        deltas = {f: os.path.getsize(f"{base}.{f}.1.rs") for f in ("resadd.standard", "spkadd.standard", "fetadd.standard",
+                                                                     "fetadd.alt", "fetadd.manifold") if os.path.exists(f"{base}.{f}.1.rs")}
+        full = [f for f in ("res.standard", "spk.standard", "fet.standard", "fet.alt", "fet.manifold") if os.path.exists(f"{base}.{f}.1.rs")]
+        check(idx is not None and idx[0] == n and len(idx[1]) == k and not full and len(deltas) == 5
+              and deltas["spkadd.standard"] == k * REC * 2 and deltas["resadd.standard"] == k * 8,
+              "the stage keeps only its added rows: the index (the shared row count, a position per added row) and "
+              "one delta per file of k rows; no full copy", str((idx and (idx[0], len(idx[1])), full, deltas)))
         check(len(g["clu"]) == n + k == len(g["res"]) == len(g["spk"]) == len(g["fet"]), "the stage holds the old rows and the new ones",
               str([len(g[x]) for x in ("clu", "res", "spk", "fet")]))
         new = np.flatnonzero(g["clu"] == 4)
@@ -181,8 +192,8 @@ def main():
         # every feature space
         check(r.get("spaces") == ["standard", "alt", "manifold"], "every feature space is given the new rows, the session's own first",
               f"{r.get('spaces')} skipped: {r.get('spacesSkipped')}")
-        if os.path.exists(f"{base}.fet.alt.1.rs") and os.path.exists(f"{base}.fet.manifold.1.rs"):
-            ga, gm = S.read_fet(f"{base}.fet.alt.1.rs"), S.read_fet(f"{base}.fet.manifold.1.rs")
+        if S.stage_file(base, "fet", "alt", 1, "rs") and S.stage_file(base, "fet", "manifold", 1, "rs"):
+            ga, gm = S.read_fet(S.stage_file(base, "fet", "alt", 1, "rs")), S.read_fet(S.stage_file(base, "fet", "manifold", 1, "rs"))
             check(np.array_equal(ga[old], alt) and np.array_equal(gm[old], man), "the other spaces' old rows are as they were")
             am, ae = pca_of(base, "alt", 2)
             pa = S.project(g["spk"][new], am, ae, NCH, S.NSAMP, 2)
@@ -221,9 +232,9 @@ def main():
 
             sp = {x["method"]: x for x in st[3].get("dump", {}).get("spaces", [])}
             check(sorted(sp) == ["alt", "manifold", "standard"] and all(x["usable"] for x in sp.values())
-                  and all(x["fet"].split(".pending")[0].endswith(".1.rs") for x in sp.values())
-                  and all(x["spk"].split(".pending")[0].endswith(".spk.standard.1.rs") for x in sp.values()),
-                  "in the new stage every feature space is usable, on the stage's own .fet and .spk",
+                  and all(x["fet"].split(".pending")[0].endswith(".1.rs.merged") for x in sp.values())
+                  and all(x["spk"].split(".pending")[0].endswith(".spk.standard.1.rs.merged") for x in sp.values()),
+                  "in the new stage every feature space is usable, on the stage's rows (its merged .fet and .spk)",
                   str([(m, x["usable"], os.path.basename(x["fet"]), os.path.basename(x["spk"]), x["reason"]) for m, x in sp.items()]))
 
     # ── a partner the spikes do NOT look like is called doubtful ──

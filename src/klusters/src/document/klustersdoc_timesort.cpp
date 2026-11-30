@@ -165,6 +165,15 @@ bool KlustersDoc::planTimeSort(TimeSortPlan& plan, QString& errorInformation) co
         errorInformation = tr("No document is open.");
         return false;
     }
+    // A stage that keeps only the rows it added (formats/addedrows.md): its rows are the shared
+    // rows with the added ones at their positions, so a reorder would move the shared rows under
+    // every other stage.  Added rows are put in time order when they are added: the stage is in
+    // order when the group is.
+    if (keepsAddedRowsOnly()) {
+        errorInformation = tr("This stage keeps only the rows it added; its rows are in time order when "
+                              "the group's are.  Sort the group from a stage without added rows.");
+        return false;
+    }
     const int64_t n = static_cast<int64_t>(clusteringData->totalNbOfSpikes());
     if (n < 1 || origResPath.isEmpty() || QFileInfo(origResPath).size() != n * 8) {
         errorInformation = tr("The .res file %1 does not hold this group's %2 spikes.")

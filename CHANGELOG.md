@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-11-30 | [klusters: a stage keeps only the rows it added](#2026-11-30--klusters-a-stage-keeps-only-the-rows-it-added) |
 | 2026-11-30 | [core: a stage's added rows, kept beside the group's files](#2026-11-30--core-a-stages-added-rows-kept-beside-the-groups-files) |
 | 2026-11-30 | [klusters: a save says how long each part took](#2026-11-30--klusters-a-save-says-how-long-each-part-took) |
 | 2026-11-30 | [doc: the handbooks and pages describe YAML parameter files](#2026-11-30--doc-the-handbooks-and-pages-describe-yaml-parameter-files) |
@@ -378,6 +379,25 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-11-30 — klusters: a stage keeps only the rows it added
+
+Add Residual Spikes no longer copies the group's .res, .spk and .fet into each stage: the stage keeps an index and deltas of its added rows, and Klusters opens it on the group's files with them merged in.
+
+<details>
+<summary>Details</summary>
+
+- **Add Residual Spikes** writes, for a stage that adds rows, the index and per group file a delta of the added rows (`doc/ndmanager-plugins/formats/addedrows.md`) instead of full copies of the `.res`, `.spk` and `.fet`. The `.clu`, `.spkx` and `.eap` stay the stage's own. It does so when the open stage keeps only its added rows, when it has none, or when it is a full copy whose group rows are the group's. The added rows of a full copy are the ones its `.spkx` names, else they are found by time (a tie resolved by the `.spk` record). Otherwise the new stage is a full copy, as before, and the summary says why.
+- **Open.** The stage's `.res`, `.fet` and the `.spk` shown are merged from the group files and the deltas into `<file>.<stage>.merged`. The `.spk` of another space is merged when it is first shown. The merged files are removed on close, including at exit.
+- **Save** splits each staged file. A realign or nudge of the added rows rewrites the deltas. One of the group's rows is written to the group's files. A cluster edit rewrites neither. Everything is committed in one transaction.
+- **Refused** in such a stage: Save As, Sort Spikes by Time (now refused in `planTimeSort`, so every caller gets the refusal) and building a super-sampled space. The super-sampled tick `.res` of a stage with its own rows is no longer looked up beside the group's (it wrote the stage's rows to the group's tick `.res`).
+- Saving a working stage removes the target's superseded full copies when the saved stage keeps only its added rows.
+- Selftests: `test_added_rows_stage.py` (new) covers what a save writes, the leftovers, the refusals and an index of another row count. The residual selftests read a stage's rows whichever way it keeps them (`session.stage_file`). `test_residual_spikes_recut` sorts a full-copy stage, after a negative control that the sort is refused in a stage keeping only its added rows. `test_residual_working_copies` checks that a realign of group rows reaches the group's `.res`.
+- Measured on the 0312 group 8 files (815,728 rows, 832-byte `.spk` records), with 2,000 added rows: the `.spk` delta is 1.7 MB against a 680 MB full copy. Merging on open takes 2.3 s from a cold cache. Splitting on save takes 0.3 s with nothing changed, 0.6 s when a group row changed. Writing a full copy took 1.4 s.
+
+</details>
 
 ---
 

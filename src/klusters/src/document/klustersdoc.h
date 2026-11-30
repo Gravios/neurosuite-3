@@ -41,6 +41,7 @@
 #include <QFileInfo>
 #include <functional>
 #include <neurosuite/core/custody.hpp>        // header-only method-token policy
+#include <neurosuite/core/addedrows.hpp>      // header-only: a stage that keeps only the rows it added
 #include <neurosuite/core/databank.hpp>       // header-only databank layout (which directory a file is in)
 namespace neurofileio { struct EapFile; struct SpkxFile; }  // currentEap(), extendedRecords(): the types are only named here
 #include <neurosuite/core/pca_projection.hpp>  // header-only PcaBasis/loadPca/pcaProjectionEnergy
@@ -2281,10 +2282,29 @@ public:
      *  one.  Rows that have a record keep it.  In every method of @p spkMethods; writes the
      *  .spkx of each with @p write.  Save first. */
     ExtendedRebuild rebuildExtendedRecords(const QStringList& spkMethods, bool write);
-    /** @p shared (a .spk / .fet / .res named without a stage) as the open stage holds it:
-     *  "<shared>.<stage>" when the stage has rows of its own and that file exists, else
-     *  @p shared.  (formats/naming.md, "A stage's rows".) */
-    QString ownOfStage(const QString& shared) const;
+    /** @p shared (a .spk / .fet / .res named without a stage) as the open stage holds it
+     *  (formats/naming.md, "A stage's rows"):
+     *  - a stage that keeps only the rows it added (an "<base>.addrows.<g>.<stage>" index
+     *    beside its .clu, formats/addedrows.md) and holds added rows of @p shared: the
+     *    "<shared>.<stage>.merged" file, the shared rows with the added ones -- built now
+     *    unless @p build is false (then only named; ensureStageFile builds it);
+     *  - a stage with its own full copy: "<shared>.<stage>";
+     *  - else @p shared. */
+    QString ownOfStage(const QString& shared, bool build = true) const;
+    /** @p shared as stage @p stage holds it (ownOfStage, for a stage that is not open yet). */
+    QString stageRowsFile(const QString& shared, const QString& stage, bool build = true) const;
+    /** Builds @p path when it is a merged file ownOfStage named without building; else nothing.
+     *  False when the build failed (the file is then missing). */
+    bool ensureStageFile(const QString& path) const;
+    /** The size @p path has, or will have once ensureStageFile builds it. */
+    qint64 stageFileSize(const QString& path) const;
+    /** The open stage's added-rows index (ok only when keepsAddedRowsOnly()). */
+    const neurosuite::addedrows::Index& addedRowsIndex() const { return addedRows.index; }
+    /** True when the open stage keeps only the rows it added (formats/addedrows.md). */
+    bool keepsAddedRowsOnly() const { return addedRows.index.ok && addedRows.forDoc == docUrl && !docUrl.isEmpty(); }
+    /** The stage keeps only the rows it added, or has its own full copy: its rows are not the
+     *  group's (a Save As, a time sort, a tick .res would mix the two). */
+    bool stageHasOwnRows() const;
     /** <base>.spkr.<method>.<group>[.<stage>] of the open stage. */
     QString spkrPathFor(const QString& method) const;
     /** Writes the residual records as they are to @p path (formats/spkr.md). */
@@ -3237,6 +3257,28 @@ private:
         QStringList          timing;           ///< saveDocument's phases and their times ("commit 12 ms")
     };
     SavePlan savePlan;
+
+    /** The open stage's added rows (formats/addedrows.md): its index and the merged files built
+     *  or named for it, each with the shared file and the delta it is made of.  Mutable: the
+     *  files are built when first read, by const accessors (ownOfStage). */
+    struct AddedRowsFile {
+        QString shared, delta;
+        qint64  header = 0;
+        bool    built = false;
+    };
+    struct AddedRowsState {
+        QString indexPath;                      ///< the index loaded (empty: none looked for)
+        QString forDoc;                         ///< the .clu it was loaded for
+        neurosuite::addedrows::Index index;
+        QHash<QString, AddedRowsFile> files;    ///< merged path -> its parts
+    };
+    mutable AddedRowsState addedRows;
+    /** Removes the merged files built for the open stage (they are rebuilt at every open). */
+    void removeAddedRowsFiles();
+    /** The split of the staged merged files of @p targets (saveDocument phase 1): each one's added
+     *  rows into its delta, its shared rows into the shared file when one changed; the files it
+     *  stages are appended to @p targets.  False with @p error when one could not be split. */
+    bool stageAddedRowsSplit(std::vector<std::string>& targets, QString* error);
 
     /**
     * Removes spikes from some clusters and assign them to the cluster @pdestinationCluster

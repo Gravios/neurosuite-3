@@ -53,6 +53,7 @@
 #include <QStatusBar>
 
 #include <algorithm>
+#include <functional>
 #include <cstring>
 #include <fstream>
 #include <vector>
@@ -153,6 +154,106 @@ bool KlustersApp::writeResidualStage(const KlustersDoc::ResidualSpikes& found, Q
     }
     const std::size_t total = source.size();
 
+    // ── keep only the added rows (formats/addedrows.md) ──
+    // The new stage's rows are the group's shared rows with the added ones -- the open stage's
+    // own added rows and the new residual rows -- at their positions.  It keeps those and an
+    // index; the shared files stay as they are.  That holds when every row the open stage does
+    // not add is the shared file's row as it is: so for a stage that keeps only its added rows,
+    // for one that has none, and for a full-copy stage whose shared rows were not changed there
+    // alone (an old realign in the stage); else the new stage is a full copy, as before.
+    namespace ar = neurosuite::addedrows;
+    const QString srcStage = QString::fromStdString(aClu.suffix);
+    // the group's shared file of a file the open stage reads (its merged file, its own full copy, or itself)
+    auto sharedOfRead = [&](const QString& read) {
+        if (srcStage.isEmpty()) return read;
+        const QString merged = QLatin1Char('.') + srcStage + QStringLiteral(".merged"), own = QLatin1Char('.') + srcStage;
+        if (read.endsWith(merged)) return read.left(read.size() - merged.size());
+        if (read.endsWith(own) && doc->stageHasOwnRows()) return read.left(read.size() - own.size());
+        return read;
+    };
+    std::vector<char> addedSrc(n, 0);                  // the open stage's rows that are not shared ones
+    ar::Index srcIdx;                                  // them, as an index over the open stage's rows
+    QString fullCopyWhy;                               // why the new stage is a full copy ("" = it is not)
+    const QString sharedRes = sharedOfRead(resPath);
+    const std::vector<int64_t> sharedTimes = [&] {
+        bool okr = false, bin = false;
+        std::vector<int64_t> t = readResAuto(sharedRes.toStdString(), &okr, &bin);
+        if (!okr || !bin) t.clear();
+        return t;
+    }();
+    if (sharedTimes.empty() && n > 0) {
+        fullCopyWhy = tr("the group's .res (%1) is not a binary file this stage's rows can be kept beside").arg(QFileInfo(sharedRes).fileName());
+    } else if (doc->keepsAddedRowsOnly()) {
+        srcIdx = doc->addedRowsIndex();
+        if (srcIdx.total() != static_cast<int64_t>(n)) fullCopyWhy = tr("the open stage's added-rows index does not match its rows");
+        else for (const int64_t p : srcIdx.positions) addedSrc[static_cast<std::size_t>(p)] = 1;
+    } else if (doc->stageHasOwnRows()) {
+        // The rows the open stage added: those its .spkx names (Add Residual Spikes records every
+        // row it adds there), else those its .res holds beyond the group's, by time -- a tie (an
+        // added row at a group row's time) resolved by the .spk record, as process_compactstage does.
+        ar::Alignment al;
+        const SpkxFile named = readSpkx(stagePath(base, "spkx", aSpk.method, grp, aClu.suffix));
+        if (named.ok && named.nSpikes == static_cast<int64_t>(n) && named.rows.size() + sharedTimes.size() == n) {
+            al.added = named.rows;
+            al.ok = true;
+            std::size_t k = 0, j = 0;
+            for (std::size_t r = 0; r < n && al.ok; ++r) {
+                if (k < al.added.size() && al.added[k] == static_cast<int64_t>(r)) { ++k; continue; }
+                if (cr.times[r] != sharedTimes[j++])
+                    al = {false, {}, "shared row " + std::to_string(j - 1) + " has another time in the stage"};
+            }
+        } else {
+            al = ar::alignByTimes(sharedTimes, cr.times);
+            const QString ownSpk = doc->ownOfStage(QString::fromStdString(neurosuite::custody::resolve(base, "spk", grp, aSpk.method).path));
+            const QString sharedSpk = sharedOfRead(ownSpk);
+            const int64_t rec = ar::recordBytes(sharedSpk.toStdString(), 0, static_cast<int64_t>(sharedTimes.size()));
+            std::ifstream fo(QFile::encodeName(ownSpk).toStdString(), std::ios::binary);
+            std::ifstream fs(QFile::encodeName(sharedSpk).toStdString(), std::ios::binary);
+            if (al.ok && rec > 0 && ownSpk != sharedSpk && fo && fs) {
+                std::vector<char> a(static_cast<std::size_t>(rec)), b(static_cast<std::size_t>(rec));
+                auto at = [rec](std::ifstream& f, int64_t row, std::vector<char>& out) {
+                    f.clear();
+                    f.seekg(row * rec);
+                    return static_cast<bool>(f.read(out.data(), rec));
+                };
+                al = ar::resolveTies(sharedTimes, cr.times, al, [&](int64_t p, int64_t j) {
+                    return at(fo, p, a) && at(fs, j, b) && a == b;
+                });
+            }
+        }
+        if (!al.ok) fullCopyWhy = tr("the open stage's rows are not the group's with rows added (%1)").arg(QString::fromStdString(al.error));
+        else {
+            srcIdx.nShared = static_cast<int64_t>(sharedTimes.size());
+            srcIdx.positions = al.added;
+            srcIdx.ok = true;
+            for (const int64_t p : al.added) addedSrc[static_cast<std::size_t>(p)] = 1;
+        }
+    } else {
+        srcIdx.nShared = static_cast<int64_t>(n);
+        srcIdx.ok = true;
+        if (sharedTimes != cr.times) fullCopyWhy = tr("the open stage's .res is not the group's");
+    }
+    ar::Index outIdx;
+    if (fullCopyWhy.isEmpty()) {
+        for (std::size_t r = 0; r < total; ++r)
+            if (source[r] < 0 || addedSrc[static_cast<std::size_t>(source[r])]) outIdx.positions.push_back(static_cast<int64_t>(r));
+        outIdx.nShared = static_cast<int64_t>(total) - static_cast<int64_t>(outIdx.positions.size());
+        outIdx.ok = outIdx.nShared == static_cast<int64_t>(sharedTimes.size());
+        if (!outIdx.ok) fullCopyWhy = tr("the shared row count does not add up");
+    }
+    // A full-copy stage: its shared rows must be the shared files' in every file kept beside them.
+    auto sharedRowsKept = [&](const QString& readPath, int64_t header) {
+        if (!fullCopyWhy.isEmpty()) return;
+        const QString shared = sharedOfRead(readPath);
+        if (!QFileInfo::exists(shared)) { fullCopyWhy = tr("%1 is missing").arg(QFileInfo(shared).fileName()); return; }
+        if (!doc->stageHasOwnRows() || doc->keepsAddedRowsOnly() || readPath == shared) return;
+        const int64_t differ = ar::sharedRowsDiffering(readPath.toStdString(), shared.toStdString(), header, srcIdx);
+        if (differ != 0)
+            fullCopyWhy = differ < 0 ? tr("%1 could not be compared with the group's").arg(QFileInfo(readPath).fileName())
+                                     : tr("%1 of the open stage's rows in %2 differ from the group's (a realign in this stage alone)")
+                                           .arg(differ).arg(QFileInfo(readPath).fileName());
+    };
+
     // ── res, clu ──
     std::vector<int64_t> times(total);
     std::vector<int> ids(total);
@@ -161,7 +262,26 @@ bool KlustersApp::writeResidualStage(const KlustersDoc::ResidualSpikes& found, Q
         else { const KlustersDoc::ResidualSpike& s = found.spikes[static_cast<std::size_t>(-1 - source[r])]; times[r] = s.time; ids[r] = clusterOf.value(s.partner); }
     }
     const std::string outClu = stagePath(base, "clu", aClu.method, grp, outTagS);
-    if (!writeResBinary(stagePath(base, "res", aRes.method, grp, outTagS), times)
+    // The spike files are checked before anything is written: a full-copy stage whose shared rows
+    // were changed there alone makes the new stage a full copy for every file.
+    QStringList spkMethods = availableSpkVariants();
+    if (spkMethods.isEmpty()) spkMethods << QString::fromStdString(aSpk.method);
+    auto spkReadPath = [&](const QString& m) {
+        return doc->ownOfStage(QString::fromStdString(neurosuite::custody::resolve(base, "spk", grp, m.toStdString()).path));
+    };
+    for (const QString& m : spkMethods)
+        if (found.spikes.front().records.contains(m)) sharedRowsKept(spkReadPath(m), 0);
+    for (const KlustersDoc::ResidualSpace& space : found.spaces) sharedRowsKept(space.fetCommitted, 4);
+    const bool addedOnly = fullCopyWhy.isEmpty();
+    // A row-indexed file of the new stage: its added rows beside the shared file, or the whole file.
+    auto writeRows = [&](const QString& sharedPath, const std::vector<char>& headerBytes, const char* rows,
+                         int64_t rec, const std::function<bool()>& whole) {
+        if (!addedOnly) return whole();
+        const std::string delta = ar::deltaPathFor(QFileInfo(sharedPath).absoluteFilePath().toStdString(), outTagS);
+        return !delta.empty() && ar::writeDelta(delta, headerBytes, rows, rec, outIdx);
+    };
+    if (!writeRows(sharedRes, {}, reinterpret_cast<const char*>(times.data()), 8,         // reinterpret_cast: raw rows
+                   [&] { return writeResBinary(stagePath(base, "res", aRes.method, grp, outTagS), times); })
         || !writeCluBinary(outClu, hierarchyfiles::distinctCount(ids), ids)) {
         summary = tr("Add residual spikes: could not write the new stage's .res / .clu.");
         return false;
@@ -196,8 +316,6 @@ bool KlustersApp::writeResidualStage(const KlustersDoc::ResidualSpikes& found, Q
     }
 
     // ── every .spk method: the rows as they are, the new rows' records ──
-    QStringList spkMethods = availableSpkVariants();
-    if (spkMethods.isEmpty()) spkMethods << QString::fromStdString(aSpk.method);
     QStringList written, skipped, carriedSkipped;
     qint64 extendedRows = 0;
     // old row -> its row in the new stage
@@ -205,7 +323,8 @@ bool KlustersApp::writeResidualStage(const KlustersDoc::ResidualSpikes& found, Q
     for (std::size_t r = 0; r < total; ++r) if (source[r] >= 0) newRowOf[static_cast<std::size_t>(source[r])] = static_cast<int64_t>(r);
     for (const QString& m : spkMethods) {
         if (!found.spikes.front().records.contains(m)) { skipped << m; continue; }
-        const SpkFile sm = readSpk(stagePath(base, "spk", m.toStdString(), grp, aSpk.suffix), nSamp, nChan);
+        const QString spkRead = spkReadPath(m);
+        const SpkFile sm = readSpk(spkRead.toStdString(), nSamp, nChan);
         if (!sm.ok || sm.nSpikes != static_cast<int64_t>(n)) { skipped << m; continue; }
         std::vector<int16_t> grown(total * rec);
         for (std::size_t r = 0; r < total; ++r) {
@@ -217,7 +336,9 @@ bool KlustersApp::writeResidualStage(const KlustersDoc::ResidualSpikes& found, Q
             }
             std::memcpy(&grown[r * rec], record->data(), rec * sizeof(int16_t));
         }
-        if (!writeSpk(stagePath(base, "spk", m.toStdString(), grp, outTagS), nSamp, nChan, grown)) {
+        if (!writeRows(sharedOfRead(spkRead), {}, reinterpret_cast<const char*>(grown.data()),     // reinterpret_cast: raw rows
+                       static_cast<int64_t>(rec * sizeof(int16_t)),
+                       [&] { return writeSpk(stagePath(base, "spk", m.toStdString(), grp, outTagS), nSamp, nChan, grown); })) {
             summary = tr("Add residual spikes: could not write the new stage's .spk (%1).").arg(m);
             return false;
         }
@@ -290,7 +411,12 @@ bool KlustersApp::writeResidualStage(const KlustersDoc::ResidualSpikes& found, Q
                              nf * sizeof(int64_t));
         }
         const std::string method = own ? aFet.method : space.method.toStdString();
-        if (!writeFetBinary(stagePath(base, "fet", method, grp, outTagS), space.nDims, grown)) {
+        std::vector<char> fetHeader(4);
+        const int32_t nDims = space.nDims;
+        std::memcpy(fetHeader.data(), &nDims, 4);
+        if (!writeRows(sharedOfRead(space.fetCommitted), fetHeader, reinterpret_cast<const char*>(grown.data()),   // reinterpret_cast: raw rows
+                       static_cast<int64_t>(nf * sizeof(int64_t)),
+                       [&] { return writeFetBinary(stagePath(base, "fet", method, grp, outTagS), space.nDims, grown); })) {
             summary = tr("Add residual spikes: could not write the new stage's .fet (%1).").arg(space.method);
             return false;
         }
@@ -312,6 +438,14 @@ bool KlustersApp::writeResidualStage(const KlustersDoc::ResidualSpikes& found, Q
         }
     }
 
+    if (addedOnly) {
+        std::string why;
+        if (!ar::writeIndex(ar::indexPath(base, grp, outTagS), outIdx, &why)) {
+            summary = tr("Add residual spikes: could not write the new stage's added-rows index: %1").arg(QString::fromStdString(why));
+            return false;
+        }
+    }
+
     outCluPath = QString::fromStdString(outClu);
     QStringList per;
     for (auto it = clusterOf.constBegin(); it != clusterOf.constEnd(); ++it)
@@ -323,7 +457,9 @@ bool KlustersApp::writeResidualStage(const KlustersDoc::ResidualSpikes& found, Q
                        + tr("; %1 row(s) with an extended record (.spkx, +-%2 samples)").arg(extendedRows).arg(found.margin)
                        + (carriedSkipped.isEmpty() ? QString() : tr("; the open stage's .spkx not carried for: %1").arg(carriedSkipped.join(QStringLiteral(", "))))
                        + tr("; feature spaces grown: %1").arg(spacesWritten.join(QStringLiteral(", ")))
-                       + (spacesSkipped.isEmpty() ? QString() : tr("; not grown: %1").arg(spacesSkipped.join(QStringLiteral("; ")))));
+                       + (spacesSkipped.isEmpty() ? QString() : tr("; not grown: %1").arg(spacesSkipped.join(QStringLiteral("; "))))
+                       + (addedOnly ? tr("; the stage keeps only its %1 added row(s) beside the group's files").arg(outIdx.positions.size())
+                                    : tr("; the stage is a full copy: %1").arg(fullCopyWhy)));
     qInfo().noquote() << "[residual spikes]" << summary;
     return true;
 }

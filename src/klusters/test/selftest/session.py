@@ -152,3 +152,86 @@ def read_spk(path, nsamp, nch):
 def read_fet(path):
     nd = int(np.fromfile(path, np.int32, 1)[0])
     return np.fromfile(path, np.int64, offset=4).reshape(-1, nd)
+
+
+# ── a stage's rows (formats/addedrows.md) ─────────────────────────────────────
+# A stage that adds rows (Add Residual Spikes) keeps only those: an index
+# <base>.addrows.<g>.<stage> and, per shared file, <base>.<type>add[.<method>].<g>.<stage>.
+# An older stage holds a full copy, <shared>.<stage>.  stage_file gives the stage's rows of a
+# shared file either way, as a file (the merge written beside it as <shared>.<stage>.test).
+
+def read_addrows(path):
+    """(nShared, positions) of an added-rows index; None when it is not one."""
+    with open(path, "rb") as fh:
+        head = fh.read(24)
+        if len(head) < 24 or head[:4] != b"NSAR":
+            return None
+        _version, = np.frombuffer(head[4:8], np.uint32)
+        n_shared, n_added = np.frombuffer(head[8:24], np.int64)
+        pos = np.fromfile(fh, np.int64, int(n_added))
+    return int(n_shared), pos
+
+
+def addrows_path(base, group, stage):
+    return f"{base}.addrows.{group}.{stage}"
+
+
+def keeps_added_rows(base, group, stage):
+    return os.path.exists(addrows_path(base, group, stage))
+
+
+def stage_file(base, type_, method, group, stage):
+    """The stage's rows of <base>.<type_>[.<method>].<group>: its full copy when it has one,
+    else the shared file with the added rows merged in (written to <shared>.<stage>.test),
+    else the shared file itself.  None when the stage names rows it has no file for."""
+    shared = f"{base}.{type_}.{method}.{group}" if method else f"{base}.{type_}.{group}"
+    own = f"{shared}.{stage}"
+    if os.path.exists(own):
+        return own
+    idx = addrows_path(base, group, stage)
+    if not os.path.exists(idx):
+        return shared
+    n_shared, pos = read_addrows(idx)
+    delta = f"{base}.{type_}add.{method}.{group}.{stage}" if method else f"{base}.{type_}add.{group}.{stage}"
+    if not os.path.exists(delta) or not os.path.exists(shared):
+        return None
+    header = 4 if type_ == "fet" else 0
+    sh, de = open(shared, "rb").read(), open(delta, "rb").read()
+    rec = (len(sh) - header) // n_shared
+    assert (len(sh) - header) == rec * n_shared and len(de) == header + rec * len(pos), (shared, delta)
+    out = bytearray(sh[:header])
+    s = k = 0
+    for row in range(n_shared + len(pos)):
+        if k < len(pos) and pos[k] == row:
+            out += de[header + k * rec: header + (k + 1) * rec]
+            k += 1
+        else:
+            out += sh[header + s * rec: header + (s + 1) * rec]
+            s += 1
+    path = f"{shared}.{stage}.test"
+    with open(path, "wb") as fh:
+        fh.write(bytes(out))
+    return path
+
+
+def expand_stage(base, group, stage):
+    """Make a stage that keeps only its added rows a full copy, as a stage written before
+    2026-11-30 is: each delta's merged rows written as <shared>.<stage>, the deltas and the
+    index removed.  Returns the full copies written."""
+    import glob
+    import re
+    idx = addrows_path(base, group, stage)
+    written = []
+    pat = re.compile(re.escape(base) + r"\.(res|spk|fet)add(?:\.(.+))?\." + re.escape(f"{group}.{stage}") + "$")
+    for delta in sorted(glob.glob(f"{base}.*add*.{group}.{stage}")):
+        m = pat.match(delta)
+        if not m:
+            continue
+        type_, method = m.group(1), m.group(2)
+        merged = stage_file(base, type_, method, group, stage)
+        shared = f"{base}.{type_}.{method}.{group}" if method else f"{base}.{type_}.{group}"
+        os.replace(merged, f"{shared}.{stage}")
+        os.remove(delta)
+        written.append(f"{shared}.{stage}")
+    os.remove(idx)
+    return written

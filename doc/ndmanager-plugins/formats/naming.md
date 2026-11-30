@@ -47,9 +47,12 @@ group's directory plus the session name (`Session::groupBase`).
   (with `.clc` / `.clp`) carries the tag, and it shares the group's `.spk`, `.fet` and `.res`.
   A stage that *adds* rows — Klusters' decollide (`<stage>_dc`), and Add Residual Spikes as
   Clusters once saved (into the open stage, `rs` for an untagged session; until then a working
-  stage `<stage>_rw`) — writes its own `.res`, `.spk` and `.fet` under the same tag
-  (`<base>.spk.<method>.<group>.<stage>`). Klusters opens a tagged `.clu` on the tagged
-  `.spk` / `.fet` / `.res` when they exist, on the shared ones otherwise.
+  stage `<stage>_rw`) — keeps only the rows it added: an index `<base>.addrows.<group>.<stage>`
+  and, per shared `.res` / `.spk` / `.fet`, a delta `<base>.<type>add[.<method>].<group>.<stage>`
+  of those rows ([added rows](addedrows.md)). An older such stage holds full copies under the
+  same tag (`<base>.spk.<method>.<group>.<stage>`). Klusters
+  opens a tagged `.clu` on the shared files with the added rows merged in when there is an index,
+  else on the tagged `.spk` / `.fet` / `.res` when they exist, else on the shared ones.
 
 Group 5 of session `rat01`:
 

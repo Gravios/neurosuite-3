@@ -71,8 +71,16 @@ def slice_at(x, k, t):
 
 
 def stage(base, tag):
-    return dict(clu=S.read_clu(f"{base}.clu.standard.1.{tag}"), res=S.read_res(f"{base}.res.standard.1.{tag}"),
-                spk=S.read_spk(f"{base}.spk.standard.1.{tag}", S.NSAMP, NCH))
+    """The stage's rows: its own .clu, and its .res/.spk whichever way it keeps them."""
+    return dict(clu=S.read_clu(f"{base}.clu.standard.1.{tag}"), res=S.read_res(S.stage_file(base, "res", "standard", 1, tag)),
+                spk=S.read_spk(S.stage_file(base, "spk", "standard", 1, tag), S.NSAMP, NCH))
+
+
+def stage_bytes(base, tag):
+    """Every file holding the stage's rows, by path, with its bytes."""
+    import glob
+    paths = [p for p in glob.glob(f"{base}.*") if not p.endswith((".test", ".merged", ".log"))]
+    return {p: open(p, "rb").read() for p in paths if os.path.isfile(p)}
 
 
 def as_extended(x, g):
@@ -158,13 +166,13 @@ def main():
         # ── NEGATIVE CONTROL: without it a realign stops at the raw-source check ──
         hidden = spkx + ".hidden"
         shutil.move(spkx, hidden)
-        snap = {p: open(p, "rb").read() for p in (f"{base}.res.standard.1.rs", f"{base}.spk.standard.1.rs")}
+        snap = stage_bytes(base, "rs")
         rep = R.run(klusters, stage_clu, [{"realign": 4}], d, realignFromAnySpace=True)
         r = realign_log(rep)
         check(r.get("realignDone") is False and "raw source verification FAILED" in r.get("log", ""),
               "NEGATIVE CONTROL: without the .spkx the realign of cluster 4 stops at the raw-source check",
               r.get("log", "")[-500:])
-        check(all(open(p, "rb").read() == v for p, v in snap.items()), "... and changes nothing")
+        check(stage_bytes(base, "rs") == snap, "... and changes nothing")
         check("Rebuild Residual Spikes'" in r.get("log", "") and "has no " + os.path.basename(spkx) in r.get("log", ""),
               "... and its log says the stage has no .spkx and to rebuild it", r.get("log", "")[-700:])
         # a .spkx a dedup set aside (fiber-kit renames it <file>.stalebkp)
@@ -225,6 +233,16 @@ def main():
             if cut12 is not None:
                 res4[r] += 12
                 spk4[r] = cut12
+        # (a stage that keeps only its added rows refuses the sort -- its rows' order is the
+        # shared file's -- so the stage is made a full copy first, as one written before 2026-11-30)
+        check(S.keeps_added_rows(base, 1, "rs"), "the stage keeps only its added rows (before the sort)")
+        before_sort = stage_bytes(base, "rs")
+        rep0 = R.run(klusters, stage_clu, [{"timeSort": {}}], d)
+        ts0 = (rep0.get("results") or [{}])[0]
+        check(ts0.get("ok") is False and "sorted" not in ts0 and "only the rows it added" in str(ts0.get("error", ""))
+              and stage_bytes(base, "rs") == before_sort,
+              "NEGATIVE CONTROL: Sort Spikes by Time is refused there, says why, and changes nothing", str(ts0))
+        S.expand_stage(base, 1, "rs")
         res4.astype(np.int64).tofile(f"{base}.res.standard.1.rs")
         spk4.astype(np.int16).tofile(f"{base}.spk.standard.1.rs")
         ok = True
@@ -249,9 +267,11 @@ def main():
         made = st[2] if ok else {}
         check(ok and made.get("written") is True and os.path.exists(f"{base}.spkx.standard.1.rs_rs"),
               "residual spikes of cluster 3 added from the stage: the stage .rs_rs, with a .spkx", str(made.get("reason")))
+        check(S.keeps_added_rows(base, 1, "rs_rs") and not os.path.exists(f"{base}.res.standard.1.rs_rs"),
+              "... from a full-copy stage whose other rows are the group's: the new stage keeps only its added rows",
+              str(made.get("summary", ""))[-400:])
         if ok and os.path.exists(f"{base}.spkx.standard.1.rs_rs"):
-            g6 = dict(clu=S.read_clu(f"{base}.clu.standard.1.rs_rs"), res=S.read_res(f"{base}.res.standard.1.rs_rs"),
-                      spk=S.read_spk(f"{base}.spk.standard.1.rs_rs", S.NSAMP, NCH))
+            g6 = stage(base, "rs_rs")
             x6 = read_spkx(f"{base}.spkx.standard.1.rs_rs")
             fresh = made.get("newClusters", {}).get("2")
             carried = np.flatnonzero(g6["clu"] == 4)

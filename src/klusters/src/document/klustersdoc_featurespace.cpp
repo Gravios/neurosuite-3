@@ -113,12 +113,14 @@ QList<KlustersDoc::FeatureSpace> KlustersDoc::availableFeatureSpaces() const
             s.spkMethod = QString::fromStdString(neurosuite::custody::methodOfLive(origSpkPath.toStdString()));
         } else {
             // (a stage with rows of its own -- a decollide's, Add Residual Spikes' -- holds its
-            // own .fet and .spk of every space it was grown in: ownOfStage)
+            // own .fet and .spk of every space it was grown in: ownOfStage.  A stage that keeps
+            // only its added rows has their merged files built when read: the .fet now, the
+            // .spk -- a super-sampled one is several times the size -- when first read.)
             s.fetPath = ownOfStage(QString::fromStdString(neurosuite::custody::methodPath(
                 stem.toStdString(), "fet", m.toStdString(), group)));
             const neurosuite::custody::Resolved spk = neurosuite::custody::resolve(
                 stem.toStdString(), "spk", group, m.toStdString());
-            s.spkPath   = ownOfStage(QString::fromStdString(spk.path));
+            s.spkPath   = ownOfStage(QString::fromStdString(spk.path), /*build*/ false);
             s.spkMethod = QString::fromStdString(spk.method);
             // A space that reads the .clu space's own waveforms (a _D lag space
             // over the same token, or the standard fallback) must read its live
@@ -150,7 +152,7 @@ QList<KlustersDoc::FeatureSpace> KlustersDoc::availableFeatureSpaces() const
         if (rows != nSpikes)
             s.reason = rows < 0 ? tr("unreadable feature file %1").arg(QFileInfo(s.fetPath).fileName())
                                 : tr("%1 spikes in its .fet, the open .clu has %2").arg(rows).arg(nSpikes);
-        else if (QFileInfo(s.spkPath).size()
+        else if (stageFileSize(s.spkPath)
                  != spkBytesBase * std::max(1, neurosuite::custody::supersampleOf(s.spkMethod.toStdString())))
             s.reason = tr("its .spk (%1) does not match this group's spike count or geometry")
                            .arg(QFileInfo(s.spkPath).fileName());
@@ -186,6 +188,10 @@ bool KlustersDoc::switchFeatureSpace(const QString& method, QString& errorInform
     }
     if (!target.usable) {
         errorInformation = tr("Cannot load %1: %2.").arg(method, target.reason);
+        return false;
+    }
+    if (!ensureStageFile(target.spkPath)) {
+        errorInformation = tr("Cannot build %1 from the stage's added rows.").arg(QFileInfo(target.spkPath).fileName());
         return false;
     }
 
@@ -1275,6 +1281,11 @@ bool KlustersDoc::buildSupersampledSpace(int factor, QString* token, QString& lo
     auto fail = [&](const QString& why) { if (error) *error = why; return false; };
     if (!clusteringData) return fail(tr("No document is open."));
     if (factor < 2 || factor > 9) return fail(tr("The super-sampling factor must be 2 to 9."));
+    // Its files are named for the group's rows: a stage with rows of its own would write its
+    // rows under those names, over the other stages' space.
+    if (stageHasOwnRows())
+        return fail(tr("This stage holds rows of its own (Add Residual Spikes or a decollide); a super-sampled "
+                       "space is built from a stage that has the group's rows."));
     const QString dir   = QFileInfo(docUrl).absolutePath();
     const std::string stem = (dir + QDir::separator() + baseName).toStdString();
     const int     group = electrodeGroupID.toInt();
@@ -1476,6 +1487,8 @@ std::vector<int64_t> KlustersDoc::sharedTicksOnDisk(int factor) const
 QString KlustersDoc::supersampledResPath(int factor) const
 {
     if (!clusteringData || factor <= 1) return QString();
+    // Named for the group's rows: a stage with rows of its own neither reads nor writes it.
+    if (stageHasOwnRows()) return QString();
     const QString dir = QFileInfo(docUrl).absolutePath();
     const std::string stem = (dir + QDir::separator() + baseName).toStdString();
     return QString::fromStdString(neurosuite::custody::supersampledRes(
@@ -1575,7 +1588,7 @@ qint64 KlustersDoc::preloadFeatureSpaces()
         // reader holds its .spk (re-reading it after each realign / nudge
         // would cost a full file read per edit).
         if (s.method != activeMethod) featuresInMemory(s.fetPath);
-        if (s.spkPath != liveSpk)     spkMemory.get(s.spkPath);
+        if (s.spkPath != liveSpk && ensureStageFile(s.spkPath)) spkMemory.get(s.spkPath);
     }
     spkMemory.keepOnly(keepSpk);
     for (auto it = fetMemory.begin(); it != fetMemory.end();)

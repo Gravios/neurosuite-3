@@ -69,7 +69,7 @@ KlustersDoc::CollisionSpaceReport KlustersDoc::confirmCollisionsInSpaces(const s
         if (!fs.usable || fs.spkPath.isEmpty()) continue;
         const QString method = fs.spkMethod.isEmpty() ? featureMethod(fs.spkPath) : fs.spkMethod;
         if (neurosuite::custody::supersampleOf(method.toStdString()) > 1) continue;
-        if (QFileInfo(fs.spkPath).size() != nSpikes * recBytes) continue;
+        if (!ensureStageFile(fs.spkPath) || QFileInfo(fs.spkPath).size() != nSpikes * recBytes) continue;
         if (!withShown && fs.spkPath == activeSpkPath) continue;
         if (std::any_of(spaces.begin(), spaces.end(), [&](const Space& s) { return s.path == fs.spkPath; })) continue;
         spaces.push_back(Space{method, fs.spkPath});

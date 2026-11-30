@@ -146,6 +146,8 @@ KlustersDoc::~KlustersDoc(){
     // spk reader redirected there, is gone).  Anything worth keeping was committed to the originals
     // by Save; a close without saving discards them by design.
     removePendingFiles();
+    // ... and the merged files of a stage that keeps only its added rows (rebuilt at the next open).
+    removeAddedRowsFiles();
 
     // The rescue copies belong to a session that ended normally.  (The old
     // AutoSaveThread teardown busy-waited here for an event that could not be

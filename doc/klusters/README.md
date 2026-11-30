@@ -1515,6 +1515,19 @@ from the files on disk.
   order and content; a new row sits beside the row it was found in, on the side its time
   says, so a time-sorted session stays sorted. Its `.eap` row names no class. The `.spkc` and
   `.spkr` are rebuilt by the Save.
+- **Only the rows it added (2026-11-30).** The stage does not copy the group's rows. Its
+  `.res`, `.spk` and `.fet` are an index of the added rows (`<base>.addrows.<group>.<stage>`)
+  and, per group file, a delta of those rows (`<base>.spkadd.<method>.<group>.<stage>`, ...;
+  [added rows](../ndmanager-plugins/formats/addedrows.md)). The `.clu`, `.spkx` and `.eap` stay
+  its own. Klusters opens it on the group's files with the added rows merged in, in
+  `<file>.<stage>.merged` files it removes on close. A save writes each change where its rows
+  live. A realign or nudge of the added rows rewrites the deltas. One of the group's rows is
+  written to the group's files, as a save of any stage sharing them would be. A cluster edit
+  rewrites neither. A stage made from such a stage, or from one with no rows of its own, keeps
+  only its added rows too. So does one made from an older full-copy stage whose group rows are
+  the group's. Otherwise the new stage is a full copy, and the summary says why. In such a
+  stage **Save As**, **Sort Spikes by Time** and building a super-sampled space are refused.
+  An older full-copy stage opens as before.
 - **Extended records (`.spkx`).** A new row is a window *less* another unit's spike, so the
   recording does not hold it: cut again from the recording it would be the collision it was
   taken out of. The stage keeps each new row's record over the window and half a window either
