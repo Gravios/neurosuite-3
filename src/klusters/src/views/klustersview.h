@@ -693,8 +693,8 @@ public:
     * snapshot they captured, so the table swap cannot tear under them and
     * the ONLY services the old blocking quiesce still owed them were
     * stopping doomed work early and fencing stale events, which the bump
-    * provides.  The .spk/.fet writers (the realign paths) keep
-    * stopAllViewThreads().*/
+    * provides.  The realign paths call it too (see stopAllViewThreads()
+    * above, which has no caller).*/
     void supersedeAllViewThreads();
 
     /// True while this view's error matrix has a display-driving compute in

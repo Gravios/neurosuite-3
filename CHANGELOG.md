@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-01 | [klusters: the comments about the blocking quiesce say it has no caller](#2026-12-01--klusters-the-comments-about-the-blocking-quiesce-say-it-has-no-caller) |
 | 2026-12-01 | [klusters, KiloKlustaKwik: the Clang-only warnings](#2026-12-01--klusters-kiloklustakwik-the-clang-only-warnings) |
 | 2026-12-01 | [build: -ffast-math keeps NaN and infinity](#2026-12-01--build--ffast-math-keeps-nan-and-infinity) |
 | 2026-12-01 | [doc: ThreadSanitizer, the build, the run and the hand-off rules](#2026-12-01--doc-threadsanitizer-the-build-the-run-and-the-hand-off-rules) |
@@ -433,6 +434,21 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-01 — klusters: the comments about the blocking quiesce say it has no caller
+
+Five view comments said the realign paths still used the blocking quiesce; they say what is true, and CONCURRENCY.md no longer flags them.
+
+<details>
+<summary>Details</summary>
+
+**Why.** Five comments in the views said the blocking quiesce (`stopAllViewThreads()`, the per-widget `…Sync()`) remained for the `.spk` / `.fet` writers, the realign paths. It has had no caller since the SpkOverlay: the realign paths supersede without waiting, their `.spk` records reach the jobs through the overlay and their in-place `.fet` rows by the torn-values contract. `CONCURRENCY.md` flagged the comments as stale and warned not to wire the blocking form back in because of them.
+
+**Changes**: the comments in `waveformview.cpp`, `klustersview.h`, `viewwidget.h`, `templatematrixview.h` and `templatematrixview.cpp` say what is true; `CONCURRENCY.md` §4 and its cautions no longer flag them. Comments and documentation only.
+
+</details>
 
 ---
 

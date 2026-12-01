@@ -101,8 +101,8 @@ public:
      *  KlustersView::stopAllViewThreads. */
     void stopRunningThreadsSync();
     /**Non-blocking twin (epoch-snapshot step 6b): bump both streams, wait
-    * for nothing.  For membership-only edits; the Sync form remains for
-    * the .spk writers.*/
+    * for nothing.  Every edit and writer path uses it; the Sync form has
+    * no caller.*/
     void supersedeRunningThreads();
 
     void updateMatrixContents();

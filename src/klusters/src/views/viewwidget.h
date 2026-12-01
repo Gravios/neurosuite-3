@@ -184,9 +184,10 @@ public Q_SLOTS:
     * next cancellation check and their late events fail the generation
     * guard — WITHOUT waiting for them to retire.  Sufficient for
     * membership-only edits, whose jobs read the epoch snapshot they
-    * captured; the blocking quiesce remains for writers of the shared
-    * mutable data the snapshots do not cover (.spk bytes, .fet features —
-    * the realign paths).*/
+    * captured, and for the realign paths too: their .spk records reach
+    * the jobs through the SpkOverlay, their in-place .fet rows by the
+    * torn-values contract (CONCURRENCY.md §10).  The blocking form has no
+    * caller.*/
     virtual void supersedeRunningThreads() {}
     /**Prints the currently display information on a printer via the painter @p printPainter.
   * @param printPainter painter on a printer.

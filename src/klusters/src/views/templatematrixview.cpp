@@ -286,8 +286,9 @@ void TemplateMatrixView::supersedeRunningThreads()
 {
     //Non-blocking twin of stopRunningThreadsSync() (epoch-snapshot
     //step 6b): matrix jobs read their captured snapshot and its pinned
-    //.spk reader, so a membership-only edit needs no wait — the wait is
-    //owed only to the .spk byte writers, which keep the Sync form.
+    //.spk reader, so a membership-only edit needs no wait; the .spk byte
+    //writers publish their records into the snapshots (SpkOverlay), so
+    //they call this too.  The Sync form has no caller.
     pairToken->generation.fetch_add(1, std::memory_order_acq_rel);
     matrixToken->generation.fetch_add(1, std::memory_order_acq_rel);
     threadhandoff::removePosted(this, QEvent::User + 601);

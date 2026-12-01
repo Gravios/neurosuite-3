@@ -1569,8 +1569,10 @@ void WaveformView::supersedeRunningThreads(){
     //Non-blocking twin of stopAndClearThreads() (epoch-snapshot step 6b):
     //waveform jobs read their captured snapshot — tables, pinned reader,
     //per-epoch store — so a membership-only edit needs no wait; the bump
-    //stops doomed work early and fences stale events.  The blocking
-    //quiesce remains for the .spk byte writers (the realign paths).
+    //stops doomed work early and fences stale events.  The realign paths
+    //call this too: their .spk records reach the jobs through the
+    //SpkOverlay, and their in-place .fet rows by the torn-values contract
+    //(CONCURRENCY.md §10).  The blocking form has no caller.
     jobToken->generation.fetch_add(1, std::memory_order_acq_rel);
     threadhandoff::removePosted(this, QEvent::User + 200);
     threadhandoff::removePosted(this, QEvent::User + 250);
