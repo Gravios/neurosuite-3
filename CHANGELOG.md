@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-01 | [process_smrconvert: the channel strings stay within their buffers](#2026-12-01--processsmrconvert-the-channel-strings-stay-within-their-buffers) |
 | 2026-12-01 | [NeuroScope: the position file is read within its arrays](#2026-12-01--neuroscope-the-position-file-is-read-within-its-arrays) |
 | 2026-12-01 | [klusters test: realignio_test writes no empty buffer](#2026-12-01--klusters-test-realigniotest-writes-no-empty-buffer) |
 | 2026-12-01 | [klusters selftest: edit_lock compares the Undo entries by what they are](#2026-12-01--klusters-selftest-editlock-compares-the-undo-entries-by-what-they-are) |
@@ -411,6 +412,30 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-01 — process_smrconvert: the channel strings stay within their buffers
+
+The Spike2 reader wrote a string's end at a length read from the file as a signed byte, before or past the buffer; the length is now read unsigned and held within it.
+
+<details>
+<summary>Details</summary>
+
+**Problem.** `SONChannelInfo::read` (`process_smrconvert`, the Spike2 `.smr` reader) read each
+string of a channel header — the comment, the title, the units — as a length byte and a fixed
+buffer, and wrote the terminating NUL at `buffer[length]` with the length as a signed `char`
+straight from the file: a byte of 128 or more indexed before the buffer, and a length past the
+buffer (the comment's is 72 bytes, the units' 6) wrote past it, into the rest of the channel
+record.  GCC's `-Wchar-subscripts` pointed at the four lines.
+
+**Change.** The length is read unsigned and the NUL goes at `min(length, size - 1)`.  A valid file
+reads as before.
+
+**Tests.** None: there is no `.smr` file or test for `process_smrconvert` here, and a write inside
+the channel record is not one the address sanitizer sees.  Built clean, the four warnings gone.
+
+</details>
 
 ---
 

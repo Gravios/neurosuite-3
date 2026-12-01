@@ -40,6 +40,16 @@ SONChannelInfo::~SONChannelInfo()
 {
 }
 
+// A string of the channel header is a length byte and a fixed buffer: the length comes from the
+// file, so it is read unsigned and held within the buffer (a byte of 128 or more indexed before
+// the buffer as a signed char, and one past the buffer wrote past it).
+template <size_t N>
+static void endString(char (&s)[N], char nBytes)
+{
+	const size_t n = static_cast<unsigned char>(nBytes);
+	s[n < N ? n : N - 1] = '\0';
+}
+
 void SONChannelInfo::read()
 {
 	char	nBytes;
@@ -59,13 +69,13 @@ void SONChannelInfo::read()
 	file->read((char *)&maxData,sizeof(maxData));
 	file->read(&nBytes,1);
 	file->read((char *)&comment,sizeof(comment)-1);
-	comment[nBytes] = '\0';
+	endString(comment,nBytes);
 	file->read((char *)&maxChanTime,sizeof(maxChanTime));
 	file->read((char *)&lChanDvd,sizeof(lChanDvd));
 	file->read((char *)&phyChan,sizeof(phyChan));
 	file->read(&nBytes,sizeof(nBytes));
 	file->read((char *)&title,sizeof(title)-1);
-	title[nBytes] = '\0';
+	endString(title,nBytes);
 	file->read((char *)&idealRate,sizeof(idealRate));
 	file->read((char *)&kind,sizeof(kind));
 	file->read((char *)&pad,sizeof(pad));
@@ -77,7 +87,7 @@ void SONChannelInfo::read()
 			file->read((char *)&v.adc.offset,sizeof(v.adc.offset));
 			file->read(&nBytes,1);
 			file->read((char *)&v.adc.units,sizeof(v.adc.units)-1);
-			v.adc.units[nBytes] = '\0';
+			endString(v.adc.units,nBytes);
 			file->read((char *)&v.adc.divide,sizeof(v.adc.divide));
 			break;
 
@@ -92,7 +102,7 @@ void SONChannelInfo::read()
 			file->read((char *)&v.real.max,sizeof(v.real.max));
 			file->read(&nBytes,sizeof(nBytes));
 			file->read((char *)&v.real.units,sizeof(v.real.units)-1);
-			v.real.units[nBytes] = '\0';
+			endString(v.real.units,nBytes);
 			break;
 	}
 	// Deal with different file format versions
