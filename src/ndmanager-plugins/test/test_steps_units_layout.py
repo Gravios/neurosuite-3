@@ -199,6 +199,9 @@ def main():
             print("  skip: KiloKlustaKwik not found; ndm_klustakwik not run")
         env = dict(os.environ)
         env["PATH"] = bind + os.pathsep + os.path.abspath(SCRIPTS) + os.pathsep + env.get("PATH", "")
+        scratch = os.path.join(td, "tmp")              # the steps' temporary files (ndm_pca's logs, ...)
+        os.makedirs(scratch)
+        env["TMPDIR"] = scratch
 
         flat, units, other, unknown = (os.path.join(td, x) for x in ("flat", "units", "other", "unknown"))
         key = "databank: {layout: units, version: 1}\n"
@@ -209,6 +212,8 @@ def main():
         check(okf and oku, "the steps run in both sessions", (logf if not okf else logu)[-3000:])
         if not (okf and oku):
             return 1
+        check(not os.listdir(scratch), "the steps (ndm_pca on every group: its logs) leave nothing in TMPDIR",
+              os.listdir(scratch))
 
         ff, fu = files(flat), files(units)
         top = sorted(n for n in fu if "/" not in n)

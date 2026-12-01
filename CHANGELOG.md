@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-01 | [ndm_pca: the group logs are in a directory of the run's own](#2026-12-01--ndmpca-the-group-logs-are-in-a-directory-of-the-runs-own) |
 | 2026-12-01 | [ndm: the steps call only shell functions that exist](#2026-12-01--ndm-the-steps-call-only-shell-functions-that-exist) |
 | 2026-12-01 | [plugins, KlustaKwik: a write that fails is an error](#2026-12-01--plugins-klustakwik-a-write-that-fails-is-an-error) |
 | 2026-12-01 | [klusters, plugins: 64-bit file offsets on Windows](#2026-12-01--klusters-plugins-64-bit-file-offsets-on-windows) |
@@ -394,6 +395,32 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-01 — ndm_pca: the group logs are in a directory of the run's own
+
+`ndm_pca` on every group kept each group's log under a fixed name in `/tmp`, shared by two runs of one session; the logs now go to a `mktemp -d` directory in `TMPDIR`.
+
+<details>
+<summary>Details</summary>
+
+**Problem.** `ndm_pca` run on every group held each group's output in
+`/tmp/ndm_pca_<session>_<group>.log`, a fixed name: two runs of one session (or of two sessions
+of the same name) printed and deleted each other's logs, and another user of the machine could
+create the name first.  Its scratch directory and the stderiv scratch `.spk` were made in `/tmp`
+whatever `TMPDIR` said.
+
+**Change.** The group logs go to a directory made for the run with `mktemp -d` (in `TMPDIR`, else
+`/tmp`), removed when every group has finished; the scratch files follow `TMPDIR` too.
+
+**Tests.** `ndm_test_steps_units_layout` runs the steps (`ndm_pca` on every group among them)
+with `TMPDIR` set to a directory of its own, and checks that nothing is left in it.
+
+**Not tested.** Two runs of one session at once; the check above also passes on the old script
+(it wrote to `/tmp`, not `TMPDIR`), so it guards against a leak, not against the old names.
+
+</details>
 
 ---
 

@@ -233,7 +233,7 @@ once()
 		echo_info "Group $electrodeGroup: $(basename $lagfet) exists; writing the ordinary features only."
 		lagfet=
 	elif [ -f "$fetout" ]; then
-		scratch=$(mktemp -d /tmp/ndm_pca_${session##*/}_${electrodeGroup}_XXXXXX)
+		scratch=$(mktemp -d "${TMPDIR:-/tmp}/ndm_pca_${session##*/}_${electrodeGroup}_XXXXXX")
 		baseOut=$scratch/$(basename "$fetout")
 		echo_info "Group $electrodeGroup: $(basename $fetout) exists and is kept; writing the lag space $(basename $lagfet) only."
 	fi
@@ -362,7 +362,7 @@ once()
 			# projection agree.
 			keepArg=-k
 		fi
-		tmpspk=$(mktemp /tmp/spk_stderiv_${session##*/}_${electrodeGroup}_XXXXXX)
+		tmpspk=$(mktemp "${TMPDIR:-/tmp}/spk_stderiv_${session##*/}_${electrodeGroup}_XXXXXX")
 		process_pca_stderiv -n $nElectrodes -w $waveformLength -d 4 -D $methodOrder $keepArg "$spkfile" > $tmpspk
 		check_command_status process_pca_stderiv
 		pcaInput=$tmpspk
@@ -434,10 +434,13 @@ then
 	# Inject thread count into the options picked up by process_pca inside once().
 	PCA_THREAD_OPT="-t $threadsPerGroup"
 
+	# Each group's output is held in a log of a directory of this run's own: fixed names in /tmp were
+	# shared by two runs of one session (each printed and deleted the other's) and open to another user.
+	logdir=$(mktemp -d "${TMPDIR:-/tmp}/ndm_pca_${session##*/}_XXXXXX") || exit $GENERAL_ERROR
 	pids=()
 	for ((i=1;i<=$nGroups;i++))
 	do
-		(once $i $PCA_THREAD_OPT "${extra_args[@]}") > /tmp/ndm_pca_${session##*/}_$i.log 2>&1 &
+		(once $i $PCA_THREAD_OPT "${extra_args[@]}") > "$logdir/$i.log" 2>&1 &
 		pids+=($!)
 	done
 
@@ -446,14 +449,14 @@ then
 	do
 		wait ${pids[$i]}
 		groupStatus=$?
-		cat /tmp/ndm_pca_${session##*/}_$((i+1)).log
-		rm -f /tmp/ndm_pca_${session##*/}_$((i+1)).log
+		cat "$logdir/$((i+1)).log"
 		if [ $groupStatus -ne 0 ] && [ $groupStatus -ne $OUTPUTS_EXIST ] && [ $groupStatus -ne $INPUTS_MISSING ]
 		then
 			print_group_failed PCA $((i+1))
 			overallStatus=$groupStatus
 		fi
 	done
+	rm -rf "${logdir:?}"
 
 	exit $overallStatus
 else
