@@ -83,6 +83,7 @@
 #include <algorithm>
 #include <chrono>
 #include <neurosuite/core/fileio64.hpp>
+#include <neurosuite/core/fileops.hpp>
 #include <cerrno>
 #include <climits>
 #include <cmath>
@@ -1435,9 +1436,11 @@ static bool streamProcess(const EmgArgs        &args,
                  << " samples processed\n";
     }
 
-    if (fclean) std::fclose(fclean);
-    for (auto *fp : femg) if (fp) std::fclose(fp);
-    return true;
+    // The closes are checked: a full disk shows at the close as often as at a write.
+    bool closed = !fclean || neurosuite::core::closeChecked(fclean);
+    for (auto *fp : femg) if (fp && !neurosuite::core::closeChecked(fp)) closed = false;
+    if (!closed) cerr << "process_extractemg: writing the clean dat or an .emg trace failed\n";
+    return closed;
 }
 
 // =============================================================================
@@ -1552,7 +1555,10 @@ static bool extractWaveforms(const EmgArgs         &args,
         ++nWritten;
     }
 
-    std::fclose(fout);
+    if (!neurosuite::core::closeChecked(fout)) {
+        cerr << "process_extractemg: writing " << outSpkPath << " failed\n";
+        return false;
+    }
 
     if (args.verbose)
         cout << "    waveforms written: " << nWritten << " → " << outSpkPath << "\n";
@@ -1831,7 +1837,14 @@ int main(int argc, char **argv)
             std::fclose(fres);
             continue;
         }
-        std::fclose(fres);
+        if (!neurosuite::core::closeChecked(fres)) {
+            #pragma omp critical
+            {
+                cerr << "process_extractemg: writing .res.emg." << id << " failed\n";
+                if (!writeFailed) { writeFailed = true; writeFailGroup = (int)g; }
+            }
+            continue;
+        }
 
         // .spk.emg.<id>
         if (args.writeWaveforms) {

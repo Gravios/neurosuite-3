@@ -356,7 +356,7 @@ int main(int argc, char *argv[])
                 fwrite(wav2.data(), 2, nChan * nSamples, spkOut);
         }
         fclose(bakIn);
-        fclose(spkOut);
+        neurosuite::core::closeOutputOrExit(spkOut, spkPath);
     }
 
     // .fet — binary: int32 nDims header + nSpikes * nDims * int64

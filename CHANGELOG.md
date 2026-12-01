@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-01 | [plugins: four more steps check the close of their outputs](#2026-12-01--plugins-four-more-steps-check-the-close-of-their-outputs) |
 | 2026-12-01 | [process_medianthreshold checks its reads and its write](#2026-12-01--processmedianthreshold-checks-its-reads-and-its-write) |
 | 2026-12-01 | [NeuroScope: a copy of the cluster colours holds them](#2026-12-01--neuroscope-a-copy-of-the-cluster-colours-holds-them) |
 | 2026-12-01 | [process_smrconvert: the channel strings stay within their buffers](#2026-12-01--processsmrconvert-the-channel-strings-stay-within-their-buffers) |
@@ -414,6 +415,37 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-01 — plugins: four more steps check the close of their outputs
+
+`process_aomconvert`, `process_extractemg`, `process_spikecleaner` and `process_alignspikes` closed outputs unchecked; a failed write now fails the step, or (the pre-align archive) leaves no short copy behind.
+
+<details>
+<summary>Details</summary>
+
+**Problem.** A sweep for outputs opened for writing and closed unchecked, after ns-0195, found
+four more steps:
+- `process_aomconvert`: the `.dat` (each chunk's `fwrite` was checked, the close was not);
+- `process_extractemg`: the waveform `.spk.emg`, each `.res.emg`, the clean `.dat` and the `.emg`
+  traces;
+- `process_spikecleaner`: the cleaned `.spk` (its writes unchecked too);
+- `process_alignspikes`: the copy of the `.res` kept as `<res>.prealign` before the times are
+  moved — best effort, but a short copy stayed behind, to be taken later for the original
+  detection times.
+
+**Change.** `process_aomconvert` and `process_spikecleaner` close through `closeOutputOrExit`
+(exit 1, the file named).  `process_extractemg` checks each close and fails the step the way a
+short write already did.  `process_alignspikes` still goes on without the archive, but removes a
+short copy and says that none was kept.
+
+**Tests.** None new: these steps need inputs the test data does not have on a full device (an
+AlphaOmega `.mat`, EMG detection, a spike set to clean).  The existing tests of the four steps
+pass (`ndm_test_extractemg_pow3`, `ndm_test_extractemg_link`, `ndm_test_extract_alignment`); the
+change is the one `ndm_test_write_errors` covers for three other steps.
+
+</details>
 
 ---
 

@@ -44,6 +44,7 @@
 #include <hdf5.h>
 #include <neurosuite/core/databank.hpp>          // the databank key of a new session
 #include <neurosuite/core/version_contract.hpp>  // kSessionSchema
+#include <neurosuite/core/fileops.hpp>
 #include <utility>
 
 #include <algorithm>
@@ -695,7 +696,7 @@ int main(int argc, char* argv[])
                rateMBs);
         fflush(stdout);
     }
-    fclose(datFp);
+    neurosuite::core::closeOutputOrExit(datFp, datPath);
 
     double elapsed = (double)(clock() - t0) / CLOCKS_PER_SEC;
     printf("\nDone. %.3f GB written in %.1f s\n",

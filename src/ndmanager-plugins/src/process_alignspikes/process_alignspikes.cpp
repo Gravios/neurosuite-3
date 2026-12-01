@@ -1005,21 +1005,28 @@ int main(int argc, char* argv[])
     // mirrors how the script archives stale .fet/.pca to .prealign.
     {
         const std::string resPrealign = resPath + ".prealign";
-        // Best-effort copy: ignore failure (the file may already exist
-        // from a previous invocation; we don't want to clobber the
-        // original archive).
+        // Best-effort copy (the file may already exist from a previous
+        // invocation; we don't want to clobber the original archive).
         std::error_code existsEc;
         if (!std::filesystem::exists(resPrealign, existsEc)) {
             FILE* aIn  = fopen(resPath.c_str(),     "rb");
             FILE* aOut = fopen(resPrealign.c_str(), "wb");
-            if (aIn && aOut) {
+            bool copied = aIn && aOut;
+            if (copied) {
                 std::vector<char> copyBuf(1 << 16);
                 size_t n;
                 while ((n = fread(copyBuf.data(), 1, copyBuf.size(), aIn)) > 0)
-                    if (fwrite(copyBuf.data(), 1, n, aOut) != n) break;
+                    if (fwrite(copyBuf.data(), 1, n, aOut) != n) { copied = false; break; }
+                if (ferror(aIn)) copied = false;
             }
             if (aIn)  fclose(aIn);
-            if (aOut) fclose(aOut);
+            if (aOut && !neurosuite::core::closeChecked(aOut)) copied = false;
+            // Still best effort, but a short copy is not left behind: it would be taken for the
+            // original times later.
+            if (!copied) {
+                std::remove(resPrealign.c_str());
+                fprintf(stderr, "warning: could not keep the pre-align times %s; none kept\n", resPrealign.c_str());
+            }
         }
 
         const std::string resTmp = resPath + ".aligntmp";
