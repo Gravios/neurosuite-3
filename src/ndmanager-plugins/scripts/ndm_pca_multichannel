@@ -104,14 +104,16 @@ once()
     local outputFile=$gb.fetM.$electrodeGroup
     outputs_exist $outputFile && return
 
-    # Read parameters from session YAML
-    local nElectrodes=$(read_xpath_int "$session.$param_ext" "//spikeDetection/channelGroups/group[$electrodeGroup]/channels" 2>/dev/null || echo 0)
-    if [ "$nElectrodes" -eq 0 ]; then
-        nElectrodes=$(read_xpath_int "$session.$param_ext" "//spikeDetection/channelGroups/$((electrodeGroup-1))/channels" 2>/dev/null || echo 0)
-    fi
-    local waveformLength=$(read_xpath_int "$session.$param_ext" "//spikeDetection/channelGroups/group[$electrodeGroup]/nSamples")
-    local peakPosition=$(read_xpath_int "$session.$param_ext" "//spikeDetection/channelGroups/group[$electrodeGroup]/peakSampleIndex")
-    local nFeatures=$(read_xpath_int "$session.$param_ext" "//spikeDetection/channelGroups/group[$electrodeGroup]/nFeatures" 2>/dev/null || echo 6)
+    # Read parameters from session YAML (as ndm_pca does: the group's channel list, its window and its
+    # number of features; 6 features when the group names none)
+    local electrodes nElectrodes waveformLength nFeatures
+    electrodes=($(yaml_read "$session" "//spikeDetection/channelGroups/group[$electrodeGroup]/channels/channel"))
+    nElectrodes=${#electrodes[@]}
+    waveformLength=$(yaml_read "$session" "//spikeDetection/channelGroups/group[$electrodeGroup]/nSamples")
+    nFeatures=$(yaml_read "$session" "//spikeDetection/channelGroups/group[$electrodeGroup]/nFeatures")
+    nFeatures=${nFeatures:-6}
+    [ "$nElectrodes" -gt 0 ] || { echo_error "group $electrodeGroup has no channels in $session.$param_ext"; exit $GENERAL_ERROR; }
+    check_mandatory_variable "$waveformLength" "missing number of samples per waveform"
 
     process_pca_multichannel \
         -g $electrodeGroup \
@@ -137,7 +139,8 @@ once()
 if [ -n "$electrodeGroup" ]; then
     once $electrodeGroup "${extra_args[@]}"
 else
-    nGroups=$(read_xpath_count "$session.$param_ext" "//spikeDetection/channelGroups/group")
+    nGroups=$(yaml_count "$session" "//spikeDetection/channelGroups/group")
+    check_mandatory_variable "$nGroups" "missing electrode groups"
     for grp in $(seq 1 $nGroups); do
         once $grp "${extra_args[@]}"
     done

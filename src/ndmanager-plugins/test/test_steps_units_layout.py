@@ -370,14 +370,10 @@ def main():
               "ndm_redetectspikes: the new spikes merged into each group's .res, .spk, .clu in its directory, "
               "the flat run's bytes", sorted(set(merged) - set(same_legacy(merged))))
 
-        # ndm_pca_multichannel on the untagged names (the merged .spk/.res above).  It calls
-        # read_xpath_int and read_xpath_count, which nothing defines (found on main, not fixed here):
-        # stubs give it this session's values, so what is checked is where it reads and writes
+        # ndm_pca_multichannel on the untagged names (the merged .spk/.res above), every group: it
+        # reads the group count, each group's channels, window and features from the session YAML
         if PMC:
             penv = dict(env)
-            penv["BASH_FUNC_read_xpath_count%%"] = "() { echo 2; }"
-            penv["BASH_FUNC_read_xpath_int%%"] = ("() { case \"$2\" in */channels) echo 4;; */nSamples) echo %d;; "
-                                                  "*/peakSampleIndex) echo %d;; */nFeatures) echo 3;; esac; }" % (NS, PEAK))
             for d in (flat, units):
                 logs[d] = ""
                 r = subprocess.run(["bash", os.path.join(SCRIPTS, "ndm_pca_multichannel"), "s"], cwd=d,

@@ -1046,6 +1046,63 @@ except Exception:
 PYEOF
 }
 
+# Set one scalar of a session YAML file, editing only its text: comments, order and layout stay
+# (as ndm_recolorchannels does).  The key path is slash-separated mapping keys, e.g.
+# acquisitionSystem/nChannels.  An existing value is replaced; a missing last key is added to its
+# mapping (which must exist, in block style).  The file is rewritten through a temporary file.
+# Returns non-zero, with a message, when the file or the mapping is missing or not valid YAML.
+#  usage: yaml_write session keypath value
+yaml_write()
+{
+	local yamlfile
+	yamlfile=$(find_yaml_file "$1")
+	[ -z "$yamlfile" ] && echo_error "yaml_write: no parameter file for '$1'" && return 1
+	python3 - "$yamlfile" "$2" "$3" <<'PYEOF'
+import os, sys
+import yaml
+
+path, keypath, value = sys.argv[1], sys.argv[2].strip("/").split("/"), sys.argv[3]
+with open(path, encoding="utf-8") as fh:
+    text = fh.read()
+try:
+    root = yaml.compose(text)
+except yaml.YAMLError as e:
+    sys.exit(f"yaml_write: {path}: not valid YAML: {e}")
+
+
+def get(node, key):
+    if isinstance(node, yaml.MappingNode):
+        for k, v in node.value:
+            if isinstance(k, yaml.ScalarNode) and k.value == key:
+                return v
+    return None
+
+
+parent = root
+for key in keypath[:-1]:
+    parent = get(parent, key)
+if not isinstance(parent, yaml.MappingNode) or parent.flow_style:
+    sys.exit(f"yaml_write: {path}: no block mapping {'/'.join(keypath[:-1]) or '(top)'} to hold {keypath[-1]}")
+node = get(parent, keypath[-1])
+if isinstance(node, yaml.ScalarNode):
+    text = text[:node.start_mark.index] + value + text[node.end_mark.index:]
+elif node is None:
+    if not parent.value:
+        sys.exit(f"yaml_write: {path}: the mapping {'/'.join(keypath[:-1])} is empty")
+    first = parent.value[0][0].start_mark                 # the new key goes above the first one
+    line0 = first.index - first.column
+    if text[line0:first.index].strip():                   # e.g. "- key:" -- a list item's mapping
+        sys.exit(f"yaml_write: {path}: cannot add {keypath[-1]} to {'/'.join(keypath[:-1])} here")
+    text = text[:line0] + " " * first.column + f"{keypath[-1]}: {value}\n" + text[line0:]
+else:
+    sys.exit(f"yaml_write: {path}: {'/'.join(keypath)} is not a scalar")
+tmp = f"{path}.write{os.getpid()}.tmp"
+with open(tmp, "w", encoding="utf-8") as fh:
+    fh.write(text)
+os.replace(tmp, path)
+PYEOF
+}
+
 # Return the parameter file extension for a given session basename: yml when
 # only <session>.yml exists, else yaml (a missing file is reported as .yaml).
 # This is used by ndm_start and the steps to name the session's parameter file.

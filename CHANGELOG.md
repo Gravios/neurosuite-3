@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-01 | [ndm: the steps call only shell functions that exist](#2026-12-01--ndm-the-steps-call-only-shell-functions-that-exist) |
 | 2026-12-01 | [plugins, KlustaKwik: a write that fails is an error](#2026-12-01--plugins-klustakwik-a-write-that-fails-is-an-error) |
 | 2026-12-01 | [klusters, plugins: 64-bit file offsets on Windows](#2026-12-01--klusters-plugins-64-bit-file-offsets-on-windows) |
 | 2026-12-01 | [klusters: two undefined conversions in the views](#2026-12-01--klusters-two-undefined-conversions-in-the-views) |
@@ -393,6 +394,50 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-01 — ndm: the steps call only shell functions that exist
+
+`ndm_pca_multichannel` read its parameters, and `ndm_aom2dat` corrected the session YAML, through functions nothing defined; both went on with empty values.  `yaml_write` now exists, and `ndm_pca_multichannel` reads as `ndm_pca` does.
+
+<details>
+<summary>Details</summary>
+
+**Problem.** Three steps called shell functions nothing defines, and two used `continue` outside
+any loop.  Bash printed "command not found" (or "continue: only meaningful in a loop") and the
+step went on:
+- `ndm_pca_multichannel` read the group count, channel count, window and features through
+  `read_xpath_count` and `read_xpath_int`: every value was empty or the fallback 0, so
+  `process_pca_multichannel` ran with `-n 0`, and with no group count no group was run at all.
+  The units-layout test supplied the two functions as stubs to get past this.
+- `ndm_aom2dat` corrected the session's `nChannels` and `samplingRate` with `yaml_write`: the
+  correction was announced and not made.
+- `ndm_nvt2spots` and `ndm_smi2sts` went on to convert a missing `.nvt` / no `.smi` file.
+
+**Change.**
+- `ndm_functions`: `yaml_write session keypath value` sets one scalar of the session YAML by
+  editing its text (as `ndm_recolorchannels` does): comments, order and the other values stay;
+  a missing last key is added to its mapping; a missing mapping or file is refused (non-zero, the
+  file unchanged).  The file is rewritten through a temporary file.
+- `ndm_pca_multichannel` reads the group's channel list, `nSamples` and `nFeatures` with
+  `yaml_read` and the group count with `yaml_count`, as `ndm_pca` does (6 features when the group
+  names none); a group with no channels, or no window, is an error.
+- `ndm_nvt2spots` and `ndm_smi2sts` stop with an error (`INPUTS_MISSING`) when the input is
+  missing.
+
+**Tests.** `ndm_test_yaml_write`: replacing a value, adding a key, the comments and other values
+kept; NEGATIVE CONTROLS: a missing mapping and a missing file are refused and the file is
+unchanged.  It also checks that every `yaml_*` / `read_xpath_*` function a script in
+`scripts/` calls is defined by `ndm_functions` (on the old scripts it names
+`ndm_aom2dat:yaml_write` and `ndm_pca_multichannel:read_xpath_count`, `read_xpath_int`; 5 of
+its 10 checks fail).  `ndm_test_steps_units_layout` runs `ndm_pca_multichannel` without the stubs,
+on every group, and its `.fetM` files match the flat session's.
+
+**Not tested.** `ndm_aom2dat` end to end (it needs a `.mat` recording); `ndm_nvt2spots` and
+`ndm_smi2sts` (they need Neuralynx files).
+
+</details>
 
 ---
 

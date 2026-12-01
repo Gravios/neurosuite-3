@@ -88,6 +88,7 @@ then
 fi
 # Convert smi file
 smi_files=$(ls ../$directory-$suffix/$session-$suffix*.smi 2>/dev/null)
-[ -z "$smi_files" ] && echo_warning "no .smi files found" && continue
+# (a "continue" here, outside any loop, only printed a bash error and went on to convert nothing)
+[ -z "$smi_files" ] && echo_error "no .smi files found in ../$directory-$suffix" && exit $INPUTS_MISSING
 process_nlxconvert $options -o $session $smi_files $nev_file $restart_file $ncs_files $sync_file
 check_command_status process_nlxconvert
