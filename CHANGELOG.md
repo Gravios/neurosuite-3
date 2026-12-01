@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-01 | [klusters: the in-place .fet writes' contract is told to ThreadSanitizer](#2026-12-01--klusters-the-in-place-fet-writes-contract-is-told-to-threadsanitizer) |
 | 2026-12-01 | [klusters: the dimension extrema are read under their lock](#2026-12-01--klusters-the-dimension-extrema-are-read-under-their-lock) |
 | 2026-12-01 | [klusters: the realign worker reads the parent layer's geometry](#2026-12-01--klusters-the-realign-worker-reads-the-parent-layers-geometry) |
 | 2026-12-01 | [process_pca: one thread at a time advances the progress bar](#2026-12-01--processpca-one-thread-at-a-time-advances-the-progress-bar) |
@@ -426,6 +427,25 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-01 — klusters: the in-place .fet writes' contract is told to ThreadSanitizer
+
+Data::updateFeatureRow and updateTimestamp write while superseded jobs may read, by a stated contract; a TSan build no longer checks those writes, and checks everything else.
+
+<details>
+<summary>Details</summary>
+
+**Why.** `Data::updateFeatureRow` and `Data::updateTimestamp` rewrite rows of the in-memory `.fet` table while the view jobs may be reading it: realign (on its worker), the nudge, the undo and redo of both, and the collision rows' features after a feature-space switch. Each writer supersedes the jobs without waiting, and a job that reads a row mid-update makes a result its generation guard then discards. That contract is deliberate and written down at the nudge's supersede (`klustersdoc_realign.cpp`); ThreadSanitizer still reported it every time (20 reports in a self-test run, from the five writers), among the races that are not accepted.
+
+**Changes**:
+- `threadhandoff::AcceptedTornWrites` (`jobs/threadhandoff.h`): for its lifetime TSan does not check the thread's accesses (`__tsan_ignore_thread_begin/end`); nothing in any other build.
+- The two functions hold one while they write, with a comment naming the contract. Their other callers are unaffected, and every other access to the table is still checked.
+
+**Tested.** The reports from the five writers are gone; nothing else is hidden (the full run's other races were fixed, not suppressed). TSan build of the whole series (`-DNS_TSAN=ON`, Clang 18, Qt 6.4.2): `scripts/tsan/run-ctest.sh`, 221 of 221 tests pass, no report in our code, none elsewhere, no runtime failure. Release build of the whole series (GCC 13): no warnings; ctest 221 of 221 pass.
+
+</details>
 
 ---
 

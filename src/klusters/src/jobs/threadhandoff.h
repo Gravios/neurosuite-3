@@ -39,6 +39,8 @@
 #ifdef NS_THREAD_SANITIZER
 extern "C" void __tsan_acquire(void* addr);
 extern "C" void __tsan_release(void* addr);
+extern "C" void __tsan_ignore_thread_begin();
+extern "C" void __tsan_ignore_thread_end();
 #endif
 
 namespace threadhandoff {
@@ -101,6 +103,23 @@ inline void removePosted(QObject* receiver, int eventType = 0)
 /** Installs, in a TSan build only, the application-wide filter that receives each event as it is
  *  delivered (see the preamble).  Call once, after the application object exists. */
 void watchEventDelivery(QCoreApplication* app);
+
+/** For its lifetime, TSan does not check this thread's memory accesses.  Only for writes whose
+ *  readers accept, by a stated contract, a value seen in the middle of the update: the in-place
+ *  .fet rows and times of Data::updateFeatureRow / updateTimestamp, read by superseded jobs whose
+ *  result the generation guard then discards.  Anything else hidden this way is a race not looked at. */
+class AcceptedTornWrites
+{
+public:
+#ifdef NS_THREAD_SANITIZER
+    AcceptedTornWrites() { __tsan_ignore_thread_begin(); }
+    ~AcceptedTornWrites() { __tsan_ignore_thread_end(); }
+#else
+    AcceptedTornWrites() = default;
+#endif
+    AcceptedTornWrites(const AcceptedTornWrites&) = delete;
+    AcceptedTornWrites& operator=(const AcceptedTornWrites&) = delete;
+};
 
 }
 

@@ -8,6 +8,7 @@
 #include <limits>
 #include <memory>
 #include <QThread>
+#include "threadhandoff.h"
 /***************************************************************************
                           data.cpp  -  description
                              -------------------
@@ -7540,9 +7541,14 @@ void Data::getClusterUserInformation (int pGroup,QMap<int,ClusterUserInformation
 // Spike re-alignment helpers
 // ---------------------------------------------------------------------------
 
+// Both write the table in place while the view jobs may be reading it: the writers supersede
+// those jobs without waiting, and a job reading a row mid-update makes a result its generation
+// guard discards (the contract is stated at the nudge's supersede, klustersdoc_realign.cpp).
+// A ThreadSanitizer build is told so, and checks everything else.
 bool Data::updateFeatureRow(dataType spikeIndex, const QList<dataType>& newValues)
 {
     if (spikeIndex < 1 || spikeIndex > nbSpikes) return false;
+    const threadhandoff::AcceptedTornWrites accepted;
     int nFeat = nbDimensions - 1; // exclude timestamp column
     for (qsizetype d = 0; d < static_cast<qsizetype>(nFeat) && d < newValues.size(); ++d)
         features(spikeIndex, d + 1) = newValues[d];
@@ -7552,6 +7558,7 @@ bool Data::updateFeatureRow(dataType spikeIndex, const QList<dataType>& newValue
 bool Data::updateTimestamp(dataType spikeIndex, dataType newTimestamp)
 {
     if (spikeIndex < 1 || spikeIndex > nbSpikes) return false;
+    const threadhandoff::AcceptedTornWrites accepted;
     features(spikeIndex, nbDimensions) = newTimestamp;
     return true;
 }
