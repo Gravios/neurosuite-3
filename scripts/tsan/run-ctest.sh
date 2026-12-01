@@ -19,6 +19,8 @@
 #
 # Output: <build dir>/tsan/logs/ (the logs), <build dir>/tsan/ctest.log, and the summary on
 # stdout (summarize.py; rerun it with -x N to see the N-th pair's report in full).
+# Exit status: ctest's when a test failed, else 3 when there is a report in our code or a
+# runtime failure (summarize.py --check), else 0.
 # Slow: several times a normal run, so a test with a time limit of its own can trip it
 # (ndm_test_medianfilter's 120 s per case, with chunks of one frame).
 set -u
@@ -61,5 +63,7 @@ fi
 rc=$?
 tail -n 15 "$out/ctest.log"
 echo
-python3 "$here/summarize.py" "$logs"
-exit $rc
+python3 "$here/summarize.py" "$logs" --check
+found=$?
+[ $rc -ne 0 ] && exit $rc
+exit $found

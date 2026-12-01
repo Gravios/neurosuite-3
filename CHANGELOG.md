@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-01 | [ci: a weekly ThreadSanitizer run](#2026-12-01--ci-a-weekly-threadsanitizer-run) |
 | 2026-12-01 | [klusters: the comments about the blocking quiesce say it has no caller](#2026-12-01--klusters-the-comments-about-the-blocking-quiesce-say-it-has-no-caller) |
 | 2026-12-01 | [klusters, KiloKlustaKwik: the Clang-only warnings](#2026-12-01--klusters-kiloklustakwik-the-clang-only-warnings) |
 | 2026-12-01 | [build: -ffast-math keeps NaN and infinity](#2026-12-01--build--ffast-math-keeps-nan-and-infinity) |
@@ -434,6 +435,26 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-01 — ci: a weekly ThreadSanitizer run
+
+ci-tsan.yml builds with -DNS_TSAN=ON and runs the whole suite weekly and by hand; run-ctest.sh fails on a race in our code or a runtime failure.
+
+<details>
+<summary>Details</summary>
+
+**Why.** The ThreadSanitizer run (ns-0232) was manual only, so a new race would surface only when someone ran it.
+
+**Changes**:
+- `.github/workflows/ci-tsan.yml` (new): Ubuntu 24.04, Clang 18, `-DNS_TSAN=ON`, GPU backends off, the whole suite with `scripts/tsan/run-ctest.sh`; the logs kept as the `tsan-logs` artifact. Weekly (Sunday 02:17 UTC) and by hand, not on every push: the build and the run take hours on a hosted runner.
+- `scripts/tsan/summarize.py --check`: exit status 3 when there is a report in our code or a runtime failure. `run-ctest.sh` uses it: its exit status is ctest's when a test failed, else 3 when either count is not zero, else 0.
+- `doc/BUILD.md` §7 (the exit status) and §8 (the workflow).
+
+**Tested.** `summarize.py --check` on the logs of a run with three reports in our code: exit 3; on a clean run's: 0. `shellcheck` and `ruff` clean; the workflow parses as YAML. Not tested: the workflow on GitHub (not run here), nor its run time on a hosted runner.
+
+</details>
 
 ---
 

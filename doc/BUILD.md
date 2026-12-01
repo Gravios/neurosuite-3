@@ -291,7 +291,9 @@ The script sets the environment a run needs, writes one log per process to
 places that race (`scripts/tsan/summarize.py <logs> -x N` shows one in full).
 A report there is a bug; "elsewhere" counts reports inside other libraries, and
 "runtime failures" counts processes TSan itself ended (`CHECK failed`) -- with
-`exitcode=0` such a process exits 0, so read that line too. Set
+`exitcode=0` such a process exits 0, so read that line too. The script's exit
+status is ctest's when a test failed, else 3 when either count is not zero (what
+`ci-tsan.yml` fails on, §8), else 0. Set
 `CTEST_PARALLEL_LEVEL` to run tests in parallel. Expect a run several times
 slower than a normal one.
 
@@ -338,11 +340,11 @@ Tests with a time limit of their own can trip it under TSan
 <details>
 <summary>Reproducing CI locally</summary>
 
-Four workflows ([`.github/workflows/`](../.github/workflows/)), one per
-operating system plus the docs, so each has its own status badge in the
-README. `ci-linux.yml`, `ci-windows.yml` and `ci-macos.yml` run on pushes to
+Five workflows ([`.github/workflows/`](../.github/workflows/)), one per
+operating system plus the docs and ThreadSanitizer, so each has its own status
+badge. `ci-linux.yml`, `ci-windows.yml` and `ci-macos.yml` run on pushes to
 `main`, pull requests into it and manual dispatch; `docs.yml` runs on pushes to
-`main` and on manual dispatch only.
+`main` and on manual dispatch only; `ci-tsan.yml` weekly and on manual dispatch.
 
 - **`ci-linux.yml`** has two jobs, which run side by side.
   - **`lint`** runs [`scripts/lint.sh`](../scripts/lint.sh): `bash -n`, ruff's
@@ -385,6 +387,13 @@ README. `ci-linux.yml`, `ci-windows.yml` and `ci-macos.yml` run on pushes to
   FFmpeg, HDF5 and bash, as [INSTALL.md](INSTALL.md#macos) installs them,
   with `-DNS_NATIVE_ARCH=OFF` and `-k 0`. Its tests run but do not fail it
   yet: the `ndm_*` scripts start with `#!/bin/bash`, macOS's bash 3.2.
+
+- **`ci-tsan.yml`** builds everything with `-DNS_TSAN=ON` (Clang 18, Ubuntu
+  24.04, GPU backends off) and runs the whole suite with
+  `scripts/tsan/run-ctest.sh` (§7). It fails on a failed test, on a race
+  reported in our code, or on a process the TSan runtime ended; the logs are
+  kept as the `tsan-logs` artifact. Weekly (Sunday night) and by hand only: the
+  build and the run take hours on a hosted runner.
 
 - **`docs.yml`** — builds the documentation site and deploys it to GitHub Pages.
   It runs `doc/site/gen.sh` (the same pandoc pipeline that produces NeuroScope's

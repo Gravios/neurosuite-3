@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """The ThreadSanitizer reports of a test run (scripts/tsan/run-ctest.sh), grouped.
 
-    scripts/tsan/summarize.py <log dir> [-x N]
+    scripts/tsan/summarize.py <log dir> [-x N] [--check]
 
 A report is ours when the top frame of both of its accesses is in our code: in one of our
 binaries (a Qt or standard-library header inlined there counts) and, at its first frame with a
 source path, in this repository's src/.  Those are grouped by kind and the two places, most
 frequent first; -x N prints the N-th group's first report.  The rest are counted, as are the
 runtime failures ("CHECK failed": the process ended there, with the run's exitcode).
+With --check the exit status is 3 when there is a report in our code or a runtime failure
+(what the CI job fails on), else 0.
 """
 import collections
 import glob
@@ -36,6 +38,9 @@ def place(section):
 def main():
     args = sys.argv[1:]
     show = None
+    check = "--check" in args
+    if check:
+        args.remove("--check")
     if "-x" in args:
         i = args.index("-x")
         show = int(args[i + 1])
@@ -71,6 +76,8 @@ def main():
     if show is not None:
         report = ranked[show][1]["report"]
         print(re.sub(r" \(BuildId: \w+\)", "", report.replace(SRC, "src/")))
+    if check and (ranked or checks):
+        sys.exit(3)
 
 
 if __name__ == "__main__":
