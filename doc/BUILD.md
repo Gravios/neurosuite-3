@@ -137,7 +137,7 @@ All are passed with `-D` at configure time.
 | `NS_DEPS_HDF5` / `NS_DEPS_FFMPEG` | `OFF` | Windows `NS_INSTALL_DEPS`: also install HDF5 / FFmpeg with vcpkg |
 | `NS_DEPLOY_RUNTIME` | `ON` | Windows: `cmake --install` also copies the Qt DLLs and plugins (windeployqt), vcpkg's DLLs and the oneAPI runtime next to the programs, so the install folder runs as it is |
 | `NS_ADD_TO_PATH` | `ON` | Windows: `cmake --install` puts the installed `bin` on the current user's PATH (`scripts/windows-path.ps1`; skipped with `DESTDIR`) |
-| `NS_ZEN_OPT` | `ON` | host tuning from `cmake/ZenOptimizations.cmake` for Release/RelWithDebInfo: `-funroll-loops` and LTO (where the toolchain supports it) globally, and `-ffast-math` through the `ns_fast_math` interface target, which only the targets that link it get (KiloKlustaKwik); `OFF` disables all of it |
+| `NS_ZEN_OPT` | `ON` | host tuning from `cmake/ZenOptimizations.cmake` for Release/RelWithDebInfo: `-funroll-loops` and LTO (where the toolchain supports it) globally, and `-ffast-math -fno-finite-math-only` (NaN and infinity kept, so `std::isfinite` guards work) through the `ns_fast_math` interface target, which only the targets that link it get (KiloKlustaKwik); `OFF` disables all of it |
 | `NS_NATIVE_ARCH` | `ON` | with `NS_ZEN_OPT`, compile Release/RelWithDebInfo for the build host's ISA (`-march=native`); pass `OFF` for a portable or cross build |
 | `NS_FIBER_KIT_ROOT` | — | path to a fiber-kit checkout; `core_shared_contract` then also compares the shared vector tables and `contract.yaml` with it (§6) |
 

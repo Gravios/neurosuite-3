@@ -160,7 +160,7 @@ The module applies the following to Release/RelWithDebInfo builds:
 | Flag / feature | Effect |
 |---|---|
 | `-march=native` | Full host ISA: AVX-512 + BF16 + VNNI on Zen 5. Global, on by default; `-DNS_NATIVE_ARCH=OFF` for a portable build |
-| `-ffast-math` | IEEE-754 relaxation; unlocks auto-vectorisation of reduction loops. **Not global:** opt-in INTERFACE target `ns_fast_math`, linked only by numeric kernels (e.g. KlustaKwik's CEM core, `process_resample`) |
+| `-ffast-math -fno-finite-math-only` | IEEE-754 relaxation; unlocks auto-vectorisation of reduction loops. **Not global:** opt-in INTERFACE target `ns_fast_math`, linked by KiloKlustaKwik's CEM core (`process_resample` and `process_aomconvert` set the same two flags themselves). `-fno-finite-math-only` keeps NaN and infinity: without it the compiler folds `std::isfinite` to true and `std::isnan` / `std::isinf` to false, deleting every guard written with them |
 | `-funroll-loops` | Loop unrolling; pairs with AVX-512 for inner CEM / covariance passes |
 | IPO / LTO | Cross-TU inlining for Qt GUI components and shared-library boundaries |
 | `nvcc --threads 0` | Parallel device-code compilation — cuts multi-SM CUDA build time |

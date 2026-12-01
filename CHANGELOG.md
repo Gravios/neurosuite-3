@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-01 | [build: -ffast-math keeps NaN and infinity](#2026-12-01--build--ffast-math-keeps-nan-and-infinity) |
 | 2026-12-01 | [doc: ThreadSanitizer, the build, the run and the hand-off rules](#2026-12-01--doc-threadsanitizer-the-build-the-run-and-the-hand-off-rules) |
 | 2026-12-01 | [build: NS_TSAN and scripts/tsan](#2026-12-01--build-nstsan-and-scriptstsan) |
 | 2026-12-01 | [klusters selftest: a realign is cancelled with a cluster in progress](#2026-12-01--klusters-selftest-a-realign-is-cancelled-with-a-cluster-in-progress) |
@@ -431,6 +432,29 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-01 — build: -ffast-math keeps NaN and infinity
+
+KiloKlustaKwik, process_aomconvert and process_resample build with -fno-finite-math-only after -ffast-math, so their isfinite/isnan guards are no longer compiled away. KiloKlustaKwik's results change.
+
+<details>
+<summary>Details</summary>
+
+**Why.** `-ffast-math` includes `-ffinite-math-only`: the compiler may assume no value is NaN or infinite. GCC and Clang then fold `std::isfinite(x)` to true and `std::isnan(x)` / `std::isinf(x)` to false, so every guard written with them is compiled away, and using `INFINITY` as a sentinel is undefined (Clang 18 warns at about 90 places in KiloKlustaKwik, `-Wnan-infinity-disabled`). KiloKlustaKwik's numeric core gets `-ffast-math` through `ns_fast_math` and relies on such guards in dozens of places. Examples: a NaN log-likelihood is clamped before the score (`KK_chunked.cpp`), an infinite ISI means "no neighbour" (`proxy_isi.cpp`, `adapt_model.cpp`), and non-finite quality values are skipped (`KK_quality.cpp`). Checked:
+- a test program: with `-O3 -ffast-math`, `std::isfinite(inf)` and `std::isfinite(nan)` return 1, with GCC 13 and with Clang 18;
+- `KK_chunked.cpp` compiled as the release build does: the clamp's constant (`1e15f`) is not in the code at all; with `-fno-finite-math-only` it is;
+- infinities do occur: the E-step takes the log of a zero cluster weight on real data (trapped with `FE_DIVBYZERO` on 20,000 spikes of jg05-20120312 group 8).
+`process_aomconvert` sets `-ffast-math` itself and includes `channel_expr.hpp`, whose `isfinite` guard turns a channel expression's division by zero into 0.
+
+**Changes**: `-ffast-math -fno-finite-math-only` in `ns_fast_math` (cmake/ZenOptimizations.cmake), and in `process_aomconvert`'s and `process_resample`'s own flags (resample has no guard; same flags everywhere). Reassociation, no signed zeros and the rest of `-ffast-math` stay. `doc/BUILD.md` and `doc/design/optimization.md` say so.
+
+**This changes KiloKlustaKwik's results.** On 20,000 spikes of jg05-20120312 group 8 (`-MinClusters 10 -MaxClusters 30`, one thread, which makes a run deterministic: two runs of the same build gave the same `.clu`), the build before gave 73 clusters, the build after 67 (the `.clu` header). The first EM run of the first chunk already differs. Which result is better was not measured. With two threads KK is not deterministic (two runs of the build before: 188 and 197 clusters on 60,000 spikes), so a comparison needs one thread.
+
+**Tested.** GCC 13 release build of KiloKlustaKwik and the core library: no warnings; their 65 tests pass. Same `.clu` as before on the recluster self-tests' 800-spike input. With this KK, the release Klusters passes `recluster_against_references`, `recluster_klustakwik`, `child_recluster_undo`, `curation_log`, `edit_lock` and `cancel_job`. Time on 60,000 spikes, two threads: 233 s after, 238 and 234 s before. Clang 18: the `-Wnan-infinity-disabled` warnings are gone. Not tested: the reference sessions end to end; whether the new clusterings are better.
+
+</details>
 
 ---
 

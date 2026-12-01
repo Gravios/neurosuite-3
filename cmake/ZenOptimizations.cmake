@@ -52,7 +52,7 @@ option(NS_NATIVE_ARCH
 
 # ── Opt-in fast-math bundle ───────────────────────────────────────────────────
 # -ffast-math is intentionally NOT applied globally.  It is value-unsafe (reassociation,
-# no-NaN/Inf assumption via -ffinite-math-only, no signed zero) and, when it
+# no signed zero; its no-NaN/Inf assumption is turned off below) and, when it
 # reaches a link line, pulls in crtfastmath.o which sets FTZ/DAZ process-wide.
 # Applied to every TU it can silently delete NaN/Inf guards and perturb results
 # in the GUI and the numerically sensitive non-kernel code.
@@ -72,15 +72,18 @@ endif()
 # portable build everywhere (also the one-flag way to A/B whether fast-math is
 # perturbing drift/PCA results).  The target stays defined either way, so
 # consumers can link it unconditionally.
+#
+# -fno-finite-math-only after it: -ffinite-math-only (part of -ffast-math) lets the
+# compiler assume no value is NaN or infinite, so it folds std::isfinite() to true
+# and std::isnan() / std::isinf() to false, deleting every guard written with them,
+# and makes INFINITY used as a sentinel undefined.  KiloKlustaKwik has dozens of
+# both (a NaN log-likelihood replaced by a large one, an infinite ISI meaning "no
+# neighbour"); with the guards gone a NaN would go on into the E-step.  Keeping NaN
+# and infinity costs nothing measurable here; reassociation and vectorisation stay.
 if(NS_ZEN_OPT)
     target_compile_options(ns_fast_math INTERFACE
-        $<$<AND:$<COMPILE_LANGUAGE:CXX>,$<OR:$<CONFIG:Release>,$<CONFIG:RelWithDebInfo>>,$<CXX_COMPILER_ID:GNU,Clang,AppleClang>>:-ffast-math>)
+        "$<$<AND:$<COMPILE_LANGUAGE:CXX>,$<OR:$<CONFIG:Release>,$<CONFIG:RelWithDebInfo>>,$<CXX_COMPILER_ID:GNU,Clang,AppleClang>>:-ffast-math;-fno-finite-math-only>")
 endif()
-
-# NaN/Inf-safe variant: if a kernel must keep NaN/Inf usable as sentinels while
-# still getting reassociation/vectorisation, link a target that adds
-# "-ffast-math -fno-finite-math-only" instead — -ffinite-math-only is the part
-# that deletes guards.
 
 if(NOT NS_ZEN_OPT)
     return()
