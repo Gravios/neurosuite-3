@@ -144,8 +144,10 @@ QRecentFileAction::QRecentFileAction(QObject *parent)
 */
 QRecentFileAction::~QRecentFileAction()
 {
-    save();
-
+    // No save() here: every change of the list has already emitted recentFileListChanged(), and
+    // this destructor runs when the owning window is being destroyed -- the slot it reached
+    // (slotSaveRecentFiles in Klusters, NeuroScope and ndManager) then ran on an object that was
+    // no longer whole (UBSan: member access within an object that is no longer a KlustersApp).
     delete d;
 }
 

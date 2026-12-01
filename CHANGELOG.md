@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-01 | [klusters, neuroscope, ndmanager: no slot runs on a window being destroyed](#2026-12-01--klusters-neuroscope-ndmanager-no-slot-runs-on-a-window-being-destroyed) |
 | 2026-12-01 | [klusters: the trace view reads the time of the feature space shown](#2026-12-01--klusters-the-trace-view-reads-the-time-of-the-feature-space-shown) |
 | 2026-12-01 | [core: the noise of a super-sampled space is cut at its own phase](#2026-12-01--core-the-noise-of-a-super-sampled-space-is-cut-at-its-own-phase) |
 | 2026-12-01 | [core: readers refuse header counts the file cannot hold](#2026-12-01--core-readers-refuse-header-counts-the-file-cannot-hold) |
@@ -389,6 +390,21 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-01 — klusters, neuroscope, ndmanager: no slot runs on a window being destroyed
+
+At every exit a slot ran on a KlustersApp and on a KlustersView already being destroyed (found by the 2026-12-01 audit under UBSan); NeuroScope and ndManager had the first of these too.
+
+<details>
+<summary>Details</summary>
+
+- **QRecentFileAction** (libklustersshared): its destructor called `save()`, which emits `recentFileListChanged()`. The destructor runs as the owning window is destroyed, so `slotSaveRecentFiles` ran on a window that was no longer whole: at every exit of Klusters (UBSan), and in the same way in NeuroScope and ndManager. Every change of the list already emits the signal, so the destructor no longer does.
+- **KlustersView**: the template, residual and drift matrices are not in `viewList`, so the destructor's cut of `destroyed()` → `*DockClosed` missed them. Their slots ran on a half-destroyed view at every close (UBSan). Every child's `destroyed()` connection to the view is now cut.
+- **Test:** the Klusters self-tests under UBSan report neither any more (they reported each at every exit).
+
+</details>
 
 ---
 

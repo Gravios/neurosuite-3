@@ -300,6 +300,11 @@ KlustersView::~KlustersView()
         if (w) QObject::disconnect(w, &QObject::destroyed, this, nullptr);
     if (traceWidget)
         QObject::disconnect(traceWidget, &QObject::destroyed, this, nullptr);
+    // ... and on every other child: the template, residual and drift matrices are not in viewList,
+    // and their destroyed() reached templateMatrixDockClosed & co. on this half-destroyed view
+    // (UBSan: member access within an object that is no longer a KlustersView).
+    for (QObject* child : findChildren<QObject*>())
+        QObject::disconnect(child, &QObject::destroyed, this, nullptr);
 
     qDeleteAll(removedClustersUndoList);
     removedClustersUndoList.clear();
