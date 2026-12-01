@@ -550,8 +550,9 @@ value behind.
 ### 7.1 Analyzer scripts
 
 - `scripts/audit/find_dead_and_dupes.py` — AST-based dead-code and
-  clone analyzer.  Tree-sitter-cpp, ~280 lines.  Set `ROOT` to the
-  scope you want.  Outputs to stdout.  Caveats are documented in
+  clone analyzer.  Tree-sitter-cpp, ~280 lines.  The tree to scan is its
+  argument (default: `src/klusters/src` of the checkout); it needs
+  `tree_sitter_languages`, or `tree_sitter` and `tree_sitter_cpp`.  Outputs to stdout.  Caveats are documented in
   the report header (Qt SLOT/SIGNAL invisibility, template
   instantiation gaps, etc.).
 

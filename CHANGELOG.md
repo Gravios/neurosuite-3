@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-01 | [scripts/audit: the dead-code analyzer runs on the checkout](#2026-12-01--scriptsaudit-the-dead-code-analyzer-runs-on-the-checkout) |
 | 2026-12-01 | [process_pca reads standard input when the input is "-"](#2026-12-01--processpca-reads-standard-input-when-the-input-is--) |
 | 2026-12-01 | [doc: the warnings, a stale caller and a quarantined test, as they are](#2026-12-01--doc-the-warnings-a-stale-caller-and-a-quarantined-test-as-they-are) |
 | 2026-12-01 | [klusters: one rule for a cluster's colour](#2026-12-01--klusters-one-rule-for-a-clusters-colour) |
@@ -405,6 +406,29 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-01 — scripts/audit: the dead-code analyzer runs on the checkout
+
+`find_dead_and_dupes.py` scanned a fixed `/tmp` path and needed a package Python 3.13 cannot install; the tree is now its argument, and `tree_sitter` + `tree_sitter_cpp` serve instead.
+
+<details>
+<summary>Details</summary>
+
+**Problem.** `scripts/audit/find_dead_and_dupes.py`, the dead-code and clone analyzer the audit
+playbook names, scanned a fixed `/tmp/merged-klusters/src` and imported `tree_sitter_languages`,
+which does not install on Python 3.13: it could not be run as documented.
+
+**Change.** The tree to scan is the script's argument (default: `src/klusters/src` of the
+checkout it sits in).  Where `tree_sitter_languages` is missing it uses `tree_sitter` and
+`tree_sitter_cpp`, and says which packages it needs when neither is there.
+`STANDARDIZATION.md` §7.1, `CODING-STYLE-AUDIT.md` and `ORGANIZATION-AUDIT.md` say so.
+
+**Tests.** Run on this checkout with no argument (Klusters: 1909 function names, 148 signals) and
+on `src/libklustersshared/src`, with `tree_sitter` 0.27 and `tree_sitter_cpp`.
+
+</details>
 
 ---
 

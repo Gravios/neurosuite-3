@@ -9,9 +9,24 @@ Limitations: see report header.
 
 import sys, os, re, hashlib
 from collections import defaultdict
-from tree_sitter_languages import get_parser
 
-ROOT = '/tmp/merged-klusters/src'
+# The tree-sitter C++ grammar: tree_sitter_languages where it installs (Python <= 3.12), else
+# the separate tree_sitter + tree_sitter_cpp wheels (pip install tree_sitter tree_sitter_cpp).
+try:
+    from tree_sitter_languages import get_parser
+except ImportError:
+    try:
+        import tree_sitter, tree_sitter_cpp
+    except ImportError:
+        sys.exit('find_dead_and_dupes: needs tree_sitter_languages, or tree_sitter and tree_sitter_cpp')
+
+    def get_parser(lang):
+        assert lang == 'cpp'
+        return tree_sitter.Parser(tree_sitter.Language(tree_sitter_cpp.language()))
+
+# The tree to scan: the first argument, else Klusters' sources in this checkout.
+ROOT = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else \
+    os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'src', 'klusters', 'src'))
 TARGETS = []
 for d, dirs, files in os.walk(ROOT):
     if '/build' in d or '/.git' in d or '/external' in d:

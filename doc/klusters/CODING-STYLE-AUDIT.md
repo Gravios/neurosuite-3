@@ -357,7 +357,8 @@ clearly-mergeable refactors applied:
 
 The analyzer script lives at `scripts/audit/find_dead_and_dupes.py`
 for future passes.  It needs `pip3 install tree_sitter==0.21.3
-tree_sitter_languages` and is configurable via the `ROOT` constant
-near the top.  The "merged tree" preconditioning step is documented
+tree_sitter_languages`, or (where that package does not install, Python 3.13)
+`pip3 install tree_sitter tree_sitter_cpp`; the tree to scan is its argument
+(default: `src/klusters/src`).  The "merged tree" preconditioning step is documented
 in the file's header doc-comment.
 
