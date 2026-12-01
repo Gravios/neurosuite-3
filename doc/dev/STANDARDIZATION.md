@@ -597,7 +597,10 @@ plus visual verification of TTY rendering.
 
 ### 7.5 Compiler flags worth always using
 
-- `-Wall -Wextra` — baseline, project compiles clean under these.
+- `-Wall -Wextra` — the baseline (KiloKlustaKwik's CMake sets them; the other targets do not).
+  The project does **not** compile clean under them: an audit build on 2026-12-01 (GCC 13,
+  `-Wall -Wextra -Wshadow`) reported 637 distinct warnings — 253 without `-Wshadow`, 130 of
+  them `-Wunused-parameter`, most in Klusters (its views above all).  New code adds none.
 - `-Wshadow` — useful for catching member/parameter collisions during
   audit work, especially Phase 3 m_-prefix strips.
 - `-std=c++20` — Qt6 + std::span etc.

@@ -36,11 +36,12 @@ foreach(_t IN LISTS _kk_tests)
     add_test(NAME ${_t} COMMAND ${_t})
 endforeach()
 
-# kk_test_per_channel_split currently fails 1 of 30 assertions
-# ("config: disabling phase keeps amp-only split working").  This is a
-# pre-existing issue surfaced by wiring the suite up, not a regression — it is
-# quarantined (DISABLED) so the baseline stays green.  Re-enable once the
-# per_channel_split phase-disable path (or the test's expectation) is fixed.
+# kk_test_per_channel_split fails 1 of 30 assertions: when it was wired up,
+# "config: disabling phase keeps amp-only split working"; on 2026-12-01,
+# "no split: clean uniform cluster (all spikes share template)" (a split is
+# made, nClustersSplit 1, where none is expected).  Pre-existing, not a
+# regression -- quarantined (DISABLED) so the baseline stays green.  Re-enable
+# once per_channel_split (or the test's expectation) is fixed.
 set_tests_properties(kk_test_per_channel_split PROPERTIES DISABLED TRUE)
 
 # KiloKlustaKwik's Metal CEM steps against double references (macOS with

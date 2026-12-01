@@ -365,8 +365,7 @@ Threading:
 
 | Caller | Use |
 |---|---|
-| `src/klusters/src/document/klustersdoc_realign.cpp` | interactive per-cluster realign (`compute` at `:1049`), score-only pass with `maxShift = 0` (`:1663`), `circularRecenterShift` (`:295`), `perSpikeCentroidShifts` (`:922`); `backendName()` in the log |
-| `src/klusters/src/spikerealigndialog.cpp` | shows `backendName()` in the dialog |
+| `src/klusters/src/document/klustersdoc_realign.cpp` | interactive per-cluster realign (`compute`), the score-only pass with `maxShift = 0`, `circularRecenterShift` / `circularRecenterShiftWindowed`, `perSpikeCentroidShifts`; `backendName()` in the realign log |
 | `src/kiloklustakwik/src/klusters_realign.cpp` | Klusters-style realign inside the sorter |
 | `src/kiloklustakwik/src/KK_chunked.cpp`, `KK_templatematch.cpp` | cross-chunk and pairwise template similarity (`nSpikes = 1` or batched partners, `minScore = 0`) |
 | `KK.cpp`, `KK_split.cpp`, `KK_refeaturize.cpp`, `KK_timeshift.cpp` | realign and recentre steps of the sorter |

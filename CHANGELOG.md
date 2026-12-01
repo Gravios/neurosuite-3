@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-01 | [doc: the warnings, a stale caller and a quarantined test, as they are](#2026-12-01--doc-the-warnings-a-stale-caller-and-a-quarantined-test-as-they-are) |
 | 2026-12-01 | [klusters: one rule for a cluster's colour](#2026-12-01--klusters-one-rule-for-a-clusters-colour) |
 | 2026-12-01 | [klusters: unused functions removed](#2026-12-01--klusters-unused-functions-removed) |
 | 2026-12-01 | [libklustersshared: a colour list asked about an entry it does not hold](#2026-12-01--libklustersshared-a-colour-list-asked-about-an-entry-it-does-not-hold) |
@@ -403,6 +404,28 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-01 — doc: the warnings, a stale caller and a quarantined test, as they are
+
+Three statements the audit found out of date: the build is not warning-free under `-Wall -Wextra`, a realign caller listed in `LIBRARY.md` no longer exists, and the disabled KiloKlustaKwik test fails another assertion than its comment says.
+
+<details>
+<summary>Details</summary>
+
+- `STANDARDIZATION.md` §7.5 said the project "compiles clean" under `-Wall -Wextra`.  It does
+  not: an audit build (GCC 13, `-Wall -Wextra -Wshadow`) reported 637 distinct warnings, 253
+  without `-Wshadow`, most of them in Klusters.  The page now says so, and that only
+  KiloKlustaKwik's CMake sets those flags.
+- `LIBRARY.md` (§ realign dispatch callers) named `src/klusters/src/spikerealigndialog.cpp`,
+  which no longer exists, and line numbers in `klustersdoc_realign.cpp` that had moved.  The row
+  names the functions instead.
+- The comment that quarantines `kk_test_per_channel_split` named the assertion it failed when it
+  was wired up; it now fails another ("no split: clean uniform cluster": a split is made where
+  none is expected).  The comment names both.
+
+</details>
 
 ---
 
