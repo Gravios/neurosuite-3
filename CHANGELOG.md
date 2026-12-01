@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-01 | [klusters selftest: edit_lock compares the Undo entries by what they are](#2026-12-01--klusters-selftest-editlock-compares-the-undo-entries-by-what-they-are) |
 | 2026-12-01 | [ndmanager: the last m_ member](#2026-12-01--ndmanager-the-last-m-member) |
 | 2026-12-01 | [klusters, neuroscope: spelling in comments](#2026-12-01--klusters-neuroscope-spelling-in-comments) |
 | 2026-12-01 | [scripts/audit: the dead-code analyzer runs on the checkout](#2026-12-01--scriptsaudit-the-dead-code-analyzer-runs-on-the-checkout) |
@@ -408,6 +409,31 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-01 — klusters selftest: edit_lock compares the Undo entries by what they are
+
+The edit-lock selftest failed about one run in six on the text of the Edit menu's Undo entry, which names the step it undoes; every Undo / Redo entry now counts as the undo pair.
+
+<details>
+<summary>Details</summary>
+
+**Problem.** `klusters_selftest_edit_lock` failed about one run in six on this machine:
+"recluster: afterwards the same commands are enabled as before", the difference being
+`menu:Edit/Undo Child-Layer Edit`.  The test leaves the Undo / Redo pair out of the comparison
+(an Undo of the recluster is the last step), but it named the menu entries by fixed text
+(`menu:Edit/Undo`), and the Edit menu's Undo entry is named by the step it undoes ("Undo
+Child-Layer Edit"), a text that depends on which report caught it.
+
+**Change.** Every Undo / Redo entry of the Edit and Hierarchy menus counts as the pair, whatever
+step it names.  The check itself is unchanged: every other command must be enabled after the job
+exactly as before it.
+
+**Tests.** 0 failures in 15 runs (1 in 6 before).  Not checked on main whether the flake predates
+the series; nothing in the series touches the undo labels.
+
+</details>
 
 ---
 

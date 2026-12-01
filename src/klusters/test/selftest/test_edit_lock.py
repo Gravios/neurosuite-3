@@ -98,12 +98,14 @@ def main():
                          {"recluster": "", "opts": dict(exe=kkk, autoSelect=False, args=K.T + "1111111111111")}, BUSY, {"undo": True}, AE],
                         d, timeout=1200, autoRenumber=False, autoRealign=False)
             rs = [r for r in rep.get("results", []) if "enabled" in r]
-            # the last report follows an Undo of the recluster: compare what it re-enables apart from the undo pair
+            # the last report follows an Undo of the recluster: compare what it re-enables apart from the undo pair.
+            # A menu entry is named by its text, and the Undo / Redo entries name the step they undo
+            # ("Undo Child-Layer Edit"), so every Undo / Redo entry of the Edit and Hierarchy menus is the pair.
+            def undo_pair(i):
+                return i in ("edit.undo", "edit.redo", "hierarchy.undoChildEdit", "hierarchy.redoChildEdit") \
+                    or i.startswith(("menu:Edit/Undo", "menu:Edit/Redo", "menu:Hierarchy/Undo", "menu:Hierarchy/Redo"))
             for r in rs:
-                r["enabled"] = [i for i in r["enabled"] if i not in ("edit.undo", "edit.redo", "menu:Edit/Undo", "menu:Edit/Redo",
-                                                                     "hierarchy.undoChildEdit", "hierarchy.redoChildEdit",
-                                                                     "menu:Hierarchy/Undo Child-Layer Edit", "menu:Hierarchy/Redo Child-Layer Edit")] \
-                    if r is rs[-1] or r is rs[0] else r["enabled"]
+                r["enabled"] = [i for i in r["enabled"] if not undo_pair(i)] if r is rs[-1] or r is rs[0] else r["enabled"]
             judge("recluster", rep, "processRunning")
     else:
         print("  note: no KiloKlustaKwik_cpu (build it or set KKK_BIN): the recluster case is skipped")
