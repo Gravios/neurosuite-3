@@ -17,6 +17,7 @@
 
 //include files for the application
 #include "savethread.h"
+#include "threadhandoff.h"
 
 //QT include files
 #include <QApplication>
@@ -49,5 +50,5 @@ void SaveThread::run(){
     SaveDoneEvent* event = status ? saveDoneEvent(true)
                                   : saveDoneEvent(false, doc->lastSaveError());
     event->setTemporaryFile(doc->temporaryFile());
-    QApplication::postEvent(parent,event);
+    threadhandoff::post(parent,event);
 }

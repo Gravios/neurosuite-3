@@ -28,6 +28,7 @@
 #include <QVector>
 #include <cmath>
 #include <algorithm>
+#include "threadhandoff.h"
 
 static constexpr int CELL_WIDTH   = 50;
 static constexpr int CONTROLS_H   = 50;
@@ -202,7 +203,7 @@ TemplateMatrixView::~TemplateMatrixView()
     }
     delete scoresAll;
     delete scoresSel;   // `scores` is non-owning: it aliases one of these
-    QApplication::removePostedEvents(this);
+    threadhandoff::removePosted(this);
 }
 
 void TemplateMatrixView::willBeKilled()
@@ -277,8 +278,8 @@ void TemplateMatrixView::stopRunningThreadsSync()
     // pointers, and would fail the generation guard anyway; removing them
     // just saves the no-op dispatches.  Only our two event types are
     // removed, so queued signal deliveries to this widget survive.
-    QApplication::removePostedEvents(this, QEvent::User + 601);
-    QApplication::removePostedEvents(this, QEvent::User + 602);
+    threadhandoff::removePosted(this, QEvent::User + 601);
+    threadhandoff::removePosted(this, QEvent::User + 602);
 }
 
 void TemplateMatrixView::supersedeRunningThreads()
@@ -289,8 +290,8 @@ void TemplateMatrixView::supersedeRunningThreads()
     //owed only to the .spk byte writers, which keep the Sync form.
     pairToken->generation.fetch_add(1, std::memory_order_acq_rel);
     matrixToken->generation.fetch_add(1, std::memory_order_acq_rel);
-    QApplication::removePostedEvents(this, QEvent::User + 601);
-    QApplication::removePostedEvents(this, QEvent::User + 602);
+    threadhandoff::removePosted(this, QEvent::User + 601);
+    threadhandoff::removePosted(this, QEvent::User + 602);
 }
 
 // ── colour map ───────────────────────────────────────────────────────────────

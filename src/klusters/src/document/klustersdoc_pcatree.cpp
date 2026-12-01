@@ -14,6 +14,7 @@
  ***************************************************************************/
 
 #include "klustersdoc.h"
+#include "threadhandoff.h"
 #include "klustersdoc_internal.h"
 #include "spkmemory.h"
 
@@ -209,7 +210,9 @@ int64_t KlustersDoc::pcaTreeAdd(const QString& action, int cluster, int layer, c
         // fit at normal priority delayed the realign after a recluster (SCHED_IDLE on Linux).
         pcaTreePool->setThreadPriority(QThread::IdlePriority);
     }
+    threadhandoff::publish(&pcaTreePool);   // the fit's inputs, to the pool thread (threadhandoff.h)
     pcaTreePool->start([this, spk, fit, nSamples, nChannels, generation, id, rows = std::move(rows)]() {
+        threadhandoff::receive(&pcaTreePool);
         PcaTreeFitted f;
         f.generation = generation;
         f.id = id;
@@ -234,6 +237,7 @@ int64_t KlustersDoc::pcaTreeAdd(const QString& action, int cluster, int layer, c
             QMutexLocker lock(&pcaTreeMutex);
             pcaTreeDone.push_back(std::move(f));
         }
+        const threadhandoff::QueuedEmit queued;   // to the GUI thread (threadhandoff.h)
         QMetaObject::invokeMethod(this, [this]() { pcaTreeDrain(); }, Qt::QueuedConnection);
     });
     return n.id;

@@ -51,6 +51,7 @@
 #include <QEvent>
 #include <QKeyEvent>
 #include <cmath>
+#include "threadhandoff.h"
 
 
 const int WaveformView::XMARGIN = 0;
@@ -141,7 +142,7 @@ WaveformView::~WaveformView(){
 
     // Remove any events that jobs posted to us before the fence.
     // Without this, Qt may dispatch those events after our destruction → crash.
-    QApplication::removePostedEvents(this);
+    threadhandoff::removePosted(this);
 }
 
 WaveformThread* WaveformView::getWaveforms(){
@@ -1560,8 +1561,8 @@ void WaveformView::stopAndClearThreads(){
     // guard anyway; removing them just saves the no-op dispatches.  Only our
     // two event types are removed — unlike the old blanket removal, queued
     // signal deliveries to this widget survive.
-    QApplication::removePostedEvents(this, QEvent::User + 200);
-    QApplication::removePostedEvents(this, QEvent::User + 250);
+    threadhandoff::removePosted(this, QEvent::User + 200);
+    threadhandoff::removePosted(this, QEvent::User + 250);
 }
 
 void WaveformView::supersedeRunningThreads(){
@@ -1571,8 +1572,8 @@ void WaveformView::supersedeRunningThreads(){
     //stops doomed work early and fences stale events.  The blocking
     //quiesce remains for the .spk byte writers (the realign paths).
     jobToken->generation.fetch_add(1, std::memory_order_acq_rel);
-    QApplication::removePostedEvents(this, QEvent::User + 200);
-    QApplication::removePostedEvents(this, QEvent::User + 250);
+    threadhandoff::removePosted(this, QEvent::User + 200);
+    threadhandoff::removePosted(this, QEvent::User + 250);
 }
 
 void WaveformView::print(QPainter& printPainter,int /*width*/,int /*height*/, bool whiteBackground){

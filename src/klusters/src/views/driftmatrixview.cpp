@@ -44,6 +44,7 @@
 #include <QSpinBox>
 #include <cmath>
 #include <algorithm>
+#include "threadhandoff.h"
 
 static constexpr int CELL_WIDTH   = 50;
 static constexpr int CTRL_H       = 30;   // drift slider bar (top)
@@ -166,7 +167,7 @@ DriftMatrixView::~DriftMatrixView()
     }
     delete cacheAll.scores;
     delete cacheSel.scores;   // `scores` is non-owning: it aliases one of these
-    QApplication::removePostedEvents(this);
+    threadhandoff::removePosted(this);
 }
 
 void DriftMatrixView::willBeKilled()
@@ -198,8 +199,8 @@ void DriftMatrixView::stopRunningThreadsSync()
         QThread::msleep(1);
     // Drop completion events the superseded jobs posted before retiring;
     // they would fail the generation guard anyway.
-    QApplication::removePostedEvents(this, QEvent::User + 604);
-    QApplication::removePostedEvents(this, QEvent::User + 606);
+    threadhandoff::removePosted(this, QEvent::User + 604);
+    threadhandoff::removePosted(this, QEvent::User + 606);
 }
 
 void DriftMatrixView::supersedeRunningThreads()
@@ -208,8 +209,8 @@ void DriftMatrixView::supersedeRunningThreads()
     //step 6b) — see TemplateMatrixView::supersedeRunningThreads().
     shiftToken->generation.fetch_add(1, std::memory_order_acq_rel);
     computeToken->generation.fetch_add(1, std::memory_order_acq_rel);
-    QApplication::removePostedEvents(this, QEvent::User + 604);
-    QApplication::removePostedEvents(this, QEvent::User + 606);
+    threadhandoff::removePosted(this, QEvent::User + 604);
+    threadhandoff::removePosted(this, QEvent::User + 606);
 }
 
 // ── compute ──────────────────────────────────────────────────────────────────

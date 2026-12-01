@@ -16,6 +16,7 @@
  ***************************************************************************/
 //include files for the application
 #include "correlationthread.h"
+#include "threadhandoff.h"
 #include "klustersjobpool.h"
 
 //QT include files
@@ -63,7 +64,7 @@ void CorrelationThread::process(){
         ticket->post = [tok, viewPtr, gen](bool){
             QMutexLocker lock(&tok->postMutex);
             if(tok->viewDead) return;
-            QApplication::postEvent(viewPtr, new CorrelationsEvent(gen));
+            threadhandoff::post(viewPtr, new CorrelationsEvent(gen));
         };
     }
 

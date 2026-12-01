@@ -16,6 +16,7 @@
  ***************************************************************************/
 //include files for the application
 #include "errormatrixthread.h"
+#include "threadhandoff.h"
 
 //QT include files
 #include <QApplication>
@@ -75,7 +76,7 @@ void ErrorMatrixThread::post(QEvent* event){
         delete event;
         return;
     }
-    QApplication::postEvent(&errorMatrixView,event);
+    threadhandoff::post(&errorMatrixView,event);
 }
 
 void ErrorMatrixThread::run(){

@@ -22,6 +22,7 @@
 #include <algorithm>
 #include <functional>
 #include <vector>
+#include "threadhandoff.h"
 
 MergeRecommendView::MergeRecommendView(QWidget* parent)
     : QWidget(parent),
@@ -208,7 +209,7 @@ void MergeRecommendView::stopThreads()
         QMutexLocker lock(&jobToken->postMutex);
         jobToken->viewDead = true;
     }
-    QApplication::removePostedEvents(this);
+    threadhandoff::removePosted(this);
 }
 
 void MergeRecommendView::customEvent(QEvent* event)

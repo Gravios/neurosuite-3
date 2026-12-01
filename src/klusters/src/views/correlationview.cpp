@@ -45,6 +45,7 @@
 #include <QMouseEvent>
 #include <QEvent>
 #include <QDebug>
+#include "threadhandoff.h"
 
 const int CorrelationView::XMARGIN = 10;
 const int CorrelationView::YMARGIN = 0;
@@ -146,7 +147,7 @@ CorrelationView::~CorrelationView(){
     }
 
     // Drain any job-posted events so they don't fire after our destruction.
-    QApplication::removePostedEvents(this);
+    threadhandoff::removePosted(this);
 }
 
 bool CorrelationView::isThreadsRunning() const{
@@ -802,7 +803,7 @@ void CorrelationView::stopRunningThreads(){
     // guard anyway; removing them just saves the no-op dispatches.  Only our
     // event type is removed, so queued signal deliveries to this widget
     // survive.
-    QApplication::removePostedEvents(this, QEvent::User + 300);
+    threadhandoff::removePosted(this, QEvent::User + 300);
 }
 
 void CorrelationView::supersedeRunningThreads(){
@@ -812,7 +813,7 @@ void CorrelationView::supersedeRunningThreads(){
     //captured snapshot (and the shared features, which membership-only
     //callers do not touch).
     jobToken->generation.fetch_add(1, std::memory_order_acq_rel);
-    QApplication::removePostedEvents(this, QEvent::User + 300);
+    threadhandoff::removePosted(this, QEvent::User + 300);
 }
 
 void CorrelationView::mouseMoveEvent(QMouseEvent* event){

@@ -5,6 +5,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  ***************************************************************************/
 #include "mergerecommendthread.h"
+#include "threadhandoff.h"
 #include "mergerecommendview.h"
 #include <neurosuite/core/waveformiou.hpp>
 
@@ -49,7 +50,7 @@ void MergeRecommendThread::post(QEvent* event)
         delete event;
         return;
     }
-    QApplication::postEvent(&view, event);
+    threadhandoff::post(&view, event);
 }
 
 void MergeRecommendThread::run()

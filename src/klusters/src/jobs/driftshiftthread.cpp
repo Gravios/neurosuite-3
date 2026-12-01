@@ -5,6 +5,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  ***************************************************************************/
 #include "driftshiftthread.h"
+#include "threadhandoff.h"
 #include "driftmatrixview.h"
 #include "driftmatrixkernel.h"
 
@@ -43,7 +44,7 @@ void DriftShiftThread::post(QEvent* event)
         delete event;
         return;
     }
-    QApplication::postEvent(&view, event);
+    threadhandoff::post(&view, event);
 }
 
 void DriftShiftThread::run()

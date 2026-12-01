@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-01 | [klusters: ThreadSanitizer is told the hand-offs through Qt](#2026-12-01--klusters-threadsanitizer-is-told-the-hand-offs-through-qt) |
 | 2026-12-01 | [klusters: collision rows are decided in the raw records, in every space](#2026-12-01--klusters-collision-rows-are-decided-in-the-raw-records-in-every-space) |
 | 2026-12-01 | [build: no -Wshadow warnings](#2026-12-01--build-no--wshadow-warnings) |
 | 2026-12-01 | [build: no unused-parameter warnings](#2026-12-01--build-no-unused-parameter-warnings) |
@@ -420,6 +421,30 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-01 — klusters: ThreadSanitizer is told the hand-offs through Qt
+
+A ThreadSanitizer build of Klusters no longer reports Qt's own ordering of jobs, events and queued signals as races; other builds are unchanged.
+
+<details>
+<summary>Details</summary>
+
+**Why.** A distribution's Qt is not built with ThreadSanitizer, so the order Qt makes between Klusters' threads -- a job handed to a `QThreadPool`, a result posted back as an event, a worker's signal queued to the GUI thread -- happens inside mutexes TSan never sees. A TSan build of Klusters reported every job's inputs and every event's contents as a data race: thousands of reports per self-test, which hid the real ones.
+
+**Changes** (`src/klusters/src/jobs/threadhandoff.h`, new; empty inline functions in any other build):
+- `publish(p)` / `receive(p)`: `__tsan_release` / `__tsan_acquire` where Klusters hands data over.
+- `post(r, e)` replaces `QApplication::postEvent` at the 13 places a job or the save thread posts its result; `removePosted(r, t)` replaces `removePostedEvents` at the 25 places a view drops results it no longer wants (an event deleted undelivered never reaches the delivery filter). In a TSan build the two share a lock, so an event posted between the receive and the removal is not left unordered.
+- `QueuedEmit`, held around the realign worker's six emits and the PCA-tree pool's queued `invokeMethod`: Qt copies a queued signal's arguments inside the emit, after anything published before it, so in a TSan build the emit holds a lock that the delivery of each queued call takes too.
+- `watchEventDelivery(app)`, called in `main`: an application event filter receives each posted event, and takes that lock before each queued call, as it is delivered.
+- `KlustersJobPool::start` runs a job inside a shim that receives the job's inputs and publishes its work to `drain()`; the PCA-tree pool's job is stated the same way.
+
+Behaviour is unchanged: outside a TSan build every function is empty and `start` hands the job to the pool as before.
+
+**Tested.** Before: the Klusters self-tests alone gave about 11,400 TSan reports, nearly all Qt's internals and the jobs' inputs and events. With this patch and the run's options (ns-0232), the reports left are the races the next patches fix. TSan build of the whole series (`-DNS_TSAN=ON`, Clang 18, Qt 6.4.2): `scripts/tsan/run-ctest.sh`, 221 of 221 tests pass, no report in our code, none elsewhere, no runtime failure. Release build of the whole series (GCC 13): no warnings; ctest 221 of 221 pass. Not tested: macOS, Windows (the functions are empty there; compiled on Linux only). That the queued-call lock cannot deadlock was checked by reading: it is held only for an emit, which never waits on the GUI thread.
+
+</details>
 
 ---
 

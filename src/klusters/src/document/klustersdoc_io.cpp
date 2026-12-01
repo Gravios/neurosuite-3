@@ -68,6 +68,7 @@
 
 // application specific includes
 #include "processwidget.h"
+#include "threadhandoff.h"
 #include "clustercolor.h"
 #include "klusters.h"
 #include "klustersdoc.h"
@@ -128,7 +129,7 @@ bool KlustersDoc::canCloseDocument(KlustersApp* mainWindow,const QString& callin
         //Send an event to the klusters (main window) to let it know that the document can not
         //be close because some thread are still running.
         CloseDocumentEvent* event = getCloseDocumentEvent(callingMethod);
-        QApplication::postEvent(mainWindow,event);
+        threadhandoff::post(mainWindow,event);
         return false;
     }
     else

@@ -27,6 +27,7 @@
 #include <QWheelEvent>
 #include <cmath>
 #include <algorithm>
+#include "threadhandoff.h"
 
 static constexpr int CELL_WIDTH   = 50;
 static constexpr int INFO_H       = 24;
@@ -106,7 +107,7 @@ ResidualMatrixView::~ResidualMatrixView()
     }
     delete scoresAll;
     delete scoresSel;   // `scores` is non-owning: it aliases one of these
-    QApplication::removePostedEvents(this);
+    threadhandoff::removePosted(this);
 }
 
 void ResidualMatrixView::willBeKilled()
@@ -135,7 +136,7 @@ void ResidualMatrixView::stopRunningThreadsSync()
         QThread::msleep(1);
     // Drop completion events the superseded jobs posted before retiring;
     // they would fail the generation guard anyway.
-    QApplication::removePostedEvents(this, QEvent::User + 603);
+    threadhandoff::removePosted(this, QEvent::User + 603);
 }
 
 void ResidualMatrixView::supersedeRunningThreads()
@@ -143,7 +144,7 @@ void ResidualMatrixView::supersedeRunningThreads()
     //Non-blocking twin of stopRunningThreadsSync() (epoch-snapshot
     //step 6b) — see TemplateMatrixView::supersedeRunningThreads().
     jobToken->generation.fetch_add(1, std::memory_order_acq_rel);
-    QApplication::removePostedEvents(this, QEvent::User + 603);
+    threadhandoff::removePosted(this, QEvent::User + 603);
 }
 
 // ── colour map (cool→warm; index high = warm/red, low = cool/blue) ───────────

@@ -3,6 +3,7 @@
  ***************************************************************************/
 
 #include "realignworker.h"
+#include "threadhandoff.h"
 #include "klustersdoc.h"
 
 #include <QThread>
@@ -29,7 +30,10 @@ void RealignWorker::cancel()
 void RealignWorker::run()
 {
     if (cancelRequested) {
-        emit finished(false, 0, {}, {}, {}, 0, 0);
+        {
+            const threadhandoff::QueuedEmit queued;   // to the GUI thread (threadhandoff.h)
+            emit finished(false, 0, {}, {}, {}, 0, 0);
+        }
         return;
     }
 
@@ -100,13 +104,19 @@ void RealignWorker::run()
 
             if (ok) { ++accepted; shiftedTotal += nsh; }
             else    { ++failed; }
-            emit clusterDone(k + 1, total, id, ok, nsh);
+            {
+                const threadhandoff::QueuedEmit queued;   // to the GUI thread (threadhandoff.h)
+                emit clusterDone(k + 1, total, id, ok, nsh);
+            }
         }
         // finished payload in batch mode: ok=true unless cancelled before any
         // work (shutdown); nShifted carries the batch total.  The GUI finaliser
         // uses its own accumulated counters.
-        emit finished(!cancelRequested || accepted > 0, shiftedTotal,
-                      {}, {}, QString(), nChan, nSamp);
+        {
+            const threadhandoff::QueuedEmit queued;   // to the GUI thread (threadhandoff.h)
+            emit finished(!cancelRequested || accepted > 0, shiftedTotal,
+                          {}, {}, QString(), nChan, nSamp);
+        }
         return;
     }
 
@@ -128,7 +138,10 @@ void RealignWorker::run()
                 // with this live callback supplied, realignSpikes writes nothing to logOut.
                 if (isError || verbose)
                     std::fprintf(stderr, "%s\n", line.toLocal8Bit().constData());
-                emit logLine(line + QLatin1Char('\n'), isError);
+                {
+                    const threadhandoff::QueuedEmit queued;   // to the GUI thread (threadhandoff.h)
+                    emit logLine(line + QLatin1Char('\n'), isError);
+                }
             },
             args,
             &meanBefore, &meanAfter, &backupBase);
@@ -149,9 +162,13 @@ void RealignWorker::run()
                               || line.startsWith(QLatin1String("WARNING"));
             if (isError || verbose)
                 std::fprintf(stderr, "%s\n", line.toLocal8Bit().constData());
-            emit logLine(line + QLatin1Char('\n'), isError);   // the job's log (the headless self-test reads it)
+            {
+                const threadhandoff::QueuedEmit queued;   // to the GUI thread (threadhandoff.h)
+                emit logLine(line + QLatin1Char('\n'), isError);   // the job's log (the headless self-test reads it)
+            }
         }
     }
 
+    const threadhandoff::QueuedEmit queued;   // to the GUI thread (threadhandoff.h)
     emit finished(ok, nShifted, meanBefore, meanAfter, backupBase, nChan, nSamp);
 }

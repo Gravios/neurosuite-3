@@ -57,6 +57,7 @@ static bool errorMatrixIncrementalEnabled(){
 #include <QMouseEvent>
 #include <QEvent>
 #include <QDebug>
+#include "threadhandoff.h"
 
 ErrorMatrixView::ErrorMatrixView(KlustersDoc& kdoc,KlustersView& kview,const QColor& backgroundColor,QStatusBar* sbar,QWidget *parent,const char* name,int minSize, int
                                  maxSize, int windowTopLeft ,int windowBottomRight,int border) :
@@ -138,7 +139,7 @@ ErrorMatrixView::~ErrorMatrixView(){
     delete rawProbCache;
 
     // Drain any job-posted events so they don't fire after our destruction.
-    QApplication::removePostedEvents(this);
+    threadhandoff::removePosted(this);
 }
 
 bool ErrorMatrixView::isThreadsRunning() const {
@@ -169,7 +170,7 @@ void ErrorMatrixView::stopRunningThreads(){
     // Drop completion events the superseded jobs posted before retiring.
     // They carry their own results (freed with the event), and would fail
     // the generation guard anyway.
-    QApplication::removePostedEvents(this, QEvent::User + 600);
+    threadhandoff::removePosted(this, QEvent::User + 600);
 }
 
 void ErrorMatrixView::supersedeRunningThreads(){
@@ -178,7 +179,7 @@ void ErrorMatrixView::supersedeRunningThreads(){
     //membership-only edit needs no wait.
     displayToken->generation.fetch_add(1, std::memory_order_acq_rel);
     warmerToken->generation.fetch_add(1, std::memory_order_acq_rel);
-    QApplication::removePostedEvents(this, QEvent::User + 600);
+    threadhandoff::removePosted(this, QEvent::User + 600);
 }
 
 void ErrorMatrixView::customEvent(QEvent* event){

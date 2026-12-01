@@ -17,6 +17,7 @@
 
 //include files for the application
 #include "clusterview.h"
+#include "threadhandoff.h"
 #include "input/bindingregistry.h"   // registerInput: the mouse-gesture seam (plan P0d-4)
 #include "klustersview.h"
 #include "klustersdoc.h"
@@ -549,7 +550,7 @@ void ClusterView::closeSelectionPolygon(){
         QMetaObject::invokeMethod(this, [this]{ applyTsneLasso(); },
                                   Qt::QueuedConnection);
     else
-        QApplication::postEvent(this, getComputeEvent(selectionPolygon));
+        threadhandoff::post(this, getComputeEvent(selectionPolygon));
 
     invalidate(REFRESH);
     update();

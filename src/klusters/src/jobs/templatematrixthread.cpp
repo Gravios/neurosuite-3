@@ -1,4 +1,5 @@
 #include "templatematrixthread.h"
+#include "threadhandoff.h"
 #include "channelmask.h"
 #include "templatematrixview.h"
 #include "sortabletable.h"
@@ -280,7 +281,7 @@ void TemplateMatrixThread::post(QEvent* event)
         delete event;
         return;
     }
-    QApplication::postEvent(&view, event);
+    threadhandoff::post(&view, event);
 }
 
 void TemplateMatrixThread::run()

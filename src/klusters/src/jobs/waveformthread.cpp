@@ -17,6 +17,7 @@
 
 //include files for the application
 #include "waveformthread.h"
+#include "threadhandoff.h"
 #include "waveformview.h"
 #include "klustersjobpool.h"
 
@@ -98,9 +99,9 @@ void WaveformThread::process(){
             QMutexLocker lock(&tok->postMutex);
             if(tok->viewDead) return;
             if(failed)
-                QApplication::postEvent(viewPtr, new NoWaveformDataEvent(gen));
+                threadhandoff::post(viewPtr, new NoWaveformDataEvent(gen));
             else
-                QApplication::postEvent(viewPtr, new GetWaveformsEvent(gen, single, cid, cids,
+                threadhandoff::post(viewPtr, new GetWaveformsEvent(gen, single, cid, cids,
                                                                        meanReq, lwm, m));
         };
     }

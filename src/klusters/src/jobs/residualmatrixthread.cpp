@@ -1,4 +1,5 @@
 #include "residualmatrixthread.h"
+#include "threadhandoff.h"
 #include "channelmask.h"
 #include "residualmatrixview.h"
 #include "templatematrixthread.h"   // shared tmReadSpikeFloat
@@ -41,7 +42,7 @@ void ResidualMatrixThread::post(QEvent* event)
         delete event;
         return;
     }
-    QApplication::postEvent(&view, event);
+    threadhandoff::post(&view, event);
 }
 
 void ResidualMatrixThread::run()

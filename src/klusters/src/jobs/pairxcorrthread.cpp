@@ -1,4 +1,5 @@
 #include "pairxcorrthread.h"
+#include "threadhandoff.h"
 #include "templatematrixview.h"
 #include "templatematrixthread.h"   // for tmNormXcorr
 #include "configuration.h"
@@ -39,7 +40,7 @@ void PairXcorrThread::post(QEvent* event)
         delete event;
         return;
     }
-    QApplication::postEvent(&view, event);
+    threadhandoff::post(&view, event);
 }
 
 void PairXcorrThread::run()

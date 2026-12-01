@@ -23,6 +23,7 @@
 #include <QLocale>
 
 #include "klusters.h"
+#include "threadhandoff.h"
 
 #ifdef Q_OS_UNIX
 #include <sys/resource.h>   // RLIMIT_NOFILE headroom for over-clustered sessions
@@ -61,6 +62,7 @@ int main(int argc, char* argv[])
     QApplication::setApplicationVersion(KLUSTERS_VERSION);
 
     QApplication app(argc, argv);
+    threadhandoff::watchEventDelivery(&app);   // a ThreadSanitizer build only (threadhandoff.h)
 
     // Apply the suite-wide light/dark/system theme preference.
     neurosuite::initThemeFromSettings();
