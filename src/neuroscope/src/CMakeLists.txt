@@ -87,13 +87,19 @@ target_link_libraries(neuroscope PRIVATE
     Qt6::PrintSupport
     Qt6::Concurrent)
 
-# The event-file save, against the provider's own sources (no GUI).
+# The event-file save and the position-file reader, against the providers' own sources (no GUI).
 if(NS_BUILD_TESTS)
     add_executable(neuroscope_test_event_save
         ../test/eventsave_test.cpp eventsprovider.cpp dataprovider.cpp timer.cpp)
     target_include_directories(neuroscope_test_event_save PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
     target_link_libraries(neuroscope_test_event_save PRIVATE KlustersShared::klustersshared Qt6::Core Qt6::Gui)
     add_test(NAME neuroscope_test_event_save COMMAND neuroscope_test_event_save)
+
+    add_executable(neuroscope_test_positions
+        ../test/positions_test.cpp positionsprovider.cpp dataprovider.cpp timer.cpp)
+    target_include_directories(neuroscope_test_positions PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+    target_link_libraries(neuroscope_test_positions PRIVATE KlustersShared::klustersshared Qt6::Core Qt6::Gui)
+    add_test(NAME neuroscope_test_positions COMMAND neuroscope_test_positions)
 endif()
 
 # ---------------------------------------------------------------------------

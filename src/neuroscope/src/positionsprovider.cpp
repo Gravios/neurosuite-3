@@ -82,35 +82,48 @@ int PositionsProvider::loadData(){
     firstLine = firstLine.simplified();
     QStringList lineParts = firstLine.split(QLatin1String(" "), Qt::SkipEmptyParts);
     nbCoordinates = lineParts.count();
-    dataType k = nbCoordinates;
     positions.setSize(nbPositions,nbCoordinates);
+    const long total = static_cast<long>(nbPositions) * nbCoordinates;
+    //The first line is row 1.  (It was written down column 1: a spot's second coordinate was lost,
+    //and a file of fewer lines than coordinates was written past the array.)
     for(int i = 0;i<nbCoordinates;++i){
-        positions(i+1,1) = static_cast<dataType>(floor(0.5 + lineParts[i].toDouble()));
+        positions(1,i+1) = static_cast<dataType>(floor(0.5 + lineParts[i].toDouble()));
     }
-
+    dataType k = nbCoordinates;
 
     QByteArray buffer = positionFile.readAll();
-    uint size = buffer.size();
+    positionFile.close();
 
-    //The buffer is read and each dataType is build char by char into a string. When the char read
-    //is not [1-9],e or + (<=> blank space or a new line), the string is converted into a dataType and store
-    //into positions.
-    //string of character which will contains the current seek dataType
+    //The buffer is read and each value is built char by char into a string; any other char (a
+    //blank or a new line) ends it, and it is converted and stored at the next place in positions.
+    //A value longer than the buffer, or more values than the lines and the first line's columns
+    //hold, is incorrect content: both were written past their arrays.
+    char value[255];
     int l = 0;
-    char clusterID[255];
-    for(uint i = 0 ; i < size ; ++i){
-        if(buffer[i] >= '0' && buffer[i] <= '9' || buffer[i] == 'e'| buffer[i] == 'E' || buffer[i] == '+' || buffer[i] == '-' || buffer[i] == '.')
-            clusterID[l++] = buffer[i];
-        else if(l){
-            clusterID[l] = '\0';
-            double pos = atof(clusterID);
-            //The precision is lost
-            positions[k++] = static_cast<dataType>(floor(0.5 + pos));//Warning if the typedef dataType changes, change will have to be make here.
-            l = 0;
+    auto store = [&]() -> bool {
+        if(!l) return true;
+        if(k >= total) return false;
+        value[l] = '\0';
+        positions[k++] = static_cast<dataType>(floor(0.5 + atof(value)));//Warning if the typedef dataType changes, change will have to be make here.
+        l = 0;
+        return true;
+    };
+    const qsizetype size = buffer.size();
+    for(qsizetype i = 0 ; i <= size ; ++i){
+        const char c = i < size ? buffer[i] : ' ';      //the end of the file ends the last value
+        if((c >= '0' && c <= '9') || c == 'e' || c == 'E' || c == '+' || c == '-' || c == '.'){
+            if(l == static_cast<int>(sizeof(value)) - 1){
+                positions.setSize(0,0);
+                return INCORRECT_CONTENT;
+            }
+            value[l++] = c;
+        }
+        else if(!store()){
+            positions.setSize(0,0);
+            return INCORRECT_CONTENT;
         }
     }
 
-    positionFile.close();
     qDebug() << "Loading pos file into memory: "<<Timer();
 
 

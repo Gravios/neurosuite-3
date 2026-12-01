@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-01 | [NeuroScope: the position file is read within its arrays](#2026-12-01--neuroscope-the-position-file-is-read-within-its-arrays) |
 | 2026-12-01 | [klusters test: realignio_test writes no empty buffer](#2026-12-01--klusters-test-realigniotest-writes-no-empty-buffer) |
 | 2026-12-01 | [klusters selftest: edit_lock compares the Undo entries by what they are](#2026-12-01--klusters-selftest-editlock-compares-the-undo-entries-by-what-they-are) |
 | 2026-12-01 | [ndmanager: the last m_ member](#2026-12-01--ndmanager-the-last-m-member) |
@@ -410,6 +411,41 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-01 — NeuroScope: the position file is read within its arrays
+
+NeuroScope's position-file reader lost the first frame's second coordinate, and wrote past its arrays on a line longer than the first or a very long value; it now reads the first line as row 1 and refuses such files.
+
+<details>
+<summary>Details</summary>
+
+**Problem.** `PositionsProvider::loadData`, NeuroScope's reader of a position file (one line per
+video frame, the coordinates of each spot):
+- wrote the first line's coordinates down column 1 (`positions(i+1, 1)`) instead of along row 1:
+  the first frame's second coordinate was never set, and a file of fewer lines than coordinates
+  (one line of `x y`) was written past the array;
+- stored every further value at the next place with no bound: a line with more values than the
+  first was written past the array (the heap corrupted; glibc aborts);
+- built each value in a `char[255]` with no bound: a longer run of digits overflowed the stack;
+- dropped the last value when the file does not end with a new line, and then refused the file.
+
+GCC's `-Wparentheses` on that line (`== 'e' | == 'E'`) led to it.
+
+**Change.** The first line is row 1; a value past the lines times the first line's columns, or
+longer than the buffer, makes the file incorrect content (`INCORRECT_CONTENT`, as a short file
+already was); the end of the file ends the last value.
+
+**Tests.** `neuroscope_test_positions` (new; the provider's own sources): three lines of two
+coordinates load as three rows of two; a last line without a new line loads whole; a line with
+more values than the first and a 300-digit value are refused; one line of two coordinates loads;
+NEGATIVE CONTROL: one coordinate a line loads, as before.  The old reader corrupts the heap on the
+third case.
+
+**Not tested.** A real position file from a tracking session (none here).
+
+</details>
 
 ---
 
