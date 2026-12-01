@@ -63,6 +63,7 @@
 
 // application specific includes
 #include "processwidget.h"
+#include "clustercolor.h"
 #include "klusters.h"
 #include "klustersdoc.h"
 #include "configuration.h"
@@ -629,8 +630,7 @@ KlustersDoc::splitClusterByKnnVsReferences(int    sourceCluster,
     for (int newId : newClusters) {
         // Same HSV scheme used by commitTwoClusterCreation — keeps the
         // palette stable and visually consistent with other split paths.
-        color.setHsv(static_cast<int>(std::fmod(newId * 7.0, 36.0)) * 10,
-                     200, 255);
+        color = clusterHueColor(newId);
         clusterColorList->append(newId, color);
         clustersToShow.append(newId);
     }

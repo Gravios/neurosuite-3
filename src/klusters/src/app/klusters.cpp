@@ -20,6 +20,7 @@
  *                                                                         *
  ***************************************************************************/
 #include "config-klusters.h"
+#include "clustercolor.h"
 // application specific includes
 #include "klusters.h"
 #include "reservedclusters.h"
@@ -5090,8 +5091,7 @@ void KlustersApp::wsRefreshOverlay()
             const QList<int>& shown = wsView->clusters();
             for (int cid : shown) {
                 if (cid <= 1) continue;     // 0/1 = artifact/noise, drawn black/grey
-                forbiddenHues.insert(
-                    static_cast<int>(std::fmod(cid * 7.0, 36.0)) * 10);
+                forbiddenHues.insert(clusterHue(cid));
             }
         }
 

@@ -60,6 +60,7 @@
 
 // application specific includes
 #include "processwidget.h"
+#include "clustercolor.h"
 #include "klusters.h"
 #include "klustersdoc.h"
 #include "configuration.h"
@@ -387,7 +388,7 @@ void KlustersDoc::reclusteringUpdate(QList<int>& clustersToRecluster,QList<int>&
         QColor color;
         QList<int>::iterator clustersToCreate;
         for(clustersToCreate = reclusteredClusterList.begin(); clustersToCreate != reclusteredClusterList.end(); ++clustersToCreate ){
-            color.setHsv(static_cast<int>(fmod(static_cast<float>(*clustersToCreate)*7,36))*10,200,255);
+            color = clusterHueColor(*clustersToCreate);
             clusterColorList->append(*clustersToCreate,color);
             clustersToShow.append(*clustersToCreate);
         }
@@ -419,7 +420,7 @@ void KlustersDoc::reclusteringUpdate(QList<int>& clustersToRecluster,QList<int>&
         QColor color;
         QList<int>::iterator clustersToCreate;
         for(clustersToCreate = reclusteredClusterList.begin(); clustersToCreate != reclusteredClusterList.end(); ++clustersToCreate ){
-            color.setHsv(static_cast<int>(fmod(static_cast<float>(*clustersToCreate)*7,36))*10,200,255);
+            color = clusterHueColor(*clustersToCreate);
             clusterColorList->append(*clustersToCreate,color);
         }
 

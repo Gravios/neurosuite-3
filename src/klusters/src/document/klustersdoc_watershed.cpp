@@ -63,6 +63,7 @@
 
 // application specific includes
 #include "processwidget.h"
+#include "clustercolor.h"
 #include "klusters.h"
 #include "klustersdoc.h"
 #include "configuration.h"
@@ -259,8 +260,7 @@ int KlustersDoc::watershedSelectedClusters(const QList<int>& selectedClusters,
     }
     QColor color;
     for (int newId : newClusterList) {
-        color.setHsv(static_cast<int>(std::fmod(newId * 7.0, 36.0)) * 10,
-                     200, 255);
+        color = clusterHueColor(newId);
         clusterColorList->append(newId, color);
         clustersToShow.append(newId);
     }

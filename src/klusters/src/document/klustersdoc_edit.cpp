@@ -61,6 +61,7 @@
 
 // application specific includes
 #include "processwidget.h"
+#include "clustercolor.h"
 #include "klusters.h"
 #include "klustersdoc.h"
 #include "configuration.h"
@@ -140,9 +141,7 @@ int KlustersDoc::groupClusters(QList<int> clustersToGroup,KlustersView& activeVi
     prepareUndo(newClusterIdint,clustersToGroup);
 
     //Add the cluster in clusterColors.
-    QColor color;
-    color.setHsv(static_cast<int>((newClusterId*7)%36)*10,200,255);
-    clusterColorList->append(newClusterIdint,color);
+    clusterColorList->append(newClusterIdint,clusterHueColor(newClusterIdint));
 
     //Remove the clusters which were grouped
     QList<int>::iterator clustersToRemove;
@@ -377,8 +376,7 @@ void KlustersDoc::moveSpikeSubsetToCluster(int fromCluster,
     // and cluster 0 (artifact) its red -- dropChildrenToBin reaches here with
     // either bin, and a bin without a colour entry is missing from the palette.
     if (toCluster == 1 && !clusterColorList->contains(1)) {
-        QColor grey;
-        grey.setHsv(0, 0, 220);
+        const QColor grey = noiseClusterColor();
         if (clusterColorList->contains(0)) clusterColorList->insert(1, grey, 1);
         else                               clusterColorList->insert(1, grey, 0);
     }
@@ -563,8 +561,7 @@ void KlustersDoc::deleteClusters(QList<int> clustersToDelete,KlustersView& activ
         if(!clusterColorList->contains(1)){
             //Prepare the undo
             prepareUndo(1,modifiedcluster,clustersToDelete);
-            QColor color;
-            color.setHsv(0,0,220);//Cluster 1 is always gray
+            const QColor color = noiseClusterColor();   //Cluster 1 is always gray
             if(clusterColorList->contains(0)) clusterColorList->insert(static_cast<int>(1),color,1);
             else clusterColorList->insert(static_cast<int>(1),color,0);
         }
@@ -777,8 +774,7 @@ void KlustersDoc::deleteSpikesFromClusters(int destination, const SpikeSelection
         if(destination == 1 && !clusterColorList->contains(1)){
             //Prepare the undo
             prepareUndo(1,updatedClusters,emptyClusters,true);
-            QColor color;
-            color.setHsv(0,0,220);//Cluster 1 is always gray
+            const QColor color = noiseClusterColor();   //Cluster 1 is always gray
             if(clusterColorList->contains(0)) clusterColorList->insert(static_cast<int>(1),color,1);
             else clusterColorList->insert(static_cast<int>(1),color,0);
         }
@@ -900,9 +896,7 @@ void KlustersDoc::commitClusterCreation(int newId,
     // Register colour AFTER the snapshot is captured — this puts newId
     // into the post-action clusterColorList, which is what the view
     // notifications below need to look up its colour.
-    QColor color;
-    color.setHsv(static_cast<int>(std::fmod(newId * 7.0, 36.0)) * 10, 200, 255);
-    clusterColorList->append(newId, color);
+    clusterColorList->append(newId, clusterHueColor(newId));
 
     // Build clustersToShow: active view's current set + new cluster −
     // emptied clusters.
@@ -1037,8 +1031,7 @@ void KlustersDoc::commitTwoClusterCreation(int leftId,
     }
     QColor color;
     for (int newId : newClusterList) {
-        color.setHsv(static_cast<int>(std::fmod(newId * 7.0, 36.0)) * 10,
-                     200, 255);
+        color = clusterHueColor(newId);
         clusterColorList->append(newId, color);
         clustersToShow.append(newId);
     }
@@ -1397,7 +1390,7 @@ QList<int> KlustersDoc::createNewClusters(const SpikeSelection& selection, const
         QList<int>::iterator clustersToCreate;
         std::sort(newClusters.begin(), newClusters.end());
         for (clustersToCreate = newClusters.begin(); clustersToCreate != newClusters.end(); ++clustersToCreate ){
-            color.setHsv(static_cast<int>(fmod(static_cast<float>(*clustersToCreate)*7,36))*10,200,255);
+            color = clusterHueColor(*clustersToCreate);
             clusterColorList->append(*clustersToCreate,color);
             clustersToShow.append(*clustersToCreate);
         }

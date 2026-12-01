@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-01 | [klusters: one rule for a cluster's colour](#2026-12-01--klusters-one-rule-for-a-clusters-colour) |
 | 2026-12-01 | [klusters: unused functions removed](#2026-12-01--klusters-unused-functions-removed) |
 | 2026-12-01 | [libklustersshared: a colour list asked about an entry it does not hold](#2026-12-01--libklustersshared-a-colour-list-asked-about-an-entry-it-does-not-hold) |
 | 2026-12-01 | [NeuroScope: no trajectory is drawn from a position file that is not open](#2026-12-01--neuroscope-no-trajectory-is-drawn-from-a-position-file-that-is-not-open) |
@@ -402,6 +403,31 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-01 — klusters: one rule for a cluster's colour
+
+The colour a new cluster gets was spelt out at 16 places in three ways; it is now `clustercolor.h`, and no colour changes.
+
+<details>
+<summary>Details</summary>
+
+**Problem.** The colour of a new cluster, `hue = 10 * ((7 * id) mod 36)` at saturation 200 and
+value 255, with cluster 1 grey, was written out at each place a cluster is made — opening a
+clustering, a split, a merge, a recluster, a watershed or dip split, the child layer — 13 times in
+three spellings (double `fmod`, float `fmod`, integer `%`), and the grey 6 times.  A change to
+the scheme had to find every copy.
+
+**Change.** `data/clustercolor.h`: `clusterHue(id)`, `clusterHueColor(id)`,
+`noiseClusterColor()` and `defaultClusterColor(id)` (grey for 1, the hue otherwise).  The 16
+places call them (7 files; 23 lines in place of 40).  No colour changes.
+
+**Tests.** `klusters_test_clustercolor` (new): for every id from 0 to 200000 the helpers give the
+colour of each of the three old spellings, and the opened clustering's grey for 1; NEGATIVE
+CONTROL: ids 5 and 6 differ.
+
+</details>
 
 ---
 

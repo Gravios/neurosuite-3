@@ -63,6 +63,7 @@
 
 // application specific includes
 #include "processwidget.h"
+#include "clustercolor.h"
 #include "klusters.h"
 #include "reservedclusters.h"
 #include "klustersdoc.h"
@@ -340,10 +341,7 @@ bool KlustersDoc::loadChildClustering(QString& errorInformation){
     childColorList = new ItemColors();
     const QList<dataType> kids = childData->clusterIds();
     for (dataType id : kids){
-        QColor color;
-        if (id == 1) color.setHsv(0,0,220);
-        else color.setHsv(static_cast<int>(fmod(static_cast<double>(id)*7,36))*10,200,255);
-        childColorList->append(static_cast<int>(id), color);
+        childColorList->append(static_cast<int>(id), defaultClusterColor(static_cast<int>(id)));
     }
     buildHierarchyMaps();
     {
@@ -1445,9 +1443,7 @@ int KlustersDoc::promoteChildren(const QList<int>& childrenIn, KlustersView& act
             // Coloured after the first move so a Ctrl+Z reverting that move also
             // drops the colour.
             if (!clusterColorList->contains(newId)){
-                QColor color;
-                color.setHsv(static_cast<int>(fmod(static_cast<double>(newId) * 7, 36)) * 10, 200, 255);
-                clusterColorList->append(newId, color);
+                clusterColorList->append(newId, clusterHueColor(newId));
             }
         }
     }
@@ -1636,10 +1632,7 @@ void KlustersDoc::syncChildColors(){
     const QList<dataType> ids = childData->clusterIds();
     for (dataType id : ids){
         if (!childColorList->contains(static_cast<int>(id))){
-            QColor color;
-            if (id == 1) color.setHsv(0, 0, 220);
-            else color.setHsv(static_cast<int>(fmod(static_cast<double>(id) * 7, 36)) * 10, 200, 255);
-            childColorList->append(static_cast<int>(id), color);
+            childColorList->append(static_cast<int>(id), defaultClusterColor(static_cast<int>(id)));
         }
     }
 }

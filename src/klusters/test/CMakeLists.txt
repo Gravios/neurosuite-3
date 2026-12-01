@@ -122,6 +122,15 @@ add_test(NAME klusters_test_realignio COMMAND klusters_test_realignio)
 
 # Reserved clusters -- what an edit may do to the clusters a fiber-kit chunk
 # run reserved (header-only; types.h from libklustersshared).
+# The colour a cluster id is given (clustercolor.h), against the formulas it replaced.
+if(Qt6_FOUND)
+    add_executable(klusters_test_clustercolor clustercolor_test.cpp)
+    target_compile_features(klusters_test_clustercolor PRIVATE cxx_std_20)
+    target_include_directories(klusters_test_clustercolor PRIVATE ${_klu_inc})
+    target_link_libraries(klusters_test_clustercolor PRIVATE Qt6::Gui)
+    add_test(NAME klusters_test_clustercolor COMMAND klusters_test_clustercolor)
+endif()
+
 add_executable(klusters_test_reservedclusters reservedclusters_test.cpp)
 target_compile_features(klusters_test_reservedclusters PRIVATE cxx_std_20)
 target_include_directories(klusters_test_reservedclusters PRIVATE ${_klu_inc} "${_shared}")

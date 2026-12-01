@@ -68,6 +68,7 @@
 
 // application specific includes
 #include "processwidget.h"
+#include "clustercolor.h"
 #include "klusters.h"
 #include "klustersdoc.h"
 #include "klustersjobpool.h"
@@ -602,12 +603,7 @@ int KlustersDoc::openDocument(const QString &url,QString& errorInformation, cons
     QList<dataType> clusterList = clusteringData->clusterIds();
     QList<dataType>::iterator it;
     for(it = clusterList.begin(); it != clusterList.end(); ++it){
-        QColor color;
-        if(*it == 1)
-            color.setHsv(0,0,220);//Cluster 1 is always gray
-        else
-            color.setHsv(static_cast<int>(fmod(static_cast<double>(*it)*7,36))*10,200,255);
-        clusterColorList->append(static_cast<int>(*it),color);
+        clusterColorList->append(static_cast<int>(*it),defaultClusterColor(static_cast<int>(*it)));
     }
 
 
