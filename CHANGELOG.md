@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-01 | [klusters, plugins: 64-bit file offsets on Windows](#2026-12-01--klusters-plugins-64-bit-file-offsets-on-windows) |
 | 2026-12-01 | [klusters: two undefined conversions in the views](#2026-12-01--klusters-two-undefined-conversions-in-the-views) |
 | 2026-12-01 | [klusters, neuroscope, ndmanager: no slot runs on a window being destroyed](#2026-12-01--klusters-neuroscope-ndmanager-no-slot-runs-on-a-window-being-destroyed) |
 | 2026-12-01 | [klusters: the trace view reads the time of the feature space shown](#2026-12-01--klusters-the-trace-view-reads-the-time-of-the-feature-space-shown) |
@@ -391,6 +392,24 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-01 — klusters, plugins: 64-bit file offsets on Windows
+
+Three readers still positioned with fseek/ftell, whose long is 32 bits on Windows, and read past 2 GiB at a wrapped offset (found by the 2026-12-01 audit).
+
+<details>
+<summary>Details</summary>
+
+- `fseek` / `ftell` take and return a `long`, 32 bits on Windows. Three places still used them on files that pass 2 GiB:
+  - **Klusters' `SpkReader`**, the non-POSIX branch (Windows): every `.spk` record past 2 GiB was read at a wrapped offset. A super-sampled space of a long session is that size (0312 group 8: 680 MB at base rate, about 2.7 GB at x4).
+  - **`process_drifttracker`**: the size of the `.res` and the offset of each `.spk` row.
+  - **`process_pca_multichannel`**: the size of its input.
+- They use `core/fileio64.hpp` (`fseek64`, `fileSize64`), as the other plugins already do.
+- **Not tested:** there is no Windows build here. The Linux build compiles the two plugins, and the `SpkReader` branch was checked with a syntax-only compile.
+
+</details>
 
 ---
 

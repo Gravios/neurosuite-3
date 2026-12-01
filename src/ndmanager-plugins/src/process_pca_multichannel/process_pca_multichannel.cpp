@@ -9,6 +9,7 @@
 #include "process_pca_multichannel.h"
 #include "progressbar.h"
 
+#include <neurosuite/core/fileio64.hpp>
 #include <gsl/gsl_eigen.h>
 #include <gsl/gsl_blas.h>
 
@@ -614,9 +615,7 @@ int main(int argc, char *argv[]) {
     }
     long long nBytes;
     if (args.isInputFileProvided) {
-        std::fseek(fin, 0, SEEK_END);
-        nBytes = std::ftell(fin);
-        std::fseek(fin, 0, SEEK_SET);
+        nBytes = neurosuite::core::fileSize64(args.inputFileName);   // 64-bit: ftell is a 32-bit long on Windows
     } else {
         nBytes = args.inputSize;
     }

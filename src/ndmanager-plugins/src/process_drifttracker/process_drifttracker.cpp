@@ -122,6 +122,7 @@
 
 #include <algorithm>
 #include <neurosuite/core/databank.hpp>   // which directory a group's files are in
+#include <neurosuite/core/fileio64.hpp>
 #include <neurosuite/core/fileops.hpp>
 #include <cerrno>
 #include <cmath>
@@ -615,11 +616,10 @@ bool readResFile(const std::string& path, std::vector<int64_t>& out)
                      path.c_str(), errno);
         return false;
     }
-    std::fseek(f, 0, SEEK_END);
-    const long sz = std::ftell(f);
-    std::fseek(f, 0, SEEK_SET);
-    if (sz <= 0 || sz % static_cast<long>(sizeof(int64_t)) != 0) {
-        std::fprintf(stderr, "ERROR: %s has odd size %ld\n", path.c_str(), sz);
+    // 64-bit size and offsets: long is 32 bits on Windows (a .res or .spk past 2 GiB).
+    const std::int64_t sz = neurosuite::core::fileSize64(path);
+    if (sz <= 0 || sz % static_cast<std::int64_t>(sizeof(int64_t)) != 0) {
+        std::fprintf(stderr, "ERROR: %s has odd size %lld\n", path.c_str(), static_cast<long long>(sz));
         std::fclose(f);
         return false;
     }
@@ -682,8 +682,8 @@ bool readSpkRow(std::FILE* f, size_t spikeIdx, int nChan, int nSamp,
                 std::vector<int16_t>& out)
 {
     const size_t row = static_cast<size_t>(nChan) * nSamp;
-    const long   off = static_cast<long>(spikeIdx * row * sizeof(int16_t));
-    if (std::fseek(f, off, SEEK_SET) != 0) return false;
+    const std::int64_t off = static_cast<std::int64_t>(spikeIdx * row * sizeof(int16_t));
+    if (neurosuite::core::fseek64(f, off, SEEK_SET) != 0) return false;
     out.resize(row);
     return std::fread(out.data(), sizeof(int16_t), row, f) == row;
 }

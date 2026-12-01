@@ -11,6 +11,7 @@
 #include <QHash>
 #include <cstdio>
 #include <cstring>
+#include <neurosuite/core/fileio64.hpp>
 #endif
 
 SpkReader::~SpkReader()
@@ -94,7 +95,8 @@ bool SpkReader::read(void* dst, qint64 bytes, qint64 offset)
     QMutexLocker lk(&mutex);
     FILE* f = std::fopen(QFile::encodeName(filePath).constData(), "rb");
     if (!f) return false;
-    bool ok = std::fseek(f, static_cast<long>(offset), SEEK_SET) == 0
+    // fseek takes a long, 32 bits on Windows: a .spk record past 2 GiB was read at a wrapped offset.
+    bool ok = neurosuite::core::fseek64(f, static_cast<std::int64_t>(offset), SEEK_SET) == 0
               && std::fread(dst, 1, static_cast<size_t>(bytes), f)
                      == static_cast<size_t>(bytes);
     std::fclose(f);
