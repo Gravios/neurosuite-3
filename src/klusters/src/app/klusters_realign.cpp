@@ -718,11 +718,11 @@ void KlustersApp::slotPcaAlignAllClusters()
     startRealignBatchWorker(clusters, realignBatchArgs);
 }
 
-void KlustersApp::applyRealignResult(bool ok, int nShifted,
-                                     QVector<float> meanBefore,
-                                     QVector<float> meanAfter,
-                                     QString backupBase,
-                                     int nChan, int nSamp)
+void KlustersApp::applyRealignResult(bool ok, int /*nShifted*/,
+                                     QVector<float> /*meanBefore*/,
+                                     QVector<float> /*meanAfter*/,
+                                     QString /*backupBase*/,
+                                     int /*nChan*/, int /*nSamp*/)
 {
     // (Batch / PCA-Center Align All completes via slotRealignClusterDone +
     // slotRealignBatchFinished, not through here; applyRealignResult is the

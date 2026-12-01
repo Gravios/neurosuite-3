@@ -46,7 +46,7 @@ QVariant ProcessListBoxItem::data ( int role ) const
 }
 
 
-ProcessWidget::ProcessWidget(QWidget *parent, const char *name)
+ProcessWidget::ProcessWidget(QWidget *parent, const char* /*name*/)
     : QListWidget(parent)
 {   
     //No selection will be possible

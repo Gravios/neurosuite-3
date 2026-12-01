@@ -198,7 +198,7 @@ public:
 
 protected:
     void customEvent (QEvent *event) override;
-    void showEvent(QShowEvent* event)override {slotUpdateParameterBar();}
+    void showEvent(QShowEvent* /*event*/)override {slotUpdateParameterBar();}
 
     /** Event filter to catch right click for contextual menu.
     * @param object target object for the event.

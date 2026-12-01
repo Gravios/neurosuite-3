@@ -171,7 +171,7 @@ public Q_SLOTS:
     /**Changes the current mode, call by a selection of a tool
   * @param selectedMode new mode of drawing (selection or zoom)
   */
-    inline void setMode(BaseFrame::Mode selectedMode) override {}
+    inline void setMode(BaseFrame::Mode /*selectedMode*/) override {}
 
     /**
   * Updates the clusters which have been modified by the suppression of spikes
@@ -182,7 +182,7 @@ public Q_SLOTS:
   * @param isModifiedByDeletion true if the clusters of @p modifiedClusters have been modified
   * by the deletion of spikes (moved to cluster 0 or 1, cluster of artifact and cluster of noise respectively).
   */
-    inline void updateClusters(QList<int>& modifiedClusters,bool active,bool isModifiedByDeletion) override {
+    inline void updateClusters(QList<int>& modifiedClusters,bool active,bool /*isModifiedByDeletion*/) override {
         spikesRemovedFromClusters(modifiedClusters,active);
     }
 

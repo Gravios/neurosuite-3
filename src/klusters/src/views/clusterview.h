@@ -401,7 +401,7 @@ public Q_SLOTS:
   * @param clusterId cluster Id for which the color have changed.
   * @param active true if the view is the active one, false otherwise.
   */
-    virtual void singleColorUpdate(int clusterId,bool active) override {
+    virtual void singleColorUpdate(int clusterId,bool /*active*/) override {
         addClusterToUpdate(clusterId);
     }
 
@@ -411,7 +411,7 @@ public Q_SLOTS:
   * @param clusterId cluster Id to add to the clusters already drawn
   * @param active true if the view is the active one, false otherwise.
   */
-    void addClusterToView(int clusterId,bool active) override {
+    void addClusterToView(int clusterId,bool /*active*/) override {
         tsneDropIfActive();
         addClusterToUpdate(clusterId);
     }
@@ -421,7 +421,7 @@ public Q_SLOTS:
   * @param clusterId cluster Id to remove.
   * @param active true if the view is the active one, false otherwise.
   */
-    void removeClusterFromView(int clusterId,bool active) override {tsneDropIfActive(); redraw();}
+    void removeClusterFromView(int /*clusterId*/,bool /*active*/) override {tsneDropIfActive(); redraw();}
 
     /**
   * Adds a newly created cluster to those already shown.
@@ -430,7 +430,7 @@ public Q_SLOTS:
   * @param clusterId cluster Id to add to the clusters already drawn
   * @param active true if the view is the active one, false otherwise.
   */
-    void addNewClusterToView(QList<int>& fromClusters,int clusterId,bool active) override {
+    void addNewClusterToView(QList<int>& /*fromClusters*/,int clusterId,bool /*active*/) override {
         tsneDropIfActive();
         addClusterToUpdate(clusterId);
     }
@@ -441,7 +441,7 @@ public Q_SLOTS:
   * @param clusterId cluster Id to add to the clusters already drawn
   * @param active true if the view is the active one, false otherwise.
   */
-    void addNewClusterToView(int clusterId,bool active) override {
+    void addNewClusterToView(int clusterId,bool /*active*/) override {
         tsneDropIfActive();
         addClusterToUpdate(clusterId);
     }
@@ -452,7 +452,7 @@ public Q_SLOTS:
   * @param fromClusters list of clusters from which the spikes have been taken.
   * @param active true if the view is the active one, false otherwise.
   */
-    void spikesRemovedFromClusters(QList<int>& fromClusters,bool active) override {tsneDropIfActive(); redraw();}
+    void spikesRemovedFromClusters(QList<int>& /*fromClusters*/,bool /*active*/) override {tsneDropIfActive(); redraw();}
 
     /**
   * Update the content of the widget due to the addition of spikes in a cluster.
@@ -460,7 +460,7 @@ public Q_SLOTS:
   * @param clusterId cluster Id to which the spikes have been added
   * @param active true if the view is the active one, false otherwise.
   */
-    void spikesAddedToCluster(int clusterId,bool active) override {
+    void spikesAddedToCluster(int clusterId,bool /*active*/) override {
         tsneDropIfActive();
         addClusterToUpdate(clusterId);
     }
@@ -484,7 +484,7 @@ public Q_SLOTS:
   * @param isModifiedByDeletion true if the clusters of @p modifiedClusters have been modified
   * by the deletion of spikes (moved to cluster 0 or 1, cluster of artifact and cluster of noise respectively).
   */
-    void updateClusters(QList<int>& modifiedClusters,bool active,bool isModifiedByDeletion) override {
+    void updateClusters(QList<int>& /*modifiedClusters*/,bool /*active*/,bool isModifiedByDeletion) override {
         tsneDropIfActive();
         if(isModifiedByDeletion) redraw();
     }
@@ -497,7 +497,7 @@ public Q_SLOTS:
   * @param modifiedClusters list of clusters from which spikes were taken from.
   * @param active true if the view is the active one, false otherwise.
   */
-    void undoUpdateClusters(QList<int>& modifiedClusters,bool active) override {tsneDropIfActive(); redraw();}
+    void undoUpdateClusters(QList<int>& /*modifiedClusters*/,bool /*active*/) override {tsneDropIfActive(); redraw();}
 
     /**Updates the time interval in second and in recording unit using @p step given in second.
   * @param step the interval to use in second.

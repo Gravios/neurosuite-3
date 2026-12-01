@@ -93,13 +93,13 @@ public Q_SLOTS:
   * @param dimensionX
   * @param dimensionY
   */
-    virtual void updatedDimensions(int dimensionX, int dimensionY) {}
+    virtual void updatedDimensions(int /*dimensionX*/, int /*dimensionY*/) {}
 
     /**Updates the view only for one cluster for which the color has been changed
   * @param clusterId cluster Id for which the color have changed.
   * @param active true if the view is the active one, false otherwise.
   */
-    virtual void singleColorUpdate(int clusterId,bool active) {}
+    virtual void singleColorUpdate(int /*clusterId*/,bool /*active*/) {}
 
     /**
   * Adds an additional cluster to those already shown.
@@ -107,14 +107,14 @@ public Q_SLOTS:
   * @param clusterId cluster Id to add to the clusters already drawn
   * @param active true if the view is the active one, false otherwise.
   */
-    virtual void addClusterToView(int clusterId,bool active) {}
+    virtual void addClusterToView(int /*clusterId*/,bool /*active*/) {}
 
     /**
   * Removes a cluster from those already shown.
   * @param clusterId cluster Id to remove.
   * @param active true if the view is the active one, false otherwise.
   */
-    virtual void removeClusterFromView(int clusterId,bool active) {}
+    virtual void removeClusterFromView(int /*clusterId*/,bool /*active*/) {}
 
     /**
   * Adds a newly created cluster to those already shown.
@@ -123,7 +123,7 @@ public Q_SLOTS:
   * @param clusterId cluster Id to add to the clusters already drawn
   * @param active true if the view is the active one, false otherwise.
   */
-    virtual void addNewClusterToView(QList<int>& fromClusters,int clusterId,bool active) {}
+    virtual void addNewClusterToView(QList<int>& /*fromClusters*/,int /*clusterId*/,bool /*active*/) {}
 
     /**
   * Adds a newly created cluster to those already shown.
@@ -131,7 +131,7 @@ public Q_SLOTS:
   * @param clusterId cluster Id to add to the clusters already drawn
   * @param active true if the view is the active one, false otherwise.
   */
-    virtual void addNewClusterToView(int clusterId,bool active) {}
+    virtual void addNewClusterToView(int /*clusterId*/,bool /*active*/) {}
 
     /**
   * Updates the content of the widget due to the removal of spikes in a cluster.
@@ -139,7 +139,7 @@ public Q_SLOTS:
   * @param fromClusters list of clusters from which the spikes have been taken.
   * @param active true if the view is the active one, false otherwise.
   */
-    virtual void spikesRemovedFromClusters(QList<int>& fromClusters,bool active) {}
+    virtual void spikesRemovedFromClusters(QList<int>& /*fromClusters*/,bool /*active*/) {}
 
     /**
   * Updates the content of the widget due to the addition of spikes in a cluster.
@@ -147,7 +147,7 @@ public Q_SLOTS:
   * @param clusterId cluster Id to which the spikes have been added
   * @param active true if the view is the active one, false otherwise.
   */
-    virtual void spikesAddedToCluster(int clusterId,bool active) {}
+    virtual void spikesAddedToCluster(int /*clusterId*/,bool /*active*/) {}
 
     /**Method called when no spikes have been found in a polygon of selection
   */
@@ -162,7 +162,7 @@ public Q_SLOTS:
   * @param isModifiedByDeletion true if the clusters of @p modifiedClusters have been modified
   * by the deletion of spikes (moved to cluster 0 or 1, cluster of artifact abd cluster of noise respectively).
   */
-    virtual void updateClusters(QList<int>& modifiedClusters,bool active,bool isModifiedByDeletion) {}
+    virtual void updateClusters(QList<int>& /*modifiedClusters*/,bool /*active*/,bool /*isModifiedByDeletion*/) {}
 
     /**
   * Updates the clusters which have been modified by the suppression of spikes
@@ -172,7 +172,7 @@ public Q_SLOTS:
   * @param modifiedClusters list of clusters from which spikes were taken from.
   * @param active true if the view is the active one, false otherwise.
   */
-    virtual void undoUpdateClusters(QList<int>& modifiedClusters,bool active) {}
+    virtual void undoUpdateClusters(QList<int>& /*modifiedClusters*/,bool /*active*/) {}
     /**Enables the caller to know if there is any thread running launch by the viewWidget.*/
     virtual bool isThreadsRunning() const {return false;}
     /** Stop and delete all in-flight data-fetch threads.  Safe to call
@@ -193,7 +193,7 @@ public Q_SLOTS:
   * @param metrics object providing information about the printer.
   * @param whiteBackground true if the printed background has to be white, false otherwise.
   */
-    virtual void print(QPainter& printPainter,int width,int height, bool whiteBackground) {}
+    virtual void print(QPainter& /*printPainter*/,int /*width*/,int /*height*/, bool /*whiteBackground*/) {}
 public: 
     //Members
 

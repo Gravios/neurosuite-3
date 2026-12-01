@@ -90,7 +90,7 @@ void DockArea::addDockWidget ( Qt::DockWidgetArea pArea, QDockWidget * pDockwidg
     mMainWindow.addDockWidget ( pArea,pDockwidget );
 }
 
-void DockArea::setupConnection ( QWidget * pWidget ) {
+void DockArea::setupConnection ( QWidget * /*pWidget*/ ) {
 
     //connect ( this, SIGNAL ( contentToUpdate ( ) ),pWidget, SLOT ( updateContent () ) );
     //connect ( this, SIGNAL ( sig_backgroundColorChanged ( QColor ) ),pWidget, SLOT ( slotChangeBackgroundColor ( QColor ) ) );

@@ -250,7 +250,7 @@ void QPageViewPrivate::_k_pageSelected(const QItemSelection &index, const QItemS
   emit q->currentPageChanged(currentIndex, previousIndex);
 }
 
-void QPageViewPrivate::updateTitleWidget(const QModelIndex& index)
+void QPageViewPrivate::updateTitleWidget(const QModelIndex& /*index*/)
 {
     //Q_Q(QPageView);
 }

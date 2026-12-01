@@ -303,7 +303,7 @@ void PositionView::drawPositions(QPainter& painter){
     }
 }
 
-void PositionView::print(QPainter& printPainter,int width, int height,bool whiteBackground,const QImage &backgroundForPrinting){
+void PositionView::print(QPainter& printPainter,int /*width*/, int /*height*/,bool whiteBackground,const QImage &backgroundForPrinting){
     //first  print the information on the file: name and position in the file.
     int nbMinutes = static_cast<int>(startTime / 60000.0);
     float remainingSeconds = static_cast<float>(fmod(static_cast<double>(startTime),60000));
@@ -376,7 +376,7 @@ void PositionView::changeBackgroundColor(const QColor &color)
     BaseFrame::changeBackgroundColor(color);
 }
 
-void PositionView::dataAvailable(QHash<QString, EventData*>& eventsData,QMap<QString, QList<int> >& selectedEvents,QHash<QString, ItemColors*>& providerItemColors,QObject* initiator,double samplingRate){
+void PositionView::dataAvailable(QHash<QString, EventData*>& eventsData,QMap<QString, QList<int> >& selectedEvents,QHash<QString, ItemColors*>& providerItemColors,QObject* /*initiator*/,double samplingRate){
     //Update the list of selected events.
     this->selectedEvents.clear();
     QMap<QString, QList<int> >::Iterator providersIterator;
@@ -468,7 +468,7 @@ void PositionView::drawEvents(QPainter& painter){
     }
 }
 
-void PositionView::eventColorUpdate(const QColor &color,const QString &name, int eventId, bool active){
+void PositionView::eventColorUpdate(const QColor &/*color*/,const QString &/*name*/, int /*eventId*/, bool active){
     if(active){
         drawContentsMode = REDRAW ;
         update();

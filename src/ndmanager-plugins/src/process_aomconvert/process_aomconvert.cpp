@@ -72,8 +72,9 @@ static const long   DEFAULT_CHUNK  = 10'000'000L;
 static const int    DEFAULT_GROUPS = 8;
 
 // ── chi-squared ppf (Wilson-Hilferty approximation, accurate to <0.1% for df≥3) ──
-// Returns x such that P(chi2(df) ≤ x) = p.
-static double chi2ppf(double p, int df)
+// Returns x such that P(chi2(df) ≤ x) = p, for p = 0.9999 only: z below is that quantile, and the
+// one caller asks for it.
+static double chi2ppf(double /*p*/, int df)
 {
     // For p=0.9999 the Wilson-Hilferty approximation gives <0.1% error for df≥3.
     // Reference: Abramowitz & Stegun 26.4.17

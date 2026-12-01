@@ -528,7 +528,7 @@ public:
   * @param time initial time of the modified event.
   * @param active true if the view is the active one, false otherwise.
   */
-    void updateEvents(const QString& providerName,int eventId,float time,bool active){
+    void updateEvents(const QString& providerName,int /*eventId*/,float time,bool active){
         emit updateEvents(active,providerName,time);
         emit updateEventDisplay();
     }

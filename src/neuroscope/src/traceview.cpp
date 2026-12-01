@@ -2987,7 +2987,7 @@ void TraceView::mouseMoveEvent(QMouseEvent* event){
     BaseFrame::mouseMoveEvent(event);
 }
 
-void TraceView::resizeEvent(QResizeEvent *event)
+void TraceView::resizeEvent(QResizeEvent* /*event*/)
 {
     drawContentsMode = REDRAW;
     resized = true;
@@ -4255,7 +4255,7 @@ void TraceView::updateWaveformInformation(int nbSamplesBefore, int nbSamplesAfte
     }
 }
 
-void TraceView::print(QPainter& printPainter,int width, int height,bool whiteBackground){
+void TraceView::print(QPainter& printPainter,int width, int /*height*/,bool whiteBackground){
     //Draw the double buffer (pixmap) by copying it into the printer device throught the painter.
     QRect viewportOld = QRect(viewport.left(),viewport.top(),viewport.width(),viewport.height());
 
@@ -5086,7 +5086,7 @@ void TraceView::scaleBackgroundImage(){
     }
 }
 
-void TraceView::groupColorUpdate(int groupId,bool active){
+void TraceView::groupColorUpdate(int /*groupId*/,bool active){
     //Everything has to be redraw
     drawContentsMode = REDRAW ;
     if (active)

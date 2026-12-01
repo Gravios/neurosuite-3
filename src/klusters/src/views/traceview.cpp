@@ -3872,7 +3872,7 @@ void TraceView::skipStatusChanged(const QList<int>& skipped){
     }
 }
 
-void TraceView::clusterColorUpdate(const QString &name,int clusterId,bool active){
+void TraceView::clusterColorUpdate(const QString &/*name*/,int /*clusterId*/,bool active){
     //redraw everything
     if(active){
         invalidate(REDRAW);
@@ -3890,7 +3890,7 @@ void TraceView::updateWaveformInformation(int samplesBefore, int samplesAfter,bo
     }
 }
 
-void TraceView::print(QPainter& printPainter,int width,int height, bool whiteBackground){
+void TraceView::print(QPainter& printPainter,int width,int /*height*/, bool whiteBackground){
     //Draw the double buffer (pixmap) by copying it into the printer device throught the painter.
     QRect viewportOld = QRect(viewport.left(),viewport.top(),viewport.width(),viewport.height());
 
@@ -4064,7 +4064,7 @@ void TraceView::updateNoneBrowsingEventList(QString providerName,const QList<int
     eventsNotUsedForBrowsing.insert(providerName,events);
 }
 
-void TraceView::eventColorUpdate(QString name,int eventId,bool active){
+void TraceView::eventColorUpdate(QString /*name*/,int /*eventId*/,bool active){
     if(active){
         invalidate(REDRAW);
         update();

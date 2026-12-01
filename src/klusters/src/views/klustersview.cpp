@@ -1081,7 +1081,7 @@ void KlustersView::browseToAdjacentSpike(bool forward){
     traceWidget->moveToTime(ms);
 }
 
-void KlustersView::closeEvent(QCloseEvent* e){
+void KlustersView::closeEvent(QCloseEvent* /*e*/){
 
     // DO NOT CALL QWidget::closeEvent(e) here !!
     // This will accept the closing by QCloseEvent::accept() by default.
@@ -2004,7 +2004,7 @@ QList< QList<int>* >  KlustersView::getRedoList(){
     return  redoList;
 }
 
-void KlustersView::setConnections(DisplayType displayType, QWidget* view,QDockWidget* dockWidget){
+void KlustersView::setConnections(DisplayType displayType, QWidget* view,QDockWidget* /*dockWidget*/){
     //Connection(s) common to all widgets.
     connect(this, &KlustersView::updateContents, view, [view](){ view->update(); });
 

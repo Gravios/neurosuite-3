@@ -675,7 +675,7 @@ void QExtendDialog::showButton( ButtonCode id, bool state )
   if ( button )
     state ? button->show() : button->hide();
 }
-void QExtendDialog::setButtonMenu( ButtonCode id, QMenu *menu, ButtonPopupMode popupmode)
+void QExtendDialog::setButtonMenu( ButtonCode id, QMenu *menu, ButtonPopupMode /*popupmode*/)
 {
   QPushButton *button = this->button( id );
   if ( button ) {

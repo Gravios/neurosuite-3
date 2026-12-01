@@ -1204,7 +1204,7 @@ void ErrorMatrixView::newClusterAdded(QList<int>& fromClusters,int clusterId,QLi
     invalidate(REDRAW);
 }
 
-void ErrorMatrixView::newClustersAdded(QMap<int,int>& fromToNewClusterIds,QList<int>& emptiedClusters){
+void ErrorMatrixView::newClustersAdded(QMap<int,int>& fromToNewClusterIds,QList<int>& /*emptiedClusters*/){
     QList<int> fromClusters = fromToNewClusterIds.keys();
 
     //Store all the clusters from where spikes have been taken, used in the error matrix,
@@ -1295,7 +1295,7 @@ void ErrorMatrixView::renumber(QMap<int,int>& clusterIdsOldNew){
     invalidate(REDRAW);
 }
 
-void ErrorMatrixView::undoRenumbering(QMap<int,int>& clusterIdsNewOld){
+void ErrorMatrixView::undoRenumbering(QMap<int,int>& /*clusterIdsNewOld*/){
     if(nbActions > 0){
         renumbering.remove(nbActions);
         if(renumbering.isEmpty())
@@ -1325,7 +1325,7 @@ void ErrorMatrixView::undoRenumbering(QMap<int,int>& clusterIdsNewOld){
     }
 }
 
-void ErrorMatrixView::undoAdditionModification(QList<int>& addedClusters,QList<int>& updatedClusters){
+void ErrorMatrixView::undoAdditionModification(QList<int>& /*addedClusters*/,QList<int>& updatedClusters){
     if(nbActions > 0){
         nbActions--;
         nbRedo++;
@@ -1444,7 +1444,7 @@ void ErrorMatrixView::undoModification(QList<int>& updatedClusters){
 }
 
 
-void ErrorMatrixView::redoRenumbering(QMap<int,int>& clusterIdsOldNew){
+void ErrorMatrixView::redoRenumbering(QMap<int,int>& /*clusterIdsOldNew*/){
     if(nbPreviousRedo == 1){
         nbPreviousRedo--;
         isNotUpToDate = false;
@@ -1473,7 +1473,7 @@ void ErrorMatrixView::redoRenumbering(QMap<int,int>& clusterIdsOldNew){
 }
 
 
-void ErrorMatrixView::redoAdditionModification(QList<int>& addedClusters,QList<int>& modifiedClusters,bool isModifiedByDeletion,QList<int>& deletedClusters){
+void ErrorMatrixView::redoAdditionModification(QList<int>& /*addedClusters*/,QList<int>& modifiedClusters,bool /*isModifiedByDeletion*/,QList<int>& deletedClusters){
     if(nbPreviousRedo == 1){
         nbPreviousRedo--;
         isNotUpToDate = false;
@@ -1511,7 +1511,7 @@ void ErrorMatrixView::redoAdditionModification(QList<int>& addedClusters,QList<i
 }
 
 
-void ErrorMatrixView::redoAddition(QList<int>& addedClusters,QList<int>& deletedClusters){
+void ErrorMatrixView::redoAddition(QList<int>& /*addedClusters*/,QList<int>& deletedClusters){
     if(nbPreviousRedo == 1){
         nbPreviousRedo--;
         isNotUpToDate = false;
@@ -1556,7 +1556,7 @@ void ErrorMatrixView::redoAddition(QList<int>& addedClusters,QList<int>& deleted
 }
 
 
-void ErrorMatrixView::redoModification(QList<int>& updatedClusters,bool isModifiedByDeletion,QList<int>& deletedClusters){
+void ErrorMatrixView::redoModification(QList<int>& updatedClusters,bool /*isModifiedByDeletion*/,QList<int>& deletedClusters){
     if(nbPreviousRedo == 1){
         nbPreviousRedo--;
         isNotUpToDate = false;

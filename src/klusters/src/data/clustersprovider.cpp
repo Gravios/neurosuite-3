@@ -27,7 +27,7 @@
 #include <neurosuite/core/custody.hpp>   // shared anchor parser (clu/clc/...)
 
 
-ClustersProvider::ClustersProvider(const QString& fileUrl,double rate,double currentSamplingRate,Data& clData,dataType maxTime)
+ClustersProvider::ClustersProvider(const QString& fileUrl,double rate,double /*currentSamplingRate*/,Data& clData,dataType maxTime)
     : DataProvider(fileUrl),
       samplingRate(rate),
       clusteringData(clData),

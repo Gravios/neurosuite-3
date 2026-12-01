@@ -185,7 +185,7 @@ public:
   * @param groupId id of the group for which the color have been changed.
   * @param active true if the view is the active one, false otherwise.
   */
-    void groupColorUpdate(int groupId,bool active){
+    void groupColorUpdate(int /*groupId*/,bool active){
         //Everything has to be redraw
         drawContentsMode = REDRAW ;
         if(active) update();
@@ -571,7 +571,7 @@ protected:
   * The window is recomputed.
   * @param event resize event.
   */
-    void resizeEvent(QResizeEvent* event) override {
+    void resizeEvent(QResizeEvent* /*event*/) override {
         drawContentsMode = REDRAW;
         resized = true;
     }

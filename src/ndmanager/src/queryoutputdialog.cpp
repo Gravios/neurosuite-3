@@ -13,7 +13,7 @@
 #include <QDialogButtonBox>
 
 QueryOutputDialog::QueryOutputDialog(const QString& htmlText, const QString& queryResult,
-                                     QWidget *parent, const QString& caption, const QString& urltext) :
+                                     QWidget *parent, const QString& caption, const QString& /*urltext*/) :
     QDialog(parent),
     htmlText(htmlText),
     queryResult(queryResult)

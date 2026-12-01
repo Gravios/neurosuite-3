@@ -57,7 +57,7 @@ EventsProvider::EventsProvider(const QString& fileUrl,double rate,int position)
 EventsProvider::~EventsProvider(){
 }
 
-void EventsProvider::requestData(long startTime,long endTime,QObject* initiator,long startTimeInRecordingUnits){
+void EventsProvider::requestData(long startTime,long endTime,QObject* initiator,long /*startTimeInRecordingUnits*/){
     retrieveData(startTime,endTime,initiator);
 }
 

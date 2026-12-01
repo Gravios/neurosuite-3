@@ -153,7 +153,7 @@ protected:
   * The bachground image is recomputed.
   * @param event resize event.
   */
-    void resizeEvent(QResizeEvent* event) override{
+    void resizeEvent(QResizeEvent* /*event*/) override{
         drawContentsMode = REDRAW;
         resized = true;
     }

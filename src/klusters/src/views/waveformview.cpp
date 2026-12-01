@@ -254,7 +254,7 @@ void WaveformView::addClusterToView(int clusterId,bool active){
     }
 }
 
-void WaveformView::removeClusterFromView(int clusterId,bool active){
+void WaveformView::removeClusterFromView(int /*clusterId*/,bool active){
     isZoomed = false;//Hack because all the tabs share the same data.
 
     //Update drawContentsMode if need it.
@@ -269,7 +269,7 @@ void WaveformView::removeClusterFromView(int clusterId,bool active){
     }
 }
 
-void WaveformView::addNewClusterToView(QList<int>& fromClusters,int clusterId,bool active){
+void WaveformView::addNewClusterToView(QList<int>& /*fromClusters*/,int /*clusterId*/,bool active){
 
     isZoomed = false;//Hack because all the tabs share the same data.
 
@@ -286,7 +286,7 @@ void WaveformView::addNewClusterToView(QList<int>& fromClusters,int clusterId,bo
 }
 
 
-void WaveformView::spikesRemovedFromClusters(QList<int>& fromClusters,bool active){
+void WaveformView::spikesRemovedFromClusters(QList<int>& /*fromClusters*/,bool active){
     isZoomed = false;//Hack because all the tabs share the same data.
 
     //Update drawContentsMode if need it.
@@ -301,7 +301,7 @@ void WaveformView::spikesRemovedFromClusters(QList<int>& fromClusters,bool activ
     }
 }
 
-void WaveformView::spikesAddedToCluster(int clusterId,bool active){  
+void WaveformView::spikesAddedToCluster(int /*clusterId*/,bool active){  
     isZoomed = false;//Hack because all the tabs share the same data.
 
     // Supersede any in-flight jobs before launching new ones.
@@ -1504,7 +1504,7 @@ bool WaveformView::eventFilter(QObject* watched, QEvent* event){
     return ViewWidget::eventFilter(watched, event);
 }
 
-void WaveformView::resizeEvent(QResizeEvent* e){
+void WaveformView::resizeEvent(QResizeEvent* /*e*/){
     invalidate(REDRAW);
 
     if(!view.clusters().isEmpty()){
@@ -1575,7 +1575,7 @@ void WaveformView::supersedeRunningThreads(){
     QApplication::removePostedEvents(this, QEvent::User + 250);
 }
 
-void WaveformView::print(QPainter& printPainter,int width,int height, bool whiteBackground){
+void WaveformView::print(QPainter& printPainter,int /*width*/,int /*height*/, bool whiteBackground){
     //Draw the double buffer (pixmap) by copying it into the printer device throught the painter.
     QRect viewportOld = QRect(viewport.left(),viewport.top(),viewport.width(),viewport.height());
 

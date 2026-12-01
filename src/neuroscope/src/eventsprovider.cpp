@@ -147,7 +147,7 @@ void EventsProvider::initializeEmptyProvider(){
     fileMaxTime = 0;
 }
 
-void EventsProvider::requestData(long startTime,long endTime,QObject* initiator,long startTimeInRecordingUnits){
+void EventsProvider::requestData(long startTime,long endTime,QObject* initiator,long /*startTimeInRecordingUnits*/){
     retrieveData(startTime,endTime,initiator);
 }
 

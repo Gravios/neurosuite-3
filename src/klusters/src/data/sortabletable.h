@@ -74,7 +74,7 @@ public:
     
 private:
 
-    void setSize(dataType nbOfRows, dataType nbOfColumns){}
+    void setSize(dataType /*nbOfRows*/, dataType /*nbOfColumns*/){}
 
     /*QuickSort algorithm.
   * To speed the sort, two sort algorithms are combined.

@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-01 | [build: no unused-parameter warnings](#2026-12-01--build-no-unused-parameter-warnings) |
 | 2026-12-01 | [build: the -Wall -Wextra warnings other than shadowing and unused parameters](#2026-12-01--build-the--wall--wextra-warnings-other-than-shadowing-and-unused-parameters) |
 | 2026-12-01 | [NeuroScope: providers and colours override, not hide](#2026-12-01--neuroscope-providers-and-colours-override-not-hide) |
 | 2026-12-01 | [plugins: four more steps check the close of their outputs](#2026-12-01--plugins-four-more-steps-check-the-close-of-their-outputs) |
@@ -417,6 +418,30 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-01 — build: no unused-parameter warnings
+
+The 130 unused parameters, mostly of the views' virtual handlers, keep their type and their name in a comment.
+
+<details>
+<summary>Details</summary>
+
+The 130 `-Wunused-parameter` warnings (37 files; most in Klusters' and NeuroScope's views, whose
+virtual handlers take arguments a given view does not need) are gone: each unused parameter keeps
+its type and its name in a comment (`int /*clusterId*/`), so the signature still reads, and any use
+added later shows as a compile error rather than a silent new meaning.  Done by script from GCC's
+column of each warning, then checked by reading the diff.
+
+One that said something: `process_aomconvert`'s `chi2ppf(p, df)` ignores `p` — its quantile is the
+constant of p = 0.9999, the one value its caller asks for; its comment now says so.
+
+No parameter was used under a platform `#if` (checked: none of the 37 files has one around these
+functions).  Release build and the full ctest (221) pass; no `-Wunused-parameter` left with the
+build's flags.
+
+</details>
 
 ---
 

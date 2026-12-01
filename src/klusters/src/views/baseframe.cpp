@@ -276,7 +276,7 @@ void BaseFrame::mouseDoubleClickEvent(QMouseEvent* e){
     }
 }
 
-void BaseFrame::resizeEvent(QResizeEvent* e){
+void BaseFrame::resizeEvent(QResizeEvent* /*e*/){
     drawContentsMode = REDRAW;
 }
 

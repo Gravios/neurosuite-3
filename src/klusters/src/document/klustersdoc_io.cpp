@@ -234,7 +234,7 @@ bool KlustersDoc::importDocument(const QString &url, const char *format ){
     return true;
 }
 
-int KlustersDoc::openDocument(const QString &url,QString& errorInformation, const char *format ){
+int KlustersDoc::openDocument(const QString &url,QString& errorInformation, const char* /*format*/ ){
     // Three steps, all inlined below rather than in the separate
     // loadConfigFromNewFormat()/loadDataFromNewFormat() the old comment named --
     // neither has existed for some time:

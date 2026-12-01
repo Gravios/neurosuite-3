@@ -37,11 +37,11 @@
 
 class EventData;
 
-NeuroscopeView::NeuroscopeView(NeuroscopeApp& mainWindow, const QString &label, long startTime, long duration, const QColor &backgroundColor, int wflags, QStatusBar* statusBar, QList<int>* channelsToDisplay,
+NeuroscopeView::NeuroscopeView(NeuroscopeApp& mainWindow, const QString &label, long startTime, long duration, const QColor &backgroundColor, int /*wflags*/, QStatusBar* statusBar, QList<int>* channelsToDisplay,
                                bool greyScale, TracesProvider& tracesProvider, bool multiColumns, bool verticalLines,
                                bool raster, bool waveforms, bool labelsDisplay, int unitGain, int acquisitionGain, ChannelColors* channelColors,
                                QMap<int,QList<int> >* groupsChannels, QMap<int,int>* channelsGroups, bool autocenterChannels,
-                               QList<int> offsets, QList<int> channelGains, QList<int> selected, QMap<int,bool> skipStatus, int rasterHeight, const QString &backgroundImagePath, QWidget* parent, const char* name):
+                               QList<int> offsets, QList<int> channelGains, QList<int> selected, QMap<int,bool> skipStatus, int rasterHeight, const QString &backgroundImagePath, QWidget* parent, const char* /*name*/):
     DockArea(parent)
   ,shownChannels(channelsToDisplay),mainWindow(mainWindow),greyScaleMode(greyScale),
     multiColumns(multiColumns),verticalLines(verticalLines),raster(raster),waveforms(waveforms),selectMode(false),autocenterChannels(autocenterChannels),
@@ -188,7 +188,7 @@ void NeuroscopeView::print(QPrinter* printer,const QString& filePath,bool whiteB
     printPainter.end();
 } 
 
-void NeuroscopeView::setChannelNb(int nb){
+void NeuroscopeView::setChannelNb(int /*nb*/){
     shownChannels->clear();
     selectedChannels.clear();
 
@@ -365,12 +365,12 @@ void NeuroscopeView::updateNoneBrowsingEventList(const QString& providerName,con
     emit noneBrowsingEventListUpdated(providerName,eventsToNotBrowse);
 }
 
-void NeuroscopeView::updateEvents(const QString& providerName,int selectedEventId,float time,float newTime,bool active){
+void NeuroscopeView::updateEvents(const QString& providerName,int /*selectedEventId*/,float time,float newTime,bool active){
     emit updateEvents(active,providerName,time,newTime);
     emit updateEventDisplay();
 }
 
-void NeuroscopeView::updateEventsAfterRemoval(const QString& providerName,int eventId,float time,bool active){
+void NeuroscopeView::updateEventsAfterRemoval(const QString& providerName,int /*eventId*/,float time,bool active){
     emit updateEvents(active,providerName,time);
     emit updateEventDisplay();
 }
@@ -447,7 +447,7 @@ void NeuroscopeView::updateSelectedEventsIds(const QString& providerName,QMap<in
     }
 }
 
-void NeuroscopeView::removePositionProvider(const QString& name,bool active){
+void NeuroscopeView::removePositionProvider(const QString& /*name*/,bool active){
     if(positionView != 0L)
         removePositionView();
 
@@ -495,7 +495,7 @@ void NeuroscopeView::addPositionView(PositionsProvider* positionsProvider,const 
 }
 
 
-void  NeuroscopeView::positionDockClosed(QWidget* view){
+void  NeuroscopeView::positionDockClosed(QWidget* /*view*/){
     removePositionView();
     emit positionViewClosed();
 }

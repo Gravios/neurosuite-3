@@ -110,7 +110,7 @@ void ItemIconView::mousePressEvent ( QMouseEvent * event )
     QListWidget::mousePressEvent(event);
 }
 
-void ItemIconView::mouseMoveEvent(QMouseEvent *event)
+void ItemIconView::mouseMoveEvent(QMouseEvent* /*event*/)
 {
     // No rectangular selection please
     return;

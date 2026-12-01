@@ -181,7 +181,7 @@ void CorrelationView::singleColorUpdate(int clusterId,bool active){
 }
 
 
-void CorrelationView::addClusterToView(int clusterId,bool active){
+void CorrelationView::addClusterToView(int /*clusterId*/,bool active){
     isZoomed = false;//Hack because all the tabs share the same data.
     resetToDefaultScale();   // a changed cluster selection re-auto-scales
 
@@ -196,7 +196,7 @@ void CorrelationView::addClusterToView(int clusterId,bool active){
 }
 
 
-void CorrelationView::removeClusterFromView(int clusterId,bool active){
+void CorrelationView::removeClusterFromView(int /*clusterId*/,bool active){
     isZoomed = false;//Hack because all the tabs share the same data.
     resetToDefaultScale();   // a changed cluster selection re-auto-scales
 
@@ -214,7 +214,7 @@ void CorrelationView::removeClusterFromView(int clusterId,bool active){
 }
 
 
-void CorrelationView::addNewClusterToView(QList<int>& fromClusters,int clusterId,bool active){
+void CorrelationView::addNewClusterToView(QList<int>& /*fromClusters*/,int /*clusterId*/,bool active){
     isZoomed = false;//Hack because all the tabs share the same data.
 
     //Update drawContentsMode if need it.
@@ -226,7 +226,7 @@ void CorrelationView::addNewClusterToView(QList<int>& fromClusters,int clusterId
     }
 }
 
-void CorrelationView::spikesRemovedFromClusters(QList<int>& fromClusters,bool active){
+void CorrelationView::spikesRemovedFromClusters(QList<int>& /*fromClusters*/,bool active){
     isZoomed = false;//Hack because all the tabs share the same data.
 
     //Update drawContentsMode if need it.
@@ -243,7 +243,7 @@ void CorrelationView::spikesRemovedFromClusters(QList<int>& fromClusters,bool ac
 }
 
 
-void CorrelationView::spikesAddedToCluster(int clusterId,bool active){
+void CorrelationView::spikesAddedToCluster(int /*clusterId*/,bool active){
     isZoomed = false;//Hack because all the tabs share the same data.
 
     //Update drawContentsMode if need it.
@@ -759,7 +759,7 @@ void CorrelationView::mouseReleaseEvent(QMouseEvent* e){
 }
 
 
-void CorrelationView::resizeEvent(QResizeEvent* e){
+void CorrelationView::resizeEvent(QResizeEvent* /*e*/){
     invalidate(REDRAW);
 
     if(!view.clusters().isEmpty()){

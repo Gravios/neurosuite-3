@@ -1462,13 +1462,13 @@ void ndManager::slotExpertMode(){
     settings.endGroup();
 }
 
-void ndManager::nbSpikeGroupsModified(int nbGroups){
+void ndManager::nbSpikeGroupsModified(int /*nbGroups*/){
     if(managerView){
         //managerView->updateSpikeGroupList(nbGroups);
     }
 }
 
-void ndManager::fileModification(const QStringList& extensions){
+void ndManager::fileModification(const QStringList& /*extensions*/){
     if(managerView){
         //managerView->updateFileList(extensions);
     }
