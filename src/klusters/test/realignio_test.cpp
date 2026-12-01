@@ -27,7 +27,7 @@ static void writeAll(const std::string& path, const std::vector<T>& v, const int
 {
     std::FILE* f = std::fopen(path.c_str(), "wb");
     if (header) std::fwrite(header, sizeof(int32_t), 1, f);
-    std::fwrite(v.data(), sizeof(T), v.size(), f);
+    if (!v.empty()) std::fwrite(v.data(), sizeof(T), v.size(), f);   // an empty vector's data() may be null
     std::fclose(f);
 }
 

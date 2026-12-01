@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-01 | [klusters test: realignio_test writes no empty buffer](#2026-12-01--klusters-test-realigniotest-writes-no-empty-buffer) |
 | 2026-12-01 | [klusters selftest: edit_lock compares the Undo entries by what they are](#2026-12-01--klusters-selftest-editlock-compares-the-undo-entries-by-what-they-are) |
 | 2026-12-01 | [ndmanager: the last m_ member](#2026-12-01--ndmanager-the-last-m-member) |
 | 2026-12-01 | [klusters, neuroscope: spelling in comments](#2026-12-01--klusters-neuroscope-spelling-in-comments) |
@@ -409,6 +410,21 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-01 — klusters test: realignio_test writes no empty buffer
+
+The one sanitizer report left in the full ctest was in a test helper, `fwrite` of an empty vector's null data; it writes nothing instead.
+
+<details>
+<summary>Details</summary>
+
+The full ctest under ASan + UBSan on the series ran clean but for one report, in a test's own
+helper: `realignio_test`'s `writeAll` passed `v.data()` of an empty vector to `fwrite`, a null
+pointer to an argument declared non-null.  The helper writes nothing for an empty vector.
+
+</details>
 
 ---
 
