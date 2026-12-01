@@ -153,11 +153,14 @@ public:
     /** Empties the undo and redo state of the data.*/
     void clearUndoRedoData();
 
-    /**Saves the data to disk.
-  * @param eventFile file where to save the data.
-  * @return the output file status.
+    /**Writes the events to @p path whole: to a file beside it, moved onto it once every line is
+  * written, so a failed write (a full disk, a crash) leaves the old file and another hard link
+  * of it untouched.  Where no file can be made beside it (a directory not writable), the file
+  * is written in place as before.
+  * @param path the event file.
+  * @return true when the file was written; only then is the provider no longer modified.
   */
-    bool save(QFile* eventFile);
+    bool saveTo(const QString& path);
 
     /**Tells if the event file has been modified at least since the last save.
   * @return true if the file has been modified, false otherwise.

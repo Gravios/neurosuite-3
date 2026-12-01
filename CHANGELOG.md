@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-01 | [NeuroScope: the event and session files are saved whole](#2026-12-01--neuroscope-the-event-and-session-files-are-saved-whole) |
 | 2026-12-01 | [klusters: a template-lineage edit that could not be saved says so](#2026-12-01--klusters-a-template-lineage-edit-that-could-not-be-saved-says-so) |
 | 2026-12-01 | [core: every neurofileio writer replaces its file whole](#2026-12-01--core-every-neurofileio-writer-replaces-its-file-whole) |
 | 2026-12-01 | [KiloKlustaKwik: an unknown flag is reported](#2026-12-01--kiloklustakwik-an-unknown-flag-is-reported) |
@@ -398,6 +399,41 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-01 — NeuroScope: the event and session files are saved whole
+
+A save truncated the `.evt` and the session file before writing them, and a failed event save was reported as a success; both are now written beside the file and moved onto it.
+
+<details>
+<summary>Details</summary>
+
+**Problem.** NeuroScope saved a modified event file and its session file through `QFile(path)`
+opened for writing: the file was truncated first, so a full disk or a crash during the save lost
+the events (or the session's display settings), and another hard link of the file was rewritten
+with it.  The event save reported `isOpen()` as its result, so a failed write was a success and
+the provider was marked unmodified; the session writer returned `true` whatever happened.
+
+**Change.**
+- `EventsProvider::saveTo(path)` (in place of `save(QFile*)`) writes through `QSaveFile`: to a
+  file beside the target, committed once every line is written; the provider is unmodified only
+  when the commit succeeded.  `NeuroscopeDoc::saveEventFiles` calls it.
+- `SessionYamlWriter::writeTofile` writes through `QSaveFile` and returns the stream status and
+  the commit.
+- Both keep `setDirectWriteFallback(true)`: where no file can be made beside the target (a
+  directory that is not writable), the file is written in place, as before.
+
+**Tests.** `neuroscope_test_event_save` (new; the provider's own sources, no GUI): an added event
+is saved and read back, and the provider is unmodified; another hard link of the old file keeps
+the old events (fails with a save written in place); a save that cannot be made returns false
+and leaves the provider modified; NEGATIVE CONTROL: the same provider then saves to the event
+file.
+
+**Not tested.** The session writer (no test builds it; the change is the same `QSaveFile` pattern
+`ndmanager` uses for the parameter file).
+
+</details>
 
 ---
 

@@ -488,16 +488,8 @@ bool NeuroscopeDoc::saveEventFiles(){
         DataProvider* provider = providers[iterator.key()].get();
         if(qobject_cast<EventsProvider*>(provider)){
             EventsProvider* eventProvider = static_cast<EventsProvider*>(provider);
-            if(eventProvider->isModified()){
-                QFile eventFile(iterator.value());
-                const bool status = eventFile.open(QIODevice::WriteOnly);
-                if(!status)
-                    return false;
-                bool saveStatus = eventProvider->save(&eventFile);
-                eventFile.close();
-                if(!saveStatus)
-                    return false;
-            }
+            if(eventProvider->isModified() && !eventProvider->saveTo(iterator.value()))
+                return false;
         }
     }
     return true;

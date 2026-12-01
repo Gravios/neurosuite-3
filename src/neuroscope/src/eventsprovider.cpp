@@ -20,6 +20,7 @@
 #include <QRegularExpression>
 
 #include <QTextStream>
+#include <QSaveFile>
 #include <QList>
 #include <algorithm>
 #include <QDebug>
@@ -1090,17 +1091,24 @@ void EventsProvider::clearUndoRedoData(){
     eventDescriptionCounterUndo.clear();
 }
 
-bool EventsProvider::save(QFile* eventFile){
-    QTextStream fileStream(eventFile);
+bool EventsProvider::saveTo(const QString& path){
+    // Written through QFile(path) the file was truncated first, and a failed write was reported
+    // as a success (the status was isOpen()): the events were lost with modified cleared.
+    QSaveFile eventFile(path);
+    eventFile.setDirectWriteFallback(true);
+    if(!eventFile.open(QIODevice::WriteOnly))
+        return false;
+    QTextStream fileStream(&eventFile);
     fileStream.setRealNumberPrecision(12);
 
     for(int i = 1;i<=nbEvents;++i)
         fileStream<<timeStamps(1,i)<<"\t"<<events(1,i)<< "\n";
 
-    bool status = eventFile->isOpen();
-    if(status)
-        modified = false;
-    return status;
+    fileStream.flush();
+    if(fileStream.status() != QTextStream::Ok || !eventFile.commit())
+        return false;                       // not committed: the old file stays
+    modified = false;
+    return true;
 }
 
 

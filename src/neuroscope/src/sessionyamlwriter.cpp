@@ -3,7 +3,7 @@
  ***************************************************************************/
 #include "sessionyamlwriter.h"
 
-#include <QFile>
+#include <QSaveFile>
 #include <QTextStream>
 
 // ── helpers ──────────────────────────────────────────────────────────────
@@ -53,7 +53,11 @@ void SessionYamlWriter::setDisplayInformation(const QList<DisplayInformation>& d
 
 bool SessionYamlWriter::writeTofile(const QString& url)
 {
-    QFile f(url);
+    // Written whole: to a file beside it, moved on once complete (QFile(url) truncated the session
+    // file first, and a failed write was reported as a success).  In place only where no file can
+    // be made beside it.
+    QSaveFile f(url);
+    f.setDirectWriteFallback(true);
     if (!f.open(QIODevice::WriteOnly | QIODevice::Text))
         return false;
 
@@ -151,6 +155,6 @@ bool SessionYamlWriter::writeTofile(const QString& url)
         }
     }
 
-    f.close();
-    return true;
+    o.flush();
+    return o.status() == QTextStream::Ok && f.commit();
 }
