@@ -5789,8 +5789,7 @@ Data::Status Data::getTimeFrameWaveformPointsInner(const std::shared_ptr<const D
 
 template <class T>
 void Data::WaveformData<T>::setSize(dataType size,WaveformMode waveformMode){
-    mode = waveformMode;
-    if(mode == SAMPLE){
+    if(waveformMode == SAMPLE){
         sampleSpikesTable.assign(static_cast<size_t>(size) * nbPtsBySpike, T{});
         sampleMeanTable.clear();
         sampleStDeviationTable.clear();

@@ -1821,14 +1821,14 @@ private:
         void setStartTime(dataType time){timeStart = time;}
         dataType endTime() const {return timeEnd;}
         void setEndTime(dataType time){timeEnd = time;}
-        dataType nbOfSpikes(WaveformMode waveformMode){
-            mode = waveformMode;
+        // A getter, read by several jobs at once: it stored the mode asked into a member nothing read
+        // (a data race between two waveform jobs).
+        dataType nbOfSpikes(WaveformMode waveformMode) const {
             if(waveformMode == SAMPLE) return nbSampleSpikes;
             else return nbTimeFrameSpikes;
         }
         dataType nbOfSpikesAsked() const {return nbSpikesAsked;}
         void setNbOfSpikesAsked(dataType nb) {nbSpikesAsked = nb;}
-        void setMode(WaveformMode waveformMode){mode = waveformMode;}
 
         virtual void setSize(dataType size,WaveformMode waveformMode) = 0;
         virtual dataType getSample(dataType index) const = 0;
@@ -1891,7 +1891,6 @@ private:
         dataType timeEnd;
         dataType nbSampleSpikes;
         dataType nbTimeFrameSpikes;
-        WaveformMode mode = SAMPLE;
         int nbPtsBySpike;
         dataType nbSpikesAsked;
         double sampleResidualVariance = std::numeric_limits<double>::quiet_NaN();
