@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-01 | [klusters: the realign worker reads the parent layer's geometry](#2026-12-01--klusters-the-realign-worker-reads-the-parent-layers-geometry) |
 | 2026-12-01 | [process_pca: one thread at a time advances the progress bar](#2026-12-01--processpca-one-thread-at-a-time-advances-the-progress-bar) |
 | 2026-12-01 | [klusters: the GPU backend is detected once](#2026-12-01--klusters-the-gpu-backend-is-detected-once) |
 | 2026-12-01 | [klusters: the waveform count getter writes nothing](#2026-12-01--klusters-the-waveform-count-getter-writes-nothing) |
@@ -424,6 +425,23 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-01 — klusters: the realign worker reads the parent layer's geometry
+
+The realign worker read the session geometry through data(), the layer the GUI thread shows and may switch; it reads parentData().
+
+<details>
+<summary>Details</summary>
+
+**Why.** The realign worker read the session's geometry (channels, samples, peak sample, feature dimensions, super-sampling factor) through `KlustersDoc::data()`, which returns the clustering the views show: the parent layer, or the child layer while a child is selected. The GUI thread switches that pointer (`setActiveClustering`) whenever the selection changes, including while a realign runs, so the worker read a pointer being written. ThreadSanitizer reported it in a self-test run. The values were the same either way (the child layer is a second `Data` over the same `.fet`, `.spk` and parameter file), so no result changed; the read itself was a race.
+
+**Changes**: `RealignWorker::run` and `KlustersDoc::realignSpikes` read the geometry from `parentData()`, the clustering a realign edits. The nudge and the undo of a realign, on the GUI thread, are unchanged.
+
+**Tested.** The report is gone from the later full TSan runs. TSan build of the whole series (`-DNS_TSAN=ON`, Clang 18, Qt 6.4.2): `scripts/tsan/run-ctest.sh`, 221 of 221 tests pass, no report in our code, none elsewhere, no runtime failure. Release build of the whole series (GCC 13): no warnings; ctest 221 of 221 pass.
+
+</details>
 
 ---
 

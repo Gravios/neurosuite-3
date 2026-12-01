@@ -2035,7 +2035,9 @@ bool KlustersDoc::realignSpikes(int clusterId, QString& logOut, int& nShifted,
         timing.gapMs = (realignPrevEndMs >= 0) ? (nowMs - realignPrevEndMs) : -1;
     }
 
-    const Data& d         = data();
+    // The parent clustering, not data(): this runs on the realign worker, while the GUI thread may
+    // switch the shown layer (setActiveClustering).  Both layers have the same geometry.
+    const Data& d         = parentData();
     const int   nChan     = d.nbOfChannels();
     const int   nSamp     = d.nbSamplesPerWaveform();
     const int   peakSamp  = d.peakSampleIndex(); // 1-based index from .par.N / parameter file

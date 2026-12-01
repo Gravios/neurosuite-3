@@ -37,8 +37,10 @@ void RealignWorker::run()
         return;
     }
 
-    const int nChan = doc->data().nbOfChannels();
-    const int nSamp = doc->data().nbSamplesPerWaveform();
+    // The parent clustering: data() follows the layer the GUI thread shows, which it may switch
+    // while this runs.  Both layers have the same geometry.
+    const int nChan = doc->parentData().nbOfChannels();
+    const int nSamp = doc->parentData().nbSamplesPerWaveform();
 
     // ── Batch mode ─────────────────────────────────────────────────────────
     // Loop realignSpikes over the whole cluster list in this single thread.
