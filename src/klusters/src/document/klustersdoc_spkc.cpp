@@ -17,6 +17,11 @@
  * the exact shifts are fitted here, each time, from the records and the
  * templates as they now are.
  *
+ * Whether a partner is subtracted, and at what shift, is fitted in the group's
+ * standard .spk; a stderiv space shown follows those fits (decollide_fit::
+ * correctRow's `decided`), fitting only the amplitude, so a row is corrected
+ * in every space or in none (as fiber_spkc since fiber-kit 0.85.0).
+ *
  *   own unit     the class whose home cluster is the row's cluster
  *                (decollide_fit::homeClusters / splitRow -- read off the
  *                membership, so a renumbering changes nothing; a class with no
@@ -43,6 +48,7 @@
 
 #include <QByteArray>
 #include <QElapsedTimer>
+#include <QFile>
 #include <QFileInfo>
 #include <QHash>
 #include <QSet>
@@ -51,6 +57,7 @@
 #include <cstring>
 
 #include <algorithm>
+#include <functional>
 #include <map>
 #include <memory>
 #include <vector>
@@ -292,30 +299,66 @@ bool KlustersDoc::rebuildCollisionRows(CollisionRowsReport* report)
                 if (!isCollision[static_cast<std::size_t>(r)]) out.append(r);
         return cleanRowsOf.insert(cls, out).value();
     };
-    auto templateFor = [&](int cls, qint64 row) -> std::shared_ptr<std::vector<float>> {
+    // A template of class `cls` near `row`, from the records `read` returns (the shown space's, or the
+    // raw ones that decide -- below), cached per (class, stretch) in `cache`.
+    using Reader = std::function<bool(qint64 row, int16_t* out)>;
+    using Cache = QHash<qint64, std::shared_ptr<std::vector<float>>>;
+    auto templateIn = [&](const Reader& read, Cache& cache, int cls, qint64 row) -> std::shared_ptr<std::vector<float>> {
         const QVector<int>& rows = cleanRows(cls);
         if (rows.size() < 30) return nullptr;         // too few for a template
         const int step = kTemplateSpikes / 2;
         const int pos = static_cast<int>(std::lower_bound(rows.begin(), rows.end(), static_cast<int>(row)) - rows.begin());
         const int stretch = pos / step;
         const qint64 key = (static_cast<qint64>(cls) << 32) | static_cast<qint64>(stretch);
-        auto it = templateCache.find(key);
-        if (it != templateCache.end()) return it.value();
+        auto it = cache.find(key);
+        if (it != cache.end()) return it.value();
         int lo = std::max(0, stretch * step + step / 2 - kTemplateSpikes / 2);
         int hi = std::min(static_cast<int>(rows.size()), lo + kTemplateSpikes);
         lo = std::max(0, hi - kTemplateSpikes);
         auto t = std::make_shared<std::vector<float>>(rec, 0.0f);
         int used = 0;
         for (int k = lo; k < hi; ++k) {
-            if (!snap->readSpkRaw(buf.data(), recBytes, static_cast<qint64>(rows[k]) * recBytes)) continue;
+            if (!read(static_cast<qint64>(rows[k]), buf.data())) continue;
             for (std::size_t q = 0; q < rec; ++q) (*t)[q] += buf[q];
             ++used;
         }
         if (used < 30) t.reset();
         else for (float& v : *t) v /= static_cast<float>(used);
-        templateCache.insert(key, t);
+        cache.insert(key, t);
         return t;
     };
+    const Reader readShown = [&](qint64 row, int16_t* out) {
+        return snap->readSpkRaw(out, recBytes, row * recBytes);
+    };
+    auto templateFor = [&](int cls, qint64 row) { return templateIn(readShown, templateCache, cls, row); };
+
+    // ── the raw records decide (fiber_spkc, since fiber-kit 0.85.0) ──
+    // Whether a partner is subtracted, and at what shift, is fitted once, in the standard .spk;
+    // another space shown (a stderiv .spk) follows: only the amplitude is fitted there, at that
+    // shift.  So a row is corrected in every space or in none.  With no standard .spk of these
+    // rows the shown space decides, as before.
+    QFile rawFile;
+    Cache rawCache;
+    {
+        const QString shown = isBorrowedSpace() ? activeSpkPath : origSpkPath;
+        const bool shownIsRaw = neurosuite::custody::parseMethodToken(klustersdoc_internal::featureMethod(shown).toStdString()).family
+                                == neurosuite::custody::kDefaultMethod();
+        if (!shownIsRaw) {
+            for (const FeatureSpace& fs : availableFeatureSpaces()) {
+                if (!fs.usable || fs.spkPath.isEmpty()) continue;
+                const QString m = fs.spkMethod.isEmpty() ? klustersdoc_internal::featureMethod(fs.spkPath) : fs.spkMethod;
+                if (m != QLatin1String(neurosuite::custody::kDefaultMethod())) continue;
+                if (!ensureStageFile(fs.spkPath) || QFileInfo(fs.spkPath).size() != nSpikes * recBytes) continue;
+                rawFile.setFileName(fs.spkPath);
+                if (rawFile.open(QIODevice::ReadOnly)) { rep.decidedIn = fs.spkPath; break; }
+            }
+        }
+    }
+    const Reader readRaw = [&](qint64 row, int16_t* out) {
+        // reinterpret_cast: the .spk's native int16 records.
+        return rawFile.seek(row * recBytes) && rawFile.read(reinterpret_cast<char*>(out), recBytes) == recBytes;
+    };
+    const bool rawDecides = rawFile.isOpen();
 
     // How far a class's unit has moved since the .eap was written: the median time change of
     // (up to 301 of) its rows that are not collisions.  Its template moved the other way in the
@@ -342,8 +385,9 @@ bool KlustersDoc::rebuildCollisionRows(CollisionRowsReport* report)
     // ── fit and subtract ──
     auto overlay = std::make_shared<SpkOverlay>();
     QList<int> clusters;
-    std::vector<float> w(rec);
-    df::Member own; std::vector<df::Member> partners; std::vector<df::Fit> fits;
+    std::vector<float> w(rec), wr(rec);
+    std::vector<int16_t> rawBuf(rec);
+    df::Member own; std::vector<df::Member> partners; std::vector<df::Fit> fits, rawFits;
     for (const qint64 i : collisions) {
         const int c = clu[static_cast<std::size_t>(i)];
         if (!df::splitRow(eap, i, c, home, own, partners)) continue;
@@ -352,6 +396,16 @@ bool KlustersDoc::rebuildCollisionRows(CollisionRowsReport* report)
         if (rowMoved != 0) ++rep.rowsMoved;
         for (df::Member& p : partners)
             p.offset = static_cast<int>(std::clamp<qint64>(p.offset - rowMoved + shiftOf(p.classId), -127, 127));
+        if (rawDecides) {                                         // the raw records' fit of this row
+            if (!readRaw(i, rawBuf.data())) { ++rep.notFittedInRaw; continue; }
+            std::map<int, std::vector<float>> rawT;
+            if (const auto t = templateIn(readRaw, rawCache, own.classId, i)) rawT.emplace(own.classId, *t);
+            else { ++rep.notFittedInRaw; continue; }
+            for (const df::Member& p : partners)
+                if (const auto t = templateIn(readRaw, rawCache, p.classId, i)) rawT.emplace(p.classId, *t);
+            for (std::size_t q = 0; q < rec; ++q) wr[q] = static_cast<float>(rawBuf[q]);
+            df::correctRow(wr, nSamp, nChan, own, partners, rawT, rawFits);
+        }
         if (!snap->readSpkRaw(buf.data(), recBytes, i * recBytes)) continue;
         for (std::size_t q = 0; q < rec; ++q) w[q] = static_cast<float>(buf[q]);
         std::map<int, std::vector<float>> templates;
@@ -362,9 +416,12 @@ bool KlustersDoc::rebuildCollisionRows(CollisionRowsReport* report)
             if (t) templates.emplace(p.classId, *t);
             else ++rep.partnersWithoutTemplate;
         }
-        const int done = df::correctRow(w, nSamp, nChan, own, partners, templates, fits);
+        const int done = df::correctRow(w, nSamp, nChan, own, partners, templates, fits, {},
+                                        rawDecides ? &rawFits : nullptr);
         for (std::size_t k = 0; k < fits.size(); ++k) {
             if (templates.count(partners[k].classId)) ++rep.partnersFitted;
+            if (rawDecides && rawFits[k].accepted && templates.count(partners[k].classId) && !fits[k].accepted)
+                ++rep.refusedHere;
             if (fits[k].accepted) {
                 ++rep.partnersSubtracted;
                 if (fits[k].tau != partners[k].offset) ++rep.offsetsDiffer;
@@ -390,6 +447,10 @@ bool KlustersDoc::rebuildCollisionRows(CollisionRowsReport* report)
                       << "rows left as they are, their own unit having none),"
                       << rep.offsetsDiffer << "fitted offsets differ from where the search started;"
                       << rep.rowsMoved << "rows and" << rep.classesMoved << "partner units moved since the .eap was written;"
+                      << (rep.decidedIn.isEmpty() ? QStringLiteral("decided in the shown space;")
+                          : QStringLiteral("decided in %1 (%2 rows it did not fit, %3 partners with no positive "
+                                           "amplitude here);").arg(QFileInfo(rep.decidedIn).fileName())
+                                .arg(rep.notFittedInRaw).arg(rep.refusedHere))
                       << rep.milliseconds << "ms";
     return finish(true);
 }

@@ -188,6 +188,30 @@ inline Fit fitPartner(const float* w, const float* own, const float* partner,
     return f;
 }
 
+/** The partner at the decided @p shift in record @p w, jointly with @p own: the
+ *  amplitudes only -- another space (the raw records) decided that it is there and
+ *  where.  Accepted when its amplitude is positive.  (fiber_spkc.follow_partner) */
+inline Fit followPartner(const float* w, const float* own, const float* partner,
+                         int nSamples, int nChannels, double shift)
+{
+    Fit f;
+    f.shift = shift;
+    f.tau = static_cast<int>(std::lround(shift));
+    if (!w || !partner || nSamples < 4 || nChannels < 1) return f;
+    const std::size_t n = static_cast<std::size_t>(nSamples) * nChannels;
+    const double ww = detail::dot(w, w, n);
+    const double oo = own ? detail::dot(own, own, n) : 0.0;
+    const double wo = own ? detail::dot(w, own, n) : 0.0;
+    f.residBefore = (own && oo > 0.0) ? ww - wo * wo / oo : ww;
+    std::vector<float> q;
+    shifted(partner, nSamples, nChannels, shift, q);
+    double aO = 0.0, aQ = 0.0;
+    const double r = detail::joint(w, own, q.data(), n, ww, oo, wo, aO, aQ);
+    f.amp = aQ; f.ampOwn = aO; f.residAfter = r;
+    f.accepted = std::isfinite(r) && aQ > 0.0;
+    return f;
+}
+
 /** @p w less the fitted partner (in place); nothing happens for a fit that was not accepted. */
 inline void subtractPartner(std::vector<float>& w, const float* partner, int nSamples, int nChannels, const Fit& f)
 {
@@ -307,12 +331,18 @@ inline bool splitRow(const neurofileio::EapFile& e, int64_t i, int cluster, cons
  *  window-layout template; a partner without one is skipped, and a row whose
  *  OWN class has none is left as it is.  @p fits gets one entry per partner, in
  *  @p partners order (not accepted, at its stored offset, for a skipped one).
+ *  @p decided: the fits of the same row in the raw records (one per partner) --
+ *  then a partner the raw records accepted is only followed here (followPartner,
+ *  at their shift) and one they refused is not subtracted, so a row is corrected
+ *  in every waveform space or in none.
  *  Returns the number of partners subtracted. */
 inline int correctRow(std::vector<float>& w, int nSamples, int nChannels, const Member& own,
                       const std::vector<Member>& partners,
                       const std::map<int, std::vector<float>>& templates,
-                      std::vector<Fit>& fits, const Params& p = {})
+                      std::vector<Fit>& fits, const Params& p = {},
+                      const std::vector<Fit>* decided = nullptr)
 {
+    if (decided && decided->size() != partners.size()) decided = nullptr;
     fits.assign(partners.size(), Fit{});
     for (std::size_t k = 0; k < partners.size(); ++k) { fits[k].tau = partners[k].offset; fits[k].shift = partners[k].offset; }
     // Without the own unit's template nothing is subtracted: a partner fitted alone takes whatever
@@ -333,7 +363,9 @@ inline int correctRow(std::vector<float>& w, int nSamples, int nChannels, const 
         fits[k].tau = partners[k].offset; fits[k].shift = partners[k].offset;
         const auto it = templates.find(partners[k].classId);
         if (it == templates.end() || it->second.size() != static_cast<std::size_t>(nSamples) * nChannels) continue;
-        fits[k] = fitPartner(w.data(), ownT, it->second.data(), nSamples, nChannels, partners[k].offset, p);
+        if (decided && !(*decided)[k].accepted) continue;
+        fits[k] = decided ? followPartner(w.data(), ownT, it->second.data(), nSamples, nChannels, (*decided)[k].shift)
+                          : fitPartner(w.data(), ownT, it->second.data(), nSamples, nChannels, partners[k].offset, p);
         if (fits[k].accepted) { subtractPartner(w, it->second.data(), nSamples, nChannels, fits[k]); ++done; }
     }
     return done;

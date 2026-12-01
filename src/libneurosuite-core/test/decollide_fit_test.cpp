@@ -14,7 +14,8 @@
 //    the joint fit does;
 //  * homeClusters / splitRow: the cluster a class is and the own class of a row,
 //    read off the membership -- after a renumbering too;
-//  * correctRow(): two partners, both subtracted; a partner without a template
+//  * correctRow(): two partners, both subtracted; a partner without a template;
+//    a follower space (decided) takes the raw records' shifts and refusals
 //    is skipped;
 //  * .spkc: round trip, lookup, and what the reader and the writer refuse.
 // Self-contained, assert-based.
@@ -224,6 +225,25 @@ int main()
         x = w;
         check(df::correctRow(x, NS, NC, me, partners, T, fits) == 0 && !fits[0].accepted && !fits[1].accepted
               && fits[0].tau == 13 && x == w, "correctRow: without the own unit's template nothing is subtracted");
+        // another space follows the raw records' fits: a linear view of the row (here x 3) corrects
+        // exactly what they accepted
+        T = {{0, A}, {1, B}, {2, C}};
+        x = w;
+        std::vector<df::Fit> rawFits;
+        df::correctRow(x, NS, NC, me, partners, T, rawFits);
+        std::vector<float> v(REC); std::map<int, std::vector<float>> T3;
+        for (std::size_t i = 0; i < REC; ++i) v[i] = 3.0f * w[i];
+        for (const auto& [k, t] : T) { std::vector<float> u(t); for (float& f : u) f *= 3.0f; T3.emplace(k, u); }
+        check(df::correctRow(v, NS, NC, me, partners, T3, fits, {}, &rawFits) == 2
+              && fits[0].shift == rawFits[0].shift && fits[1].shift == rawFits[1].shift
+              && std::abs(fits[0].amp - rawFits[0].amp) < 1e-4 && std::abs(fits[1].amp - rawFits[1].amp) < 1e-4,
+              "correctRow(decided): a follower takes the raw records' shifts and finds the same amplitudes");
+        std::vector<df::Fit> refused = rawFits; refused[1].accepted = false;
+        for (std::size_t i = 0; i < REC; ++i) v[i] = 3.0f * w[i];
+        check(df::correctRow(v, NS, NC, me, partners, T3, fits, {}, &refused) == 1 && fits[0].accepted && !fits[1].accepted,
+              "correctRow(decided): a partner the raw records refused is not subtracted");
+        const df::Fit neg = df::followPartner(v.data(), T3[0].data(), B.data(), NS, NC, 30.0);
+        check(!neg.accepted || neg.amp > 0.0, "followPartner: accepted only for a positive amplitude");
         std::vector<int16_t> i16(REC);
         std::vector<float> big(REC, 40000.0f); big[1] = -40000.0f; big[2] = std::nanf("");
         df::toInt16(big, i16.data());

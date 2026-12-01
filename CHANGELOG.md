@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-01 | [klusters: collision rows are decided in the raw records, in every space](#2026-12-01--klusters-collision-rows-are-decided-in-the-raw-records-in-every-space) |
 | 2026-12-01 | [build: no -Wshadow warnings](#2026-12-01--build-no--wshadow-warnings) |
 | 2026-12-01 | [build: no unused-parameter warnings](#2026-12-01--build-no-unused-parameter-warnings) |
 | 2026-12-01 | [build: the -Wall -Wextra warnings other than shadowing and unused parameters](#2026-12-01--build-the--wall--wextra-warnings-other-than-shadowing-and-unused-parameters) |
@@ -419,6 +420,24 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-01 — klusters: collision rows are decided in the raw records, in every space
+
+Whether a collision row's partner is subtracted, and at what shift, is now fitted once in the standard .spk; a stderiv space shown follows those fits, so a row is corrected in every waveform space or in none.
+
+<details>
+<summary>Details</summary>
+
+- Before, each space accepted or refused a partner on its own fit. On sirotaA-jg-000005-20120312 group 8, minutes 146–206 (fiber-kit's unmix stage), the raw .spkc corrected 11,359 of 12,275 rows and the stderiv_C5 one 8,959: 2,400 rows were corrected in the raw view only.
+- `decollide_fit::followPartner` fits only the amplitudes at a decided shift and accepts a positive one. `correctRow` takes an optional `decided` (the raw records' fits of the row, one per partner): a partner the raw records accepted is followed, one they refused is not subtracted.
+- `rebuildCollisionRows`: when the shown space is not standard and the group's standard .spk is readable with the session's rows, each row is fitted first in it (templates from its own records), then corrected in the shown space with `decided`. With no standard .spk the shown space decides, as before. `CollisionRowsReport` gains `decidedIn`, `notFittedInRaw`, `refusedHere`, and the `[collision rows]` log line says which file decided.
+- The same rule in fiber-kit 0.85.0 (`fiber_spkc.build(decide=)`), so a .spkc written by the pipeline still holds what Klusters builds. On 2,000 random cases `followPartner` and `fiber_spkc.follow_partner` agree on acceptance and offset, the amplitude within 4e-15.
+- `decollide_fit_test.cpp`: a follower (the row ×3) takes the raw shifts and finds the same amplitudes; a partner the raw records refused is not subtracted.
+- Self-test `test_collision_rows_raw_decides.py` (a second space `alt` shown): the standard .spk decides; a partner at 0.18 in `alt` (below the 0.3 a fit accepts alone) is subtracted; a partner with the opposite sign is not, and is counted; a row the raw records refuse is not corrected although `alt` holds a full partner there. NEGATIVE CONTROL: with the standard space shown, the shown space decides. The `collisionRows` step reports `decidedIn`, `notFittedInRaw`, `refusedHere`.
+
+</details>
 
 ---
 

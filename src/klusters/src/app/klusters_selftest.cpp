@@ -895,6 +895,9 @@ bool KlustersApp::selfTestRunStep(const QJsonObject& step, QJsonObject& result)
         result.insert(QStringLiteral("featuresSkipped"), rep.featuresSkipped);
         result.insert(QStringLiteral("rowsMoved"), static_cast<double>(rep.rowsMoved));
         result.insert(QStringLiteral("classesMoved"), rep.classesMoved);
+        result.insert(QStringLiteral("decidedIn"), QFileInfo(rep.decidedIn).fileName());   // "": the shown space decided
+        result.insert(QStringLiteral("notFittedInRaw"), static_cast<double>(rep.notFittedInRaw));
+        result.insert(QStringLiteral("refusedHere"), rep.refusedHere);
         result.insert(QStringLiteral("active"), static_cast<double>(doc->collisionRowsActive()));
         result.insert(QStringLiteral("stale"), doc->collisionRowsStale());
         QJsonArray records;

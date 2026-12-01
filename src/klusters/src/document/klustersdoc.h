@@ -2109,6 +2109,9 @@ public:
         QString featuresSkipped;            ///< why no feature row was touched (no basis for the shown space, ...)
         qint64  rowsMoved = 0;              ///< collision rows whose time is not the one the .eap was written for
         int     classesMoved = 0;           ///< partner classes whose unit moved since then (its rows' median time change)
+        QString decidedIn;                  ///< the standard .spk whose fits decided (empty: the shown space decided)
+        qint64  notFittedInRaw = 0;         ///< collision rows left as they are: the raw records could not fit them
+        int     refusedHere = 0;            ///< partners the raw records took that had no positive amplitude here
         qint64  milliseconds = 0;
     };
     /** Rebuilds the corrected record of every collision row of the open stage --
