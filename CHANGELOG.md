@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-01 | [core: the noise of a super-sampled space is cut at its own phase](#2026-12-01--core-the-noise-of-a-super-sampled-space-is-cut-at-its-own-phase) |
 | 2026-12-01 | [core: readers refuse header counts the file cannot hold](#2026-12-01--core-readers-refuse-header-counts-the-file-cannot-hold) |
 | 2026-11-30 | [klusters: move through the tree of local PCA spaces](#2026-11-30--klusters-move-through-the-tree-of-local-pca-spaces) |
 | 2026-11-30 | [klusters: the curation records its tree of local PCA spaces](#2026-11-30--klusters-the-curation-records-its-tree-of-local-pca-spaces) |
@@ -387,6 +388,20 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-01 — core: the noise of a super-sampled space is cut at its own phase
+
+A super-sampled extraction's noise statistics took the spikes' sub-sample phases, indexed by noise window, beyond the array (found by the 2026-12-01 audit under ASan).
+
+<details>
+<summary>Details</summary>
+
+- `estimateNoiseStats` takes the extraction spec of the spikes. `spec.phaseTicks` holds one sub-sample phase per spike (from the `.resU`), and the noise windows were cut with it read by window index. Every window past the spike count read beyond the array: ASan stopped `process_extractspikes_stderiv --supersample 4` (`ndm_test_extract_supersample`). Without ASan, those windows were cut at whatever phases the memory held. The noise windows are now cut at phase 0.
+- **Test:** `core_test_noise_stats`. A phase array as long as the draw (read in bounds by the old code) must leave the statistics unchanged. It fails on the old code. NEGATIVE CONTROL: another supersample factor gives another space.
+
+</details>
 
 ---
 

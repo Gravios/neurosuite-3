@@ -155,6 +155,9 @@ inline bool estimateNoiseStats(std::FILE* fil, SpikeWindowSpec spec, std::vector
     if (times.empty()) return false;
 
     spec.bufferBytes = 0;                                   // one window (+ seed sample) per read
+    // The noise windows are cut at their own times: the spikes' sub-sample phases (one per spike,
+    // indexed by spike) do not belong to them -- read by window index they ran past the array.
+    spec.phaseTicks = nullptr;
     std::vector<std::int16_t> win(times.size() * static_cast<std::size_t>(D));
     const std::int64_t n = extractSpikeWindows(
         fil, static_cast<std::int64_t>(times.size()), spec,

@@ -225,7 +225,31 @@ int main()
         check(!writeNoiseStats("nst_test.nst", bad), "invalid stats not written");
     }
 
-    for (const char* p : {"nst_test_clean.fil", "nst_test_dirty.fil", "nst_test_parity.fil",
+    // ── 6. super-sampled: the spikes' phases are not the noise windows' ───────
+    // spec.phaseTicks holds one phase per SPIKE; the noise windows were cut with it indexed by
+    // window, past the array for every window beyond the spike count.  A phase array as long as
+    // the draw (so the old code read it in bounds) must change nothing: the windows are cut at
+    // phase 0.  NEGATIVE CONTROL: another supersample factor gives other statistics.
+    {
+        Synth s = makeFil(false, false);
+        std::FILE* f = writeTmp(s, "nst_test_ss.fil");
+        NoiseStatsParams p; p.nWindows = 300;
+        SpikeWindowSpec sp = spec(false);
+        sp.supersample = 4;
+        NoiseStats none, withPhases, other;
+        check(estimateNoiseStats(f, sp, s.spikes, p, none), "estimate (super-sampled)");
+        const std::vector<std::int8_t> phases(static_cast<std::size_t>(p.nWindows), 3);
+        sp.phaseTicks = phases.data();
+        check(estimateNoiseStats(f, sp, s.spikes, p, withPhases), "estimate (super-sampled, spike phases given)");
+        check(withPhases.cov == none.cov && withPhases.mean == none.mean,
+              "the spikes' phases do not move the noise windows");
+        sp.phaseTicks = nullptr; sp.supersample = 2;
+        check(estimateNoiseStats(f, sp, s.spikes, p, other) && other.dim() != none.dim(),
+              "NEGATIVE CONTROL: another factor gives another space");
+        std::fclose(f);
+    }
+
+    for (const char* p : {"nst_test_ss.fil", "nst_test_clean.fil", "nst_test_dirty.fil", "nst_test_parity.fil",
                           "nst_test_rt.fil", "nst_test.nst"})
         std::remove(p);
     std::printf("noise_stats: %d/%d checks passed\n", g_ran - g_fail, g_ran);
