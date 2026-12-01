@@ -31,6 +31,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <cstdio>
+#include <filesystem>
 #include <string>
 #include <vector>
 
@@ -150,6 +151,18 @@ inline bool loadPca(const std::string& path, PcaBasis& pca) {
     if (!pca.valid()) { std::fclose(f); return false; }
     const size_t d2u  = static_cast<size_t>(pca.data2use);
     const size_t evSz = d2u * static_cast<size_t>(pca.nComp);
+    // The arrays the header asks for must be in the file: a damaged header is refused here,
+    // before it can ask for gigabytes (each step divides, so nothing overflows).
+    {
+        std::error_code ec;
+        const std::uintmax_t size = std::filesystem::file_size(path, ec);
+        const long here = std::ftell(f);
+        if (ec || here < 0 || size < static_cast<std::uintmax_t>(here)) { std::fclose(f); return false; }
+        const std::uintmax_t doubles = (size - static_cast<std::uintmax_t>(here)) / 8;
+        const std::uintmax_t perCh = doubles / static_cast<std::uintmax_t>(pca.nCh);
+        if (d2u > perCh || static_cast<std::uintmax_t>(pca.nComp) > (perCh - d2u) / d2u)
+        { std::fclose(f); return false; }
+    }
     pca.means.assign(pca.nCh, std::vector<double>(d2u, 0.0));
     pca.evec.assign(pca.nCh, std::vector<double>(evSz, 0.0));
     for (int ch = 0; ch < pca.nCh; ++ch)

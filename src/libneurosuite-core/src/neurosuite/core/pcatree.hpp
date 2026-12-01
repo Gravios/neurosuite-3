@@ -20,6 +20,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <filesystem>
 #include <functional>
 #include <limits>
 #include <memory>
@@ -113,18 +114,24 @@ struct Out {
 struct In {
     std::FILE* f = nullptr;
     bool ok = true;
-    void raw(void* p, std::size_t n) { ok = ok && std::fread(p, 1, n, f) == n; }
+    std::uint64_t left = 0;      ///< bytes of the file not read yet: no count read from it may ask for more
+    void raw(void* p, std::size_t n)
+    {
+        ok = ok && n <= left && std::fread(p, 1, n, f) == n;
+        if (ok) left -= n;
+    }
     template <class T> T get() { T v{}; raw(&v, sizeof v); return v; }
     std::string str()
     {
         const uint32_t n = get<uint32_t>();
-        if (!ok || n > (1u << 20)) { ok = false; return {}; }
+        if (!ok || n > (1u << 20) || n > left) { ok = false; return {}; }
         std::string s(n, '\0');
         raw(s.data(), n);
         return s;
     }
     std::vector<float> floats(std::size_t n)
     {
+        if (!ok || n > left / sizeof(float)) { ok = false; return {}; }
         std::vector<float> v(n);
         raw(v.data(), n * sizeof(float));
         return v;
@@ -190,6 +197,9 @@ inline Tree read(const std::string& path)
     in.f = std::fopen(path.c_str(), "rb");
     if (!in.f) return fail("cannot read " + path);
     std::unique_ptr<std::FILE, int (*)(std::FILE*)> closer(in.f, &std::fclose);
+    std::error_code ec;
+    in.left = static_cast<std::uint64_t>(std::filesystem::file_size(path, ec));
+    if (ec) return fail("cannot read " + path);
     char magic[4];
     in.raw(magic, 4);
     if (!in.ok || std::memcmp(magic, kMagic, 4) != 0) return fail(path + " is not a PCA tree");
@@ -199,12 +209,16 @@ inline Tree read(const std::string& path)
     t.group = in.get<int32_t>(); t.nChannels = in.get<int32_t>(); t.nSamples = in.get<int32_t>();
     const uint64_t n = in.get<uint64_t>();
     if (!in.ok || n > (1u << 24)) return fail(path + ": bad node count");
+    // A node takes at least kMinNodeBytes: a count the file cannot hold is refused before anything
+    // is allocated for it (a damaged header must not ask for gigabytes).
+    constexpr std::uint64_t kMinNodeBytes = 84;
+    if (n > in.left / kMinNodeBytes) return fail(path + " is cut short");
     t.nodes.reserve(static_cast<std::size_t>(n));
     for (uint64_t k = 0; k < n && in.ok; ++k) {
         Node x;
         x.id = in.get<int64_t>();
         const uint32_t np = in.get<uint32_t>();
-        if (!in.ok || np > (1u << 16)) return fail(path + ": bad parent count");
+        if (!in.ok || np > (1u << 16) || np > in.left / sizeof(int64_t)) return fail(path + ": bad parent count");
         for (uint32_t j = 0; j < np; ++j) x.parents.push_back(in.get<int64_t>());
         x.source = in.str(); x.session = in.str(); x.action = in.str();
         x.step = in.get<int64_t>(); x.cluster = in.get<int32_t>(); x.layer = in.get<uint8_t>(); x.status = in.get<uint8_t>();
@@ -219,6 +233,8 @@ inline Tree read(const std::string& path)
             if (!in.ok || b.nCh < 1 || b.nCh > 1024 || b.data2use < 1 || b.data2use > 65536 || b.nComp < 1 || b.nComp > b.data2use)
                 return fail(path + ": node " + std::to_string(x.id) + " has a bad basis geometry");
             const std::size_t D = static_cast<std::size_t>(b.data2use);
+            const std::uint64_t basisBytes = static_cast<std::uint64_t>(b.nCh) * D * (static_cast<std::uint64_t>(b.nComp) + 3) * sizeof(float);
+            if (basisBytes > in.left) return fail(path + " is cut short");
             for (int ch = 0; ch < b.nCh && in.ok; ++ch) {
                 const std::vector<float> m = in.floats(D), e = in.floats(D * static_cast<std::size_t>(b.nComp));
                 b.means.emplace_back(m.begin(), m.end());

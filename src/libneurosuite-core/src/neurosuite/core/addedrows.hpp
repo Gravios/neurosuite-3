@@ -124,8 +124,9 @@ inline Index readIndex(const std::string& path)
         idx.error = path + ": truncated header";
         return idx;
     }
+    // The size check divides: a damaged count cannot overflow 8 * nAdded into a match.
     const std::int64_t size = detail::fileSize(path);
-    if (size != 24 + 8 * nAdded) { idx.error = path + ": holds " + std::to_string(size) + " bytes, its header says " + std::to_string(24 + 8 * nAdded); return idx; }
+    if (size < 24 || (size - 24) % 8 != 0 || (size - 24) / 8 != nAdded) { idx.error = path + ": holds " + std::to_string(size) + " bytes, its header says " + std::to_string(nAdded) + " added rows"; return idx; }
     idx.positions.resize(static_cast<std::size_t>(nAdded));
     if (!detail::readAll(f.get(), idx.positions.data(), static_cast<std::size_t>(nAdded) * 8)) { idx.error = path + ": truncated"; return idx; }
     idx.error = validate(idx);

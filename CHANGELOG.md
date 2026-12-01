@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-01 | [core: readers refuse header counts the file cannot hold](#2026-12-01--core-readers-refuse-header-counts-the-file-cannot-hold) |
 | 2026-11-30 | [klusters: move through the tree of local PCA spaces](#2026-11-30--klusters-move-through-the-tree-of-local-pca-spaces) |
 | 2026-11-30 | [klusters: the curation records its tree of local PCA spaces](#2026-11-30--klusters-the-curation-records-its-tree-of-local-pca-spaces) |
 | 2026-11-30 | [core: the tree of local PCA spaces of a curation (.pct)](#2026-11-30--core-the-tree-of-local-pca-spaces-of-a-curation-pct) |
@@ -386,6 +387,24 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-01 — core: readers refuse header counts the file cannot hold
+
+The .pct, .pca, .nst and added-rows readers sized their arrays from the header before checking that the file held them; a few damaged bytes made Klusters abort while opening a session.
+
+<details>
+<summary>Details</summary>
+
+- **`pcatree::read`** (`.pct`): counts are checked against the bytes the file has left — the node count before the nodes are reserved, a node's parents and its basis before they are read. A 156-byte file declaring one node with a 65536 x 65536 basis made Klusters end in `std::bad_alloc` at open.
+- **`core::loadPca`** (`.pca`, PCAE): the means and eigenvectors the header declares must be in the file (computed by division, so nothing overflows). A 36-byte file declaring 4 x 60000 x 60000 aborted Klusters at open the same way.
+- **`core::loadNoiseStats`** (`.nst`): `nSamp x nChan` must fit an `int` (it overflowed in `dim()`), and sigma, mean and covariance must be in the file.
+- **`addedrows::readIndex`**: the size check divides instead of computing `24 + 8 x nAdded`, which wrapped for a count of 2^61, so a 24-byte file passed and `resize` threw `std::length_error`.
+- Found by fuzzing the core readers under ASan/UBSan (audit 2026-12-01); the 72 inputs it kept now read without a report.
+- **Test:** `core_test_neurofileio_robust` gains a crafted header for each reader. Each must be refused without an exception. NEGATIVE CONTROL: a whole file of each still reads. With the old readers, 5 checks fail (2 by an exception).
+
+</details>
 
 ---
 

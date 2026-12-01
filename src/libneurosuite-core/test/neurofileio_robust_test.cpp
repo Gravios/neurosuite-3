@@ -8,6 +8,10 @@
 
 #include "neurosuite/core/neurofileio.h"
 #include "neurosuite/core/template_generate.hpp"   // templategen::readResAny
+#include "neurosuite/core/addedrows.hpp"
+#include "neurosuite/core/noise_stats.hpp"
+#include "neurosuite/core/pca_projection.hpp"
+#include "neurosuite/core/pcatree.hpp"
 
 #include <cmath>
 #include <cstdint>
@@ -18,6 +22,7 @@
 #include <filesystem>
 #include <fstream>
 #include <string>
+#include <tuple>
 #include <vector>
 
 static int g_fail = 0;
@@ -592,6 +597,85 @@ static void testSpkr()
     fs::remove_all(dir, ec);
 }
 
+// ── header counts the file cannot hold ──────────────────────────────────────
+// The .pct, .pca, .nst and added-rows readers sized their arrays from the header before they knew
+// the file held them: a few damaged bytes asked for gigabytes, and Klusters (which reads the .pct,
+// the .pca and the index at open) ended in std::bad_alloc / std::length_error.  Each is refused
+// now, without an exception; a whole file of each still reads (NEGATIVE CONTROL).
+template <class T> static void put(std::string& b, T v) { b.append(reinterpret_cast<const char*>(&v), sizeof v); }
+
+static void testHeaderCountsBeyondFile()
+{
+    namespace pt = neurosuite::pcatree;
+    namespace core = neurosuite::core;
+    namespace ar = neurosuite::addedrows;
+    auto noThrow = [](auto&& fn, const std::string& what) {
+        try { fn(); } catch (const std::exception& e) { check(false, what + ": threw " + e.what()); }
+    };
+    // .pct: a node count of 2^24 in a 32-byte file, and one node whose basis would be 16 GB
+    {
+        std::string b = "PCTR"; put<uint32_t>(b, 1); put<uint32_t>(b, 3); b += "raw";
+        put<int32_t>(b, 1); put<int32_t>(b, 4); put<int32_t>(b, 24);
+        std::string many = b; put<uint64_t>(many, 1u << 24);
+        writeBytes("rob_many.pct", many);
+        noThrow([] { check(!pt::read("rob_many.pct").ok, ".pct: a node count the file cannot hold is refused"); }, ".pct node count");
+        std::string big = b; put<uint64_t>(big, 1);
+        put<int64_t>(big, 0); put<uint32_t>(big, 0);
+        for (const char* t : {"klusters", "x", "ROOT"}) { put<uint32_t>(big, static_cast<uint32_t>(std::strlen(t))); big += t; }
+        put<int64_t>(big, -1); put<int32_t>(big, -1); put<uint8_t>(big, 0); put<uint8_t>(big, 0); put<uint16_t>(big, 0);
+        put<int64_t>(big, 10); put<uint64_t>(big, 0); put<int32_t>(big, 10); put<int64_t>(big, 0); put<int64_t>(big, 0);
+        put<int32_t>(big, 0); put<float>(big, 0.f);
+        for (int32_t v : {1, 65536, 0, 65536, 0, 0}) put<int32_t>(big, v);
+        writeBytes("rob_big.pct", big);
+        noThrow([] { check(!pt::read("rob_big.pct").ok, ".pct: a basis the file cannot hold is refused"); }, ".pct basis");
+        pt::Tree t; t.method = "raw"; t.nChannels = 1; t.nSamples = 4;
+        pt::Node n; n.id = 0; n.action = "ROOT"; n.nFit = 2; n.basis.nCh = 1; n.basis.data2use = 2; n.basis.nComp = 1;
+        n.basis.means = {{0.0, 0.0}}; n.basis.evec = {{1.0, 0.0}}; n.evalAligned = {{1.f, 0.f}}; n.evalStored = {{1.f, 0.f}};
+        t.nodes.push_back(n);
+        check(pt::write("rob_ok.pct", t) && pt::read("rob_ok.pct").ok, "NEGATIVE CONTROL: a whole .pct still reads");
+        std::remove("rob_many.pct"); std::remove("rob_big.pct"); std::remove("rob_ok.pct");
+    }
+    // .pca: 4 channels of 60000 x 60000 in a 36-byte file
+    {
+        std::string b; put<int32_t>(b, core::kPcaeMagic); put<int32_t>(b, 2);
+        for (int32_t v : {4, 60000, 60000, 0, 0, 0, 4}) put<int32_t>(b, v);
+        writeBytes("rob_big.pca", b);
+        noThrow([] { core::PcaBasis p; check(!core::loadPca("rob_big.pca", p), ".pca: a basis the file cannot hold is refused"); }, ".pca");
+        core::PcaBasis ok; ok.nCh = 2; ok.data2use = 3; ok.nComp = 2;
+        ok.means.assign(2, std::vector<double>(3, 0.5)); ok.evec.assign(2, std::vector<double>(6, 0.25));
+        core::PcaBasis back;
+        check(core::writePca("rob_ok.pca", ok) && core::loadPca("rob_ok.pca", back) && back.evec == ok.evec,
+              "NEGATIVE CONTROL: a whole .pca still reads");
+        std::remove("rob_big.pca"); std::remove("rob_ok.pca");
+    }
+    // .nst: nSamp x nChan beyond an int, and a covariance beyond the file
+    {
+        for (const auto& [ns, nc, name] : {std::tuple<int32_t, int32_t, const char*>{38402, 66048, "an int-overflowing"},
+                                            {2000, 64, "a"}}) {
+            std::string b; put<int32_t>(b, core::kNsteMagic); put<int32_t>(b, core::kNsteVersion);
+            for (int32_t v : {ns, nc, 0, 0, 0, 0}) put<int32_t>(b, v);
+            for (int k = 0; k < 5; ++k) put<int64_t>(b, 0);
+            put<double>(b, 0.0); put<double>(b, 0.0);
+            writeBytes("rob_big.nst", b);
+            noThrow([&] { core::NoiseStats st; check(!core::loadNoiseStats("rob_big.nst", st), std::string(".nst: ") + name + " geometry the file cannot hold is refused"); }, ".nst");
+        }
+        core::NoiseStats n; n.nSamp = 2; n.nChan = 2; n.sigma = {1, 2}; n.mean.assign(4, 0.1); n.cov.assign(16, 0.01);
+        core::NoiseStats back;
+        check(core::writeNoiseStats("rob_ok.nst", n) && core::loadNoiseStats("rob_ok.nst", back) && back.cov == n.cov,
+              "NEGATIVE CONTROL: a whole .nst still reads");
+        std::remove("rob_big.nst"); std::remove("rob_ok.nst");
+    }
+    // added-rows index: 2^61 rows, whose 8 * count wraps to 0 and matched a 24-byte file
+    {
+        std::string b = "NSAR"; put<uint32_t>(b, 1); put<int64_t>(b, 10); put<int64_t>(b, int64_t{1} << 61);
+        writeBytes("rob_wrap.rows", b);
+        noThrow([] { check(!ar::readIndex("rob_wrap.rows").ok, "added rows: a count whose byte size wraps is refused"); }, "added rows");
+        ar::Index ix; ix.nShared = 5; ix.positions = {2, 6};
+        check(ar::writeIndex("rob_ok.rows", ix) && ar::readIndex("rob_ok.rows").ok, "NEGATIVE CONTROL: a whole index still reads");
+        std::remove("rob_wrap.rows"); std::remove("rob_ok.rows");
+    }
+}
+
 int main()
 {
     testResDetection();
@@ -605,6 +689,7 @@ int main()
     testSpkr();
     testFetr();
     testSpkx();
+    testHeaderCountsBeyondFile();
 
     if (g_fail == 0) std::printf("OK: %d checks, 0 failed\n", g_ran);
     else             std::printf("FAILED: %d of %d checks\n", g_fail, g_ran);

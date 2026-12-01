@@ -40,6 +40,8 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <filesystem>
+#include <limits>
 #include <random>
 #include <string>
 #include <vector>
@@ -281,6 +283,19 @@ inline bool loadNoiseStats(const std::string& path, NoiseStats& s) {
         s.nRequested = cnt[0]; s.nDrawn = cnt[1]; s.nKept = cnt[2];
         s.nRejectedFlat = cnt[3]; s.nRejectedOutlier = cnt[4];
         s.zMax = prm[0]; s.seed = prm[1];
+        // The header's sizes must fit an int and the file: a damaged header is refused before
+        // it can overflow dim() or ask for gigabytes.
+        std::error_code ec;
+        const std::uintmax_t size = std::filesystem::file_size(path, ec);
+        const std::uintmax_t head = 8 * 4 + 5 * 8 + 2 * 8;
+        const std::int64_t dim64 = static_cast<std::int64_t>(h[2]) * h[3];
+        const std::uintmax_t doubles = (ec || size < head) ? 0 : (size - head) / 8;
+        const std::uintmax_t D64 = static_cast<std::uintmax_t>(dim64);
+        if (dim64 > std::numeric_limits<int>::max() || D64 > doubles
+            || static_cast<std::uintmax_t>(h[3]) + D64 > doubles || D64 > (doubles - D64 - static_cast<std::uintmax_t>(h[3])) / D64) {
+            std::fclose(f);
+            return false;
+        }
         const std::size_t D = static_cast<std::size_t>(s.dim());
         s.sigma.resize(static_cast<std::size_t>(s.nChan)); s.mean.resize(D); s.cov.resize(D * D);
         ok = std::fread(s.sigma.data(), 8, s.sigma.size(), f) == s.sigma.size()
