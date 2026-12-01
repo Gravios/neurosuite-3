@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-01 | [klusters selftest: a realign is cancelled with a cluster in progress](#2026-12-01--klusters-selftest-a-realign-is-cancelled-with-a-cluster-in-progress) |
 | 2026-12-01 | [klusters selftest: Sort Spikes by Time waits for the views' jobs](#2026-12-01--klusters-selftest-sort-spikes-by-time-waits-for-the-views-jobs) |
 | 2026-12-01 | [klusters: the in-place .fet writes' contract is told to ThreadSanitizer](#2026-12-01--klusters-the-in-place-fet-writes-contract-is-told-to-threadsanitizer) |
 | 2026-12-01 | [klusters: the dimension extrema are read under their lock](#2026-12-01--klusters-the-dimension-extrema-are-read-under-their-lock) |
@@ -428,6 +429,23 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-01 — klusters selftest: a realign is cancelled with a cluster in progress
+
+The cancelJob self-test step with when: realign waits for the batch's first cluster, so the cancel does not land before the worker runs.
+
+<details>
+<summary>Details</summary>
+
+**Why.** `klusters_selftest_cancel_job` cancels the realign that follows a recluster and checks that it stops after the cluster in progress: fewer clusters realigned than without the cancel, and more than none. The `cancelJob` step with `"when": "realign"` cancelled as soon as the realign became cancellable. The worker's thread starts after that, and a cancel that lands before the worker runs stops it before any cluster: "0 of 8 realigned". That happened in 3 of 5 runs of a ThreadSanitizer build, where a thread starts slowly; the release build passed. What the cancel does was right in both cases: with no cluster in progress, none is finished.
+
+**Changes** (`app/klusters_selftest.cpp`, the `cancelJob` step): with `"when": "realign"`, the step also waits (within the same 60 s) until the batch's first cluster is done, so the cancel lands with a cluster in progress, as the test means. Other `when` values and the plain `cancelJob` are unchanged.
+
+**Tested.** `klusters_selftest_cancel_job` in the TSan build: 2 of 2 runs pass alone, and the full run. TSan build of the whole series (`-DNS_TSAN=ON`, Clang 18, Qt 6.4.2): `scripts/tsan/run-ctest.sh`, 221 of 221 tests pass, no report in our code, none elsewhere, no runtime failure. Release build of the whole series (GCC 13): no warnings; ctest 221 of 221 pass.
+
+</details>
 
 ---
 

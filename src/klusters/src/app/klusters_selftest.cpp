@@ -1602,12 +1602,20 @@ bool KlustersApp::selfTestRunStep(const QJsonObject& step, QJsonObject& result)
     if (step.contains(QStringLiteral("cancelJob"))) {
         // {"cancelJob": true}: Edit > Cancel Running Job (with "whileBusy": true to reach a job).
         // {"cancelJob": {"when": "realign"}}: first let events run until a job of that kind
-        // ("process", "plugin", "realign") is the cancellable one, for 60 s at most.
+        // ("process", "plugin", "realign") is the cancellable one, for 60 s at most.  For a
+        // realign, also until its first cluster is done: the worker's thread starts after the
+        // job is cancellable, and a cancel that lands before the worker runs stops it before
+        // any cluster (on a loaded or a ThreadSanitizer machine), when the test means a cancel
+        // with a cluster in progress.
         QString what;
         const QString when = step.value(QStringLiteral("cancelJob")).toObject().value(QStringLiteral("when")).toString();
         if (!when.isEmpty()) {
+            const auto reached = [&]() {
+                if (!(cancellableJobRuns(&what) && what == when)) return false;
+                return when != QLatin1String("realign") || realignBatchAccepted + realignBatchFailed > 0;
+            };
             QElapsedTimer t; t.start();
-            while (t.elapsed() < 60000 && !(cancellableJobRuns(&what) && what == when))
+            while (t.elapsed() < 60000 && !reached())
                 QCoreApplication::processEvents(QEventLoop::AllEvents, 5);
             what.clear();
         }
