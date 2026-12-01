@@ -12,6 +12,7 @@
 #include "neurosuite/core/neurofileio.h"
 #include "neurosuite/core/template_generate.hpp"
 
+#include <filesystem>
 #include <cstdio>
 #include <cstdint>
 #include <cmath>
@@ -33,7 +34,9 @@ int main()
     const std::size_t recLen = static_cast<std::size_t>(nsamp) * nchan;
 
     // Clean slate (ctest reuses the build dir between runs).
-    for (const char* st : {"refine","part","grain","nores"}) {
+    for (const char* st : {"refine","part","grain","nores","wfail"}) {
+        std::error_code ec;
+        std::filesystem::remove(tg::sessionPath(base, "wtl", group, "", st), ec);   // also a directory a failed run left
         std::remove(tg::sessionPath(base, "wtl", group, "", st).c_str());
         std::remove(tg::sessionPath(base, "mti", group, "", st).c_str());
         std::remove(tg::sessionPath(base, "mtf", group, "standard", st).c_str());
@@ -187,6 +190,18 @@ int main()
         TemplateLineageStore gs2;
         check(gs2.load(base, group, "grain", "standard", "", nsamp, nchan, 1.0, 0.0)
                   && gs2.partition().nRegions() == 1, "seed grain 0 -> one region");
+
+        // saveWtl reports a .wtl it could not write (ClusterView then says the edit is held in
+        // memory only).  NEGATIVE CONTROL: written while the path is writable.
+        TemplateLineageStore ws;
+        check(ws.load(base, group, "wfail", "standard", "", nsamp, nchan, 1.0) && ws.setRegionSpikes(31, 0, {0, 1}) >= 0,
+              "write-failure store loaded and edited");
+        const std::string wtlFail = tg::sessionPath(base, "wtl", group, "", "wfail");
+        check(ws.saveWtl(), "NEGATIVE CONTROL: saveWtl writes the .wtl");
+        std::filesystem::remove(wtlFail);
+        std::filesystem::create_directory(wtlFail);          // the name taken by a directory: no file can go there
+        check(!ws.saveWtl(), "saveWtl is false when the .wtl cannot be written");
+        std::filesystem::remove(wtlFail);
 
         TemplateLineageStore nr;
         std::remove(tg::sessionPath(base, "res", group, "standard", "").c_str());

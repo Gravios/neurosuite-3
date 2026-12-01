@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-01 | [klusters: a template-lineage edit that could not be saved says so](#2026-12-01--klusters-a-template-lineage-edit-that-could-not-be-saved-says-so) |
 | 2026-12-01 | [core: every neurofileio writer replaces its file whole](#2026-12-01--core-every-neurofileio-writer-replaces-its-file-whole) |
 | 2026-12-01 | [KiloKlustaKwik: an unknown flag is reported](#2026-12-01--kiloklustakwik-an-unknown-flag-is-reported) |
 | 2026-12-01 | [ndm_pca: the group logs are in a directory of the run's own](#2026-12-01--ndmpca-the-group-logs-are-in-a-directory-of-the-runs-own) |
@@ -397,6 +398,33 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-01 — klusters: a template-lineage edit that could not be saved says so
+
+The cluster view rewrote the `.wtl` after every template-lineage edit and ignored the result; a write that failed now says, in the status bar, that the edit is held in memory only.
+
+<details>
+<summary>Details</summary>
+
+**Problem.** Every template-lineage edit in the cluster view (an edit, an undo, a redo, a class
+deleted) rewrites the session's `.wtl` through `TemplateLineageStore::saveWtl`, and the result was
+dropped: a `.wtl` that could not be written (a full disk, a directory not writable) still showed
+"Lineage edit saved", and the edit was lost at the next reload.
+
+**Change.** `ClusterView::persistLineage()` writes the `.wtl` and returns false (with a warning on
+stderr) when it could not; the four call sites then show "The template lineage could not be
+written (.wtl): the edit is held in memory only" in the status bar in place of the usual message.
+
+**Tests.** `klusters_test_templatelineagestore`: `saveWtl` is false when the `.wtl` name is taken
+by a directory, which is what the view now checks; NEGATIVE CONTROL: it writes while the path is
+free.  That check passes on the old code as well: the store already returned false; the view did
+not look.
+
+**Not tested.** The status-bar message (no selftest drives the template-lineage editor).
+
+</details>
 
 ---
 

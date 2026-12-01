@@ -2812,7 +2812,7 @@ void ClusterView::removeLineageClass(int classId)
 {
     if (classId < 0) return;
     const int removed = lineageStore_.removeClass(classId);
-    if (removed > 0) lineageStore_.saveWtl();          // make the deletion stick across a reload
+    const bool saved = removed <= 0 || persistLineage();   // make the deletion stick across a reload
     if (lineageActiveClass_ == classId) {              // the deleted class can't stay primary
         lineageActiveClass_ = -1;
         markedNodes_.clear();
@@ -2824,6 +2824,7 @@ void ClusterView::removeLineageClass(int classId)
     pushActiveLineageBands();                          // no primary -> clears; else refreshes
     invalidate(REFRESH);
     update();
+    if (!saved && statusBar) statusBar->showMessage(lineageNotSavedMessage(), 8000);
 }
 
 void ClusterView::setLineageActiveClass(int classId)
@@ -3108,21 +3109,37 @@ std::vector<int64_t> ClusterView::shownClusterSpikes() const
     return out;
 }
 
+// Writes the template lineage to its .wtl.  False when it could not be written (a full disk, a
+// directory not writable): the edit is then held in memory only, which the caller says in the
+// status bar (lineageNotSavedMessage) instead of announcing a saved edit.
+bool ClusterView::persistLineage()
+{
+    if (!lineageStore_.ok() || lineageStore_.saveWtl()) return true;
+    qWarning() << "ClusterView: the template lineage (.wtl) could not be written; the edit is held in memory only";
+    return false;
+}
+
+QString ClusterView::lineageNotSavedMessage()
+{
+    return tr("The template lineage could not be written (.wtl): the edit is held in memory only");
+}
+
 void ClusterView::lineageEdited()
 {
-    lineageStore_.saveWtl();            // auto-persist the new nodes/leaves to the .wtl source
+    const bool saved = persistLineage();   // auto-persist the new nodes/leaves to the .wtl source
     recomputeLineagePositions();
     pushActiveLineageBands();           // the fold just landed — show its mean±std band now
     invalidate(REFRESH);
     update();
-    if (statusBar) statusBar->showMessage(
-        tr("Lineage edit saved — right-click → Undo/Redo, or Commit to render .mti/.mtf"), 4000);
+    if (statusBar) statusBar->showMessage(saved
+        ? tr("Lineage edit saved — right-click → Undo/Redo, or Commit to render .mti/.mtf")
+        : lineageNotSavedMessage(), saved ? 4000 : 8000);
 }
 
 void ClusterView::lineageUndo()
 {
     if (!lineageStore_.undo()) { if (statusBar) statusBar->showMessage(tr("Nothing to undo"), 2000); return; }
-    lineageStore_.saveWtl();            // persist the reverted state
+    const bool saved = persistLineage();   // persist the reverted state
     // A reverted edit may have dropped nodes that were marked for the matrices.
     std::set<int> keep;
     for (int id : markedNodes_) if (lineageStore_.node(id)) keep.insert(id);
@@ -3132,13 +3149,13 @@ void ClusterView::lineageUndo()
     pushActiveLineageBands();
     invalidate(REFRESH);
     update();
-    if (statusBar) statusBar->showMessage(tr("Undid template edit"), 2000);
+    if (statusBar) statusBar->showMessage(saved ? tr("Undid template edit") : lineageNotSavedMessage(), saved ? 2000 : 8000);
 }
 
 void ClusterView::lineageRedo()
 {
     if (!lineageStore_.redo()) { if (statusBar) statusBar->showMessage(tr("Nothing to redo"), 2000); return; }
-    lineageStore_.saveWtl();
+    const bool saved = persistLineage();
     std::set<int> keep;
     for (int id : markedNodes_) if (lineageStore_.node(id)) keep.insert(id);
     markedNodes_.swap(keep);
@@ -3147,7 +3164,7 @@ void ClusterView::lineageRedo()
     pushActiveLineageBands();
     invalidate(REFRESH);
     update();
-    if (statusBar) statusBar->showMessage(tr("Redid template edit"), 2000);
+    if (statusBar) statusBar->showMessage(saved ? tr("Redid template edit") : lineageNotSavedMessage(), saved ? 2000 : 8000);
 }
 
 void ClusterView::commitLineageOverlay()

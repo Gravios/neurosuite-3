@@ -791,6 +791,8 @@ private:
     void   clearTemplatePreviewOnViews();
     bool   lineageScaleAbsolute_ = true;      ///< WaveformView template scale: absolute (default, matches the
                                               ///< clusters' data gain) vs best-fit (normalised per template)
+    bool   persistLineage();                  ///< write the .wtl; false (and a warning) when it could not be written
+    static QString lineageNotSavedMessage();  ///< the status-bar text for a .wtl not written
     void   lineageEdited();                   ///< auto-save .wtl + recompute + repaint + hint
     void   lineageUndo();                     ///< step the template edit history back (store undo + persist + repaint)
     void   lineageRedo();                     ///< step the template edit history forward
