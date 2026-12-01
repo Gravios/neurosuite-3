@@ -140,7 +140,7 @@ void ClustersProvider::retrieveData(long startTime,long endTime,QObject* initiat
         endTime = fileMaxTime;
 
 
-    //Convert the time in miliseconds to time in recording units if need it.
+    //Convert the time in milliseconds to time in recording units if need it.
     dataType startInRecordingUnits;
     //startTimeInRecordingUnits has been computed in a previous call to a browsing function. It has to be used insted of computing
     //the value from startTime because of the rounding which has been applied to it.
@@ -383,7 +383,7 @@ void ClustersProvider::requestNextClusterData(long startTime, long timeFrame, co
     long time;
 
 
-    //Convert the time in miliseconds to time in recording units (to compare it with the data from the file) if need it.
+    //Convert the time in milliseconds to time in recording units (to compare it with the data from the file) if need it.
     dataType startInRecordingUnits;
     //startTimeInRecordingUnits has been computed in a previous call to a browsing function. It has to be used insted of computing
     //the value from startTime because of the rounding which has been applied to it.
@@ -657,7 +657,7 @@ void ClustersProvider::requestPreviousClusterData(long startTime,long timeFrame,
     long dicotomyBreak = 1000;
     long time;
 
-    //Convert the time in miliseconds to time in recording units (to compare it with the data from the file) if need it.
+    //Convert the time in milliseconds to time in recording units (to compare it with the data from the file) if need it.
     dataType startInRecordingUnits;
     //startTimeInRecordingUnits has been computed in a previous call to a browsing function. It has to be used insted of computing
     //the value from startTime because of the rounding which has been applied to it.

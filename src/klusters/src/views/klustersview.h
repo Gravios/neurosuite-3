@@ -69,7 +69,7 @@ class KlustersView : public DockArea
 public:
 
     /**
-    * Enum indicating wich type of view the user wants.
+    * Enum indicating which type of view the user wants.
     */
     enum DisplayType {CLUSTERS=0,WAVEFORMS=1,CORRELATIONS=2,OVERVIEW=3,GROUPING_ASSISTANT_VIEW=4,ERROR_MATRIX=5,TRACES=6,TEMPLATE_MATRIX=7,RESIDUAL_MATRIX=8,DRIFT_MATRIX=9,TEMPLATE_LIBRARY=10};
 
@@ -100,8 +100,8 @@ public:
       * @param scale initial type of scale used to present the correlation data.
       * @param shoulderLine boolean indicating if a doted line is drawn at the shoulder level
       * of the correlograms.
-      * @param startingTime starting time in miliseconds used in the TraceView.
-      * @param duration time window in miliseconds used in the TraceView.
+      * @param startingTime starting time in milliseconds used in the TraceView.
+      * @param duration time window in milliseconds used in the TraceView.
       * @param labelsDisplay true if labels are drawn next to the traces, false otherwise.
       * @param undoList list of list of removed clusters used to enable undo action.
       * @param redoList list of list of removed clusters used to enable redo action.
@@ -654,7 +654,7 @@ public:
     void setChannelPositions(QList<int>& positions){emit changeChannelPositions(positions);}
 
     /**Makes all the internal changes due to a modification of the number of undo.
-  * @param newNbUndo the futur new number of undo.
+  * @param newNbUndo the future new number of undo.
   */
     void nbUndoChangedCleaning(int newNbUndo);
 
@@ -790,12 +790,12 @@ public:
  */
     void decreaseAllChannelsAmplitude(){emit decreaseAllAmplitude();}
 
-    /**Gets the starting time in miliseconds used in the TraceView.
+    /**Gets the starting time in milliseconds used in the TraceView.
   * @return starting time.
   */
     long getStartingTime(){return startingTime;}
 
-    /**Gets the time window in miliseconds used in the TraceView.
+    /**Gets the time window in milliseconds used in the TraceView.
   * @return duration time window.
   */
     long getDuration(){return duration;}
@@ -849,7 +849,7 @@ public Q_SLOTS:
   * @param traceWidget the traceView to be closed.*/
     void traceDockClosed(QObject* traceWidget);
 
-    /**Sets the starting time and the time window in miliseconds used in the TraceView.
+    /**Sets the starting time and the time window in milliseconds used in the TraceView.
   * @param start starting time.
   * @param duration time window.
   */
@@ -1053,10 +1053,10 @@ private:
     /**Pointer to the TraceView if any.*/
     TraceWidget* traceWidget;
 
-    /*Starting time in miliseconds used in the TraceView.*/
+    /*Starting time in milliseconds used in the TraceView.*/
     long startingTime;
 
-    /*Time window in miliseconds used in the TraceView.*/
+    /*Time window in milliseconds used in the TraceView.*/
     long duration;
 
     /**True if labels are drawn next to the traces, false otherwise.*/
@@ -1135,7 +1135,7 @@ private:
 
     /**
     * Fills the undo list (removedClustersUndoList) and clear the redo list
-    * (removedClustersRedoList) to prepare for a futur undo.
+    * (removedClustersRedoList) to prepare for a future undo.
     * @param removedClustersTemp a pointer to the list of currently removed clusters which will be
     * added to removedClustersUndoList
     */
@@ -1143,7 +1143,7 @@ private:
 
     /**
     * Fills the undo list (removedClustersUndoList) and clear the redo list
-    * (removedClustersRedoList) to prepare for a futur undo.
+    * (removedClustersRedoList) to prepare for a future undo.
     * @param newlyRemovedClusters the list of currently removed clusters which will be added to removedClustersUndoList
     */
     void prepareUndo(QList<int>& newlyRemovedClusters);

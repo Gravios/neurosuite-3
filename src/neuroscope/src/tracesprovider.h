@@ -57,10 +57,10 @@ public:
     void updateRecordingLength() { computeRecordingLength(); }
 
     /**Triggers the retrieve of the traces included in the time rate given by @p startTime and @p endTime.
-  * @param startTime begining of the time frame from which to retrieve the data, given in milisecond.
-  * @param endTime end of the time frame from which to retrieve the data, given in milisecond.
+  * @param startTime beginning of the time frame from which to retrieve the data, given in millisecond.
+  * @param endTime end of the time frame from which to retrieve the data, given in millisecond.
   * @param initiator instance requesting the data.
-  * @param startTimeInRecordingUnits begining of the time interval from which to retrieve the data in recording units.
+  * @param startTimeInRecordingUnits beginning of the time interval from which to retrieve the data in recording units.
   */
     void requestData(long startTime,long endTime,QObject* initiator,long startTimeInRecordingUnits);
 
@@ -109,14 +109,14 @@ public:
   */
     int getOffset() const {return offset;}
 
-    /**Returns the total length of the document in miliseconds.*/
+    /**Returns the total length of the document in milliseconds.*/
     qlonglong recordingLength()const{return length;}
 
     /**Computes the number of samples between @p startTime and @p endTime.
-  * @param startTime begining of the time frame from which the data have been retrieved, given in milisecond.
-  * @param endTime end of the time frame from which to retrieve the data, given in milisecond.
+  * @param startTime beginning of the time frame from which the data have been retrieved, given in millisecond.
+  * @param endTime end of the time frame from which to retrieve the data, given in millisecond.
   * @return number of samples in the given time frame.
-  * @param startTimeInRecordingUnits begining of the time frame from which the data have been retrieved, given in recording units.
+  * @param startTimeInRecordingUnits beginning of the time frame from which the data have been retrieved, given in recording units.
   */
     dataType getNbSamples(long startTime,long endTime,long startTimeInRecordingUnits);
 
@@ -143,7 +143,7 @@ private:
     /**Offset to apply to the data before given them away.*/
     int offset;
 
-    /**the total length of the document in miliseconds.*/
+    /**the total length of the document in milliseconds.*/
     qlonglong length;
 
     /**Optional human-readable label distinguishing this provider in the
@@ -154,14 +154,14 @@ private:
     //Functions
 
     /**Retrieves the traces included in the time frame given by @p startTime and @p endTime.
-  * @param startTime begining of the time frame from which to retrieve the data, given in milisecond.
-  * @param endTime end of the time frame from which to retrieve the data, given in milisecond.
+  * @param startTime beginning of the time frame from which to retrieve the data, given in millisecond.
+  * @param endTime end of the time frame from which to retrieve the data, given in millisecond.
   * @param initiator instance requesting the data.
-  * @param startTimeInRecordingUnits begining of the time interval from which to retrieve the data in recording units.
+  * @param startTimeInRecordingUnits beginning of the time interval from which to retrieve the data in recording units.
   */
     void retrieveData(long startTime,long endTime,QObject* initiator,long startTimeInRecordingUnits);
 
-    /**Computes the total length of the document in miliseconds.*/
+    /**Computes the total length of the document in milliseconds.*/
     void computeRecordingLength();
 
 };

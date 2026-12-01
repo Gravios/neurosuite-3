@@ -2059,10 +2059,10 @@ private:
             if(binSize != size || timeFrame != timeWindow) return NOT_AVAILABLE;
             else return status;
         }
-        /**Returns the size of a bin in miliseconds*/
+        /**Returns the size of a bin in milliseconds*/
         int getBinSize() const {return binSize;}
         void setBinSize(int size){binSize = size;}
-        /**Returns the size of the time window in miliseconds*/
+        /**Returns the size of the time window in milliseconds*/
         int getTimeWindow() const {return timeFrame;}
         void setTimeWindow(int timeWindow){timeFrame = timeWindow;}
         uint getMaximum() const {return max;}
@@ -2541,8 +2541,8 @@ public:
     /**
   * Calculates the correlograms for each pair of clusters given in pairs.
   * @param pair pair of clusters for which a correlogram has to be compute.
-  * @param binSize size of the bins to compute given in miliseconds.
-  * @param timeWindow time frame use to compute the correlograms, given in miliseconds.
+  * @param binSize size of the bins to compute given in milliseconds.
+  * @param timeWindow time frame use to compute the correlograms, given in milliseconds.
   * @param binSizeInRU size of the bins to compute given in recording units.
   * @param timeWindowInRU half of the time frame use to compute the correlograms, given in recording units.
   * @param halfBins  the number of bins to compute are so there are a total of nBins = 1+2*halfBins bins

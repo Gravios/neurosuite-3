@@ -641,7 +641,7 @@ void TraceView::resetOffsets(const QMap<int,int>& selectedChannelDefaultOffsets)
 
 
 void TraceView::resetGains(const QList<int>& channelIds){
-    //factor = alpha * (4/3)^gain, gain equals 0 at the begining
+    //factor = alpha * (4/3)^gain, gain equals 0 at the beginning
 
     QList<int>::const_iterator iterator;
     for(iterator = channelIds.begin(); iterator != channelIds.end(); ++iterator){
@@ -732,7 +732,7 @@ void TraceView::setGains(int gain,int acqGain){
     alpha =  static_cast<float>(static_cast<float>(3 * traceVspace) /
                                 static_cast<float>(0.4 *  static_cast<float>(acqGain)));
 
-    //factor = alpha * (4/3)^gain, gain equals 0 at the begining
+    //factor = alpha * (4/3)^gain, gain equals 0 at the beginning
     gains.clear();
     channelFactors.clear();
 
@@ -2204,7 +2204,7 @@ void TraceView::mouseMoveEvent(QMouseEvent* event){
 
     //Compute and write the duration and the voltage in the statusbar.
     if(mode == MEASURE && (event->buttons() == Qt::LeftButton)){
-        //Compute the duration between the begining of the drag and now
+        //Compute the duration between the beginning of the drag and now
         int duration = abs(x - startingIndex);
         float time = static_cast<float>(duration) / static_cast<float>(Xstep) * timeStep;
 
@@ -3328,7 +3328,7 @@ void TraceView::mouseReleaseEvent(QMouseEvent* event){
                     currentData(1,i) += static_cast<dataType>(delta * downSampling);
                     if(currentData(1,i) < 0)
                         currentData(1,i) = 0;
-                    double samplingRate = tracesProvider.getSamplingRate() / 1000.0;//in eventProvider the time is in miliseconds
+                    double samplingRate = tracesProvider.getSamplingRate() / 1000.0;//in eventProvider the time is in milliseconds
                     double previousTime = (static_cast<double>(index) / samplingRate) + static_cast<double>(startTime);
                     double newTime = (static_cast<double>(currentData(1,i)) / samplingRate) + static_cast<double>(startTime);
 
@@ -3356,7 +3356,7 @@ void TraceView::mouseReleaseEvent(QMouseEvent* event){
 
         //The location for the new event has been selected
         if(newEventPosition != -1){
-            double samplingRate = tracesProvider.getSamplingRate() / 1000.0;//in eventProvider the time is in miliseconds
+            double samplingRate = tracesProvider.getSamplingRate() / 1000.0;//in eventProvider the time is in milliseconds
             double time = (static_cast<double>(newEventPosition) / samplingRate) + static_cast<double>(startTime);
 
             eventBeingModified = true;
@@ -4255,7 +4255,7 @@ void TraceView::previousEventDataAvailable(Array<dataType>& times,Array<int>& id
             emit setStartAndDuration(previousEventProvider.second,frameWidth);
         }
     }
-    //if the new start time is equals to the current one or superior to the recording lenght do not do anything
+    //if the new start time is equals to the current one or superior to the recording length do not do anything
     else if(ready && previousEventProvider.second == startTime){
         updateCursor();
 
@@ -4407,7 +4407,7 @@ void TraceView::removeEvent(){
             dataType index = currentData(1,i);
             int eventId = currentIds(1,i);
             if(eventId == selectedEvent.second && index == selectedEventPosition[0]){
-                double samplingRate = tracesProvider.getSamplingRate() / 1000.0;//in eventProvider the time is in miliseconds
+                double samplingRate = tracesProvider.getSamplingRate() / 1000.0;//in eventProvider the time is in milliseconds
                 double time = (static_cast<double>(index) / samplingRate) + static_cast<double>(startTime);
                 eventBeingModified = true;
                 //Notify the provider of the deletion
@@ -4626,7 +4626,7 @@ void TraceView::previousClusterDataAvailable(Array<dataType>& newData,QObject* i
     else if(ready && startTimeInRecordingUnits == previousStartTimeInRecordingUnits){
         updateCursor();
     }
-    //if the new start time is superior to the recording lenght, look up in all the files at the last timeFrameWidth of the data file
+    //if the new start time is superior to the recording length, look up in all the files at the last timeFrameWidth of the data file
     else if(ready && previousClusterProvider.second > recordingLength){
         clusterProviderToSkip.clear();
         long frameWidth = endTime - startTime;

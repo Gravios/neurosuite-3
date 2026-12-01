@@ -152,7 +152,7 @@ void PositionsProvider::retrieveData(long startTime,long endTime,QObject* initia
     Array<dataType> data;
 
     //Search what is the number of samples in the given time frame.
-    //Convert the time in miliseconds to time in recording units.
+    //Convert the time in milliseconds to time in recording units.
     dataType startInRecordingUnits = static_cast<dataType>(ceil(static_cast<float>(static_cast<double>(startTime) * static_cast<double>(static_cast<double>(samplingRate) / static_cast<double>(1000)))));
     dataType endInRecordingUnits =  static_cast<dataType>(floor(static_cast<float>(0.5 + static_cast<double>(endTime) * static_cast<double>(static_cast<double>(samplingRate) / static_cast<double>(1000)))));
 

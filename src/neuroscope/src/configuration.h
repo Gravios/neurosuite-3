@@ -90,10 +90,10 @@ public:
     /**Sets the resolution of the acquisition system.*/
     void setResolutionIndex(int index){resolutionIndex = index;}
 
-    /**Sets the event position, in percentage from the begining of the window, where the events are display when browsing.*/
+    /**Sets the event position, in percentage from the beginning of the window, where the events are display when browsing.*/
     void setEventPosition(int position){eventPosition = position;}
 
-    /**Sets the cluster position, in percentage from the begining of the window, where the clusters are display when browsing.*/
+    /**Sets the cluster position, in percentage from the beginning of the window, where the clusters are display when browsing.*/
     void setClusterPosition(int position){clusterPosition = position;}
 
     /**Sets the number of samples per spike waveform.*/
@@ -187,10 +187,10 @@ public:
     /**Returns the background image for the TraceView.*/
     QString getTraceBackgroundImage()const{return traceBackgroundImage;}
 
-    /**Returns the event position, in percentage from the begining of the window, where the events are display when browsing.*/
+    /**Returns the event position, in percentage from the beginning of the window, where the events are display when browsing.*/
     int getEventPosition()const{return eventPosition;}
     
-    /**Returns the cluster position, in percentage from the begining of the window, where the clusters are display when browsing.*/
+    /**Returns the cluster position, in percentage from the beginning of the window, where the clusters are display when browsing.*/
     int getClusterPosition()const{return clusterPosition;}
 
     /**Returns the number of samples per spike waveform.*/
@@ -265,10 +265,10 @@ public:
     /**Returns the index corresponding to the default resolution of the acquisition system.*/
     int getResolutionIndexDefault()const{return resolutionIndexDefault;}
 
-    /**Returns the default event position, in percentage from the begining of the window, where the events are display when browsing.*/
+    /**Returns the default event position, in percentage from the beginning of the window, where the events are display when browsing.*/
     int getEventPositionDefault()const{return eventPositionDefault;}
 
-    /**Returns the default cluster position, in percentage from the begining of the window, where the clusters are display when browsing.*/
+    /**Returns the default cluster position, in percentage from the beginning of the window, where the clusters are display when browsing.*/
     int getClusterPositionDefault()const{return clusterPositionDefault;}
 
     /**Returns the default number of samples per spike waveform.*/
@@ -331,9 +331,9 @@ private:
     int resolutionIndex;
     /**Boolean indicating if the headers of the palettes have to be diplayed.*/
     bool displayPaletteHeaders;
-    /**Represents event position, in percentage from the begining of the window, where the events are display when browsing.*/
+    /**Represents event position, in percentage from the beginning of the window, where the events are display when browsing.*/
     int eventPosition;
-    /**Represents cluster position, in percentage from the begining of the window, where the clusters are display when browsing.*/
+    /**Represents cluster position, in percentage from the beginning of the window, where the clusters are display when browsing.*/
     int clusterPosition;
     /**Number of samples per spike waveform.*/
     int nbSamples;

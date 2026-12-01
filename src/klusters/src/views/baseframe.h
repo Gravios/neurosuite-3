@@ -54,7 +54,7 @@ class BaseFrame : public QFrame  {
 public:
 
     /**
-  * typedef indicating in wich mode the user is.
+  * typedef indicating in which mode the user is.
   */
     typedef int Mode;
 
@@ -271,7 +271,7 @@ protected:
     //Members
 
     /**
-  * Enumeration indicating in wich drawing contents mode the widget is:
+  * Enumeration indicating in which drawing contents mode the widget is:
   * reuse of the double buffer or redraw the contents into the double buffer
   */
     enum DrawContentsMode{REFRESH=1, UPDATE=2,REDRAW=3};

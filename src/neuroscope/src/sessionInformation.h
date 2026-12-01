@@ -238,12 +238,12 @@ public:
   */
   inline void setSelectedChannelIds(const QList<int>& ids){selectedChannelIds = ids;};
 
-  /**Sets the starting time in miliseconds.
+  /**Sets the starting time in milliseconds.
   * @param start starting time.
   */
   inline void setStartTime(long start){startTime = start;};
 
-  /**Sets the time window in miliseconds
+  /**Sets the time window in milliseconds
   * @param duration time window.
   */
   inline void setTimeWindow(long duration){timeWindow = duration;};
@@ -343,12 +343,12 @@ public:
   */
   inline int getLabelStatus()const {return labelStatus;};
 
-  /**Gets the starting time in miliseconds.
+  /**Gets the starting time in milliseconds.
   * @return starting time.
   */
   inline long getStartTime()const{return startTime;};
 
-  /**Gets the time window in miliseconds
+  /**Gets the time window in milliseconds
   * @return duration time window.
   */
   inline long getTimeWindow()const{return timeWindow;};
@@ -408,10 +408,10 @@ private:
   /**Label for the display when in tab page mode.*/
   QString tabLabel;
 
-  /*Starting time in miliseconds.*/
+  /*Starting time in milliseconds.*/
   long startTime;
 
-  /*Time window in miliseconds.*/
+  /*Time window in milliseconds.*/
   long timeWindow;
 
   /* 1 if the labels are displayed in the view, 0 otherwise. The default is 0.*/

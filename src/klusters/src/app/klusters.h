@@ -175,7 +175,7 @@ public:
      *  the active cluster view (mirrors pinObliqueBasisFromTemplates). */
     void highlightTemplateClassMembers(int col);
 
-    /**Informs of the existance of an Error Matrix View in the application.
+    /**Informs of the existence of an Error Matrix View in the application.
     * @return true if an Error Matrix View exists in the application, false otherwise.
     */
     bool isExistAnErrorMatrix()   const {return errorMatrixExists;}
@@ -1934,7 +1934,7 @@ private:
     static const QString INITIAL_CORRELOGRAMS_HALF_TIME_FRAME;
     static const QString DEFAULT_BIN_SIZE;
 
-    /**Length of the recording in miliseconds.*/
+    /**Length of the recording in milliseconds.*/
     long maximumTime;
     
     /**Small box where the user can enter the width of half the time frame to use
@@ -1993,7 +1993,7 @@ private:
     };
 
     /**A validator for the bin size of the correlations.
-    * The range is between 0-1 and the maximun of time for the current document in miliseconds.
+    * The range is between 0-1 and the maximun of time for the current document in milliseconds.
     */
     BinSizeValidator binSizeValidator;
 

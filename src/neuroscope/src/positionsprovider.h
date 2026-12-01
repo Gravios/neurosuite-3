@@ -52,7 +52,7 @@ public:
     enum loadReturnMessage {OK=0,OPEN_ERROR=1,MISSING_FILE=3,COUNT_ERROR=4,INCORRECT_CONTENT=5};
     
     /**Triggers the retrieve of the position information included in the time interval given by @p startTime and @p endTime.
-  * @param startTime begining of the time interval from which to retrieve the data.
+  * @param startTime beginning of the time interval from which to retrieve the data.
   * @param endTime end of the time interval from which to retrieve the data.
   * @param initiator instance requesting the data.
   */
@@ -132,7 +132,7 @@ private:
     /**Number of positions.*/
     long nbPositions;
 
-    /**The maximum time, in miliseconds, contained in the file.*/
+    /**The maximum time, in milliseconds, contained in the file.*/
     long fileMaxTime;
 
     /**Video image width.*/
@@ -152,8 +152,8 @@ private:
     //Functions
 
     /**Retrieves the peak index of each spike included in the time frame given by @p startTime and @p endTime.
-  * @param startTime begining of the time frame from which to retrieve the data, given in milisecond.
-  * @param endTime end of the time frame from which to retrieve the data, given in milisecond.
+  * @param startTime beginning of the time frame from which to retrieve the data, given in millisecond.
+  * @param endTime end of the time frame from which to retrieve the data, given in millisecond.
   * @param initiator instance requesting the data.
   */
     void retrieveData(long startTime,long endTime,QObject* initiator);

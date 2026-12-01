@@ -1256,7 +1256,7 @@ void KlustersApp::initSelectionBoxes(){
     binSizeBox->setObjectName("DEFAULT_BIN_SIZE");
     binSizeBox->setMaxLength(10);
     //binSizeBox will only accept integers between 1 and a max equal
-    //to maximum of time for the current document in miliseconds (set when the document will be opened)
+    //to maximum of time for the current document in milliseconds (set when the document will be opened)
     binSizeBox->setValidator(&binSizeValidator);
     binSizeLabel = new QLabel("  Bin size (ms)",paramBar);
     binSizeLabel->setFrameStyle(QFrame::StyledPanel|QFrame::Plain);
@@ -1271,7 +1271,7 @@ void KlustersApp::initSelectionBoxes(){
     correlogramsHalfDuration->setObjectName("INITIAL_CORRELOGRAMS_HALF_TIME_FRAME");
     correlogramsHalfDuration->setMaxLength(12);
     //correlogramsHalfDuration will only accept integers between 1 and a max equal
-    //to half the maximum of time for the current document in miliseconds (set when the document will be opened)
+    //to half the maximum of time for the current document in milliseconds (set when the document will be opened)
     correlogramsHalfDuration->setValidator(&correlogramsHalfTimeFrameValidator);
     correlogramsHalfDurationLabel = new QLabel("  Duration (ms)",paramBar);
     correlogramsHalfDurationLabel->setFrameStyle(QFrame::StyledPanel|QFrame::Plain);

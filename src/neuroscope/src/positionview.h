@@ -50,8 +50,8 @@ public:
   * @param provider a reference on the provider of the position data.
   * @param globalEventProvider a reference on the global event provider.
   * @param backgroundImage image used as background.
-  * @param start starting time in miliseconds.
-  * @param timeFrameWidth time window in miliseconds.
+  * @param start starting time in milliseconds.
+  * @param timeFrameWidth time window in milliseconds.
   * @param showEvents 1 if events are displayed in the view, 0 otherwise.
   * @param windowTopLeft the top-left corner of the window (QRect corresponding
   * to the part of the drawing which will actually be drawn onto the widget).
@@ -79,8 +79,8 @@ public Q_SLOTS:
     void updatePositionInformation(int width, int height,const QImage& backgroundImage,bool newOrientation,bool active);
 
     /**Updates the postions to show between @p start and @p start + @p timeFrameWidth.
-   * @param start starting time in miliseconds.
-   * @param timeFrameWidth time window in miliseconds.
+   * @param start starting time in milliseconds.
+   * @param timeFrameWidth time window in milliseconds.
    */
     void displayTimeFrame(long start,long timeFrameWidth);
 
@@ -188,13 +188,13 @@ private:
   * the position of the first spot and the following optional pair of columns contain the position of optional spots.*/
     Array<dataType> data;
 
-    /**This variable keeps track of the current start time, in milisecond, of the time window.*/
+    /**This variable keeps track of the current start time, in millisecond, of the time window.*/
     long startTime;
 
-    /**This variable keeps track of the current end time, in milisecond, of the time window.*/
+    /**This variable keeps track of the current end time, in millisecond, of the time window.*/
     long endTime;
 
-    /**Time amount, in milisecond, of the time frame used to display the positions.*/
+    /**Time amount, in millisecond, of the time frame used to display the positions.*/
     long timeFrameWidth;
 
     /**Number of spots recorded for each position, from 1 to n.*/

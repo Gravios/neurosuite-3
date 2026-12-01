@@ -81,12 +81,12 @@ public:
     void stopRunningThreads() override;
     void supersedeRunningThreads() override;
 
-    /** Returns the size of the bins to use in the correlograms, given in miliseconds.
+    /** Returns the size of the bins to use in the correlograms, given in milliseconds.
   *@return size of the bins.
   */
     int getBinSize()const{return binSize;}
     
-    /** Returns the time frame use to compute the correlograms, given in miliseconds.
+    /** Returns the time frame use to compute the correlograms, given in milliseconds.
   *@return  time frame.
   */
     int getTimeWindow()const{return timeWindow;}
@@ -347,10 +347,10 @@ private:
     /**List of pairs of clusters for which a correlogram has to be drawn.*/
     QList<Pair> pairs;
 
-    /**size of the bins to use in the correlograms, given in miliseconds */
+    /**size of the bins to use in the correlograms, given in milliseconds */
     int binSize;
 
-    /**Time frame use to compute the correlograms, given in miliseconds.*/
+    /**Time frame use to compute the correlograms, given in milliseconds.*/
     int timeWindow;
 
     /**Minimal abscissa in window coordinate*/

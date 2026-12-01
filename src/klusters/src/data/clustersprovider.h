@@ -52,10 +52,10 @@ public:
     ~ClustersProvider();
 
     /**Triggers the retrieve of the cluster information included in the time interval given by @p startTime and @p endTime.
-  * @param startTime begining of the time interval from which to retrieve the data in miliseconds.
+  * @param startTime beginning of the time interval from which to retrieve the data in milliseconds.
   * @param endTime end of the time interval from which to retrieve  the data.
   * @param initiator instance requesting the data.
-  * @param startTimeInRecordingUnits begining of the time interval from which to retrieve the data in recording units.
+  * @param startTimeInRecordingUnits beginning of the time interval from which to retrieve the data in recording units.
   */
     void requestData(long startTime,long endTime,QObject* initiator,long startTimeInRecordingUnits);
 
@@ -63,7 +63,7 @@ public:
     /**Looks up for the first of the clusters included in the list @p selectedIds existing after the time @p startTime.
   * All the clusters included in the time interval given by @p timeFrame are retrieved. The time interval start time is
   * computed in order to have the first cluster found located at @p clusterPosition percentage of the time interval.
-  * @param startTime starting time, in miliseconds, for the look up.
+  * @param startTime starting time, in milliseconds, for the look up.
   * @param timeFrame time interval for which to retrieve  the data.
   * @param selectedIds list of cluster ids to look up for.
   * @param initiator instance requesting the data.
@@ -75,7 +75,7 @@ public:
     /**Looks up for the first of the clusters included in the list @p selectedIds existing before the time @p endTime.
   * All the clusters included in the time interval given by @p timeFrame are retrieved. The time interval start time is
   * computed in order to have the first cluster found located at @p clusterPosition percentage of the time interval.
-  * @param startTime starting time, in miliseconds, for the look up.
+  * @param startTime starting time, in milliseconds, for the look up.
   * @param timeFrame time interval for which to retrieve  the data.
   * @param selectedIds list of cluster ids to look up for.
   * @param initiator instance requesting the data.
@@ -108,7 +108,7 @@ Q_SIGNALS:
   * corresponding cluster id. The first line contains the sample index and the second line the cluster id.
   * @param initiator instance requesting the data.
   * @param providerName name of the instance providing the data.
-  * @param startingTime time from which the data have been retrieved in miliseconds.
+  * @param startingTime time from which the data have been retrieved in milliseconds.
   * @param startingTimeInRecordingUnits time from which the data have been retrieved in recording units.
   */
     void nextClusterDataReady(Array<dataType>& data,QObject* initiator,QString providerName,long startingTime,long startingTimeInRecordingUnits);
@@ -138,7 +138,7 @@ private:
     /**The maximum time of the file in recording units.*/
     dataType fileMaxTime;
 
-    /**Represents the percentage from the begining of the window where the clusters are display when browsing.*/
+    /**Represents the percentage from the beginning of the window where the clusters are display when browsing.*/
     float clusterPosition;
 
     /**Reference on the object containing all the document information.*/
@@ -159,10 +159,10 @@ private:
     //Functions
 
     /**Retrieves the peak index of each spike included in the time frame given by @p startTime and @p endTime.
-  * @param startTime begining of the time frame from which to retrieve the data, given in milisecond.
-  * @param endTime end of the time frame from which to retrieve the data, given in milisecond.
+  * @param startTime beginning of the time frame from which to retrieve the data, given in millisecond.
+  * @param endTime end of the time frame from which to retrieve the data, given in millisecond.
   * @param initiator instance requesting the data.
-  * @param startTimeInRecordingUnits begining of the time interval from which to retrieve  the data in recording units.
+  * @param startTimeInRecordingUnits beginning of the time interval from which to retrieve  the data in recording units.
   */
     void retrieveData(long startTime,long endTime,QObject* initiator,long startTimeInRecordingUnits);
 

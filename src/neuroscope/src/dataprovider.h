@@ -40,10 +40,10 @@ public:
     virtual ~DataProvider();
 
     /**Triggers the retrieve of the traces included in the time interval given by @p startTime and @p endTime.
-  * @param startTime begining of the time interval from which to retrieve the data.
+  * @param startTime beginning of the time interval from which to retrieve the data.
   * @param endTime end of the time interval from which to retreive the data.
   * @param initiator instance requesting the data.
-  * @param startTimeInRecordingUnits begining of the time interval from which to retrieve the data in recording units.
+  * @param startTimeInRecordingUnits beginning of the time interval from which to retrieve the data in recording units.
   */
     virtual void requestData(long startTime,long endTime,QObject* initiator,long startTimeInRecordingUnits=0) {}
 

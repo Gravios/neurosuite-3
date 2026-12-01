@@ -48,9 +48,9 @@ TracesProvider::~TracesProvider(){
 
 dataType TracesProvider::getNbSamples(long startTime,long endTime,long startTimeInRecordingUnits){
     //Search what is the number of samples in the given time frame.
-    //Convert the time in miliseconds to time in recording units.
+    //Convert the time in milliseconds to time in recording units.
 
-    //Convert the time in miliseconds to time in recording units if need it.
+    //Convert the time in milliseconds to time in recording units if need it.
     dataType startInRecordingUnits;
     //startTimeInRecordingUnits has been computed in a previous call to a clustersProvider browsing function. It has to be used insted of computing
     //the value from startTime because of the rounding which has been applied to it.
@@ -94,7 +94,7 @@ void TracesProvider::retrieveData(long startTime,long endTime,QObject* initiator
 
     //Search what is the number of samples in the given time frame.
 
-    //Convert the time in miliseconds to time in recording units if need it.
+    //Convert the time in milliseconds to time in recording units if need it.
     dataType startInRecordingUnits;
     //startTimeInRecordingUnits has been computed in a previous call to a clustersProvider browsing function. It has to be used insted of computing
     //the value from startTime because of the rounding which has been applied to it.
@@ -246,7 +246,7 @@ void TracesProvider::retrieveData(long startTime,long endTime,QObject* initiator
                 reinterpret_cast<int16_t*>(&retrieveData[0]));
 
             if(samplesRead != static_cast<int64_t>(nbSamples)){
-                //emit the signal with an empty array, the reciever will take care of it, given a message to the user.
+                //emit the signal with an empty array, the receiver will take care of it, given a message to the user.
                 data.setSize(0,0);
                 emit dataReady(data,initiator);
                 return;
@@ -289,7 +289,7 @@ void TracesProvider::retrieveData(long startTime,long endTime,QObject* initiator
         qint64 nbRead = dataFile.read(reinterpret_cast<char*>(&retrieveData[0]), sizeof(int32_t) * nbValues);
 
         if(nbRead != qint64(nbValues*sizeof(int32_t))){
-            //emit the signal with an empty array, the reciever will take care of it, given a message to the user.
+            //emit the signal with an empty array, the receiver will take care of it, given a message to the user.
             data.setSize(0,0);
             dataFile.close();
             emit dataReady(data,initiator);

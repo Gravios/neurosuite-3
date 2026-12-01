@@ -46,7 +46,7 @@ public:
     ~GlobalEventsProvider(){}
 
     /**Triggers the retrieve of the events included in the time interval given by @p startTime and @p endTime.
-  * @param startTime begining of the time interval from which to retrieve the data in miliseconds.
+  * @param startTime beginning of the time interval from which to retrieve the data in milliseconds.
   * @param endTime end of the time interval from which to retrieve the data.
   * @param initiator instance requesting the data.
   */

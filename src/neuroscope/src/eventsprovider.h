@@ -58,16 +58,16 @@ public:
     /**Constructor.
   * @param fileUrl the url of the event file containing the event ids.
   * @param currentSamplingRate sampling rate of the current file.
-  * @param position represents the percentage from the begining of the window where the events are display when browsing.
+  * @param position represents the percentage from the beginning of the window where the events are display when browsing.
   */
     EventsProvider(const QString &fileUrl,double currentSamplingRate,int position = 25);
     ~EventsProvider();
 
     /**Triggers the retrieve of the events included in the time interval given by @p startTime and @p endTime.
-  * @param startTime begining of the time interval from which to retrieve the data in miliseconds.
+  * @param startTime beginning of the time interval from which to retrieve the data in milliseconds.
   * @param endTime end of the time interval from which to retrieve the data.
   * @param initiator instance requesting the data.
-  * @param startTimeInRecordingUnits begining of the time interval from which to retrieve the data in recording units.
+  * @param startTimeInRecordingUnits beginning of the time interval from which to retrieve the data in recording units.
   */
     void requestData(long startTime,long endTime,QObject* initiator,long startTimeInRecordingUnits = 0);
 
@@ -121,7 +121,7 @@ public:
     int getDescriptionLength() const {return descriptionLength;}
 
     /** Sets the position where the events are display when browsing.
-  * @param position percentage from the begining of the window.
+  * @param position percentage from the beginning of the window.
   */
     void setEventPosition(int position){eventPosition = static_cast<float>(position) / 100.0;}
 
@@ -240,7 +240,7 @@ private:
     /**Provider's name.*/
     QString name;
 
-    /**Sampling rate used in the current file containing the data in miliseconds.*/
+    /**Sampling rate used in the current file containing the data in milliseconds.*/
     double currentSamplingRate;
 
     /**A 1 line array containing the event times.*/
@@ -285,10 +285,10 @@ private:
     /**The value to use as the length for the event descriptions in the event palette.*/
     int descriptionLength;
 
-    /**The maximum time, in miliseconds, contained in the file.*/
+    /**The maximum time, in milliseconds, contained in the file.*/
     long fileMaxTime;
 
-    /**Represents the percentage from the begining of the window where the events are display when browsing.*/
+    /**Represents the percentage from the beginning of the window where the events are display when browsing.*/
     float eventPosition;
 
     /**Flag to keep track of event modifications. */
@@ -306,8 +306,8 @@ private:
     //Functions
 
     /**Retrieves the peak index of each spike included in the time frame given by @p startTime and @p endTime.
-  * @param startTime begining of the time frame from which to retrieve the data, given in milisecond.
-  * @param endTime end of the time frame from which to retrieve the data, given in milisecond.
+  * @param startTime beginning of the time frame from which to retrieve the data, given in millisecond.
+  * @param endTime end of the time frame from which to retrieve the data, given in millisecond.
   * @param initiator instance requesting the data.
   */
     void retrieveData(long startTime,long endTime,QObject* initiator);

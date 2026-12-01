@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-01 | [klusters, neuroscope: spelling in comments](#2026-12-01--klusters-neuroscope-spelling-in-comments) |
 | 2026-12-01 | [scripts/audit: the dead-code analyzer runs on the checkout](#2026-12-01--scriptsaudit-the-dead-code-analyzer-runs-on-the-checkout) |
 | 2026-12-01 | [process_pca reads standard input when the input is "-"](#2026-12-01--processpca-reads-standard-input-when-the-input-is--) |
 | 2026-12-01 | [doc: the warnings, a stale caller and a quarantined test, as they are](#2026-12-01--doc-the-warnings-a-stale-caller-and-a-quarantined-test-as-they-are) |
@@ -406,6 +407,22 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-01 — klusters, neuroscope: spelling in comments
+
+257 misspelt words in comments are corrected; no code changes.
+
+<details>
+<summary>Details</summary>
+
+257 misspellings in comments of Klusters and NeuroScope (41 files), most of them in the
+inherited KDE-era doc comments: begining, milisecond(s), reciever, wich, occured, lenght, futur,
+existance, occurence.  Only comment text changed: each file, stripped of its comments by the
+preprocessor, is identical before and after.  The vendored libsamplerate is left as it is.
+
+</details>
 
 ---
 

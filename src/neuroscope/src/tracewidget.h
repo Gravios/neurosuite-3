@@ -56,8 +56,8 @@ class TraceWidget : public QWidget  {
 
 public:
     /**
-  * @param startTime starting time in miliseconds.
-  * @param duration time window in miliseconds.
+  * @param startTime starting time in milliseconds.
+  * @param duration time window in milliseconds.
   * @param greyScale true if all the channels are display either in a gradation of grey false if they are display in color.
   * @param tracesProvider a reference on the provider of the channels data.
   * @param multiColumns true if the traces are displayed on multiple columns, false otherwise.
@@ -99,7 +99,7 @@ public:
     ~TraceWidget();
 
 
-    /**Returns the time amount, in milisecond, of the time frame used by the TraceView.
+    /**Returns the time amount, in millisecond, of the time frame used by the TraceView.
  */
     long timeFrameWidth() const {
         return timeWindow;
@@ -147,7 +147,7 @@ public Q_SLOTS:
   */
     void setGreyScale(bool grey);
 
-    /**Display the traces starting at the given time in miliseconds. The selection widgets are updated accordingly.
+    /**Display the traces starting at the given time in milliseconds. The selection widgets are updated accordingly.
   * @param time starting time to display the traces.
   */
     void moveToTime(long time);
@@ -328,7 +328,7 @@ public Q_SLOTS:
   */
     void showLabels(bool show);
 
-    /**Displays the traces starting at the given time @p time in miliseconds and for the given duration @p duration.
+    /**Displays the traces starting at the given time @p time in milliseconds and for the given duration @p duration.
   * The selection widgets are updated accordingly.
   * @param time starting time to display the traces.
   * @param duration amount of time for which to display the traces.
@@ -586,7 +586,7 @@ public Q_SLOTS:
     }
 
     /**Gets the event information for all the available eventProviders.
-  * @param startTime begining of the time interval from which to retrieve the data in miliseconds.
+  * @param startTime beginning of the time interval from which to retrieve the data in milliseconds.
   * @param endTime end of the time interval from which to retrieve the data.
   * @param initiator instance requesting the data.
   */
@@ -679,7 +679,7 @@ private:
     int		pageTime;
 
     /**Amount of time used when looking for the traces.
-  * This amount is in miliseconds and the default is 1000.
+  * This amount is in milliseconds and the default is 1000.
   */
     long timeWindow;
 
@@ -715,7 +715,7 @@ private:
     void updateSpectralChannels();
 
     /**Starting time when looking for the traces.
-  * This amount is in miliseconds and the default is 0.
+  * This amount is in milliseconds and the default is 0.
   */
     long startTime;
 
@@ -727,7 +727,7 @@ private:
   */
     QSpinBox* startSecond;
 
-    /**Spin box enabling to choose the start time in miliseconds used to display the traces.
+    /**Spin box enabling to choose the start time in milliseconds used to display the traces.
   */
     QSpinBox* startMilisecond;
 
@@ -747,25 +747,25 @@ private:
 
     QScrollBar* scrollBar;
 
-    /**Length of the recording in miliseconds.*/
+    /**Length of the recording in milliseconds.*/
     qlonglong recordingLength;
 
-    /**ScrollBar line step size in miliseconds.*/
+    /**ScrollBar line step size in milliseconds.*/
     long lineStep;
 
-    /**ScrollBar page step size in miliseconds.*/
+    /**ScrollBar page step size in milliseconds.*/
     long pageStep;
 
     /**Container for the selection widget.*/
     QWidget* selectionWidgets;
 
-    /**When converting the recording length in minutes, seconds and miliseconds this represents the number of minutes.*/
+    /**When converting the recording length in minutes, seconds and milliseconds this represents the number of minutes.*/
     int minutePart;
 
-    /**When converting the recording length in minutes, seconds and miliseconds this represents the number of seconds.*/
+    /**When converting the recording length in minutes, seconds and milliseconds this represents the number of seconds.*/
     int secondPart;
 
-    /**When converting the recording length in minutes, seconds and miliseconds this represents the number of miliseconds.*/
+    /**When converting the recording length in minutes, seconds and milliseconds this represents the number of milliseconds.*/
     int milisecondPart;
 
     /**True if the TraceView has to be updated, false otherwise.*/

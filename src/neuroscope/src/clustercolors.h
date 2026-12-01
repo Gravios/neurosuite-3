@@ -69,7 +69,7 @@ public:
     /**
   * Returns true if the cluster Id exists false otherwise.
   * @param clusterId the id of the cluster to check for existence
-  * @return the boolean value for the existance of the cluster
+  * @return the boolean value for the existence of the cluster
   */
     virtual bool contains(int clusterId) override {return ItemColors::contains(clusterId);}
 

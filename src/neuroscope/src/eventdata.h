@@ -77,7 +77,7 @@ public:
     /**
    * @param samplingRate sampling rate of the current open data file in Hz.
    * @param positionSamplingRate sampling rate of the position file in Hz.
-   * @param startTime current start time of the time window in milisecond.
+   * @param startTime current start time of the time window in millisecond.
    */
     void computePositions(double samplingRate,double positionSamplingRate,long startTime);
 

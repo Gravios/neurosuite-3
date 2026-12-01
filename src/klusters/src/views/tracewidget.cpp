@@ -448,7 +448,7 @@ void TraceWidget::slotScrollBarUpdated(){
         //Modify updateView to prevent the spinboxes to trigger a changeEvent while been updated.
         updateView = false;
 
-        long modifiedStartTime = scrollBar->value();//in miliseconds
+        long modifiedStartTime = scrollBar->value();//in milliseconds
 
         if(modifiedStartTime == startTime){
             updateView = true;

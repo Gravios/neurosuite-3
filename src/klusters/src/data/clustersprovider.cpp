@@ -80,7 +80,7 @@ void ClustersProvider::retrieveData(long startTime,long endTime,QObject* initiat
     syncWithFeatureSpace();
     SortableTable data;
 
-    //Convert the time in miliseconds to time in recording units if need it.
+    //Convert the time in milliseconds to time in recording units if need it.
     dataType startInRecordingUnits;
     //startTimeInRecordingUnits has been computed in a previous call to a browsing function. It has to be used insted of computing
     //the value from startTime because of the rounding which has been applied to it.
@@ -145,7 +145,7 @@ void ClustersProvider::retrieveData(long startTime,long endTime,QObject* initiat
     //Sort the data by timestampe
     finalData.sort(1);
 
-    //Send the information to the reciever.
+    //Send the information to the receiver.
     emit dataReady(finalData,initiator,name);
 }
 
@@ -157,7 +157,7 @@ void ClustersProvider::requestNextClusterData(long startTime,long timeFrame,cons
     dataType timeFrameInRecordingUnits = static_cast<dataType>(timeFrame * samplingRate / 1000.0);
     float position = static_cast<float>(timeFrameInRecordingUnits) * clusterPosition;
 
-    //Convert the time in miliseconds to time in recording units if need it.
+    //Convert the time in milliseconds to time in recording units if need it.
     dataType startInRecordingUnits;
     //startTimeInRecordingUnits has been computed in a previous call to a browsing function. It has to be used insted of computing
     //the value from startTime because of the rounding which has been applied to it.
@@ -298,7 +298,7 @@ void ClustersProvider::requestNextClusterData(long startTime,long timeFrame,cons
     finalData.sort(1);
 
 
-    //Computes the starting time in miliseconds
+    //Computes the starting time in milliseconds
     double computeStartingTime = static_cast<double>(static_cast<double>(startingInRecordingUnits) * 1000.0 / samplingRate);
     dataType startingInMiliseconds = static_cast<dataType>(floor(0.5 + computeStartingTime));
 
@@ -317,7 +317,7 @@ void ClustersProvider::requestPreviousClusterData(long startTime,long timeFrame,
     dataType timeFrameInRecordingUnits = static_cast<dataType>(timeFrame * samplingRate / 1000.0);
     float position = static_cast<float>(timeFrameInRecordingUnits) * clusterPosition;
 
-    //Convert the time in miliseconds to time in recording units if need it.
+    //Convert the time in milliseconds to time in recording units if need it.
     dataType startInRecordingUnits;
     //startTimeInRecordingUnits has been computed in a previous call to a browsing function. It has to be used insted of computing
     //the value from startTime because of the rounding which has been applied to it.
@@ -412,7 +412,7 @@ void ClustersProvider::requestPreviousClusterData(long startTime,long timeFrame,
     finalData.sort(1);
 
 
-    //Computes the starting time in miliseconds
+    //Computes the starting time in milliseconds
     double computeStartingTime = static_cast<double>(static_cast<double>(startingInRecordingUnits) * 1000.0 / samplingRate);
     dataType startingInMiliseconds = static_cast<dataType>(floor(0.5 + computeStartingTime));
 

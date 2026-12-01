@@ -64,8 +64,8 @@ public:
     /**
      * @param mainWindow a reference on the main window of the application.
      * @param label label for the display when in tab page mode.
-     * @param startTime starting time in miliseconds.
-     * @param duration time window in miliseconds.
+     * @param startTime starting time in milliseconds.
+     * @param duration time window in milliseconds.
      * @param backgroundColor color used as background.
      * @param wflags common QWidget flags.
      * @param statusBar a reference to the application status bar.
@@ -380,12 +380,12 @@ public:
    */
     QString getTabName()const {return tabLabel;}
 
-    /**Gets the starting time in miliseconds.
+    /**Gets the starting time in milliseconds.
   * @return starting time.
   */
     long getStartTime() const {return startTime;}
 
-    /**Gets the time window in miliseconds.
+    /**Gets the time window in milliseconds.
   * @return duration time window.
   */
     long getTimeWindow()const {return timeWindow;}
@@ -564,8 +564,8 @@ public:
   * @param positionsProvider provider of position data.
   * @param backgroundImage image used as a background for the position view.
   * @param backgroundColor color used as background if no image is set.
-  * @param startTime starting time in miliseconds.
-  * @param duration time window in miliseconds.
+  * @param startTime starting time in milliseconds.
+  * @param duration time window in milliseconds.
   * @param width video image width.
   * @param height video image height.
   * @param showEvents 1 if events are displayed in the PositionView, 0 otherwise.
@@ -662,7 +662,7 @@ public Q_SLOTS:
     */
     void slotChannelsSelected(const QList<int>& selectedIds);
 
-    /**Sets the starting time and the time window in miliseconds.
+    /**Sets the starting time and the time window in milliseconds.
    * @param start starting time.
    * @param duration time window.
    */
@@ -864,10 +864,10 @@ private:
     /**Label for the display when in tab page mode.*/
     QString tabLabel;
 
-    /*Starting time in miliseconds.*/
+    /*Starting time in milliseconds.*/
     long startTime;
 
-    /*Time window in miliseconds.*/
+    /*Time window in milliseconds.*/
     long timeWindow;
 
     /**True if labels are drawn next to the traces, false otherwise.*/

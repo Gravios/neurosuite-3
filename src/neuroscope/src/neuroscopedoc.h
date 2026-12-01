@@ -82,8 +82,8 @@ public:
     * @param amplificationDefault default amplification of the acquisition system.
     * @param screenGainDefault default screen gain in milivolts by centimeters used to display the field potentiels
     * @param resolutionDefault default resolution of the acquisition system.
-    * @param eventPosition represents the event position, in percentage from the begining of the window, where the events are display when browsing.
-    * @param clusterPosition represents the cluster position, in percentage from the begining of the window, where the clusters are display when browsing.
+    * @param eventPosition represents the event position, in percentage from the beginning of the window, where the events are display when browsing.
+    * @param clusterPosition represents the cluster position, in percentage from the beginning of the window, where the clusters are display when browsing.
     * @param nbSamples number of samples per spike waveform.
     * @param peakSampleIndex sample index corresponding to the peak of a spike waveform.
     * @param videoSamplingRate video acquisition sampling rate.
@@ -663,10 +663,10 @@ public:
     /**Returns the value to use as the length for the event descriptions in the event palette for the the last loaded event provider.*/
     int getLastEventProviderGridX() const {return lastEventProviderGridX;}
 
-    /**Sets the event position in percentage from the begining of the window where the events are display when browsing.*/
+    /**Sets the event position in percentage from the beginning of the window where the events are display when browsing.*/
     void setEventPosition(int position);
 
-    /**Sets the cluster position in percentage from the begining of the window where the clusters are display when browsing.*/
+    /**Sets the cluster position in percentage from the beginning of the window where the clusters are display when browsing.*/
     void setClusterPosition(int position);
 
     /**Informs that an event has been modified.
@@ -908,8 +908,8 @@ Q_SIGNALS:
    * @param channelGains list of the exponents used to compute the drawing gain for each channel.
    * @param selectedChannels list of the selected channels.
    * @param skipStatus map given the skip status of the channels.
-   * @param startTime starting time in miliseconds.
-   * @param duration time window in miliseconds.
+   * @param startTime starting time in milliseconds.
+   * @param duration time window in milliseconds.
    * @param tabLabel label for the display when in tab page mode.
    * @param positionView true if a position view in shown in the display, false otherwise.
    * @param rasterHeight height of the rasters in the world coordinate system.
@@ -1103,10 +1103,10 @@ private:
     /*The value to use as the length for the event descriptions in the event palette for the the last loaded event provider.*/
     int lastEventProviderGridX;
 
-    /**Represents the event position, in percentage from the begining of the window, where the events are display when browsing.*/
+    /**Represents the event position, in percentage from the beginning of the window, where the events are display when browsing.*/
     int eventPosition;
 
-    /**Represents the cluster position, in percentage from the begining of the window, where the clusters are display when browsing.*/
+    /**Represents the cluster position, in percentage from the beginning of the window, where the clusters are display when browsing.*/
     int clusterPosition;
 
     /**Stores the name of the event provider which will provide the data for the next undo/redo action.*/

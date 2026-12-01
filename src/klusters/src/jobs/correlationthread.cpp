@@ -68,7 +68,7 @@ void CorrelationThread::process(){
     }
 
     if(!cancelled()){
-        //Convert the miliseconds in recording units.
+        //Convert the milliseconds in recording units.
         double binSizeInRU = static_cast<double>((static_cast<double>(snapBinSize) * 1000.0) / data.samplingInterval);
         double timeWindowInRU = static_cast<double>((static_cast<double>(snapTimeWindow) * 1000.0) / data.samplingInterval);
 

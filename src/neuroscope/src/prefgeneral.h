@@ -56,10 +56,10 @@ public:
     /**Sets the display of the palette headers.*/
     void setPaletteHeaders(bool show){headerCheckBox->setChecked(show);}
 
-    /**Sets the event position in percentage from the begining of the window where the events are display when browsing.*/
+    /**Sets the event position in percentage from the beginning of the window where the events are display when browsing.*/
     void setEventPosition(int position){eventPositionSpinBox->setValue(position);}
 
-    /**Sets the cluster position in percentage from the begining of the window where the clusters are display when browsing.*/
+    /**Sets the cluster position in percentage from the beginning of the window where the clusters are display when browsing.*/
     void setClusterPosition(int position){clusterPositionSpinBox->setValue(position);}
 
     /**Returns the background color.*/
@@ -70,10 +70,10 @@ public:
     /**Returns true if the palette headers are displayed, false othewise.*/
     bool isPaletteHeadersDisplayed() const{return headerCheckBox->isChecked();}
 
-    /**Returns the event position in percentage from the begining of the window where the events are display when browsing.*/
+    /**Returns the event position in percentage from the beginning of the window where the events are display when browsing.*/
     int getEventPosition()const{return eventPositionSpinBox->value();}
 
-    /**Returns the cluster position in percentage from the begining of the window where the clusters are display when browsing.*/
+    /**Returns the cluster position in percentage from the beginning of the window where the clusters are display when browsing.*/
     int getClusterPosition()const{return clusterPositionSpinBox->value();}
 
     bool useWhiteColorDuringPrinting() const;

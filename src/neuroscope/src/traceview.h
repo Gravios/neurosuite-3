@@ -66,8 +66,8 @@ public:
   * @param channelsToDisplay a reference on the list of channel to be shown at the opening of the view.
   * @param unitGain initial gain use to draw the traces.
   * @param acquisitionGain acquisition gain.
-  * @param start starting time in miliseconds.
-  * @param timeFrameWidth time window in miliseconds.
+  * @param start starting time in milliseconds.
+  * @param timeFrameWidth time window in milliseconds.
   * @param channelColors a pointer on the list of colors for the channels.
   * @param groupsChannels a pointer on the map given the list of channels for each group.
   * @param channelsGroups a pointer on the map given to which group each channel belongs.
@@ -155,8 +155,8 @@ public:
     void setGreyScale(bool grey);
 
     /**Updates the traces to show between @p start and @p start + @p timeFrameWidth.
-   * @param start starting time in miliseconds.
-   * @param timeFrameWidth time window in miliseconds.
+   * @param start starting time in milliseconds.
+   * @param timeFrameWidth time window in milliseconds.
    */
     void displayTimeFrame(long start,long timeFrameWidth);
 
@@ -467,7 +467,7 @@ public:
     void decreaseRatio();
 
     /**Gets the event information for all the available eventProviders.
-  * @param startTime begining of the time interval from which to retrieve the data in miliseconds.
+  * @param startTime beginning of the time interval from which to retrieve the data in milliseconds.
   * @param endTime end of the time interval from which to retrieve the data.
   * @param initiator instance requesting the data.
   */
@@ -882,7 +882,7 @@ private:
     /**Size in pixels corresponding to the height of a raster.*/
     int rasterHeight;
 
-    /**Time amount, in milisecond, of the time frame used to display the traces.*/
+    /**Time amount, in millisecond, of the time frame used to display the traces.*/
     long timeFrameWidth;
 
     /**Stores the ordinate of the first sample of each channel.*/
@@ -1123,7 +1123,7 @@ private:
     /**Stores the event provider which contains the event id look up in a nextEvent or previousEvent action.*/
     QString eventProviderToSkip;
 
-    /**Length of the recording in miliseconds.*/
+    /**Length of the recording in milliseconds.*/
     qlonglong length;
 
     /**Pair storing the event provider and the event id corresponding to the currently selected event.*/

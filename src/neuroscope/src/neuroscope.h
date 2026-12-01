@@ -89,7 +89,7 @@ public:
     * @param voltageRange voltage range of the acquisition system in volts.oltage range of the acquisition system in volts.
     * @param amplification amplification of the acquisition system.
     * @param screenGain screen gain in milivolts by centimeters used to display the field potentiels.
-    * @param timeWindow initial time window in miliseconds.
+    * @param timeWindow initial time window in milliseconds.
     */
     void setFileProperties(const QString& channelNb,const QString& SR,const QString& resolution,const QString& offset,const QString& voltageRange,
                            const QString& amplification,const QString& screenGain,const QString& timeWindow);
@@ -137,8 +137,8 @@ public:
    * @param offsets list containing the offset for each channel.
    * @param channelGains list of the exponents used to compute the drawing gain for each channel.
    * @param selectedChannels list of the selected channels.
-   * @param startTime starting time in miliseconds.
-   * @param duration time window in miliseconds.
+   * @param startTime starting time in milliseconds.
+   * @param duration time window in milliseconds.
    * @param rasterHeight height of the rasters in the world coordinate system.
    * @param tabLabel label for the display when in tab page mode.
    */
@@ -308,8 +308,8 @@ protected:
     * @param selectedChannels list of the selected channels.
     * @param skipStatus map given the skip status of the channels.
     * @param rasterHeight height of the rasters in the world coordinate system.
-    * @param duration time window in miliseconds, the default is 1000.
-    * @param startTime starting time in miliseconds.
+    * @param duration time window in milliseconds, the default is 1000.
+    * @param startTime starting time in milliseconds.
     * @param tabLabel label for the display when in tab page mode.
     */
     void initDisplay(QList<int>* channelsToDisplay,bool autocenterChannels,QList<int> offsets,QList<int> channelGains,
@@ -456,7 +456,7 @@ private Q_SLOTS:
     */
     void slotUpdateHiddenChannels(const QList<int>& hiddenChannels);
 
-    /**Creates the default set up: one display starting at the begining of the file and all the channels selected.
+    /**Creates the default set up: one display starting at the beginning of the file and all the channels selected.
     * @param channelDefaultOffsets map given the channel default offsets.
     * @param skipStatus map given the skip status of the channels.
     */
@@ -475,8 +475,8 @@ private Q_SLOTS:
     * @param channelGains list of the exponents used to compute the drawing gain for each channel.
     * @param selectedChannels list of the selected channels.
     * @param skipStatus map given the skip status of the channels.
-    * @param startTime starting time in miliseconds.
-    * @param duration time window in miliseconds.
+    * @param startTime starting time in milliseconds.
+    * @param duration time window in milliseconds.
     * @param tabLabel label for the display when in tab page mode.
     * @param positionView true if a position view in shown in the display, false otherwise.
     * @param rasterHeight height of the rasters in the world coordinate system.
@@ -901,7 +901,7 @@ private:
     /**The path of the currently open document.*/
     QString filePath;
 
-    /**Initial time window in miliseconds read on the command line.*/
+    /**Initial time window in milliseconds read on the command line.*/
     long initialTimeWindow;
 
     /**List storing the identifiers of the opened cluster files.*/
@@ -913,10 +913,10 @@ private:
     /**Boolean indicating if the headers of the palettes have to be diplayed.*/
     bool displayPaletteHeaders;
 
-    /**Represents the event position, in percentage from the begining of the window, where the events are display when browsing.*/
+    /**Represents the event position, in percentage from the beginning of the window, where the events are display when browsing.*/
     int eventPosition;
 
-    /**Represents the cluster position, in percentage from the begining of the window, where the clusters are display when browsing.*/
+    /**Represents the cluster position, in percentage from the beginning of the window, where the clusters are display when browsing.*/
     int clusterPosition;
 
     /**The current number of undo used to enable/disable the the undo action.*/
