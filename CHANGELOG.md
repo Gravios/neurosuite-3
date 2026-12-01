@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-01 | [core: every neurofileio writer replaces its file whole](#2026-12-01--core-every-neurofileio-writer-replaces-its-file-whole) |
 | 2026-12-01 | [KiloKlustaKwik: an unknown flag is reported](#2026-12-01--kiloklustakwik-an-unknown-flag-is-reported) |
 | 2026-12-01 | [ndm_pca: the group logs are in a directory of the run's own](#2026-12-01--ndmpca-the-group-logs-are-in-a-directory-of-the-runs-own) |
 | 2026-12-01 | [ndm: the steps call only shell functions that exist](#2026-12-01--ndm-the-steps-call-only-shell-functions-that-exist) |
@@ -396,6 +397,39 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-01 — core: every neurofileio writer replaces its file whole
+
+The `.clu`, `.res`, `.fet`, `.spk`, `.wti`, `.wtl` and `.evt` writers truncated the file before writing it; like the `.eap` writer, they now write beside it and move the result on, so a crash or a full disk leaves the old file.
+
+<details>
+<summary>Details</summary>
+
+**Problem.** `writeClu`, `writeCluBinary`, `writeRes`, `writeResBinary`, `writeFetBinary`,
+`writeSpk`, `writeWti`, `writeWtl` and `writeEvt` opened `std::ofstream(path)`, which truncates the
+file before writing.  A crash or a full disk left half a file in place of the old one, and another
+hard link of the file (a stage made by linking) was rewritten with it.  The `.eap`, `.tcl`,
+`.spkc`, `.spkr`, `.fetr` and `.spkx` writers already wrote beside the file and moved the result
+on (`ReplacingFile`); these did not.  Klusters' template-lineage edits rewrite the `.wtl` on every
+change.
+
+**Change.** The nine writers go through `ReplacingFile` too: the bytes go to
+`<file>.tmp<pid>` beside the target, which is moved onto it once everything is written (a symbolic
+link is followed and stays a link; a failed write leaves the old file and no temporary).  The
+class moves to the top of `neurofileio.cpp` so every writer can use it.
+
+**Tests.** `core_test_neurofileio_robust`: for each of the nine writers, a second hard link keeps
+the first contents (9 checks fail with the old writers), the name written holds the second, a
+symbolic link stays a link, nothing is left beside the file; NEGATIVE CONTROLS: a refused `.spk`
+or `.fet` (not whole records) leaves the file as it was, a missing directory is refused.
+
+**Not tested.** A full disk under these writers (the class's failure path is the one the `.eap`
+tests cover).  A rewritten file gets the process's default permissions, not the old file's (as
+the `.eap` writer already did).
+
+</details>
 
 ---
 

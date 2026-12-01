@@ -71,19 +71,76 @@ CluFile readClu(const std::string& path)
     return out;
 }
 
+// ── a file written whole, or not at all ──────────────────────────────────────
+// Every writer below goes through it.  The .clu, .res, .fet, .spk, .wti, .wtl, .evt, .eap, .tcl
+// and .spkc are rewritten many times in a session's life (every Klusters Save rewrites the
+// clustering, the offsets and the template library).  Written through std::ofstream(path) they were
+// truncated first: a crash or a full disk left half a table, and a second name of the same file
+// (a hard link -- fiber-unmix-children made the hierarchical stage's files that way) was
+// rewritten with it.  So: the bytes go to a temporary file beside the target, which is moved
+// onto it once everything is written (rename: atomic on one file system; it gives the name a new
+// file, so another hard link keeps the old contents).  A SYMBOLIC link is followed: the file it
+// names is replaced, and the link stays (a fiber-kit sub-session links to the session's files).
+namespace {
+class ReplacingFile {
+public:
+    ReplacingFile(const std::string& path, std::ios::openmode mode)
+        : target(path)
+    {
+        std::error_code ec;
+        if (std::filesystem::is_symlink(std::filesystem::path(path), ec)) {
+            const std::filesystem::path real = std::filesystem::canonical(std::filesystem::path(path), ec);
+            if (!ec) target = real.string();
+        }
+        temporary = target + ".tmp" + std::to_string(neurosuite::core::processId());
+        out.open(temporary, mode | std::ios::out | std::ios::trunc);
+    }
+    ~ReplacingFile() { if (!done) discard(); }
+    ReplacingFile(const ReplacingFile&) = delete;
+    ReplacingFile& operator=(const ReplacingFile&) = delete;
+
+    std::ofstream out;
+
+    /** Everything was written: the temporary file takes the target's name.  False (and no
+     *  change to the target) when a write failed or the move did. */
+    bool commit()
+    {
+        out.flush();
+        const bool written = static_cast<bool>(out);
+        out.close();
+        if (!written || !neurosuite::core::replaceFile(temporary, target)) { discard(); return false; }
+        done = true;
+        return true;
+    }
+
+private:
+    void discard()
+    {
+        if (out.is_open()) out.close();
+        std::error_code ec;
+        std::filesystem::remove(std::filesystem::path(temporary), ec);
+        done = true;
+    }
+    std::string target, temporary;
+    bool done = false;
+};
+} // namespace
+
 bool writeClu(const std::string& path, int nClusters,
               const std::vector<int>& ids)
 {
-    std::ofstream os(path);
+    ReplacingFile file(path, std::ios::openmode{});
+    std::ofstream& os = file.out;
     if (!os) return false;
     os << nClusters << '\n';
     for (int id : ids) os << id << '\n';
-    return static_cast<bool>(os);
+    return file.commit();
 }
 
 bool writeCluBinary(const std::string& path, int nClusters, const std::vector<int>& ids)
 {
-    std::ofstream os(path, std::ios::binary);
+    ReplacingFile file(path, std::ios::binary);
+    std::ofstream& os = file.out;
     if (!os) return false;
     const int32_t hdr = static_cast<int32_t>(nClusters);
     os.write(reinterpret_cast<const char*>(&hdr), sizeof(hdr));
@@ -91,7 +148,7 @@ bool writeCluBinary(const std::string& path, int nClusters, const std::vector<in
     // match readCluBinary, which reads int32_t ids.
     for (int id : ids) { const int32_t v = static_cast<int32_t>(id);
         os.write(reinterpret_cast<const char*>(&v), sizeof(v)); }
-    return static_cast<bool>(os);
+    return file.commit();
 }
 
 CluFile readCluBinary(const std::string& path, int64_t nSpikes)
@@ -153,20 +210,22 @@ std::vector<int64_t> readRes(const std::string& path, bool* ok)
 
 bool writeRes(const std::string& path, const std::vector<int64_t>& times)
 {
-    std::ofstream os(path);
+    ReplacingFile file(path, std::ios::openmode{});
+    std::ofstream& os = file.out;
     if (!os) return false;
     for (int64_t t : times) os << t << '\n';
-    return static_cast<bool>(os);
+    return file.commit();
 }
 
 bool writeResBinary(const std::string& path, const std::vector<int64_t>& times)
 {
-    std::ofstream os(path, std::ios::binary);
+    ReplacingFile file(path, std::ios::binary);
+    std::ofstream& os = file.out;
     if (!os) return false;
     if (!times.empty())
         os.write(reinterpret_cast<const char*>(times.data()),
                  static_cast<std::streamsize>(times.size()) * static_cast<std::streamsize>(sizeof(int64_t)));
-    return static_cast<bool>(os);
+    return file.commit();
 }
 
 std::vector<int64_t> readResBinary(const std::string& path, bool* ok)
@@ -386,14 +445,15 @@ bool writeFetBinary(const std::string& path, int nFeatures,
 {
     if (nFeatures < 1) return false;
     if ((values.size() % static_cast<std::size_t>(nFeatures)) != 0) return false;  // not whole rows
-    std::ofstream os(path, std::ios::binary);
+    ReplacingFile file(path, std::ios::binary);
+    std::ofstream& os = file.out;
     if (!os) return false;
     const int32_t hdr = static_cast<int32_t>(nFeatures);
     os.write(reinterpret_cast<const char*>(&hdr), sizeof(hdr));
     if (!values.empty())
         os.write(reinterpret_cast<const char*>(values.data()),
                  static_cast<std::streamsize>(values.size()) * static_cast<std::streamsize>(sizeof(int64_t)));
-    return static_cast<bool>(os);
+    return file.commit();
 }
 
 SpkFile readSpk(const std::string& path, int nSamples, int nChannels)
@@ -469,12 +529,13 @@ bool writeSpk(const std::string& path, int nSamples, int nChannels,
     // Refuse a buffer that is not a whole number of spike records.
     if (recVals <= 0 || (static_cast<int64_t>(samples.size()) % recVals) != 0)
         return false;
-    std::ofstream os(path, std::ios::binary);
+    ReplacingFile file(path, std::ios::binary);
+    std::ofstream& os = file.out;
     if (!os) return false;
     if (!samples.empty())
         os.write(reinterpret_cast<const char*>(samples.data()),
                  static_cast<std::streamsize>(samples.size()) * static_cast<std::streamsize>(sizeof(int16_t)));
-    return static_cast<bool>(os);
+    return file.commit();
 }
 
 std::vector<ColDecomp> readColAccepted(const std::string& path, bool* ok)
@@ -586,7 +647,8 @@ WtiIndex readWti(const std::string& path)
 
 bool writeWti(const std::string& path, const WtiIndex& idx)
 {
-    std::ofstream out(path);
+    ReplacingFile file(path, std::ios::openmode{});
+    std::ofstream& out = file.out;
     if (!out) return false;
     // Emit v2 (with the trailing parent column) only when some row carries a
     // lineage parent; otherwise v1, byte-identical to pre-v2 output.
@@ -608,7 +670,7 @@ bool writeWti(const std::string& path, const WtiIndex& idx)
         if (ver >= 2) out << ' ' << r.parent;
         out << "\n";
     }
-    return static_cast<bool>(out);
+    return file.commit();
 }
 
 std::vector<int> wtiUnits(const WtiIndex& idx)
@@ -721,7 +783,8 @@ WtlForest readWtl(const std::string& path)
 
 bool writeWtl(const std::string& path, const WtlForest& f)
 {
-    std::ofstream out(path);
+    ReplacingFile file(path, std::ios::openmode{});
+    std::ofstream& out = file.out;
     if (!out) return false;
     out << "wtl " << kWtlVersion << "\n";             // always the current (summary) version
     out << "nSamples " << f.nSamples << "\n";
@@ -740,7 +803,7 @@ bool writeWtl(const std::string& path, const WtlForest& f)
         for (float x : n.std) out << ' ' << fmtFloat(x);
         out << "\n";
     }
-    return static_cast<bool>(out);
+    return file.commit();
 }
 
 std::vector<int> wtlClasses(const WtlForest& f)
@@ -767,60 +830,6 @@ std::vector<WtlNode> wtlChildren(const WtlForest& f, int nodeId)
         if (n.parent == nodeId) out.push_back(n);
     return out;
 }
-
-// ── a file written whole, or not at all ──────────────────────────────────────
-// The .eap, .tcl and .spkc are rewritten many times in a session's life (every Klusters Save
-// rewrites the offsets and the corrected rows).  Written through std::ofstream(path) they were
-// truncated first: a crash or a full disk left half a table, and a second name of the same file
-// (a hard link -- fiber-unmix-children made the hierarchical stage's files that way) was
-// rewritten with it.  So: the bytes go to a temporary file beside the target, which is moved
-// onto it once everything is written (rename: atomic on one file system; it gives the name a new
-// file, so another hard link keeps the old contents).  A SYMBOLIC link is followed: the file it
-// names is replaced, and the link stays (a fiber-kit sub-session links to the session's files).
-namespace {
-class ReplacingFile {
-public:
-    ReplacingFile(const std::string& path, std::ios::openmode mode)
-        : target(path)
-    {
-        std::error_code ec;
-        if (std::filesystem::is_symlink(std::filesystem::path(path), ec)) {
-            const std::filesystem::path real = std::filesystem::canonical(std::filesystem::path(path), ec);
-            if (!ec) target = real.string();
-        }
-        temporary = target + ".tmp" + std::to_string(neurosuite::core::processId());
-        out.open(temporary, mode | std::ios::out | std::ios::trunc);
-    }
-    ~ReplacingFile() { if (!done) discard(); }
-    ReplacingFile(const ReplacingFile&) = delete;
-    ReplacingFile& operator=(const ReplacingFile&) = delete;
-
-    std::ofstream out;
-
-    /** Everything was written: the temporary file takes the target's name.  False (and no
-     *  change to the target) when a write failed or the move did. */
-    bool commit()
-    {
-        out.flush();
-        const bool written = static_cast<bool>(out);
-        out.close();
-        if (!written || !neurosuite::core::replaceFile(temporary, target)) { discard(); return false; }
-        done = true;
-        return true;
-    }
-
-private:
-    void discard()
-    {
-        if (out.is_open()) out.close();
-        std::error_code ec;
-        std::filesystem::remove(std::filesystem::path(temporary), ec);
-        done = true;
-    }
-    std::string target, temporary;
-    bool done = false;
-};
-} // namespace
 
 // ── .eap — EAP membership + offset matrix (see neurofileio.h) ───────────────
 EapFile readEap(const std::string& path)
@@ -1484,7 +1493,8 @@ std::vector<EvtEntry> readEvt(const std::string& path, bool* ok)
 
 bool writeEvt(const std::string& path, const std::vector<EvtEntry>& events)
 {
-    std::ofstream os(path);
+    ReplacingFile file(path, std::ios::openmode{});
+    std::ofstream& os = file.out;
     if (!os) return false;
     // "%.6f" ms (nanosecond resolution, never scientific) — the convention of
     // the in-repo .evt writer process_plxconvert; the stream default kept only 6
@@ -1494,7 +1504,7 @@ bool writeEvt(const std::string& path, const std::vector<EvtEntry>& events)
         std::snprintf(buf, sizeof buf, "%.6f", e.timeMs);
         os << buf << '\t' << e.label << '\n';
     }
-    return static_cast<bool>(os);
+    return file.commit();
 }
 
 // ── .dat / .lfp ─────────────────────────────────────────────────────────────

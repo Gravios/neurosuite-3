@@ -20,6 +20,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
+#include <functional>
 #include <fstream>
 #include <string>
 #include <tuple>
@@ -445,6 +446,71 @@ static void testReplacingWrites()
     fs::remove_all(dir, ec);
 }
 
+// ── every writer replaces its file whole ──
+// The .clu, .res, .fet, .spk, .wti, .wtl and .evt writers opened std::ofstream(path), which
+// truncates the file first: a full disk or a crash left half a file, and another hard link of the
+// file (a stage made by linking) was rewritten with it.  Each now writes beside the target and
+// moves the result on.  For each: a second hard link keeps the first contents; the name written
+// holds the second; a symbolic link stays a link; nothing is left beside the file.
+// NEGATIVE CONTROL: a writer that refuses its input (not whole records) leaves the file as it was.
+static void testEveryWriterReplaces()
+{
+    using namespace neurofileio;
+    namespace fs = std::filesystem;
+    const fs::path dir = fs::temp_directory_path() / ("nfio_writers_" + std::to_string(std::rand()));
+    fs::create_directories(dir);
+    std::error_code ec;
+
+    WtiIndex wti1; wti1.nSamples = 2; wti1.nChannels = 1; wti1.rows = {{0, 3, "drift", 0, 0.0, 10.0, 5, -1}};
+    WtiIndex wti2 = wti1; wti2.rows[0].nSpikes = 9;
+    WtlForest wtl1; wtl1.nSamples = 2; wtl1.nChannels = 1;
+    wtl1.nodes = {{0, 3, "drift-root", -1, 0.0, 10.0, 2, {1.f, 2.f}, {0.5f, 0.5f}}};
+    WtlForest wtl2 = wtl1; wtl2.nodes[0].count = 7;
+
+    struct W { const char* name; std::function<bool(const std::string&, int)> write; };
+    const std::vector<W> writers = {
+        {"s.clu.1",     [](const std::string& p, int v) { return writeClu(p, 3, {1, v, 2}); }},
+        {"s.club.1",    [](const std::string& p, int v) { return writeCluBinary(p, 3, {1, v, 2}); }},
+        {"s.res.1",     [](const std::string& p, int v) { return writeRes(p, {10, 20 + v}); }},
+        {"s.resb.1",    [](const std::string& p, int v) { return writeResBinary(p, {10, 20 + v}); }},
+        {"s.fet.1",     [](const std::string& p, int v) { return writeFetBinary(p, 2, {1, v, 3, 4}); }},
+        {"s.spk.1",     [](const std::string& p, int v) { return writeSpk(p, 2, 1, {1, static_cast<int16_t>(v)}); }},
+        {"s.wti.1",     [&](const std::string& p, int v) { return writeWti(p, v == 1 ? wti1 : wti2); }},
+        {"s.wtl.1",     [&](const std::string& p, int v) { return writeWtl(p, v == 1 ? wtl1 : wtl2); }},
+        {"s.evt",       [](const std::string& p, int v) { return writeEvt(p, {{1.5, "a"}, {2.0 + v, "b"}}); }},
+    };
+    for (const W& w : writers) {
+        const std::string path = (dir / w.name).string(), twin = path + ".twin", via = path + ".via";
+        check(w.write(path, 1), std::string("writers: ") + w.name + " written");
+        const std::string first = slurp(path);
+        fs::create_hard_link(path, twin, ec);
+        const bool linked = !ec;
+        check(w.write(path, 2), std::string("writers: ") + w.name + " written again");
+        const std::string second = slurp(path);
+        check(!second.empty() && second != first, std::string("writers: ") + w.name + " holds the second contents");
+        if (linked)
+            check(slurp(twin) == first, std::string("writers: ") + w.name + ": another hard link keeps the first contents");
+        fs::create_symlink(fs::path(path), fs::path(via), ec);
+        if (!ec)
+            check(w.write(via, 1) && fs::is_symlink(fs::path(via)) && slurp(path) == first,
+                  std::string("writers: ") + w.name + ": written through a symbolic link, which stays a link");
+    }
+    // NEGATIVE CONTROL: refused before anything is opened, so the file stays.
+    const std::string spk = (dir / "s.spk.1").string(), before = slurp(spk);
+    check(!writeSpk(spk, 2, 1, {1, 2, 3}) && slurp(spk) == before, "writers: NEGATIVE CONTROL: a refused .spk leaves the file");
+    const std::string fet = (dir / "s.fet.1").string(), fetBefore = slurp(fet);
+    check(!writeFetBinary(fet, 2, {1, 2, 3}) && slurp(fet) == fetBefore, "writers: NEGATIVE CONTROL: a refused .fet leaves the file");
+    // A directory that does not exist: false, and nothing made.
+    check(!writeClu((dir / "none" / "s.clu.1").string(), 1, {1}) && !fs::exists(dir / "none"),
+          "writers: a missing directory is refused");
+
+    int stray = 0;
+    for (const fs::directory_entry& e : fs::directory_iterator(dir, ec))
+        if (e.path().filename().string().find(".tmp") != std::string::npos) ++stray;
+    check(stray == 0, "writers: no temporary file is left behind");
+    fs::remove_all(dir, ec);
+}
+
 // ── .spkx: extended records of rows the recording does not hold ──
 static void testSpkx()
 {
@@ -686,6 +752,7 @@ int main()
     testEmptyFetBinary();
     testTcl();
     testReplacingWrites();
+    testEveryWriterReplaces();
     testSpkr();
     testFetr();
     testSpkx();
