@@ -147,6 +147,9 @@ private:
     /**Total number of dimensions of the data.*/
     int nbOfDimensions;
 
+    /** Takes the column count and the last time from the feature space shown now. */
+    void syncWithFeatureSpace();
+
     /**The start time in recording units for the previously requested data.*/
     long previousStartTime;
 

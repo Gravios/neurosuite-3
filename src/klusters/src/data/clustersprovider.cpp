@@ -56,10 +56,16 @@ ClustersProvider::ClustersProvider(const QString& fileUrl,double rate,double cur
         }
     }
 
-    nbOfDimensions = clusteringData.nbOfDimensions();
-
-    fileMaxTime = static_cast<dataType>(clusteringData.maxDimension(nbOfDimensions));
+    syncWithFeatureSpace();
     previousStartTime = 0;
+}
+
+void ClustersProvider::syncWithFeatureSpace(){
+    // The time is the last column of the features: a feature space switched since the last
+    // request (Data::replaceFeatureSpace) has another column count, and with the one taken at
+    // construction the times read were another column -- or past the end of a smaller table.
+    nbOfDimensions = clusteringData.nbOfDimensions();
+    fileMaxTime = static_cast<dataType>(clusteringData.maxDimension(nbOfDimensions));
 }
 
 ClustersProvider::~ClustersProvider(){
@@ -71,6 +77,7 @@ void ClustersProvider::requestData(long startTime,long endTime,QObject* initiato
 }
 
 void ClustersProvider::retrieveData(long startTime,long endTime,QObject* initiator,long startTimeInRecordingUnits){
+    syncWithFeatureSpace();
     SortableTable data;
 
     //Convert the time in miliseconds to time in recording units if need it.
@@ -143,6 +150,7 @@ void ClustersProvider::retrieveData(long startTime,long endTime,QObject* initiat
 }
 
 void ClustersProvider::requestNextClusterData(long startTime,long timeFrame,const QList<int>& selectedIds,QObject* initiator,long startTimeInRecordingUnits){
+    syncWithFeatureSpace();
     SortableTable data;
 
     //the found spike will be placed at clusterPosition*100 % of the timeFrame
@@ -302,6 +310,7 @@ void ClustersProvider::requestNextClusterData(long startTime,long timeFrame,cons
 }
 
 void ClustersProvider::requestPreviousClusterData(long startTime,long timeFrame,const QList<int>& selectedIds,QObject* initiator,long startTimeInRecordingUnits){
+    syncWithFeatureSpace();
     SortableTable data;
 
     //the found spike will be placed at clusterPosition*100 % of the timeFrame

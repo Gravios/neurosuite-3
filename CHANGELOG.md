@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-01 | [klusters: the trace view reads the time of the feature space shown](#2026-12-01--klusters-the-trace-view-reads-the-time-of-the-feature-space-shown) |
 | 2026-12-01 | [core: the noise of a super-sampled space is cut at its own phase](#2026-12-01--core-the-noise-of-a-super-sampled-space-is-cut-at-its-own-phase) |
 | 2026-12-01 | [core: readers refuse header counts the file cannot hold](#2026-12-01--core-readers-refuse-header-counts-the-file-cannot-hold) |
 | 2026-11-30 | [klusters: move through the tree of local PCA spaces](#2026-11-30--klusters-move-through-the-tree-of-local-pca-spaces) |
@@ -388,6 +389,21 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-01 — klusters: the trace view reads the time of the feature space shown
+
+After a switch of feature space the trace view read the spikes' times from the old column count -- past the end of the table for a smaller space (found by the 2026-12-01 audit under ASan).
+
+<details>
+<summary>Details</summary>
+
+- The trace view's `ClustersProvider` took the feature column count (the time is the last column) and the last time once, when the document opened. `Data::replaceFeatureSpace` (a switch of feature space) changes both. Afterwards the trace view read another column as each spike's time. With a smaller space, the read went past the end of the table: ASan stopped five self-tests, among them `realign_base_from_supersampled_clu` and `reload_keeps_state`. With a larger one, a feature value was drawn as a time.
+- Both are now taken from the space shown at each request (`syncWithFeatureSpace`; two lookups).
+- **Test:** the self-tests that switch spaces with the trace view open run clean under ASan. No release-build check was added: the wrong times are only visible in the trace view, which the self-test harness does not read.
+
+</details>
 
 ---
 
