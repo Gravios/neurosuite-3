@@ -22,6 +22,7 @@
 #define EXTRACTSPIKES_REEXTRACT_H
 
 #include "progressbar.h"                      // BlockProgress
+#include <neurosuite/core/fileops.hpp>
 #include <neurosuite/core/noise_stats.hpp>
 #include <neurosuite/core/spike_extract.hpp>
 
@@ -249,7 +250,7 @@ int reextractFromRes(const Args& args, int** channelList, const int* channelNb_g
                         errors++;
                     } else {
                         for(int64_t t : resTs) { const int64_t k = t * ss.factor; std::fwrite(&k, sizeof k, 1, tf); }
-                        std::fclose(tf);
+                        neurosuite::core::closeOutputOrExit(tf, tickPath.str());
                         if(verbose) std::cout << "[-R] group " << (grp + 1) << ": wrote " << tickPath.str()
                                               << " (sample x " << ss.factor << ", phase 0)" << std::endl;
                     }

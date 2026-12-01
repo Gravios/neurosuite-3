@@ -48,6 +48,7 @@
 
 #include "process_decomposecollisions.h"
 
+#include <neurosuite/core/fileops.hpp>
 #include <algorithm>
 #include <neurosuite/core/fileio64.hpp>
 #include <cassert>
@@ -933,7 +934,7 @@ static void write_col(
         cr.sf2 = r.comp2.shift_frac; cr.a2  = r.comp2.amplitude;
         fwrite(&cr, sizeof(cr), 1, f);
     }
-    fclose(f);
+    neurosuite::core::closeOutputOrExit(f, path);
 }
 
 // ── Argument parsing ──────────────────────────────────────────────────────

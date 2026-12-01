@@ -9,6 +9,7 @@
 #include "process_pca_multichannel.h"
 #include "progressbar.h"
 
+#include <neurosuite/core/fileops.hpp>
 #include <neurosuite/core/fileio64.hpp>
 #include <gsl/gsl_eigen.h>
 #include <gsl/gsl_blas.h>
@@ -778,7 +779,7 @@ int main(int argc, char *argv[]) {
                     static_cast<int64_t>(std::llround(gsl_matrix_get(features, (size_t)k, (size_t)j)));
         std::fwrite(buf.data(), sizeof(int64_t), buf.size(), fout);
     }
-    std::fclose(fout);
+    neurosuite::core::closeOutputOrExit(fout, "the .fetM");
 
     // ── Step 8: write .pcaM (geometry + mean + eigenvectors + eigenvalues) ──
     {
@@ -821,7 +822,7 @@ int main(int argc, char *argv[]) {
             for (int j = 0; j < args.nComponents; ++j) ev[j] = gsl_vector_get(evals, j);
             std::fwrite(ev.data(), sizeof(double), ev.size(), pf);
         }
-        std::fclose(pf);
+        neurosuite::core::closeOutputOrExit(pf, pcaPath);
         if (verbose) cout << "Wrote " << pcaPath << endl;
     }
 

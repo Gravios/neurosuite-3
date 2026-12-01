@@ -41,6 +41,7 @@
 #include "extractspikes_detect.h"   // peak search, refractory rule, -c parsing
 #include "extractspikes_reextract.h" // -R: re-cut windows at the .res times
 #include "progressbar.h"      // BlockProgress — defrag-style stage progress
+#include <neurosuite/core/fileops.hpp>
 #include <cmath>
 #include <neurosuite/core/fileio64.hpp>
 #include <cstdlib>
@@ -907,7 +908,7 @@ int main(int argc,char *argv[]) {
 		if(!resTimestamps[g].empty())
 			fwrite(resTimestamps[g].data(), sizeof(int64_t),
 			       resTimestamps[g].size(), resFile);
-		fclose(resFile);
+		neurosuite::core::closeOutputOrExit(resFile, "a .res");
 	} // for g
 
 	cout << "Number of spikes:" << endl;
@@ -1231,7 +1232,7 @@ int main(int argc,char *argv[]) {
 		if(nSpikes > 0)
 			fwrite(allWaveforms[grp].data(), sizeof(short),
 			       (size_t)(nSpikes * wavLen), spkFile);
-		fclose(spkFile);
+		neurosuite::core::closeOutputOrExit(spkFile, "a .spk");
 
 		allWaveforms[grp].clear();
 		allWaveforms[grp].shrink_to_fit();

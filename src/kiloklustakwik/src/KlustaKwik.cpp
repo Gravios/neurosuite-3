@@ -11,6 +11,7 @@
 
 #include <neurosuite/core/neurofileio.h>  // canonical variant-aware input resolution
 #include <neurosuite/core/custody.hpp>     // chain-of-custody resolver (policy owner)
+#include <neurosuite/core/fileops.hpp>     // closeChecked, replaceFile
 
 #include <cstdio>
 #include <cstdlib>
@@ -1511,17 +1512,24 @@ void SaveOutput(const Array<int> &OutputClass) {
 
     char fname[STRLEN + 16];
     methodPathC(fname, sizeof(fname), FileBase, "clu", ElecNo);
-    FILE *fp = fopen_safe(fname, "wb");
-    int32_t hdr = (int32_t)maxClass;
-    fwrite(&hdr, sizeof(int32_t), 1, fp);
+    // The whole file in one buffer, written beside the .clu and moved onto it only when every byte
+    // is on disk: written in place, a full disk left a short .clu (and the run said nothing), and an
+    // interrupted run left neither the old clustering nor the new one.
     const int n = OutputClass.size();
+    std::vector<int32_t> out(static_cast<size_t>(n) + 1);
+    out[0] = static_cast<int32_t>(maxClass);
     for (int p = 0; p < n; p++) {
         const int rawId = OutputClass[p];
         const int cid   = (rawId < 0 || rawId >= MaxPossibleClusters) ? 0 : rawId;
-        int32_t id = (int32_t)NewLabel[cid];
-        fwrite(&id, sizeof(int32_t), 1, fp);
+        out[static_cast<size_t>(p) + 1] = static_cast<int32_t>(NewLabel[cid]);
     }
-    fclose(fp);
+    const std::string tmp = std::string(fname) + ".tmp" + std::to_string(neurosuite::core::processId());
+    FILE *fp = fopen_safe(tmp.c_str(), "wb");
+    const bool written = fwrite(out.data(), sizeof(int32_t), out.size(), fp) == out.size();
+    if (!neurosuite::core::closeChecked(fp) || !written || !neurosuite::core::replaceFile(tmp, fname)) {
+        std::remove(tmp.c_str());
+        Error("SaveOutput: writing %s failed; the .clu is left as it was\n", fname);
+    }
 }
 
 // ---------------------------------------------------------------------------

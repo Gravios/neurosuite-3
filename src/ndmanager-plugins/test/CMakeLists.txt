@@ -25,6 +25,10 @@ set(_ndm_bin_test_plx2dat      PROCESS_PLXCONVERT_BIN     process_plxconvert)
 set(_ndm_bin_test_session_creators_databank PROCESS_AOMCONVERT_BIN process_aomconvert)
 set(_ndm_bin_test_subset_pca   PROCESS_PCA_BIN            process_pca)
 set(_ndm_bin_test_medianfilter PROCESS_MEDIANFILTER_BIN  process_medianfilter)
+set(_ndm_bin_test_write_errors
+    PROCESS_PCA_BIN                   process_pca
+    PROCESS_MEDIANFILTER_BIN          process_medianfilter
+    PROCESS_MERGEFEATURES_BIN         process_mergefeatures)
 set(_ndm_bin_test_butterworth PROCESS_BUTTERWORTH_BIN  process_butterworth)
 set(_ndm_bin_test_extract_alignment
     PROCESS_EXTRACTSPIKES_BIN         process_extractspikes

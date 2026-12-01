@@ -14,12 +14,19 @@
 //   syncFile(f)            fflush + fsync (POSIX) / _commit (Windows): the data
 //                          is on disk before a following replaceFile().
 //   processId()            getpid() / _getpid(), e.g. for a unique temp name.
+//   closeChecked(f)        fclose that also reports a write that failed earlier
+//                          (ferror) -- a full disk is otherwise silent until
+//                          the next reader finds a short file.
+//   exitOnWriteError(what) for command-line programs: "error: writing <what>
+//                          failed" on stderr and exit(1).
+//   closeOutputOrExit(f, what)  closeChecked, else exitOnWriteError(what).
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 #ifndef NEUROSUITE_CORE_FILEOPS_HPP
 #define NEUROSUITE_CORE_FILEOPS_HPP
 
 #include <cstdio>
+#include <cstdlib>
 #include <filesystem>
 #include <string>
 #include <system_error>
@@ -54,6 +61,30 @@ inline bool syncFile(std::FILE* f)
 #else
     return ::fsync(::fileno(f)) == 0;
 #endif
+}
+
+/** Closes @p f; false when it could not be closed or a write to it failed before (ferror). */
+inline bool closeChecked(std::FILE* f)
+{
+    if (!f) return false;
+    const bool failedBefore = std::ferror(f) != 0;
+    return std::fclose(f) == 0 && !failedBefore;
+}
+
+/** For command-line programs: says "error: writing <what> failed" and ends the program with
+ *  status 1.  A tool that exits 0 after a failed write leaves a short file for the next step to
+ *  misread. */
+[[noreturn]] inline void exitOnWriteError(const std::string& what)
+{
+    std::fprintf(stderr, "error: writing %s failed\n", what.c_str());
+    std::exit(1);
+}
+
+/** For command-line programs: closes an output file, and ends the program through
+ *  exitOnWriteError(@p what) when it could not be written whole (a full disk, a lost mount). */
+inline void closeOutputOrExit(std::FILE* f, const std::string& what)
+{
+    if (!closeChecked(f)) exitOnWriteError(what);
 }
 
 /** The current process id. */

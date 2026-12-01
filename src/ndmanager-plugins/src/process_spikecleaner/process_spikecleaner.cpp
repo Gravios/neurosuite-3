@@ -59,6 +59,7 @@
 #define _LARGEFILE_SOURCE
 #define _FILE_OFFSET_BITS 64
 
+#include <neurosuite/core/fileops.hpp>
 #include <algorithm>
 #include <neurosuite/core/databank.hpp>
 #include <neurosuite/core/fileio64.hpp>
@@ -323,7 +324,7 @@ int main(int argc, char *argv[])
         if (!f) { cerr << "error: cannot write " << resPath << "\n"; return 1; }
         if (!resKeep.empty())
             fwrite(resKeep.data(), sizeof(int64_t), resKeep.size(), f);
-        fclose(f);
+        neurosuite::core::closeOutputOrExit(f, resPath);
     }
 
     // .spk — need to re-read original (already renamed to .bak by caller)

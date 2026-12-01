@@ -19,6 +19,7 @@
 #  define NS_GPU_API_NAME "CUDA"
 #endif
 
+#include <neurosuite/core/fileops.hpp>
 #include <iostream>
 #include <neurosuite/core/fileio64.hpp>
 #include <cstdint>
@@ -292,7 +293,7 @@ int main(int argc, char *argv[])
     }
 
     fclose(inputFile);
-    fclose(outputFile);
+    neurosuite::core::closeOutputOrExit(outputFile, outputPath);
     prog.endStage();
     prog.finish();
     return 0;

@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-01 | [plugins, KlustaKwik: a write that fails is an error](#2026-12-01--plugins-klustakwik-a-write-that-fails-is-an-error) |
 | 2026-12-01 | [klusters, plugins: 64-bit file offsets on Windows](#2026-12-01--klusters-plugins-64-bit-file-offsets-on-windows) |
 | 2026-12-01 | [klusters: two undefined conversions in the views](#2026-12-01--klusters-two-undefined-conversions-in-the-views) |
 | 2026-12-01 | [klusters, neuroscope, ndmanager: no slot runs on a window being destroyed](#2026-12-01--klusters-neuroscope-ndmanager-no-slot-runs-on-a-window-being-destroyed) |
@@ -392,6 +393,45 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-01 — plugins, KlustaKwik: a write that fails is an error
+
+The plugin steps exit 1 and name the file when an output could not be written whole (a full disk, a lost mount), instead of exiting 0 with a short file; KlustaKwik writes the `.clu` beside the old one and moves it on only when it is whole.
+
+<details>
+<summary>Details</summary>
+
+**Problem.** The plugin steps wrote their outputs with `fwrite` and closed them with an unchecked
+`fclose`.  A full disk or a lost mount left a short file and an exit status of 0: the pipeline went
+on and the next step read the short file as if it were whole.  `process_pca` writing its `.fet` to
+`/dev/full` exited 0.  Four `fopen` results in the spike extractors were not checked at all.
+KlustaKwik wrote the `.clu` in place, so a failed or interrupted write lost the old clustering too.
+
+**Change.**
+- `neurosuite/core/fileops.hpp`: `closeChecked(f)` (an `fclose` that also reports an earlier
+  `ferror`), `exitOnWriteError(what)` and `closeOutputOrExit(f, what)`, which print
+  `error: writing <file> failed` and exit 1.
+- The output closes of `process_pca`, `process_pca_multichannel`, `process_extractspikes` (and its
+  `_sdiff` and `_stderiv` variants, plus the shared re-extraction tick file),
+  `process_reextractspikes` (and `_stderiv`), `process_mergefeatures`, `process_medianfilter`,
+  `process_lowpass`, `process_resample`, `process_shadowcluster`, `process_spikecleaner` and
+  `process_decomposecollisions` go through `closeOutputOrExit`; the unchecked opens exit with
+  the same message.
+- KlustaKwik builds the `.clu` in memory, writes it beside the target and moves it on with
+  `replaceFile` only when the close succeeded; otherwise it stops with an error and the old
+  `.clu` stays.
+
+**Tests.** `ndm_bin_test_write_errors` points the output of `process_pca`,
+`process_medianfilter` and `process_mergefeatures` at `/dev/full` and requires a non-zero exit
+with the file named.  NEGATIVE CONTROL: the same runs to a real file exit 0 and write it.  The
+three checks fail with the old binaries.
+
+**Not tested.** The other steps (the same edit, by script, at each close); KlustaKwik's failure
+path (it needs a full device under a writable directory); Windows.
+
+</details>
 
 ---
 

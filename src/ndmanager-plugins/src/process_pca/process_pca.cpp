@@ -27,6 +27,7 @@
  ***************************************************************************/
 #include "process_pca.h"
 #include "progressbar.h"
+#include <neurosuite/core/fileops.hpp>
 #ifdef _OPENMP
 #include <omp.h>
 #endif
@@ -833,7 +834,7 @@ int main(int argc,char *argv[])
 		} // for k
 		fwrite(fetBuf.data(), sizeof(int64_t), nVals, outputFile);
 	}
-	fclose(outputFile);
+	neurosuite::core::closeOutputOrExit(outputFile, arguments.outputFileName);
 	progress->advance(); // Complete saving results
 
 	// Write the .pca.N eigenvector basis (PCAE format, libneurosuite-core) for
@@ -960,7 +961,7 @@ int main(int argc,char *argv[])
 			const int32_t nLag32 = (int32_t)nLagCols;
 			fwrite(&nLag32, sizeof(int32_t), 1, lagFile);
 			fwrite(lagBuf.data(), sizeof(int64_t), lagBuf.size(), lagFile);
-			fclose(lagFile);
+			neurosuite::core::closeOutputOrExit(lagFile, arguments.lagOutputFileName);
 
 			// Lag basis: E'[ch] = [PC1 @0, PC1 @L, PC1 @2L, (PC2 @L)] on the
 			// widened window starting at recShift-L.

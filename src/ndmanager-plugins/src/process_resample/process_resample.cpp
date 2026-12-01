@@ -43,6 +43,7 @@
 #define _FILE_OFFSET_BITS 64
 #endif
 
+#include <neurosuite/core/fileops.hpp>
 #include <cstdio>
 #include <neurosuite/core/fileio64.hpp>
 #include <cstdlib>
@@ -298,6 +299,6 @@ int main(int argc, char *argv[])
 
     for (int ch = 0; ch < nChannels; ch++) src_delete(states[ch]);
     fclose(fin);
-    fclose(fout);
+    neurosuite::core::closeOutputOrExit(fout, outPath);
     return 0;
 }

@@ -54,6 +54,7 @@
 
 #include "process_reextractspikes.h"
 
+#include <neurosuite/core/fileops.hpp>
 #include <algorithm>
 #include <neurosuite/core/fileio64.hpp>
 #include <cstdint>
@@ -458,7 +459,7 @@ int main(int argc, char **argv)
         }
         if (!res.empty())
             fwrite(res.data(), sizeof(int64_t), res.size(), fRes);
-        fclose(fRes);
+        neurosuite::core::closeOutputOrExit(fRes, pRes.str());
 
         // .spk — sample-major within each waveform: dst[s*nChanG + c].
         FILE *fSpk = fopen(pSpk.str().c_str(), "wb");
@@ -480,7 +481,7 @@ int main(int argc, char **argv)
                 fwrite(buf.data(), sizeof(int16_t), wavLen, fSpk);
             }
         }
-        fclose(fSpk);
+        neurosuite::core::closeOutputOrExit(fSpk, pSpk.str());
     }
 
 

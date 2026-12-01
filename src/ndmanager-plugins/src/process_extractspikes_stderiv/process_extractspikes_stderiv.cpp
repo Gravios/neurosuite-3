@@ -34,6 +34,7 @@
 #include "extractspikes_reextract.h" // -R: re-cut windows at the .res times
 #include "progressbar.h"      // BlockProgress - defrag-style stage progress
 #include "sdiff_pairs.h"      // shared SDIFF_CUSTOM pair-pattern parser
+#include <neurosuite/core/fileops.hpp>
 #include <neurosuite/core/stderiv_transform.hpp>   // the one spatial derivative
 #include <neurosuite/core/fileio64.hpp>
 
@@ -1499,7 +1500,7 @@ int main(int argc, char *argv[])
         if(!resTimestamps[g].empty())
             fwrite(resTimestamps[g].data(), sizeof(int64_t),
                     resTimestamps[g].size(), rf);
-        fclose(rf);
+        neurosuite::core::closeOutputOrExit(rf, "a .res");
     }
 
     cout << "Number of spikes (stderiv detection):\n";
@@ -1866,7 +1867,7 @@ int main(int argc, char *argv[])
         if(nSpk > 0)
             fwrite(allWaveforms[grp].data(), sizeof(short),
                     (size_t)nSpk * wavLen, sf);
-        fclose(sf);
+        neurosuite::core::closeOutputOrExit(sf, "a .spk");
     }
 
     // ── De-duplicate re-centred positions (-U) ─────────────────────────────
@@ -1931,10 +1932,11 @@ int main(int argc, char *argv[])
 
         // Rewrite .res
         FILE *rf = fopen(resFileNames[static_cast<size_t>(grp)].c_str(), "wb");
-        if(rf) {
+        if(!rf) neurosuite::core::exitOnWriteError(resFileNames[static_cast<size_t>(grp)]);
+        {
             if(!newTs.empty())
                 fwrite(newTs.data(), sizeof(int64_t), newTs.size(), rf);
-            fclose(rf);
+            neurosuite::core::closeOutputOrExit(rf, "a .res");
         }
         resTimestamps[grp] = std::move(newTs);
 
@@ -1958,10 +1960,11 @@ int main(int argc, char *argv[])
             // buffer so .spk and .res stay in lockstep even when the sort pass below
             // is skipped (freshly extracted spikes are already in time order).
             FILE *csf = fopen(spkFileNames[static_cast<size_t>(grp)].c_str(), "wb");
-            if(csf) {
+            if(!csf) neurosuite::core::exitOnWriteError(spkFileNames[static_cast<size_t>(grp)]);
+            {
                 if(!wbuf.empty())
                     fwrite(wbuf.data(), sizeof(short), wbuf.size(), csf);
-                fclose(csf);
+                neurosuite::core::closeOutputOrExit(csf, "a .spk");
             }
         } else {
             // Streaming path: .spk was written to disk; read back, compact,
@@ -1980,7 +1983,7 @@ int main(int argc, char *argv[])
                         fwrite(tmpBuf.data() + (size_t)s * wavLen,
                                sizeof(short), wavLen, sf);
                     }
-                    fclose(sf);
+                    neurosuite::core::closeOutputOrExit(sf, "a .spk");
                 }
             }
         }
@@ -2015,9 +2018,10 @@ int main(int argc, char *argv[])
 
         // Write sorted .res
         FILE *rf = fopen(resFileNames[static_cast<size_t>(grp)].c_str(), "wb");
-        if(rf) {
+        if(!rf) neurosuite::core::exitOnWriteError(resFileNames[static_cast<size_t>(grp)]);
+        {
             fwrite(ts.data(), sizeof(int64_t), (size_t)n, rf);
-            fclose(rf);
+            neurosuite::core::closeOutputOrExit(rf, resFileNames[static_cast<size_t>(grp)]);
         }
 
         // Apply same permutation to waveforms
@@ -2031,9 +2035,10 @@ int main(int argc, char *argv[])
             wbuf = std::move(wSorted);
             // Write sorted waveforms back to the output .spk file (untagged temp)
             FILE *sf = fopen(spkFileNames[static_cast<size_t>(grp)].c_str(), "wb");
-            if(sf) {
+            if(!sf) neurosuite::core::exitOnWriteError(spkFileNames[static_cast<size_t>(grp)]);
+            {
                 fwrite(wbuf.data(), sizeof(short), (size_t)n * wavLen, sf);
-                fclose(sf);
+                neurosuite::core::closeOutputOrExit(sf, spkFileNames[static_cast<size_t>(grp)]);
             }
         } else {
             // Re-read, permute, rewrite .spk
@@ -2048,7 +2053,7 @@ int main(int argc, char *argv[])
                     for(int i = 0; i < n; i++)
                         fwrite(raw.data() + (size_t)idx[i] * wavLen,
                                sizeof(short), wavLen, sf);
-                    fclose(sf);
+                    neurosuite::core::closeOutputOrExit(sf, spkFileNames[static_cast<size_t>(grp)]);
                 }
             }
         }
@@ -2072,7 +2077,7 @@ int main(int argc, char *argv[])
         if(!resTimestamps[grp].empty())
             fwrite(resTimestamps[grp].data(), sizeof(int64_t),
                    resTimestamps[grp].size(), rf);
-        fclose(rf);
+        neurosuite::core::closeOutputOrExit(rf, "a .res");
     }
 
     if(totalRejected > 0)

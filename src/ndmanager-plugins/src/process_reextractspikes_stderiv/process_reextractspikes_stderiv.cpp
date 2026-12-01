@@ -47,6 +47,7 @@
 
 #include "process_reextractspikes_stderiv.h"
 #include "sdiff_pairs.h"      // shared SDIFF_CUSTOM pair-pattern parser
+#include <neurosuite/core/fileops.hpp>
 #include <neurosuite/core/spike_extract.hpp>   // detectStderivSeeding (header-only)
 #include <neurosuite/core/fileio64.hpp>
 #include <neurosuite/core/stderiv_transform.hpp>   // the one spatial derivative
@@ -771,7 +772,7 @@ int main(int argc, char **argv)
                      return 1; }
         if (!res.empty())
             std::fwrite(res.data(), sizeof(int64_t), res.size(), fRes);
-        std::fclose(fRes);
+        neurosuite::core::closeOutputOrExit(fRes, pRes.str());
 
         FILE *fSpk = std::fopen(pSpk.str().c_str(), "wb");
         if (!fSpk) { cerr << "error: cannot write " << pSpk.str() << endl;
@@ -830,7 +831,7 @@ int main(int argc, char **argv)
                 std::fwrite(buf.data(), sizeof(int16_t), wLen, fSpk);
             }
         }
-        std::fclose(fSpk);
+        neurosuite::core::closeOutputOrExit(fSpk, pSpk.str());
     }
 
 

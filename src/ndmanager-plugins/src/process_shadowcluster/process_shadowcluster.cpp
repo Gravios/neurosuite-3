@@ -843,7 +843,7 @@ int main(int argc, char **argv)
                      : cluIds   [(size_t)combined[i].idx];
         if (!buf.empty())
             std::fwrite(buf.data(), sizeof(int32_t), buf.size(), f);
-        std::fclose(f);
+        neurosuite::core::closeOutputOrExit(f, "the .clu");
     }
     // --- write .fet ----------------------------------------------------
     {
@@ -860,7 +860,7 @@ int main(int argc, char **argv)
                 std::fwrite(src, sizeof(int64_t), (size_t)nDims, f);
             }
         }
-        std::fclose(f);
+        neurosuite::core::closeOutputOrExit(f, outFetTmp);
     }
     // --- write .spk ----------------------------------------------------
     //
@@ -877,7 +877,7 @@ int main(int argc, char **argv)
                 : refSpkRaw.data() + (size_t)c.idx * spkRowBytes;
             std::fwrite(src, 1, spkRowBytes, f);
         }
-        std::fclose(f);
+        neurosuite::core::closeOutputOrExit(f, outSpkTmp);
     }
 
     // All four .tmp files written successfully — commit via atomic rename.
@@ -919,7 +919,7 @@ int main(int argc, char **argv)
         std::fprintf(f, "shadow_offset %d\n",  static_cast<int>(shadowOffset));
         std::fprintf(f, "n_unmatched %lld\n",  static_cast<long long>(nUnmatched));
         std::fprintf(f, "n_new %lld\n",        static_cast<long long>(nNewSpikes));
-        std::fclose(f);
+        neurosuite::core::closeOutputOrExit(f, outMarkTmp);
         atomicRename(outMarkTmp, outMark);
     }
 

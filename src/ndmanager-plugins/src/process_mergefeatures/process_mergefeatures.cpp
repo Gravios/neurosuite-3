@@ -26,6 +26,7 @@
 #define _LARGEFILE_SOURCE64
 #define _FILE_OFFSET_BITS 64
 
+#include <neurosuite/core/fileops.hpp>
 #include <cstdint>
 #include <neurosuite/core/fileio64.hpp>
 #include <cstdio>
@@ -116,7 +117,7 @@ int main(int argc, char* argv[])
         dst[nFeatCols] = timestamps[(size_t)k];
     }
     fwrite(outBuf.data(), sizeof(int64_t), (size_t)(nSpikes * nDim), wf);
-    fclose(wf);
+    neurosuite::core::closeOutputOrExit(wf, fetPath);
 
     return 0;
 }

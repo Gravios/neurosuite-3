@@ -24,6 +24,7 @@
 #define _LARGEFILE_SOURCE64
 #define _FILE_OFFSET_BITS 64
 
+#include <neurosuite/core/fileops.hpp>
 #include <iostream>
 #include <neurosuite/core/fileio64.hpp>
 #include <cstdint>
@@ -239,6 +240,6 @@ int main(int argc, char* argv[])
     if (verbose) printf("\n  Done.\n");
 
     fclose(in);
-    fclose(out);
+    neurosuite::core::closeOutputOrExit(out, outputPath);
     return 0;
 }
