@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-01 | [klusters: the dimension extrema are read under their lock](#2026-12-01--klusters-the-dimension-extrema-are-read-under-their-lock) |
 | 2026-12-01 | [klusters: the realign worker reads the parent layer's geometry](#2026-12-01--klusters-the-realign-worker-reads-the-parent-layers-geometry) |
 | 2026-12-01 | [process_pca: one thread at a time advances the progress bar](#2026-12-01--processpca-one-thread-at-a-time-advances-the-progress-bar) |
 | 2026-12-01 | [klusters: the GPU backend is detected once](#2026-12-01--klusters-the-gpu-backend-is-detected-once) |
@@ -425,6 +426,23 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-01 — klusters: the dimension extrema are read under their lock
+
+maxDimension() and minDimension() read the extrema the MinMaxThread reallocates and writes under Data::mutex without taking it; they take it.
+
+<details>
+<summary>Details</summary>
+
+**Why.** `Data::minMaxDimensionCalculation` recomputes the per-dimension extrema on the `MinMaxThread` after an edit and stores them under `Data::mutex`, reallocating both arrays (`Array::setSize` makes a new buffer each time). `maxDimension()` and `minDimension()` read them without the lock, from the GUI thread: the cluster view's world bounds, the trace view's last time (`ClustersProvider`), the session length. A read during the store could read the freed buffer. ThreadSanitizer reported it in a self-test (a trace view refreshed by Delete Artifact while the extrema were recomputed).
+
+**Changes** (`src/klusters/src/data/data.h`): both getters take `Data::mutex`. No caller holds it (the eight call sites were read), and a lock per call is negligible where they are called (a view's bounds, once per refresh).
+
+**Tested.** The report is gone from the later full TSan runs. TSan build of the whole series (`-DNS_TSAN=ON`, Clang 18, Qt 6.4.2): `scripts/tsan/run-ctest.sh`, 221 of 221 tests pass, no report in our code, none elsewhere, no runtime failure. Release build of the whole series (GCC 13): no warnings; ctest 221 of 221 pass.
+
+</details>
 
 ---
 

@@ -861,7 +861,12 @@ public:
   * @param dimension for which the maximum is requested. Numbering starts at 1
   * @return maximum of the dimension
   */
-    dataType maxDimension(int dimension) const {return dimensionMaxima(dimension,1);}
+    dataType maxDimension(int dimension) const {
+        // Under the lock minMaxDimensionCalculation writes them with: it runs on the MinMaxThread
+        // and reallocates both arrays (Array::setSize), so an unlocked read could read freed memory.
+        QMutexLocker lk(&mutex);
+        return dimensionMaxima(dimension,1);
+    }
 
     /**Worker thread that recomputes the dimension extrema (see
     * minMaxDimensionCalculation).  Exposed so the document can connect its
@@ -874,7 +879,10 @@ public:
   * @param dimension for which the minimum is requested. Numbering starts at 1
   * @return minimum of the dimension
   */
-    dataType minDimension(int dimension) const {return dimensionMinima(dimension,1);}
+    dataType minDimension(int dimension) const {
+        QMutexLocker lk(&mutex);   // see maxDimension
+        return dimensionMinima(dimension,1);
+    }
 
     /**Returns the number of points used to describe a waveform. Each point
   correspond to a diffrent instant in time.*/
