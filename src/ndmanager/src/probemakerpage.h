@@ -78,11 +78,11 @@ public:
     ProbeConnector connector() const;
 
     /** True if the data has been edited since last load/save. */
-    bool isModified() const { return m_modified; }
+    bool isModified() const { return modified; }
 
     /** Clear the modified flag -- called by the owner once it has written
      *  the edits to disk. */
-    void markSaved() { m_modified = false; }
+    void markSaved() { modified = false; }
 
     // ── File I/O ─────────────────────────────────────────────────────────
 
@@ -172,7 +172,7 @@ private:
 
     // ── Data ─────────────────────────────────────────────────────────────
     ProbeConnector data;
-    bool           m_modified = false;
+    bool           modified = false;
     QString        lastExportPath;   ///< last Save As target
 
     // ── Views ────────────────────────────────────────────────────────────

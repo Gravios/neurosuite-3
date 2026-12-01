@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-01 | [ndmanager: the last m_ member](#2026-12-01--ndmanager-the-last-m-member) |
 | 2026-12-01 | [klusters, neuroscope: spelling in comments](#2026-12-01--klusters-neuroscope-spelling-in-comments) |
 | 2026-12-01 | [scripts/audit: the dead-code analyzer runs on the checkout](#2026-12-01--scriptsaudit-the-dead-code-analyzer-runs-on-the-checkout) |
 | 2026-12-01 | [process_pca reads standard input when the input is "-"](#2026-12-01--processpca-reads-standard-input-when-the-input-is--) |
@@ -407,6 +408,22 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-01 — ndmanager: the last m_ member
+
+`ProbeMakerPage::m_modified` is `modified`.
+
+<details>
+<summary>Details</summary>
+
+`ProbeMakerPage::m_modified` was the one `m_` member left in NDManager, Klusters and
+libklustersshared (CLAUDE.md: members are bare).  It is `modified`; `isModified()` and
+`markSaved()` are unchanged.  NDManager builds clean.  (KiloKlustaKwik keeps its own `m_` members
+in `KK.h`; that tree is not under the rule.)
+
+</details>
 
 ---
 

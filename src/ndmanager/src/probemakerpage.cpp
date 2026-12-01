@@ -1284,7 +1284,7 @@ void ProbeMakerPage::setConnector(const ProbeConnector& connector)
     resetEditIdentity();
     rebuildLogicalScene();
     rebuildPhysicalScene();
-    m_modified = false;   // a load is not an edit
+    modified = false;   // a load is not an edit
     updateUndoRedoButtons();
 }
 
@@ -1324,7 +1324,7 @@ void ProbeMakerPage::clearToConnector()
     resetEditIdentity();
     rebuildLogicalScene();
     rebuildPhysicalScene();
-    m_modified = false;   // a load is not an edit
+    modified = false;   // a load is not an edit
     updateUndoRedoButtons();
 }
 
@@ -1332,7 +1332,7 @@ void ProbeMakerPage::markEdited()
 {
     // Emitted on every edit, not only on the first: the Probes tab saves
     // the probe file on each one and clears the flag with markSaved().
-    m_modified = true;
+    modified = true;
     emit edited();
 }
 
