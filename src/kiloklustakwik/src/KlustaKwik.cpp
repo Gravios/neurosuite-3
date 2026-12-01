@@ -1019,6 +1019,10 @@ void SetupParams(int argc, char **argv) {
     INT_PARAM(fSaveModel);
     INT_PARAM(SplitEvery);
 
+    // A flag nothing above names was ignored without a word: a misspelt or removed parameter ran
+    // with its default.  (Every parameter is registered above.)
+    report_unknown_params(stderr);
+
     // Clamp PenaltyMix to [0,1]
     PenaltyMix = std::max(0.0f, std::min(1.0f, PenaltyMix));
 

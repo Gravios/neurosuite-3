@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-01 | [KiloKlustaKwik: an unknown flag is reported](#2026-12-01--kiloklustakwik-an-unknown-flag-is-reported) |
 | 2026-12-01 | [ndm_pca: the group logs are in a directory of the run's own](#2026-12-01--ndmpca-the-group-logs-are-in-a-directory-of-the-runs-own) |
 | 2026-12-01 | [ndm: the steps call only shell functions that exist](#2026-12-01--ndm-the-steps-call-only-shell-functions-that-exist) |
 | 2026-12-01 | [plugins, KlustaKwik: a write that fails is an error](#2026-12-01--plugins-klustakwik-a-write-that-fails-is-an-error) |
@@ -395,6 +396,40 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-01 — KiloKlustaKwik: an unknown flag is reported
+
+A misspelt or removed command-line flag was ignored without a word, and the run used the default; it is now named in a warning.  A string parameter of 10000 characters or more now ends with a NUL.
+
+<details>
+<summary>Details</summary>
+
+**Problem.** KiloKlustaKwik's parameter manager (`param.c`) looked up each registered parameter
+on the command line and ignored everything else: a misspelt flag, or one of the parameters removed
+since (`-UseDistributional`, `-MedianSubdimSplit…`, `-PriorPoint`, … — 16 of them are still passed
+by the `scripts/run_*.sh` experiment scripts), ran with the default and no word said.  A string
+value of 10000 characters or more was copied with `strncpy(…, STRLEN)` into a `char[STRLEN]`
+and left without a NUL.
+
+**Change.**
+- `report_unknown_params(FILE*)`: every `-Name` on the command line that no parameter names is
+  reported, `warning: unknown flag -Name ignored (a removed or misspelt parameter)`.  The argument
+  after a known flag is its value and is not taken for a flag (`-PenaltyMix -1`); `-help` is
+  known.  KiloKlustaKwik calls it once every parameter is registered.  It warns and goes on: old
+  parameter files and scripts that pass a removed flag keep running.
+- A string value is cut to `STRLEN-1` characters and ends with a NUL.
+
+**Tests.** `kk_test_param` (built with `param.c`): a value of `STRLEN+5` characters reads back as
+`STRLEN-1`; `-Bogus` is counted once and named; known flags, their values (`-1`, `-word`) and
+`-help` are not reported; NEGATIVE CONTROL: a command line of known flags reports nothing.  3 of
+its 7 checks fail with the old `param.c`.  By hand: `KiloKlustaKwik_cpu nosuch 1 -UseDistributional 1`
+prints the warning.
+
+**Not tested.** The `scripts/run_*.sh` experiment scripts are left as they are (they now warn).
+
+</details>
 
 ---
 

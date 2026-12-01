@@ -20,11 +20,12 @@ add_executable(kk_test_refine_logic       refine_logic_test.cpp)
 add_executable(kk_test_per_channel_split  test_per_channel_split.cpp  ${_src}/per_channel_split.cpp)
 add_executable(kk_test_klusters_realign   test_klusters_realign.cpp   ${_src}/klusters_realign.cpp
     ${_xcorr}/realign_xcorr_omp.cpp ${_xcorr}/realign_xcorr_dispatch.cpp ${_xcorr}/realign_center.cpp)
+add_executable(kk_test_param              test_param.cpp              ${_src}/param.c)
 
 set(_kk_tests
     kk_test_adapt_model kk_test_cluster_hull_split kk_test_proxy_isi
     kk_test_wave_knn_split kk_test_xcorr_match kk_test_refine_logic
-    kk_test_per_channel_split kk_test_klusters_realign)
+    kk_test_per_channel_split kk_test_klusters_realign kk_test_param)
 
 foreach(_t IN LISTS _kk_tests)
     target_compile_features(${_t} PRIVATE cxx_std_20)

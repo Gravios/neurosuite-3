@@ -23,6 +23,8 @@ void add_param(int t, const char *name, void *addr);
 int  change_param(const char *name, const char *value);
 void init_params(int argc, char **argv);
 void print_params(FILE *fp);
+// The command-line flags no add_param() names, each reported on fp; returns how many.
+int  report_unknown_params(FILE *fp);
 
 #ifdef __cplusplus
 }

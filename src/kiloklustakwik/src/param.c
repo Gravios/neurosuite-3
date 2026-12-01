@@ -34,7 +34,11 @@ int change_param(const char *name, const char *value)
 				*((char *) e->addr) = 1;
 			break;
 		case STRING: 
-			strncpy((char *)e->addr, value, STRLEN); break;
+			/* every STRING_PARAM buffer is char[STRLEN]: a longer value is cut, and the copy ends
+			   with a NUL (strncpy of STRLEN bytes left none, and the next read ran past the buffer) */
+			strncpy((char *)e->addr, value, STRLEN - 1);
+			((char *)e->addr)[STRLEN - 1] = '\0';
+			break;
 		}
 		changed = 1;
 		break;
@@ -75,6 +79,27 @@ void add_param(int t, const char *name, void *addr)
 	top->addr = addr;
 	top->next = NULL;
 	search_command_line(name);
+}
+
+/* The flags on the command line that no add_param() names: each is reported on fp ("warning:
+   unknown flag -X ignored"); returns how many.  A flag's value is the next argument, so the
+   argument after a known flag is skipped (it may be a negative number or a word); -help is known. */
+int report_unknown_params(FILE *fp)
+{
+	int i, n = 0;
+	entry *e;
+
+	for (i = 1; i < argc; i++) {
+		const char *a = argv[i];
+		if (a[0] != '-' || !((a[1] >= 'A' && a[1] <= 'Z') || (a[1] >= 'a' && a[1] <= 'z')))
+			continue;
+		for (e = bottom; e; e = e->next) if (!strcmp(a + 1, e->name)) break;
+		if (e) { i++; continue; }
+		if (!strcmp(a + 1, "help")) continue;
+		fprintf(fp, "warning: unknown flag %s ignored (a removed or misspelt parameter)\n", a);
+		n++;
+	}
+	return n;
 }
 
 void print_params(FILE *fp)
