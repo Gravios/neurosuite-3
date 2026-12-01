@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <cmath>
 #include <utility>        // std::as_const (replaces qAsConst, deprecated in Qt 6.6)
 #include <QApplication>
 #include <QThread>        // msleep for the synchronous job quiesce
@@ -521,8 +522,13 @@ void CorrelationView::drawCorrelograms(QPainter& painter,QList<Pair>& pairList){
             //The point is drawn in the QT coordinate system where the Y axis in oriented downwards
             //The value receive from the iterator is already inverted.
             const float value = iterator.next();
-            const int y = -Y + static_cast<int>(value * Yfactor);
-            const QRect rectToDraw(x + X,y,binWidth + 1,- static_cast<int>(value * Yfactor)  + 1);
+            // A bin of an empty or degenerate correlogram is not finite: converted to int it was
+            // undefined (INT_MIN, then negated -- UBSan).  It draws no bar; a finite one is
+            // clamped to what a painter can take.
+            const double height = static_cast<double>(value) * Yfactor;
+            const int h = std::isfinite(height) ? static_cast<int>(std::clamp(height, -1e8, 1e8)) : 0;
+            const int y = -Y + h;
+            const QRect rectToDraw(x + X,y,binWidth + 1,- h  + 1);
             if(rectToDraw.isValid())
                 painter.drawRect(rectToDraw);
             x += binWidth;

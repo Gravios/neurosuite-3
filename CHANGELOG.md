@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-01 | [klusters: two undefined conversions in the views](#2026-12-01--klusters-two-undefined-conversions-in-the-views) |
 | 2026-12-01 | [klusters, neuroscope, ndmanager: no slot runs on a window being destroyed](#2026-12-01--klusters-neuroscope-ndmanager-no-slot-runs-on-a-window-being-destroyed) |
 | 2026-12-01 | [klusters: the trace view reads the time of the feature space shown](#2026-12-01--klusters-the-trace-view-reads-the-time-of-the-feature-space-shown) |
 | 2026-12-01 | [core: the noise of a super-sampled space is cut at its own phase](#2026-12-01--core-the-noise-of-a-super-sampled-space-is-cut-at-its-own-phase) |
@@ -390,6 +391,21 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-01 — klusters: two undefined conversions in the views
+
+Two reports of the 2026-12-01 audit's UBSan run: a non-finite correlogram bin converted to int, and memcpy from a null pointer for an empty table.
+
+<details>
+<summary>Details</summary>
+
+- **Correlogram bins:** a bin that is not finite (an empty or degenerate correlogram) was converted to `int`, which is undefined; UBSan then saw `-INT_MIN`. Such a bin draws no bar, and a finite one is clamped.
+- **`Array::copySubset`** with no column to copy passed a null pointer to `memcpy`. That is undefined even for zero bytes; it came from `ClustersProvider` when no spike was in the window. It returns at once now.
+- **Test:** the Klusters self-tests under UBSan report neither.
+
+</details>
 
 ---
 

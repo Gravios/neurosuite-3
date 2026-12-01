@@ -121,6 +121,9 @@ public:
      */
     void copySubset(Array &source, long lastColumnToCopy)
     {
+        // Nothing to copy: an empty table may have no storage at all, and memcpy from a null
+        // pointer is undefined even for zero bytes (UBSan, ClustersProvider with no spike shown).
+        if (lastColumnToCopy <= 0) return;
         for (long i = 0; i < nbRows; ++i)
             std::memcpy(&array[static_cast<std::size_t>(i * lastColumnToCopy)],
                         &source.array[static_cast<std::size_t>(i * source.nbColumns)],
