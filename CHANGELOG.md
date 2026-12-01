@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-01 | [libklustersshared: a colour list asked about an entry it does not hold](#2026-12-01--libklustersshared-a-colour-list-asked-about-an-entry-it-does-not-hold) |
 | 2026-12-01 | [NeuroScope: no trajectory is drawn from a position file that is not open](#2026-12-01--neuroscope-no-trajectory-is-drawn-from-a-position-file-that-is-not-open) |
 | 2026-12-01 | [NeuroScope: the event and session files are saved whole](#2026-12-01--neuroscope-the-event-and-session-files-are-saved-whole) |
 | 2026-12-01 | [klusters: a template-lineage edit that could not be saved says so](#2026-12-01--klusters-a-template-lineage-edit-that-could-not-be-saved-says-so) |
@@ -400,6 +401,31 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-01 — libklustersshared: a colour list asked about an entry it does not hold
+
+Setting the colour, or the changed mark, of an item id a colour list does not hold dereferenced a null, and an index past the list read out of range; with no entry they now do nothing.
+
+<details>
+<summary>Details</summary>
+
+**Problem.** `ItemColors::setColor`, `isColorChanged` and `setColorChanged` looked their entry up
+by item id (the default) or by index and used it unchecked: an item id the list does not hold
+dereferenced a null, and an index past the list read `itemList.at()` out of range.  `color()`
+alone checked (and answered black).  Found by clang-tidy (`clang-analyzer-core.NullDereference`).
+
+**Change.** One lookup, `ItemColors::find(identifier, mode)`, returns the entry or null for an id
+not held or an index out of range; the four functions use it.  With no entry, `setColor` and
+`setColorChanged` do nothing and `isColorChanged` answers false, as `color()` already answered
+black.
+
+**Tests.** `klustersshared_colors_test`: an id or index not there is not changed, setting it leaves
+the list as it was, its colour is black; NEGATIVE CONTROL: the same calls on an id that is there
+act on it.  The test crashes (segmentation fault) with the old code.
+
+</details>
 
 ---
 

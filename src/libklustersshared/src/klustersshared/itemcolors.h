@@ -255,6 +255,11 @@ private:
   ItemColor* itemColor(int itemId) const;
 
   /**
+  * The entry named by @p identifier in @p mode (an index or an item id), or null when there is none.
+  */
+  ItemColor* find(int identifier, SelectionMode mode) const;
+
+  /**
   * Looks up for the item index of the item id @p itemId.
   * @param itemId the item id
   * @return the index in the list corresponding to the item id or -1 if not found

@@ -58,29 +58,18 @@ ItemColors& ItemColors::operator=(const ItemColors& other){
 }
 
 QColor ItemColors::color(int identifier, SelectionMode mode){
-    ItemColors::ItemColor* theItemColor = 0L;
-
-    if(mode == BY_INDEX)
-      theItemColor = itemList.at(static_cast<uint>(identifier));
-    else if (mode == BY_ITEM_NUMBER)
-      theItemColor = itemColor(identifier);
+    ItemColors::ItemColor* theItemColor = find(identifier, mode);
 
     //In case no ItemColor have been find (should not happen), return black.
-    if(theItemColor == NULL)
+    if(theItemColor == nullptr)
       return QColor(Qt::black);
     else
       return theItemColor->color;
 }
 
 void ItemColors::setColor(int identifier, const QColor &color, SelectionMode mode){
-    ItemColors::ItemColor* theItemColor = 0L;
-
-    if(mode == BY_INDEX)
-      theItemColor = itemList.at(static_cast<uint>(identifier));
-    else if (mode == BY_ITEM_NUMBER)
-      theItemColor = itemColor(identifier);
-
-    theItemColor->color = color;
+    ItemColors::ItemColor* theItemColor = find(identifier, mode);
+    if(theItemColor) theItemColor->color = color;
 }
 
 int ItemColors::itemId(int index){
@@ -108,24 +97,13 @@ bool ItemColors::contains(int itemId){
 
 
 bool ItemColors::isColorChanged(int identifier, SelectionMode mode){
-    ItemColors::ItemColor* theItemColor = 0L;
-
-    if(mode == BY_INDEX)
-      theItemColor = itemList.at(static_cast<uint>(identifier));
-    else if (mode == BY_ITEM_NUMBER)
-      theItemColor = itemColor(identifier);
-
-    return theItemColor->isChanged;
+    ItemColors::ItemColor* theItemColor = find(identifier, mode);
+    return theItemColor && theItemColor->isChanged;
 }
 
 void ItemColors::setColorChanged(int identifier, bool changed, SelectionMode mode){
-    ItemColors::ItemColor* theItemColor = 0L;
-
-    if(mode == BY_INDEX)
-      theItemColor = itemList.at(static_cast<uint>(identifier));
-    else if (mode == BY_ITEM_NUMBER)
-      theItemColor = itemColor(identifier);
-
+    ItemColors::ItemColor* theItemColor = find(identifier, mode);
+    if(!theItemColor) return;
     theItemColor->isChanged = changed;
     //Update colorChanged if necessary (the change status is true and colorChanged is not already true)
     if(changed && !colorChanged) colorChanged = true;
@@ -166,6 +144,18 @@ bool ItemColors::remove(int identifier, SelectionMode mode){
         return true;
     }
     else return false;//unknow mode
+}
+
+ItemColors::ItemColor* ItemColors::find(int identifier, SelectionMode mode) const{
+    // An index past the list, or an item id it does not hold, is no entry: color() answers
+    // black, setColor() and setColorChanged() do nothing, isColorChanged() answers false.
+    // (BY_INDEX read itemList.at() unchecked, and BY_ITEM_NUMBER dereferenced the null of a
+    // missing id.)
+    if(mode == BY_INDEX)
+        return identifier >= 0 && identifier < itemList.size() ? itemList.at(identifier) : nullptr;
+    if(mode == BY_ITEM_NUMBER)
+        return itemColor(identifier);
+    return nullptr;
 }
 
 ItemColors::ItemColor* ItemColors::itemColor(int itemId) const{

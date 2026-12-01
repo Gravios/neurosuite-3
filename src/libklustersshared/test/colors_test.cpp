@@ -92,6 +92,30 @@ int main() {
         check(a.numberOfChannels() == 3 && a.color(2) == blue, "ChannelColors self-assignment");
     }
 
+    // ---- ItemColors: an entry that is not there ------------------------------
+    // An item id the list does not hold, or an index past it, is no entry: the setters do
+    // nothing and isColorChanged() is false (setColor / isColorChanged / setColorChanged by item
+    // number dereferenced a null; by index they read past the list).  NEGATIVE CONTROL: the same
+    // calls on an entry that is there act on it.
+    {
+        ItemColors a;
+        a.append(4, red);
+        a.setColor(99, green);
+        a.setColorChanged(99, true);
+        check(!a.isColorChanged(99) && !a.isColorChanged(5, ItemColors::BY_INDEX) && !a.isColorChanged(-1, ItemColors::BY_INDEX),
+              "ItemColors: an id or index not there is not changed");
+        a.setColor(3, green, ItemColors::BY_INDEX);
+        a.setColorChanged(3, true, ItemColors::BY_INDEX);
+        check(a.color(4) == red && !a.isColorChanged(4) && !a.isColorChanged(),
+              "ItemColors: setting an id or index not there leaves the list as it was");
+        check(a.color(99) == QColor(Qt::black) && a.color(7, ItemColors::BY_INDEX) == QColor(Qt::black),
+              "ItemColors: the colour of an id or index not there is black");
+        a.setColor(4, green);
+        a.setColorChanged(4, true);
+        check(a.color(4) == green && a.isColorChanged(4) && a.isColorChanged(0, ItemColors::BY_INDEX) && a.isColorChanged(),
+              "NEGATIVE CONTROL: ItemColors: the same calls on an id that is there act on it");
+    }
+
     std::printf("%d/%d checks passed\n", g_ran - g_fail, g_ran);
     return g_fail ? 1 : 0;
 }
