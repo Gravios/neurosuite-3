@@ -148,8 +148,8 @@ QString ExportTemplateDialog::path() const { return pathEdit->text().trimmed(); 
 
 // ── Apply ────────────────────────────────────────────────────────────────────
 
-ApplyTemplateDialog::ApplyTemplateDialog(int sessionChannels, QWidget* parent)
-    : QDialog(parent), sessionChannels(sessionChannels)
+ApplyTemplateDialog::ApplyTemplateDialog(int sessionChannels_, QWidget* parent)
+    : QDialog(parent), sessionChannels(sessionChannels_)
 {
     setWindowTitle(tr("Apply Template to Session"));
 

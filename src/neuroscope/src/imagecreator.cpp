@@ -23,13 +23,13 @@
 #include <QPixmap>
 
 
-ImageCreator::ImageCreator(PositionsProvider& provider, int width, int height, const QString& backgroundImage, const QColor& backgroundColor, const QColor &foregroundColor)
+ImageCreator::ImageCreator(PositionsProvider& provider, int width_, int height_, const QString& backgroundImage_, const QColor& backgroundColor_, const QColor &foregroundColor_)
     :positionsProvider(provider),
-      width(width),
-      height(height),
-      backgroundImage(backgroundImage),
-      backgroundColor(backgroundColor),
-      foregroundColor(foregroundColor)
+      width(width_),
+      height(height_),
+      backgroundImage(backgroundImage_),
+      backgroundColor(backgroundColor_),
+      foregroundColor(foregroundColor_)
 {
     nbSpots = positionsProvider.getNbSpots();
 
@@ -46,11 +46,11 @@ QImage ImageCreator::createImage(){
     return image;
 }
 
-void ImageCreator::dataAvailable(Array<dataType>& data,QObject* initiator){
+void ImageCreator::dataAvailable(Array<dataType>& data_,QObject* initiator){
     //If another widget was the initiator of the request, ignore the data.
     if(initiator != this) return;
 
-    this->data = data;
+    this->data = data_;
 
     //Create a painter to paint on the pixmap
     QPainter painter;
@@ -59,9 +59,9 @@ void ImageCreator::dataAvailable(Array<dataType>& data,QObject* initiator){
 
     //If an image has been set to be used as background, scale it if need it and then draw it.
     if(!backgroundImage.isEmpty()){
-        QImage image(backgroundImage);
+        QImage image_(backgroundImage);
         QPixmap scaledBackground;
-        scaledBackground.convertFromImage(image.scaled(width,height),Qt::PreferDither);
+        scaledBackground.convertFromImage(image_.scaled(width,height),Qt::PreferDither);
         painter.drawPixmap(0,0,scaledBackground);
     }
 

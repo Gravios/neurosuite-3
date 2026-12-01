@@ -102,9 +102,9 @@ void KlustersApp::slotMarkCollisions()
     if (R.alreadyNamed > 0) notes << tr("%1 rows already name a partner and were left out.").arg(R.alreadyNamed);
     if (!R.otherSpaces.isEmpty()) {
         QStringList dropped;
-        QList<int> who = R.droppedOf.keys();
-        std::sort(who.begin(), who.end(), [&](int x, int y) { return R.droppedOf.value(x) > R.droppedOf.value(y); });
-        for (int i = 0; i < who.size() && i < 8; ++i) dropped << tr("%1: %2").arg(who[i]).arg(R.droppedOf.value(who[i]));
+        QList<int> who2 = R.droppedOf.keys();
+        std::sort(who2.begin(), who2.end(), [&](int x, int y) { return R.droppedOf.value(x) > R.droppedOf.value(y); });
+        for (int i = 0; i < who2.size() && i < 8; ++i) dropped << tr("%1: %2").arg(who2[i]).arg(R.droppedOf.value(who2[i]));
         notes << tr("Each is confirmed in every waveform space (%1 as well as the shown one): a spike is there in all of them.  "
                     "%2 more fitted here and not there, and were left out%3.")
                      .arg(R.otherSpaces.join(QStringLiteral(", "))).arg(R.notInEverySpace)

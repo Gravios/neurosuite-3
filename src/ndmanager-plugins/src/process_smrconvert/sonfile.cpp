@@ -26,8 +26,8 @@
 
 extern bool verbose;
 
-SONFile::SONFile(string filename) :
-filename(filename),
+SONFile::SONFile(string filename_) :
+filename(filename_),
 fileHeader(0),
 channelInfo(0),
 blockHeaders(0),

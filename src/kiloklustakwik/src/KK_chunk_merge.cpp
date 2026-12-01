@@ -911,10 +911,10 @@ int KK::MergeChunkModels(std::vector<ChunkModel>& models,
                                 lookupTransform(mA.chunkIdx, mB.chunkIdx,
                                                 D, mA.mean);
                             if (sc_t > 0.0) {
-                                for (int j = 0; j < D; ++j) {
+                                for (int j2 = 0; j2 < D; ++j2) {
                                     const double d =
-                                        static_cast<double>(mB.mean[j])
-                                        - pred[j];
+                                        static_cast<double>(mB.mean[j2])
+                                        - pred[j2];
                                     dev2 += d * d;
                                 }
                                 scatter = sc_t;
@@ -924,11 +924,11 @@ int KK::MergeChunkModels(std::vector<ChunkModel>& models,
                             const auto [expected, sc_d] =
                                 lookupDrift(mA.chunkIdx, mB.chunkIdx, D);
                             if (sc_d > 0.0) {
-                                for (int j = 0; j < D; j++) {
+                                for (int j2 = 0; j2 < D; j2++) {
                                     const double d =
-                                        (static_cast<double>(mB.mean[j])
-                                       - static_cast<double>(mA.mean[j]))
-                                      - expected[j];
+                                        (static_cast<double>(mB.mean[j2])
+                                       - static_cast<double>(mA.mean[j2]))
+                                      - expected[j2];
                                     dev2 += d * d;
                                 }
                                 scatter = sc_d;

@@ -79,12 +79,12 @@ public:
   */
     QString getFilePath() const {return fileName;}
 
-    void updateVideoInformation(double videoSamplingRate,int rotation,int flip,int videoWidth,int videoHeight){
+    void updateVideoInformation(double videoSamplingRate,int rotation_,int flip_,int videoWidth,int videoHeight){
         samplingRate = videoSamplingRate;
         width = videoWidth;
         height= videoHeight;
-        this->flip = flip;
-        this->rotation = rotation;
+        this->flip = flip_;
+        this->rotation = rotation_;
     }
 
     /**Returns the number of spots for each animal position recorded. It is either 1 or 2.

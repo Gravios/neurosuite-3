@@ -21,8 +21,8 @@
 #include "sonfileheader.h"
 #include "sonfile.h"
 
-SONFileHeader::SONFileHeader(SONFile *file) :
-file(file)
+SONFileHeader::SONFileHeader(SONFile *file_) :
+file(file_)
 {
 	for ( int i = 0 ; i  < 5 ; ++i ) fileComment[i] = 0;
 }

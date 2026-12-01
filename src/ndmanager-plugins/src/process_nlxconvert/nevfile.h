@@ -35,9 +35,9 @@ class NEVFile : public ifstream
 	public:
 		/**
 			Constructor
-			@param	filename		input file name
+			@param	filename_		input file name
 		*/
-		NEVFile(string filename) : filename(filename),nRecords(-1),t(-1),gap(-1),shift(0) {};
+		NEVFile(string filename_) : filename(filename_),nRecords(-1),t(-1),gap(-1),shift(0) {};
 		/**
 			Constructor
 		*/
@@ -48,9 +48,9 @@ class NEVFile : public ifstream
 		virtual ~NEVFile() {};
 		/**
 			Setter
-			@param	filename		input file name
+			@param	filename_		input file name
 		*/
-		virtual void set(string filename) { this->filename = filename; };
+		virtual void set(string filename_) { this->filename = filename_; };
 		/**
 			Open file
 			@return	false if the file could not be opened

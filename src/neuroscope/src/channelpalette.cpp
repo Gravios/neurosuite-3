@@ -42,17 +42,17 @@
 #include <QTimer>
 
 
-ChannelPalette::ChannelPalette(PaletteType type,const QColor& backgroundColor,bool edition,QWidget* parent,const char* name)
+ChannelPalette::ChannelPalette(PaletteType type_,const QColor& backgroundColor_,bool edition,QWidget* parent,const char* name)
     : QScrollArea(parent)
     ,channelColors(0L)
-    ,backgroundColor(backgroundColor)
+    ,backgroundColor(backgroundColor_)
     ,isInSelectItems(false),
       spaceWidget(0L)
     ,channelsGroups(0L)
     ,groupsChannels(0L)
     ,greyScale(false)
     ,isGroupToRemove(false)
-    ,type(type)
+    ,type(type_)
     ,edit(edition)
 {
     setObjectName(name);
@@ -61,7 +61,7 @@ ChannelPalette::ChannelPalette(PaletteType type,const QColor& backgroundColor,bo
     int h;
     int s;
     int v;
-    backgroundColor.getHsv(&h,&s,&v);
+    backgroundColor_.getHsv(&h,&s,&v);
     QColor legendColor;
     if((s <= 80 && v >= 240) || (s <= 40 && v >= 220))
         legendColor = Qt::black;
@@ -70,7 +70,7 @@ ChannelPalette::ChannelPalette(PaletteType type,const QColor& backgroundColor,bo
     setAutoFillBackground(true);
     QPalette palette;
     viewport()->setAutoFillBackground(false);
-    palette.setColor(backgroundRole(), backgroundColor);
+    palette.setColor(backgroundRole(), backgroundColor_);
     palette.setColor(foregroundRole(), legendColor);
     setPalette(palette);
     setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
@@ -155,16 +155,16 @@ void ChannelPalette::resizeEvent(QResizeEvent* event){
     emit paletteResized(viewport()->width(),labelSize);
 }
 
-void ChannelPalette::createChannelLists(ChannelColors* channelColors,QMap<int, QList<int> >* groupsChannels,QMap<int,int>* channelsGroups){
+void ChannelPalette::createChannelLists(ChannelColors* channelColors_,QMap<int, QList<int> >* groupsChannels_,QMap<int,int>* channelsGroups_){
     //Assign the channelColors, groupsChannels and channelsGroups for future use.
-    this->channelColors = channelColors;
-    this->groupsChannels = groupsChannels;
-    this->channelsGroups = channelsGroups;
+    this->channelColors = channelColors_;
+    this->groupsChannels = groupsChannels_;
+    this->channelsGroups = channelsGroups_;
 
     //Create the iconViews
     QMap<int, QList<int> >::ConstIterator iterator;
-    QMap<int, QList<int> >::ConstIterator end(groupsChannels->constEnd());
-    for(iterator = groupsChannels->constBegin(); iterator != end; ++iterator)
+    QMap<int, QList<int> >::ConstIterator end(groupsChannels_->constEnd());
+    for(iterator = groupsChannels_->constBegin(); iterator != end; ++iterator)
         createGroup(iterator.key());
 
     setChannelLists();
@@ -223,18 +223,18 @@ void ChannelPalette::slotMousePressed(const QString& sourceGroupName){
             selectionStatus[sourceGroupName] = false;
             iconView->clearSelection();
 
-            QList<int> selected = selectedChannels();
+            QList<int> selected_ = selectedChannels();
             if(!edit)
-                emit updateShownChannels(selected);
-            emit channelsSelected(selected);
+                emit updateShownChannels(selected_);
+            emit channelsSelected(selected_);
         }
         else{
             selectionStatus[sourceGroupName] = true;
             iconView->selectAll();
-            QList<int> selected = selectedChannels();
+            QList<int> selected_ = selectedChannels();
             if(!edit)
-                emit updateShownChannels(selected);
-            emit channelsSelected(selected);
+                emit updateShownChannels(selected_);
+            emit channelsSelected(selected_);
         }
         //reset isInSelectItems to false to enable again the the emission of signals due to selectionChange
         isInSelectItems = false;
@@ -269,12 +269,12 @@ const QList<int> ChannelPalette::selectedChannels(){
 
 void ChannelPalette::slotClickRedraw(){
     if(!isInSelectItems && !edit){
-        QList<int> selected = selectedChannels();
-        emit updateShownChannels(selected);
+        QList<int> selected_ = selectedChannels();
+        emit updateShownChannels(selected_);
     }
     if(!isInSelectItems){
-        QList<int> selected = selectedChannels();
-        emit channelsSelected(selected);
+        QList<int> selected_ = selectedChannels();
+        emit channelsSelected(selected_);
     }
 }
 
@@ -365,11 +365,11 @@ void ChannelPalette::updateShowHideStatus(const QList<int>& channelIds,bool show
         QList<QListWidgetItem*>lstItem = iconView->findItems(QString::number(*channelIterator),Qt::MatchExactly);
         if(!lstItem.isEmpty()) {
             QListWidgetItem *item = lstItem.first();
-            bool selected;
+            bool selected_;
             if(!edit && showStatus)
-                selected = true;
+                selected_ = true;
             else
-                selected = item->isSelected();
+                selected_ = item->isSelected();
 
             //Add an item to the target group with the same text but an update icon.
             QPixmap pixmap(14,14);
@@ -377,7 +377,7 @@ void ChannelPalette::updateShowHideStatus(const QList<int>& channelIds,bool show
             QColor color = channelColors->color(*channelIterator);
             drawItem(painter,&pixmap,color,showStatus,channelsSkipStatus[*channelIterator]);
             item->setIcon(QIcon(pixmap));
-            if(selected)
+            if(selected_)
                 selectedIds.append(*channelIterator);
         }
     }
@@ -436,7 +436,7 @@ void ChannelPalette::updateSkipStatus(const QMap<int,bool>& skipStatus){
         QList<QListWidgetItem*>lstItem =  iconView->findItems(QString::number(channelId),Qt::MatchExactly);
         if(!lstItem.isEmpty()) {
             QListWidgetItem *item = lstItem.first();
-            bool selected = item->isSelected();
+            bool selected_ = item->isSelected();
 
             //Add an item to the target group with the same text but an update icon.
             QPixmap pixmap(14,14);
@@ -458,7 +458,7 @@ void ChannelPalette::updateSkipStatus(const QMap<int,bool>& skipStatus){
             channelColors->setColor(channelId,color);
             drawItem(painter,&pixmap,color,channelsShowHideStatus[channelId],status);
             item->setIcon(QIcon(pixmap));
-            if(selected)
+            if(selected_)
                 selectedIds.append(channelId);
         }
     }
@@ -499,7 +499,7 @@ void ChannelPalette::updateSkipStatus(const QList<int>&channelIds,bool skipStatu
         QList<QListWidgetItem*>lstItem =  iconView->findItems(QString::number(*channelIterator),Qt::MatchExactly);
         if(!lstItem.isEmpty()) {
             QListWidgetItem *item = lstItem.first();
-            bool selected = item->isSelected();
+            bool selected_ = item->isSelected();
 
             //Add an item to the target group with the same text but an update icon.
             QPixmap pixmap(14,14);
@@ -524,7 +524,7 @@ void ChannelPalette::updateSkipStatus(const QList<int>&channelIds,bool skipStatu
             drawItem(painter,&pixmap,color,channelsShowHideStatus[*channelIterator],skipStatus);
             item->setIcon(QIcon(pixmap));
 
-            if(selected)
+            if(selected_)
                 selectedIds.append(*channelIterator);
         }
     }
@@ -679,19 +679,19 @@ void ChannelPalette::changeBackgroundColor(const QColor &color){
     QHashIterator<QString, ChannelIconView*> iteratordict(iconviewDict);
     while (iteratordict.hasNext()) {
         iteratordict.next();
-        QPalette palette;
-        palette.setColor(backgroundRole(), backgroundColor);
-        palette.setColor(foregroundRole(), legendColor);
-        iteratordict.value()->setPalette(palette);
+        QPalette palette2;
+        palette2.setColor(backgroundRole(), backgroundColor);
+        palette2.setColor(foregroundRole(), legendColor);
+        iteratordict.value()->setPalette(palette2);
     }
 
     QHashIterator<QString, ChannelGroupView*> iterator(channelGroupViewDict);
     while (iterator.hasNext()) {
         iterator.next();
-        QPalette palette;
-        palette.setColor(backgroundRole(), backgroundColor);
-        palette.setColor(foregroundRole(), legendColor);
-        iterator.value()->setPalette(palette);
+        QPalette palette2;
+        palette2.setColor(backgroundRole(), backgroundColor);
+        palette2.setColor(foregroundRole(), legendColor);
+        iterator.value()->setPalette(palette2);
     }
 
     ChannelIconView* iconView = 0L;
@@ -709,11 +709,11 @@ void ChannelPalette::changeBackgroundColor(const QColor &color){
                 channelColors->setColor(groupIterator.key(),backgroundColor);
 
             //Get the channelColor associated with the item
-            QColor color = channelColors->color(groupIterator.key());
+            QColor color2 = channelColors->color(groupIterator.key());
 
             //Update the icon
             QPixmap pixmap(14,14);
-            drawItem(painter,&pixmap,color,channelsShowHideStatus[groupIterator.key()],channelsSkipStatus[groupIterator.key()]);
+            drawItem(painter,&pixmap,color2,channelsShowHideStatus[groupIterator.key()],channelsSkipStatus[groupIterator.key()]);
             QListWidgetItem *item = lstItem.first();
             item->setIcon(QIcon(pixmap));
         }
@@ -994,11 +994,11 @@ void ChannelPalette::groupToMove(int sourceId,int targetId,int start, int destin
             iconView->setObjectName(QString::number(i + 1));
             iconviewDict.insert(QString::number(i + 1),iconView);
             //Rename the ChannelGroupView and the label
-            ChannelGroupView* group = channelGroupViewDict.take(QString::number(i));
-            group->setObjectName(QString::number(i + 1));
-            QLabel* label = group->label();
+            ChannelGroupView* group2 = channelGroupViewDict.take(QString::number(i));
+            group2->setObjectName(QString::number(i + 1));
+            QLabel* label = group2->label();
             label->setText(QString::number(i + 1));
-            channelGroupViewDict.insert(QString::number(i + 1),group);
+            channelGroupViewDict.insert(QString::number(i + 1),group2);
 
             //Update the groups-channels variables
             QList<int> channelIds = (*groupsChannels)[i];
@@ -1294,8 +1294,8 @@ void ChannelPalette::selectAllChannels(){
     }
 
 
-    QList<int> selected = selectedChannels();
-    emit channelsSelected(selected);
+    QList<int> selected_ = selectedChannels();
+    emit channelsSelected(selected_);
 
     //reset isInSelectItems to false to enable again the the emission of signals due to selectionChange
     isInSelectItems = false;
@@ -1312,8 +1312,8 @@ void ChannelPalette::deselectAllChannels()
         iteratordict.next();
         iteratordict.value()->clearSelection();
     }
-    QList<int> selected;
-    emit channelsSelected(selected);
+    QList<int> selected_;
+    emit channelsSelected(selected_);
 
     //reset isInSelectItems to false to enable again the the emission of signals due to selectionChange
     isInSelectItems = false;
@@ -1635,9 +1635,9 @@ void ChannelPalette::moveChannels(const QList<int>& channelIds,const QString& so
         QPixmap pixmap(14,14);
         QColor color = channelColors->color(channelId.toInt());
         drawItem(painter,&pixmap,color,channelsShowHideStatus[channelId.toInt()],channelsSkipStatus[channelId.toInt()]);
-        const int afterIndex = iconView->row(after);
+        const int afterIndex2 = iconView->row(after);
         after = new ChannelIconViewItem(QIcon(pixmap),channelId);
-        iconView->insertItem(afterIndex,after);
+        iconView->insertItem(afterIndex2,after);
     }
     //Modify the entry in the map group-channel list
     QList<int> sourceChannels;
@@ -1912,19 +1912,19 @@ void ChannelPalette::setEditMode(bool edition){
         QList<QListWidgetItem*>lstItem = iconView->findItems(QString::number(iterator.key()),Qt::MatchExactly);
         if(!lstItem.isEmpty()) {
             QListWidgetItem *item = lstItem.first();
-            bool selected = false;
+            bool selected_ = false;
             if(edition){
-                selected = item->isSelected();
-                channelsShowHideStatus.insert(iterator.key(),selected);
+                selected_ = item->isSelected();
+                channelsShowHideStatus.insert(iterator.key(),selected_);
             } else {
-                selected = channelsShowHideStatus[iterator.key()];
+                selected_ = channelsShowHideStatus[iterator.key()];
             }
             QIcon icon = item->icon();
             QPixmap pixmap(icon.pixmap(QSize(14,14)).size());
             const QColor color = channelColors->color(iterator.key());
-            drawItem(painter,&pixmap,color,selected,channelsSkipStatus[iterator.key()]);
+            drawItem(painter,&pixmap,color,selected_,channelsSkipStatus[iterator.key()]);
             item->setIcon(QIcon(pixmap));
-            if(selected)
+            if(selected_)
                 selectedIds.append(iterator.key());
         }
     }
@@ -2138,8 +2138,8 @@ void ChannelPalette::trashChannels(int destinationGroup){
         emit updateShownChannels(getShowHideChannels(true));
     }
     if(destinationGroup == -1){
-        QList<int> selected;
-        emit channelsSelected(selected);
+        QList<int> selected_;
+        emit channelsSelected(selected_);
     }
 
     //reset isInSelectItems to false to enable again the the emission of signals due to selectionChange

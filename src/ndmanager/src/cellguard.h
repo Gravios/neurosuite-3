@@ -26,7 +26,7 @@ class CellGuard {
 public:
     using Check = std::function<QString(int row, int column, const QString& text)>;
 
-    CellGuard(QTableWidget* table, Check check) : table(table), check(std::move(check)) {}
+    CellGuard(QTableWidget* table_, Check check_) : table(table_), check(std::move(check_)) {}
 
     /** Records every cell's current text as its last good value. */
     void remember();

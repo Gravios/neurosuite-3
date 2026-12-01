@@ -335,15 +335,15 @@ int main(int argc, char** argv) {
                 const auto &ea = x.evalAligned[static_cast<size_t>(ch)], &eb = y.evalAligned[static_cast<size_t>(ch)];
                 for (size_t j = 0; close && j < ea.size(); ++j)
                     close = std::fabs(ea[j] - eb[j]) <= 1e-4f * std::max(1.0f, std::fabs(eb[0]));
-                for (size_t s = 0; close && s < x.basis.means[static_cast<size_t>(ch)].size(); ++s)
-                    close = std::fabs(x.basis.means[static_cast<size_t>(ch)][s] - y.basis.means[static_cast<size_t>(ch)][s]) <= 1e-3;
+                for (size_t s2 = 0; close && s2 < x.basis.means[static_cast<size_t>(ch)].size(); ++s2)
+                    close = std::fabs(x.basis.means[static_cast<size_t>(ch)][s2] - y.basis.means[static_cast<size_t>(ch)][s2]) <= 1e-3;
                 const int D = x.basis.data2use;
                 for (int c = 0; close && c < x.basis.nComp; ++c) {
                     // a component whose eigenvalue is not separated from the next is not compared
                     if (c + 1 < static_cast<int>(eb.size()) && eb[static_cast<size_t>(c)] < 1.01f * eb[static_cast<size_t>(c + 1)]) continue;
                     double dot = 0;
-                    for (int s = 0; s < D; ++s)
-                        dot += x.basis.evec[static_cast<size_t>(ch)][static_cast<size_t>(c * D + s)] * y.basis.evec[static_cast<size_t>(ch)][static_cast<size_t>(c * D + s)];
+                    for (int s2 = 0; s2 < D; ++s2)
+                        dot += x.basis.evec[static_cast<size_t>(ch)][static_cast<size_t>(c * D + s2)] * y.basis.evec[static_cast<size_t>(ch)][static_cast<size_t>(c * D + s2)];
                     close = dot > 0.9999;
                 }
             }

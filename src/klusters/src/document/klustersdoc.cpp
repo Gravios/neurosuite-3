@@ -843,7 +843,7 @@ void KlustersDoc::logChildAfter(const QList<int>& childIds)
     curationLogger->markCurrentActionRevertedByIndex();
 }
 
-void KlustersDoc::logChildUndoRedo(bool redo, const QList<int>& added, const QList<int>& modified,
+void KlustersDoc::logChildUndoRedo(bool redo, const QList<int>& added, const QList<int>& modified_,
                                    const QList<int>& deleted, int revertsActionIdx)
 {
     if (!curationLogger || !curationLogger->isOpen())
@@ -854,7 +854,7 @@ void KlustersDoc::logChildUndoRedo(bool redo, const QList<int>& added, const QLi
     curationLogger->recordActionDetails({
         { QStringLiteral("layer"),    QStringLiteral("child") },
         { QStringLiteral("added"),    lst(added) },
-        { QStringLiteral("modified"), lst(modified) },
+        { QStringLiteral("modified"), lst(modified_) },
         { QStringLiteral("deleted"),  lst(deleted) },
         // The child edit this reverts or replays (-1: that edit was not logged).  Its own
         // entry is flipped below while it is still buffered; this link holds either way.

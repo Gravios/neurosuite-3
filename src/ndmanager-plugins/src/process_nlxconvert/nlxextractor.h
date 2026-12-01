@@ -39,19 +39,19 @@ class NLXExtractor : public ifstream
 	public:
 		/**
 			Constructor
-			@param	info	show file headers?
-			@param	wideband	convert wideband signals?
-			@param	spots	convert tracking data?
-			@param	events	convert events?
-			@param	timestamps	generate timestamp files?
-			@param	sync	generate sync file?
-			@param	restart generate restart file?
-			@param	force	force overwrite?
-			@param	reverse	should wideband signals be reversed?
-			@param	threshold max time gap between successive records
-			@param	frameDuration	approx. duration of a video frame
+			@param	info_	show file headers?
+			@param	wideband_	convert wideband signals?
+			@param	spots_	convert tracking data?
+			@param	events_	convert events?
+			@param	timestamps_	generate timestamp files?
+			@param	sync_	generate sync file?
+			@param	restart_ generate restart file?
+			@param	force_	force overwrite?
+			@param	reverse_	should wideband signals be reversed?
+			@param	threshold_ max time gap between successive records
+			@param	frameDuration_	approx. duration of a video frame
 		*/
-		NLXExtractor(bool info,bool wideband,bool spots,bool events,bool timestamps,bool sync,bool restart,bool force,bool reverse,Time threshold,Time frameDuration) : info(info),wideband(wideband),spots(spots),events(events),timestamps(timestamps),sync(sync),restart(restart),force(force),reverse(reverse),threshold(threshold),frameDuration(frameDuration),ncsProvided(false),nvtProvided(false),nevProvided(false),nRestarts(0),syncsProvided(false),restartsProvided(false),restartsUndefined(true) { smiFiles.set(frameDuration); };
+		NLXExtractor(bool info_,bool wideband_,bool spots_,bool events_,bool timestamps_,bool sync_,bool restart_,bool force_,bool reverse_,Time threshold_,Time frameDuration_) : info(info_),wideband(wideband_),spots(spots_),events(events_),timestamps(timestamps_),sync(sync_),restart(restart_),force(force_),reverse(reverse_),threshold(threshold_),frameDuration(frameDuration_),ncsProvided(false),nvtProvided(false),nevProvided(false),nRestarts(0),syncsProvided(false),restartsProvided(false),restartsUndefined(true) { smiFiles.set(frameDuration_); };
 		/**
 			Destructor
 		*/

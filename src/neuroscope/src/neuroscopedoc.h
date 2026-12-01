@@ -282,20 +282,20 @@ public:
 
 
     /**Sets the various default gains.
-   * @param voltageRangeDefault default voltage range of the acquisition system in volts.
-   * @param amplificationDefault default amplification of the acquisition system.
-   * @param screenGainDefault default screen gain in milivolts by centimeters used to display the field potentiels.
+   * @param voltageRangeDefault_ default voltage range of the acquisition system in volts.
+   * @param amplificationDefault_ default amplification of the acquisition system.
+   * @param screenGainDefault_ default screen gain in milivolts by centimeters used to display the field potentiels.
    */
-    void setDefaultGains(int voltageRangeDefault,int amplificationDefault,float screenGainDefault){
+    void setDefaultGains(int voltageRangeDefault_,int amplificationDefault_,float screenGainDefault_){
         acquisitionGainDefault = static_cast<int>(0.5 +
                                                   static_cast<float>(pow(static_cast<double>(2),static_cast<double>(resolutionDefault))
-                                                                     / static_cast<float>(voltageRangeDefault * 1000))
-                                                  * amplificationDefault);
+                                                                     / static_cast<float>(voltageRangeDefault_ * 1000))
+                                                  * amplificationDefault_);
 
-        gainDefault = static_cast<int>(0.5 + screenGainDefault * acquisitionGainDefault);
-        this->voltageRangeDefault = voltageRangeDefault;
-        this->amplificationDefault = amplificationDefault;
-        this->screenGainDefault = screenGainDefault;
+        gainDefault = static_cast<int>(0.5 + screenGainDefault_ * acquisitionGainDefault);
+        this->voltageRangeDefault = voltageRangeDefault_;
+        this->amplificationDefault = amplificationDefault_;
+        this->screenGainDefault = screenGainDefault_;
     }
 
     /**Sets the voltage range of the acquisition system in volts for the current document.
@@ -312,29 +312,29 @@ public:
     }
 
     /**Sets the amplification of the acquisition system for the current document.
-   * @param amplification current amplification.
+   * @param amplification_ current amplification.
    */
-    void setAmplification(int amplification){
-        this->amplification = amplification;
+    void setAmplification(int amplification_){
+        this->amplification = amplification_;
         acquisitionGain = static_cast<int>(0.5 +
                                            static_cast<float>(pow(static_cast<double>(2),static_cast<double>(resolution))
                                                               / static_cast<float>(voltageRange * 1000))
-                                           * amplification);
+                                           * amplification_);
 
         gain = static_cast<int>(0.5 + screenGain * acquisitionGain);
     }
 
     /**Sets the screen gain in milivolts by centimeters used to display the field potentiels for the current document.
-   * @param gain current screen gain.
+   * @param gain_ current screen gain.
    */
-    void setScreenGain(float gain){
-        screenGain = gain;
+    void setScreenGain(float gain_){
+        screenGain = gain_;
         acquisitionGain = static_cast<int>(0.5 +
                                            static_cast<float>(pow(static_cast<double>(2),static_cast<double>(resolution))
                                                               / static_cast<float>(voltageRange * 1000))
                                            * amplification);
 
-        gain = static_cast<int>(0.5 + screenGain * acquisitionGain);
+        gain_ = static_cast<int>(0.5 + screenGain * acquisitionGain);
     }
 
     /**Sets the default initial offset for all the traces.
@@ -343,9 +343,9 @@ public:
     void setDefaultInitialOffset(int offset){initialOffsetDefault = offset;}
 
     /**Sets the default resolution of the acquisition system.
-   * @param resolution default resolution.
+   * @param resolution_ default resolution.
    */
-    void setDefaultResolution(int resolution){resolutionDefault = resolution;}
+    void setDefaultResolution(int resolution_){resolutionDefault = resolution_;}
 
     /**Sets the default sampling rate of the EEG file.
    * @param rate default sampling rate.
@@ -468,12 +468,12 @@ public:
     /**Updates the properties for the current file
    * (number of channels, sampling rate of the dat file and eeg file). This function is only called at the opening
    * of a file if the user has changed the default or command line values.
-   * @param channelNb number of channels.
+   * @param channelNb_ number of channels.
    * @param SR sampling rate of the current file..
-   * @param resolution resolution of the acquisition system.
+   * @param resolution_ resolution of the acquisition system.
    * @param offset initial offset for all the traces.
-   * @param voltageRange voltage range of the acquisition system in volts.
-   * @param amplification amplification of the acquisition system.
+   * @param voltageRange_ voltage range of the acquisition system in volts.
+   * @param amplification_ amplification of the acquisition system.
    * @param screenGain screen gain in milivolts by centimeters used to display the field potentiels.
    * @param newNbSamples number of samples per spike waveform.
    * @param newPeakSampleIndex sample index corresponding to the peak of a spike waveform.
@@ -487,38 +487,38 @@ public:
    * @param acquisitionSystemSamplingRate acquisition system sampling.
    * @param positionsBackground true if the all the positions contain in the position file have to be drawn on the background, false otherwise.
    */
-    void updateFileProperties(int channelNb,double SR,int resolution,int offset,int voltageRange,int amplification,
-                              float screenGain,int newNbSamples,int newPeakSampleIndex,double videoSamplingRate,
-                              int width, int height, const QString& backgroundImage, const QString& traceBackgroundImage,int rotation,int flip,double acquisitionSystemSamplingRate,
+    void updateFileProperties(int channelNb_,double SR,int resolution_,int offset,int voltageRange_,int amplification_,
+                              float screenGain_,int newNbSamples,int newPeakSampleIndex,double videoSamplingRate_,
+                              int width, int height, const QString& backgroundImage_, const QString& traceBackgroundImage_,int rotation_,int flip_,double acquisitionSystemSamplingRate,
                               bool positionsBackground){
-        this->channelNb = channelNb;
+        this->channelNb = channelNb_;
         if(extension != "dat")
             samplingRate = SR;
         else
             samplingRate = acquisitionSystemSamplingRate;
         datSamplingRate = acquisitionSystemSamplingRate;
-        this->voltageRange = voltageRange;
-        this->amplification = amplification;
-        this->screenGain = screenGain;
-        this->resolution = resolution;
+        this->voltageRange = voltageRange_;
+        this->amplification = amplification_;
+        this->screenGain = screenGain_;
+        this->resolution = resolution_;
         initialOffset = offset;
         nbSamples = newNbSamples;
         peakSampleIndex = newPeakSampleIndex;
-        this->videoSamplingRate = videoSamplingRate;
+        this->videoSamplingRate = videoSamplingRate_;
         videoWidth = width;
         videoHeight = height;
-        this->backgroundImage = backgroundImage;
-        this->traceBackgroundImage = traceBackgroundImage;
-        this->rotation = rotation;
-        this->flip = flip;
+        this->backgroundImage = backgroundImage_;
+        this->traceBackgroundImage = traceBackgroundImage_;
+        this->rotation = rotation_;
+        this->flip = flip_;
         drawPositionsOnBackground = positionsBackground;
 
         acquisitionGain = static_cast<int>(0.5 +
-                                           static_cast<float>(pow(static_cast<double>(2),static_cast<double>(resolution))
-                                                              / static_cast<float>(voltageRange * 1000))
-                                           * amplification);
+                                           static_cast<float>(pow(static_cast<double>(2),static_cast<double>(resolution_))
+                                                              / static_cast<float>(voltageRange_ * 1000))
+                                           * amplification_);
 
-        gain = static_cast<int>(0.5 + screenGain * acquisitionGain);
+        gain = static_cast<int>(0.5 + screenGain_ * acquisitionGain);
     }
 
     /**Returns true if the current opened file is a dat file (intial recorded file), false otherwise.*/
@@ -834,7 +834,7 @@ public:
         ~CloseDocumentEvent(){}
 
     private:
-        CloseDocumentEvent(const QString& origin):QEvent(QEvent::Type(QEvent::User + 200)),origin(origin){}
+        CloseDocumentEvent(const QString& origin_):QEvent(QEvent::Type(QEvent::User + 200)),origin(origin_){}
 
         QString origin;
     };

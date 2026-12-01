@@ -37,10 +37,10 @@ class SMIFile : public ifstream
 	public:
 		/**
 			Constructor
-			@param	filename				input file name
-			@param	frameDuration		frame duration in µs
+			@param	filename_				input file name
+			@param	frameDuration_		frame duration in µs
 		*/
-		SMIFile(string filename,Time frameDuration) : filename(filename),frameDuration(frameDuration),nFrames(-1),t(-1),gap(-1),frameN(-1) {};
+		SMIFile(string filename_,Time frameDuration_) : filename(filename_),frameDuration(frameDuration_),nFrames(-1),t(-1),gap(-1),frameN(-1) {};
 		/**
 			Constructor
 		*/
@@ -51,10 +51,10 @@ class SMIFile : public ifstream
 		virtual ~SMIFile() {};
 		/**
 			Setter
-			@param	filename				input file name
-			@param	frameDuration		frame duration in µs
+			@param	filename_				input file name
+			@param	frameDuration_		frame duration in µs
 		*/
-		virtual void set(string filename,Time frameDuration) { this->filename = filename; this->frameDuration = frameDuration; };
+		virtual void set(string filename_,Time frameDuration_) { this->filename = filename_; this->frameDuration = frameDuration_; };
 		/**
 			Open file
 			@return	false if the file could not be opened

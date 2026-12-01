@@ -36,15 +36,15 @@
   */
 class ChannelIconViewItem : public QListWidgetItem {
 public:
-    ChannelIconViewItem( QListWidget *view = 0)
-        : QListWidgetItem(view)
+    ChannelIconViewItem( QListWidget *view_ = 0)
+        : QListWidgetItem(view_)
     {
         // Drop between items, not onto items
         setFlags(flags() | (Qt::ItemIsDragEnabled | Qt::ItemIsDropEnabled));
     }
 
-    ChannelIconViewItem(const QIcon &icon, const QString &text, QListWidget *view = 0)
-        : QListWidgetItem(icon, text, view)
+    ChannelIconViewItem(const QIcon &icon, const QString &text, QListWidget *view_ = 0)
+        : QListWidgetItem(icon, text, view_)
     {
         // Drop between items, not onto items
         setFlags(flags() | (Qt::ItemIsDragEnabled | Qt::ItemIsDropEnabled));

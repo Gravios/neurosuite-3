@@ -19,10 +19,10 @@
  ***************************************************************************/
 #include "sonerror.h"
 
-SONError::SONError(ErrorType type,string message) :
+SONError::SONError(ErrorType type_,string message_) :
 exception(),
-type(type),
-message(message)
+type(type_),
+message(message_)
 {
 }
 

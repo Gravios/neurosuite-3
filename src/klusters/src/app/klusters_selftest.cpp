@@ -341,7 +341,7 @@ void KlustersApp::selfTestTick()
             for (const QJsonValue& v : selfTestAnswerNo_)
                 no = no || note.value(QStringLiteral("dialog")).toString().contains(v.toString());
             if (QAbstractButton* b = no ? box->button(QMessageBox::No) : nullptr) b->click();
-            else if (QPushButton* b = box->defaultButton()) b->click(); else box->reject();
+            else if (QPushButton* b2 = box->defaultButton()) b2->click(); else box->reject();
         } else {
             w->close();
         }
@@ -480,7 +480,7 @@ bool KlustersApp::selfTestRunStep(const QJsonObject& step, QJsonObject& result)
             bool no = false;
             for (const QJsonValue& v : selfTestAnswerNo_) no = no || text.contains(v.toString());
             if (QAbstractButton* b = no ? box->button(QMessageBox::No) : nullptr) b->click();
-            else if (QPushButton* b = box->defaultButton()) b->click(); else box->reject();
+            else if (QPushButton* b2 = box->defaultButton()) b2->click(); else box->reject();
         });
         answer.start(50);
         slotFileClose();
@@ -1135,14 +1135,14 @@ bool KlustersApp::selfTestRunStep(const QJsonObject& step, QJsonObject& result)
         }
         result.insert(QStringLiteral("records"), records);
         if (o.contains(QStringLiteral("table"))) {
-            Data& data = doc->data();
+            Data& data_ = doc->data();
             const int cluster = o.value(QStringLiteral("table")).toInt();
             const dataType n = static_cast<dataType>(o.value(QStringLiteral("tableSpikes")).toInt(100000));
-            data.loadSampleWaveformTable(cluster, n);
-            std::unique_ptr<Data::WaveformIterator> it(data.sampleWaveformIterator(static_cast<dataType>(cluster), n));
+            data_.loadSampleWaveformTable(cluster, n);
+            std::unique_ptr<Data::WaveformIterator> it(data_.sampleWaveformIterator(static_cast<dataType>(cluster), n));
             QJsonArray table;
             if (it && it->areSpikesAvailable()) {
-                const qint64 values = static_cast<qint64>(it->nbOfSpikes()) * data.nbSamplesPerWaveform() * data.nbOfChannels();
+                const qint64 values = static_cast<qint64>(it->nbOfSpikes()) * data_.nbSamplesPerWaveform() * data_.nbOfChannels();
                 for (qint64 i = 0; i < values; ++i) table.append(static_cast<int>(it->nextSpike()));
                 result.insert(QStringLiteral("tableSpikes"), static_cast<double>(it->nbOfSpikes()));
             }
@@ -2153,16 +2153,16 @@ QJsonObject KlustersApp::selfTestDump(int clusterId) const
     d.insert(QStringLiteral("spaces"), spaces);
     if (clusterId >= 0) {
         // The loaded table's times (and phases) of the cluster's spikes, in row order.
-        const Data& data = doc->data();
-        const int timeDim = data.timeDimension();
+        const Data& data_ = doc->data();
+        const int timeDim = data_.timeDimension();
         const int phaseCol = doc->supersamplePhaseColumn();
         QJsonArray rows, times, phases;
-        const QVector<dataType> labels = data.labelByFeatureRow();
+        const QVector<dataType> labels = data_.labelByFeatureRow();
         for (int r = 1; r < labels.size(); ++r) {
             if (labels[r] != clusterId) continue;
             rows.append(r - 1);
-            times.append(static_cast<double>(data.featureValue(static_cast<dataType>(r), timeDim)));
-            if (phaseCol >= 0) phases.append(static_cast<double>(data.featureValue(static_cast<dataType>(r), phaseCol + 1)));
+            times.append(static_cast<double>(data_.featureValue(static_cast<dataType>(r), timeDim)));
+            if (phaseCol >= 0) phases.append(static_cast<double>(data_.featureValue(static_cast<dataType>(r), phaseCol + 1)));
         }
         QJsonObject c;
         c.insert(QStringLiteral("id"), clusterId);

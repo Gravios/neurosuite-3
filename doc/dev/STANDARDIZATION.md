@@ -55,9 +55,11 @@ private:
 ```
 
 When a member name would collide with a constructor parameter, **rename the
-parameter** (e.g. `lbl`, `stp`, `tot` for `label`, `step`, `total`); do not
-introduce `m_` to disambiguate.  This avoids `-Wshadow` warnings while
-preserving the bare-name convention.
+parameter** (e.g. `lbl`, `stp`, `tot` for `label`, `step`, `total`, or a
+trailing underscore, `label_`); do not introduce `m_` to disambiguate.  This
+avoids `-Wshadow` warnings while preserving the bare-name convention.  (The
+`-Wshadow` sweep of 2026-12-01 renamed 300-odd parameters that way, and an inner
+local that hid an outer one to `<name>2`.)
 
 The parameteryaml family in libklustersshared was the historical outlier
 (used `m_`); it has been stripped.  Any future PR that introduces `m_` is a
@@ -599,9 +601,11 @@ plus visual verification of TTY rendering.
 ### 7.5 Compiler flags worth always using
 
 - `-Wall -Wextra` — the baseline (KiloKlustaKwik's CMake sets them; the other targets do not).
-  The project does **not** compile clean under them: an audit build on 2026-12-01 (GCC 13,
-  `-Wall -Wextra -Wshadow`) reported 637 distinct warnings — 253 without `-Wshadow`, 130 of
-  them `-Wunused-parameter`, most in Klusters (its views above all).  New code adds none.
+  An audit build on 2026-12-01 (GCC 13, `-Wall -Wextra -Wshadow`) reported 637 distinct
+  warnings; the patches of that day removed them, so the project's own sources compile clean
+  under `-Wall -Wextra -Wshadow` (GCC 13, checked file by file with `-fsyntax-only`).  The
+  warnings the optimizer gives (`-Wmaybe-uninitialized` and the like, 12 on that day, read as
+  false positives) were not checked again.  New code adds none.
 - `-Wshadow` — useful for catching member/parameter collisions during
   audit work, especially Phase 3 m_-prefix strips.
 - `-std=c++20` — Qt6 + std::span etc.

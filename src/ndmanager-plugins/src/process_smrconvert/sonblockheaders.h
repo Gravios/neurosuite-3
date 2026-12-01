@@ -106,10 +106,10 @@ class SONBlockHeaders
 		int64_t			nSamples;
 };
 
-void SONBlockHeaders::init(SONFile *file,uint16_t channel)
+void SONBlockHeaders::init(SONFile *file_,uint16_t channel_)
 {
-	this->file = file;
-	this->channel = channel;
+	this->file = file_;
+	this->channel = channel_;
 }
 
 int64_t SONBlockHeaders::getNSamples() const

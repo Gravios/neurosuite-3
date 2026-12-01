@@ -55,9 +55,9 @@ public:
         samplingRateLineEdit->setText(Helper::doubleToString(rate));}
 
     /**Sets the file extension.*/
-    void setExtension(const QString& extension){
-        this->extension = extension;
-        extensionLineEdit->setText(extension);
+    void setExtension(const QString& extension_){
+        this->extension = extension_;
+        extensionLineEdit->setText(extension_);
     }
 
     /** Initializes the channel mapping table.

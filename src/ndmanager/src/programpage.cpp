@@ -50,14 +50,14 @@
 #include "ndmanagerutils.h"
 
 
-ProgramPage::ProgramPage(bool expertMode,QWidget *parent, const QString& name)
+ProgramPage::ProgramPage(bool expertMode_,QWidget *parent, const QString& name)
     : QFrame(parent),
       scriptIsModified(false),
       isInit(true),
       programName(name),
       helpIsModified(false),
       descriptionNotSaved(true),
-      expertMode(expertMode)
+      expertMode(expertMode_)
 {
     setObjectName(name);
     QVBoxLayout* frameLayout = new QVBoxLayout(this);
@@ -73,15 +73,15 @@ ProgramPage::ProgramPage(bool expertMode,QWidget *parent, const QString& name)
     // Tab leaves the help text for the next control instead of typing a tab
     // (the plugin script editor keeps Tab for indentation; Ctrl+Tab leaves it).
     help->setTabChangesFocus(true);
-    if(!expertMode)
+    if(!expertMode_)
         help->setReadOnly(true);
-    parameters = new ParameterPage(expertMode,tabWidget);
+    parameters = new ParameterPage(expertMode_,tabWidget);
     tabWidget->addTab(parameters,tr("Parameters"));
 
     tabWidget->addTab(help,tr("Help"));
     connect(tabWidget, &QTabWidget::currentChanged, this, &ProgramPage::tabChange);
 
-    if(expertMode){
+    if(expertMode_){
         scriptView = new QTextEdit(this);
         scriptView->setAcceptRichText(false);
         tabWidget->addTab(scriptView,tr("Plugin"));
@@ -96,7 +96,7 @@ ProgramPage::ProgramPage(bool expertMode,QWidget *parent, const QString& name)
     QGridLayout* gridLayout = new QGridLayout(buttons);
     frameLayout->addWidget(buttons);
 
-    if(expertMode){
+    if(expertMode_){
         saveParametersButton = new QPushButton(tr("Save Plugin Description As …"),buttons);
 
         QSizePolicy policy(QSizePolicy::Fixed,QSizePolicy::Fixed);

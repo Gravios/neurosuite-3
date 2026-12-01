@@ -37,16 +37,16 @@ class NCSFileCollection
 		/**
 			Constructor
 		*/
-		NCSFileCollection(bool reverse = false) : n(0),reverse(reverse),recordDuration(-1),t(-1),minGap(-1) { files = new NCSFile[NCS_MAX_N_CHANNELS]; };
+		NCSFileCollection(bool reverse_ = false) : n(0),reverse(reverse_),recordDuration(-1),t(-1),minGap(-1) { files = new NCSFile[NCS_MAX_N_CHANNELS]; };
 		/**
 			Destructor
 		*/
 		virtual ~NCSFileCollection() { delete[] files; };
 		/**
 			Setter
-			@param	reverse true if signals should be reversed
+			@param	reverse_ true if signals should be reversed
 		*/
-		virtual void set(bool reverse) { this->reverse = reverse; };
+		virtual void set(bool reverse_) { this->reverse = reverse_; };
 		/**
 			Add an input file to the collection
 			@param	filename name of the file to add

@@ -61,16 +61,16 @@ void ChannelOffsetsPage::setOffsets(const QMap<int,int>& offsets){
 
 
 
-void ChannelOffsetsPage::setNbChannels(int nbChannels){
-    this->nbChannels = nbChannels;
+void ChannelOffsetsPage::setNbChannels(int nbChannels_){
+    this->nbChannels = nbChannels_;
 
     // Rebuild the table: one row per channel, labelled with its id and set
     // to the default offset, 0.  (A forward removeRow loop only removed
     // every other row.)
     offsetTable->setRowCount(0);
-    offsetTable->setRowCount(nbChannels);
+    offsetTable->setRowCount(nbChannels_);
     QStringList labels;
-    for(int i = 0; i < nbChannels; ++i){
+    for(int i = 0; i < nbChannels_; ++i){
         labels << QString::number(i);
         offsetTable->setItem(i,0,new QTableWidgetItem(QStringLiteral("0")));
     }

@@ -22,10 +22,10 @@
 #include <QLabel>
 #include <QMimeData>
 
-ChannelGroupView::ChannelGroupView(bool drag,const QColor& backgroundColor,QWidget* parent)
+ChannelGroupView::ChannelGroupView(bool drag_,const QColor& backgroundColor,QWidget* parent)
     :QWidget(parent),
       iconView(0L),
-      drag(drag),
+      drag(drag_),
       mLabel(0),
       init(true)
 {

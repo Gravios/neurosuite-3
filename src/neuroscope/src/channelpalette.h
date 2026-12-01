@@ -284,9 +284,9 @@ private:
 class SpaceWidget : public QWidget{
     Q_OBJECT
 public:
-    SpaceWidget(QWidget* parent,bool drag)
+    SpaceWidget(QWidget* parent,bool drag_)
         : QWidget(parent),
-          drag(drag)
+          drag(drag_)
     {
         setAcceptDrops(true);
     }

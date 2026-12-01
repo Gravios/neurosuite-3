@@ -31,12 +31,12 @@
 #include <neurosuite/core/neurofileio.h>
 #include <cstdint>
 
-TracesProvider::TracesProvider(const QString& fileUrl,int nbChannels,int resolution,double samplingRate,int offset)
+TracesProvider::TracesProvider(const QString& fileUrl,int nbChannels_,int resolution_,double samplingRate_,int offset_)
     : DataProvider(fileUrl),
-      nbChannels(nbChannels),
-      resolution(resolution),
-      samplingRate(samplingRate),
-      offset(offset)
+      nbChannels(nbChannels_),
+      resolution(resolution_),
+      samplingRate(samplingRate_),
+      offset(offset_)
 {
     computeRecordingLength();
 }
@@ -143,11 +143,11 @@ void TracesProvider::retrieveData(long startTime,long endTime,QObject* initiator
             int		inLastRecord = nbSamples-nRecords*nSamplesPerRecord-inFirstRecord-1;
             qint64		nRead;
 
-            int p = fileName.lastIndexOf(".");
+            int p2 = fileName.lastIndexOf(".");
             QString baseName = fileName;
-            baseName.truncate(p-1);
-            p = baseName.lastIndexOf(QRegularExpression("[^0-9]"));
-            baseName.truncate(p+1);
+            baseName.truncate(p2-1);
+            p2 = baseName.lastIndexOf(QRegularExpression("[^0-9]"));
+            baseName.truncate(p2+1);
 
             for ( int channel = 1 ; channel <= nbChannels ; ++channel )
             {

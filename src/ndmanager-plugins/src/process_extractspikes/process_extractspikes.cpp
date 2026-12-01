@@ -787,8 +787,8 @@ int main(int argc,char *argv[]) {
 										// index of the 1st record > thr
 										x -=  arguments.totalChannelNumber;
 										// previous record
-										std::vector<short> prevVals(arguments.totalChannelNumber);
-										memcpy(prevVals.data(), prev_buffer+x-arguments.totalChannelNumber,
+										std::vector<short> prevVals2(arguments.totalChannelNumber);
+										memcpy(prevVals2.data(), prev_buffer+x-arguments.totalChannelNumber,
 												arguments.totalChannelNumber*sizeof(short));
 										
 										if(arguments.isDisableAbs) {
@@ -798,7 +798,7 @@ int main(int argc,char *argv[]) {
 												channelNb_group[grp],
 												channelList[grp],
 												arguments.totalChannelNumber,
-												thresList[grp], prevVals.data(),
+												thresList[grp], prevVals2.data(),
 												isNegativeMax[grp]);
 											prevBuffer_isNegativeMax[grp] = 
 															isNegativeMax[grp];
@@ -809,7 +809,7 @@ int main(int argc,char *argv[]) {
 												channelNb_group[grp], 
 												channelList[grp],
 												arguments.totalChannelNumber,
-												prevVals.data());
+												prevVals2.data());
 										} // if isDisableAbs
 										
 										if(maxId[grp] != -1) {

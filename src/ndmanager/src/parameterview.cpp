@@ -72,9 +72,9 @@ using namespace ndmanager;
 
 const QString ParameterView::DEFAULT_COLOR = "#0080ff";
 
-ParameterView::ParameterView(ndManager*,ndManagerDoc& doc,QWidget* parent, const char*, bool expertMode)
+ParameterView::ParameterView(ndManager*,ndManagerDoc& doc_,QWidget* parent, const char*, bool expertMode_)
     : QWidget(parent)
-    ,doc(doc),counter(0),programsModified(false),programId(0),expertMode(expertMode){
+    ,doc(doc_),counter(0),programsModified(false),programId(0),expertMode(expertMode_){
 
     QHBoxLayout *hbox = new QHBoxLayout;
     setLayout(hbox);
@@ -116,7 +116,7 @@ ParameterView::ParameterView(ndManager*,ndManagerDoc& doc,QWidget* parent, const
 
     //adding page "Files"
     //This page is added only if the expert mode is set. The page is always created to keep track of the file information
-    if(expertMode){
+    if(expertMode_){
         files = new FilesPage;
         mStackWidget->addWidget(files);
         mParameterTree->addPage(":/icons/files",tr("Files"),files);
@@ -130,14 +130,14 @@ ParameterView::ParameterView(ndManager*,ndManagerDoc& doc,QWidget* parent, const
     // Probes comes first so that importing a probe immediately populates the
     // Anatomical Groups and Spike Groups pages below it.
     probe = new ProbePage;
-    if(expertMode){
+    if(expertMode_){
         mStackWidget->addWidget(probe);
         mParameterTree->addPage(":/icons/probe", tr("Probes"), probe);
     }
 
     //adding page "Anatomical Groups"
     //This page is added only if the expert mode is set. The page is always created to keep track of the file information
-    if(expertMode){
+    if(expertMode_){
         anatomy = new AnatomyPage;
         mStackWidget->addWidget(anatomy);
         mParameterTree->addPage(":/icons/anatomy",tr("Anatomical Groups"),anatomy);
@@ -148,7 +148,7 @@ ParameterView::ParameterView(ndManager*,ndManagerDoc& doc,QWidget* parent, const
 
     //adding page "Spike Groups"
     //This page is added only if the expert mode is set. The page is always created to keep track of the file information
-    if(expertMode){
+    if(expertMode_){
         spike = new SpikePage;
         mStackWidget->addWidget(spike);
         mParameterTree->addPage(":/icons/spikes", tr("Spike Groups"), spike);
@@ -177,11 +177,11 @@ ParameterView::ParameterView(ndManager*,ndManagerDoc& doc,QWidget* parent, const
     //adding "Channel color" tab
     channelColors = new ChannelColorsPage();
     //This tab is added only if the expert mode is set. The page is always created to keep track of the file information
-    if(expertMode) tabWidget->addTab(channelColors,tr("Channel Colors"));
+    if(expertMode_) tabWidget->addTab(channelColors,tr("Channel Colors"));
     //adding "Channel offeset" tab
     channelDefaultOffsets = new ChannelOffsetsPage();
     //This tab is added only if the expert mode is set. The page is always created to keep track of the file information
-    if(expertMode)
+    if(expertMode_)
         tabWidget->addTab(channelDefaultOffsets,tr("Channel Offsets"));
 
 
@@ -191,7 +191,7 @@ ParameterView::ParameterView(ndManager*,ndManagerDoc& doc,QWidget* parent, const
 
     //adding page "Programs"
 
-    programs = new ProgramsPage(expertMode);
+    programs = new ProgramsPage(expertMode_);
 
     mStackWidget->addWidget(programs);
     mScriptsItem = mParameterTree->addPage(":/icons/programs", tr("Plugins"), programs);
@@ -235,7 +235,7 @@ ParameterView::ParameterView(ndManager*,ndManagerDoc& doc,QWidget* parent, const
     connect(this, &ParameterView::resetModificationStatus, channelDefaultOffsets, &ChannelOffsetsPage::resetModificationStatus);
     connect(this, &ParameterView::resetModificationStatus, probe, &ProbePage::resetModificationStatus);
 
-    if(expertMode){
+    if(expertMode_){
         connect(probe, &ProbePage::probeLayoutImported,
                 this,  &ParameterView::applyProbeLayout);
     }
@@ -430,7 +430,7 @@ void ParameterView::removeProgram(ProgramPage* programPage){
 void ParameterView::initialize(QMap<int, QList<int> >& anatomicalGroups,QMap<QString, QMap<int,QString> >& attributes,
                                QMap<int, QList<int> >& spikeGroups,QMap<int, QMap<QString,QString> >& spikeGroupsInformation,QMap<int, QStringList >& units,
                                GeneralInformation& generalInformation,QMap<QString,double>& acquisitionSystemInfo,QMap<QString,double>& videoInformation,
-                               QList<FileInformation>& fileList,QList<ChannelColors>& channelColors,QMap<int,int>& channelDefaultOffsets,
+                               QList<FileInformation>& fileList,QList<ChannelColors>& channelColors_,QMap<int,int>& channelDefaultOffsets_,
                                NeuroscopeVideoInfo& neuroscopeVideoInfo,QList<ProgramInformation>& programList,
                                double lfpRate,float screenGain,int nbSamples,int peakSampleIndex,const QString& traceBackgroundImage){
 
@@ -512,12 +512,12 @@ void ParameterView::initialize(QMap<int, QList<int> >& anatomicalGroups,QMap<QSt
 
     //Initialize the channel color page
     this->channelColors->setNbChannels(static_cast<int>(acquisitionSystemInfo[NB_CHANNELS]));
-    this->channelColors->setColors(channelColors);
+    this->channelColors->setColors(channelColors_);
     this->channelColors->setModified(false);
 
     //Initialize the channel offset page
     this->channelDefaultOffsets->setNbChannels(static_cast<int>(acquisitionSystemInfo[NB_CHANNELS]));
-    this->channelDefaultOffsets->setOffsets(channelDefaultOffsets);
+    this->channelDefaultOffsets->setOffsets(channelDefaultOffsets_);
     this->channelDefaultOffsets->setModified(false);
 
 
@@ -760,17 +760,17 @@ void ParameterView::loadProgram(const QString &programUrl) {
     emit scriptListHasBeenModified(QStringList()<<programDict.keys());
 }
 
-void ParameterView::nbChannelsModified(int nbChannels){
+void ParameterView::nbChannelsModified(int nbChannels_){
     //All the parameters which use the number of channels are reset.
     //Exception: when the count was unset (0, e.g. a session made from a
     //template that leaves nChannels empty) there are no channel assignments
     //to invalidate, so the groups, mappings and probes are kept and only the
     //per-channel tables (attributes, colors, offsets) are sized.
     const bool countWasUnset = (this->nbChannels == 0);
-    this->nbChannels = nbChannels;
+    this->nbChannels = nbChannels_;
 
-    probe->setNbChannels(nbChannels);  // always, so importProbeYaml has it
-    spike->setNbChannels(nbChannels);
+    probe->setNbChannels(nbChannels_);  // always, so importProbeYaml has it
+    spike->setNbChannels(nbChannels_);
     if(!countWasUnset){
         // ── Probe page: clear all probe entries ──────────────────────────
         // A channel-count change invalidates all probe-to-channel assignments.
@@ -791,7 +791,7 @@ void ParameterView::nbChannelsModified(int nbChannels){
         //the anatomical groups page: one group containing all channels 0..(N-1)
         QMap<int, QList<int> > anatomicalGroups;
         QList<int> anatomicalGroupOne;
-        for(int i = 0; i<nbChannels;++i) anatomicalGroupOne.append(i);
+        for(int i = 0; i<nbChannels_;++i) anatomicalGroupOne.append(i);
         anatomicalGroups.insert(1,anatomicalGroupOne);
         anatomy->setGroups(anatomicalGroups);
 
@@ -804,31 +804,31 @@ void ParameterView::nbChannelsModified(int nbChannels){
     }
 
     //the anatomical attributes: one row per channel
-    anatomy->setNbChannels(nbChannels);
+    anatomy->setNbChannels(nbChannels_);
     //For the moment the attribute names and values are hard coded (there is only the skip attribut with a default at 0)
     QMap<QString, QMap<int,QString> > attributes;
     QMap<int,QString> skip;
-    for(int i = 0; i<nbChannels;++i)
+    for(int i = 0; i<nbChannels_;++i)
         skip.insert(i,"0");
     attributes.insert(SKIP,skip);
     anatomy->setAttributes(attributes);
 
     //the channel color page
-    this->channelColors->setNbChannels(nbChannels);
+    this->channelColors->setNbChannels(nbChannels_);
     //all the channels have the same default color
     QList<ChannelColors> channelColorsList;
-    for(int i = 0; i<nbChannels;++i){
-        ChannelColors channelColors;
-        channelColors.setId(i);
-        channelColors.setColor(DEFAULT_COLOR);
-        channelColors.setGroupColor(DEFAULT_COLOR);
-        channelColors.setSpikeGroupColor(DEFAULT_COLOR);
-        channelColorsList.append(channelColors);
+    for(int i = 0; i<nbChannels_;++i){
+        ChannelColors channelColors_;
+        channelColors_.setId(i);
+        channelColors_.setColor(DEFAULT_COLOR);
+        channelColors_.setGroupColor(DEFAULT_COLOR);
+        channelColors_.setSpikeGroupColor(DEFAULT_COLOR);
+        channelColorsList.append(channelColors_);
     }
     this->channelColors->setColors(channelColorsList);
 
     //the channel offset page: one row per channel, all at the default offset 0
-    this->channelDefaultOffsets->setNbChannels(nbChannels);
+    this->channelDefaultOffsets->setNbChannels(nbChannels_);
 }
 
 QStringList ParameterView::modifiedScripts() const{
@@ -903,8 +903,8 @@ bool ParameterView::isSessionModified(){
 void ParameterView::getInformation(QMap<int, QList<int> >& anatomicalGroups,QMap<QString, QMap<int,QString> >& attributes,
                                    QMap<int, QList<int> >& spikeGroups,QMap<int, QMap<QString,QString> >& spikeGroupsInformation,QMap<int, QStringList >& units,
                                    GeneralInformation& generalInformation,QMap<QString,double>& acquisitionSystemInfo,QMap<QString,double>& videoInformation,
-                                   QList<FileInformation>& files,QList<ChannelColors>& channelColors,QMap<int,int>& channelDefaultOffsets,
-                                   NeuroscopeVideoInfo& neuroscopeVideoInfo,QList<ProgramInformation>& programs,
+                                   QList<FileInformation>& files_,QList<ChannelColors>& channelColors_,QMap<int,int>& channelDefaultOffsets_,
+                                   NeuroscopeVideoInfo& neuroscopeVideoInfo,QList<ProgramInformation>& programs_,
                                    double& lfpRate,float& screenGain,int& nbSamples,int& peakSampleIndex,QString& traceBackgroundImage){
 
     //First check if the number of channels has changed before returning the information.
@@ -948,8 +948,8 @@ void ParameterView::getInformation(QMap<int, QList<int> >& anatomicalGroups,QMap
     neuroscopeVideoInfo.setRotation(neuroscopeVideo->getRotation());
     neuroscopeVideoInfo.setTrajectory(neuroscopeVideo->getPositionsBackground());
 
-    this->channelColors->getColors(channelColors);
-    this->channelDefaultOffsets->getOffsets(channelDefaultOffsets);
+    this->channelColors->getColors(channelColors_);
+    this->channelDefaultOffsets->getOffsets(channelDefaultOffsets_);
 
     QList<FilePage*> fileList;
     this->files->getFilePages(fileList);
@@ -961,7 +961,7 @@ void ParameterView::getInformation(QMap<int, QList<int> >& anatomicalGroups,QMap
         fileInformation.setExtension(filePage->getExtension());
         QMap<int, QList<int> > mapping = filePage->getChannelMapping();
         fileInformation.setChannelMapping(mapping);
-        files.append(fileInformation);
+        files_.append(fileInformation);
     }
 
     // Write programs in list order, not programDict's alphabetical order:
@@ -976,7 +976,7 @@ void ParameterView::getInformation(QMap<int, QList<int> >& anatomicalGroups,QMap
         ParameterPage* parameterPage = program->getParameterPage();
         QMap<int, QStringList > parameterInformation = parameterPage->getParameterInformation();
         programInformation.setParameterInformation(parameterInformation);
-        programs.append(programInformation);
+        programs_.append(programInformation);
     }
 }
 

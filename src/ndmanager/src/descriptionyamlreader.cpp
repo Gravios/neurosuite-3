@@ -83,7 +83,7 @@ bool DescriptionYamlReader::parseFile(const QString& path)
     return true;
 }
 
-void DescriptionYamlReader::getProgramInformation(ProgramInformation& info) const
+void DescriptionYamlReader::getProgramInformation(ProgramInformation& info_) const
 {
-    info = this->info;
+    info_ = this->info;
 }

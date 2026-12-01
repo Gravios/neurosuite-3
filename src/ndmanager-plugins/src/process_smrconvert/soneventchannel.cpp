@@ -25,8 +25,8 @@
 #include "sonfileheader.h"
 #include "sonfile.h"
 
-SONEventChannel::SONEventChannel(SONFile *file,uint16_t channel) :
-SONChannel(file,channel),
+SONEventChannel::SONEventChannel(SONFile *file_,uint16_t channel_) :
+SONChannel(file_,channel_),
 nEvents(0),
 time(0),
 markers(0)

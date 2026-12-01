@@ -384,9 +384,9 @@ void ProbePage::buildUi()
 // Data setters / getters
 // ═══════════════════════════════════════════════════════════════════════════
 
-void ProbePage::setProbes(const QList<ProbeEntry>& probes)
+void ProbePage::setProbes(const QList<ProbeEntry>& probes_)
 {
-    this->probes = probes;
+    this->probes = probes_;
     probeFilesDir = sessionDir();
 
     // Which offsets the user set (kept by recalculateAll), and the layout
@@ -413,7 +413,7 @@ void ProbePage::setProbes(const QList<ProbeEntry>& probes)
     }
 
     rebuildList();
-    if (!probes.isEmpty()) {
+    if (!probes_.isEmpty()) {
         list->setCurrentRow(0);
     } else {
         currentIndex = -1;
@@ -422,9 +422,9 @@ void ProbePage::setProbes(const QList<ProbeEntry>& probes)
     modified = false;
 }
 
-void ProbePage::getProbes(QList<ProbeEntry>& probes) const
+void ProbePage::getProbes(QList<ProbeEntry>& probes_) const
 {
-    probes = this->probes;
+    probes_ = this->probes;
 }
 
 void ProbePage::setLibraryPath(const QString& path)
@@ -1266,7 +1266,7 @@ void ProbePage::classifyOffsets()
     }
 }
 
-bool ProbePage::computeLayout(QList<ProbeEntry>&    list,
+bool ProbePage::computeLayout(QList<ProbeEntry>&    list_,
                               QMap<int,QList<int>>& outAnatomy,
                               QMap<int,QList<int>>& outSpike,
                               QStringList&          warnings)
@@ -1276,7 +1276,7 @@ bool ProbePage::computeLayout(QList<ProbeEntry>&    list,
     int nextGroupId = 1;
     int prevEnd     = 0;
 
-    for (ProbeEntry& e : list) {
+    for (ProbeEntry& e : list_) {
         if (!manualOffsetIds.contains(e.id))
             e.channelOffset = prevEnd;
         e.anatomicalGroups.clear();

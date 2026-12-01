@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-01 | [build: no -Wshadow warnings](#2026-12-01--build-no--wshadow-warnings) |
 | 2026-12-01 | [build: no unused-parameter warnings](#2026-12-01--build-no-unused-parameter-warnings) |
 | 2026-12-01 | [build: the -Wall -Wextra warnings other than shadowing and unused parameters](#2026-12-01--build-the--wall--wextra-warnings-other-than-shadowing-and-unused-parameters) |
 | 2026-12-01 | [NeuroScope: providers and colours override, not hide](#2026-12-01--neuroscope-providers-and-colours-override-not-hide) |
@@ -418,6 +419,33 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-01 — build: no -Wshadow warnings
+
+384 parameters and locals that hid a member or another local are renamed (`gains_`, `j2`) with every use following; the sources compile with no warning under `-Wall -Wextra -Wshadow`.
+
+<details>
+<summary>Details</summary>
+
+The 384 `-Wshadow` warnings (86 files; 225 in NeuroScope, 82 in the plugins, 41 in NDManager)
+are gone.  Each declaration GCC named was renamed with `clang-rename`, so every use of it follows
+and nothing else changes:
+- a parameter (or local) that hid a member of its class (306) takes a trailing underscore:
+  `TraceView(..., QList<int>& gains_, ...) : gains(gains_)`, `this->amplification = amplification_`;
+- a local that hid an outer local, a parameter or a global (78) takes `2`: an inner loop's `j2`.
+
+Where the new name was already in the file (or its header) the next suffix was taken, so no
+existing use binds to a renamed declaration.  The `@param` lines of the renamed parameters (49)
+follow.  STANDARDIZATION.md §2 names the trailing underscore beside the short names, and §7.5
+now says the sources compile clean under `-Wall -Wextra -Wshadow`.
+
+Checked: every one of the 470 source files compiles with the build's `-Wall -Wextra -Wshadow`
+flags (`-fsyntax-only`, so not the optimizer's warnings) with no warning left; release build and
+the full ctest (221) pass.
+
+</details>
 
 ---
 

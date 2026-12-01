@@ -363,23 +363,23 @@ void registerTraceInputOnce()
 }
 }  // namespace
 
-TraceWidget::TraceWidget(long startTime,long duration,bool greyScale,TracesProvider& tracesProvider,bool multiColumns,bool verticalLines,
+TraceWidget::TraceWidget(long startTime_,long duration_,bool greyScale,TracesProvider& tracesProvider,bool multiColumns,bool verticalLines,
                          bool raster,bool waveforms,bool labelsDisplay,QList<int>& channelsToDisplay,int gain,int acquisitionGain,
                          ChannelColors* channelColors,QMap<int, QList<int> >* groupsChannels,
                          QMap<int,int>* channelsGroups,bool autocenterChannels,QList<int>& channelOffsets,QList<int>& gains,const QList<int>& skippedChannels,
                          int rasterHeight,const QImage& backgroundImage,QWidget* parent,
-                         const char* name,const QColor& backgroundColor,QStatusBar* statusBar,
+                         const char* name,const QColor& backgroundColor,QStatusBar* statusBar_,
                          int minSize,int maxSize,int windowTopLeft,int windowBottomRight,int border):
-   QWidget(parent),timeWindow(duration),
+   QWidget(parent),timeWindow(duration_),
     view(tracesProvider,greyScale,multiColumns,verticalLines,raster,waveforms,labelsDisplay,channelsToDisplay,gain,acquisitionGain,
-         startTime,timeWindow,channelColors,groupsChannels,channelsGroups,autocenterChannels,channelOffsets,gains,skippedChannels,rasterHeight,backgroundImage,this,name,
-         backgroundColor,statusBar,minSize,maxSize,windowTopLeft,windowBottomRight,border),
+         startTime_,timeWindow,channelColors,groupsChannels,channelsGroups,autocenterChannels,channelOffsets,gains,skippedChannels,rasterHeight,backgroundImage,this,name,
+         backgroundColor,statusBar_,minSize,maxSize,windowTopLeft,windowBottomRight,border),
     mTracesProvider(tracesProvider),
-    startTime(startTime),
+    startTime(startTime_),
     validator(this),
     isInit(true),
     updateView(true),
-    statusBar(statusBar)
+    statusBar(statusBar_)
 {
     registerTraceInputOnce();   // input overhaul S3: the +/- duration commands (once, process-wide)
 
@@ -1025,7 +1025,7 @@ void TraceWidget::moveToTime(long time){
     }
 }
 
-void TraceWidget::slotSetStartAndDuration(long time,long duration){
+void TraceWidget::slotSetStartAndDuration(long time,long duration_){
     if(!isInit && updateView){
         //Test if we go over the time of the recoTraceWidget::rding
         if(time > recordingLength) return;
@@ -1037,9 +1037,9 @@ void TraceWidget::slotSetStartAndDuration(long time,long duration){
 
         //Duration
         //Test if the time window is inferior to 1 ms, if so fix set it to the minimum 1.
-        if(duration < 1) duration = 1;
-        this->duration->setText(QString::number(duration));
-        timeWindow = duration;
+        if(duration_ < 1) duration_ = 1;
+        this->duration->setText(QString::number(duration_));
+        timeWindow = duration_;
 
         //Test if we go over the time of the recording if so keep the time window and move back in time
         if((startTime + timeWindow) > recordingLength) correctStartTime();

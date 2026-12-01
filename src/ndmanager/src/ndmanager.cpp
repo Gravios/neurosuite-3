@@ -488,12 +488,12 @@ void ndManager::slotNewFromTemplate(){
     const std::string text = yamlformat::readText(templatePath.toStdString());
     std::string out;
     try {
-        YAML::Node doc = YAML::Load(text);
-        if (!doc.IsMap()) throw std::runtime_error("the file is not a YAML mapping");
-        YAML::Node gi = doc["generalInfo"];
+        YAML::Node doc_ = YAML::Load(text);
+        if (!doc_.IsMap()) throw std::runtime_error("the file is not a YAML mapping");
+        YAML::Node gi = doc_["generalInfo"];
         if (gi.IsMap() && (!gi["date"] || gi["date"].IsNull()))
             gi["date"] = QDate::currentDate().toString(Qt::ISODate).toStdString();
-        out = yamlformat::emitWithLayout(doc, text);
+        out = yamlformat::emitWithLayout(doc_, text);
     } catch (const std::exception& e) {
         QMessageBox::critical(this, tr("Error!"), tr("The project template %1 could not be read:\n\n%2")
                               .arg(templatePath, QString::fromLocal8Bit(e.what())));

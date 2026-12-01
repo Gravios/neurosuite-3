@@ -37,16 +37,16 @@
 
 class EventData;
 
-NeuroscopeView::NeuroscopeView(NeuroscopeApp& mainWindow, const QString &label, long startTime, long duration, const QColor &backgroundColor, int /*wflags*/, QStatusBar* statusBar, QList<int>* channelsToDisplay,
-                               bool greyScale, TracesProvider& tracesProvider, bool multiColumns, bool verticalLines,
-                               bool raster, bool waveforms, bool labelsDisplay, int unitGain, int acquisitionGain, ChannelColors* channelColors,
-                               QMap<int,QList<int> >* groupsChannels, QMap<int,int>* channelsGroups, bool autocenterChannels,
+NeuroscopeView::NeuroscopeView(NeuroscopeApp& mainWindow_, const QString &label, long startTime_, long duration, const QColor &backgroundColor, int /*wflags*/, QStatusBar* statusBar, QList<int>* channelsToDisplay,
+                               bool greyScale, TracesProvider& tracesProvider, bool multiColumns_, bool verticalLines_,
+                               bool raster_, bool waveforms_, bool labelsDisplay_, int unitGain, int acquisitionGain, ChannelColors* channelColors,
+                               QMap<int,QList<int> >* groupsChannels, QMap<int,int>* channelsGroups, bool autocenterChannels_,
                                QList<int> offsets, QList<int> channelGains, QList<int> selected, QMap<int,bool> skipStatus, int rasterHeight, const QString &backgroundImagePath, QWidget* parent, const char* /*name*/):
     DockArea(parent)
-  ,shownChannels(channelsToDisplay),mainWindow(mainWindow),greyScaleMode(greyScale),
-    multiColumns(multiColumns),verticalLines(verticalLines),raster(raster),waveforms(waveforms),selectMode(false),autocenterChannels(autocenterChannels),
-    channelOffsets(),gains(),selectedChannels(),tabLabel(label),startTime(startTime),timeWindow(duration),
-    labelsDisplay(labelsDisplay),isPositionFileShown(false),positionView(0L),eventsInPositionView(false), positionsDockWidget(0){
+  ,shownChannels(channelsToDisplay),mainWindow(mainWindow_),greyScaleMode(greyScale),
+    multiColumns(multiColumns_),verticalLines(verticalLines_),raster(raster_),waveforms(waveforms_),selectMode(false),autocenterChannels(autocenterChannels_),
+    channelOffsets(),gains(),selectedChannels(),tabLabel(label),startTime(startTime_),timeWindow(duration),
+    labelsDisplay(labelsDisplay_),isPositionFileShown(false),positionView(0L),eventsInPositionView(false), positionsDockWidget(0){
 
     //Duplicate the offset,gain and channelSelected lists
     QList<int>::iterator offsetIterator;
@@ -71,8 +71,8 @@ NeuroscopeView::NeuroscopeView(NeuroscopeApp& mainWindow, const QString &label, 
     mainDock->setFeatures(QDockWidget::NoDockWidgetFeatures);
     addDockWidget(Qt::RightDockWidgetArea,mainDock);
 
-    traceWidget = new TraceWidget(startTime,duration,greyScale,tracesProvider,multiColumns,verticalLines,raster,
-                                  waveforms,labelsDisplay,*shownChannels,unitGain,acquisitionGain,channelColors,groupsChannels,channelsGroups,autocenterChannels,
+    traceWidget = new TraceWidget(startTime_,duration,greyScale,tracesProvider,multiColumns_,verticalLines_,raster_,
+                                  waveforms_,labelsDisplay_,*shownChannels,unitGain,acquisitionGain,channelColors,groupsChannels,channelsGroups,autocenterChannels_,
                                   channelOffsets,gains,skippedChannels,rasterHeight,QImage(backgroundImagePath),mainDock,"traces",backgroundColor,statusBar,5);
 	 /// Added by M.Zugaro to enable automatic forward paging
     connect(traceWidget,&TraceWidget::stopped,this,&NeuroscopeView::traceWidgetStopped);
@@ -223,13 +223,13 @@ void NeuroscopeView::setClusterVerticalLines(bool lines){
     emit clusterVerticalLinesDisplay(lines);
 }
 
-void NeuroscopeView::setClusterRaster(bool raster){
-    this->raster = raster;
-    emit clusterRasterDisplay(raster);
+void NeuroscopeView::setClusterRaster(bool raster_){
+    this->raster = raster_;
+    emit clusterRasterDisplay(raster_);
 }
-void NeuroscopeView::setClusterWaveforms(bool waveforms){
-    this->waveforms = waveforms;
-    emit clusterWaveformsDisplay(waveforms);
+void NeuroscopeView::setClusterWaveforms(bool waveforms_){
+    this->waveforms = waveforms_;
+    emit clusterWaveformsDisplay(waveforms_);
 }
 
 void NeuroscopeView::setClusterProvider(ClustersProvider* clustersProvider,QString name,ItemColors* clusterColors,bool active,
@@ -456,7 +456,7 @@ void NeuroscopeView::removePositionProvider(const QString& /*name*/,bool active)
         showAllWidgets();
 }
 
-void NeuroscopeView::addPositionView(PositionsProvider* positionsProvider,const QImage& backgroundImage,const QColor& backgroundColor,long startTime,long duration,int width,int height,bool showEvents){
+void NeuroscopeView::addPositionView(PositionsProvider* positionsProvider,const QImage& backgroundImage,const QColor& backgroundColor,long startTime_,long duration,int width,int height,bool showEvents){
     isPositionFileShown = true;
     eventsInPositionView = showEvents;
 
@@ -464,7 +464,7 @@ void NeuroscopeView::addPositionView(PositionsProvider* positionsProvider,const 
     positionsDockWidget = new QDockWidget();
     positionsDockWidget->setFeatures(QDockWidget::NoDockWidgetFeatures);
     //createDockWidget( "Positions", QPixmap());
-    positionView = new PositionView(*positionsProvider,globalEventProvider,backgroundImage,startTime,duration,showEvents,height,width,positionsDockWidget,"PositionView",backgroundColor);
+    positionView = new PositionView(*positionsProvider,globalEventProvider,backgroundImage,startTime_,duration,showEvents,height,width,positionsDockWidget,"PositionView",backgroundColor);
     positionsDockWidget->setWidget(positionView);//assign the widget
 
     addDockWidget(Qt::TopDockWidgetArea,positionsDockWidget);
@@ -488,7 +488,7 @@ void NeuroscopeView::addPositionView(PositionsProvider* positionsProvider,const 
     connect(this,&NeuroscopeView::eventsShownInPositionView,positionView,&PositionView::setEventsInPositionView);
 
     //Request the data for all the events (can be done only after the connection has be set)
-    if(eventsInPositionView) globalEventProvider.requestData(startTime,startTime + duration,positionView);
+    if(eventsInPositionView) globalEventProvider.requestData(startTime_,startTime_ + duration,positionView);
 
     //Show all the enclosed widgets of the dockWindows.
     showAllWidgets();

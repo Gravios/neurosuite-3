@@ -28,27 +28,27 @@
 
 extern bool verbose;
 
-SONExtractor::SONExtractor(SONFile *file,bool header,bool dat,bool spk,bool evt,bool force,bool reverse,uint16_t nChannelsListed,uint16_t channelList[],bool include) :
-file(file),
+SONExtractor::SONExtractor(SONFile *file_,bool header_,bool dat_,bool spk_,bool evt_,bool force_,bool reverse_,uint16_t nChannelsListed_,uint16_t channelList_[],bool include_) :
+file(file_),
 basename(""),
 datName(""),
 spkName(""),
 resName(""),
 evtName(""),
-header(header),
-dat(dat),
-spk(spk),
-evt(evt),
-force(force),
-reverse(reverse),
+header(header_),
+dat(dat_),
+spk(spk_),
+evt(evt_),
+force(force_),
+reverse(reverse_),
 nADCChannels(0),
 nADCMarkChannels(0),
 nEventChannels(0),
-nChannelsListed(nChannelsListed),
-channelList(channelList),
-include(include)
+nChannelsListed(nChannelsListed_),
+channelList(channelList_),
+include(include_)
 {
-	string filename = file->getName();
+	string filename = file_->getName();
 	const char *slash = strrchr(filename.c_str(),'/');
 	if ( slash ) filename = slash+1;
 	int dot = filename.find_last_of('.');

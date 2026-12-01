@@ -45,7 +45,7 @@ int KlustersDoc::createReclusterSubsession(QList<int>& clustersToRecluster, cons
     QStringList& w = written ? *written : sink;
     QString err;
     const QString dir = documentDirectory();
-    const QString baseName = documentBaseName();
+    const QString baseName_ = documentBaseName();
     const QString group = currentElectrodeGroupID();
     const qint64 nTotal = static_cast<qint64>(clusteringData->totalNbOfSpikes());
     auto fail = [&](const QString& why) { if (error) *error = why; return static_cast<int>(CREATION_ERROR); };
@@ -65,26 +65,26 @@ int KlustersDoc::createReclusterSubsession(QList<int>& clustersToRecluster, cons
     for (dataType r : rowsT) rows.append(static_cast<int64_t>(r));
 
     // 2. row subsets: .res (int64, no header), .spk (int16 rows), .fet (int32 header + int64 rows)
-    for (const QString& p : groupFiles(dir, baseName, QStringLiteral("res"), group)) {
-        const QString q = withVariant(tmpBase, QStringLiteral("res"), variantOf(p, baseName, QStringLiteral("res"), group), group);
+    for (const QString& p : groupFiles(dir, baseName_, QStringLiteral("res"), group)) {
+        const QString q = withVariant(tmpBase, QStringLiteral("res"), variantOf(p, baseName_, QStringLiteral("res"), group), group);
         if (!copyRecords(p, q, 0, 8, nTotal, rows, &err)) return fail(err);
         w << q;
     }
-    for (const QString& p : groupFiles(dir, baseName, QStringLiteral("spk"), group)) {
+    for (const QString& p : groupFiles(dir, baseName_, QStringLiteral("spk"), group)) {
         const qint64 size = QFileInfo(p).size();
         if (nTotal <= 0 || size % nTotal)
             return fail(tr("%1: %2 bytes is not %3 spikes of int16 rows").arg(QFileInfo(p).fileName()).arg(size).arg(nTotal));
-        const QString q = withVariant(tmpBase, QStringLiteral("spk"), variantOf(p, baseName, QStringLiteral("spk"), group), group);
+        const QString q = withVariant(tmpBase, QStringLiteral("spk"), variantOf(p, baseName_, QStringLiteral("spk"), group), group);
         if (!copyRecords(p, q, 0, size / nTotal, nTotal, rows, &err)) return fail(err);
         w << q;
     }
-    for (const QString& p : groupFiles(dir, baseName, QStringLiteral("fet"), group)) {
+    for (const QString& p : groupFiles(dir, baseName_, QStringLiteral("fet"), group)) {
         QFile f(p);
         int32_t nDim = 0;
         if (!f.open(QIODevice::ReadOnly) || f.read(reinterpret_cast<char*>(&nDim), 4) != 4 || nDim <= 0)
             return fail(tr("%1: no .fet header").arg(QFileInfo(p).fileName()));
         f.close();
-        const QString fv = variantOf(p, baseName, QStringLiteral("fet"), group);
+        const QString fv = variantOf(p, baseName_, QStringLiteral("fet"), group);
         const QString q = withVariant(tmpBase, QStringLiteral("fet"), fv, group);
         if (!copyRecords(p, q, 4, 8LL * nDim, nTotal, rows, &err)) return fail(err);
         w << q;
@@ -149,10 +149,10 @@ int KlustersDoc::createReclusterSubsession(QList<int>& clustersToRecluster, cons
     }
     QStringList linkSources{ sessionBase() + QLatin1String(".fil"), sessionBase() + QLatin1String(".dat") };
     for (const char* kind : {"nst", "pca", "eap", "tcl"})
-        linkSources << groupFiles(dir, baseName, QLatin1String(kind), group);
+        linkSources << groupFiles(dir, baseName_, QLatin1String(kind), group);
     for (const QString& src : linkSources) {
         if (!QFileInfo::exists(src)) continue;
-        const QString dst = tmpBase + QFileInfo(src).fileName().mid(baseName.size());
+        const QString dst = tmpBase + QFileInfo(src).fileName().mid(baseName_.size());
         QFile::remove(dst);
         if (QFile::link(QFileInfo(src).fileName(), dst)) w << dst;   // relative: within the directory
         else qWarning() << "[recluster] sub-session: could not link" << dst;

@@ -38,8 +38,8 @@
 #include <QDebug>
 #include <QFileInfo>
 
-ProgramsPage::ProgramsPage(bool expertMode,QWidget *parent)
-    : QFrame(parent),expertMode(expertMode)
+ProgramsPage::ProgramsPage(bool expertMode_,QWidget *parent)
+    : QFrame(parent),expertMode(expertMode_)
 {
 
     QVBoxLayout* frameLayout = new QVBoxLayout(this);
@@ -58,7 +58,7 @@ ProgramsPage::ProgramsPage(bool expertMode,QWidget *parent)
     QGridLayout* gridLayout = new QGridLayout(buttons);
     frameLayout->addWidget(buttons);
 
-    if(expertMode){
+    if(expertMode_){
         addButton = new QPushButton(tr("Add"),buttons);
         //addButton->setSizePolicy(QSizePolicy((QSizePolicy::Policy)0,(QSizePolicy::Policy)0,0,0,addButton->sizePolicy().hasHeightForWidth()));
         addButton->setMinimumSize(QSize(104,0));

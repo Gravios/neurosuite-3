@@ -468,8 +468,8 @@ void CurationLogger::writeLine(const QString& phase,
                                 ActionType action,
                                 const QString& status,
                                 bool final,
-                                int gestureIdx,
-                                const QString& trigger)
+                                int gestureIdx_,
+                                const QString& trigger_)
 {
     // JSON has no NaN/Infinity: QTextStream prints "nan"/"inf" for them,
     // which poisons the whole line for any strict parser (pandas included).
@@ -491,8 +491,8 @@ void CurationLogger::writeLine(const QString& phase,
           << "\"action_idx\":" << aidx << ","
           << "\"status\":\"" << status << "\","
           << "\"final\":" << (final ? "true" : "false") << ","
-          << "\"gesture_idx\":" << gestureIdx << ","
-          << "\"trigger\":\"" << jsonEscape(trigger) << "\","
+          << "\"gesture_idx\":" << gestureIdx_ << ","
+          << "\"trigger\":\"" << jsonEscape(trigger_) << "\","
           << "\"phase\":\"" << phase << "\","
           << "\"role\":\"" << role << "\","
           << "\"layer\":\"" << s.layer << "\","

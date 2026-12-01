@@ -42,20 +42,20 @@ double niceStep(double range, int targetTicks)
 }
 } // namespace
 
-SpectralView::SpectralView(TracesProvider& tracesProvider,
+SpectralView::SpectralView(TracesProvider& tracesProvider_,
                            const QList<int>& channelsToDisplay,
-                           long start, long timeFrameWidth,
+                           long start, long timeFrameWidth_,
                            QWidget* parent, const QString& name,
                            const QColor& backgroundColor)
     : BaseFrame(10, 0, parent, name, backgroundColor),
-      tracesProvider(tracesProvider),
+      tracesProvider(tracesProvider_),
       channels(channelsToDisplay),
       startTime(start),
-      endTime(start + timeFrameWidth),
-      timeFrameWidth(timeFrameWidth)
+      endTime(start + timeFrameWidth_),
+      timeFrameWidth(timeFrameWidth_)
 {
     // Default estimation parameters; sampling rate from the recording.
-    params.samplingRate  = tracesProvider.getSamplingRate();
+    params.samplingRate  = tracesProvider_.getSamplingRate();
     params.mode          = SpectralMode::TimeFrequencySingleChannel;
     params.windowSamples = 256;
     params.nfft          = 256;
@@ -70,7 +70,7 @@ SpectralView::SpectralView(TracesProvider& tracesProvider,
     params.refRegress    = false;
     params.refChannel    = 0;
 
-    connect(&tracesProvider, &TracesProvider::dataReady, this,
+    connect(&tracesProvider_, &TracesProvider::dataReady, this,
             static_cast<void (SpectralView::*)(Array<dataType>&, QObject*)>(&SpectralView::dataAvailable));
 
     recomputeTimer = new QTimer(this);
@@ -93,8 +93,8 @@ SpectralView::SpectralView(TracesProvider& tracesProvider,
     pendingSpan = span;
 
     traceStart = startTime;
-    traceWidth = timeFrameWidth;
-    recordingLength = tracesProvider.recordingLength();
+    traceWidth = timeFrameWidth_;
+    recordingLength = tracesProvider_.recordingLength();
     applyWindow();
 }
 
@@ -590,13 +590,13 @@ void SpectralView::drawAxes(QPainter& painter, const QRect& plot)
             const double step = niceStep(fHi - fLo, 6);
             const int decimals = step < 1.0 ? 1 : 0;
             const double first = std::ceil(fLo / step) * step;
-            for (double f = first; f <= fHi + step * 1e-6; f += step) {
+            for (double f2 = first; f2 <= fHi + step * 1e-6; f2 += step) {
                 const int y = plot.top()
-                    + static_cast<int>((fHi - f) / (fHi - fLo) * plot.height());
+                    + static_cast<int>((fHi - f2) / (fHi - fLo) * plot.height());
                 painter.drawLine(plot.left() - 4, y, plot.left(), y);
                 painter.drawText(QRect(0, y - 7, plot.left() - 6, 14),
                                  Qt::AlignRight | Qt::AlignVCenter,
-                                 QString::number(f, 'f', decimals));
+                                 QString::number(f2, 'f', decimals));
             }
         }
         painter.drawText(2, plot.top() - 5, tr("Hz"));
@@ -621,9 +621,9 @@ void SpectralView::drawAxes(QPainter& painter, const QRect& plot)
 
 // --- inspector-driven setters ----------------------------------------------
 
-void SpectralView::setSpectralMode(SpectralMode mode)
+void SpectralView::setSpectralMode(SpectralMode mode_)
 {
-    pending.mode = mode;     // spectralModeChanged is emitted when it is committed
+    pending.mode = mode_;     // spectralModeChanged is emitted when it is committed
     scheduleParamUpdate();
 }
 

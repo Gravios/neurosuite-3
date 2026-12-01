@@ -40,9 +40,9 @@ nSamples(0)
 {
 }
 
-SONBlockHeaders::SONBlockHeaders(SONFile *file,uint16_t channel) :
-file(file),
-channel(channel),
+SONBlockHeaders::SONBlockHeaders(SONFile *file_,uint16_t channel_) :
+file(file_),
+channel(channel_),
 nBlocks(0),
 currentBlock(0),
 blockOffset(0),
@@ -87,7 +87,7 @@ void SONBlockHeaders::readNext()
 	}
 
 	int32_t		pBlockOffset;
-	uint16_t		channel;
+	uint16_t		channel_;
 
 	file->seekg(blockOffset[currentBlock],ios_base::beg);
 	file->read((char *)&pBlockOffset,sizeof(pBlockOffset));	// unused
@@ -103,10 +103,10 @@ void SONBlockHeaders::readNext()
 	}
 	file->read((char *)&start[currentBlock],sizeof(start[0]));
 	file->read((char *)&stop[currentBlock],sizeof(stop[0]));
-	file->read((char *)&channel,sizeof(channel));
+	file->read((char *)&channel_,sizeof(channel_));
 	file->read((char *)&nSamplesInBlock[currentBlock],sizeof(nSamplesInBlock[currentBlock]));
 	nSamples += nSamplesInBlock[currentBlock];
-	if ( channel-1 != this->channel )
+	if ( channel_-1 != this->channel )
 	{
 		stringstream ss;
 		ss << this->channel;

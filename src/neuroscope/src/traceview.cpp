@@ -46,31 +46,31 @@
 const int TraceView::XMARGIN = 50;
 const int TraceView::YMARGIN = 0;
 
-TraceView::TraceView(TracesProvider& tracesProvider,bool greyScale,bool multiColumns,bool verticalLines,
-                     bool raster,bool waveforms,bool labelsDisplay,QList<int>& channelsToDisplay,int unitGain,int acquisitionGain,long start,long timeFrameWidth,
-                     ChannelColors* channelColors,QMap<int, QList<int> >* groupsChannels,QMap<int,int>* channelsGroups,
-                     bool autocenterChannels,QList<int>& channelOffsets,QList<int>& gains,const QList<int>& skippedChannels,int rasterHeight,const QImage& backgroundImage,QWidget* parent,
-                     const char* name,const QColor& backgroundColor,QStatusBar* statusBar,
+TraceView::TraceView(TracesProvider& tracesProvider_,bool greyScale,bool multiColumns_,bool verticalLines_,
+                     bool raster_,bool waveforms_,bool labelsDisplay,QList<int>& channelsToDisplay,int unitGain_,int acquisitionGain_,long start,long timeFrameWidth_,
+                     ChannelColors* channelColors_,QMap<int, QList<int> >* groupsChannels_,QMap<int,int>* channelsGroups_,
+                     bool autocenterChannels_,QList<int>& channelOffsets_,QList<int>& gains_,const QList<int>& skippedChannels_,int rasterHeight_,const QImage& backgroundImage,QWidget* parent,
+                     const char* name,const QColor& backgroundColor,QStatusBar* statusBar_,
                      int minSize,int maxSize,int windowTopLeft,int windowBottomRight,int border):
     BaseFrame(10,0,parent,name,backgroundColor,minSize,maxSize,windowTopLeft,windowBottomRight,border),
     greyScaleMode(greyScale),
-    statusBar(statusBar),
-    tracesProvider(tracesProvider),
-    multiColumns(multiColumns),
-    verticalLines(verticalLines),
-    raster(raster),
-    waveforms(waveforms),
+    statusBar(statusBar_),
+    tracesProvider(tracesProvider_),
+    multiColumns(multiColumns_),
+    verticalLines(verticalLines_),
+    raster(raster_),
+    waveforms(waveforms_),
     dataReady(false),data(),
-    autocenterChannels(autocenterChannels),
-    channelOffsets(channelOffsets),
-    gains(gains),
-    channelColors(channelColors),
-    groupsChannels(groupsChannels),
-    channelsGroups(channelsGroups),
+    autocenterChannels(autocenterChannels_),
+    channelOffsets(channelOffsets_),
+    gains(gains_),
+    channelColors(channelColors_),
+    groupsChannels(groupsChannels_),
+    channelsGroups(channelsGroups_),
     doublebuffer(),
     background(backgroundImage),
-    acquisitionGain(acquisitionGain),
-    unitGain(unitGain),
+    acquisitionGain(acquisitionGain_),
+    unitGain(unitGain_),
     xMargin(10),
     yMargin(0),
     columnDisplayChanged(false),
@@ -107,7 +107,7 @@ TraceView::TraceView(TracesProvider& tracesProvider,bool greyScale,bool multiCol
     for(channelsToShowIterator = channelsToDisplay.begin(); channelsToShowIterator != channelsToDisplay.end(); ++channelsToShowIterator)
         shownChannels.append(*channelsToShowIterator);
 
-    skipStatusChanged(skippedChannels);
+    skipStatusChanged(skippedChannels_);
 
     //Determine the screen resolution in pixel by centimeters
     QPrinter printer;
@@ -124,21 +124,21 @@ TraceView::TraceView(TracesProvider& tracesProvider,bool greyScale,bool multiCol
     mode = ZOOM;
 
     startTime = start;
-    endTime = start + timeFrameWidth;
-    this->timeFrameWidth = timeFrameWidth;
-    length = tracesProvider.recordingLength();
+    endTime = start + timeFrameWidth_;
+    this->timeFrameWidth = timeFrameWidth_;
+    length = tracesProvider_.recordingLength();
 
     //Set the drawing variables
-    nbChannels = tracesProvider.getNbChannels();
-    int samplingRate = tracesProvider.getSamplingRate();
+    nbChannels = tracesProvider_.getNbChannels();
+    int samplingRate = tracesProvider_.getSamplingRate();
 
     updateShownGroupsChannels(shownChannels);
 
     //rasterHeight is equals to -1 if no value is available.
-    if (rasterHeight == -1)
+    if (rasterHeight_ == -1)
         this->rasterHeight = 33;
     else
-        this->rasterHeight = rasterHeight;
+        this->rasterHeight = rasterHeight_;
 
     borderX = 0;
     Xstep = 1;
@@ -151,7 +151,7 @@ TraceView::TraceView(TracesProvider& tracesProvider,bool greyScale,bool multiCol
     YGroupSpace = Yshift / 2;
     YTracesRasterSeparator = Yshift / 2;
     //rasterHeight =  static_cast<int>(floor(0.5 + static_cast<float>(traceVspace)/3));
-    YRasterSpace = rasterHeight/3;
+    YRasterSpace = rasterHeight_/3;
 
     ordinateMax = 0;
     abscissaMin = 0;
@@ -159,22 +159,22 @@ TraceView::TraceView(TracesProvider& tracesProvider,bool greyScale,bool multiCol
 
 
     //The initial offset for each channel is set to zero.
-    if (channelOffsets.isEmpty())
+    if (channelOffsets_.isEmpty())
         for(int i = 0; i < nbChannels; ++i)
-            channelOffsets.append(0);
+            channelOffsets_.append(0);
 
     //The initial amplitude and factor for each channel.
-    if (gains.isEmpty()) {
-        setGains(unitGain,acquisitionGain);
+    if (gains_.isEmpty()) {
+        setGains(unitGain_,acquisitionGain_);
     } else {
         //Compute alpha: (3.traceVspace) / (Utheta . acquisitionGain)
         //Utheta: amplitude maximal of theta in milivolts, 0.4 mv
         alpha =  static_cast<float>(static_cast<float>(3 * traceVspace) /
-                                    static_cast<float>(0.4 *  static_cast<float>(acquisitionGain)));
+                                    static_cast<float>(0.4 *  static_cast<float>(acquisitionGain_)));
         //factor = alpha * (4/3)^gain
         for(int i = 0; i < nbChannels; ++i){
-            if (i<gains.count()) {
-               float Yfactor = static_cast<float>(alpha * pow(0.75,gains[i]));
+            if (i<gains_.count()) {
+               float Yfactor = static_cast<float>(alpha * pow(0.75,gains_[i]));
                channelFactors.append(Yfactor);
             }
         }
@@ -194,7 +194,7 @@ TraceView::TraceView(TracesProvider& tracesProvider,bool greyScale,bool multiCol
     // BEFORE any requestData() call — so only the very last emit
     // in a given request batch can see all-ready and trigger
     // update().
-    connect(&tracesProvider, &TracesProvider::dataReady, this,
+    connect(&tracesProvider_, &TracesProvider::dataReady, this,
         static_cast<void(TraceView::*)(Array<dataType>&,QObject*)>(&TraceView::dataAvailable));
 
     //Set the display of the labels, the default is to hide them, if need it change that.
@@ -206,7 +206,7 @@ TraceView::TraceView(TracesProvider& tracesProvider,bool greyScale,bool multiCol
 
     //compute the size of the window if the display is not on multicolumns,
     //in that case the viewport needs to be compute before.
-    if (!multiColumns) updateWindow();
+    if (!multiColumns_) updateWindow();
 
     //Create the cursors
     measureCursor = QCursor(QPixmap(":/shared-cursors/measure_cursor"),0,0);
@@ -225,7 +225,7 @@ TraceView::TraceView(TracesProvider& tracesProvider,bool greyScale,bool multiCol
     scaleBackgroundImage();
 
     //Get the data.
-    tracesProvider.requestData(startTime,endTime,this,startTimeInRecordingUnits);
+    tracesProvider_.requestData(startTime,endTime,this,startTimeInRecordingUnits);
     requestOverlayData();
 }
 
@@ -293,13 +293,13 @@ bool TraceView::allProvidersReady() const
     return allClustersReady() && allEventsReady();
 }
 
-void TraceView::dataAvailable(Array<dataType>& data,QObject* initiator)
+void TraceView::dataAvailable(Array<dataType>& data_,QObject* initiator)
 {
     //If another widget was the initiator of the request, ignore the data.
     if (initiator != this)
         return;
 
-    if (data.nbOfRows() == 0){
+    if (data_.nbOfRows() == 0){
         QApplication::restoreOverrideCursor();
 
         QMessageBox::critical(this, tr("IO Error"),tr("An error has occured, the data file could not be opened or the file size is incorrect."));
@@ -307,7 +307,7 @@ void TraceView::dataAvailable(Array<dataType>& data,QObject* initiator)
         return;
     }
 
-    this->data = data;
+    this->data = data_;
     dataReady = true;
     updateWindow();
     // A Ctrl+drag pan that paged the time window keeps its zoomed rectangle (the window
@@ -421,7 +421,7 @@ void TraceView::removeOverlayProvider(TracesProvider *prov)
     }
 }
 
-void TraceView::overlayDataAvailable(Array<dataType>& data, QObject* initiator)
+void TraceView::overlayDataAvailable(Array<dataType>& data_, QObject* initiator)
 {
     // Providers are shared across multiple TraceViews (one per
     // NeuroscopeView).  Only consume the emission whose request we
@@ -437,7 +437,7 @@ void TraceView::overlayDataAvailable(Array<dataType>& data, QObject* initiator)
     for (Overlay &o : overlays) {
         if (o.provider != src) continue;
 
-        if (data.nbOfRows() == 0) {
+        if (data_.nbOfRows() == 0) {
             // The overlay is shorter than the base trace's currently
             // displayed window — paint nothing for it this frame
             // rather than throwing up a dialog (this is a normal
@@ -446,7 +446,7 @@ void TraceView::overlayDataAvailable(Array<dataType>& data, QObject* initiator)
             o.ready = false;
             o.data  = Array<dataType>();
         } else {
-            o.data  = data;
+            o.data  = data_;
             o.ready = true;
         }
         update();
@@ -466,13 +466,13 @@ void TraceView::requestOverlayData()
     }
 }
 
-void TraceView::dataAvailable(Array<dataType>& data,QObject* initiator,const QString &providerName){
+void TraceView::dataAvailable(Array<dataType>& data_,QObject* initiator,const QString &providerName){
     //If another widget was the initiator of the request, ignore the data.
     if (initiator != this)
         return;
     ClusterData* clusterData = clustersData[providerName];
     clusterData->setStatus(true);
-    clusterData->setData(data);
+    clusterData->setData(data_);
 
     if (dataReady && allProvidersReady()){
         changeCursor();
@@ -550,13 +550,13 @@ void TraceView::updateClusterData(bool active){
 
 }
 
-void TraceView::displayTimeFrame(long start,long timeFrameWidth){
+void TraceView::displayTimeFrame(long start,long timeFrameWidth_){
     startTime = start;
-    endTime = start + timeFrameWidth;
-    if (this->timeFrameWidth != timeFrameWidth)
+    endTime = start + timeFrameWidth_;
+    if (this->timeFrameWidth != timeFrameWidth_)
         nbSamplesModified = true;
 
-    this->timeFrameWidth = timeFrameWidth;
+    this->timeFrameWidth = timeFrameWidth_;
 
     //Request the data
     dataReady = false;
@@ -923,16 +923,16 @@ void TraceView::setClusterVerticalLines(bool lines){
     update();
 }
 
-void TraceView::setClusterRaster(bool raster){
-    this->raster = raster;
+void TraceView::setClusterRaster(bool raster_){
+    this->raster = raster_;
 
     //Everything has to be redraw
     updateWindow();
     update();
 }
 
-void TraceView::setClusterWaveforms(bool waveforms){
-    this->waveforms = waveforms;
+void TraceView::setClusterWaveforms(bool waveforms_){
+    this->waveforms = waveforms_;
 
     //Everything has to be redraw
     drawContentsMode = REDRAW;
@@ -1045,14 +1045,14 @@ void TraceView::groupsModified(bool active){
         update();
 }
 
-void TraceView::setGains(int gain,int acquisitionGain){
+void TraceView::setGains(int gain,int acquisitionGain_){
     unitGain = gain;
-    this->acquisitionGain = acquisitionGain;
+    this->acquisitionGain = acquisitionGain_;
 
     //Compute alpha: (3.traceVspace) / (Utheta . acquisitionGain)
     //Utheta: amplitude maximal of theta in milivolts, 0.4 mv
     alpha =  static_cast<float>(static_cast<float>(3 * traceVspace) /
-                                static_cast<float>(0.4 *  static_cast<float>(acquisitionGain)));
+                                static_cast<float>(0.4 *  static_cast<float>(acquisitionGain_)));
 
     //factor = alpha * (4/3)^gain, gain equals 0 at the beginning
     gains.clear();
@@ -1769,32 +1769,32 @@ void TraceView::drawTraces( const QList<int>& channels,bool highlight)
                     dataType clusterId = currentData(2,i);
 
                     if (clusterList.contains(clusterId)){
-                        QColor color = colors->color(clusterId);
+                        QColor color2 = colors->color(clusterId);
                         for(int j = currentIndex; j <= nbSamples;++j){
                             if (firstIndex > traceInfo(1,j)) continue;//case 1
                             else if (firstIndex == traceInfo(1,j)){//case 2
-                                QPolygon trace(nbWaveformSamples);
+                                QPolygon trace2(nbWaveformSamples);
                                 int pos = 0;
                                 for(int k = firstIndex;k<= lastIndex;++k){
-                                    trace.setPoint(pos,traceInfo(2,k),traceInfo(3,k));
+                                    trace2.setPoint(pos,traceInfo(2,k),traceInfo(3,k));
                                     pos++;
                                 }
                                 if (highlight){
-                                    QPen pen(color,2);
+                                    QPen pen(color2,2);
                                     pen.setCosmetic(true);
                                     painter.setPen(pen);
-                                    painter.drawPolyline(trace);
+                                    painter.drawPolyline(trace2);
                                 }
                                 else{
                                     QPen pen(palette().color(backgroundRole()),2);
                                     pen.setCosmetic(true);
                                     painter.setPen(pen);
-                                    painter.drawPolyline(trace);
-                                    pen.setColor(color);
+                                    painter.drawPolyline(trace2);
+                                    pen.setColor(color2);
                                     pen.setWidth(1);
                                     pen.setCosmetic(true);
                                     painter.setPen(pen);
-                                    painter.drawPolyline(trace);
+                                    painter.drawPolyline(trace2);
                                 }
                                 currentIndex = firstIndex;
                                 break;
@@ -1848,10 +1848,10 @@ void TraceView::drawTraces(QPainter& painter){
                 QPen pen(Qt::DotLine);
                 pen.setCosmetic(true);
 
-                QMap<QString, QList<int> >::Iterator iterator;
-                for(iterator = selectedEvents.begin(); iterator != selectedEvents.end(); ++iterator){
-                    QList<int> eventList = iterator.value();
-                    QString providerName = iterator.key();
+                QMap<QString, QList<int> >::Iterator iterator3;
+                for(iterator3 = selectedEvents.begin(); iterator3 != selectedEvents.end(); ++iterator3){
+                    QList<int> eventList = iterator3.value();
+                    QString providerName = iterator3.key();
                     if (eventList.size() == 0 || eventsData[providerName] == 0) continue;
                     ItemColors* colors = providerItemColors[providerName];
                     Array<dataType>& currentData = static_cast<EventData*>(eventsData[providerName])->getTimes();
@@ -1986,8 +1986,8 @@ void TraceView::drawTraces(QPainter& painter){
                     if (!waveforms || (waveforms && !areClustersToDraw) || (waveforms && areClustersToDraw && !selectedClusters.contains(clusterFileId))){
                         QPolygon trace(nbSamples);
                         for(int i = 0; i < nbSamples;++i){
-                            int y = positions[j] - static_cast<long>(data(i + 1,channelId + 1) * channelFactors[channelId]);
-                            trace.setPoint(i,X + x,y);
+                            int y2 = positions[j] - static_cast<long>(data(i + 1,channelId + 1) * channelFactors[channelId]);
+                            trace.setPoint(i,X + x,y2);
                             x += Xstep;
                         }
                         painter.drawPolyline(trace);
@@ -1997,11 +1997,11 @@ void TraceView::drawTraces(QPainter& painter){
                         Array<dataType> traceInfo(3,nbSamples);
                         QPolygon trace(nbSamples);
                         for(int i = 1; i <= nbSamples;++i){
-                            int y = positions[j] - static_cast<long>(data(i,channelId + 1) * channelFactors[channelId]);
-                            trace.setPoint(i - 1,X + x,y);
+                            int y2 = positions[j] - static_cast<long>(data(i,channelId + 1) * channelFactors[channelId]);
+                            trace.setPoint(i - 1,X + x,y2);
                             traceInfo(1,i) = i;
                             traceInfo(2,i) = X + x;
-                            traceInfo(3,i) = y;
+                            traceInfo(3,i) = y2;
                             x += Xstep;
                         }
                         painter.drawPolyline(trace);
@@ -2021,22 +2021,22 @@ void TraceView::drawTraces(QPainter& painter){
                             dataType clusterId = currentData(2,i);
 
                             if (clusterList.contains(clusterId)){
-                                QColor color = colors->color(clusterId);
-                                QPen pen(color,1);
-                                if (mSelectedChannels.contains(channelId)) pen.setWidth(2);
-                                pen.setCosmetic(true);
-                                painter.setPen(pen);
+                                QColor color2 = colors->color(clusterId);
+                                QPen pen2(color2,1);
+                                if (mSelectedChannels.contains(channelId)) pen2.setWidth(2);
+                                pen2.setCosmetic(true);
+                                painter.setPen(pen2);
 
-                                for(int j = currentIndex; j <= nbSamples;++j){
-                                    if (firstIndex > traceInfo(1,j)) continue;//case 1
-                                    else if (firstIndex == traceInfo(1,j)){//case 2
-                                        QPolygon trace(nbWaveformSamples);
+                                for(int j2 = currentIndex; j2 <= nbSamples;++j2){
+                                    if (firstIndex > traceInfo(1,j2)) continue;//case 1
+                                    else if (firstIndex == traceInfo(1,j2)){//case 2
+                                        QPolygon trace2(nbWaveformSamples);
                                         int pos = 0;
                                         for(int k = firstIndex;k<= lastIndex;++k){
-                                            trace.setPoint(pos,traceInfo(2,k),traceInfo(3,k));
+                                            trace2.setPoint(pos,traceInfo(2,k),traceInfo(3,k));
                                             pos++;
                                         }
-                                        painter.drawPolyline(trace);
+                                        painter.drawPolyline(trace2);
                                         currentIndex = firstIndex;
                                         break;
                                     }
@@ -2081,7 +2081,7 @@ void TraceView::drawTraces(QPainter& painter){
 
             //Loop on all the selected clusters (first on the cluster files containing selected clusters) if the raster is asked.
             if (raster && nbClusters != 0){
-                int y = Y0Raster;
+                int y2 = Y0Raster;
 
                 QList<int> clusterFileList = (*groupClusterFiles)[*iterator];
 
@@ -2116,15 +2116,15 @@ void TraceView::drawTraces(QPainter& painter){
                     for(clusterIterator = clusterList.begin(); clusterIterator != clusterList.end(); ++clusterIterator){
                         const QString identifier = QString::fromLatin1("%1-%2").arg(providerName).arg(*clusterIterator);
                         clustersOrder.append(identifier);
-                        rasterOrdinates.append(-y);
+                        rasterOrdinates.append(-y2);
                         rasterAbscisses.append(X);
 
                         QPen pen(colors->color(*clusterIterator));
                         pen.setCosmetic(true);
                         penById.insert(static_cast<dataType>(*clusterIterator), pen);
-                        yById.insert(static_cast<dataType>(*clusterIterator), y);
+                        yById.insert(static_cast<dataType>(*clusterIterator), y2);
 
-                        y -= (rasterHeight + YRasterSpace);
+                        y2 -= (rasterHeight + YRasterSpace);
                     }
 
                     // Single O(S) draw pass, keeping the painter pen hot
@@ -2300,8 +2300,8 @@ void TraceView::drawTraces(QPainter& painter){
                     if (!waveforms || (waveforms && !areClustersToDraw) || (waveforms && areClustersToDraw && !selectedClusters.contains(clusterFileId))){
                         QPolygon trace(nbSamples);
                         for(int i = 0; i < nbSamples;++i){
-                            int y = positions[j] - static_cast<long>(data(i + 1,channelId + 1) * channelFactors[channelId]);
-                            trace.setPoint(i,X,y);
+                            int y2 = positions[j] - static_cast<long>(data(i + 1,channelId + 1) * channelFactors[channelId]);
+                            trace.setPoint(i,X,y2);
                             X += Xstep;
                         }
                         painter.drawPolyline(trace);
@@ -2311,11 +2311,11 @@ void TraceView::drawTraces(QPainter& painter){
                         Array<dataType> traceInfo(3,nbSamples);
                         QPolygon trace(nbSamples);
                         for(int i = 1; i <= nbSamples;++i){
-                            int y = positions[j] - static_cast<long>(data(i,channelId + 1) * channelFactors[channelId]);
-                            trace.setPoint(i - 1,X,y);
+                            int y2 = positions[j] - static_cast<long>(data(i,channelId + 1) * channelFactors[channelId]);
+                            trace.setPoint(i - 1,X,y2);
                             traceInfo(1,i) = i;
                             traceInfo(2,i) = X;
-                            traceInfo(3,i) = y;
+                            traceInfo(3,i) = y2;
                             X += Xstep;
                         }
                         painter.drawPolyline(trace);
@@ -2336,24 +2336,24 @@ void TraceView::drawTraces(QPainter& painter){
                             dataType clusterId = currentData(2,i);
 
                             if (clusterList.contains(clusterId)){
-                                QColor color = colors->color(clusterId);
-                                QPen pen(color,1);
+                                QColor color2 = colors->color(clusterId);
+                                QPen pen2(color2,1);
 
                                 if (mSelectedChannels.contains(channelId))
-                                    pen.setWidth(2);
-                                pen.setCosmetic(true);
-                                painter.setPen(pen);
+                                    pen2.setWidth(2);
+                                pen2.setCosmetic(true);
+                                painter.setPen(pen2);
 
-                                for(int j = currentIndex; j <= nbSamples;++j){
-                                    if (firstIndex > traceInfo(1,j)) continue;//case 1
-                                    else if (firstIndex == traceInfo(1,j)){//case 2
-                                        QPolygon trace(nbWaveformSamples);
+                                for(int j2 = currentIndex; j2 <= nbSamples;++j2){
+                                    if (firstIndex > traceInfo(1,j2)) continue;//case 1
+                                    else if (firstIndex == traceInfo(1,j2)){//case 2
+                                        QPolygon trace2(nbWaveformSamples);
                                         int pos = 0;
                                         for(int k = firstIndex;k<= lastIndex;++k){
-                                            trace.setPoint(pos,traceInfo(2,k),traceInfo(3,k));
+                                            trace2.setPoint(pos,traceInfo(2,k),traceInfo(3,k));
                                             pos++;
                                         }
-                                        painter.drawPolyline(trace);
+                                        painter.drawPolyline(trace2);
                                         currentIndex = firstIndex;
                                         break;
                                     }
@@ -2402,12 +2402,12 @@ void TraceView::drawTraces(QPainter& painter){
         if (raster && nbClusters != 0){
             Y = Y0Raster;
 
-            QMap<int,QList<int> >::Iterator iterator;
-            for(iterator = selectedClusters.begin(); iterator != selectedClusters.end(); ++iterator){
-                QList<int> clusterList = iterator.value();
+            QMap<int,QList<int> >::Iterator iterator3;
+            for(iterator3 = selectedClusters.begin(); iterator3 != selectedClusters.end(); ++iterator3){
+                QList<int> clusterList = iterator3.value();
                 if (clusterList.isEmpty())
                     continue;
-                QString providerName = QString::number(iterator.key());
+                QString providerName = QString::number(iterator3.key());
                 ItemColors* colors = providerItemColors[providerName];
                 Array<dataType>& currentData = static_cast<ClusterData*>(clustersData[providerName])->getData();
                 int nbSpikes = currentData.nbOfColumns();
@@ -3844,14 +3844,14 @@ void TraceView::drawCalibrationScale(QPainter& painter){
     painter.drawText(pTextVoltage,tr("%1 mV (x%2)").arg(screenGain,0,'f',1).arg(gain,0,'f',2));
 
     //draw the time calibration bar (a 20iest of the timeframe)
-    long timeFrameWidth = endTime - startTime;
-    long barLengthInMs = static_cast<long>(floor(0.5 + static_cast<float>(static_cast<float>(timeFrameWidth) / static_cast<float>(20))));
+    long timeFrameWidth_ = endTime - startTime;
+    long barLengthInMs = static_cast<long>(floor(0.5 + static_cast<float>(static_cast<float>(timeFrameWidth_) / static_cast<float>(20))));
 
     float width;
     if (!multiColumns) width = static_cast<float>(viewport.width());
     else width = static_cast<float>(worldToViewportWidth(Xshift) - worldToViewportWidth(XGroupSpace));
 
-    long barLengthInpx = static_cast<long>(floor(0.5 + (width / static_cast<float>(timeFrameWidth)) * static_cast<float>(barLengthInMs)));
+    long barLengthInpx = static_cast<long>(floor(0.5 + (width / static_cast<float>(timeFrameWidth_)) * static_cast<float>(barLengthInMs)));
 
     QPoint p3(viewport.right() - labelSize,viewport.bottom() - 30);
     QPoint p4(viewport.right() - labelSize - barLengthInpx,viewport.bottom() - 30);
@@ -4128,7 +4128,7 @@ void TraceView::correctZoom(QRect& r){
 
 void TraceView::addClusterProvider(ClustersProvider* clustersProvider,QString name,ItemColors* clusterColors,bool active,
                                    QList<int>& clustersToShow,QMap<int, QList<int> >* displayGroupsClusterFile,QMap<int,int>* channelsSpikeGroups,
-                                   int nbSamplesBefore,int nbSamplesAfter,const QList<int>& clustersToSkip){
+                                   int nbSamplesBefore_,int nbSamplesAfter_,const QList<int>& clustersToSkip){
 
     //Set Connection
     //
@@ -4172,8 +4172,8 @@ void TraceView::addClusterProvider(ClustersProvider* clustersProvider,QString na
 
     groupClusterFiles = displayGroupsClusterFile;
     channelClusterFiles = channelsSpikeGroups;
-    this->nbSamplesBefore = nbSamplesBefore;
-    this->nbSamplesAfter = nbSamplesAfter;
+    this->nbSamplesBefore = nbSamplesBefore_;
+    this->nbSamplesAfter = nbSamplesAfter_;
 }
 
 void TraceView::removeClusterProvider(const QString &name, bool active){
@@ -4227,10 +4227,10 @@ void TraceView::updateNoneBrowsingClusterList(const QString &providerName,const 
     clustersNotUsedForBrowsing.insert(providerName,clusters);
 }
 
-void TraceView::skipStatusChanged(const QList<int>& skippedChannels){
+void TraceView::skipStatusChanged(const QList<int>& skippedChannels_){
     this->skippedChannels.clear();
     QList<int>::const_iterator iterator;
-    for(iterator = skippedChannels.begin(); iterator != skippedChannels.end(); ++iterator){
+    for(iterator = skippedChannels_.begin(); iterator != skippedChannels_.end(); ++iterator){
         this->skippedChannels.append(*iterator);
     }
 }
@@ -4245,9 +4245,9 @@ void TraceView::clusterColorUpdate(const QColor &c, const QString &name, int clu
     }
 }
 
-void TraceView::updateWaveformInformation(int nbSamplesBefore, int nbSamplesAfter,bool active){
-    this->nbSamplesBefore = nbSamplesBefore;
-    this->nbSamplesAfter = nbSamplesAfter;
+void TraceView::updateWaveformInformation(int nbSamplesBefore_, int nbSamplesAfter_,bool active){
+    this->nbSamplesBefore = nbSamplesBefore_;
+    this->nbSamplesAfter = nbSamplesAfter_;
 
     if (active){
         drawContentsMode = REDRAW ;
@@ -4286,7 +4286,7 @@ void TraceView::print(QPainter& printPainter,int width, int /*height*/,bool whit
         back.setLeft(r.left() - static_cast<long>(xMargin * widthRatio));
 
     QColor colorLegendTmp = colorLegend;
-    QColor background= palette().color(backgroundRole());
+    QColor background_= palette().color(backgroundRole());
     if (whiteBackground){
         colorLegend = Qt::black;
         QPalette palette;
@@ -4315,7 +4315,7 @@ void TraceView::print(QPainter& printPainter,int width, int /*height*/,bool whit
     if (whiteBackground){
         colorLegend = colorLegendTmp;
         QPalette palette;
-        palette.setColor(backgroundRole(), background);
+        palette.setColor(backgroundRole(), background_);
         setPalette(palette);
     }
 
@@ -4478,7 +4478,7 @@ void TraceView::showNextEvent(){
 
         if (!selectedEvents.isEmpty() && idsToBrowse.count() != 0){
             setCursor(Qt::WaitCursor);
-            long timeFrameWidth = endTime - startTime;
+            long timeFrameWidth_ = endTime - startTime;
             nextEventProvider.first.clear();
             nextEventProvider.second = 0;
             QHashIterator<QString, EventData*> iterator(eventsData);
@@ -4486,7 +4486,7 @@ void TraceView::showNextEvent(){
                 iterator.next();
                 QList<int> ids = idsToBrowse[iterator.key()];
                 if (!static_cast<EventData*>(iterator.value())->status() && ids.size() != 0)
-                    static_cast<EventsProvider*>(eventProviders[iterator.key()])->requestNextEventData(startTime,timeFrameWidth,ids,this);
+                    static_cast<EventsProvider*>(eventProviders[iterator.key()])->requestNextEventData(startTime,timeFrameWidth_,ids,this);
             }
         }
     }
@@ -4526,7 +4526,7 @@ void TraceView::showPreviousEvent(){
 
         if (!selectedEvents.isEmpty() && idsToBrowse.count() != 0){
             setCursor(Qt::WaitCursor);
-            long timeFrameWidth = endTime - startTime;
+            long timeFrameWidth_ = endTime - startTime;
             previousEventProvider.first.clear();
             previousEventProvider.second = 0;
             QHashIterator<QString, EventData*> iterator(eventsData);
@@ -4534,7 +4534,7 @@ void TraceView::showPreviousEvent(){
                 iterator.next();
                 QList<int> ids = idsToBrowse[iterator.key()];
                 if (!static_cast<EventData*>(iterator.value())->status() && ids.size() != 0)
-                    static_cast<EventsProvider*>(eventProviders[iterator.key()])->requestPreviousEventData(startTime,timeFrameWidth,ids,this);
+                    static_cast<EventsProvider*>(eventProviders[iterator.key()])->requestPreviousEventData(startTime,timeFrameWidth_,ids,this);
             }
         }
     }
@@ -4561,17 +4561,17 @@ void TraceView::nextEventDataAvailable(Array<dataType>& times,Array<int>& ids,QO
 
     //if the new start time is equals to the current startTime do not do anything
     if (ready && nextEventProvider.second != startTime && nextEventProvider.second < length){
-        long timeFrameWidth = endTime - startTime;
-        if ((nextEventProvider.second + timeFrameWidth > length)){
+        long timeFrameWidth_ = endTime - startTime;
+        if ((nextEventProvider.second + timeFrameWidth_ > length)){
             //new start time =  length - timeFrameWidth
             //update the traceWidget time widgets and retrieve the data for the new start time for all the providers.
             eventProviderToSkip.clear();
-            emit setStartAndDuration(length - timeFrameWidth,timeFrameWidth);
+            emit setStartAndDuration(length - timeFrameWidth_,timeFrameWidth_);
         }
         else{
             eventProviderToSkip = nextEventProvider.first;
             //update the traceWidget time widgets and retreive the data for the new start time for all the providers except the one containing the data for the new start time.
-            emit setStartAndDuration(nextEventProvider.second,timeFrameWidth);
+            emit setStartAndDuration(nextEventProvider.second,timeFrameWidth_);
         }
     }
     else if (ready && (nextEventProvider.second == startTime || nextEventProvider.second > length)){
@@ -4605,15 +4605,15 @@ void TraceView::previousEventDataAvailable(Array<dataType>& times,Array<int>& id
     const bool ready = allEventsReady();
 
     if (ready && previousEventProvider.second != startTime && previousEventProvider.second < length){
-        long timeFrameWidth = endTime - startTime;
-        if (previousEventProvider.second + timeFrameWidth > length){
+        long timeFrameWidth_ = endTime - startTime;
+        if (previousEventProvider.second + timeFrameWidth_ > length){
             eventProviderToSkip.clear();
-            emit setStartAndDuration(length - timeFrameWidth,timeFrameWidth);
+            emit setStartAndDuration(length - timeFrameWidth_,timeFrameWidth_);
         }
         else{
             eventProviderToSkip = previousEventProvider.first;
             //update the traceWidget time widgets and retreive the data for the new start time for all the providers except the one containing the data for the new start time.
-            emit setStartAndDuration(previousEventProvider.second,timeFrameWidth);
+            emit setStartAndDuration(previousEventProvider.second,timeFrameWidth_);
         }
     }
     //if the new start time is equals to the current one or superior to the recording length do not do anything
@@ -4622,14 +4622,14 @@ void TraceView::previousEventDataAvailable(Array<dataType>& times,Array<int>& id
 
     }
     else if (ready && previousEventProvider.second > length){
-        long timeFrameWidth = endTime - startTime;
+        long timeFrameWidth_ = endTime - startTime;
         previousEventProvider.first.clear();
         previousEventProvider.second = 0;
         QHashIterator<QString, EventData*> iterator(eventsData);
         while (iterator.hasNext()) {
             iterator.next();
             QList<int> selectedIds = selectedEvents[iterator.key()];
-            static_cast<EventsProvider*>(eventProviders[iterator.key()])->requestPreviousEventData(startTime,timeFrameWidth,selectedIds,this);
+            static_cast<EventsProvider*>(eventProviders[iterator.key()])->requestPreviousEventData(startTime,timeFrameWidth_,selectedIds,this);
         }
     }
 }
@@ -4833,7 +4833,7 @@ void TraceView::showNextCluster(){
 
         if (!selectedClusters.isEmpty() && idsToBrowse.count() != 0){
             setCursor(Qt::WaitCursor);
-            long timeFrameWidth = endTime - startTime;
+            long timeFrameWidth_ = endTime - startTime;
             nextClusterProvider.first.clear();
             nextClusterProvider.second = 0;
             previousStartTimeInRecordingUnits = startTimeInRecordingUnits;
@@ -4843,7 +4843,7 @@ void TraceView::showNextCluster(){
                 QList<int> ids = idsToBrowse[iterator.key().toInt()];
 
                 if (!static_cast<ClusterData*>(iterator.value())->status() && !ids.isEmpty())
-                    static_cast<ClustersProvider*>(clusterProviders[iterator.key()])->requestNextClusterData(startTime,timeFrameWidth,ids,this,startTimeInRecordingUnits);
+                    static_cast<ClustersProvider*>(clusterProviders[iterator.key()])->requestNextClusterData(startTime,timeFrameWidth_,ids,this,startTimeInRecordingUnits);
             }
         }
     }
@@ -4883,7 +4883,7 @@ void TraceView::showPreviousCluster(){
 
         if (!selectedClusters.isEmpty() && idsToBrowse.count() != 0){
             setCursor(Qt::WaitCursor);
-            long timeFrameWidth = endTime - startTime;
+            long timeFrameWidth_ = endTime - startTime;
             previousClusterProvider.first.clear();
             previousClusterProvider.second = 0;
             previousStartTimeInRecordingUnits = startTimeInRecordingUnits;
@@ -4892,13 +4892,13 @@ void TraceView::showPreviousCluster(){
                 iterator.next();
                 QList<int> ids = idsToBrowse[iterator.key().toInt()];
                 if (!static_cast<ClusterData*>(iterator.value())->status() && ids.size() != 0)
-                    static_cast<ClustersProvider*>(clusterProviders[iterator.key()])->requestPreviousClusterData(startTime,timeFrameWidth,ids,this,startTimeInRecordingUnits);
+                    static_cast<ClustersProvider*>(clusterProviders[iterator.key()])->requestPreviousClusterData(startTime,timeFrameWidth_,ids,this,startTimeInRecordingUnits);
             }
         }
     }
 }
 
-void TraceView::nextClusterDataAvailable(Array<dataType>& data,QObject* initiator,QString providerName,long startingTime,long startingTimeInRecordingUnits){
+void TraceView::nextClusterDataAvailable(Array<dataType>& data_,QObject* initiator,QString providerName,long startingTime,long startingTimeInRecordingUnits){
     //If another widget was the initiator of the request, ignore the data.
     if (initiator != this)
         return;
@@ -4907,7 +4907,7 @@ void TraceView::nextClusterDataAvailable(Array<dataType>& data,QObject* initiato
     ClusterData* clusterData = clustersData[providerName];
     if (startingTime != startTime && startingTime < length){
         clusterData->setStatus(true);
-        clusterData->setData(data);
+        clusterData->setData(data_);
     }
     else clusterData->setStatus(true);
 
@@ -4922,18 +4922,18 @@ void TraceView::nextClusterDataAvailable(Array<dataType>& data,QObject* initiato
 
     //if the new start time is equals to the current startTime (in recording unit) do not do anything
     if (ready && startTimeInRecordingUnits != previousStartTimeInRecordingUnits && nextClusterProvider.second < length){
-        long timeFrameWidth = endTime - startTime;
-        if (nextClusterProvider.second + timeFrameWidth > length){
+        long timeFrameWidth_ = endTime - startTime;
+        if (nextClusterProvider.second + timeFrameWidth_ > length){
             //new start time =  length - timeFrameWidth
             //update the traceWidget time widgets and retrieve the data for the new start time for all the providers.
             clusterProviderToSkip.clear();
-            emit setStartAndDuration(length - timeFrameWidth,timeFrameWidth);
+            emit setStartAndDuration(length - timeFrameWidth_,timeFrameWidth_);
         }
         else{
             clusterProviderToSkip = nextClusterProvider.first;
 
             //update the traceWidget time widgets and retrieve the data for the new start time for all the providers except the one containing the data for the new start time.
-            emit setStartAndDuration(nextClusterProvider.second,timeFrameWidth);
+            emit setStartAndDuration(nextClusterProvider.second,timeFrameWidth_);
         }
     }
     else if (ready && (startTimeInRecordingUnits == previousStartTimeInRecordingUnits || nextClusterProvider.second > length)){
@@ -4942,7 +4942,7 @@ void TraceView::nextClusterDataAvailable(Array<dataType>& data,QObject* initiato
     }
 }
 
-void TraceView::previousClusterDataAvailable(Array<dataType>& data,QObject* initiator,QString providerName,long startingTime,long startingTimeInRecordingUnits){
+void TraceView::previousClusterDataAvailable(Array<dataType>& data_,QObject* initiator,QString providerName,long startingTime,long startingTimeInRecordingUnits){
     //If another widget was the initiator of the request, ignore the data.
     if (initiator != this) return;
 
@@ -4952,7 +4952,7 @@ void TraceView::previousClusterDataAvailable(Array<dataType>& data,QObject* init
     ClusterData* clusterData = clustersData[providerName];
     if (startingTime != startTime && startingTime < length){
         clusterData->setStatus(true);
-        clusterData->setData(data);
+        clusterData->setData(data_);
     }
     else clusterData->setStatus(true);
 
@@ -4969,16 +4969,16 @@ void TraceView::previousClusterDataAvailable(Array<dataType>& data,QObject* init
     const bool ready = allClustersReady();
 
     if (ready && startTimeInRecordingUnits != previousStartTimeInRecordingUnits && previousClusterProvider.second < length){
-        long timeFrameWidth = endTime - startTime;
-        if (previousClusterProvider.second + timeFrameWidth > length){
+        long timeFrameWidth_ = endTime - startTime;
+        if (previousClusterProvider.second + timeFrameWidth_ > length){
             clusterProviderToSkip.clear();
 
-            emit setStartAndDuration(length - timeFrameWidth,timeFrameWidth);
+            emit setStartAndDuration(length - timeFrameWidth_,timeFrameWidth_);
         }
         else{
             clusterProviderToSkip = previousClusterProvider.first;
             //update the traceWidget time widgets and retrieve the data for the new start time for all the providers except the one containing the data for the new start time.
-            emit setStartAndDuration(previousClusterProvider.second,timeFrameWidth);
+            emit setStartAndDuration(previousClusterProvider.second,timeFrameWidth_);
         }
     }
     //if the new start time (in recording unit) is equals to the current one do not do anything
@@ -4989,7 +4989,7 @@ void TraceView::previousClusterDataAvailable(Array<dataType>& data,QObject* init
     //if the new start time is superior to the recording length, look up in all the files at the last timeFrameWidth of the data file
     else if (ready && previousClusterProvider.second > length){
         clusterProviderToSkip.clear();
-        long timeFrameWidth = endTime - startTime;
+        long timeFrameWidth_ = endTime - startTime;
         previousClusterProvider.first.clear();
         previousClusterProvider.second = 0;
 
@@ -4997,7 +4997,7 @@ void TraceView::previousClusterDataAvailable(Array<dataType>& data,QObject* init
         while (iterator.hasNext()) {
             iterator.next();
             QList<int> selectedIds = selectedClusters[iterator.key().toInt()];
-            static_cast<ClustersProvider*>(clusterProviders[iterator.key()])->requestPreviousClusterData(startTime,timeFrameWidth,selectedIds,this,previousStartTimeInRecordingUnits);
+            static_cast<ClustersProvider*>(clusterProviders[iterator.key()])->requestPreviousClusterData(startTime,timeFrameWidth_,selectedIds,this,previousStartTimeInRecordingUnits);
         }
     }
 }
@@ -5039,7 +5039,7 @@ void TraceView::decreaseRatio(){
     }
 }
 
-void TraceView::getCurrentEventInformation(long startTime,long endTime,QObject* initiator){
+void TraceView::getCurrentEventInformation(long startTime_,long endTime_,QObject* initiator){
     //If an event has been added or removed, make sure the information is up to date before emitting a signal with it.
     if (!eventProvidersToUpdate.isEmpty()){
         QStringList::iterator providerIterator;
@@ -5059,7 +5059,7 @@ void TraceView::getCurrentEventInformation(long startTime,long endTime,QObject* 
         while (iterator.hasNext()) {
             iterator.next();
             if (eventProvidersToUpdate.contains(iterator.key())){
-                static_cast<EventsProvider*>(eventProviders[iterator.key()])->requestData(startTime,endTime,this);
+                static_cast<EventsProvider*>(eventProviders[iterator.key()])->requestData(startTime_,endTime_,this);
                 eventProvidersToUpdate.removeAll(iterator.key());
             }
         }

@@ -173,9 +173,9 @@ int main()
             const dr::Partition q = dr::uniformPartition(tE, 6);
             std::ostringstream os;                      // default precision = 6 sig. digits
             os << "wtl 2\nnNodes " << q.nRegions() << "\n";
-            for (int r = 0; r < q.nRegions(); ++r)
-                os << "node " << r << " 31 drift-root -1 " << q.region(r).first << ' '
-                   << q.region(r).second << " 0\nmean 0\nstd 0\n";
+            for (int r2 = 0; r2 < q.nRegions(); ++r2)
+                os << "node " << r2 << " 31 drift-root -1 " << q.region(r2).first << ' '
+                   << q.region(r2).second << " 0\nmean 0\nstd 0\n";
             writeRaw("wtl_prec_old.tmp.wtl", os.str());
             const WtlForest ro = readWtl("wtl_prec_old.tmp.wtl");
             std::vector<std::pair<double,double>> w;

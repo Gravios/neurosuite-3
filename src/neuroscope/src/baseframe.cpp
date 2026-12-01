@@ -31,13 +31,13 @@
 #include "input/inputdispatcher.h"   // input::dispatch — the view seam (input overhaul S2)
 #include "input/bindingregistry.h"   // registerInput: the frame-wide ZOOM gesture (S8)
 
-BaseFrame:: BaseFrame(int Xborder,int Yborder,QWidget* parent,const QString &name,const QColor& backgroundColor,
+BaseFrame:: BaseFrame(int Xborder_,int Yborder_,QWidget* parent,const QString &name,const QColor& backgroundColor,
                       int minSize,int maxSize ,int windowTopLeft ,int windowBottomRight,int border):
     QFrame(parent),
     MIN_SIZE(minSize),MAX_SIZE(maxSize),BORDER(border),WINDOW_TOP_LEFT(windowTopLeft),WINDOW_BOTTOM_RIGHT(windowBottomRight),
     viewport(QRect()),window (QRect(QPoint(0,-WINDOW_TOP_LEFT),QPoint(WINDOW_BOTTOM_RIGHT,0))),
     firstClick(0,0),isDoubleClick(false),
-    drawContentsMode(REDRAW),Xborder(Xborder),Yborder(Yborder),isRubberBandToBeDrawn(false),
+    drawContentsMode(REDRAW),Xborder(Xborder_),Yborder(Yborder_),isRubberBandToBeDrawn(false),
     wholeHeightRectangle(false),mRubberBand(0)
 {
     setObjectName(name);

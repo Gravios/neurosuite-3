@@ -52,19 +52,19 @@ inline QColor selectionStroke()  { return QColor(0x4a, 0x9e, 0xff); }
 // ConnectorItem
 // ═══════════════════════════════════════════════════════════════════════════
 
-ConnectorItem::ConnectorItem(ProbeConnector* model,
-                             qreal width,
+ConnectorItem::ConnectorItem(ProbeConnector* model_,
+                             qreal width_,
                              QGraphicsItem* parent)
-    : QGraphicsRectItem(0.0, 0.0, width, NodeHeight, parent)
-    , model(model)
-    , width(width)
+    : QGraphicsRectItem(0.0, 0.0, width_, NodeHeight, parent)
+    , model(model_)
+    , width(width_)
 {
     // The connector is selectable (so the inspector can show its props)
     // but not movable — it's pinned by the view at a known location.
     setFlag(QGraphicsItem::ItemIsSelectable, true);
     setFlag(QGraphicsItem::ItemIsMovable,    false);
     setData(RoleItemKind, QStringLiteral("connector"));
-    setData(RoleModelPtr, QVariant::fromValue(static_cast<void*>(model)));
+    setData(RoleModelPtr, QVariant::fromValue(static_cast<void*>(model_)));
     // Z=10 — connector always above shank silhouettes.
     setZValue(10.0);
     // Suppress the default rect rendering; we paint our own.
@@ -136,17 +136,17 @@ void ConnectorItem::paint(QPainter* p,
 // ShankItem
 // ═══════════════════════════════════════════════════════════════════════════
 
-ShankItem::ShankItem(ProbeShank* model, QGraphicsItem* parent)
+ShankItem::ShankItem(ProbeShank* model_, QGraphicsItem* parent)
     : QGraphicsPolygonItem(parent)
-    , model(model)
+    , model(model_)
 {
     setFlag(QGraphicsItem::ItemIsSelectable,       true);
     setFlag(QGraphicsItem::ItemIsMovable,          true);
     setFlag(QGraphicsItem::ItemSendsGeometryChanges, true);
     setData(RoleItemKind, QStringLiteral("shank"));
-    if (model) {
-        setData(RoleObjectId, model->id);
-        setData(RoleModelPtr, QVariant::fromValue(static_cast<void*>(model)));
+    if (model_) {
+        setData(RoleObjectId, model_->id);
+        setData(RoleModelPtr, QVariant::fromValue(static_cast<void*>(model_)));
     }
     setZValue(5.0);
     setPen(Qt::NoPen);     // we paint our own
@@ -238,18 +238,18 @@ QVariant ShankItem::itemChange(GraphicsItemChange change,
 // ChannelItem
 // ═══════════════════════════════════════════════════════════════════════════
 
-ChannelItem::ChannelItem(ProbeChannel* model, QGraphicsItem* parent)
+ChannelItem::ChannelItem(ProbeChannel* model_, QGraphicsItem* parent)
     : QGraphicsEllipseItem(-Radius, -Radius, 2.0 * Radius, 2.0 * Radius, parent)
-    , model(model)
+    , model(model_)
 {
     setFlag(QGraphicsItem::ItemIsSelectable,         true);
     setFlag(QGraphicsItem::ItemIsMovable,            true);
     setFlag(QGraphicsItem::ItemSendsGeometryChanges, true);
     setData(RoleItemKind, QStringLiteral("channel"));
-    if (model) {
-        setData(RoleObjectId, QString::number(model->hardwareId));
-        setData(RoleModelPtr, QVariant::fromValue(static_cast<void*>(model)));
-        setPos(model->posUm);
+    if (model_) {
+        setData(RoleObjectId, QString::number(model_->hardwareId));
+        setData(RoleModelPtr, QVariant::fromValue(static_cast<void*>(model_)));
+        setPos(model_->posUm);
     }
     setZValue(20.0);                  // pads always above the shank silhouette
     setBrush(channelFill());
@@ -299,25 +299,25 @@ QVariant ChannelItem::itemChange(GraphicsItemChange change,
 // LogicalNodeItem
 // ═══════════════════════════════════════════════════════════════════════════
 
-LogicalNodeItem::LogicalNodeItem(Kind          kind,
-                                  void*         modelPtr,
-                                  const QString& label,
-                                  QSizeF        size,
+LogicalNodeItem::LogicalNodeItem(Kind          kind_,
+                                  void*         modelPtr_,
+                                  const QString& label_,
+                                  QSizeF        size_,
                                   QGraphicsItem* parent)
     : QGraphicsItem(parent)
-    , kind(kind)
-    , modelPtr(modelPtr)
-    , label(label)
-    , size(size)
+    , kind(kind_)
+    , modelPtr(modelPtr_)
+    , label(label_)
+    , size(size_)
 {
     setFlag(QGraphicsItem::ItemIsMovable,            true);
     setFlag(QGraphicsItem::ItemIsSelectable,         true);
     setFlag(QGraphicsItem::ItemSendsGeometryChanges, true);
     setData(RoleItemKind,
-            kind == Kind::Connector ? QStringLiteral("connector")
-          : kind == Kind::Shank     ? QStringLiteral("shank")
+            kind_ == Kind::Connector ? QStringLiteral("connector")
+          : kind_ == Kind::Shank     ? QStringLiteral("shank")
                                      : QStringLiteral("channel"));
-    setData(RoleModelPtr, QVariant::fromValue(modelPtr));
+    setData(RoleModelPtr, QVariant::fromValue(modelPtr_));
 }
 
 LogicalNodeItem::~LogicalNodeItem()
@@ -433,13 +433,13 @@ QVariant LogicalNodeItem::itemChange(GraphicsItemChange change,
 // LogicalEdgeItem
 // ═══════════════════════════════════════════════════════════════════════════
 
-LogicalEdgeItem::LogicalEdgeItem(LogicalNodeItem* src, LogicalNodeItem* dst)
-    : src(src)
-    , dst(dst)
+LogicalEdgeItem::LogicalEdgeItem(LogicalNodeItem* src_, LogicalNodeItem* dst_)
+    : src(src_)
+    , dst(dst_)
 {
     setZValue(-1.0);   // edges render under nodes
-    if (src) src->addEdge(this);
-    if (dst) dst->addEdge(this);
+    if (src_) src_->addEdge(this);
+    if (dst_) dst_->addEdge(this);
     recalcGeometry();
 }
 

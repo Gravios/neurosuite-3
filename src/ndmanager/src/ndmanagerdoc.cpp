@@ -48,8 +48,8 @@
 
 using namespace ndmanager;
 
-ndManagerDoc::ndManagerDoc(QWidget* parent)
-    :parent(parent)
+ndManagerDoc::ndManagerDoc(QWidget* parent_)
+    :parent(parent_)
 {
 }
 

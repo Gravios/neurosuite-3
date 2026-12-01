@@ -30,9 +30,9 @@ public:
     NeuroscopeYamlReader()  = default;
     ~NeuroscopeYamlReader() = default;
 
-    bool parseFile(const QString& path, fileType type = PARAMETER)
+    bool parseFile(const QString& path, fileType type_ = PARAMETER)
     {
-        this->type = type;
+        this->type = type_;
         bool ok = reader.parseFile(path);
         if (ok) {
             // Pre-load video info so all getters below are O(1).

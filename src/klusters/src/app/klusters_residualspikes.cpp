@@ -196,9 +196,9 @@ bool KlustersApp::writeResidualStage(const KlustersDoc::ResidualSpikes& found, Q
         if (named.ok && named.nSpikes == static_cast<int64_t>(n) && named.rows.size() + sharedTimes.size() == n) {
             al.added = named.rows;
             al.ok = true;
-            std::size_t k = 0, j = 0;
+            std::size_t k2 = 0, j = 0;
             for (std::size_t r = 0; r < n && al.ok; ++r) {
-                if (k < al.added.size() && al.added[k] == static_cast<int64_t>(r)) { ++k; continue; }
+                if (k2 < al.added.size() && al.added[k2] == static_cast<int64_t>(r)) { ++k2; continue; }
                 if (cr.times[r] != sharedTimes[j++])
                     al = {false, {}, "shared row " + std::to_string(j - 1) + " has another time in the stage"};
             }
@@ -206,15 +206,15 @@ bool KlustersApp::writeResidualStage(const KlustersDoc::ResidualSpikes& found, Q
             al = ar::alignByTimes(sharedTimes, cr.times);
             const QString ownSpk = doc->ownOfStage(QString::fromStdString(neurosuite::custody::resolve(base, "spk", grp, aSpk.method).path));
             const QString sharedSpk = sharedOfRead(ownSpk);
-            const int64_t rec = ar::recordBytes(sharedSpk.toStdString(), 0, static_cast<int64_t>(sharedTimes.size()));
+            const int64_t rec2 = ar::recordBytes(sharedSpk.toStdString(), 0, static_cast<int64_t>(sharedTimes.size()));
             std::ifstream fo(QFile::encodeName(ownSpk).toStdString(), std::ios::binary);
             std::ifstream fs(QFile::encodeName(sharedSpk).toStdString(), std::ios::binary);
-            if (al.ok && rec > 0 && ownSpk != sharedSpk && fo && fs) {
-                std::vector<char> a(static_cast<std::size_t>(rec)), b(static_cast<std::size_t>(rec));
-                auto at = [rec](std::ifstream& f, int64_t row, std::vector<char>& out) {
+            if (al.ok && rec2 > 0 && ownSpk != sharedSpk && fo && fs) {
+                std::vector<char> a(static_cast<std::size_t>(rec2)), b(static_cast<std::size_t>(rec2));
+                auto at = [rec2](std::ifstream& f, int64_t row, std::vector<char>& out) {
                     f.clear();
-                    f.seekg(row * rec);
-                    return static_cast<bool>(f.read(out.data(), rec));
+                    f.seekg(row * rec2);
+                    return static_cast<bool>(f.read(out.data(), rec2));
                 };
                 al = ar::resolveTies(sharedTimes, cr.times, al, [&](int64_t p, int64_t j) {
                     return at(fo, p, a) && at(fs, j, b) && a == b;
@@ -275,10 +275,10 @@ bool KlustersApp::writeResidualStage(const KlustersDoc::ResidualSpikes& found, Q
     const bool addedOnly = fullCopyWhy.isEmpty();
     // A row-indexed file of the new stage: its added rows beside the shared file, or the whole file.
     auto writeRows = [&](const QString& sharedPath, const std::vector<char>& headerBytes, const char* rows,
-                         int64_t rec, const std::function<bool()>& whole) {
+                         int64_t rec2, const std::function<bool()>& whole) {
         if (!addedOnly) return whole();
         const std::string delta = ar::deltaPathFor(QFileInfo(sharedPath).absoluteFilePath().toStdString(), outTagS);
-        return !delta.empty() && ar::writeDelta(delta, headerBytes, rows, rec, outIdx);
+        return !delta.empty() && ar::writeDelta(delta, headerBytes, rows, rec2, outIdx);
     };
     if (!writeRows(sharedRes, {}, reinterpret_cast<const char*>(times.data()), 8,         // reinterpret_cast: raw rows
                    [&] { return writeResBinary(stagePath(base, "res", aRes.method, grp, outTagS), times); })
@@ -356,13 +356,13 @@ bool KlustersApp::writeResidualStage(const KlustersDoc::ResidualSpikes& found, Q
             if (was.ok && !carry) carriedSkipped << m;
             for (std::size_t r = 0; r < total; ++r) {
                 if (source[r] >= 0) {
-                    const int64_t k = carry ? spkxFind(was, source[r]) : -1;
-                    if (k < 0) continue;
+                    const int64_t k2 = carry ? spkxFind(was, source[r]) : -1;
+                    if (k2 < 0) continue;
                     x.rows.push_back(static_cast<int64_t>(r));
-                    x.times.push_back(was.times[static_cast<std::size_t>(k)]);
-                    const int64_t src = was.sources[static_cast<std::size_t>(k)];
+                    x.times.push_back(was.times[static_cast<std::size_t>(k2)]);
+                    const int64_t src = was.sources[static_cast<std::size_t>(k2)];
                     x.sources.push_back(src >= 0 ? newRowOf[static_cast<std::size_t>(src)] : -1);
-                    const auto from = was.records.begin() + static_cast<std::ptrdiff_t>(static_cast<std::size_t>(k) * extRec);
+                    const auto from = was.records.begin() + static_cast<std::ptrdiff_t>(static_cast<std::size_t>(k2) * extRec);
                     x.records.insert(x.records.end(), from, from + static_cast<std::ptrdiff_t>(extRec));
                     continue;
                 }

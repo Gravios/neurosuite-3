@@ -136,50 +136,50 @@ int main()
         const std::string wp = "nfio_wti_roundtrip.tmp.wti";
         check(writeWti(wp, w), "writeWti ok");
 
-        WtiIndex r = readWti(wp);
-        check(r.ok, "readWti ok");
-        check(r.version==1 && r.nSamples==nSamples && r.nChannels==nChannels
-              && r.peakSample==2 && std::fabs(r.sr-32552.0) < 1e-6, "readWti geometry round-trips");
-        check(r.rows.size()==8, "readWti row count");
-        if (r.rows.size()==8) {
-            check(r.rows[0].unitId==31 && r.rows[0].link=="drift" && r.rows[0].bin==0
-                  && r.rows[0].nSpikes==500, "wti row 0 fields");
-            check(r.rows[2].unitId==31 && r.rows[2].link=="adapt" && r.rows[2].bin==0,
+        WtiIndex r2 = readWti(wp);
+        check(r2.ok, "readWti ok");
+        check(r2.version==1 && r2.nSamples==nSamples && r2.nChannels==nChannels
+              && r2.peakSample==2 && std::fabs(r2.sr-32552.0) < 1e-6, "readWti geometry round-trips");
+        check(r2.rows.size()==8, "readWti row count");
+        if (r2.rows.size()==8) {
+            check(r2.rows[0].unitId==31 && r2.rows[0].link=="drift" && r2.rows[0].bin==0
+                  && r2.rows[0].nSpikes==500, "wti row 0 fields");
+            check(r2.rows[2].unitId==31 && r2.rows[2].link=="adapt" && r2.rows[2].bin==0,
                   "wti row 2 is the unit's first adapt bin");
-            check(r.rows[4].unitId==9 && r.rows[4].link=="drift", "wti row 4 switches unit");
-            check(std::fabs(r.rows[1].b-240.0) < 1e-6, "wti drift bin coordinate round-trips");
+            check(r2.rows[4].unitId==9 && r2.rows[4].link=="drift", "wti row 4 switches unit");
+            check(std::fabs(r2.rows[1].b-240.0) < 1e-6, "wti drift bin coordinate round-trips");
         }
 
         // view-model helpers: unit set, per-unit links, per-(unit,link) series.
-        const auto units = wtiUnits(r);
+        const auto units = wtiUnits(r2);
         check(units.size()==2 && units[0]==9 && units[1]==31, "wtiUnits -> ascending {9,31}");
-        const auto links = wtiLinks(r, 31);
+        const auto links = wtiLinks(r2, 31);
         check(links.size()==2 && links[0]=="drift" && links[1]=="adapt", "wtiLinks first-seen {drift,adapt}");
-        const auto driftSer = wtiSeries(r, 31, "drift");
+        const auto driftSer = wtiSeries(r2, 31, "drift");
         check(driftSer.size()==2 && driftSer[0].bin==0 && driftSer[1].bin==1
               && driftSer[0].row==0 && driftSer[1].row==1, "wtiSeries(31,drift) bins/rows in order");
-        const auto adaptSer = wtiSeries(r, 9, "adapt");
+        const auto adaptSer = wtiSeries(r2, 9, "adapt");
         check(adaptSer.size()==2 && adaptSer[0].row==6 && adaptSer[1].row==7,
               "wtiSeries(9,adapt) maps to that unit's .wtf records");
-        check(wtiSeries(r, 31, "nope").empty(), "wtiSeries unknown link -> empty");
+        check(wtiSeries(r2, 31, "nope").empty(), "wtiSeries unknown link -> empty");
 
         // The .wtf is a headerless .spk-layout int16 stack: one record per wti row.
-        std::vector<int16_t> wtf(static_cast<size_t>(r.rows.size()) * recVals);
+        std::vector<int16_t> wtf(static_cast<size_t>(r2.rows.size()) * recVals);
         for (size_t k = 0; k < wtf.size(); ++k) wtf[k] = static_cast<int16_t>(k % 97 - 48);
         const std::string wtfp = "nfio_wtf_roundtrip.tmp.wtf";
         check(writeSpk(wtfp, nSamples, nChannels, wtf), "writeSpk(.wtf) ok");
         SpkFile wf = readSpk(wtfp, nSamples, nChannels);
-        check(wf.ok && static_cast<std::size_t>(wf.nSpikes)==r.rows.size(),
+        check(wf.ok && static_cast<std::size_t>(wf.nSpikes)==r2.rows.size(),
               ".wtf record count == wti row count (alignment contract)");
 
         // Negative cases: bad header, version, nRows mismatch, missing file.
-        { std::ofstream bad("nfio_wti_bad.tmp.wti"); bad << "notwti 1\nnSamples 4\n"; }
+        { std::ofstream bad2("nfio_wti_bad.tmp.wti"); bad2 << "notwti 1\nnSamples 4\n"; }
         check(!readWti("nfio_wti_bad.tmp.wti").ok, "readWti rejects a bad header line");
         // v1 and v2 are both valid now (v2 adds the parent column); 3 is unknown.
-        { std::ofstream bad("nfio_wti_ver.tmp.wti"); bad << "wti 3\nnRows 0\n"; }
+        { std::ofstream bad2("nfio_wti_ver.tmp.wti"); bad2 << "wti 3\nnRows 0\n"; }
         check(!readWti("nfio_wti_ver.tmp.wti").ok, "readWti rejects an unknown version");
-        { std::ofstream bad("nfio_wti_cnt.tmp.wti");
-          bad << "wti 1\nnRows 3\nrow 0 1 drift 0 0 1 5\n"; }
+        { std::ofstream bad2("nfio_wti_cnt.tmp.wti");
+          bad2 << "wti 1\nnRows 3\nrow 0 1 drift 0 0 1 5\n"; }
         check(!readWti("nfio_wti_cnt.tmp.wti").ok, "readWti rejects a declared/actual row mismatch");
         check(!readWti("nope.wti").ok, "readWti missing file -> not ok");
 
@@ -254,19 +254,19 @@ int main()
 
         const std::string tp = "nfio_tcl_roundtrip.tmp.tcl";
         check(writeTcl(tp, reg), "writeTcl ok");
-        TclRegistry r = readTcl(tp);
-        check(r.ok && r.nClasses==4 && r.entries.size()==4, "readTcl geometry");
-        check(r.entries[0].status==TclStatus::Active && r.entries[0].label=="CA1 pyr a"
-              && r.entries[0].provenanceClu==23 && r.entries[0].provenanceStage=="gt"
-              && r.entries[0].created=="2026-10-02", "tcl active entry (label with spaces) round-trips");
-        check(r.entries[1].status==TclStatus::Merged && r.entries[1].mergedInto==0, "tcl merged:<col> round-trips");
-        check(r.entries[2].status==TclStatus::Tomb && r.entries[2].provenanceClu==41, "tcl tomb round-trips");
-        check(r.entries[3].status==TclStatus::Free && r.entries[3].label.empty()
-              && r.entries[3].provenanceClu==-1 && r.entries[3].provenanceStage.empty(),
+        TclRegistry r2 = readTcl(tp);
+        check(r2.ok && r2.nClasses==4 && r2.entries.size()==4, "readTcl geometry");
+        check(r2.entries[0].status==TclStatus::Active && r2.entries[0].label=="CA1 pyr a"
+              && r2.entries[0].provenanceClu==23 && r2.entries[0].provenanceStage=="gt"
+              && r2.entries[0].created=="2026-10-02", "tcl active entry (label with spaces) round-trips");
+        check(r2.entries[1].status==TclStatus::Merged && r2.entries[1].mergedInto==0, "tcl merged:<col> round-trips");
+        check(r2.entries[2].status==TclStatus::Tomb && r2.entries[2].provenanceClu==41, "tcl tomb round-trips");
+        check(r2.entries[3].status==TclStatus::Free && r2.entries[3].label.empty()
+              && r2.entries[3].provenanceClu==-1 && r2.entries[3].provenanceStage.empty(),
               "tcl free slot: empty fields read back empty");
 
         check(!readTcl("nope.tcl").ok, "readTcl missing file -> not ok");
-        { std::ofstream bad("nfio_tcl_bad.tmp.tcl"); bad << "nottcl 1\n"; }
+        { std::ofstream bad2("nfio_tcl_bad.tmp.tcl"); bad2 << "nottcl 1\n"; }
         check(!readTcl("nfio_tcl_bad.tmp.tcl").ok, "readTcl rejects a bad header");
 
         std::remove(tp.c_str()); std::remove("nfio_tcl_bad.tmp.tcl");

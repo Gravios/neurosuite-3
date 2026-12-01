@@ -38,22 +38,22 @@ class OutputFile : public ofstream
 		OutputFile() : filename(""),force(false),mode(ios_base::trunc) {};
 		/**
 			Constructor
-			@param	filename		output file name
-			@param	force			overwrite existing file?
-			@param	mode			text vs binary
+			@param	filename_		output file name
+			@param	force_			overwrite existing file?
+			@param	mode_			text vs binary
 		*/
-		OutputFile(string filename,bool force,ios_base::openmode mode) : filename(filename),force(force),mode(mode) {};
+		OutputFile(string filename_,bool force_,ios_base::openmode mode_) : filename(filename_),force(force_),mode(mode_) {};
 		/**
 			Destructor
 		*/
 		virtual ~OutputFile() {};
 		/**
 			Setter
-			@param	filename		output file name
-			@param	force			overwrite existing file?
-			@param	mode			text vs binary
+			@param	filename_		output file name
+			@param	force_			overwrite existing file?
+			@param	mode_			text vs binary
 		*/
-		virtual void set(string filename,bool force,ios_base::openmode mode) { this->filename = filename; this->force = force; this->mode = mode; };
+		virtual void set(string filename_,bool force_,ios_base::openmode mode_) { this->filename = filename_; this->force = force_; this->mode = mode_; };
 		/**
 			Create output file
 		*/

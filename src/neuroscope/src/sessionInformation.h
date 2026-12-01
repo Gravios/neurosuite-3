@@ -48,7 +48,7 @@ public:
    fileModification = QDateTime();//invalid QDateTime
   };
 
-  inline SessionFile(QUrl url,type fileType,QDateTime modification):fileUrl(url),fileType(fileType),fileModification(modification){};
+  inline SessionFile(QUrl url,type fileType_,QDateTime modification):fileUrl(url),fileType(fileType_),fileModification(modification){};
 
   inline ~SessionFile(){};
 
@@ -58,9 +58,9 @@ public:
   inline void setUrl(QUrl url){fileUrl = url;};
 
   /**Sets the type of the file (see SessionFile#type).
-  * @param fileType type of the file.
+  * @param fileType_ type of the file.
   */
-  inline void setType(type fileType){this->fileType = fileType;};
+  inline void setType(type fileType_){this->fileType = fileType_;};
 
   /**Sets date and time when the file was last modified.
   * @param modification modification information.
@@ -219,14 +219,14 @@ public:
   inline void setSelectedSpikeFiles(QList<QString> files){shownSpikeFiles = files;};
 
    /**Sets the channel autocenter status.
-  * @param autocenterChannels whether channels should be centered around their offset.
+  * @param autocenterChannels_ whether channels should be centered around their offset.
   */
-  inline void setAutocenterChannels(bool autocenterChannels){this->autocenterChannels = autocenterChannels;};
+  inline void setAutocenterChannels(bool autocenterChannels_){this->autocenterChannels = autocenterChannels_;};
 
    /**Sets the list of TracePosition.
-  * @param positions list of TracePosition.
+  * @param positions_ list of TracePosition.
   */
-  inline void setPositions(QList<TracePosition> positions){this->positions = positions;};
+  inline void setPositions(QList<TracePosition> positions_){this->positions = positions_;};
 
   /**Sets the list of channel ids shown in the display.
   * @param ids list of channel ids.
@@ -444,7 +444,7 @@ public:
    offset = 0;
   };
 
-  inline TracePosition(int id,int offset):id(id),offset(offset){};
+  inline TracePosition(int id_,int offset_):id(id_),offset(offset_){};
 
   inline ~TracePosition(){};
 

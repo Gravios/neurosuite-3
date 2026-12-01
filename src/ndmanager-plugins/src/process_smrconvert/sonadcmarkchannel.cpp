@@ -25,8 +25,8 @@
 #include "sonblockheaders.h"
 #include "sonfile.h"
 
-SONADCMarkChannel::SONADCMarkChannel(SONFile *file,uint16_t channel) :
-SONChannel(file,channel),
+SONADCMarkChannel::SONADCMarkChannel(SONFile *file_,uint16_t channel_) :
+SONChannel(file_,channel_),
 nWaveforms(0),
 nSamplesPerWaveform(0),
 waveform(0),

@@ -164,7 +164,7 @@ int main()
 
     // ── NEGATIVE CONTROLS ──
     const std::vector<char> good = slurp(f1);
-    auto spit = [](const std::string& p, const std::vector<char>& v) { std::ofstream(p, std::ios::binary).write(v.data(), static_cast<std::streamsize>(v.size())); };
+    auto spit = [](const std::string& p2, const std::vector<char>& v) { std::ofstream(p2, std::ios::binary).write(v.data(), static_cast<std::streamsize>(v.size())); };
     std::vector<char> bad = good; bad[0] = 'X'; spit(f2, bad);
     check(!pt::read(f2).ok, "NEGATIVE CONTROL: a bad magic is not read: " + pt::read(f2).error);
     bad = good; bad[4] = 2; spit(f2, bad);

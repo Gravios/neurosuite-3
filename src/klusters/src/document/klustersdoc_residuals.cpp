@@ -1323,8 +1323,8 @@ KlustersDoc::ExtendedRebuild KlustersDoc::rebuildExtendedRecords(const QStringLi
     std::sort(allRows.begin(), allRows.end());
 
     // ── the rows at a residual's time: (row, source collision row), nearest to the time first ──
-    struct Pair { qint64 row; qint64 source; qint64 gap; };
-    std::vector<Pair> pairs;
+    struct Pair2 { qint64 row; qint64 source; qint64 gap; };
+    std::vector<Pair2> pairs;
     for (auto it = residuals.constBegin(); it != residuals.constEnd(); ++it) {
         if (!it->bytes) continue;
         ++X.residuals;
@@ -1332,14 +1332,14 @@ KlustersDoc::ExtendedRebuild KlustersDoc::rebuildExtendedRecords(const QStringLi
         const qint64 t0 = timeOf(c) + it->madeFor;
         auto at = std::lower_bound(allRows.begin(), allRows.end(), std::make_pair(static_cast<long long>(t0 - kAlign), -1LL));
         for (; at != allRows.end() && at->first <= t0 + kAlign; ++at)
-            if (at->second != c && !residuals.contains(at->second)) pairs.push_back(Pair{at->second, c, std::llabs(at->first - t0)});
+            if (at->second != c && !residuals.contains(at->second)) pairs.push_back(Pair2{at->second, c, std::llabs(at->first - t0)});
     }
-    std::sort(pairs.begin(), pairs.end(), [](const Pair& a, const Pair& b) { return a.row != b.row ? a.row < b.row : a.gap < b.gap; });
-    pairs.erase(std::unique(pairs.begin(), pairs.end(), [](const Pair& a, const Pair& b) { return a.row == b.row; }), pairs.end());
+    std::sort(pairs.begin(), pairs.end(), [](const Pair2& a, const Pair2& b) { return a.row != b.row ? a.row < b.row : a.gap < b.gap; });
+    pairs.erase(std::unique(pairs.begin(), pairs.end(), [](const Pair2& a, const Pair2& b) { return a.row == b.row; }), pairs.end());
 
     // ── which of them the recording does not hold (in the shown method) ──
     const std::shared_ptr<const nf::SpkxFile> already = extendedRecords(shownMethod);
-    std::vector<Pair> rows;
+    std::vector<Pair2> rows;
     {
         FILE* fil = std::fopen(recording.toLocal8Bit().constData(), "rb");
         FILE* spk = std::fopen(spkOf.at(shownMethod).toLocal8Bit().constData(), "rb");
@@ -1375,9 +1375,9 @@ KlustersDoc::ExtendedRebuild KlustersDoc::rebuildExtendedRecords(const QStringLi
     X.found = static_cast<qint64>(rows.size());
 
     // ── their neighbours: the source row's own unit, displaced as the row is ──
-    struct Job { Pair p; std::vector<int> neighbours; };
+    struct Job { Pair2 p; std::vector<int> neighbours; };
     std::vector<Job> jobs;
-    for (const Pair& p : rows) {
+    for (const Pair2& p : rows) {
         Job j{p, residualNeighbours(p.source, cleanOf.value(clu[static_cast<std::size_t>(p.source)]))};
         if (static_cast<int>(j.neighbours.size()) < kMinNeighbours) { ++X.withoutNeighbours; continue; }
         jobs.push_back(std::move(j));

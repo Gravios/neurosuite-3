@@ -85,7 +85,7 @@ public:
     void setEegSamplingRate(double rate){eegSamplingRate = rate;}
 
     /**Sets the initial offset for all the field potentials.*/
-    void setOffset(int offset){this->offset = offset;}
+    void setOffset(int offset_){this->offset = offset_;}
 
     /**Sets the resolution of the acquisition system.*/
     void setResolutionIndex(int index){resolutionIndex = index;}
@@ -106,10 +106,10 @@ public:
     void setSamplingRate(double rate){videoSamplingRate = rate;}
 
     /**Sets the video image width.*/
-    void setWidth(int width){this->width = width;}
+    void setWidth(int width_){this->width = width_;}
 
     /**Sets the video image height.*/
-    void setHeight(int height){this->height = height;}
+    void setHeight(int height_){this->height = height_;}
 
     /**Sets the background image for the position view.*/
     void setBackgroundImage(const QString &image){backgroundImage = image;}

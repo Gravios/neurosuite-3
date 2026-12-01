@@ -37,10 +37,10 @@ class NCSFile : public ifstream
 	public:
 		/**
 			Constructor
-			@param	filename		input file name
-			@param	reverse		true if signals should be reversed
+			@param	filename_		input file name
+			@param	reverse_		true if signals should be reversed
 		*/
-		NCSFile(string filename,bool reverse = false) : filename(filename),reverse(reverse),frequency(-1),recordDuration(-1),nRecords(-1),t(-1),gap(-1) {};
+		NCSFile(string filename_,bool reverse_ = false) : filename(filename_),reverse(reverse_),frequency(-1),recordDuration(-1),nRecords(-1),t(-1),gap(-1) {};
 		/**
 			Constructor
 		*/
@@ -51,10 +51,10 @@ class NCSFile : public ifstream
 		virtual ~NCSFile() {};
 		/**
 			Setter
-			@param	filename		input file name
-			@param	reverse		true if signals should be reversed
+			@param	filename_		input file name
+			@param	reverse_		true if signals should be reversed
 		*/
-		virtual void set(string filename,bool reverse = false) { this->filename = filename; this->reverse = reverse; };
+		virtual void set(string filename_,bool reverse_ = false) { this->filename = filename_; this->reverse = reverse_; };
 		/**
 			Open file
 		*/

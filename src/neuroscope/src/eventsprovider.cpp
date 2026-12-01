@@ -35,21 +35,21 @@
 #include <neurosuite/core/neurofileio.h>
 
 
-EventsProvider::EventsProvider(const QString &fileUrl, double currentSamplingRate, int position): DataProvider(fileUrl),nbEvents(0),
+EventsProvider::EventsProvider(const QString &fileUrl, double currentSamplingRate_, int position): DataProvider(fileUrl),nbEvents(0),
     eventPosition(static_cast<float>(position) / 100.0),modified(false){
 
-    this->currentSamplingRate = static_cast<double>(currentSamplingRate / 1000.0);
+    this->currentSamplingRate = static_cast<double>(currentSamplingRate_ / 1000.0);
 
     //Find the event file identifier and use it as the name for the provider
     //the file name is X.id.evt (id is a 3 character identifier)
-    QString fileName = fileUrl;
-    const int startingIndex = fileName.lastIndexOf("evt");
-    if(startingIndex == static_cast<int>(fileName.length()) - 3){//X.id.evt
-        int nBStartingIndex = fileName.lastIndexOf(".",startingIndex - 2);
-        name = fileName.mid(nBStartingIndex + 1,(startingIndex - 1) - (nBStartingIndex + 1));
+    QString fileName_ = fileUrl;
+    const int startingIndex = fileName_.lastIndexOf("evt");
+    if(startingIndex == static_cast<int>(fileName_.length()) - 3){//X.id.evt
+        int nBStartingIndex = fileName_.lastIndexOf(".",startingIndex - 2);
+        name = fileName_.mid(nBStartingIndex + 1,(startingIndex - 1) - (nBStartingIndex + 1));
     } else {//X.evt.id
-        const int nBStartingIndex = fileName.lastIndexOf(".");
-        name = fileName.right(static_cast<int>(fileName.length()) - (nBStartingIndex + 1));
+        const int nBStartingIndex = fileName_.lastIndexOf(".");
+        name = fileName_.right(static_cast<int>(fileName_.length()) - (nBStartingIndex + 1));
     }
 }
 

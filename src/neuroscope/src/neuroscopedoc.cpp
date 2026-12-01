@@ -56,60 +56,60 @@
 
 extern QString version;
 
-NeuroscopeDoc::NeuroscopeDoc(QWidget* parent, ChannelPalette& displayChannelPalette, ChannelPalette& spikeChannelPalette, int channelNbDefault,
-                             double datSamplingRateDefault, double eegSamplingRateDefault, int initialOffset, int voltageRangeDefault,
-                             int amplificationDefault, float screenGainDefault, int resolutionDefault, int eventPosition, int clusterPosition,
-                             int nbSamples, int peakSampleIndex, double videoSamplingRate, int width, int height, const QString& backgroundImage,
-                             const QString &traceBackgroundImage, int rotation, int flip, bool positionsBackground)
-    : displayChannelPalette(displayChannelPalette),
-      spikeChannelPalette(spikeChannelPalette),
-      resolutionDefault(resolutionDefault),
-      channelNbDefault(channelNbDefault),
-      datSamplingRateDefault(datSamplingRateDefault),
-      eegSamplingRateDefault(eegSamplingRateDefault),
-      videoSamplingRateDefault(videoSamplingRate),
-      initialOffsetDefault(initialOffset),
-      screenGainDefault(screenGainDefault),
-      voltageRangeDefault(voltageRangeDefault),
-      amplificationDefault(amplificationDefault),
+NeuroscopeDoc::NeuroscopeDoc(QWidget* parent_, ChannelPalette& displayChannelPalette_, ChannelPalette& spikeChannelPalette_, int channelNbDefault_,
+                             double datSamplingRateDefault_, double eegSamplingRateDefault_, int initialOffset_, int voltageRangeDefault_,
+                             int amplificationDefault_, float screenGainDefault_, int resolutionDefault_, int eventPosition_, int clusterPosition_,
+                             int nbSamples_, int peakSampleIndex_, double videoSamplingRate_, int width, int height, const QString& backgroundImage_,
+                             const QString &traceBackgroundImage_, int rotation_, int flip_, bool positionsBackground)
+    : displayChannelPalette(displayChannelPalette_),
+      spikeChannelPalette(spikeChannelPalette_),
+      resolutionDefault(resolutionDefault_),
+      channelNbDefault(channelNbDefault_),
+      datSamplingRateDefault(datSamplingRateDefault_),
+      eegSamplingRateDefault(eegSamplingRateDefault_),
+      videoSamplingRateDefault(videoSamplingRate_),
+      initialOffsetDefault(initialOffset_),
+      screenGainDefault(screenGainDefault_),
+      voltageRangeDefault(voltageRangeDefault_),
+      amplificationDefault(amplificationDefault_),
       isCommandLineProperties(false),
       channelColorList(nullptr),
       tracesProvider(nullptr),
-      parent(parent),
-      nbSamplesDefault(nbSamples),
-      peakSampleIndexDefault(peakSampleIndex),
-      eventPosition(eventPosition),
-      clusterPosition(clusterPosition),
+      parent(parent_),
+      nbSamplesDefault(nbSamples_),
+      peakSampleIndexDefault(peakSampleIndex_),
+      eventPosition(eventPosition_),
+      clusterPosition(clusterPosition_),
       newEventDescriptionCreated(false),
       videoWidthDefault(width),
       videoHeightDefault(height),
-      backgroundImageDefault(backgroundImage),
-      traceBackgroundImageDefault(traceBackgroundImage),
-      rotationDefault(rotation),
-      flipDefault(flip),
+      backgroundImageDefault(backgroundImage_),
+      traceBackgroundImageDefault(traceBackgroundImage_),
+      rotationDefault(rotation_),
+      flipDefault(flip_),
       drawPositionsOnBackgroundDefault(positionsBackground),
       positionFileOpenOnce(false)
 {
 
     //Set the properties to the default values
-    channelNb = channelNbDefault;
+    channelNb = channelNbDefault_;
     //default to the data file sampling rate.
-    datSamplingRate = samplingRate = datSamplingRateDefault;
-    eegSamplingRate = eegSamplingRateDefault;
+    datSamplingRate = samplingRate = datSamplingRateDefault_;
+    eegSamplingRate = eegSamplingRateDefault_;
 
-    voltageRange = voltageRangeDefault;
-    amplification = amplificationDefault;
-    screenGain = screenGainDefault;
+    voltageRange = voltageRangeDefault_;
+    amplification = amplificationDefault_;
+    screenGain = screenGainDefault_;
     acquisitionGainDefault = static_cast<int>(0.5 +
-                                              static_cast<float>(pow(static_cast<double>(2),static_cast<double>(resolutionDefault))
-                                                                 / static_cast<float>(voltageRangeDefault * 1000))
-                                              * amplificationDefault);
+                                              static_cast<float>(pow(static_cast<double>(2),static_cast<double>(resolutionDefault_))
+                                                                 / static_cast<float>(voltageRangeDefault_ * 1000))
+                                              * amplificationDefault_);
 
-    gainDefault = static_cast<int>(0.5 + screenGainDefault * acquisitionGainDefault);
+    gainDefault = static_cast<int>(0.5 + screenGainDefault_ * acquisitionGainDefault);
 
     gain = gainDefault;
     acquisitionGain = acquisitionGainDefault;
-    resolution = resolutionDefault;
+    resolution = resolutionDefault_;
     this->initialOffset = initialOffsetDefault;
     this->nbSamples = nbSamplesDefault;
     this->peakSampleIndex = peakSampleIndexDefault;
@@ -623,11 +623,11 @@ NeuroscopeDoc::OpenSaveCreateReturnMessage NeuroscopeDoc::saveSession(){
 
         const QList<int>& offsets = view->getChannelOffset();
         const QList<int>& gains = view->getGains();
-        for(int i = 0; i < channelNb; ++i){
+        for(int i2 = 0; i2 < channelNb; ++i2){
             TracePosition tracePosition;
-            tracePosition.setId(i);
-            tracePosition.setGain(gains.at(i));
-            tracePosition.setOffset(offsets.at(i));
+            tracePosition.setId(i2);
+            tracePosition.setGain(gains.at(i2));
+            tracePosition.setOffset(offsets.at(i2));
             tracePositions.append(tracePosition);
         }
 
@@ -760,7 +760,7 @@ void NeuroscopeDoc::setBackgroundColor(const QColor& backgroundColor){
 void NeuroscopeDoc::setTraceBackgroundImage(const QString& traceBackgroundImagePath){
     traceBackgroundImage = traceBackgroundImagePath;
     if(tracesProvider){
-        QImage traceBackgroundImage(traceBackgroundImagePath);
+        QImage traceBackgroundImage_(traceBackgroundImagePath);
 
         //The views are updated. If the image is null, the background will be a plain color (no image)
         //Get the active view and make it the first to take the modification into account.
@@ -771,9 +771,9 @@ void NeuroscopeDoc::setTraceBackgroundImage(const QString& traceBackgroundImageP
             NeuroscopeView* view = viewList.at(i);
 
             if(view != activeView)
-                view->updateTraceBackgroundImage(traceBackgroundImage,false);
+                view->updateTraceBackgroundImage(traceBackgroundImage_,false);
             else
-                view->updateTraceBackgroundImage(traceBackgroundImage,true);
+                view->updateTraceBackgroundImage(traceBackgroundImage_,true);
         }
     }
 }
@@ -801,17 +801,17 @@ void NeuroscopeDoc::setInitialOffset(int offset){
     }
 }
 
-void NeuroscopeDoc::setGains(int voltageRange,int amplification,float screenGain){  
-    this->voltageRange = voltageRange;
-    this->amplification = amplification;
-    this->screenGain = screenGain;
+void NeuroscopeDoc::setGains(int voltageRange_,int amplification_,float screenGain_){  
+    this->voltageRange = voltageRange_;
+    this->amplification = amplification_;
+    this->screenGain = screenGain_;
 
     acquisitionGain = static_cast<int>(0.5 +
                                        static_cast<float>(pow(static_cast<double>(2),static_cast<double>(resolution))
-                                                          / static_cast<float>(voltageRange * 1000))
-                                       * amplification);
+                                                          / static_cast<float>(voltageRange_ * 1000))
+                                       * amplification_);
 
-    gain = static_cast<int>(0.5 + screenGain * acquisitionGain);
+    gain = static_cast<int>(0.5 + screenGain_ * acquisitionGain);
 
     if(tracesProvider){
         //Get the active view and make it the first to take the modification into account.
@@ -830,11 +830,11 @@ void NeuroscopeDoc::setGains(int voltageRange,int amplification,float screenGain
     }
 }
 
-void NeuroscopeDoc::setResolution(int resolution){
-    this->resolution = resolution;
+void NeuroscopeDoc::setResolution(int resolution_){
+    this->resolution = resolution_;
     if(tracesProvider){
         //Inform the tracesProvider
-        tracesProvider->setResolution(resolution);
+        tracesProvider->setResolution(resolution_);
 
         //Get the active view and make it the first to take the modification into account.
         NeuroscopeView* activeView = dynamic_cast<NeuroscopeApp*>(parent)->activeView();
@@ -880,8 +880,8 @@ void NeuroscopeDoc::setSamplingRate(double rate){
         activeView->samplingRateModified(length);
 
         //Notify all the views of the modification
-        for(int i = 0; i<viewList.count(); ++i) {
-            NeuroscopeView* view = viewList.at(i);
+        for(int i2 = 0; i2<viewList.count(); ++i2) {
+            NeuroscopeView* view = viewList.at(i2);
             if(view != activeView)
                 view->samplingRateModified(length);
         }
@@ -908,8 +908,8 @@ void NeuroscopeDoc::setAcquisitionSystemSamplingRate(double rate){
         NeuroscopeView* activeView = dynamic_cast<NeuroscopeApp*>(parent)->activeView();
 
         //Notify all the views of the modification
-        for(int i = 0; i<viewList.count(); ++i) {
-            NeuroscopeView* view = viewList.at(i);
+        for(int i2 = 0; i2<viewList.count(); ++i2) {
+            NeuroscopeView* view = viewList.at(i2);
             if(view != activeView)
                 view->updateClusterData(false);
             else
@@ -1093,16 +1093,16 @@ void NeuroscopeDoc::setPositionInformation(double newVideoSamplingRate, int newW
 
     //Update the views
     if(rotation != 90 && rotation != 270){
-        for(int i = 0; i<viewList.count(); ++i) {
-            NeuroscopeView* view = viewList.at(i);
+        for(int i2 = 0; i2<viewList.count(); ++i2) {
+            NeuroscopeView* view = viewList.at(i2);
             if(view != activeView) view->updatePositionInformation(videoWidth,videoHeight,transformedBackground,newOrientation,false);
             else view->updatePositionInformation(videoWidth,videoHeight,transformedBackground,newOrientation,true);
         }
     }
     //If there is a rotation of 90 or 270 degree, the with and height have to be inverted.
     else{
-        for(int i = 0; i<viewList.count(); ++i) {
-            NeuroscopeView* view = viewList.at(i);
+        for(int i2 = 0; i2<viewList.count(); ++i2) {
+            NeuroscopeView* view = viewList.at(i2);
 
             if(view != activeView) view->updatePositionInformation(videoHeight,videoWidth,transformedBackground,newOrientation,false);
             else view->updatePositionInformation(videoHeight,videoWidth,transformedBackground,newOrientation,true);
@@ -1154,11 +1154,11 @@ QImage NeuroscopeDoc::transformBackgroundImage(bool useWhiteBackground){
         rotatedImage = image.transformed(rot);
         QImage flippedImage = rotatedImage;
         // 0 stands for none, 1 for vertical flip and 2 for horizontal flip.
-        int flip = getFlip();
-        if(flip != 0){
+        int flip_ = getFlip();
+        if(flip_ != 0){
             bool horizontal;
             bool vertical;
-            if(flip == 1){
+            if(flip_ == 1){
                 horizontal = false;
                 vertical = true;
             }
@@ -1744,8 +1744,8 @@ void NeuroscopeDoc::eventModified(const QString& providerName,int selectedEventI
     }
 
     //Informs the views than an event has been modified.
-    for(int i = 0; i<viewList.count(); ++i) {
-        NeuroscopeView* view = viewList.at(i);
+    for(int i2 = 0; i2<viewList.count(); ++i2) {
+        NeuroscopeView* view = viewList.at(i2);
 
         if(view != activeView)
             view->updateEvents(providerName,selectedEventId,time,newTime,false);
@@ -1771,8 +1771,8 @@ void NeuroscopeDoc::eventRemoved(const QString& providerName,int selectedEventId
     }
 
     //Informs the views than an event has been removed.
-    for(int i = 0; i<viewList.count(); ++i) {
-        NeuroscopeView* view = viewList.at(i);
+    for(int i2 = 0; i2<viewList.count(); ++i2) {
+        NeuroscopeView* view = viewList.at(i2);
         if(view != activeView) view->updateEventsAfterRemoval(providerName,selectedEventId,time,false);
         else view->updateEventsAfterRemoval(providerName,selectedEventId,time,true);
     }
@@ -1805,8 +1805,8 @@ void NeuroscopeDoc::eventAdded(const QString &providerName,const QString &addEve
     //Informs the views than an event has been added only if the added event in not of a new type.
     //In that case the views have already be informed by a call to updateSelectedEventsIds (via slotNewEventDescriptionCreated)
     if(!newEventDescriptionCreated){
-        for(int i = 0; i<viewList.count(); ++i) {
-            NeuroscopeView* view = viewList.at(i);
+        for(int i2 = 0; i2<viewList.count(); ++i2) {
+            NeuroscopeView* view = viewList.at(i2);
 
             if(view != activeView)
                 view->updateEventsAfterAddition(providerName,addedEventId,time,false);
@@ -2160,8 +2160,8 @@ void NeuroscopeDoc::removePositionFile(NeuroscopeView* activeView){
     }
 
     //Informs the views than the position provider will be removed.
-    for(int i = 0; i<viewList.count(); ++i) {
-        NeuroscopeView* view = viewList.at(i);
+    for(int i2 = 0; i2<viewList.count(); ++i2) {
+        NeuroscopeView* view = viewList.at(i2);
         if(view != activeView) view->removePositionProvider(name,false);
         else view->removePositionProvider(name,true);
     }
@@ -2170,15 +2170,15 @@ void NeuroscopeDoc::removePositionFile(NeuroscopeView* activeView){
     providerUrls.remove(name);
 }
 
-void NeuroscopeDoc::setDefaultPositionInformation(double videoSamplingRate, int width, int height, const QString &backgroundImage,
-                                                  int rotation,int flip,bool positionsBackground){
+void NeuroscopeDoc::setDefaultPositionInformation(double videoSamplingRate_, int width, int height, const QString &backgroundImage_,
+                                                  int rotation_,int flip_,bool positionsBackground){
 
-    videoSamplingRateDefault = videoSamplingRate;
+    videoSamplingRateDefault = videoSamplingRate_;
     videoWidthDefault = width;
     videoHeightDefault = height;
-    backgroundImageDefault = backgroundImage;
-    rotationDefault = rotation;
-    flipDefault = flip;
+    backgroundImageDefault = backgroundImage_;
+    rotationDefault = rotation_;
+    flipDefault = flip_;
     drawPositionsOnBackgroundDefault = positionsBackground;
 
     //Update the current values if no position file is currently opened
@@ -2192,10 +2192,10 @@ void NeuroscopeDoc::setDefaultPositionInformation(double videoSamplingRate, int 
         }
     }
     if(!exists){
-        this->videoSamplingRate = videoSamplingRate;
-        this->rotation = rotation;
-        this->flip = flip;
-        this->backgroundImage = backgroundImage;
+        this->videoSamplingRate = videoSamplingRate_;
+        this->rotation = rotation_;
+        this->flip = flip_;
+        this->backgroundImage = backgroundImage_;
         this->videoWidth = width;
         this->videoHeight = height;
         drawPositionsOnBackground = positionsBackground;

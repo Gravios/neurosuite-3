@@ -23,8 +23,8 @@
 #include <QDebug>
 #include <QFrame>
 
-ItemWidgetItem::ItemWidgetItem(const QIcon &icon, const QString &text, QListWidget *view, int type)
-    : QListWidgetItem(icon, text, view, type)
+ItemWidgetItem::ItemWidgetItem(const QIcon &icon, const QString &text, QListWidget *view_, int type)
+    : QListWidgetItem(icon, text, view_, type)
 {
 
 }

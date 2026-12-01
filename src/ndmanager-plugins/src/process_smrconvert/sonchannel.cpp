@@ -22,9 +22,9 @@
 const int SONChannel::blockHeaderSize = 20;
 const int SONChannel::markerSize = 4;
 
-SONChannel::SONChannel(SONFile *file,uint16_t channel) :
-file(file),
-channel(channel)
+SONChannel::SONChannel(SONFile *file_,uint16_t channel_) :
+file(file_),
+channel(channel_)
 {
 }
 

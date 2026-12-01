@@ -809,8 +809,8 @@ bool KlustersDoc::exportAtBaseRate(QStringList* written, QString* error)
     const QString cluOut = QString::fromStdString(neurosuite::custody::methodPath(stem, "clu", baseTok, group));
     if (cluOut == docUrl) return fail(tr("The .clu is already under its base-rate token."));
 
-    struct Pair { QString from, to; };
-    QList<Pair> pairs{ {docUrl, cluOut} };
+    struct Pair2 { QString from, to; };
+    QList<Pair2> pairs{ {docUrl, cluOut} };
     for (const char* side : {"clc", "clp"}) {
         const QString from = fromLocal(hierarchyfiles::siblingPath(localPath(docUrl), side));
         if (QFileInfo::exists(from))
@@ -821,7 +821,7 @@ bool KlustersDoc::exportAtBaseRate(QStringList* written, QString* error)
         if (QFileInfo::exists(from)) pairs.append({from, fromLocal(unitsidecar::pathFor(localPath(cluOut)))});
     }
     std::vector<std::string> targets;
-    for (const Pair& p : pairs) {
+    for (const Pair2& p : pairs) {
         std::string e;
         if (!filecommit::stageCopy(localPath(p.from), localPath(p.to), &e)) {
             filecommit::discardStaged(targets);
@@ -835,7 +835,7 @@ bool KlustersDoc::exportAtBaseRate(QStringList* written, QString* error)
     if (!filecommit::commitStaged(targets, localPath(journal), &e))
         return fail(tr("The export failed; nothing was written:\n%1").arg(QString::fromStdString(e)));
     if (written) {
-        for (const Pair& p : pairs) *written << p.to;
+        for (const Pair2& p : pairs) *written << p.to;
         // the base-rate files the exported .clu reads, as they stand
         for (const char* type : {"res", "spk", "fet"}) {
             const neurosuite::custody::Resolved r = type == std::string("res")
@@ -953,12 +953,12 @@ bool KlustersDoc::prepareSave(const QString& saveUrl){
         std::vector<unitsidecar::Row> rows;
         for (auto it = info.cbegin(); it != info.cend(); ++it) {
             const ClusterUserInformation& c = it.value();
-            const UnitAnnotation a = c.annotation();
-            rows.push_back({c.getGroup(), c.getCluster(), a.structure.toStdString(),
-                            a.type.toStdString(), a.isolationDistance.toStdString(),
-                            a.quality.toStdString(), a.notes.toStdString(),
-                            a.region.toStdString(), a.division.toStdString(),
-                            a.atlas.toStdString(), a.regionId.toStdString()});
+            const UnitAnnotation a2 = c.annotation();
+            rows.push_back({c.getGroup(), c.getCluster(), a2.structure.toStdString(),
+                            a2.type.toStdString(), a2.isolationDistance.toStdString(),
+                            a2.quality.toStdString(), a2.notes.toStdString(),
+                            a2.region.toStdString(), a2.division.toStdString(),
+                            a2.atlas.toStdString(), a2.regionId.toStdString()});
         }
         plan.unitsPath = fromLocal(unitsidecar::pathFor(localPath(saveUrl)));
         plan.unitsText = unitsidecar::format(rows);

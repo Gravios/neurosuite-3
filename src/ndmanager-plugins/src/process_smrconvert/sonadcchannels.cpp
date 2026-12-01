@@ -29,9 +29,9 @@ extern bool verbose;
 
 const int SONADCChannels::blockHeaderSize = 20;
 
-SONADCChannels::SONADCChannels(SONFile *file,uint16_t nChannels,uint16_t *channels,int32_t nBufferSamples) :
-file(file),
-nChannels(nChannels),
+SONADCChannels::SONADCChannels(SONFile *file_,uint16_t nChannels_,uint16_t *channels_,int32_t nBufferSamples_) :
+file(file_),
+nChannels(nChannels_),
 channels(0),
 samplingInterval(0),
 bof(true),
@@ -40,21 +40,21 @@ currentSampleInBlock(0),
 lastBlock(0),
 lastSampleInLastBlock(0),
 currentSampleInBuffer(0),
-nBufferSamples(nBufferSamples),
+nBufferSamples(nBufferSamples_),
 nSamplesRead(0),
 buffer(0),
 multiplexed(0)
 {
-	this->channels = new uint16_t[nChannels];
-	memcpy(this->channels,channels,nChannels*sizeof(channels[0]));
-	currentBlock = new uint32_t[nChannels];
-	currentSampleInBlock = new uint16_t[nChannels];
-	lastBlock = new uint32_t[nChannels];
-	lastSampleInLastBlock = new uint16_t[nChannels];
-	buffer = new int16_t[nBufferSamples*nChannels];
-	memset(buffer,0,nBufferSamples*nChannels*sizeof(buffer[0]));
-	if ( nChannels > 1 ) multiplexed = new int16_t[nBufferSamples*nChannels];
-	nSamplesRead = new int32_t[nChannels];
+	this->channels = new uint16_t[nChannels_];
+	memcpy(this->channels,channels_,nChannels_*sizeof(channels_[0]));
+	currentBlock = new uint32_t[nChannels_];
+	currentSampleInBlock = new uint16_t[nChannels_];
+	lastBlock = new uint32_t[nChannels_];
+	lastSampleInLastBlock = new uint16_t[nChannels_];
+	buffer = new int16_t[nBufferSamples_*nChannels_];
+	memset(buffer,0,nBufferSamples_*nChannels_*sizeof(buffer[0]));
+	if ( nChannels_ > 1 ) multiplexed = new int16_t[nBufferSamples_*nChannels_];
+	nSamplesRead = new int32_t[nChannels_];
 }
 
 SONADCChannels::~SONADCChannels()

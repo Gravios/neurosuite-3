@@ -260,11 +260,11 @@ void AnatomyPage::attributeChanged(int row,int column){
 }
 
 
-void AnatomyPage::setNbChannels(int nbChannels){
-    this->nbChannels = nbChannels;
+void AnatomyPage::setNbChannels(int nbChannels_){
+    this->nbChannels = nbChannels_;
     // Clear all rows at once. The old loop called removeRow(i) while iterating
     // 0..rowCount-1: each removal shrinks the table, so odd rows were silently
     // skipped and the final removeRow could write past the end of the table.
     attributesTable->setRowCount(0);
-    attributesTable->setRowCount(nbChannels);
+    attributesTable->setRowCount(nbChannels_);
 }

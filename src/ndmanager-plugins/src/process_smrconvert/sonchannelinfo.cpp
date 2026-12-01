@@ -30,9 +30,9 @@ file(0)
 {
 }
 
-SONChannelInfo::SONChannelInfo(SONFile *file,uint16_t channel) :
-file(file),
-channel(channel)
+SONChannelInfo::SONChannelInfo(SONFile *file_,uint16_t channel_) :
+file(file_),
+channel(channel_)
 {
 }
 

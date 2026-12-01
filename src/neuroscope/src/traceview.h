@@ -438,10 +438,10 @@ public:
 
     /**
   * Updates the length of the document due to a modification of the sampling rate.
-  * @param length the newly computed length of the document.
+  * @param length_ the newly computed length of the document.
   */
-    void samplingRateModified(qlonglong length){
-        this->length = length;
+    void samplingRateModified(qlonglong length_){
+        this->length = length_;
         int samplingRate = tracesProvider.getSamplingRate();
         timeStepUnit = timeStep = static_cast<float>(static_cast<float>(1000) / static_cast<float>(samplingRate));
     }

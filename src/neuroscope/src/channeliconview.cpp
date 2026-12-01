@@ -93,14 +93,14 @@ QMimeData* ChannelIconView::mimeData(const QList<QListWidgetItem*> items) const
         return 0;
     QMimeData* mimedata = new QMimeData();
 
-    QByteArray data;
+    QByteArray data_;
     //For the moment just one item
-    QDataStream stream(&data, QIODevice::WriteOnly);
+    QDataStream stream(&data_, QIODevice::WriteOnly);
     for (QListWidgetItem *item : items) {
         stream << *item;
     }
 
-    mimedata->setData("application/x-channeliconview", data);
+    mimedata->setData("application/x-channeliconview", data_);
     mimedata->setData("application/x-channeliconview-number-item", QByteArray::number(items.count()));
     mimedata->setData("application/x-channeliconview-name", objectName().toUtf8());
     mimedata->setData("application/x-channeliconview-move-all-channels", (items.count() == count()) ? "true" : "false");
@@ -143,13 +143,13 @@ bool ChannelIconView::dropMimeData(int index, const QMimeData * mimeData, Qt::Dr
         return true;
     }
 
-    const QByteArray data = mimeData->data("application/x-channeliconview");
-    if (data.isEmpty())
+    const QByteArray data_ = mimeData->data("application/x-channeliconview");
+    if (data_.isEmpty())
         return false;
 
 
     const QString sourceGroupName = QString::fromUtf8(mimeData->data("application/x-channeliconview-name"));
-    QDataStream stream(data);
+    QDataStream stream(data_);
     const bool moveAllGroup = (mimeData->data("application/x-channeliconview-move-all-channels") == "true");
     const int numberOfItems = mimeData->data("application/x-channeliconview-number-item").toInt();
 

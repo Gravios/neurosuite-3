@@ -107,23 +107,23 @@ int main(int argc, char *argv[])
 	std::vector<ifstream> inputFile(nInputFiles);
 	long        before,after;
 	long        nRecords,minNRecords;
-	for ( int i = 0 ; i < nInputFiles ; ++i )
+	for ( int i2 = 0 ; i2 < nInputFiles ; ++i2 )
 	{
-		inputFile[i].open(inputFileName[i].c_str(),ifstream::in);
-		if ( !inputFile[i].good() )
+		inputFile[i2].open(inputFileName[i2].c_str(),ifstream::in);
+		if ( !inputFile[i2].good() )
 		{
-			cerr << "error: could not open " << inputFileName[i] << endl;
+			cerr << "error: could not open " << inputFileName[i2] << endl;
 			return EXIT_FAILURE;
 		}
 
 		// Compute number of records
 		// (a 'record' corresponds to one sample for each channel)
-		before = inputFile[i].tellg();
-		inputFile[i].seekg(0,ios::end);
-		after = inputFile[i].tellg();
-		inputFile[i].seekg(0,ios::beg);
-		nRecords = (after-before)/(nChannels[i]*sizeof(Data));
-		if ( i == 0 ) minNRecords = nRecords;
+		before = inputFile[i2].tellg();
+		inputFile[i2].seekg(0,ios::end);
+		after = inputFile[i2].tellg();
+		inputFile[i2].seekg(0,ios::beg);
+		nRecords = (after-before)/(nChannels[i2]*sizeof(Data));
+		if ( i2 == 0 ) minNRecords = nRecords;
 		else if ( !truncate && nRecords != minNRecords )
 		{
 			cerr << "error: files have different durations (use option -t to truncate; type " << argv[0] << " -h for help)" << endl;
@@ -173,9 +173,9 @@ int main(int argc, char *argv[])
 	long   nMarks = 0,maxNMarks = 50;
 	cout << "Merging files (total " << totalNChannels << " channels) ";
 	cout << "0% ";
-	for ( int i = 0 ; i < maxNMarks ; i++ ) cout << ".";
+	for ( int i2 = 0 ; i2 < maxNMarks ; i2++ ) cout << ".";
 	cout << " 100%\b\b\b\b\b";
-	for ( int i = 0 ; i < maxNMarks ; i++ ) cout << "\b";
+	for ( int i2 = 0 ; i2 < maxNMarks ; i2++ ) cout << "\b";
 	cout << flush;
 
 	// Process the data
@@ -189,10 +189,10 @@ int main(int argc, char *argv[])
 		else nRecordsInChunk = nRecordsPerChunk;
 
 		// Read from each input file
-		for ( int i = 0 ; i < nInputFiles ; ++i )
+		for ( int i2 = 0 ; i2 < nInputFiles ; ++i2 )
 		{
-			long  size = nChannels[i]*nRecordsInChunk*sizeof(Data);
-			inputFile[i].read((char *) inputBuffer+position,size);
+			long  size = nChannels[i2]*nRecordsInChunk*sizeof(Data);
+			inputFile[i2].read((char *) inputBuffer+position,size);
 			position += size;
 		}
 
@@ -200,18 +200,18 @@ int main(int argc, char *argv[])
 		if ( ((float)chunk/(float)nChunks) > ((float)nMarks)/((float)maxNMarks) )
 		{
 			int nMarksToAdd = (int) (((float)(chunk+1)/(float)nChunks*(float)maxNMarks) - (float) nMarks);
-			for ( int i = 0 ; i < nMarksToAdd ; i++ ) cout << "#";
+			for ( int i2 = 0 ; i2 < nMarksToAdd ; i2++ ) cout << "#";
 			nMarks += nMarksToAdd;
 			cout << flush;
 		}
 
 		// Copy and reorder the data from the input buffer to the output buffer, then to disk
 		int inputIndex,outputIndex = 0;
-		for ( int i = 0 ; i < nRecordsInChunk ; ++i )
+		for ( int i2 = 0 ; i2 < nRecordsInChunk ; ++i2 )
 		{
 			// The next sample in the input buffer is the first sample of the current record
 			// from the first file
-			inputIndex = i*nChannels[0];
+			inputIndex = i2*nChannels[0];
 			// Copy the current record (= all channels) from all input files
 			for ( int j = 0 ; j < nInputFiles ; ++j )
 			{
@@ -225,11 +225,11 @@ int main(int argc, char *argv[])
 					// To find the next sample in the input buffer, we must first skip all remaining
 					// records from the current file (i.e. a number of samples equal to the number
 					// of records left * the number of channels in current file)...
-					inputIndex += (nRecordsInChunk-i-1)*nChannels[j];
+					inputIndex += (nRecordsInChunk-i2-1)*nChannels[j];
 					// ... and then skip all records from the next file that have already been read
 					// (i.e. a number of samples equal to the number of records read * the number of
 					// channels in next file)
-					inputIndex += i*nChannels[j+1];
+					inputIndex += i2*nChannels[j+1];
 				}
 			}
 			// The next sample in the input buffer is the first sample of the next record
@@ -243,7 +243,7 @@ int main(int argc, char *argv[])
 
 	// Close all files
 	outputFile.close();
-	for ( int i = 0 ; i < nInputFiles ; ++i ) inputFile[i].close();
+	for ( int i2 = 0 ; i2 < nInputFiles ; ++i2 ) inputFile[i2].close();
 
 	return EXIT_SUCCESS;
 }

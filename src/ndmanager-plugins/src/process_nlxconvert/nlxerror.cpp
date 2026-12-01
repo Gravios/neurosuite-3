@@ -24,10 +24,10 @@
 
 extern string program;
 
-NLXError::NLXError(ErrorType type,string message) :
+NLXError::NLXError(ErrorType type_,string message_) :
 exception(),
-type(type),
-message(message)
+type(type_),
+message(message_)
 {
 }
 

@@ -551,17 +551,17 @@ void KK::RunPhase2bMode3Chunk(KK& Ks, const std::vector<int>& pts,
                 }
 
                 for (int cid : idsP84) {
-                    std::vector<int> members;
+                    std::vector<int> members2;
                     for (int i = 0; i < nPts; ++i)
-                        if (labels[i] == cid) members.push_back(i);
-                    const int Nc = static_cast<int>(members.size());
+                        if (labels[i] == cid) members2.push_back(i);
+                    const int Nc = static_cast<int>(members2.size());
                     if (Nc < 3) continue;
 
                     // μ_pca over cluster from current Data[]
                     std::vector<double> muPca(
                         static_cast<size_t>(nPCAFeatsP84), 0.0);
                     int contributors = 0;
-                    for (int m : members) {
+                    for (int m : members2) {
                         const int gp = pts[static_cast<size_t>(m)];
                         if (gp < 0) continue;
                         const float* row = Data.m_Data + gp * nDims;
@@ -576,7 +576,7 @@ void KK::RunPhase2bMode3Chunk(KK& Ks, const std::vector<int>& pts,
                         muPca[static_cast<size_t>(f)] *= invN;
 
                     for (int sp = 0; sp < Nc; ++sp) {
-                        const int iLocal = members[static_cast<size_t>(sp)];
+                        const int iLocal = members2[static_cast<size_t>(sp)];
                         const int gp     = pts[static_cast<size_t>(iLocal)];
                         if (gp < 0) continue;
 

@@ -140,10 +140,10 @@ PipelineCanvas::PipelineCanvas(QWidget* parent) : QWidget(parent)
     setAutoFillBackground(true);
 }
 
-void PipelineCanvas::bind(QList<PipelineNode>* nodes, QList<PipelineEdge>* edges)
+void PipelineCanvas::bind(QList<PipelineNode>* nodes_, QList<PipelineEdge>* edges_)
 {
-    this->nodes = nodes;
-    this->edges = edges;
+    this->nodes = nodes_;
+    this->edges = edges_;
     update();
 }
 
@@ -1435,9 +1435,9 @@ void PipelineDesignerPage::showNotice(const QString& text, bool isError, int tim
 
 void PipelineDesignerPage::onPresetChanged(int index)
 {
-    const QVariant data = presetCombo->itemData(index);
-    if (!data.isValid()) return;
-    const QStringList types = data.toStringList();
+    const QVariant data_ = presetCombo->itemData(index);
+    if (!data_.isValid()) return;
+    const QStringList types = data_.toStringList();
     if (types.isEmpty()) return;
     QVector<QString> tv(types.begin(), types.end());
     if (canvas) canvas->loadPreset(tv);

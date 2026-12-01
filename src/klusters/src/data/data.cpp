@@ -2047,10 +2047,10 @@ QMap<QString, QVariant> Data::pairEvidence(int a, int b) const
         // cells that alternate over the session read 1 there and near 0 here.
         {
             auto bins = [](const std::vector<double>& t) {
-                std::vector<qint64> b; b.reserve(t.size());
-                for (double x : t) b.push_back(static_cast<qint64>(std::floor(x / 60.0)));
-                b.erase(std::unique(b.begin(), b.end()), b.end());
-                return b;
+                std::vector<qint64> b2; b2.reserve(t.size());
+                for (double x : t) b2.push_back(static_cast<qint64>(std::floor(x / 60.0)));
+                b2.erase(std::unique(b2.begin(), b2.end()), b2.end());
+                return b2;
             };
             const std::vector<qint64> ba = bins(ta), bb = bins(tb);
             std::vector<qint64> both;

@@ -36,9 +36,9 @@ class SMIFileCollection
 	public:
 		/**
 			Constructor
-			@param	frameDuration		frame duration in µs
+			@param	frameDuration_		frame duration in µs
 		*/
-		SMIFileCollection(Time frameDuration) : frameDuration(frameDuration),n(0),current(0),t(-1),gap(-1) { files = new SMIFile[SMI_MAX_N_FILES]; };
+		SMIFileCollection(Time frameDuration_) : frameDuration(frameDuration_),n(0),current(0),t(-1),gap(-1) { files = new SMIFile[SMI_MAX_N_FILES]; };
 		/**
 			Constructor
 		*/
@@ -49,9 +49,9 @@ class SMIFileCollection
 		virtual ~SMIFileCollection() { delete[] files; };
 		/**
 			Setter
-			@param	frameDuration		frame duration in µs
+			@param	frameDuration_		frame duration in µs
 		*/
-		virtual void set(Time frameDuration) { this->frameDuration = frameDuration; };
+		virtual void set(Time frameDuration_) { this->frameDuration = frameDuration_; };
 		
 		/**
 			Add an input file to the collection

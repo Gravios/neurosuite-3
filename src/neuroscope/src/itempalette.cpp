@@ -42,12 +42,12 @@
 #include <algorithm>
 #include <QLabel>
 
-ItemPalette::ItemPalette(PaletteType type, const QColor &backgroundColor, QWidget* parent, const char* name)
+ItemPalette::ItemPalette(PaletteType type_, const QColor &backgroundColor_, QWidget* parent, const char* name)
     : QScrollArea(parent),
-      backgroundColor(backgroundColor),
+      backgroundColor(backgroundColor_),
       isInSelectItems(false),
       spaceWidget(0L),
-      type(type)
+      type(type_)
 {
     setObjectName(name);
     setWidgetResizable(true);
@@ -55,12 +55,12 @@ ItemPalette::ItemPalette(PaletteType type, const QColor &backgroundColor, QWidge
     setAutoFillBackground(true);
     //Set the palette color
     QPalette palette;
-    palette.setColor(backgroundRole(), backgroundColor);
+    palette.setColor(backgroundRole(), backgroundColor_);
     //Set the palette color, the foreground color depends on the background color
     int h;
     int s;
     int v;
-    backgroundColor.getHsv(&h,&s,&v);
+    backgroundColor_.getHsv(&h,&s,&v);
     QColor legendColor;
     if((s <= 80 && v >= 240) || (s <= 40 && v >= 220))
         legendColor = Qt::black;
@@ -78,7 +78,7 @@ ItemPalette::ItemPalette(PaletteType type, const QColor &backgroundColor, QWidge
 
     QFont f("Helvetica",8);
     QFontInfo fontInfo = QFontInfo(f);
-    if(type == CLUSTER)
+    if(type_ == CLUSTER)
         labelSize = fontInfo.pixelSize() * 2;
     else
         labelSize = fontInfo.pixelSize() * 3;
@@ -102,7 +102,7 @@ void ItemPalette::updateIconPixmaps()
     if (needRedrawing.isEmpty())
         return;
 
-    const QMap<QString,QList<int> > selected = selectedItems();
+    const QMap<QString,QList<int> > selected_ = selectedItems();
     //update the icons if need it
     QMap<QString,QList<int> >::const_iterator it;
     const QMap<QString,QList<int> >::const_iterator end(needRedrawing.end());
@@ -112,7 +112,7 @@ void ItemPalette::updateIconPixmaps()
         QMap<int,bool> browsingMap = browsingStatus[groupName];
         ItemIconView* iconView = iconviewDict[groupName];
 
-        QList<int> selectedItems = selected[groupName];
+        QList<int> selectedItems = selected_[groupName];
 
         //redraw the items which have been modified
         QList<int>::iterator iterator;
@@ -466,7 +466,7 @@ void ItemPalette::redrawItem(ItemIconView* iconView,int index, const QMap<int,bo
         return;
 
     isInSelectItems = true;
-    bool browsingStatus = browsingMap[index];
+    bool browsingStatus_ = browsingMap[index];
     //Recreate the item
     QPixmap pixmap(12,12);
     pixmap.fill(Qt::transparent);
@@ -474,7 +474,7 @@ void ItemPalette::redrawItem(ItemIconView* iconView,int index, const QMap<int,bo
     QPainter painter;
     painter.begin(&pixmap);
     painter.setRenderHint(QPainter::Antialiasing, true);
-    if(!browsingStatus){
+    if(!browsingStatus_){
         painter.fillRect(0,0,12,12,color);
     } else {
 
@@ -885,14 +885,14 @@ void ItemPalette::orderTheGroups(){
 
     if(type == CLUSTER) {
         std::sort(clusterGroupList.begin(), clusterGroupList.end());
-        QList<int>::iterator iterator;
-        for(iterator = clusterGroupList.begin(); iterator != clusterGroupList.end(); ++iterator)
-            verticalContainer->addWidget(itemGroupViewDict[QString::number(*iterator)]);
+        QList<int>::iterator iterator3;
+        for(iterator3 = clusterGroupList.begin(); iterator3 != clusterGroupList.end(); ++iterator3)
+            verticalContainer->addWidget(itemGroupViewDict[QString::number(*iterator3)]);
     } else {
         std::sort(itemGroupList.begin(), itemGroupList.end());
-        QStringList::iterator iterator;
-        for(iterator = itemGroupList.begin(); iterator != itemGroupList.end(); ++iterator)
-            verticalContainer->addWidget(itemGroupViewDict[*iterator]);
+        QStringList::iterator iterator3;
+        for(iterator3 = itemGroupList.begin(); iterator3 != itemGroupList.end(); ++iterator3)
+            verticalContainer->addWidget(itemGroupViewDict[*iterator3]);
     }
     delete spaceWidget;
     spaceWidget = new QWidget;

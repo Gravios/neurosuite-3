@@ -222,9 +222,9 @@ int main(int argc,char *argv[])
 	cout << argv[inputFileArgument] << " (" << nChannelsToExtract << "/" << nChannels;
 	if ( nChannels == 1 ) cout << " channel) "; else  cout << " channels) ";
 	cout << "0% ";
-	for ( int i = 0 ; i < maxNMarks ; i++ ) cout << ".";
+	for ( int i2 = 0 ; i2 < maxNMarks ; i2++ ) cout << ".";
 	cout << " 100%\b\b\b\b\b";
-	for ( int i = 0 ; i < maxNMarks ; i++ ) cout << "\b";
+	for ( int i2 = 0 ; i2 < maxNMarks ; i2++ ) cout << "\b";
 
 	// Extract the data
 
@@ -247,7 +247,7 @@ int main(int argc,char *argv[])
 		if ( ((float)iterationsDone/(float)nIterations) > ((float)nMarks)/((float)maxNMarks) )
 		{
 			int nMarksToAdd = (int) (((float)iterationsDone/(float)nIterations*(float)maxNMarks) - (float) nMarks);
-			for ( int i = 0 ; i < nMarksToAdd ; i++ ) cout << "#";
+			for ( int i2 = 0 ; i2 < nMarksToAdd ; i2++ ) cout << "#";
 			nMarks += nMarksToAdd;
 			cout << flush;
 		}
@@ -256,12 +256,12 @@ int main(int argc,char *argv[])
 		// (a 'record' corresponds to one sample for each electrode)
 
 		nInputRecords = (long) ((float) inputChunkSize / sizeof(Data) / nChannels);
-		for ( int i = 0 ; i < nInputRecords ; i++ )
+		for ( int i2 = 0 ; i2 < nInputRecords ; i2++ )
 			for ( int j = 0 ; j < nChannelsToExtract ; j++ )
 			{
-				if ( reference[j] == -1 ) outputBuffer[i*nChannelsToExtract+j] = reverse*gain[j]*inputBuffer[i*nChannels+channelToExtract[j]];
-				else if ( gainBefore[j] ) outputBuffer[i*nChannelsToExtract+j] = reverse*(gain[j]*inputBuffer[i*nChannels+channelToExtract[j]]-inputBuffer[i*nChannels+reference[j]]);
-				else outputBuffer[i*nChannelsToExtract+j] = reverse*gain[j]*(inputBuffer[i*nChannels+channelToExtract[j]]-inputBuffer[i*nChannels+reference[j]]);
+				if ( reference[j] == -1 ) outputBuffer[i2*nChannelsToExtract+j] = reverse*gain[j]*inputBuffer[i2*nChannels+channelToExtract[j]];
+				else if ( gainBefore[j] ) outputBuffer[i2*nChannelsToExtract+j] = reverse*(gain[j]*inputBuffer[i2*nChannels+channelToExtract[j]]-inputBuffer[i2*nChannels+reference[j]]);
+				else outputBuffer[i2*nChannelsToExtract+j] = reverse*gain[j]*(inputBuffer[i2*nChannels+channelToExtract[j]]-inputBuffer[i2*nChannels+reference[j]]);
 			}
 
 		outputFile.write((char *) outputBuffer,outputChunkSize);

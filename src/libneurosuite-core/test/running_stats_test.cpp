@@ -107,22 +107,22 @@ int main()
         check(se.count == 50 && se.mean.empty(), "combine(stub, empty) keeps the stub's count");
 
         // Order independence over {stub, S1, S2}: every permutation agrees.
-        const MeanStd s1 = meanStdOfRecords({2, 4, 6, 4, 6, 8}, recLen);        // 2 records
-        const MeanStd s2 = meanStdOfRecords({10, 0, -3, 12, 1, 5, 9, 2, 0}, recLen);  // 3 records
+        const MeanStd s12 = meanStdOfRecords({2, 4, 6, 4, 6, 8}, recLen);        // 2 records
+        const MeanStd s22 = meanStdOfRecords({10, 0, -3, 12, 1, 5, 9, 2, 0}, recLen);  // 3 records
         const MeanStd stub{{}, {}, 99};
-        const MeanStd parts[3] = {stub, s1, s2};
+        const MeanStd parts[3] = {stub, s12, s22};
         const int perms[6][3] = {{0,1,2},{0,2,1},{1,0,2},{1,2,0},{2,0,1},{2,1,0}};
         MeanStd ref;
         bool same = true;
         for (int k = 0; k < 6; ++k) {
-            MeanStd acc;
+            MeanStd acc2;
             for (int j = 0; j < 3; ++j) {
                 const MeanStd& x = parts[perms[k][j]];
-                acc = combineMeanStd(acc.mean, acc.std, acc.count, x.mean, x.std, x.count);
+                acc2 = combineMeanStd(acc2.mean, acc2.std, acc2.count, x.mean, x.std, x.count);
             }
-            if (k == 0) ref = acc;
-            else same = same && acc.count == ref.count && vecClose(acc.mean, ref.mean, 1e-4f)
-                             && vecClose(acc.std, ref.std, 1e-4f);
+            if (k == 0) ref = acc2;
+            else same = same && acc2.count == ref.count && vecClose(acc2.mean, ref.mean, 1e-4f)
+                             && vecClose(acc2.std, ref.std, 1e-4f);
         }
         check(ref.count == 5 && same, "fold over {stub, S1, S2} is order-independent; count = 5 (summarised only)");
     }

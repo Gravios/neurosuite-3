@@ -20,9 +20,9 @@ static QString esc(const QString& s)
     return QLatin1Char('"') + e + QLatin1Char('"');
 }
 
-void DescriptionYamlWriter::setProgramInformation(const ProgramInformation& info)
+void DescriptionYamlWriter::setProgramInformation(const ProgramInformation& info_)
 {
-    this->info = info;
+    this->info = info_;
 }
 
 bool DescriptionYamlWriter::writeTofile(const QString& url)

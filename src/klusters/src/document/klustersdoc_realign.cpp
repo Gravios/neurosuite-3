@@ -2809,14 +2809,14 @@ bool KlustersDoc::applyRealignBatch(const PendingRealign& batch, bool forward, Q
 
     // What the application does when a realign job ends (applyRealignResult).
     const int id = batch.clusterId;
-    const int parent = batch.onChildLayer ? parentOfChild(id) : id;
-    if (parent > 0) refeaturizeRealignedClusters(QList<int>{ parent });
+    const int parent_ = batch.onChildLayer ? parentOfChild(id) : id;
+    if (parent_ > 0) refeaturizeRealignedClusters(QList<int>{ parent_ });
     invalidateWaveformCache(id);
     invalidateCorrelogramCache(id);
     refreshCollisionRows();
     forceClusterRefresh(id);
     notifyClusterFeaturesReprojected(id);
-    if (batch.onChildLayer && parent > 0) notifyClusterFeaturesReprojected(parent);
+    if (batch.onChildLayer && parent_ > 0) notifyClusterFeaturesReprojected(parent_);
     emit realignStepApplied();
     return true;
 }
@@ -3057,8 +3057,8 @@ bool KlustersDoc::stagePendingFiles(const QString& spkTarget, const QString& res
     // session reads the originals directly and there is no working copy to commit.
     if (pendingCluPath.isEmpty()) return true;
 
-    struct Pair { QString work, target; QString label; bool waveform; };
-    QList<Pair> pairs = {
+    struct Pair2 { QString work, target; QString label; bool waveform; };
+    QList<Pair2> pairs = {
         {pendingSpkPath, spkTarget, QStringLiteral("spk"), true},
         {pendingResPath, resTarget, QStringLiteral("res"), true},
         {pendingFetPath, fetTarget, QStringLiteral("fet"), true},
@@ -3068,7 +3068,7 @@ bool KlustersDoc::stagePendingFiles(const QString& spkTarget, const QString& res
     for (auto it = syncedPending.constBegin(); it != syncedPending.constEnd(); ++it)
         pairs.append({it.value(), it.key(), QStringLiteral("synced feature space"), false});
 
-    for (const Pair& p : pairs) {
+    for (const Pair2& p : pairs) {
         if (p.work.isEmpty()) continue;
         if (!QFile::exists(p.work)) {
             *error = QString("Cannot commit %1 — pending file missing:\n%2").arg(p.label, p.work);

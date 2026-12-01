@@ -58,8 +58,8 @@ void ManagerView::updateDocUrl(const QString &url){
     parameterUrl = url;
 }
 
-void ManagerView::updateDocumentInformation(const QString& url,bool isUptoDate){
+void ManagerView::updateDocumentInformation(const QString& url,bool isUptoDate_){
     parameterUrl = url;
-    this->isUptoDate = isUptoDate;
+    this->isUptoDate = isUptoDate_;
 }
 

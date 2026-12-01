@@ -31,18 +31,18 @@
 
 
 
-PositionView::PositionView(PositionsProvider& provider,GlobalEventsProvider& globalEventProvider,const QImage& backgroundImage,long start,long timeFrameWidth,bool showEvents,int windowTopLeft,
+PositionView::PositionView(PositionsProvider& provider,GlobalEventsProvider& globalEventProvider_,const QImage& backgroundImage,long start,long timeFrameWidth_,bool showEvents_,int windowTopLeft,
                            int windowBottomRight,QWidget* parent,const char* name,const QColor &backgroundColor,int minSize,int maxSize,
                            int border) :
     BaseFrame(0,0,parent,name,backgroundColor,minSize,maxSize,windowTopLeft,windowBottomRight,border),
-    background(backgroundImage),dataReady(false),isInit(true),resized(false),positionsProvider(provider),globalEventProvider(globalEventProvider),showEvents(showEvents) {
+    background(backgroundImage),dataReady(false),isInit(true),resized(false),positionsProvider(provider),globalEventProvider(globalEventProvider_),showEvents(showEvents_) {
 
     //The video recording stores information like in the QT coordinate system: Y axis in oriented downwards
     window = ZoomWindow(QRect(QPoint(0,0),QPoint(windowBottomRight,windowTopLeft)));
 
     startTime = start;
-    endTime = start + timeFrameWidth;
-    this->timeFrameWidth = timeFrameWidth;
+    endTime = start + timeFrameWidth_;
+    this->timeFrameWidth = timeFrameWidth_;
     nbSpots = positionsProvider.getNbSpots();
     
     //Set Connection.
@@ -165,10 +165,10 @@ void PositionView::scaleBackgroundImage(){
     }
 }
 
-void PositionView::displayTimeFrame(long start,long timeFrameWidth){
+void PositionView::displayTimeFrame(long start,long timeFrameWidth_){
     startTime = start;
-    endTime = start + timeFrameWidth;
-    this->timeFrameWidth = timeFrameWidth;
+    endTime = start + timeFrameWidth_;
+    this->timeFrameWidth = timeFrameWidth_;
 
     //Request the data
     dataReady = false;
@@ -179,11 +179,11 @@ void PositionView::displayTimeFrame(long start,long timeFrameWidth){
     globalEventProvider.requestData(startTime,endTime,this);
 }
 
-void PositionView::dataAvailable(Array<dataType>& data,QObject* initiator){
+void PositionView::dataAvailable(Array<dataType>& data_,QObject* initiator){
     //If another widget was the initiator of the request, ignore the data.
     if(initiator != this) return;
 
-    this->data = data;
+    this->data = data_;
     dataReady = true;
 
     QApplication::restoreOverrideCursor();
@@ -376,12 +376,12 @@ void PositionView::changeBackgroundColor(const QColor &color)
     BaseFrame::changeBackgroundColor(color);
 }
 
-void PositionView::dataAvailable(QHash<QString, EventData*>& eventsData,QMap<QString, QList<int> >& selectedEvents,QHash<QString, ItemColors*>& providerItemColors,QObject* /*initiator*/,double samplingRate){
+void PositionView::dataAvailable(QHash<QString, EventData*>& eventsData_,QMap<QString, QList<int> >& selectedEvents_,QHash<QString, ItemColors*>& providerItemColors_,QObject* /*initiator*/,double samplingRate){
     //Update the list of selected events.
     this->selectedEvents.clear();
     QMap<QString, QList<int> >::Iterator providersIterator;
-    QMap<QString, QList<int> >::Iterator providersEnd(selectedEvents.end());
-    for(providersIterator = selectedEvents.begin(); providersIterator != providersEnd; ++providersIterator){
+    QMap<QString, QList<int> >::Iterator providersEnd(selectedEvents_.end());
+    for(providersIterator = selectedEvents_.begin(); providersIterator != providersEnd; ++providersIterator){
         QList<int> eventsToShow = static_cast< QList<int> >(providersIterator.value());
         QList<int> events;
         QList<int>::iterator shownEventsIterator;
@@ -397,7 +397,7 @@ void PositionView::dataAvailable(QHash<QString, EventData*>& eventsData,QMap<QSt
     this->eventsData.clear();
 
     //unselect all the items first
-    QHashIterator<QString, EventData*> iterator(eventsData);
+    QHashIterator<QString, EventData*> iterator(eventsData_);
     while (iterator.hasNext()) {
         iterator.next();
         EventData* eventData = static_cast<EventData*>(iterator.value());
@@ -410,13 +410,13 @@ void PositionView::dataAvailable(QHash<QString, EventData*>& eventsData,QMap<QSt
 
     //Update the color list
     this->providerItemColors.clear();
-    QHashIterator<QString, ItemColors*> colorIterator(providerItemColors);
+    QHashIterator<QString, ItemColors*> colorIterator(providerItemColors_);
     while (colorIterator.hasNext()) {
         colorIterator.next();
         this->providerItemColors.insert(colorIterator.key(),colorIterator.value());
     }
 
-    if(!selectedEvents.isEmpty())
+    if(!selectedEvents_.isEmpty())
         computeEventPositions(samplingRate);
 
     //Everything has to be redraw

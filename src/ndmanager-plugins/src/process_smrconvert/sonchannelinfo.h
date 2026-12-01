@@ -203,10 +203,10 @@ class SONChannelInfo
 		} v;
 };
 
-void SONChannelInfo::init(SONFile *file,uint16_t channel)
+void SONChannelInfo::init(SONFile *file_,uint16_t channel_)
 {
-	this->file = file;
-	this->channel = channel;
+	this->file = file_;
+	this->channel = channel_;
 }
 
 bool SONChannelInfo::isEmpty() const

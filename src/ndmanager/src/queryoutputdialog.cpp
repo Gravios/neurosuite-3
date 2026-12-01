@@ -12,11 +12,11 @@
 #include <QPushButton>
 #include <QDialogButtonBox>
 
-QueryOutputDialog::QueryOutputDialog(const QString& htmlText, const QString& queryResult,
+QueryOutputDialog::QueryOutputDialog(const QString& htmlText_, const QString& queryResult_,
                                      QWidget *parent, const QString& caption, const QString& /*urltext*/) :
     QDialog(parent),
-    htmlText(htmlText),
-    queryResult(queryResult)
+    htmlText(htmlText_),
+    queryResult(queryResult_)
 {
     setWindowTitle(caption);
     resize(800, 600);
@@ -24,7 +24,7 @@ QueryOutputDialog::QueryOutputDialog(const QString& htmlText, const QString& que
     QVBoxLayout *mainLayout = new QVBoxLayout(this);
 
     html = new QTextBrowser(this);
-    html->setHtml(htmlText);
+    html->setHtml(htmlText_);
     mainLayout->addWidget(html);
 
     QDialogButtonBox *buttonBox = new QDialogButtonBox(QDialogButtonBox::Ok, this);

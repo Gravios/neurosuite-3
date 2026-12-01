@@ -26,13 +26,13 @@
 
 
 
-PositionsProvider::PositionsProvider(const QString &fileUrl, double samplingRate, int width, int height, int rotation, int flip):
+PositionsProvider::PositionsProvider(const QString &fileUrl, double samplingRate_, int width_, int height_, int rotation_, int flip_):
     DataProvider(fileUrl),
-    samplingRate(samplingRate),
-    width(width),
-    height(height),
-    rotation(rotation),
-    flip(flip)
+    samplingRate(samplingRate_),
+    width(width_),
+    height(height_),
+    rotation(rotation_),
+    flip(flip_)
 {
 
     name = fileUrl;

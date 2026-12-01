@@ -1176,7 +1176,7 @@ void NeuroscopeApp::initializePreferences(){
     useWhiteColorDuringPrinting = configuration().getUseWhiteColorDuringPrinting();
 }
 
-void NeuroscopeApp::initDisplay(QList<int>* channelsToDisplay,bool autocenterChannels,QList<int> offsets,
+void NeuroscopeApp::initDisplay(QList<int>* channelsToDisplay,bool autocenterChannels_,QList<int> offsets,
 										  QList<int> channelGains,QList<int> selectedChannels,QMap<int,bool>& skipStatus,
 										  int rasterHeight,long duration,long startTime,QString tabLabel)
 {
@@ -1192,7 +1192,7 @@ void NeuroscopeApp::initDisplay(QList<int>* channelsToDisplay,bool autocenterCha
     NeuroscopeView* view = new NeuroscopeView(*this,tabLabel,startTime,duration,backgroundColor,Qt::WA_DeleteOnClose,statusBar(),channelsToDisplay,greyScale->isChecked(),
                                               doc->tracesDataProvider(),displayMode->isChecked(),clusterVerticalLines->isChecked(),
                                               clusterRaster->isChecked(),clusterWaveforms->isChecked(),showHideLabels->isChecked(),doc->getGain(),doc->getAcquisitionGain(),
-                                              doc->channelColors(),doc->getDisplayGroupsChannels(),doc->getDisplayChannelsGroups(),autocenterChannels,
+                                              doc->channelColors(),doc->getDisplayGroupsChannels(),doc->getDisplayChannelsGroups(),autocenterChannels_,
                                               offsets,channelGains,selectedChannels,skipStatus,rasterHeight,doc->getTraceBackgroundImage(),mainDock,"TracesDisplay");
 
     view->installEventFilter(this);
@@ -2325,8 +2325,8 @@ void NeuroscopeApp::slotDefaultSetUp(QMap<int,int>& channelDefaultOffsets,QMap<i
 }
 
 void NeuroscopeApp::slotSetUp(QList<int>* channelsToDisplay, bool verticalLines, bool raster, bool waveforms, bool showLabels, bool multipleColumns,
-                              bool greyMode, bool autocenterChannels,QList<int> offsets, QList<int> channelGains, QList<int> selectedChannels,
-                              QMap<int,bool>& skipStatus, long startTime, long duration, const QString &tabLabel, bool positionView, int rasterHeight, bool showEventsInPositionView){
+                              bool greyMode, bool autocenterChannels_,QList<int> offsets, QList<int> channelGains, QList<int> selectedChannels,
+                              QMap<int,bool>& skipStatus, long startTime, long duration, const QString &tabLabel, bool positionView, int rasterHeight, bool showEventsInPositionView_){
 
     isInit = true; //prevent the KToggleAction to trigger during initialisation
 
@@ -2336,14 +2336,14 @@ void NeuroscopeApp::slotSetUp(QList<int>* channelsToDisplay, bool verticalLines,
     greyScale->setChecked(greyMode);
     displayMode->setChecked(multipleColumns);
     mSpectralView->setChecked(false);
-    this->autocenterChannels->setChecked(autocenterChannels);
+    this->autocenterChannels->setChecked(autocenterChannels_);
     showHideLabels->setChecked(showLabels);
     positionViewToggle->setChecked(positionView);
-    this->showEventsInPositionView->setChecked(showEventsInPositionView);
+    this->showEventsInPositionView->setChecked(showEventsInPositionView_);
 
     isInit = false; //now a change in a KToggleAction will trigger an update of the display
 
-    initDisplay(channelsToDisplay,autocenterChannels,offsets,channelGains,selectedChannels,skipStatus,rasterHeight,duration,startTime,tabLabel);
+    initDisplay(channelsToDisplay,autocenterChannels_,offsets,channelGains,selectedChannels,skipStatus,rasterHeight,duration,startTime,tabLabel);
 }
 
 
@@ -2883,9 +2883,9 @@ void NeuroscopeApp::slotDisplayClose(){
             //remove the cluster and event palettes if any
             disconnect(paletteTabsParent,0,0,0);
             for(int i = paletteTabsParent->count()-1; i>=2; --i) {
-                QWidget *current = paletteTabsParent->widget(i);
-                paletteTabsParent->removeTab(paletteTabsParent->indexOf(current));
-                delete current;
+                QWidget *current2 = paletteTabsParent->widget(i);
+                paletteTabsParent->removeTab(paletteTabsParent->indexOf(current2));
+                delete current2;
             }
             disconnect(tabsParent,0,0,0);
             //reset the channel palettes and hide the channel panels
@@ -2927,7 +2927,7 @@ void NeuroscopeApp::slotNewDisplay(){
     for(iterator = currentChannels.begin(); iterator != currentChannels.end(); ++iterator)
         channelList->append(*iterator);
 
-	 bool autocenterChannels = activeView()->getAutocenterChannels();
+	 bool autocenterChannels_ = activeView()->getAutocenterChannels();
     QList<int> offsets = activeView()->getChannelOffset();
     QList<int> channelGains = activeView()->getGains();
     QList<int> selectedChannels = activeView()->getSelectedChannels();
@@ -2936,7 +2936,7 @@ void NeuroscopeApp::slotNewDisplay(){
     int rasterHeight = activeView()->getRasterHeight();
 
     createDisplay(channelList,clusterVerticalLines->isChecked(),clusterRaster->isChecked(),clusterWaveforms->isChecked(),
-                  showHideLabels->isChecked(),displayMode->isChecked(),greyScale->isChecked(),autocenterChannels,offsets,channelGains,selectedChannels,startTime,
+                  showHideLabels->isChecked(),displayMode->isChecked(),greyScale->isChecked(),autocenterChannels_,offsets,channelGains,selectedChannels,startTime,
                   duration,rasterHeight);
 
     //informs the new view of the list of providers
@@ -2944,7 +2944,7 @@ void NeuroscopeApp::slotNewDisplay(){
     doc->setProviders(view);
 }
 
-void NeuroscopeApp::createDisplay(QList<int>* channelsToDisplay,bool verticalLines,bool raster,bool waveforms,bool showLabels,bool multipleColumns,bool greyMode,bool autocenterChannels,
+void NeuroscopeApp::createDisplay(QList<int>* channelsToDisplay,bool verticalLines,bool raster,bool waveforms,bool showLabels,bool multipleColumns,bool greyMode,bool autocenterChannels_,
                                   QList<int> offsets,QList<int> channelGains,QList<int> selectedChannels,long startTime,long duration,int rasterHeight, QString tabLabel){
     if(mainDock){
         if(tabLabel.isEmpty())
@@ -2952,7 +2952,7 @@ void NeuroscopeApp::createDisplay(QList<int>* channelsToDisplay,bool verticalLin
 
         NeuroscopeView* view = new NeuroscopeView(*this,tabLabel,startTime,duration,backgroundColor,Qt::WA_DeleteOnClose,statusBar(),channelsToDisplay,
                                                   greyMode,doc->tracesDataProvider(),multipleColumns,verticalLines,raster,waveforms,showLabels,
-                                                  doc->getGain(),doc->getAcquisitionGain(),doc->channelColors(),doc->getDisplayGroupsChannels(),doc->getDisplayChannelsGroups(),autocenterChannels,
+                                                  doc->getGain(),doc->getAcquisitionGain(),doc->channelColors(),doc->getDisplayGroupsChannels(),doc->getDisplayChannelsGroups(),autocenterChannels_,
                                                   offsets,channelGains,selectedChannels,displayChannelPalette->getSkipStatus(),rasterHeight,doc->getTraceBackgroundImage(),mainDock,
                                                   "TracesDisplay");
 

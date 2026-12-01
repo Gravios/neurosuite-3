@@ -1104,7 +1104,7 @@ void KlustersDoc::collapseToSelfChildren(){
     // sides, so the source parent lost the child.  Keeping the straddler whole on its
     // home parent -- and collapsing only the clipped-off remainder into the new
     // parent's self child -- preserves the sub-cluster where it still mostly lives.
-    const auto selfOf = [](int parent) { return static_cast<int>(hierarchyfiles::selfChildOf(parent)); };
+    const auto selfOf = [](int parent_) { return static_cast<int>(hierarchyfiles::selfChildOf(parent_)); };
     QHash<int, QHash<int,int>> childParentCount;               // real child -> parent -> spike count
     for (int r = 1; r < n; ++r){
         const int a = static_cast<int>(childByRow[r]);

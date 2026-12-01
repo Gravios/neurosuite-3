@@ -33,28 +33,28 @@
 #include "utilities.h"
 
 
-ClustersProvider::ClustersProvider(const QString &fileUrl, double samplingRate, double currentSamplingRate, dataType fileMaxTime, int position)
+ClustersProvider::ClustersProvider(const QString &fileUrl, double samplingRate_, double currentSamplingRate, dataType fileMaxTime_, int position)
     : DataProvider(fileUrl),timeFileUrl(fileUrl),
-    samplingRate(samplingRate),nbSpikes(0),nbClusters(0),clusterPosition(static_cast<float>(position) / 100.0)
+    samplingRate(samplingRate_),nbSpikes(0),nbClusters(0),clusterPosition(static_cast<float>(position) / 100.0)
 {
 
-    dataCurrentRatio = static_cast<float>(samplingRate / currentSamplingRate);
-    dataFileMaxTime = fileMaxTime * dataCurrentRatio;
+    dataCurrentRatio = static_cast<float>(samplingRate_ / currentSamplingRate);
+    dataFileMaxTime = fileMaxTime_ * dataCurrentRatio;
 
     //Find the cluster file number and use it as the name for the provider
     //the file name can be X.clu.n or X.n.clu
-    QString fileName = fileUrl;
-    int startingIndex = fileName.lastIndexOf("clu");
-    if(startingIndex == static_cast<int>(fileName.length()) - 3){//X.n.clu
-        int nBStartingIndex = fileName.lastIndexOf(".",startingIndex - 2);
-        name = fileName.mid(nBStartingIndex + 1,(startingIndex - 1) - (nBStartingIndex + 1));
+    QString fileName_ = fileUrl;
+    int startingIndex = fileName_.lastIndexOf("clu");
+    if(startingIndex == static_cast<int>(fileName_.length()) - 3){//X.n.clu
+        int nBStartingIndex = fileName_.lastIndexOf(".",startingIndex - 2);
+        name = fileName_.mid(nBStartingIndex + 1,(startingIndex - 1) - (nBStartingIndex + 1));
     } else {//X.clu.n
-        int nBStartingIndex = fileName.lastIndexOf(".");
-        name = fileName.right(static_cast<int>(fileName.length()) - (nBStartingIndex + 1));
+        int nBStartingIndex = fileName_.lastIndexOf(".");
+        name = fileName_.right(static_cast<int>(fileName_.length()) - (nBStartingIndex + 1));
     }
 
-    fileName = fileName.replace(startingIndex,3,"res" );
-    timeFileUrl=(fileName);
+    fileName_ = fileName_.replace(startingIndex,3,"res" );
+    timeFileUrl=(fileName_);
 }
 
 ClustersProvider::~ClustersProvider(){
@@ -540,8 +540,8 @@ void ClustersProvider::requestNextClusterData(long startTime, long timeFrame, co
     //if that is not the case return startTime as the startingTime => no change will be done in the view, and startTimeInRecordingUnits
     int id = clusters(1,startIndex);
     if(!selectedIds.contains(id)){
-        Array<dataType> data;
-        emit nextClusterDataReady(data,initiator,name,initialStartTime,startTimeInRecordingUnits);
+        Array<dataType> data2;
+        emit nextClusterDataReady(data2,initiator,name,initialStartTime,startTimeInRecordingUnits);
         return;
     }
 
@@ -817,8 +817,8 @@ void ClustersProvider::requestPreviousClusterData(long startTime,long timeFrame,
     int id = clusters(1,startIndex);
     time = clusters(2,startIndex);
     if(!selectedIds.contains(id) || time > startInRecordingUnits){
-        Array<dataType> data;
-        emit previousClusterDataReady(data,initiator,name,initialStartTime,startTimeInRecordingUnits);
+        Array<dataType> data2;
+        emit previousClusterDataReady(data2,initiator,name,initialStartTime,startTimeInRecordingUnits);
         return;
     }
 

@@ -586,11 +586,11 @@ public Q_SLOTS:
     }
 
     /**Gets the event information for all the available eventProviders.
-  * @param startTime beginning of the time interval from which to retrieve the data in milliseconds.
+  * @param startTime_ beginning of the time interval from which to retrieve the data in milliseconds.
   * @param endTime end of the time interval from which to retrieve the data.
   * @param initiator instance requesting the data.
   */
-    void getCurrentEventInformation(long startTime,long endTime,QObject* initiator){view.getCurrentEventInformation(startTime,endTime,initiator);}
+    void getCurrentEventInformation(long startTime_,long endTime,QObject* initiator){view.getCurrentEventInformation(startTime_,endTime,initiator);}
 
     /**Updates the background image.
   * @param traceBackgroundImage image to be used as background.
