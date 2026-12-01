@@ -47,6 +47,7 @@
 #include "process_medianthreshold.h"
 #include <fstream>
 #include <neurosuite/core/fileio64.hpp>
+#include <neurosuite/core/fileops.hpp>
 #include <algorithm>
 #include <vector>
 #include <cstring>
@@ -190,20 +191,29 @@ int main(int argc,char *argv[]) {
 
 	if ( verbose ) cout << "Acquiring all datas..." << endl;
 	// Get datas
+	// The buffer holds allChannels_nbRecords shorts (checkInputs refuses a size that is not whole
+	// records).  A short read is an error: it was not seen, and the thresholds came from whatever
+	// the rest of the buffer held.
+	const size_t wantBytes = static_cast<size_t>(allChannels_nbRecords) * RECORD_BYTE_SIZE;
+	size_t gotBytes;
 	if(arguments.isInputFileProvided) {
 		rewind (inputFile); // put the position indicator at the beginning of the stream
-		{ size_t _r = fread(input, sizeof(char), arguments.inputSize,inputFile); (void)_r; }
+		gotBytes = fread(input, 1, wantBytes, inputFile);
 		fclose ( inputFile );
 	} else {
-		{ size_t _r = fread(input, sizeof(char), arguments.inputSize,stdin); (void)_r; }
+		gotBytes = fread(input, 1, wantBytes, stdin);
 	} // else
+	if(gotBytes != wantBytes) {
+		cerr << "error: read " << gotBytes << " of " << wantBytes << " bytes of input" << endl;
+		exit(1);
+	}
 
 	// Output (output file)
 	if(arguments.isOutputFileProvided && outputFile != NULL) {
 		if ( verbose ) cout << "Generating output file..." << endl;
 		for(long long i = 0; i < allChannels_nbRecords; i++)
 			fprintf(outputFile,"%d\n",input[i]);
-		fclose( outputFile );
+		neurosuite::core::closeOutputOrExit(outputFile, arguments.outputFileName);
 	}
 
 	if ( verbose ) cout << "Converting datas into absolute values ..." << endl;

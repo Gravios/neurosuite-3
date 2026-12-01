@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-01 | [process_medianthreshold checks its reads and its write](#2026-12-01--processmedianthreshold-checks-its-reads-and-its-write) |
 | 2026-12-01 | [NeuroScope: a copy of the cluster colours holds them](#2026-12-01--neuroscope-a-copy-of-the-cluster-colours-holds-them) |
 | 2026-12-01 | [process_smrconvert: the channel strings stay within their buffers](#2026-12-01--processsmrconvert-the-channel-strings-stay-within-their-buffers) |
 | 2026-12-01 | [NeuroScope: the position file is read within its arrays](#2026-12-01--neuroscope-the-position-file-is-read-within-its-arrays) |
@@ -413,6 +414,30 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-01 — process_medianthreshold checks its reads and its write
+
+A short input gave thresholds computed from an unfilled buffer, and a failed write of the `-d` values was not seen; both are errors now.
+
+<details>
+<summary>Details</summary>
+
+**Problem.** `process_medianthreshold` read its input with the result of `fread` thrown away: a
+standard input shorter than `-s` left the rest of the buffer as it was, and the thresholds were
+computed from it with exit status 0.  Its `-d` output (the values as text) was closed unchecked.
+(ns-0195 left this step out.)
+
+**Change.** It reads the whole records and stops with `error: read <n> of <m> bytes of input`
+when fewer came; the `-d` output goes through `closeOutputOrExit`.
+
+**Tests.** `ndm_test_medianthreshold_input` (new): standard input shorter than `-s` is an error;
+the `-d` output on `/dev/full` is an error naming it (both fail with the old binary); a file of
+odd size is still refused; NEGATIVE CONTROL: the same records from a file and from standard input
+give the same thresholds.
+
+</details>
 
 ---
 
