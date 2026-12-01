@@ -95,16 +95,12 @@ static Backend detectBackend()
     return Backend::None;
 }
 
-static Backend g_backend = Backend::None;
-static bool    g_detected = false;
-
 Backend activeBackend()
 {
-    if (!g_detected) {
-        g_backend  = detectBackend();
-        g_detected = true;
-    }
-    return g_backend;
+    // Detected once, by whichever thread asks first (a static's initialisation is thread-safe):
+    // the two plain globals it used were written by every job that found them unset at once.
+    static const Backend backend = detectBackend();
+    return backend;
 }
 
 /**

@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-01 | [klusters: the GPU backend is detected once](#2026-12-01--klusters-the-gpu-backend-is-detected-once) |
 | 2026-12-01 | [klusters: the waveform count getter writes nothing](#2026-12-01--klusters-the-waveform-count-getter-writes-nothing) |
 | 2026-12-01 | [klusters: ThreadSanitizer is told the hand-offs through Qt](#2026-12-01--klusters-threadsanitizer-is-told-the-hand-offs-through-qt) |
 | 2026-12-01 | [klusters: collision rows are decided in the raw records, in every space](#2026-12-01--klusters-collision-rows-are-decided-in-the-raw-records-in-every-space) |
@@ -422,6 +423,23 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-01 — klusters: the GPU backend is detected once
+
+activeBackend() keeps the detected backend in a function-local static instead of two globals every first job wrote.
+
+<details>
+<summary>Details</summary>
+
+**Why.** `activeBackend()` (`compute/groupingassistant_gpu_dispatch.cpp`) detected the GPU backend on first use, into two plain globals, `g_backend` and `g_detected`. The matrix jobs call it from the pool threads, and the first few jobs of a session all found it unset and wrote both at once: ThreadSanitizer reported it 46 times in one self-test run. The value written was the same, but the reads were unordered.
+
+**Changes**: one function-local `static const`, initialised once by whichever thread asks first (thread-safe since C++11). Detection is unchanged.
+
+**Tested.** The report is gone from the later full TSan runs. TSan build of the whole series (`-DNS_TSAN=ON`, Clang 18, Qt 6.4.2): `scripts/tsan/run-ctest.sh`, 221 of 221 tests pass, no report in our code, none elsewhere, no runtime failure. Release build of the whole series (GCC 13): no warnings; ctest 221 of 221 pass.
+
+</details>
 
 ---
 
