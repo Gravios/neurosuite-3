@@ -20,7 +20,7 @@
 
 #include "globaleventsprovider.h"
 
-void GlobalEventsProvider::requestData(long startTime,long endTime,QObject* initiator){
+void GlobalEventsProvider::requestData(long startTime,long endTime,QObject* initiator,long /*startTimeInRecordingUnits*/){
     emit getCurrentEventInformation(startTime,endTime,initiator);
 }
 

@@ -50,7 +50,7 @@ public:
   * @param endTime end of the time interval from which to retrieve the data.
   * @param initiator instance requesting the data.
   */
-    void requestData(long startTime,long endTime,QObject* initiator);
+    void requestData(long startTime,long endTime,QObject* initiator,long startTimeInRecordingUnits = 0) override;   // the last is not used
 
 Q_SIGNALS:
     void getCurrentEventInformation(long startTime,long endTime,QObject* initiator);

@@ -41,7 +41,7 @@ PositionsProvider::PositionsProvider(const QString &fileUrl, double samplingRate
 PositionsProvider::~PositionsProvider(){
 }
 
-void PositionsProvider::requestData(long startTime,long endTime,QObject* initiator){
+void PositionsProvider::requestData(long startTime,long endTime,QObject* initiator,long /*startTimeInRecordingUnits*/){
     retrieveData(startTime,endTime,initiator);
 }
 

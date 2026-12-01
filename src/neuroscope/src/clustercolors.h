@@ -33,6 +33,8 @@
   */
 
 class ClusterColors : public ItemColors {
+    // setColor, append and insert are ItemColors' own.  (They were redeclared here taking a QColor by
+    // value, which hid ItemColors' overloads instead of overriding them, only to call them.)
 
 public:
 
@@ -50,13 +52,6 @@ public:
   */
     virtual QColor color(int identifier, SelectionMode mode = ItemColors::BY_ITEM_NUMBER) override {return ItemColors::color(identifier,mode);}
 
-    /**
-  * Sets the color for a cluster with a given id or position in the list (@p identifier) to color.
-  * @param identifier identifier depending on the mode the index in the list of clusters or the cluster id
-  * @param mode the way of looking up for the cluster
-  * @param color color to attribute to the cluster
-  */
-    virtual void setColor(int identifier, QColor color, SelectionMode mode = ItemColors::BY_ITEM_NUMBER) {ItemColors::setColor(identifier,color,mode);}
 
 
     /**
@@ -112,25 +107,7 @@ public:
     virtual void setColorChanged(bool changed) override {ItemColors::setColorChanged(changed);}
 
 
-    /**
-  * Appends a cluster to the list of clusters, the color status is set to false.
-  * @param clusterId the cluster id.
-  * @param color the color of the cluster.
-  * @return the index in the list.
-  */
-    virtual uint append(int clusterId, QColor color) {
-        return ItemColors::append(clusterId,color);
-    }
 
-    /**
-  * Inserts a cluster at position @p index in the list of clusters, the color status is set to false.
-  * @param clusterId the cluster id.
-  * @param index index position where to insert the cluster.
-  * @param color the color of the cluster.
-  */
-    virtual void insert(int clusterId, QColor color,int index) {
-        ItemColors::insert(clusterId,color,index);
-    }
 
 
     /**

@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-01 | [NeuroScope: providers and colours override, not hide](#2026-12-01--neuroscope-providers-and-colours-override-not-hide) |
 | 2026-12-01 | [plugins: four more steps check the close of their outputs](#2026-12-01--plugins-four-more-steps-check-the-close-of-their-outputs) |
 | 2026-12-01 | [process_medianthreshold checks its reads and its write](#2026-12-01--processmedianthreshold-checks-its-reads-and-its-write) |
 | 2026-12-01 | [NeuroScope: a copy of the cluster colours holds them](#2026-12-01--neuroscope-a-copy-of-the-cluster-colours-holds-them) |
@@ -415,6 +416,32 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-01 — NeuroScope: providers and colours override, not hide
+
+Three `ClusterColors` functions and two providers' `requestData` hid their base's virtuals instead of overriding them; the colour wrappers are gone and the providers override with the base's signature.
+
+<details>
+<summary>Details</summary>
+
+**Problem.** GCC's `-Woverloaded-virtual` found NeuroScope classes that hid the virtual functions of
+their base instead of overriding them:
+- `ClusterColors` redeclared `setColor`, `append` and `insert` taking a `QColor` by value; the base
+  `ItemColors` takes `const QColor&`, so these were new functions hiding the base's overloads (and
+  only calling them).
+- `PositionsProvider` and `GlobalEventsProvider` declared `requestData(start, end, initiator)`;
+  `DataProvider`'s virtual takes a fourth argument (with a default), so through a `DataProvider*`
+  the call reached the base's empty body.  Nothing calls them that way today.
+
+**Change.** The three `ClusterColors` redeclarations are removed (the base's are used); the two
+providers override `DataProvider::requestData` with its signature (the fourth argument unused).
+
+**Tests.** `neuroscope_test_cluster_colors` and `neuroscope_test_positions` pass; NeuroScope builds
+without the warnings.  The full ctest passes.
+
+</details>
 
 ---
 
