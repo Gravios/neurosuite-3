@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-01 | [NeuroScope: no trajectory is drawn from a position file that is not open](#2026-12-01--neuroscope-no-trajectory-is-drawn-from-a-position-file-that-is-not-open) |
 | 2026-12-01 | [NeuroScope: the event and session files are saved whole](#2026-12-01--neuroscope-the-event-and-session-files-are-saved-whole) |
 | 2026-12-01 | [klusters: a template-lineage edit that could not be saved says so](#2026-12-01--klusters-a-template-lineage-edit-that-could-not-be-saved-says-so) |
 | 2026-12-01 | [core: every neurofileio writer replaces its file whole](#2026-12-01--core-every-neurofileio-writer-replaces-its-file-whole) |
@@ -399,6 +400,32 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-01 — NeuroScope: no trajectory is drawn from a position file that is not open
+
+A session that asked for the trajectory on the video background, without its position file open, read an uninitialised pointer; the background is then drawn without it.
+
+<details>
+<summary>Details</summary>
+
+**Problem.** `NeuroscopeDoc::transformBackgroundImage` looked for the open position file's
+provider to draw the trajectory on the video background, into a pointer it never initialised.
+When the session asks for the trajectory (`drawPositionsOnBackground`, read from the session
+file) but no position file is open (the file is missing, or was closed), the loop found nothing
+and the pointer was read uninitialised: a crash, or a draw from whatever the stack held.  Found by
+clang-tidy (`clang-analyzer-core.CallAndMessage`).
+
+**Change.** The pointer starts as `nullptr`; the trajectory is drawn only when a position file is
+open, otherwise the background is the plain image, as when the trajectory is off.
+
+**Tests.** None run: `NeuroscopeDoc` needs the application window and no test builds it.  Built
+clean; the analyzer no longer reports the line.
+
+**Not tested.** Opening a session that asks for the trajectory without its position file.
+
+</details>
 
 ---
 

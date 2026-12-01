@@ -1113,18 +1113,21 @@ void NeuroscopeDoc::setPositionInformation(double newVideoSamplingRate, int newW
 QImage NeuroscopeDoc::transformBackgroundImage(bool useWhiteBackground){
     QImage image;
 
-    //Draw the positions on the background if need it
+    //Get the PositionProvider: the trajectory is drawn on the background only when a position
+    //file is open (a session can ask for the trajectory and name a position file that is
+    //missing; the pointer was then read uninitialised)
+    PositionsProvider* positionsProvider = nullptr;
     if(drawPositionsOnBackground){
-        //Get the PositionProvider
-        PositionsProvider* positionsProvider;
         QHashIterator<QString, std::shared_ptr<DataProvider>> i(providers);
         while (i.hasNext()) {
             i.next();
-            if(qobject_cast<PositionsProvider*>(i.value().get())){
-                positionsProvider = static_cast<PositionsProvider*>(i.value().get());
+            if(PositionsProvider* found = qobject_cast<PositionsProvider*>(i.value().get())){
+                positionsProvider = found;
                 break;
             }
         }
+    }
+    if(positionsProvider){
         //Create the image with the positions
         if(useWhiteBackground){
             ImageCreator creator(*positionsProvider,videoWidth,videoHeight,"",Qt::white);
