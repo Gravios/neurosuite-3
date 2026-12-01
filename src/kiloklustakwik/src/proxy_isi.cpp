@@ -71,8 +71,8 @@ static inline int lowerBound(const double* times, int lo, int hi, double target)
 }
 
 // Verify monotone non-decreasing times[].  Cheap O(N) check; assert in
-// debug builds.  Release builds rely on caller contract.
-static inline bool isMonotone(const double* times, int n) {
+// debug builds.  Release builds rely on caller contract (and do not call it).
+[[maybe_unused]] static inline bool isMonotone(const double* times, int n) {
     for (int i = 1; i < n; ++i) {
         if (times[i] < times[i - 1]) return false;
     }

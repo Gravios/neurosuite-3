@@ -1237,7 +1237,7 @@ void KK::TimeShiftMergeCommit(const TimeShiftMergePlan& plan)
     const int N          = m_timeShiftBasis.N;
     const int nPCA       = plan.nPCA;
 
-    int nWritten = 0;
+    [[maybe_unused]] int nWritten = 0;   // read only by the GPU upload below
     const int nMem = static_cast<int>(plan.globalIdx.size());
     for (int mi = 0; mi < nMem; ++mi) {
         const int p = plan.globalIdx[mi];

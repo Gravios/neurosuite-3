@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-01 | [klusters, KiloKlustaKwik: the Clang-only warnings](#2026-12-01--klusters-kiloklustakwik-the-clang-only-warnings) |
 | 2026-12-01 | [build: -ffast-math keeps NaN and infinity](#2026-12-01--build--ffast-math-keeps-nan-and-infinity) |
 | 2026-12-01 | [doc: ThreadSanitizer, the build, the run and the hand-off rules](#2026-12-01--doc-threadsanitizer-the-build-the-run-and-the-hand-off-rules) |
 | 2026-12-01 | [build: NS_TSAN and scripts/tsan](#2026-12-01--build-nstsan-and-scriptstsan) |
@@ -432,6 +433,23 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-01 — klusters, KiloKlustaKwik: the Clang-only warnings
+
+Three missing override specifiers and two variables unused in a release or CPU build, which Clang 18 warns about.
+
+<details>
+<summary>Details</summary>
+
+**Why.** The Clang 18 build (ThreadSanitizer, ns-0232) shows warnings GCC does not: `paintEvent` in `TraceView` and `setSize` / `calculateMean` in `WaveformData` override virtuals without `override` while their neighbours have it (`-Winconsistent-missing-override`), `isMonotone` in `proxy_isi.cpp` is used only inside an `assert` (unused in a release build), and `nWritten` in `KK_timeshift.cpp` is read only by the GPU upload (set but unused in a CPU build).
+
+**Changes**: `override` on the three; `[[maybe_unused]]` on `isMonotone` and `nWritten`, with a word on why. No behaviour changes.
+
+**Tested.** Clang 18: the warnings are gone (the TUs that showed them rebuilt). GCC 13 release: no warnings in the changed files.
+
+</details>
 
 ---
 

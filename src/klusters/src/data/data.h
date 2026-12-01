@@ -1927,7 +1927,7 @@ private:
             // std::vector members clean up automatically
         }
         /**Specifies the number of spikes which can be store.*/
-        void setSize(dataType size,WaveformMode waveformMode = SAMPLE);
+        void setSize(dataType size,WaveformMode waveformMode = SAMPLE) override;
         dataType getSample(dataType index) const override {
             return static_cast<dataType>(sampleSpikesTable[index]);
         }
@@ -1948,7 +1948,7 @@ private:
         }
         void read(SortableTable& positionOfSpikes,dataType currentSpikeIndex,const ClusteringSnapshot& snap,dataType nbSpkToDisplay) override;
         void read(SortableTable& positionOfSpikes,dataType nbSpikesOfCluster,const ClusteringSnapshot& snap,dataType& currentSpikeIndex,dataType end) override;
-        void calculateMean(WaveformMode waveformMode = SAMPLE);
+        void calculateMean(WaveformMode waveformMode = SAMPLE) override;
     private:
         std::vector<T> sampleSpikesTable;
         std::vector<T> timeFrameSpikesTable;

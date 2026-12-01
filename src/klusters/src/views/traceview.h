@@ -559,7 +559,7 @@ protected:
   * Draws the contents of the frame
   * @param painter painter used to draw the contents
   */
-    void paintEvent ( QPaintEvent*ainter);
+    void paintEvent ( QPaintEvent*ainter) override;
 
     /**The view responds to a mouse move event.
   * The time is display in the status bar.
