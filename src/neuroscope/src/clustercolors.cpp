@@ -24,6 +24,6 @@ ClusterColors::ClusterColors():ItemColors(){}
 ClusterColors::~ClusterColors(){
 }
 
-ClusterColors::ClusterColors(const ClusterColors& origin){
-    ItemColors(dynamic_cast<const ItemColors&>(origin));
-}
+// The base is copied in the initializer list.  (The body built a temporary ItemColors from
+// origin and dropped it: the copy came out empty.)
+ClusterColors::ClusterColors(const ClusterColors& origin):ItemColors(origin){}

@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-01 | [NeuroScope: a copy of the cluster colours holds them](#2026-12-01--neuroscope-a-copy-of-the-cluster-colours-holds-them) |
 | 2026-12-01 | [process_smrconvert: the channel strings stay within their buffers](#2026-12-01--processsmrconvert-the-channel-strings-stay-within-their-buffers) |
 | 2026-12-01 | [NeuroScope: the position file is read within its arrays](#2026-12-01--neuroscope-the-position-file-is-read-within-its-arrays) |
 | 2026-12-01 | [klusters test: realignio_test writes no empty buffer](#2026-12-01--klusters-test-realigniotest-writes-no-empty-buffer) |
@@ -412,6 +413,30 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-01 — NeuroScope: a copy of the cluster colours holds them
+
+`ClusterColors`' copy constructor built and dropped a temporary, so a copy came out empty; it copies its base now.  Nothing copies one today.
+
+<details>
+<summary>Details</summary>
+
+**Problem.** NeuroScope's `ClusterColors` copy constructor wrote
+`ItemColors(dynamic_cast<const ItemColors&>(origin));` in its body: that builds a temporary
+`ItemColors` and drops it, and the base of the copy was default-constructed — an empty colour
+list.  Nothing in NeuroScope copies a `ClusterColors` today (the constructor is `explicit` and
+unused), so no user saw it; GCC's `-Wextra` ("base class should be explicitly initialized in the
+copy constructor") found it.
+
+**Change.** The base is copied in the initializer list (`ItemColors(origin)`, a deep copy).
+
+**Tests.** `neuroscope_test_cluster_colors` (new): the copy holds the original's ids and colours,
+and changing it leaves the original; NEGATIVE CONTROL: the original holds what was appended.  2 of
+3 checks fail with the old constructor.
+
+</details>
 
 ---
 
