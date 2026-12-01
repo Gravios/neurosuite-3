@@ -241,10 +241,6 @@ void KlustersDoc::removeView(KlustersView *view){
 }
 
 
-bool KlustersDoc::isLastView() {
-    return (static_cast<int>(viewList->count()) == 1);
-}
-
 
 void KlustersDoc::forceClusterRefresh(int clusterId)
 {
@@ -513,10 +509,6 @@ void KlustersDoc::clearMask(){
         return;
     maskedClusters.clear();
     applyMask();
-}
-
-QList<int> KlustersDoc::maskedClusterIds() const{
-    return maskedClusters.values();
 }
 
 void KlustersDoc::applyMask(){

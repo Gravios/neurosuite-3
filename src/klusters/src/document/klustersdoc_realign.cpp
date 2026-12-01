@@ -2,8 +2,7 @@
 //
 // Part of the klustersdoc.cpp decomposition: this translation unit implements the
 // in-GUI spike-realignment machinery of KlustersDoc — realignSpikes and its
-// file-static helpers (readSpkWaveform/writeSpkWaveform/readTextFile/writeTextFile/
-// swapSpkEntries/parseRealignArgs/realignRmsRecenter), the pending-file lifecycle
+// file-static helpers (parseRealignArgs/realignRmsRecenter), the pending-file lifecycle
 // (initPendingFiles/stagePendingFiles/renewPendingAfterCommit), the waveform/correlogram
 // cache invalidators, the cluster-membership checks, and nudgeClusterTimestamps.
 //
@@ -247,75 +246,6 @@ namespace XcorrDispatch {
 int compute(const int16_t*, const int16_t*,
             int, int, int, int, float, int*, float*);
 const char* backendName();
-}
-
-// ---------------------------------------------------------------------------
-// File I/O helpers  (unchanged from previous implementation)
-// ---------------------------------------------------------------------------
-
-static bool readSpkWaveform(const QString& spkPath, long spikeIdx0,
-                             int nChannels, int nSamples,
-                             std::vector<int16_t>& waveform)
-{
-    // spikeIdx0: 0-based
-    QFile f(spkPath);
-    if (!f.open(QIODevice::ReadOnly)) return false;
-    qint64 bytesPerSpike = static_cast<qint64>(nChannels) * nSamples * 2;
-    if (!f.seek(spikeIdx0 * bytesPerSpike)) { f.close(); return false; }
-    waveform.resize(static_cast<size_t>(nChannels * nSamples));
-    qint64 nRead = f.read(reinterpret_cast<char*>(waveform.data()),
-                          static_cast<qint64>(waveform.size() * 2));
-    f.close();
-    return nRead == static_cast<qint64>(waveform.size() * 2);
-}
-
-static bool writeSpkWaveform(const QString& spkPath, long spikeIdx0,
-                              int nChannels, int nSamples,
-                              const std::vector<int16_t>& waveform)
-{
-    QFile f(spkPath);
-    if (!f.open(QIODevice::ReadWrite)) return false;
-    qint64 bytesPerSpike = static_cast<qint64>(nChannels) * nSamples * 2;
-    if (!f.seek(spikeIdx0 * bytesPerSpike)) { f.close(); return false; }
-    qint64 nWritten = f.write(reinterpret_cast<const char*>(waveform.data()),
-                              static_cast<qint64>(waveform.size() * 2));
-    f.close();
-    return nWritten == static_cast<qint64>(waveform.size() * 2);
-}
-
-// Read all lines of a text file into a vector<QString>.
-static bool readTextFile(const QString& path, std::vector<QString>& lines)
-{
-    QFile f(path);
-    if (!f.open(QIODevice::ReadOnly | QIODevice::Text)) return false;
-    QTextStream ts(&f);
-    while (!ts.atEnd())
-        lines.push_back(ts.readLine());
-    f.close();
-    return true;
-}
-
-// Write vector<QString> back to a text file (overwrite).
-static bool writeTextFile(const QString& path, const std::vector<QString>& lines)
-{
-    QFile f(path);
-    if (!f.open(QIODevice::WriteOnly | QIODevice::Text | QIODevice::Truncate)) return false;
-    QTextStream ts(&f);
-    for (const auto& l : lines) ts << l << "\n";
-    f.close();
-    return true;
-}
-
-// Swap the waveform of two spikes in .spk.N.
-static bool swapSpkEntries(const QString& spkPath, long idxA0, long idxB0,
-                            int nChannels, int nSamples)
-{
-    std::vector<int16_t> a, b;
-    if (!readSpkWaveform(spkPath, idxA0, nChannels, nSamples, a)) return false;
-    if (!readSpkWaveform(spkPath, idxB0, nChannels, nSamples, b)) return false;
-    if (!writeSpkWaveform(spkPath, idxA0, nChannels, nSamples, b)) return false;
-    if (!writeSpkWaveform(spkPath, idxB0, nChannels, nSamples, a)) return false;
-    return true;
 }
 
 // Parse the realign argument string, overriding the caller-supplied defaults.

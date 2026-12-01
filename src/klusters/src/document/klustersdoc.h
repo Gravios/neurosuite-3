@@ -113,17 +113,11 @@ public:
     /** Removes a view from the list of currently connected views. */
     void removeView(KlustersView* view);
     
-    /** Returns the first view instance. */
-    KlustersView* firstView(){return viewList->isEmpty() ? 0 : viewList->first();}
-
     /** Convenience: cast `parent` to KlustersApp.  Constructed always with
      *  a KlustersApp parent (see ctor in klusters.cpp), so the cast is
      *  unconditional.  Folds 16 occurrences of
      *  `static_cast<KlustersApp*>(parent)->...` across this file. */
     KlustersApp* app() const { return reinterpret_cast<KlustersApp*>(parent); }
-    
-    /**Returns true, if the requested view is the last view of the document. */
-    bool isLastView();
     
     /** This method gets called when the user is about to close the last view. If the document is
     * modified, the user gets asked if he wants to save the document.
@@ -265,8 +259,6 @@ public:
      * list actually differs, so committing an unchanged selection is free.
      */
     void setSelectedChannels(const QList<int>& channels);
-    /**Sets the URL of the document. */
-    void setURL(const QString& url){docUrl=url;}
     /**Sends back the full name of the document with the electrode group Id append.*/
     QString documentName() const;
 
@@ -1089,8 +1081,6 @@ public:
     void syncChildColors();
     /**True iff any cluster is currently masked.*/
     bool hasMask() const {return !maskedClusters.isEmpty();}
-    /**Currently masked cluster ids.*/
-    QList<int> maskedClusterIds() const;
 
     // ── time-chunk curation ──────────────────────────────────────────────
     //  Splits the session into uniform chunkMinutes windows (matching
@@ -3812,8 +3802,6 @@ private:
     /** Per class of @p eap: the cluster it is now (decollide_fit::homeClusters, the .tcl's
      *  provenance preferred while that cluster still holds the class), or -1. */
     std::vector<int> collisionClassHomes(const neurofileio::EapFile& eap, const std::vector<int>& clu) const;
-    /** <base>.eap.<group>[.<stage>]: the stage's OWN .eap, whether or not it exists. */
-    QString stageOwnEapPath() const;
     /** <base>.tcl.<group>, the session's class registry. */
     QString groupTclPath() const;
     /** The session's .tcl (@p path, of the clustering @p cluUrl) with the classes the pending

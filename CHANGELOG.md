@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-01 | [klusters: unused functions removed](#2026-12-01--klusters-unused-functions-removed) |
 | 2026-12-01 | [libklustersshared: a colour list asked about an entry it does not hold](#2026-12-01--libklustersshared-a-colour-list-asked-about-an-entry-it-does-not-hold) |
 | 2026-12-01 | [NeuroScope: no trajectory is drawn from a position file that is not open](#2026-12-01--neuroscope-no-trajectory-is-drawn-from-a-position-file-that-is-not-open) |
 | 2026-12-01 | [NeuroScope: the event and session files are saved whole](#2026-12-01--neuroscope-the-event-and-session-files-are-saved-whole) |
@@ -401,6 +402,44 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-01 — klusters: unused functions removed
+
+119 functions nothing called, most of them preference getters and setters left behind when the preferences moved to their table, are removed (348 lines).
+
+<details>
+<summary>Details</summary>
+
+**Problem.** The audit's unused-symbol pass (each name found nowhere in `src/`, `doc/` or
+`scripts/` but where it is defined, then checked by hand) found 146 unused functions in
+`src/klusters/src`.  Most are `Configuration` getters and setters left behind when the
+preferences moved to the `PrefSpec` table: 73 `get…Default()` functions, several returning a
+literal (`getMergeRecommendMaxDefault() {return 20;}`) that is a second, unread copy of a default
+the table holds, plus setters the preferences dialog no longer calls.
+
+**Change.** 119 removed, with their doc comments (348 lines, 11 files) -- 114 of the 146, and
+the two `.spk` helpers only the removed `swapSpkEntries` called, and three file-statics the pass
+missed (a file comment named them):
+- `prefs/configuration.h`: the unused getters, `…Default()` functions and setters.
+- `data/binfile.h`: `writeFet`, `readResAt`/`writeResAt`, `readFetRow`/`writeFetRow`,
+  `readCluAt`/`writeCluAt` (seek-and-patch helpers nothing calls).
+- `document/klustersdoc_realign.cpp`: the file-static `readSpkWaveform`, `writeSpkWaveform`,
+  `readTextFile`, `writeTextFile`, `swapSpkEntries`.
+- `KlustersDoc::firstView`, `isLastView`, `setURL`, `maskedClusterIds`, `stageOwnEapPath`;
+  `Data::setPeakSampleIndex`; `KlustersView::setCurrentViewWidget`;
+  `GroupingAssistant::stopComputing`; `PrefBinder::boundKeys`.
+
+Kept although unused: small read-only accessors of views and data that a selftest or a debugger
+may want (`hasMask`, `pendingCount`, `isSpkcShown`, the range slider's values, …), the
+structure/quality members of the annotation accessor sets, and `childPrimaryBackend`, whose
+comment documents the child-primary design.
+
+**Tests.** The release build is clean, and the Klusters unit tests and the command/preference
+snapshot tests pass; the full ctest ran with the series.
+
+</details>
 
 ---
 

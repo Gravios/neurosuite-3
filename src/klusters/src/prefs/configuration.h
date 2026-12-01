@@ -50,18 +50,8 @@ public:
     /** Writes the configuration data to the application config file.*/
     void write() const;
 
-    /**Sets the use of a crash and recovery autosave.*/
-    void setCrashRecovery(bool use){crashRecovery = use;}
-
-    /**Sets the time interval between 2 crash and recovery autosave.*/
-    void setCrashRecoveryIndex(int index){crashRecoveryIndex = index;}
-
     /**Sets the gain used to display the waveforms.*/
     void setGain(int newGain){gain = newGain;}
-
-    /**Sets the time interval between 2 lines drawn in the cluster views
-    * when the time dimension in selected. The time @p time is in second.*/
-    void setTimeInterval(int time){timeInterval = time;}
 
     /**Sets the number of step in the undo/redo mechanism.*/
     void setNbUndo(int nb){nbUndo = nb;}
@@ -81,9 +71,6 @@ public:
     /**Sets the background color.*/
     void setBackgroundColor(const QColor& color) {backgroundColor = color;}
 
-    /**Sets the reclustering executable.*/
-    void setReclusteringExecutable(const QString& executable) {reclusteringExecutable = executable;}
-
     /**Sets the arguments for the reclustering.*/
     void setReclusteringArguments(const QString& arguments) {reclusteringArgs = arguments;}
 
@@ -91,12 +78,6 @@ public:
     void setFiberKitReclusterCommand(const QString& command) {fiberKitReclusterCommand = command;}
     /**Sets the active recluster engine: klustakwik | fiber-kit | plugin:<name>.*/
     void setReclusterEngine(const QString& engine) {reclusterEngine = engine;}
-
-    /**Sets the realignment executable.*/
-    void setRealignExecutable(const QString& executable) {realignExecutable = executable;}
-
-    /**Sets the arguments for the realignment.*/
-    void setRealignArguments(const QString& arguments) {realignArgs = arguments;}
 
     void setRealignThreshold(double v)  {realignThreshold = qBound(0.0, v, 1.0);}
     void setRealignIterations(int n)     {realignIterations = qMax(1, n);}
@@ -108,9 +89,6 @@ public:
     /**Sets the post-alignment mode (0=off, 1=PCA refine, 2=RMS recenter, 3=per-spike centroid).*/
     void setRealignMode(int m)            {realignMode = (m < 0 || m > 3) ? 0 : m;}
     void setReorderMethod(int m)          {reorderMethod = (m < 0 || m > 2) ? 0 : m;}
-    /**Waveform sorts: summarise each cluster by its mean waveform instead of
-     * its median.*/
-    void setWaveformSortMean(bool b)      {waveformSortMean = b;}
     /**Merge recommendations: cap on the listed pairs.  Clamped to 1..200 -- the
      * panel ranks every pair before capping, so an unbounded value would only
      * lengthen a list nobody reads to the end of.*/
@@ -134,14 +112,10 @@ public:
      * a rank, not a score.*/
     void setMergeRecommendQualityFloor(double v)
         {mergeRecommendQualityFloor = (v < 0.0) ? 0.0 : ((v > 1.0) ? 1.0 : v);}
-    void setCurationLogging(bool b)       {curationLogging = b;}
-    void setReorderDisplayOnly(bool b)    {reorderDisplayOnly = b;}
     void setRealignVerbose(bool b)        {realignVerbose = b;}
     void setReextractSpikesOnSave(bool b) {reextractSpikesOnSave = b;}
-    void setSyncFeatureSpaceOnSwitch(bool b) {syncFeatureSpaceOnSwitch = b;}
     void setRealignFromAnySpace(bool b)   {realignFromAnySpace = b;}
     void setSupersampleMode(int m)        {supersampleMode = (m == 2 || m == 4) ? m : 0;}
-    void setSupersampleAdopt(bool b)      {supersampleAdopt = b;}
     void setSupersampleInterp(int i)      {supersampleInterp = (i >= 0 && i <= 2) ? i : 2;}
     void setMatrixFollowSelection(bool b) {matrixFollowSelection = b;}
     void setAutoRealignAfterMerge(bool b) {autoRealignAfterMerge = b;}
@@ -158,8 +132,6 @@ public:
     void setTsneExaggeration(double v) {tsneExaggeration = (v < 1.0) ? 1.0 : v;}
     void setTsneExaggerationIterations(int n) {tsneExaggerationIterations = (n < 0) ? 0 : n;}
     void setAutoUpdateMatricesAfterMerge(bool b) {autoUpdateMatricesAfterMerge = b;}
-    void setErrorMatrixIncremental(bool b)  {errorMatrixIncremental  = b;}
-    void setErrorMatrixLowPrecision(bool b) {errorMatrixLowPrecision = b;}
 
     void setDipSplitMinSize(int n)       {dipSplitMinSize     = qMax(2, n);}
     void setDipSplitBloatFactor(double v){dipSplitBloatFactor = qBound(0.0, v, 10.0);}
@@ -168,10 +140,7 @@ public:
     // EAP template-class projection scope (claude/eap-template-class-design §7).
     void setProjectionScopeMode(int m)         {projectionScopeMode = (m == 1) ? 1 : 0;}      // 0 session-spanning, 1 temporally-restricted
     void setProjectionScopeMinutes(double v)   {projectionScopeMinutes = qBound(0.1, v, 600.0);}
-    void setProjectionOutOfScopeHidden(bool b) {projectionOutOfScopeHidden = b;}               // false = grey/non-selectable
     void setCorrectCollisionRows(bool b)       {correctCollisionRows = b;}                     // subtract the .eap partner from collision rows
-    void setShowEapCollisions(bool b)          {showEapCollisions = b;}                        // ring spikes with >=2 .eap classes
-    void setShowEapClassMembers(bool b)        {showEapClassMembers = b;}                      // ring the highlighted class's .eap members
     void setDensitySigmaPx(double v)           {densitySigmaPx = qBound(0.0, v, 30.0);}        // heatmap smoothing kernel, 0 = none
 
     // KNN voting split (Shift+K) defaults.  Mirrors the dipSplit pattern
@@ -249,10 +218,6 @@ public:
             return 1;
         }
     }
-
-    /**Returns the index corresponding to the time interval between
-    * 2 crash and recovery autosave in minutes.*/
-    int crashRecoveryIntervalIndex() const{return crashRecoveryIndex;}
 
     /**Returns the gain used to display the waveforms.*/
     int getGain() const{return gain;}
@@ -429,22 +394,8 @@ public:
     /// fall back to cosine when the raw metric is selected.
     bool   getTemplateXcorrPearson() const {return templateXcorrMetric == 1;}
 
-    /**Returns the default value for the crash and recovery mechanism.
-    * True if a crash and recovery autosave is performed, false othewise.*/
-    bool isCrashRecoveryDefault() const{return crashRecoveryDefault;}
-
-    /**Returns the index corresponding to the default time interval between
-    * 2 crash and recovery autosave in minutes.*/
-    int crashRecoveryIntervalIndexDefault() const{return crashRecoveryIndexDefault;}
-
     /**Returns the default gain used to display the waveforms.*/
     int getGainDefault() const{return gainDefault;}
-    /**Returns the default time interval between 2 lines drawn in the cluster views
-    * when the time dimension in selected. The time is in second.*/
-    int getTimeIntervalDefault() const{return timeIntervalDefault;}
-
-    /**Returns the default number of step in the undo/redo mechanism.*/
-    int getNbUndoDefault() const{return nbUndoDefault;}
 
     /**Returns the the default background color.*/
     QColor getBackgroundColorDefault() const{return backgroundColorDefault;}
@@ -462,66 +413,10 @@ public:
     QString getRealignArgumentsDefault() const{return realignArgsDefault;}
 
     double getRealignThresholdDefault()  const {return 0.10;}
-    int    getRealignIterationsDefault() const {return prefDefault("realignIterations").value<int>();}
-    int    getRealignMaxShiftDefault()   const {return 0;}  // 0 = use peakSamp/2
-    int    getRealignUndoMemoryMBDefault() const {return prefDefault("realignUndoMemoryMB").value<int>();}
-    int    getRealignKernelDefault()     const {return 0;}  // none: the whole window, as before
-    int    getRealignKernelWidthDefault() const {return prefDefault("realignKernelWidth").value<int>();} // 0 = half the peak position
-    int    getRealignModeDefault()       const {return 0;}  // 0 = off (plain xcorr)
-    int    getReorderMethodDefault()     const {return 0;}  // 0 = single-linkage (MST), 1 = spectral (Fiedler), 2 = feature-space (fet PC1)
-    bool   getWaveformSortMeanDefault()  const {return false;}  // median
     // Merge-recommendation defaults.  These are starting guesses, not measured
     // values: 0.05 is low enough to keep any pair the error matrix does not
     // actively disbelieve, and 0.90 asks both matrices to rank a pair in their
     // own top decile before it is called a recommendation.
-    int    getMergeRecommendMaxDefault()          const {return 20;}
-    bool   getShowMergeRecommendPanelDefault()    const {return true;}
-    int    getDriftSliderMaxClustersDefault()     const {return 1000;}
-    int    getMergeRecommendMaxShiftDefault()     const {return 2;}
-    double getMergeRecommendErrorFloorDefault()   const {return 0.05;}
-    double getMergeRecommendQualityFloorDefault() const {return prefDefault("mergeRecommendQualityFloor").value<double>();}
-    bool   getCurationLoggingDefault()   const {return true;}
-    bool   getReorderDisplayOnlyDefault()const {return false;}
-    bool   getRealignVerboseDefault()    const {return false;}
-    bool   getReextractSpikesOnSaveDefault() const {return prefDefault("reextractSpikesOnSave").value<bool>();}
-    bool   getSyncFeatureSpaceOnSwitchDefault() const {return prefDefault("syncFeatureSpaceOnSwitch").value<bool>();}
-    bool   getRealignFromAnySpaceDefault() const {return prefDefault("realignFromAnySpace").value<bool>();}
-    int    getSupersampleModeDefault() const {return prefDefault("supersampleMode").value<int>();}
-    bool   getSupersampleAdoptDefault() const {return prefDefault("supersampleAdopt").value<bool>();}
-    int    getSupersampleInterpDefault() const {return prefDefault("supersampleInterp").value<int>();}   // the smoothing spline, as read() has it
-    bool   getAutoRealignAfterMergeDefault() const {return prefDefault("autoRealignAfterMerge").value<bool>();}
-    bool   getAutoRenumberAfterMergeDefault() const {return prefDefault("autoRenumberAfterMerge").value<bool>();}
-    int    getTsneSpikeCapDefault() const {return prefDefault("tsneSpikeCap").value<int>();}
-    int    getTsnePerplexityStepDefault() const {return prefDefault("tsnePerplexityStep").value<int>();}
-    double getTsneStartPerplexityDefault() const {return prefDefault("tsneStartPerplexity").value<double>();}
-    int    getTsneIterationsDefault() const {return prefDefault("tsneIterations").value<int>();}
-    double getTsneThetaDefault() const {return prefDefault("tsneTheta").value<double>();}
-    int    getTsneMaxDimensionsDefault() const {return prefDefault("tsneMaxDimensions").value<int>();}
-    bool   getTsneSubsampleOverCapDefault() const {return prefDefault("tsneSubsampleOverCap").value<bool>();}
-    bool   getTsneRandomSeedDefault() const {return prefDefault("tsneRandomSeed").value<bool>();}
-    double getTsneLearningRateDefault() const {return prefDefault("tsneLearningRate").value<double>();}
-    double getTsneExaggerationDefault() const {return prefDefault("tsneExaggeration").value<double>();}
-    int    getTsneExaggerationIterationsDefault() const {return prefDefault("tsneExaggerationIterations").value<int>();}
-    bool   getAutoUpdateMatricesAfterMergeDefault() const {return prefDefault("autoUpdateMatricesAfterMerge").value<bool>();}
-    bool   getErrorMatrixIncrementalDefault()  const {return false;}
-    bool   getErrorMatrixLowPrecisionDefault() const {return prefDefault("errorMatrixLowPrecision").value<bool>();}
-
-    int    getDipSplitMinSizeDefault()      const {return 50;}
-    double getDipSplitBloatFactorDefault()  const {return 0.0;}
-    double getDipSplitValleyThreshDefault() const {return prefDefault("dipSplitValleyThresh").value<double>();}
-
-    int    getProjectionScopeModeDefault()        const {return 0;}      // session-spanning
-    double getProjectionScopeMinutesDefault()     const {return 12.0;}   // 12-min chunk granularity
-    bool   getProjectionOutOfScopeHiddenDefault() const {return prefDefault("projectionOutOfScopeHidden").value<bool>();}  // grey/non-selectable
-    bool   getCorrectCollisionRowsDefault()       const {return true;}   // a collision row is shown as its own unit's spike
-    bool   getShowEapCollisionsDefault()          const {return false;}  // overlay off by default
-    bool   getShowEapClassMembersDefault()        const {return false;}  // overlay off by default
-    double getDensitySigmaPxDefault()             const {return 3.0;}    // ~ a point's own footprint
-
-    int    getKnnKDefault()         const {return 10;}
-    double getKnnThresholdDefault() const {return prefDefault("knnThreshold").value<double>();}
-    int    getKnnMinNewDefault()    const {return 5;}
-    int    getKnnMinRefDefault()    const {return 100;}
 
     // Auto-Merge (patch 0068) — defaults match KKE's flag defaults.
     int    getAutoMergeAlgorithmDefault()        const {return 1;}      ///< median (matches KKE MedianKnn preference)
@@ -535,37 +430,20 @@ public:
     int    getAutoMergeScopeDefault()            const {return 0;}      ///< selected only (safer default)
     bool   getAutoMergePreviewBeforeApplyDefault() const {return prefDefault("autoMergePreviewBeforeApply").value<bool>();}
 
-    /**Returns the default scatter plot marker size.*/
-    int getMarkerSizeDefault() const{return markerSizeDefault;}
-
-    /**Returns the default selection polygon line width.*/
-    int getSelectionLineWidthDefault() const{return selectionLineWidthDefault;}
-
     bool getUseWhiteColorDuringPrinting() const { return useWhiteColorDuringPrinting; }
-    bool getUseWhiteColorDuringPrintingDefault() const { return useWhiteColorDuringPrintingDefault; }
-
-    /**Defaults of the template matrix settings (Preferences ▸ Views ▸ Matrices).*/
-    double getTemplateThresholdMinDefault() const { return templateThresholdMinDefault; }
-    double getTemplateThresholdMaxDefault() const { return templateThresholdMaxDefault; }
-    int    getTemplateXcorrMetricDefault() const  { return templateXcorrMetricDefault; }
 
     void setUseWhiteColorDuringPrinting(bool b) { useWhiteColorDuringPrinting = b; }
 
     bool getAutoSelectFeatures() const { return autoSelectFeatures; }
-    bool getAutoSelectFeaturesDefault() const { return autoSelectFeaturesDefault; }
-    void setAutoSelectFeatures(bool b) { autoSelectFeatures = b; }
 
     /**Whether the spike timestamp is included as a clustering feature when
      * auto-selecting features for reclustering.  Off by default: including the
      * normalised timestamp makes the reclusterer over-fit to within-session drift.*/
     bool getIncludeTimeInAutoSelect() const { return includeTimeInAutoSelect; }
-    bool getIncludeTimeInAutoSelectDefault() const { return includeTimeInAutoSelectDefault; }
     void setIncludeTimeInAutoSelect(bool b) { includeTimeInAutoSelect = b; }
 
     /**Returns number of top-variance features to pass to KlustaKwik.*/
     int  getAutoSelectNFeatures()        const { return autoSelectNFeatures; }
-    /**Returns the default for autoSelectNFeatures.*/
-    int  getAutoSelectNFeaturesDefault() const { return autoSelectNFeaturesDefault; }
     /**Sets number of top-variance features to pass to KlustaKwik (clamped 1-25).*/
     void setAutoSelectNFeatures(int n)         { autoSelectNFeatures = qBound(1, n, 25); }
 
@@ -576,10 +454,6 @@ public:
     // components) to avoid introducing a second knob with the same role.
     bool getReclusterMeanSubtractedSubdim() const
         { return reclusterMeanSubtractedSubdim; }
-    bool getReclusterMeanSubtractedSubdimDefault() const
-        { return reclusterMeanSubtractedSubdimDefault; }
-    void setReclusterMeanSubtractedSubdim(bool b)
-        { reclusterMeanSubtractedSubdim = b; }
 
     // Channel-level high-variance feature selection.  When on (with
     // autoSelectFeatures), recluster ranks *channels* by aggregate feature
@@ -588,27 +462,15 @@ public:
     // number of channels to keep.
     bool getReclusterChannelVariance() const
         { return reclusterChannelVariance; }
-    bool getReclusterChannelVarianceDefault() const
-        { return reclusterChannelVarianceDefault; }
-    void setReclusterChannelVariance(bool b)
-        { reclusterChannelVariance = b; }
 
     // Raw-waveform median-residual reclustering (single cluster).
     bool getReclusterMedianWaveformResidual() const
         { return reclusterMedianWaveformResidual; }
-    bool getReclusterMedianWaveformResidualDefault() const
-        { return reclusterMedianWaveformResidualDefault; }
-    void setReclusterMedianWaveformResidual(bool b)
-        { reclusterMedianWaveformResidual = b; }
 
     // A recluster opens no "Recluster output" tab unless it fails (then the
     // tab opens with the reclustering program's output).
     bool getSuppressReclusterOutputTab() const
         { return suppressReclusterOutputTab; }
-    bool getSuppressReclusterOutputTabDefault() const
-        { return suppressReclusterOutputTabDefault; }
-    void setSuppressReclusterOutputTab(bool b)
-        { suppressReclusterOutputTab = b; }
 
     /// How a KlustaKwik recluster is cut in time (Preferences > Reclustering).
     /// KiloKlustaKwik sorts in time chunks and merges across them; the classic
@@ -637,27 +499,15 @@ public:
     // the requested "same layout on restart" behaviour.
     bool getAutoShowMatricesOnOpen() const
         { return autoShowMatricesOnOpen; }
-    bool getAutoShowMatricesOnOpenDefault() const
-        { return autoShowMatricesOnOpenDefault; }
-    void setAutoShowMatricesOnOpen(bool b)
-        { autoShowMatricesOnOpen = b; }
     // Open a Template Library display on document open (on by default).
     bool getAutoShowTemplateLibraryOnOpen() const
         { return autoShowTemplateLibraryOnOpen; }
-    bool getAutoShowTemplateLibraryOnOpenDefault() const
-        { return autoShowTemplateLibraryOnOpenDefault; }
-    void setAutoShowTemplateLibraryOnOpen(bool b)
-        { autoShowTemplateLibraryOnOpen = b; }
     // Master switch for the template-curation features (the Shift+E lineage
     // overlay, the Template Library display + its auto-show, on-demand template
     // generation/commit).  On by default; when off, those features are inert and
     // their preference controls grey out.
     bool getTemplatesMode() const
         { return templatesMode; }
-    bool getTemplatesModeDefault() const
-        { return templatesModeDefault; }
-    void setTemplatesMode(bool b)
-        { templatesMode = b; }
 
     /**Returns the fractional margin applied to the autoscale fit in
      * ClusterView (F key), expressed as a percent of the data extent on

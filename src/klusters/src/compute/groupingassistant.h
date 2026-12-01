@@ -86,9 +86,6 @@ public:
         Array<double>** outRaw, QList<int>* outRawIds, QList<int>* outRawSizes,
         int* outNbReused, bool verifyReuse);
 
-    /**Asks the GroupingAssistant to stop his work as soon as possible.*/
-    inline void stopComputing(){haveToStopComputing = true;}
-
     /**Installs an external cancellation test, polled wherever the internal
     * stop flag is (the per-cluster loop heads).  Lets a pooled error-matrix
     * job route its request-generation check into the assistant, which is

@@ -86,15 +86,6 @@ QString KlustersDoc::stageEapPath(bool* inherited) const
     return QString::fromStdString(plain);
 }
 
-QString KlustersDoc::stageOwnEapPath() const
-{
-    std::string base, stage; int group = 0;
-    if (!sessionAnchor(url(), base, group, stage)) return QString();
-    std::string own = neurosuite::custody::untaggedPath(base, "eap", group);
-    if (!stage.empty()) own += "." + stage;
-    return QString::fromStdString(own);
-}
-
 QString KlustersDoc::groupTclPath() const
 {
     std::string base, stage; int group = 0;

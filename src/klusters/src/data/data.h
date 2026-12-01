@@ -369,20 +369,6 @@ public:
     /**Returns the 0-based peak sample index within a waveform.*/
     int peakSampleIndex() const { return peakPositionInWaveform; }
 
-    /** Set the peak sample position (1-based) used as the alignment
-     *  anchor by nudge / realign / trace-overlay rendering.  Updates
-     *  the in-memory value only; the parameter file on disk (.par.N or
-     *  .yaml peakSampleIndex) is NOT modified.  Reloading the session
-     *  will read the disk value again, so the user must persist this
-     *  separately if they want it to stick.
-     *
-     *  Used by the "Detect peak position" tool which measures the
-     *  actual peak location in `.spk` and corrects a stale
-     *  `peakPositionInWaveform` parameter (typical scenario: an old
-     *  ndm_alignspikes binary realigned the waveforms but the .par.N
-     *  was never updated to match the new peak position). */
-    void setPeakSampleIndex(int v) { peakPositionInWaveform = v; }
-
     /** The super-sampling factor of the waveform space in use (custody token _U<factor>
      *  of the .spk's method: Klusters' super-sample mode): 1 for the recording's own
      *  sampling.  While such a space is shown nbSamplesPerWaveform() is the group's

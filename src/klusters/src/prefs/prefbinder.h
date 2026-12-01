@@ -46,8 +46,7 @@ class PrefBinder : public QObject {
     void apply(Configuration& config) const;
     void restoreDefaults();
 
-    /// The keys bound, and the rows that name a control @p root does not have (a slip in a name).
-    QStringList boundKeys() const;
+    /// The rows that name a control @p root does not have (a slip in a name).
     QStringList unboundRows() const { return missing; }
 
   Q_SIGNALS:

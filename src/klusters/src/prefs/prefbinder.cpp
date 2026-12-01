@@ -121,10 +121,3 @@ void PrefBinder::restoreDefaults()
 {
     for (const Binding& b : bindings) show(b.widgets, b.spec, b.spec.def);
 }
-
-QStringList PrefBinder::boundKeys() const
-{
-    QStringList keys;
-    for (const Binding& b : bindings) keys.append(b.spec.key);
-    return keys;
-}

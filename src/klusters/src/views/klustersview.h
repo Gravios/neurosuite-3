@@ -341,9 +341,6 @@ public:
     * setMode — so the first cluster view is representative).*/
     BaseFrame::Mode currentMode() const;
 
-    /**Sets the currentViewWidget (not currently used).*/
-    void setCurrentViewWidget(ViewWidget* current){currentViewWidget = current;}
-
     /**Method called when no spikes have been found in a polygon of selection.
    */
     void selectionIsEmpty(){emit emptySelection();}
