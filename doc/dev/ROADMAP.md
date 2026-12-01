@@ -376,6 +376,20 @@ git history / `CHANGELOG.md` after roughly a quarter.)
 <details>
 <summary>Completed items</summary>
 
+### ✅ ThreadSanitizer build and run *(2026-12-01)*
+
+`-DNS_TSAN=ON` and `scripts/tsan/run-ctest.sh` (BUILD.md §7): the whole ctest
+suite runs under ThreadSanitizer, with Klusters' hand-offs through Qt stated in
+`jobs/threadhandoff.h` (CONCURRENCY.md §10). Fixed what the runs found: a
+getter that wrote a member (`Waveforms::nbOfSpikes`), the GPU backend detection
+(`activeBackend`), the realign worker reading the shown layer, the dimension
+extrema read without their lock, `process_pca`'s progress bar advanced from
+every OpenMP thread, and two self-test steps that raced a job (`timeSort`, the
+views' jobs; `cancelJob` on a realign, the worker's start). ns-0223 → ns-0233.
+Linux, Clang 18 and Qt 6.4.2
+only; not run with a GPU backend, nor on the reference sessions (the tests' own
+synthetic sessions only).
+
 ### ✅ Databank layout: a directory per spike group *(2026-11-28)*
 
 New sessions keep each spike group's files in

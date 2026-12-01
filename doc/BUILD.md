@@ -1,7 +1,7 @@
 # Building neurosuite-3
 
 The developer build reference: every CMake option, the GPU backends, the test
-suite, the sanitizer build, and how to reproduce CI locally. For a first build
+suite, the sanitizer builds, and how to reproduce CI locally. For a first build
 from a clean machine, start with the [Quick start](../README.md#quick-start) in the README (it can
 install the dependencies for you) — this page assumes the dependencies are
 installed and goes into the knobs you reach for while working
@@ -11,7 +11,7 @@ The authoritative source for all of this is the top-level
 [`CMakeLists.txt`](../CMakeLists.txt); when this page and it disagree, the
 `CMakeLists.txt` wins and this page should be fixed.
 
-**Contents:** [1. Toolchain](#1-toolchain) · [2. Configure, build, install](#2-configure-build-install) · [3. Build options](#3-build-options) · [4. GPU backends](#4-gpu-backends) · [5. The build graph and skip flags](#5-the-build-graph-and-skip-flags) · [6. Tests](#6-tests) · [7. AddressSanitizer](#7-addresssanitizer) · [8. Continuous integration parity](#8-continuous-integration-parity) · [9. Troubleshooting](#9-troubleshooting)
+**Contents:** [1. Toolchain](#1-toolchain) · [2. Configure, build, install](#2-configure-build-install) · [3. Build options](#3-build-options) · [4. GPU backends](#4-gpu-backends) · [5. The build graph and skip flags](#5-the-build-graph-and-skip-flags) · [6. Tests](#6-tests) · [7. Sanitizers](#7-sanitizers) · [8. Continuous integration parity](#8-continuous-integration-parity) · [9. Troubleshooting](#9-troubleshooting)
 
 ---
 
@@ -127,6 +127,7 @@ All are passed with `-D` at configure time.
 | `CMAKE_CUDA_ARCHITECTURES` | native, else fallback list | e.g. `"86;89;120"` |
 | `NS_BUILD_TESTS` | `OFF` | build the ctest regression suite (§6) |
 | `NS_ASAN` | `OFF` | build host code with AddressSanitizer (§7) |
+| `NS_TSAN` | `OFF` | build host code with ThreadSanitizer (§7); not combinable with `NS_ASAN` |
 | `NS_SKIP_<COMPONENT>` | `OFF` | skip one component (§5) |
 | `NS_INSTALL_DEPS` | `OFF` | install system dependencies first (apt/Homebrew/vcpkg) |
 | `NS_JOB_POOLS` | `ON` | Ninja: limit parallel compile and link jobs to the installed memory (`cmake/NsJobPools.cmake`); the configure output prints the pool depths |
@@ -237,10 +238,10 @@ ndmanager-plugins script tests, the fiber-kit contract check
 
 ---
 
-## 7. AddressSanitizer
+## 7. Sanitizers
 
 <details>
-<summary>Sanitizer build (for debugging memory errors)</summary>
+<summary>AddressSanitizer build (for debugging memory errors)</summary>
 
 `NS_ASAN=ON` instruments **host** code (C, C++, and the host side of `.cu`
 translation units) to catch heap/stack overflows and use-after-free *at the bad
@@ -269,6 +270,64 @@ before `main()`. CUDA **device** code is not instrumented; if corruption
 reproduces only with the GPU active, configure a second tree with
 `-DUSE_CUDA=OFF -DNS_ASAN=ON` to rule the CUDA host stubs in or out. The full
 rationale is in the `NS_ASAN` block of `CMakeLists.txt`.
+
+</details>
+
+<details>
+<summary>ThreadSanitizer build (for data races)</summary>
+
+`NS_TSAN=ON` instruments host code to report data races: two threads touching
+the same memory, one of them writing, with nothing ordering them. Build it in a
+tree of its own and run the tests with `scripts/tsan/run-ctest.sh`:
+
+```sh
+cmake -B build-tsan -G Ninja -DNS_TSAN=ON -DNS_BUILD_TESTS=ON -DCMAKE_BUILD_TYPE=RelWithDebInfo
+cmake --build build-tsan
+scripts/tsan/run-ctest.sh build-tsan            # or: ... build-tsan <ctest regex>
+```
+
+The script sets the environment a run needs, writes one log per process to
+`build-tsan/tsan/logs/`, and prints the reports in our code grouped by the two
+places that race (`scripts/tsan/summarize.py <logs> -x N` shows one in full).
+A report there is a bug; "elsewhere" counts reports inside other libraries, and
+"runtime failures" counts processes TSan itself ended (`CHECK failed`) -- with
+`exitcode=0` such a process exits 0, so read that line too. Set
+`CTEST_PARALLEL_LEVEL` to run tests in parallel. Expect a run several times
+slower than a normal one.
+
+What the build changes, and why (the `NS_TSAN` block of `CMakeLists.txt`):
+
+- **Same code paths as a normal build.** `-march=native` and `-ffast-math`
+  stay on. KiloKlustaKwik's E-step has an AVX2/AVX-512 path and a scalar one,
+  and they cluster differently (the scalar one skips points by `DistThresh`):
+  the recluster self-tests pass only with the vector path.
+- **No IPO/LTO**: the LTO link fails on the remarks of loops TSan's
+  instrumentation keeps from vectorising (the shared libraries link with
+  `--fatal-warnings`).
+- **Clang links the TSan runtime shared** (`-shared-libsan`), so the shared
+  libraries resolve its symbols under `--no-undefined`; the script puts its
+  directory on `LD_LIBRARY_PATH`.
+
+What the run needs, and why (`scripts/tsan/`):
+
+- **`clone_vfork_as_fork.c`**, built and preloaded by the script. QProcess
+  (Qt 6.4) starts a program with `clone(CLONE_VM | CLONE_VFORK)`, and the TSan
+  runtime aborts in the parent (`CHECK failed: tsan_rtl.cpp ((!thr->slot))`).
+  The preloaded `clone()` makes it an ordinary fork. Without it every Klusters
+  test that starts KiloKlustaKwik ends there.
+- **`qt.supp`**: a distribution's Qt and the system libraries are not
+  instrumented, so the order made inside them is invisible; races whose top
+  frame is in them are suppressed, and `ignore_noninstrumented_modules=1` skips
+  their accesses. Nothing of ours is suppressed. Klusters states its own
+  hand-offs through Qt instead ([CONCURRENCY.md §10](../src/klusters/docs/CONCURRENCY.md#10-checking-it--threadsanitizer)).
+- **LLVM's archer** (`OMP_TOOL_LIBRARIES`), when the compiler has it: it tells
+  TSan the order OpenMP makes, which is otherwise reported as races. Do not add
+  `called_from_lib:libomp.so` to the suppressions: with archer it hangs
+  programs with many short parallel regions (`process_medianfilter`) and ends
+  them with `CHECK failed: tsan_rtl.cpp:1008 TraceSkipGap`.
+
+Tests with a time limit of their own can trip it under TSan
+(`ndm_test_medianfilter` allows 120 s per case).
 
 </details>
 
@@ -352,6 +411,7 @@ install`" for a Linux build.
 | SYCL backend not built | configure with `-DCMAKE_CXX_COMPILER=icpx -DCMAKE_C_COMPILER=icx` at the top level (§4) |
 | A component won't build and blocks the rest | isolate it with `-DNS_SKIP_<NAME>=ON` while you work on another |
 | Memory corruption with a far-away backtrace | rebuild with `-DNS_ASAN=ON` and the `ASAN_OPTIONS` above (§7) |
+| A result that changes from run to run, or a crash only under load | rebuild with `-DNS_TSAN=ON` and run `scripts/tsan/run-ctest.sh` (§7) |
 | The machine stops responding during the build (desktop, ThinLinc and ssh hang; the last line is often `Building CUDA object …`) | out of memory from too many parallel jobs, not CUDA: reboot, then configure a new build directory with `-G Ninja` (§2), or with Makefiles build with `-j N` as the configure warning says. Lower `NS_COMPILE_JOB_MIB` only if the machine has memory to spare |
 | `no space left on device` mid-build | the build tree is large with all backends; delete the `build/` dir and reconfigure, or build fewer components with skip flags |
 

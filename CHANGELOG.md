@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-01 | [doc: ThreadSanitizer, the build, the run and the hand-off rules](#2026-12-01--doc-threadsanitizer-the-build-the-run-and-the-hand-off-rules) |
 | 2026-12-01 | [build: NS_TSAN and scripts/tsan](#2026-12-01--build-nstsan-and-scriptstsan) |
 | 2026-12-01 | [klusters selftest: a realign is cancelled with a cluster in progress](#2026-12-01--klusters-selftest-a-realign-is-cancelled-with-a-cluster-in-progress) |
 | 2026-12-01 | [klusters selftest: Sort Spikes by Time waits for the views' jobs](#2026-12-01--klusters-selftest-sort-spikes-by-time-waits-for-the-views-jobs) |
@@ -430,6 +431,27 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-01 — doc: ThreadSanitizer, the build, the run and the hand-off rules
+
+BUILD.md §7 covers the ThreadSanitizer build and run; CONCURRENCY.md §10 the hand-offs Klusters states and the one accepted race.
+
+<details>
+<summary>Details</summary>
+
+**Why.** The ThreadSanitizer build, its run and the hand-off rules (ns-0223 → ns-0232) were described only in `CMakeLists.txt` and the scripts.
+
+**Changes**:
+- `doc/BUILD.md` §7 is now *Sanitizers*: the AddressSanitizer block as it was, and a ThreadSanitizer block (configure, build, run, read the summary; what the build changes and why; what the run needs and why; the QProcess and OpenMP work-arounds; tests with time limits of their own). `NS_TSAN` in the options table; a troubleshooting row.
+- `src/klusters/docs/CONCURRENCY.md` §10 (new): why Klusters states its hand-offs, the table of hand-offs and what to use for each (`post`, `removePosted`, `QueuedEmit`, the pool shim, a pool of its own), the one accepted race (`AcceptedTornWrites` in the in-place `.fet` writes) and the state of the tree. §3.2, §4, §7.2 and rule 5 use `threadhandoff`; §7.2 says the realign worker reads `parentData()` and why; rule 10: run a new job under ThreadSanitizer.
+- `doc/dev/STANDARDIZATION.md` §9: changes to threads also run under ThreadSanitizer.
+- `doc/GLOSSARY.md`: `NS_TSAN`, `threadhandoff`. `doc/dev/DEVELOPER_GUIDE.md`: the BUILD and CONCURRENCY entries. `doc/dev/ROADMAP.md`: a Done entry.
+
+Documentation only; every new relative link and anchor resolves.
+
+</details>
 
 ---
 

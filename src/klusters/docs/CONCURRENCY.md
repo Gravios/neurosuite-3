@@ -2,7 +2,7 @@
 
 *Part of the [Developer Guide](../../../doc/dev/DEVELOPER_GUIDE.md), the index of internals references.*
 
-A developer reference for how Klusters runs curation-adjacent compute off the GUI thread: the shared worker pools, the per-view cancellation token, the snapshot-and-retire worker pattern, the serial realign lane, and the legacy save threads. Every structural claim below cites the file and names the symbol it is about (grep for the symbol to find the line; line numbers are not given because they drift). Paths are under `src/klusters/src/` unless noted (the `CMakeLists.txt` cites are at the app root `src/klusters/` and `src/klusters/src/`). Anything not read directly out of the code is marked **(unverified)**.
+A developer reference for how Klusters runs curation-adjacent compute off the GUI thread: the shared worker pools, the per-view cancellation token, the snapshot-and-retire worker pattern, the serial realign lane, the legacy save threads, and how all of it is checked under ThreadSanitizer. Every structural claim below cites the file and names the symbol it is about (grep for the symbol to find the line; line numbers are not given because they drift). Paths are under `src/klusters/src/` unless noted (the `CMakeLists.txt` cites are at the app root `src/klusters/` and `src/klusters/src/`). Anything not read directly out of the code is marked **(unverified)**.
 
 <details>
 <summary>Sources this reference was written against</summary>
@@ -11,7 +11,7 @@ A developer reference for how Klusters runs curation-adjacent compute off the GU
 
 </details>
 
-**Contents:** [1. The two worker pools — `KlustersJobPool`](#1-the-two-worker-pools--klustersjobpool) · [2. The cancellation/completion token — `KlustersJobToken`](#2-the-cancellationcompletion-token--klustersjobtoken) · [3. The pool-worker pattern](#3-the-pool-worker-pattern) · [4. Retiring an in-flight job — supersede vs stop](#4-retiring-an-in-flight-job--supersede-vs-stop) · [5. The result handle — `RequestTicket`](#5-the-result-handle--requestticket) · [6. OpenMP is optional — skip, don't break](#6-openmp-is-optional--skip-dont-break) · [7. The serial lane and the save threads](#7-the-serial-lane-and-the-save-threads) · [8. Contributor rules — invariants a new background job must respect](#8-contributor-rules--invariants-a-new-background-job-must-respect) · [9. Cross-check against `STANDARDIZATION.md`](#9-cross-check-against-standardizationmd)
+**Contents:** [1. The two worker pools — `KlustersJobPool`](#1-the-two-worker-pools--klustersjobpool) · [2. The cancellation/completion token — `KlustersJobToken`](#2-the-cancellationcompletion-token--klustersjobtoken) · [3. The pool-worker pattern](#3-the-pool-worker-pattern) · [4. Retiring an in-flight job — supersede vs stop](#4-retiring-an-in-flight-job--supersede-vs-stop) · [5. The result handle — `RequestTicket`](#5-the-result-handle--requestticket) · [6. OpenMP is optional — skip, don't break](#6-openmp-is-optional--skip-dont-break) · [7. The serial lane and the save threads](#7-the-serial-lane-and-the-save-threads) · [8. Contributor rules — invariants a new background job must respect](#8-contributor-rules--invariants-a-new-background-job-must-respect) · [9. Cross-check against `STANDARDIZATION.md`](#9-cross-check-against-standardizationmd) · [10. Checking it — ThreadSanitizer](#10-checking-it--threadsanitizer)
 
 ---
 
@@ -179,8 +179,8 @@ Where another job already owns an overlapping computation, the sweep **subscribe
 ticket->post = [tok, viewPtr, gen, ...](bool failed){
     QMutexLocker lock(&tok->postMutex);                 // waveformthread.cpp
     if(tok->viewDead) return;                           // waveformthread.cpp
-    QApplication::postEvent(viewPtr, failed ? (QEvent*)new NoWaveformDataEvent(gen)
-                                            : new GetWaveformsEvent(gen, ...));   // waveformthread.cpp
+    if(failed) threadhandoff::post(viewPtr, new NoWaveformDataEvent(gen));          // waveformthread.cpp
+    else       threadhandoff::post(viewPtr, new GetWaveformsEvent(gen, ...));     // (§10)
 };
 ```
 
@@ -228,7 +228,7 @@ There are two ways to retire running work, exposed per view-widget as `supersede
 | `KlustersView::supersedeAllViewThreads()` | **no** | `klustersview.h`, def `klustersview.cpp` | bumps every child widget's generation, returns immediately |
 | `KlustersView::stopAllViewThreads()` | **yes** | `klustersview.h`, def `klustersview.cpp` | supersede, then spin until each job retires |
 
-`supersedeAllViewThreads()` just forwards `supersedeRunningThreads()` to every `ViewWidget`, `TemplateMatrixView`, `ResidualMatrixView`, and `DriftMatrixView` child (`klustersview.cpp`); each forward is a single `generation.fetch_add` plus a `removePostedEvents` (e.g. `waveformview.cpp`). **Supersede is correct precisely because the jobs read their captured snapshot** — a membership-only edit's table swap cannot tear under them, so the only services a blocking wait still owed were stopping doomed work early and fencing stale events, both of which the generation bump provides (`klustersview.h`, `waveformview.cpp`).
+`supersedeAllViewThreads()` just forwards `supersedeRunningThreads()` to every `ViewWidget`, `TemplateMatrixView`, `ResidualMatrixView`, and `DriftMatrixView` child (`klustersview.cpp`); each forward is a single `generation.fetch_add` plus a `threadhandoff::removePosted` (`removePostedEvents`, §10; e.g. `waveformview.cpp`). **Supersede is correct precisely because the jobs read their captured snapshot** — a membership-only edit's table swap cannot tear under them, so the only services a blocking wait still owed were stopping doomed work early and fencing stale events, both of which the generation bump provides (`klustersview.h`, `waveformview.cpp`).
 
 ### 4.1 Why undo/redo quiesces before swapping the `Data` epoch
 
@@ -331,7 +331,7 @@ QObject::connect(worker, &RealignWorker::finished, context,
     });
 ```
 
-Because `done()` fires last, the curation lane stays occupied for the whole realign, so a renumber/matrix job queued behind it cannot touch `Data` until the realignment has settled (`realignjob.h`, `serialjobqueue.h`). `RealignWorker` (`realignworker.h`, a `QObject` moved onto a `QThread`) does the work in `run()` (`realignworker.cpp`): single-cluster or a batch loop over `clusterIds` in one thread (collapsing the per-cluster thread-spawn + GUI round-trip), with a `cancel()` flag checked between clusters for clean shutdown (`realignworker.cpp`).
+Because `done()` fires last, the curation lane stays occupied for the whole realign, so a renumber/matrix job queued behind it cannot touch `Data` until the realignment has settled (`realignjob.h`, `serialjobqueue.h`). `RealignWorker` (`realignworker.h`, a `QObject` moved onto a `QThread`) does the work in `run()` (`realignworker.cpp`): single-cluster or a batch loop over `clusterIds` in one thread (collapsing the per-cluster thread-spawn + GUI round-trip), with a `cancel()` flag checked between clusters for clean shutdown (`realignworker.cpp`). Every signal it emits is queued to the GUI thread, so each `emit` is held inside a `threadhandoff::QueuedEmit` (§10). It reads the session's geometry from `parentData()`, never `data()`: `data()` follows the layer the GUI thread shows, which the GUI thread switches whenever the selection changes.
 
 **Why realign is serialized:** realign/nudge rewrite the per-session pending `.spk`/`.res`/`.fet` scratch files in place and must preserve the spike-file invariant `.spk[i]`↔`.res[i]` (`STANDARDIZATION.md` §3.1; [DOCUMENT_MODEL.md](DOCUMENT_MODEL.md) §7.4). The classic failure was a merge → auto-align → renumber → matrix sequence racing through hand-rolled busy flags; as four ordered queue items the race cannot occur by construction (`serialjobqueue.h`). Wiring: `KlustersApp::enqueueRealignJob` lazily creates `realignQueue = new SerialJobQueue(this)` (`klusters_realign.cpp`), builds the `RealignJob` with the apply-result closure, and `realignQueue->enqueue(job)`; the post-merge renumber rides behind it as a `LambdaJob` (`klusters.cpp`). `realignQueue` is a member (`klusters.h`). The batch "Align All" path is separate and still uses a dedicated `realignThread`/`realignWorker` (`klusters_realign.cpp`).
 
@@ -404,11 +404,12 @@ Recommended-merges panel, the template palette.
 2. **Copy scalar view fields too.** Anything the job reads off the view that is not in the snapshot must be snapshotted at enqueue (`WaveformThread::snapshotViewParams`, `waveformthread.h`); `run()` must not touch live view fields.
 3. **Honor the token's generation.** Capture `jobGeneration` at enqueue, poll `cancelled()` (`generation != jobGeneration`) at every loop boundary and before posting, and for an interruptible compute route the check into the kernel via an external-stop predicate (`errormatrixthread.cpp`, `driftmatrixthread.cpp`).
 4. **Account for yourself in `active`.** `fetch_add` at enqueue, `fetch_sub` as the **last** statement of `run()` — after every touch of shared `Data` (`waveformthread.cpp`). The synchronous quiesce and the pool drain depend on this ordering.
-5. **Deliver results only by queued event, under the fence.** Post via `QApplication::postEvent` inside `QMutexLocker(&token->postMutex)` with an early return on `viewDead`; the event carries the captured generation so the view can drop a superseded result; if the event owns heap results, free them in its destructor for the dropped case (`waveformthread.cpp`, `errormatrixthread.cpp`).
+5. **Deliver results only by queued event, under the fence.** Post via `threadhandoff::post` (§10) inside `QMutexLocker(&token->postMutex)` with an early return on `viewDead`, and drop a view's pending results with `threadhandoff::removePosted`; the event carries the captured generation so the view can drop a superseded result; if the event owns heap results, free them in its destructor for the dropped case (`waveformthread.cpp`, `errormatrixthread.cpp`).
 6. **Pick the lane by `Priority`.** Interactive for work the user is watching land, Batch for the O(clusters²) matrix computes, Background for caches/scans nobody is watching (`klustersjobpool.h`).
 7. **Never retire in-flight jobs with a blocking wait on the edit path.** Use `supersedeAllViewThreads()`; the snapshot makes the table swap safe without a wait (`klustersview.cpp`, `klustersdoc_undo.cpp`).
 8. **If the job references `Data`, it must be drainable.** The document's `drain()` before `delete Data` is the only lifetime choke point; a job that outlives the drain without being counted in `active` is a use-after-free (`klustersdoc.cpp`).
 9. **If the job's result is applied to the clustering or its files, it holds the edit lock.** Add its running flag to `KlustersApp::editingBlocked` (§7.4); do not disable actions by hand in a state list.
+10. **Run it under ThreadSanitizer.** State every new hand-off through Qt with `threadhandoff` (§10), then run the tests that reach the job with `scripts/tsan/run-ctest.sh`: a report in our code is a bug to fix, not to suppress.
 
 ---
 
@@ -426,10 +427,28 @@ Recommended-merges panel, the template palette.
 
 ### Cautions for future editors
 
-1. **`MinMaxThread` is a plain `QThread` owned by `Data`, not a pool worker** (`minmaxthread.h`, `data.h`, `data.cpp`). It has no token, no `ClusteringSnapshot`, and no `RequestTicket`; it is stopped by `Data`'s internal booleans (`data.h`). The `*thread` suffix does not imply the `QRunnable`+token pattern.
+1. **`MinMaxThread` is a plain `QThread` owned by `Data`, not a pool worker** (`minmaxthread.h`, `data.h`, `data.cpp`). It has no token, no `ClusteringSnapshot`, and no `RequestTicket`; it is stopped by `Data`'s internal booleans (`data.h`). It stores the extrema under `Data::mutex`, reallocating the arrays, so `maxDimension()` / `minDimension()` take the same lock. The `*thread` suffix does not imply the `QRunnable`+token pattern.
 2. **`stopAllViewThreads()` and the per-widget `…Sync()` twins are zero-caller** (`waveformview.cpp`, `waveformview.h`). Comments claiming the blocking quiesce "remains for the `.spk` byte writers (the realign paths)" are **stale** — the realign paths use `supersedeAllViewThreads()` (`klustersdoc_realign.cpp`). Keep the blocking primitive documented but do not re-wire it in on the strength of the comments.
 3. **Two worker flavors exist.** Data-snapshot workers (waveform/correlation/matrix/pairxcorr) pin `currentSnapshot()`; value-copy workers (`mergerecommend`, `driftshift`) copy everything on the GUI thread and must **not** read `Data`. A new job must be clearly one or the other.
 4. **`KlustersJobToken::active` is an atomic count, not a flag**, and the death fence is `postMutex`+`viewDead` (`klustersjobpool.h`). `active == 0` is the quiesce contract the drain and the views' stop methods rely on.
 5. **`ErrorMatrixThread` picks its lane at runtime** (`seedOnly ? Background : Batch`, `errormatrixthread.cpp`) and its view holds **two** tokens (display + warmer, `errormatrixview.cpp`). Grep for its priority accordingly.
 
 </details>
+
+---
+
+## 10. Checking it — ThreadSanitizer
+
+A ThreadSanitizer build (`-DNS_TSAN=ON`, [BUILD.md §7](../../../doc/BUILD.md#7-sanitizers)) reports two threads touching the same memory, one writing, with nothing ordering them. A distribution's Qt is not instrumented, so every order Klusters gets from Qt — a job handed to a `QThreadPool`, a result posted back as an event, a worker's signal queued to the GUI thread — is made inside mutexes TSan never sees, and without help it reports every job's inputs and every event's contents. `jobs/threadhandoff.h` states those orders where Klusters makes them; outside a TSan build every function in it is empty.
+
+| Hand-off | Use | What TSan is told |
+|---|---|---|
+| a job to a pool | `KlustersJobPool::start` (nothing to add) | the job runs inside a shim: its inputs, written before `start`, are received when it runs, and its work is published to `drain()` |
+| a result to a view | `threadhandoff::post(receiver, event)`, never `QApplication::postEvent` | the event's contents, published before it is posted and received as it is delivered (an application event filter, installed in `main` by `watchEventDelivery`) |
+| dropping results not delivered | `threadhandoff::removePosted(receiver, type)`, never `removePostedEvents` | an event deleted undelivered never reaches the filter; `post` and `removePosted` share a lock, so the removal is ordered after every post before it |
+| a worker's queued signal, a queued `invokeMethod` | `{ const threadhandoff::QueuedEmit queued; emit …; }` | Qt copies the arguments inside the emit, after anything published before it, so the emit holds a lock the delivery of each queued call takes too |
+| a pool of its own (`pcaTreePool`) | `threadhandoff::publish(p)` before `start`, `receive(p)` first in the job | release / acquire on `p` |
+
+**The one accepted race.** `Data::updateFeatureRow` and `Data::updateTimestamp` rewrite rows of the in-memory `.fet` table while the views' jobs may read them (realign, nudge, their undo and redo, the collision rows' features). The writers supersede the jobs without waiting, and a job that reads a row mid-update makes a result its generation guard discards — the contract stated at the nudge's supersede (`klustersdoc_realign.cpp`). The two functions hold a `threadhandoff::AcceptedTornWrites` while they write, so TSan does not check those writes. Nothing else is hidden this way; a new write that relies on the same contract should say so where it is made, or not rely on it.
+
+**State of the tree** (2026-12-01, the whole ctest suite under `scripts/tsan/run-ctest.sh`, Clang 18, Qt 6.4.2): no report in our code. The races the first run found are fixed: a getter that wrote a member (`Waveforms::nbOfSpikes`), the GPU backend detected into two plain globals (`activeBackend`), the realign worker reading `data()` while the GUI thread switched layers, the dimension extrema read without the lock the `MinMaxThread` writes them under, and `process_pca` advancing its progress bar from every OpenMP thread.

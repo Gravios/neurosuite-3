@@ -106,6 +106,7 @@ In a `units` session the per-group files (`.N`) are in the group's directory, no
 | **`BaseFrame` / `BufferedView` / `ViewWidget`** | The drawing-view base chain: zoom/coordinate frame → off-screen double buffer → document/view refs + cluster-edit slots. VIEW_SYSTEM §1–2. |
 | **`KlustersView` / `DockArea`** | The per-document view container; `DockArea` is a `QScrollArea` hosting an inner `QMainWindow` of dockable views. VIEW_SYSTEM §3. |
 | **`KlustersJobPool`** | The two process-wide `QThreadPool` lanes (`pool()` + `interactivePool()`) that run background compute. CONCURRENCY §1. |
+| **`threadhandoff`** | Klusters' hand-offs between threads stated to ThreadSanitizer (`jobs/threadhandoff.h`): `post`, `removePosted`, `QueuedEmit`, `AcceptedTornWrites`; empty in any other build. CONCURRENCY §10. |
 | **`KlustersJobToken`** | The per-view cancellation/completion token (`generation`, `active`, `viewDead` + `postMutex`) a view shares with its jobs. CONCURRENCY §2. |
 | **supersede vs stop** | Retiring in-flight jobs: `supersede` bumps the generation (non-blocking, the edit-path default); `stop` blocks until jobs retire. CONCURRENCY §4. |
 | **`RequestTicket`** | The "subscribe, don't block" handle: a job registers a waiter on a computation another job owns instead of sleep-polling. CONCURRENCY §5. |
@@ -128,6 +129,7 @@ In a `units` session the per-group files (`.N`) are in the group's directory, no
 | **`NS_SKIP_<NAME>`** | Skip one component at configure time (BUILD.md §5). |
 | **`NS_BUILD_TESTS`** | Opt-in; builds the ctest regression suite (BUILD.md §6). |
 | **`NS_ASAN`** | Opt-in; AddressSanitizer host build (BUILD.md §7). |
+| **`NS_TSAN`** | Opt-in; ThreadSanitizer host build, run with `scripts/tsan/run-ctest.sh` (BUILD.md §7). |
 | **`USE_CUDA` / `USE_HIP` / `USE_SYCL`** | The three optional, auto-detected GPU backends; all fall back to CPU/OpenMP (BUILD.md §4). |
 | **`NS_INSTALL_DEPS`** | Install system dependencies before building (apt/Homebrew/vcpkg). |
 

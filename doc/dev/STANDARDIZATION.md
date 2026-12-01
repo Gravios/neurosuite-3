@@ -657,6 +657,12 @@ Before shipping any patch series, verify:
 4. **Tests**: build with `-DNS_BUILD_TESTS=ON` and run `ctest` for the
    area touched ([tests/README.md](../../tests/README.md)).  Where Qt is missing, run the
    Qt-free set and say which tests could not be built.
+   **Threads**: a change to a background job, a hand-off between threads,
+   or state read off the GUI thread is also run under ThreadSanitizer
+   (`-DNS_TSAN=ON`, `scripts/tsan/run-ctest.sh <build> <regex>`,
+   [BUILD.md §7](../BUILD.md#7-sanitizers)): no report in our code.  New
+   hand-offs through Qt in Klusters use `threadhandoff`
+   ([CONCURRENCY.md §10](../../src/klusters/docs/CONCURRENCY.md#10-checking-it--threadsanitizer)).
 5. **Patch series**: it applies with `git am` onto a fresh checkout of the
    base, the resulting tree matches the working clone, and each patch holds
    only its own concern (§4.2).
