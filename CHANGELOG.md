@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-01 | [process_pca reads standard input when the input is "-"](#2026-12-01--processpca-reads-standard-input-when-the-input-is--) |
 | 2026-12-01 | [doc: the warnings, a stale caller and a quarantined test, as they are](#2026-12-01--doc-the-warnings-a-stale-caller-and-a-quarantined-test-as-they-are) |
 | 2026-12-01 | [klusters: one rule for a cluster's colour](#2026-12-01--klusters-one-rule-for-a-clusters-colour) |
 | 2026-12-01 | [klusters: unused functions removed](#2026-12-01--klusters-unused-functions-removed) |
@@ -404,6 +405,30 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-01 — process_pca reads standard input when the input is "-"
+
+The second usage form in `process_pca`'s help, `-` for standard input, printed the usage and stopped; it now reads the waveforms from standard input.
+
+<details>
+<summary>Details</summary>
+
+**Problem.** `process_pca`'s help gives a second form, `process_pca [options] -`, to read the
+waveforms from standard input (with `-s` giving the size).  It never worked: the option loop
+took `-` for an option too short to be one and printed the usage, and the test meant to choose
+standard input (`i == argc && strcmp(argv[i], "-")`) could never be true after the check before
+it — and would have read `argv[argc]`, a null, if it had been.  Found by clang-tidy
+(`bugprone-suspicious-string-compare`).
+
+**Change.** The option loop stops at `-`, and `-` selects standard input.
+
+**Tests.** `ndm_test_pca_stdin` (new): the same `.spk` as a file and on standard input gives the
+same `.fet`; NEGATIVE CONTROL: `-` without `-s` is refused ("missing size for standard input").
+3 of its 4 checks fail with the old binary.
+
+</details>
 
 ---
 

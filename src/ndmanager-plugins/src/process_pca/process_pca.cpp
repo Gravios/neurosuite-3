@@ -1061,7 +1061,7 @@ void parseArgs(const int argc,char **argv,arguments &arguments)
 	
 	for ( i = 1 ; i < nOptions ; ++i )
 	{
-		if ( argv[i][0] != '-' ) break;
+		if ( argv[i][0] != '-' || !strcmp(argv[i], "-") ) break;   // the input ("-": standard input)
 		if ( strlen(argv[i]) < 2 || argv[i][0] != '-' ) error(argv[0]);
 
 		// patch52: long options ("--varimax", "--varimax-max-iter", "--varimax-tol")
@@ -1234,7 +1234,9 @@ void parseArgs(const int argc,char **argv,arguments &arguments)
 		exit(1);
 	}
 	
-	if ( i == argc && strcmp(argv[i],"-") ) arguments.isInputFileProvided = false;
+	// "-": standard input (the second usage form).  The test was `i == argc && strcmp(...)`, never
+	// true after the check above, so "-" was opened as a file named "-".
+	if ( strcmp(argv[i],"-") == 0 ) arguments.isInputFileProvided = false;
 	else
 	{
 		arguments.inputFileName = argv[i];
