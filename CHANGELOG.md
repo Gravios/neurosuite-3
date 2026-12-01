@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-01 | [process_pca: one thread at a time advances the progress bar](#2026-12-01--processpca-one-thread-at-a-time-advances-the-progress-bar) |
 | 2026-12-01 | [klusters: the GPU backend is detected once](#2026-12-01--klusters-the-gpu-backend-is-detected-once) |
 | 2026-12-01 | [klusters: the waveform count getter writes nothing](#2026-12-01--klusters-the-waveform-count-getter-writes-nothing) |
 | 2026-12-01 | [klusters: ThreadSanitizer is told the hand-offs through Qt](#2026-12-01--klusters-threadsanitizer-is-told-the-hand-offs-through-qt) |
@@ -423,6 +424,23 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-01 — process_pca: one thread at a time advances the progress bar
+
+process_pca's channel loop advanced its progress bar from every OpenMP thread at once; the call is now in a critical section.
+
+<details>
+<summary>Details</summary>
+
+**Why.** `process_pca` computes each channel's PCA in an OpenMP loop and advanced its progress bar inside the loop, from every thread at once. `ProgressBar` is not thread-safe (its header says so): increments were lost and the lines it prints could interleave. ThreadSanitizer reported the races on `done` and the redraw state (48 reports in the plugin tests).
+
+**Changes** (`src/ndmanager-plugins/src/process_pca/process_pca.cpp`): the call is in a named `omp critical` section. Nothing else in the loop changes.
+
+**Tested.** The report is gone from the later full TSan runs. TSan build of the whole series (`-DNS_TSAN=ON`, Clang 18, Qt 6.4.2): `scripts/tsan/run-ctest.sh`, 221 of 221 tests pass, no report in our code, none elsewhere, no runtime failure. Release build of the whole series (GCC 13): no warnings; ctest 221 of 221 pass.
+
+</details>
 
 ---
 

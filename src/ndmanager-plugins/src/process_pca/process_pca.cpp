@@ -794,7 +794,12 @@ int main(int argc,char *argv[])
 		gsl_matrix_free(tEigenVectors);
 		gsl_vector_free(tEigenValues);
 
-		progress->advance(); // Complete PCA for channel i
+		// One channel's PCA done.  The bar is not thread-safe (progressbar.h): the threads of this
+		// loop advanced it at once, losing counts and interleaving its lines.
+#ifdef _OPENMP
+		#pragma omp critical(process_pca_progress)
+#endif
+		progress->advance();
 	} // for i
 	
 	///progress->message("Saving");
