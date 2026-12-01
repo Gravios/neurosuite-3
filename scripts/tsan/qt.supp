@@ -1,0 +1,21 @@
+# ThreadSanitizer suppressions for a test run of an NS_TSAN build (scripts/tsan/run-ctest.sh).
+#
+# Races whose top frame is inside a library not built with TSan: a distribution's Qt and the
+# system libraries under it, and the OpenMP runtime (the archer tool states OpenMP's own order).
+# The synchronisation inside them is invisible to TSan, so it reports their internals; with
+# ignore_noninstrumented_modules=1 most never get this far.  Nothing of ours is suppressed here:
+# a race whose top frame is in our code is reported, and Klusters' hand-offs through Qt are
+# stated in src/klusters/src/jobs/threadhandoff.h instead.
+race_top:libQt6Core.so
+race_top:libQt6Gui.so
+race_top:libQt6Widgets.so
+race_top:libQt6OpenGL.so
+race_top:libglib-2.0.so
+race_top:libfontconfig.so
+race_top:libfreetype.so
+race_top:libdbus-1.so
+called_from_lib:libfontconfig.so
+race_top:libomp.so
+# Not called_from_lib:libomp.so: ignoring the interceptors libomp calls, with the archer tool
+# loaded, hangs a program with many short parallel regions and ends it with "CHECK failed:
+# tsan_rtl.cpp:1008 TraceSkipGap" (process_medianfilter with one-frame chunks: 1 s without it).

@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-01 | [build: NS_TSAN and scripts/tsan](#2026-12-01--build-nstsan-and-scriptstsan) |
 | 2026-12-01 | [klusters selftest: a realign is cancelled with a cluster in progress](#2026-12-01--klusters-selftest-a-realign-is-cancelled-with-a-cluster-in-progress) |
 | 2026-12-01 | [klusters selftest: Sort Spikes by Time waits for the views' jobs](#2026-12-01--klusters-selftest-sort-spikes-by-time-waits-for-the-views-jobs) |
 | 2026-12-01 | [klusters: the in-place .fet writes' contract is told to ThreadSanitizer](#2026-12-01--klusters-the-in-place-fet-writes-contract-is-told-to-threadsanitizer) |
@@ -429,6 +430,28 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-01 — build: NS_TSAN and scripts/tsan
+
+-DNS_TSAN=ON builds the host code with ThreadSanitizer, and scripts/tsan/run-ctest.sh runs the tests under it and groups the reports.
+
+<details>
+<summary>Details</summary>
+
+**Why.** There was no way to build or run neurosuite-3 under ThreadSanitizer, and doing it by hand meets four obstacles: the LTO link fails (an instrumented loop the optimizer was told to vectorise is not, and the shared libraries link with `--fatal-warnings`); the shared libraries do not link with Clang's static sanitizer runtime (`--no-undefined`); every program that starts another through `QProcess` (Klusters starting KiloKlustaKwik) aborts in the TSan runtime, `CHECK failed: tsan_rtl.cpp ((!thr->slot)) != (0)`, because QProcess forks with `clone(CLONE_VM | CLONE_VFORK)`; and Qt's internals bury the reports.
+
+**Changes**:
+- `-DNS_TSAN=ON` (CMakeLists.txt, beside `NS_ASAN`, not combinable with it): `-fsanitize=thread`, no IPO, and with Clang `-shared-libsan` and `-Wno-pass-failed`. `-march=native` and `-ffast-math` stay, so the paths tested are the ones that ship (KiloKlustaKwik's clustering differs without `-march=native`).
+- `scripts/tsan/run-ctest.sh <build> [regex]`: runs ctest with the environment a run needs (the options, the suppressions, LLVM's archer for OpenMP, `clone_vfork_as_fork.so` preloaded), one log per process, and prints the summary.
+- `scripts/tsan/clone_vfork_as_fork.c`: a preloaded `clone()` that turns QProcess's vfork-style clone into an ordinary fork, which TSan handles.
+- `scripts/tsan/qt.supp`: suppressions for races inside Qt, the system libraries and the OpenMP runtime only. It does not ignore what libomp calls (`called_from_lib:libomp.so`): with archer loaded, that hung `process_medianfilter` on one-frame chunks and ended it with `CHECK failed: tsan_rtl.cpp:1008 TraceSkipGap`.
+- `scripts/tsan/summarize.py`: groups the reports whose two accesses are both in our code by kind and place; counts the rest and the runtime failures.
+
+**Tested.** Configured and built from scratch with `-DNS_TSAN=ON` (Clang 18, Ninja): no IPO in the build files, `-shared-libsan` on every link, `-march=native` and `-ffast-math` kept. `run-ctest.sh` ran the whole suite. TSan build of the whole series (`-DNS_TSAN=ON`, Clang 18, Qt 6.4.2): `scripts/tsan/run-ctest.sh`, 221 of 221 tests pass, no report in our code, none elsewhere, no runtime failure. The preloaded `clone()` checked alone: a QProcess start that aborted TSan runs, and a failed exec is still reported (`execvp: No such file or directory`). `shellcheck` and `ruff` are clean on the scripts. Not tested: GCC's TSan (the runtime directory and archer are found from a Clang build), macOS.
+
+</details>
 
 ---
 

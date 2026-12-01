@@ -210,6 +210,46 @@ if(NS_ASAN)
                    "ASAN_OPTIONS=protect_shadow_gap=0:detect_odr_violation=1")
 endif()
 
+# ---------------------------------------------------------------------------
+# ThreadSanitizer (opt-in; OFF by default, and not combinable with NS_ASAN)
+#
+# Instruments HOST code to report data races: two threads touching the same
+# memory, one of them writing, with nothing ordering them.  Run the tests with
+# scripts/tsan/run-ctest.sh, which sets the environment this needs (the
+# suppressions for Qt, the OpenMP tool, the QProcess work-around) and groups the
+# reports by the two places that race:
+#
+#   cmake -B build-tsan -G Ninja -DNS_TSAN=ON -DNS_BUILD_TESTS=ON -DCMAKE_BUILD_TYPE=RelWithDebInfo
+#   cmake --build build-tsan
+#   scripts/tsan/run-ctest.sh build-tsan [ctest regex]
+#
+# Everything else is as in a normal build (-march=native, -ffast-math), so the
+# code paths tested are the ones that ship -- KiloKlustaKwik's clustering, for
+# one, differs without -march=native.  Two changes: no IPO/LTO (an instrumented
+# loop the optimizer was told to vectorise is not, and the LTO link turns that
+# remark into an error), and with Clang the sanitizer runtime is linked shared
+# (-shared-libsan), so the shared libraries, linked with --no-undefined, resolve
+# its symbols.  A distribution's Qt is not instrumented: Klusters states its
+# own hand-offs through Qt (src/klusters/src/jobs/threadhandoff.h), and the
+# reports inside Qt itself are suppressed.
+# ---------------------------------------------------------------------------
+option(NS_TSAN "Build host code with ThreadSanitizer (locate data races)" OFF)
+if(NS_TSAN)
+    if(NS_ASAN)
+        message(FATAL_ERROR "NS_TSAN and NS_ASAN cannot be combined: configure one build tree for each")
+    endif()
+    add_compile_options(
+        "$<$<COMPILE_LANGUAGE:C>:-fsanitize=thread;-fno-omit-frame-pointer>"
+        "$<$<COMPILE_LANGUAGE:CXX>:-fsanitize=thread;-fno-omit-frame-pointer>")
+    add_link_options(-fsanitize=thread)
+    if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+        add_compile_options(-Wno-pass-failed)
+        add_link_options(-shared-libsan)
+    endif()
+    message(STATUS "neurosuite-3: ThreadSanitizer ENABLED for host code (no IPO) — "
+                   "run the tests with scripts/tsan/run-ctest.sh")
+endif()
+
 
 # ---------------------------------------------------------------------------
 # Per-component skip flags
@@ -383,6 +423,12 @@ endif() # NS_INSTALL_DEPS
 # Pass -DNS_ZEN_OPT=OFF to disable (e.g. when cross-compiling).
 # ---------------------------------------------------------------------------
 include(cmake/ZenOptimizations.cmake OPTIONAL)
+if(NS_TSAN)
+    # ZenOptimizations forces IPO on in the cache; these normal variables shadow it for every
+    # target defined below (see the ThreadSanitizer block above for why).
+    set(CMAKE_INTERPROCEDURAL_OPTIMIZATION_RELEASE        OFF)
+    set(CMAKE_INTERPROCEDURAL_OPTIMIZATION_RELWITHDEBINFO OFF)
+endif()
 
 # ---------------------------------------------------------------------------
 # Parallel jobs limited to the installed memory (Ninja job pools; a warning
