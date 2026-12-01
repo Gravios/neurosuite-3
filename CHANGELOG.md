@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-01 | [klusters selftest: Sort Spikes by Time waits for the views' jobs](#2026-12-01--klusters-selftest-sort-spikes-by-time-waits-for-the-views-jobs) |
 | 2026-12-01 | [klusters: the in-place .fet writes' contract is told to ThreadSanitizer](#2026-12-01--klusters-the-in-place-fet-writes-contract-is-told-to-threadsanitizer) |
 | 2026-12-01 | [klusters: the dimension extrema are read under their lock](#2026-12-01--klusters-the-dimension-extrema-are-read-under-their-lock) |
 | 2026-12-01 | [klusters: the realign worker reads the parent layer's geometry](#2026-12-01--klusters-the-realign-worker-reads-the-parent-layers-geometry) |
@@ -427,6 +428,23 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-01 — klusters selftest: Sort Spikes by Time waits for the views' jobs
+
+The timeSort self-test step waits for the views' jobs before sorting, as a deferred close made it return -1 on a loaded machine.
+
+<details>
+<summary>Details</summary>
+
+**Why.** Sort Spikes by Time closes the document first, and a close is deferred while a view's job is still running (`canCloseDocument`): the sort then does nothing and returns -1. The self-test's `timeSort` step ran as soon as the app was idle, and that idle test does not count the views' jobs. On a loaded machine the jobs started by opening the document outlived it, and `klusters_selftest_residual_spikes_recut` failed with `sorted: -1`. In a ThreadSanitizer build it failed in both runs on a loaded machine and in 2 of 12 runs on an idle one.
+
+**Changes** (`app/klusters_selftest.cpp`, the `timeSort` step only): before sorting, the step waits up to 60 s for the views' jobs to end, as the `close` step already waits for a deferred close. What the command does is unchanged; a sort refused for its own reasons is still reported (the NEGATIVE CONTROL of the same test).
+
+**Tested.** `klusters_selftest_residual_spikes_recut` in the TSan build with the machine loaded (a busy loop on the other core): 4 of 4 runs pass (before: 2 of 2 failed). TSan build of the whole series (`-DNS_TSAN=ON`, Clang 18, Qt 6.4.2): `scripts/tsan/run-ctest.sh`, 221 of 221 tests pass, no report in our code, none elsewhere, no runtime failure. Release build of the whole series (GCC 13): no warnings; ctest 221 of 221 pass.
+
+</details>
 
 ---
 

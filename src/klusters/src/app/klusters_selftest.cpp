@@ -847,6 +847,21 @@ bool KlustersApp::selfTestRunStep(const QJsonObject& step, QJsonObject& result)
         result.insert(QStringLiteral("skipped"), QJsonArray::fromStringList(plan.skipped));
         result.insert(QStringLiteral("notReordered"), QJsonArray::fromStringList(plan.notReordered));
         if (plan.nOutOfOrder == 0) return true;
+        // The sort closes the document first, and a close is deferred while a view's job runs
+        // (canCloseDocument): the sort then does nothing and returns -1.  The step waits for the
+        // views' jobs to end, as the close step waits for a deferred close; the idle test before a
+        // step does not count them, and on a loaded machine the jobs of the open outlast it.
+        auto viewJobRunning = [this]() {
+            for (KlustersView* v : doc->viewListCopy())
+                if (v->isThreadsRunning()) return true;
+            return false;
+        };
+        QElapsedTimer waited;
+        waited.start();
+        while (viewJobRunning() && waited.elapsed() < 60000) {
+            QApplication::processEvents(QEventLoop::AllEvents, 50);
+            QThread::msleep(20);
+        }
         QString log;
         const int sorted = sortSpikesByTime(plan, log);
         result.insert(QStringLiteral("sorted"), sorted);
