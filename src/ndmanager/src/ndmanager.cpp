@@ -85,8 +85,8 @@ ndManager::ndManager()
       mainDock(0),
       importedFile(false),
       newFile(false),
-      managerView(0L),
-      parameterView(0)
+      parameterView(0),
+      managerView(0L)
 {
 
     setObjectName("NDManager");
@@ -1237,7 +1237,7 @@ void ndManager::slotRecordCuratedUnits(){
     }
     const QFileInfo session(doc->url());
     QString base = session.fileName();
-    for (const QString suffix : {QStringLiteral(".yaml"), QStringLiteral(".yml")})
+    for (const QString& suffix : {QStringLiteral(".yaml"), QStringLiteral(".yml")})
         if (base.endsWith(suffix, Qt::CaseInsensitive)) { base.chop(suffix.size()); break; }
     const QDir dir = session.absoluteDir();
 

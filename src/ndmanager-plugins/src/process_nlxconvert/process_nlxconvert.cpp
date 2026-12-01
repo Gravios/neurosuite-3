@@ -136,7 +136,7 @@ int main(int argc,char *argv[])
 		if ( info ) extractor.showFileHeaders();
 		extractor.extract();
 	}
-	catch(NLXError e)
+	catch(const NLXError& e)
 	{
 		error(e.report());
 		return EXIT_FAILURE;

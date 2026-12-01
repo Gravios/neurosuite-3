@@ -210,7 +210,6 @@ int main() {
         mu1[0] = 7.0;
         Clu a = makeClu(D, mu0, 1.0, {1, 1, 1}, rng);
         Clu b = makeClu(D, mu1, 1.0, {1, 1, 1}, rng);
-        double d = std::min(mahal(a, b), mahal(b, a));
         double base = 35.0;
         double thr_relaxed = pairThresh(base, a, b, 3);
         // Full overlap → relaxed = base, so identical to strict.

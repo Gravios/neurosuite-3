@@ -73,7 +73,7 @@ void BaseFrame::changeColor(const QColor & color)
     int s;
     int v;
     color.getHsv(&h,&s,&v);
-    if(s <= 80 && v >= 240 || (s <= 40 && v >= 220))
+    if((s <= 80 && v >= 240) || (s <= 40 && v >= 220))
         colorLegend = Qt::black;
     else
         colorLegend = Qt::white;

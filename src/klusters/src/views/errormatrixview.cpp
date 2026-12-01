@@ -61,6 +61,9 @@ static bool errorMatrixIncrementalEnabled(){
 ErrorMatrixView::ErrorMatrixView(KlustersDoc& kdoc,KlustersView& kview,const QColor& backgroundColor,QStatusBar* sbar,QWidget *parent,const char* name,int minSize, int
                                  maxSize, int windowTopLeft ,int windowBottomRight,int border) :
     ViewWidget(kdoc,kview,backgroundColor,sbar,parent,name,minSize,maxSize,windowTopLeft,windowBottomRight,border),
+    probabilities(nullptr),
+    displayToken(std::make_shared<KlustersJobToken>()),
+    warmerToken(std::make_shared<KlustersJobToken>()),
     nbColors(100),
     cutoffProbability(0.1),
     init(true),
@@ -70,10 +73,7 @@ ErrorMatrixView::ErrorMatrixView(KlustersDoc& kdoc,KlustersView& kview,const QCo
     isNotUpToDate(false),
     nbPreviousUndo(0),
     nbPreviousRedo(0),
-    goingToDie(false),
-    displayToken(std::make_shared<KlustersJobToken>()),
-    warmerToken(std::make_shared<KlustersJobToken>()),
-    probabilities(nullptr)
+    goingToDie(false)
 {
 
 

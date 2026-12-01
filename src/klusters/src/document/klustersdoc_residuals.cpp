@@ -952,7 +952,6 @@ KlustersDoc::ResidualSpikes KlustersDoc::alignedResidualSpikes(const QList<int>&
     const std::size_t rec = static_cast<std::size_t>(nSamp) * nChan;
     const qint64 recBytes = static_cast<qint64>(rec * sizeof(int16_t));
     const int timeDim = clusteringData->nbOfDimensionsTotal();
-    const int nFeat = timeDim - 1;
     auto timeOf = [&](qint64 row) { return static_cast<qint64>(clusteringData->featureValue(static_cast<dataType>(row + 1), timeDim)); };
     const std::shared_ptr<const Data::ClusteringSnapshot> snap = clusteringData->currentSnapshot();
     const int peak = std::clamp(clusteringData->getPeakPositionInWaveform() - 1, 0, nSamp - 1);

@@ -379,7 +379,7 @@ ClusterPalette::ClusterPalette(const QColor& bgColor,QWidget* parent,QStatusBar 
     int v;
     backgroundColor.getHsv(&h,&s,&v);
     QColor legendColor;
-    if(s <= 80 && v >= 240 || (s <= 40 && v >= 220))
+    if((s <= 80 && v >= 240) || (s <= 40 && v >= 220))
         legendColor =  Qt::black;
     else
         legendColor =  Qt::white;
@@ -1003,7 +1003,6 @@ void ClusterPalette::showUserClusterInformation(int electrodeGroupId){
     QMap<int,ClusterUserInformation> clusterUserInformationMap = QMap<int,ClusterUserInformation>();
     boundData().getClusterUserInformation(electrodeGroupId,clusterUserInformationMap);
 
-    ItemColors& clusterColors = boundColors();
     ClusterUserInformation currentClusterInformation;
 
     for(int i =0; i< iconView->count() ; ++i) {
@@ -1039,8 +1038,6 @@ void ClusterPalette::hideUserClusterInformation(){
     QFontInfo fontInfo = QFontInfo(QFont());
     iconView->setGridSize(QSize(fontInfo.pixelSize() * 2,15*2));
 
-    ItemColors& clusterColors = boundColors();
-
     for(int i = 0; i < iconView->count(); ++i) {
         // Resolve by stored CLUSTER_ID (display row != ItemColors index under a
         // parent similarity order or masking).
@@ -1067,7 +1064,7 @@ void ClusterPalette::changeBackgroundColor(const QColor& color){
     color.getHsv(&h,&s,&v);
     QPalette palette;
     QColor legendColor;
-    if(s <= 80 && v >= 240 || (s <= 40 && v >= 220))
+    if((s <= 80 && v >= 240) || (s <= 40 && v >= 220))
         legendColor = Qt::black;
     else
         legendColor = Qt::white;

@@ -2037,7 +2037,7 @@ private:
         explicit Correlation(Data& d):data(d){
             reset();
         }
-        Correlation(Data& d,int size,int timeWindow):data(d),binSize(size),timeFrame(timeWindow),status(IN_PROCESS){
+        Correlation(Data& d,int size,int timeWindow):data(d),status(IN_PROCESS),binSize(size),timeFrame(timeWindow){
             max = 0;
             asymptote = 0;
             nbBins = 0;

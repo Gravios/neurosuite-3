@@ -208,7 +208,7 @@ int main(int argc,char *argv[])
 		// Extract
 		extractor.extract();
 	}
-	catch(SONError error)
+	catch(const SONError& error)
 	{
 		cerr << endl << program << ": " << error.report() << endl;
 		return EXIT_FAILURE;

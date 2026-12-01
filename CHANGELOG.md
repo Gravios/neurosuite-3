@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-01 | [build: the -Wall -Wextra warnings other than shadowing and unused parameters](#2026-12-01--build-the--wall--wextra-warnings-other-than-shadowing-and-unused-parameters) |
 | 2026-12-01 | [NeuroScope: providers and colours override, not hide](#2026-12-01--neuroscope-providers-and-colours-override-not-hide) |
 | 2026-12-01 | [plugins: four more steps check the close of their outputs](#2026-12-01--plugins-four-more-steps-check-the-close-of-their-outputs) |
 | 2026-12-01 | [process_medianthreshold checks its reads and its write](#2026-12-01--processmedianthreshold-checks-its-reads-and-its-write) |
@@ -416,6 +417,39 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-01 — build: the -Wall -Wextra warnings other than shadowing and unused parameters
+
+Initializer order, exceptions caught by value, signed/unsigned comparisons, unused variables, misleading indentation and missing parentheses: each warning removed without a change of behaviour.
+
+<details>
+<summary>Details</summary>
+
+The warnings of a `-Wall -Wextra -Wshadow` build other than `-Wshadow`, `-Wunused-parameter` and
+`-Woverloaded-virtual` (the previous entry), each removed without a change of behaviour:
+- `-Wreorder` (25): member initializer lists in declaration order (clang's fix-its) — Klusters'
+  `KlustersApp`, `Data::Correlation`, the drift, error and residual matrix views, NDManager's
+  main window, two `process_smrconvert` classes.  Members are initialized in declaration order
+  whatever the list says, so nothing changes.
+- `-Wcatch-value` (17): `NLXError` and `SONError` caught by `const&`.
+- `-Wsign-compare` (8): `process_extractspikes`' buffer indices compared as the unsigned type they
+  are compared with (each operand is shown to be non-negative there); signed loop counters in
+  `ncsfile` and `soneventchannel`; a `size_t` loop counter in the realign RMS.
+- `-Wunused-variable` / `-Wunused-but-set-variable` (12): removed.
+- `-Wmissing-field-initializers` (7): the step's decimals in the plugin form come from a
+  `PluginParameter` built field by field.
+- `-Wmisleading-indentation` (7): one statement a line where an `if` or `for` was followed on the
+  same line by a statement it does not guard (Klusters' feature-space build, four tests).
+- `-Wparentheses` (15): `(a && b) || c` spelt out — the legend-colour rule in 14 palettes and
+  frames, and NDManager's focus check.
+- `-Wignored-qualifiers`, `-Wrange-loop-construct`, `-Wcomment` (6).
+
+Checked with the build's flags on every changed file (none of these warnings left), the release
+build and the full ctest.
+
+</details>
 
 ---
 

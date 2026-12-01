@@ -4,7 +4,7 @@
  * steps one at a time, each once the app is idle (no realign, nudge, save, plugin
  * or pending return to a space), writes a JSON report and quits: 0 when every
  * step succeeded, 1 otherwise, 2 when the spec or the open failed.  With
- * QT_QPA_PLATFORM=offscreen this needs no display, so test/selftest/*.py can
+ * QT_QPA_PLATFORM=offscreen this needs no display, so test/selftest/<test>.py can
  * exercise realign, nudge, the follow of other spaces, super-sampling and Save on
  * a synthetic session and check the files afterwards -- the one way the
  * space-aware realign is tested without a person at the GUI.

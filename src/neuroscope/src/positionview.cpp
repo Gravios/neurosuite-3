@@ -425,17 +425,11 @@ void PositionView::dataAvailable(QHash<QString, EventData*>& eventsData,QMap<QSt
 }
 
 void PositionView::computeEventPositions(double samplingRate){
-    float samplingRateInMs = static_cast<float>(static_cast<float>(samplingRate) / 1000.0);
-    double positionSamplingInterval = 1000.0 / positionsProvider.getSamplingRate();
-
     QHashIterator<QString, EventData*> iterator(eventsData);
     while (iterator.hasNext()) {
         iterator.next();
         EventData* eventData = static_cast<EventData*>(iterator.value());
-        int nbEvents = eventData->getTimes().nbOfColumns();
-
         eventData->computePositions(samplingRate,positionsProvider.getSamplingRate(),startTime);
-        Array<dataType>& currentPositions =  eventData->getPositions();
     }
 
 }

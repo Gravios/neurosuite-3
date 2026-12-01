@@ -1492,7 +1492,8 @@ bool KlustersDoc::buildSupersampledSpace(int factor, QString* token, QString& lo
         pca, shown.valid() ? shown.method : neurosuite::core::Method::Standard,
         shown.valid() ? shown.nInputChannels : 0);
     if (!fitted || !neurosuite::core::writePca(pcaOut.toStdString(), pca)) {
-        if (!reuseSpk) QFile::remove(spkOut); QFile::remove(pcaOut);
+        if (!reuseSpk) QFile::remove(spkOut);
+        QFile::remove(pcaOut);
         return fail(tr("Fitting or writing the basis %1 failed.").arg(QFileInfo(pcaOut).fileName()));
     }
     log << "basis " << QFileInfo(pcaOut).fileName() << ": " << nCh << " ch x " << nComp
@@ -1512,7 +1513,8 @@ bool KlustersDoc::buildSupersampledSpace(int factor, QString* token, QString& lo
         row[static_cast<size_t>(nPca + 1)] = static_cast<int64_t>(clusteringData->featureValue(static_cast<dataType>(i + 1), timeDim));
     }
     if (!neurofileio::writeFetBinary(fetOut.toStdString(), nDims, values)) {
-        if (!reuseSpk) QFile::remove(spkOut); QFile::remove(pcaOut); QFile::remove(fetOut);
+        if (!reuseSpk) QFile::remove(spkOut);
+        QFile::remove(pcaOut); QFile::remove(fetOut);
         return fail(tr("Writing %1 failed.").arg(QFileInfo(fetOut).fileName()));
     }
     log << "features " << QFileInfo(fetOut).fileName() << ": " << nSpikes << " rows x " << nDims
@@ -1528,7 +1530,8 @@ bool KlustersDoc::buildSupersampledSpace(int factor, QString* token, QString& lo
             ticks[static_cast<size_t>(i)] = static_cast<int64_t>(clusteringData->featureValue(static_cast<dataType>(i + 1), timeDim))
                                             * static_cast<int64_t>(factor);
         if (!neurofileio::writeResBinary(resOut.toStdString(), ticks)) {
-            if (!reuseSpk) QFile::remove(spkOut); QFile::remove(pcaOut); QFile::remove(fetOut); QFile::remove(resOut);
+            if (!reuseSpk) QFile::remove(spkOut);
+            QFile::remove(pcaOut); QFile::remove(fetOut); QFile::remove(resOut);
             return fail(tr("Writing %1 failed.").arg(QFileInfo(resOut).fileName()));
         }
         log << "times " << QFileInfo(resOut).fileName() << ": " << nSpikes << " spikes in ticks ("

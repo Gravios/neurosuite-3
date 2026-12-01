@@ -94,7 +94,8 @@ int main()
     neurofileio::SpkFile wf = neurofileio::readSpk(
         tg::sessionPath(base, "mtf", group, "standard", "refine"), nsamp, nchan);
     auto recAll = [&](int r, int16_t want) {
-        for (std::size_t e = 0; e < recLen; ++e) if (wf.samples[r*recLen + e] != want) return false; return true; };
+        for (std::size_t e = 0; e < recLen; ++e) if (wf.samples[r*recLen + e] != want) return false;
+        return true; };
     check(wf.ok && wf.nSpikes == 3 && recAll(0,150) && recAll(1,60) && recAll(2,10),
           ".mtf = copied means 150/60/10");
 

@@ -173,7 +173,7 @@ void SONExtractor::extractEvt()
 			channel.write(evtFile);
 			cout << eventChannels[i] << " " << flush;
 		}
-		catch (SONError error)
+		catch (const SONError& error)
 		{
 			if ( error.getType() != SONError::EMPTY_CHANNEL ) throw;
 			cout << "(" << eventChannels[i] << ")" << " " << flush;

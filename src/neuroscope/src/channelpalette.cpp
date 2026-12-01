@@ -63,7 +63,7 @@ ChannelPalette::ChannelPalette(PaletteType type,const QColor& backgroundColor,bo
     int v;
     backgroundColor.getHsv(&h,&s,&v);
     QColor legendColor;
-    if(s <= 80 && v >= 240 || (s <= 40 && v >= 220))
+    if((s <= 80 && v >= 240) || (s <= 40 && v >= 220))
         legendColor = Qt::black;
     else
         legendColor = Qt::white;
@@ -664,7 +664,7 @@ void ChannelPalette::changeBackgroundColor(const QColor &color){
     int v;
     color.getHsv(&h,&s,&v);
     QColor legendColor;
-    if(s <= 80 && v >= 240 || (s <= 40 && v >= 220))
+    if((s <= 80 && v >= 240) || (s <= 40 && v >= 220))
         legendColor = Qt::black;
     else
         legendColor = Qt::white;
@@ -2279,7 +2279,7 @@ void GroupLabel::mousePressEvent(QMouseEvent* e)
         ChannelMimeData *mimeData = new ChannelMimeData;
         mimeData->setInformation(parent()->objectName().toInt(), firstClick.y());
         drag->setMimeData(mimeData);
-        Qt::DropAction dropAction = drag->exec();
+        drag->exec();
         e->accept();
 
         emit leftClickOnLabel(parent()->objectName());

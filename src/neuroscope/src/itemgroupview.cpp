@@ -40,7 +40,7 @@ ItemGroupView::ItemGroupView(const QColor& backgroundColor,QWidget* parent)
     int v;
     backgroundColor.getHsv(&h,&s,&v);
     QColor legendColor;
-    if(s <= 80 && v >= 240 || (s <= 40 && v >= 220))
+    if((s <= 80 && v >= 240) || (s <= 40 && v >= 220))
         legendColor = Qt::black;
     else
         legendColor = Qt::white;

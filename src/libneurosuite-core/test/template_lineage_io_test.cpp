@@ -91,7 +91,8 @@ int main()
     neurofileio::SpkFile wf = neurofileio::readSpk(mtfPaths["standard"], nsamp, nchan);
     check(wf.ok && wf.nSpikes == 4, ".mtf has 4 records");
     auto recAll = [&](int r, int16_t want) {
-        for (std::size_t e = 0; e < recLen; ++e) if (wf.samples[r*recLen + e] != want) return false; return true; };
+        for (std::size_t e = 0; e < recLen; ++e) if (wf.samples[r*recLen + e] != want) return false;
+        return true; };
     check(wf.ok && recAll(0,150) && recAll(1,60) && recAll(2,10) && recAll(3,0),
           ".mtf means 150/60/10 + 0 placeholder");
 

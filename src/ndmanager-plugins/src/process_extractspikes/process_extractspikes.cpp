@@ -505,7 +505,7 @@ int main(int argc,char *argv[]) {
 			   sizeof(short)*arguments.totalChannelNumber);
 		
 		// there is no next record (ie = last records)
-		if(rec_nb < buffer_size || (!dblBuf && feof(inputFile))) {
+		if(rec_nb < static_cast<unsigned long long>(buffer_size) || (!dblBuf && feof(inputFile))) {
 			isLastLoop = true;
 			nextRec = NULL;
 			rec_nb += arguments.totalChannelNumber; // correct records number
@@ -541,7 +541,7 @@ int main(int argc,char *argv[]) {
 			ignoredInNextBuffer[grp] = 0; // reset nb of next buffer ignored rec
 			
 			// read buffer
-			while (i < rec_nb) {
+			while (static_cast<unsigned long long>(i) < rec_nb) {   // i >= 0
 				
 				if(spkChanId[grp] == -1) {// no spike actually
 					spkChanId[grp]=searchSpikeInChannels(&cur_buffer[i], 
@@ -558,7 +558,7 @@ int main(int argc,char *argv[]) {
 					* arguments.totalChannelNumber;
 					
 					// Searching the max id in cur buffer (RELATIVE index /!\)
-					if(maxEndSpike >= rec_nb) { // end of spike in next buffer
+					if(static_cast<unsigned long long>(maxEndSpike) >= rec_nb) { // end of spike in next buffer (maxEndSpike >= i >= 0: recInPrevBuffer <= peakLength - 1)
 						// previous record
 						std::vector<short> prevVals(arguments.totalChannelNumber);
 						memcpy(prevVals.data(), cur_buffer+i-arguments.totalChannelNumber,
@@ -719,9 +719,9 @@ int main(int argc,char *argv[]) {
 								// can extract spike (not eof)
 								if(!(isLastLoop &&
 									isMaxInCurBuf[grp] &&
-									(maxId[grp] +
+									static_cast<unsigned long long>(maxId[grp] +
 									(timeAfterSpike *
-									arguments.totalChannelNumber)) >= rec_nb)) {
+									arguments.totalChannelNumber)) >= rec_nb)) {   // maxId >= 0 here
 									
 										// Accumulate timestamp — written to .res after detection loop.
 										resTimestamps[grp].push_back(

@@ -152,7 +152,7 @@ void NLXExtractor::extractWideband()
 		{
 			widebandFile.create();
 		}
-		catch ( NLXError e )
+		catch ( const NLXError& e )
 		{
 			error(e.report());
 			doWideband = false;
@@ -165,7 +165,7 @@ void NLXExtractor::extractWideband()
 			ncsTimestampFile.setf(ios::fixed,ios::floatfield);
 			ncsTimestampFile.precision(3);
 		}
-		catch ( NLXError e )
+		catch ( const NLXError& e )
 		{
 			error(e.report());
 			doTimestamps = false;
@@ -179,7 +179,7 @@ void NLXExtractor::extractWideband()
 			syncFile.setf(ios::fixed,ios::floatfield);
 			syncFile.precision(3);
 		}
-		catch ( NLXError e )
+		catch ( const NLXError& e )
 		{
 			error(e.report());
 			doSync = false;
@@ -321,7 +321,7 @@ void NLXExtractor::extractSpots()
 		{
 			spotsFile.create();
 		}
-		catch ( NLXError e )
+		catch ( const NLXError& e )
 		{
 			error(e.report());
 			doSpots = false;
@@ -330,7 +330,7 @@ void NLXExtractor::extractSpots()
 		{
 			spotsTimestampFile.create();
 		}
-		catch ( NLXError e )
+		catch ( const NLXError& e )
 		{
 			error(e.report());
 			doSpotsTimestamps = false;
@@ -343,7 +343,7 @@ void NLXExtractor::extractSpots()
 			nvtTimestampFile.setf(ios::fixed,ios::floatfield);
 			nvtTimestampFile.precision(3);
 		}
-		catch ( NLXError e )
+		catch ( const NLXError& e )
 		{
 			error(e.report());
 			doTimestamps = false;
@@ -430,7 +430,7 @@ void NLXExtractor::syncSpots()
 	{
 		spotsTimestampFile.create();
 	}
-	catch ( NLXError e )
+	catch ( const NLXError& e )
 	{
 		error(e.report());
 		doSpotsTimestamps = false;
@@ -514,7 +514,7 @@ void NLXExtractor::extractEvents()
 			eventFile.setf(ios::fixed,ios::floatfield);
 			eventFile.precision(3);
 		}
-		catch ( NLXError e )
+		catch ( const NLXError& e )
 		{
 			error(e.report());
 			doEvents = false;
@@ -526,7 +526,7 @@ void NLXExtractor::extractEvents()
 			nevTimestampFile.setf(ios::fixed,ios::floatfield);
 			nevTimestampFile.precision(3);
 		}
-		catch ( NLXError e )
+		catch ( const NLXError& e )
 		{
 			error(e.report());
 			doTimestamps = false;
@@ -614,7 +614,7 @@ void NLXExtractor::findRestarts()
 			restartFile.setf(ios::fixed,ios::floatfield);
 			restartFile.precision(3);
 		}
-		catch ( NLXError e )
+		catch ( const NLXError& e )
 		{
 			error(e.report());
 			doRestart = false;
@@ -673,7 +673,7 @@ void NLXExtractor::extract()
 		{
 			extractWideband();
 		}
-		catch(NLXError e)
+		catch ( const NLXError& e )
 		{
 			error(e.report());
 		};
@@ -685,7 +685,7 @@ void NLXExtractor::extract()
 			if ( !sync && !wideband && !timestamps && ncsProvided && !syncsProvided ) findSyncs();
 			extractSpots();
 		}
-		catch(NLXError e)
+		catch ( const NLXError& e )
 		{
 			error(e.report());
 		};
@@ -697,7 +697,7 @@ void NLXExtractor::extract()
 			if ( !sync && !wideband && !timestamps && ncsProvided && !syncsProvided ) findSyncs();
 			syncSpots();
 		}
-		catch(NLXError e)
+		catch ( const NLXError& e )
 		{
 			error(e.report());
 		};
@@ -709,7 +709,7 @@ void NLXExtractor::extract()
 			if ( !sync && !wideband && !timestamps && !spots && ncsProvided && !syncsProvided ) findSyncs();
 			extractEvents();
 		}
-		catch(NLXError e)
+		catch ( const NLXError& e )
 		{
 			error(e.report());
 		};

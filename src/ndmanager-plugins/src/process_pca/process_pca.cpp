@@ -445,7 +445,6 @@ int main(int argc,char *argv[])
 	gsl_vector *eigenValues = gsl_vector_alloc(data2use);
 	gsl_matrix *eigenVectors = gsl_matrix_alloc(data2use,data2use);
 	gsl_eigen_symmv_workspace * w = gsl_eigen_symmv_alloc(data2use);
-	gsl_matrix_view reducedEigenVectors; // for storing final data
 	// Saved eigenvectors per channel for writing .pca.N file
 	gsl_matrix **savedEvec = new gsl_matrix*[arguments.nChannels];
 	for (int i = 0; i < arguments.nChannels; ++i) savedEvec[i] = nullptr;

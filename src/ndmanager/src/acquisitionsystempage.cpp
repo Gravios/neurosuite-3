@@ -94,7 +94,7 @@ void AcquisitionSystemPage::nbChannelsChanged(){
     int newNbChannels = nbChannelsLineEdit->text().toInt();
 
     //the return key has been press or the save action has been asked, the message box has triggered an lostFocusEvent
-    if(isLostFocus && isReturnPressed || isLostFocus && isCheckAsked)
+    if((isLostFocus && isReturnPressed) || (isLostFocus && isCheckAsked))
         return;
     if(newNbChannels != nbChannels && !isInit && !reset){
         // An unset count (0, e.g. from a template) has no groups to reset:

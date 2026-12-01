@@ -27,9 +27,9 @@
 
 SONEventChannel::SONEventChannel(SONFile *file,uint16_t channel) :
 SONChannel(file,channel),
-markers(0),
+nEvents(0),
 time(0),
-nEvents(0)
+markers(0)
 {
 }
 
@@ -92,7 +92,7 @@ void SONEventChannel::write(ostream& out) const
 	out.precision(12);
 
 	if ( file->isSimpleEventChannel(channel) )
-		for ( uint32_t i = 0 ; i < nEvents ; ++i ) out << time[i] * millisecondsPerTick << '\t' << 0 << '\n';
+		for ( int32_t i = 0 ; i < nEvents ; ++i ) out << time[i] * millisecondsPerTick << '\t' << 0 << '\n';
 	else
-		for ( uint32_t i = 0 ; i < nEvents ; ++i ) out << time[i] * millisecondsPerTick << '\t' << (int) markers[i] << '\n';
+		for ( int32_t i = 0 ; i < nEvents ; ++i ) out << time[i] * millisecondsPerTick << '\t' << static_cast<int>(markers[i]) << '\n';
 }

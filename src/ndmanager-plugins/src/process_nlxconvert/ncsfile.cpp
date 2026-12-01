@@ -73,7 +73,7 @@ bool NCSFile::readRecord()
 	read((char*)recordData,sizeof(recordData));
 
 	// Reverse if necessary
-	if ( reverse ) for ( int i = 0 ; i < sizeof(recordData)/sizeof(Data) ; ++i ) recordData[i] = -recordData[i];
+	if ( reverse ) for ( size_t i = 0 ; i < sizeof(recordData)/sizeof(Data) ; ++i ) recordData[i] = -recordData[i];
 
 	// Set timestamp, and determine gap between previous and current records
 	t0 = t;

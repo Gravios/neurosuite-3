@@ -1870,7 +1870,6 @@ crossTemporalMerge(
     for (const auto& kv : tpl.mean) clusters.push_back(kv.first);
     std::sort(clusters.begin(), clusters.end());
     if (clusters.empty()) return additional;
-    const int nWin = (int)tpl.mean.at(clusters[0]).size();
 
     // Index of pairs already in 'existing' to avoid duplicate candidates.
     auto pairKey = [](int32_t a, int32_t b) -> int64_t {

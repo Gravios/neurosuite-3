@@ -348,7 +348,7 @@ public:
     /** Returns true if all channels should be centered around their offset.
    * @return whether channels should be centered around their offset.
    */
-    const bool getAutocenterChannels() const{return autocenterChannels;}
+    bool getAutocenterChannels() const{return autocenterChannels;}
 
     /** Returns the list containing the offset for each channel.
    * @return the list of the offsets.

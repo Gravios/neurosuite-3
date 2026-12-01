@@ -555,7 +555,7 @@ private Q_SLOTS:
 public:
     // ── Headless self-test (klusters_selftest.cpp) ───────────────────────────
     /** Drive the open document through a list of steps from a JSON spec and write
-     *  a JSON report, then quit -- the harness test/selftest/*.py runs the built
+     *  a JSON report, then quit -- the harness test/selftest/<test>.py runs the built
      *  binary with QT_QPA_PLATFORM=offscreen and NS3_KLUSTERS_SELFTEST=<spec>.
      *  Steps (one object each): {"show": method}, {"realign": cluster},
      *  {"nudge": [cluster, delta]}, {"supersample": factor}, {"follow": true},

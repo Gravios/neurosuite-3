@@ -62,7 +62,8 @@ int main()
     const auto& s = R.wtf.at("standard");
     CHECK(s.size() == 4 * recLen, "stack has 4 records");
     auto recAll = [&](int r, int16_t want) {
-        for (std::size_t e = 0; e < recLen; ++e) if (s[r*recLen + e] != want) return false; return true; };
+        for (std::size_t e = 0; e < recLen; ++e) if (s[r*recLen + e] != want) return false;
+        return true; };
     CHECK(s.size()==4*recLen && recAll(0, 150), "drift-root mean 150.4 -> rounded 150");
     CHECK(s.size()==4*recLen && recAll(1, 60),  "adapt-leaf mean 60 -> 60");
     CHECK(s.size()==4*recLen && recAll(2, 10),  "collision-leaf mean 10 -> 10");

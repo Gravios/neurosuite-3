@@ -58,9 +58,9 @@ DriftMatrixView::DriftMatrixView(KlustersDoc& doc_, KlustersView& view_,
                                  QWidget* parent)
     : QWidget(parent),
       doc(doc_), view(view_), statusBar(statusBar_),
-      scores(nullptr),
-      goingToDie(false), isStale(false),
       shiftToken(std::make_shared<KlustersJobToken>()),
+      scores(nullptr), goingToDie(false),
+      isStale(false),
       computeToken(std::make_shared<KlustersJobToken>()),
       widthBorder(0), heightBorder(0)
 {

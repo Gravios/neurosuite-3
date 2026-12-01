@@ -702,7 +702,8 @@ int main()
         bool mono = true; int prev = -1;
         for (int i = 0; i <= 10; ++i) {
             colormapRgb(i / 10.0, Colormap::Grayscale, r, g, b);
-            if (r < prev) mono = false; prev = r;
+            if (r < prev) mono = false;
+            prev = r;
         }
         check(mono, "grayscale monotone in t", 0, 0);
         // viridis endpoints distinct (dark -> bright)

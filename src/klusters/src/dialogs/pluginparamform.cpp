@@ -41,7 +41,9 @@ PluginParamForm::PluginParamForm(const KlustersPlugin& plugin, QWidget* parent)
             bool okMin = false, okMax = false;
             const double lo = p.min.toDouble(&okMin), hi = p.max.toDouble(&okMax);
             sb->setRange(okMin ? lo : -1e12, okMax ? hi : 1e12);
-            sb->setDecimals(qMax(p.decimals(), p.step.isEmpty() ? 1 : PluginParameter{QString(), p.step}.decimals()));
+            PluginParameter stepOnly;              // the decimals of the step, by the same rule as the default's
+            stepOnly.value = p.step;
+            sb->setDecimals(qMax(p.decimals(), p.step.isEmpty() ? 1 : stepOnly.decimals()));
             if (!p.step.isEmpty()) sb->setSingleStep(p.step.toDouble());
             else sb->setSingleStep(std::pow(10.0, -p.decimals()));
             connect(sb, &QDoubleSpinBox::valueChanged, this, &PluginParamForm::changed);

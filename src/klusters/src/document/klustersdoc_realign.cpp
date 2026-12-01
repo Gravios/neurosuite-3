@@ -1421,7 +1421,7 @@ static bool realignVerifyStoredRows(const RealignCut& c, const std::vector<int64
     // RMS of (a - b) relative to the RMS of b, over one spike's elements.
     auto rmsRatioOf = [&](const int16_t* a, const int16_t* b) {
         double d2 = 0.0, b2 = 0.0;
-        for (int e = 0; e < spkElems; ++e) {
+        for (size_t e = 0; e < spkElems; ++e) {
             const double dv = static_cast<double>(a[e]) - static_cast<double>(b[e]);
             d2 += dv * dv;
             b2 += static_cast<double>(b[e]) * static_cast<double>(b[e]);

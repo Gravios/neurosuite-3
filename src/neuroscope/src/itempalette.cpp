@@ -62,7 +62,7 @@ ItemPalette::ItemPalette(PaletteType type, const QColor &backgroundColor, QWidge
     int v;
     backgroundColor.getHsv(&h,&s,&v);
     QColor legendColor;
-    if(s <= 80 && v >= 240 || (s <= 40 && v >= 220))
+    if((s <= 80 && v >= 240) || (s <= 40 && v >= 220))
         legendColor = Qt::black;
     else
         legendColor = Qt::white;
@@ -400,7 +400,6 @@ void ItemPalette::slotClickRedraw(){
         return;
 
     bool browsingEnable = false;
-    bool needToBeUpdated = false;
     QMap<QString,QList<int> > selection;
     QHashIterator<QString, ItemIconView*> iterator(iconviewDict);
     while (iterator.hasNext()) {
@@ -423,7 +422,6 @@ void ItemPalette::slotClickRedraw(){
                 if(browsingMap[i]){
                     browsingMap[i] = false;
                     itemsToRedraw.append(i);
-                    needToBeUpdated = true;
                 }
                 itemsToSkip.append(item->data(ItemIconView::INDEXICON).toInt());
             }
@@ -575,7 +573,7 @@ void ItemPalette::changeBackgroundColor(const QColor& color){
     int v;
     color.getHsv(&h,&s,&v);
     QColor legendColor;
-    if(s <= 80 && v >= 240 || (s <= 40 && v >= 220))
+    if((s <= 80 && v >= 240) || (s <= 40 && v >= 220))
         legendColor = Qt::black;
     else
         legendColor = Qt::white;

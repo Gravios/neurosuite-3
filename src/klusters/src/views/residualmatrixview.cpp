@@ -41,8 +41,8 @@ ResidualMatrixView::ResidualMatrixView(KlustersDoc& doc_, KlustersView& view_,
       doc(doc_), view(view_), statusBar(statusBar_),
       scores(nullptr),
       goingToDie(false), isStale(false),
-      jobToken(std::make_shared<KlustersJobToken>()),
       displayMax(1.0),
+      jobToken(std::make_shared<KlustersJobToken>()),
       widthBorder(0), heightBorder(0)
 {
     cellWidth = CELL_WIDTH;

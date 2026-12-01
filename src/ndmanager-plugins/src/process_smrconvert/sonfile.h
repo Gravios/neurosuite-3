@@ -101,7 +101,7 @@ class SONFile : public ifstream
 			Get file format version
 			@return	file format version
 		*/
-		virtual inline const int16_t getVersion() const;
+		virtual inline int16_t getVersion() const;
 		/**
 			Get file header
 			@return	file header
@@ -235,7 +235,7 @@ const SONFileHeader *SONFile::getFileHeader() const
 	return fileHeader;
 }
 
-const int16_t SONFile::getVersion() const
+int16_t SONFile::getVersion() const
 {
 	return fileHeader->getSystemID();
 }
