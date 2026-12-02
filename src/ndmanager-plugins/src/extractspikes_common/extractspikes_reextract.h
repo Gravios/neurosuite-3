@@ -23,6 +23,7 @@
 
 #include "progressbar.h"                      // BlockProgress
 #include <neurosuite/core/fileops.hpp>
+#include <neurosuite/core/neurofileio.h>
 #include <neurosuite/core/noise_stats.hpp>
 #include <neurosuite/core/spike_extract.hpp>
 
@@ -262,6 +263,23 @@ int reextractFromRes(const Args& args, int** channelList, const int* channelNb_g
             if(verbose) std::cout << "[-R] group " << (grp + 1) << ": super-sampled x" << ss.factor << " ("
                                   << neurosuite::core::interpName(ss.interp) << "), " << spec.outSamples()
                                   << " ticks per channel" << std::endl;
+        }
+
+        // The sub-sample part of each time (the .rsf beside the .res, base rate): cut there.
+        std::vector<float> offsets;
+        if(ss.factor <= 1) {
+            bool haveRsf = false;
+            offsets = neurofileio::rsfOffsetsFor(resPath.str(), (int64_t)resTs.size(), &haveRsf);
+            if(haveRsf) {
+                spec.offsets = offsets.data();
+                if(verbose) std::cout << "[-R] group " << (grp + 1) << ": cut at the sub-sample times of "
+                                      << neurofileio::rsfPathForRes(resPath.str()) << std::endl;
+            } else if(std::FILE* rf = std::fopen(neurofileio::rsfPathForRes(resPath.str()).c_str(), "rb")) {
+                std::fclose(rf);
+                std::fprintf(stderr, "[-R] warning: group %d: %s is not a .rsf of these %zu spikes; "
+                             "cut at the whole-sample times\n", grp + 1,
+                             neurofileio::rsfPathForRes(resPath.str()).c_str(), resTs.size());
+            }
         }
 
         const std::size_t rowElems = (std::size_t)spec.outSamples() * (std::size_t)nCG;

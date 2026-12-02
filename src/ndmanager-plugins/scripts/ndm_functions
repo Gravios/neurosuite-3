@@ -2250,6 +2250,13 @@ ndm_process_spikes()
 			for group in $bGroups; do
 				i=$i+1
 				cp "${sharedRes[$group]}" $tmp.res.$i
+				# the sub-sample part of the times (.rsf beside the .res): the engine cuts there
+				rm -f $tmp.rsf.$i
+				_rsf="${sharedRes[$group]%.res.*}.rsf.${sharedRes[$group]##*.res.}"
+				if [ "$supersample" = 1 ] && [ -f "$_rsf" ]; then
+					cp "$_rsf" $tmp.rsf.$i
+					echo_info " group $group: cut at the sub-sample times of $(basename "$_rsf")"
+				fi
 				rm -f $tmp.resU.$i
 				[ "$supersample" != 1 ] && [ "${tickResHad[$group]}" = 1 ] && cp "${tickRes[$group]}" $tmp.resU.$i
 			done
@@ -2328,7 +2335,7 @@ ndm_process_spikes()
 				# Reused the shared .res unchanged; produce only the waveform file
 				# (under the _U token when super-sampled, with the group's tick .res
 				# written when it did not exist yet).
-				rm -f $tmp.res.$i
+				rm -f $tmp.res.$i $tmp.rsf.$i
 				spkOut="$(ndm_method_path "$gb" spk "$group" "$outMethod")"
 				mv $tmp.spk.$i "$spkOut"
 				[ ${#noiseArgs[@]} -gt 0 ] && mv $tmp.nst.$i "$(ndm_method_path "$gb" nst "$group" "$outMethod")"

@@ -15,6 +15,7 @@ target_include_directories(process_extractspikes_sdiff
             "${CMAKE_CURRENT_SOURCE_DIR}/../extractspikes_common")
 
 target_compile_features(process_extractspikes_sdiff PRIVATE cxx_std_20)
+target_link_libraries(process_extractspikes_sdiff PRIVATE Neurosuite::core)   # neurofileio .rsf (re-extract at sub-sample times)
 
 # Enable OpenMP if available (parallel group processing).
 find_package(OpenMP)

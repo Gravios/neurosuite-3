@@ -25,7 +25,9 @@
 #  method-independent, so the extraction engine (standard | sdiff | stderiv) may
 #  differ from the one used for detection — one engine may detect better, another
 #  may yield better waveform features — and it may be run several times with
-#  different methods/orders, each reusing the same .res.
+#  different methods/orders, each reusing the same .res.  When a realignment left
+#  a .rsf beside that .res (the sub-sample part of each time, formats/rsf.md),
+#  every window is cut at res + offset, so all methods share the aligned times.
 #
 #  PARAMETERS (session file, ndm_extractspikes node)
 #    method          standard | sdiff | stderiv        (default standard)

@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-02 | [ndm: ndm_extractspikes cuts at the .rsf beside the .res](#2026-12-02--ndm-ndmextractspikes-cuts-at-the-rsf-beside-the-res) |
 | 2026-12-02 | [core: the .rsf, the sub-sample part of each spike time](#2026-12-02--core-the-rsf-the-sub-sample-part-of-each-spike-time) |
 | 2026-12-01 | [ci: a weekly ThreadSanitizer run](#2026-12-01--ci-a-weekly-threadsanitizer-run) |
 | 2026-12-01 | [klusters: the comments about the blocking quiesce say it has no caller](#2026-12-01--klusters-the-comments-about-the-blocking-quiesce-say-it-has-no-caller) |
@@ -436,6 +437,21 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-02 — ndm: ndm_extractspikes cuts at the .rsf beside the .res
+
+A re-extraction (`ndm_extractspikes`, the engines' `-R`) cuts each window at the sub-sample time of the `.rsf` beside the group's `.res`, so every method's `.spk` shares the aligned times.
+
+<details>
+<summary>Details</summary>
+
+- `ndm_process_spikes extract` copies the `.rsf` beside the shared `.res` (its name with `res` replaced by `rsf`) to the engines' temporary stem and says so in the run log; at the base rate only (a super-sampled extraction keeps its own tick phases).
+- `process_extractspikes`, `_sdiff` and `_stderiv` `-R` read `<stem>.rsf.N` with `neurofileio::rsfOffsetsFor` and set `SpikeWindowSpec::offsets`; a `.rsf` of another number of spikes is not used, with a warning. The three engines now link `Neurosuite::core` (for `neurofileio`).
+- Test `ndm_test_extract_rsf` (new, the real engines): with the `.rsf` the trough of every planted spike lands on the window's peak sample at the planted depth (within 2 %); NEGATIVE CONTROL without it the half-sample spikes miss their trough; a `.rsf` of zeros cuts the same bytes as none; `stderiv_S1` changes in the half-sample rows only and is the order-1 stderiv of the fractionally cut raw samples (within 1); a `.rsf` of another length is not used, with a warning.
+
+</details>
 
 ---
 
