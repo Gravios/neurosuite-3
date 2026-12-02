@@ -67,7 +67,7 @@ inputs_missing "$yamlfile" && exit $INPUTS_MISSING
 
 # ── Read parameters ────────────────────────────────────────────────────────────
 
-edfFile=$(read_script_parameter $session ndm_edf2lfp edfFile)
+edfFile=$(read_script_parameter $session edfFile)
 check_mandatory_variable "$edfFile" "missing edfFile (path to the input .edf file)"
 
 if [ ! -f "$edfFile" ]; then
@@ -75,15 +75,15 @@ if [ ! -f "$edfFile" ]; then
     exit $INPUTS_MISSING
 fi
 
-evtId=$(read_script_parameter $session ndm_edf2lfp evtId)
+evtId=$(read_script_parameter $session evtId)
 check_optional_variable "$evtId" || evtId=edf
 
 if outputs_exist "$session.lfp" "$session.$evtId.evt"; then
     exit $OUTPUTS_EXIST
 fi
 
-channels=$(read_script_parameter $session ndm_edf2lfp channels)
-keepPatientId=$(read_script_parameter $session ndm_edf2lfp keepPatientId)
+channels=$(read_script_parameter $session channels)
+keepPatientId=$(read_script_parameter $session keepPatientId)
 
 options=(--evt-id "$evtId")
 check_optional_variable "$channels" && options+=(--channels "$channels")

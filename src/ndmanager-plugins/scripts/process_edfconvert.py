@@ -193,12 +193,16 @@ def select_channels(spec: str | None, data_idx: list[int], signals: list[dict], 
     return chosen
 
 
+def partial_path(p: Path) -> Path:
+    return p.with_name(p.name + ".partial")
+
+
 # ── Conversion ───────────────────────────────────────────────────────────────
 
 def convert(edf: Path, base: Path, meta_path: Path, channels_spec=None, evt_id="edf",
             keep_patient_id=False) -> dict:
-    if len(evt_id) != 3 or evt_id.isdigit():
-        raise EdfError(f"evtId {evt_id!r}: NeuroScope needs exactly 3 characters, not all digits")
+    if len(evt_id) != 3 or evt_id.isdigit() or not re.fullmatch(r"[A-Za-z0-9_-]{3}", evt_id):
+        raise EdfError(f"evtId {evt_id!r}: NeuroScope needs exactly 3 characters (letters, digits, _ or -), not all digits")
     h = read_header(edf)
     sig = h["signals"]
     findings: list[str] = []
@@ -231,6 +235,8 @@ def convert(edf: Path, base: Path, meta_path: Path, channels_spec=None, evt_id="
         raise EdfError(f"{subtype} file without an '{ANNOT_LABEL}' signal")
     chosen = select_channels(channels_spec, data_idx, sig, findings)
     n = sig[chosen[0]]["samplesPerRecord"]
+    if n < 1:
+        raise EdfError("the chosen channels have no samples in a data record")
     fs = n / dur
     fs_yaml = rate_value(fs)
     starts = np.concatenate([[0], np.cumsum([s["samplesPerRecord"] for s in sig])])
@@ -238,7 +244,7 @@ def convert(edf: Path, base: Path, meta_path: Path, channels_spec=None, evt_id="
     raw = np.memmap(edf, dtype="<i2", mode="r", offset=h["headerBytes"], shape=(n_rec, rec_len))
 
     # Record onsets and annotations from the TALs
-    onsets = np.arange(n_rec) * dur
+    onsets = np.full(n_rec, np.nan) if annot_idx else np.arange(n_rec) * dur
     events = []              # (onset_s, duration_s | None, text)
     if annot_idx:
         missing = 0
@@ -256,11 +262,15 @@ def convert(edf: Path, base: Path, meta_path: Path, channels_spec=None, evt_id="
                     t = " ".join(t.split())
                     if t:
                         events.append((on, du, t))
+        # A record without its time-keeping annotation follows the one before it.
+        for r in range(n_rec):
+            if np.isnan(onsets[r]):
+                onsets[r] = onsets[r - 1] + dur if r else 0.0
         if missing:
-            findings.append(f"{missing} data records have no time-keeping annotation: placed at index x duration")
+            findings.append(f"{missing} data records have no time-keeping annotation: each placed right after the record before it")
 
     # Placement on the sample grid
-    t0 = float(onsets[0])
+    t0 = float(onsets.min())         # .lfp sample 0; the first record need not be the earliest
     exact = (onsets - t0) * fs
     pos = np.rint(exact).astype(np.int64)
     off = np.abs(exact - pos)
@@ -324,9 +334,9 @@ def convert(edf: Path, base: Path, meta_path: Path, channels_spec=None, evt_id="
     # Write the .lfp (sparse zeros first, then each record at its place)
     lfp = Path(f"{base}.lfp")
     nch = len(chosen)
-    with open(lfp, "wb") as fh:
+    with open(partial_path(lfp), "wb") as fh:
         fh.truncate(total * nch * 2)
-    out = np.memmap(lfp, dtype="<i2", mode="r+", shape=(total, nch))
+    out = np.memmap(partial_path(lfp), dtype="<i2", mode="r+", shape=(total, nch))
     sign_arr = np.array(sign, dtype=np.int32)
     flip = bool((sign_arr < 0).any())
     clipped = 0
@@ -362,7 +372,7 @@ def convert(edf: Path, base: Path, meta_path: Path, channels_spec=None, evt_id="
         rows.append((b / fs * 1000.0, "gap end"))
     rows.sort(key=lambda x: x[0])
     evt = Path(f"{base}.{evt_id}.evt")
-    with open(evt, "w", encoding="utf-8") as fh:
+    with open(partial_path(evt), "w", encoding="utf-8") as fh:
         for t, text in rows:
             fh.write(f"{t:.3f}\t{text}\n")
     if before:
@@ -411,8 +421,12 @@ def convert(edf: Path, base: Path, meta_path: Path, channels_spec=None, evt_id="
                       "gapMarkers": 2 * len(gaps), "beforeLfpStart": int(before)},
         "findings": findings,
     }}
-    with open(meta_path, "w", encoding="utf-8") as fh:
+    with open(partial_path(meta_path), "w", encoding="utf-8") as fh:
         yaml.safe_dump(meta, fh, sort_keys=False, allow_unicode=True, width=4096)
+    # Only a complete conversion leaves outputs: a partial .lfp would make the
+    # step skip itself next time ("outputs exist").
+    for p in (lfp, evt, meta_path):
+        os.replace(partial_path(p), p)
     return meta["sourceRecording"]
 
 
@@ -428,14 +442,18 @@ def main(argv=None) -> int:
     if not a.edf.is_file():
         print(f"error: {a.edf} not found", file=sys.stderr)
         return 2
+    base = Path(a.base)
     try:
-        sr = convert(a.edf, Path(a.base), a.meta, a.channels, a.evt_id, a.keep_patient_id)
+        sr = convert(a.edf, base, a.meta, a.channels, a.evt_id, a.keep_patient_id)
     except EdfError as e:
         print(f"error: {a.edf}: {e}", file=sys.stderr)
-        for p in (f"{a.base}.lfp", f"{a.base}.{a.evt_id}.evt"):
-            if os.path.exists(p) and os.path.getsize(p) == 0:
-                os.remove(p)
         return 1
+    except OSError as e:                     # an output that cannot be written
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+    finally:
+        for p in (Path(f"{base}.lfp"), Path(f"{base}.{a.evt_id}.evt"), a.meta):
+            partial_path(p).unlink(missing_ok=True)
     ex = sr["export"]
     acq = ex["acquisitionSystem"]
     print(f"  {sr['header']['format']}: {acq['nChannels']} channels @ {acq['samplingRate']:g} Hz, "

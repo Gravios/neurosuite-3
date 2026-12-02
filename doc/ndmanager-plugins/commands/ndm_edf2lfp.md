@@ -41,7 +41,7 @@ findings). Each channel's `polarity` is recorded.
 
 **Timeline.** In EDF+ each data record carries its onset (the time-keeping
 annotation). Records are placed at `round((onset − t0) × fs)`, `t0` being
-the first record's onset, so the gaps of an EDF+D file are zero-filled at
+the earliest record onset (`export.firstRecordOnset_s`), so the gaps of an EDF+D file are zero-filled at
 their true place and listed under `sourceRecording.export.gaps`; the
 contiguous pieces are in `export.segments`. A plain EDF has no onsets and is
 contiguous.
@@ -85,18 +85,22 @@ conversion.
 
 Problems are reported, not ignored: a record count that disagrees with the
 file size (a truncated file keeps its complete records), bytes after the last
-complete record, records without a time-keeping annotation, onsets off the
+complete record, records without a time-keeping annotation (each placed
+right after the record before it), onsets off the
 sample grid (rounded) or out of order, overlapping records (the later one
 wins), an EDF+C file whose onsets are not contiguous, channels left out,
 inverted channels, clipped samples, channels with different µV per count
 (`acquisitionSystem` uses the first one's), an offset above one count (not
 applied), a unit that is not a voltage.
 
-The step stops with an error, and leaves no `.lfp`, on: a file that is not
+The outputs appear only when the conversion is complete (they are written
+under `.partial` names first), so a failed run never leaves a file that
+makes the next run skip itself. The step stops with an error on: a file that is not
 EDF (a BDF file is named as such), a header whose size does not match its
 signal count, a file without data channels or complete records, an EDF+
 file without an `EDF Annotations` signal, chosen channels with different
-rates, and an unknown channel in `channels`.
+rates, an unknown channel in `channels`, and an `evtId` that is not 3
+letters, digits, `_` or `-`.
 
 ## Parameters
 
@@ -113,7 +117,7 @@ rates, and an unknown channel in `channels`.
 |---|---|---|
 | `edfFile` | — | Path to the `.edf`, absolute or relative to the session directory. |
 | `channels` | every data channel at the highest rate | Subset and order: 1-based indices and ranges counting data channels only, and/or labels, e.g. `1-19,EKGl`. The chosen channels must share one rate. |
-| `evtId` | `edf` | Id of the event file `session.<evtId>.evt`: 3 characters, not all digits. |
+| `evtId` | `edf` | Id of the event file `session.<evtId>.evt`: 3 letters, digits, `_` or `-`, not all digits. |
 | `keepPatientId` | `false` | Copy the EDF patient field into `sourceRecording.header.patientId`. |
 
 ## Validation
@@ -123,9 +127,11 @@ files with its own encoder, runs the step end to end and compares the `.lfp`,
 the `.evt` and the YAML with independently computed expectations: an EDF+D
 file with a gap and inverted channels (including `−32768`), annotations with
 and without durations, inside the time-keeping annotation and before the
-first record; channel selection by label and index; a plain EDF; the patient
+first record; records out of time order and a record without its
+time-keeping annotation; channel selection by label and index; a plain EDF; the patient
 field absent from every output unless asked for. Negative controls: a
-truncated file, a non-EDF file, an EDF+D file without annotations, mixed
+truncated file, a failure after the `.lfp` is written (no output left), an
+`evtId` with a path separator, a non-EDF file, an EDF+D file without annotations, mixed
 rates, existing outputs.
 
 ## See also

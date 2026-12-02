@@ -11,6 +11,8 @@ Writes synthetic EDF files with its own encoder, runs the step end to end
     32767 and is counted; a normal channel is left as stored;
   - annotations: plain, with a duration ("… end" line), inside the
     time-keeping TAL, two in one TAL, before the first record (negative);
+  - records placed at their onsets when the first is not the earliest, and
+    after the record before when one lacks its time-keeping annotation;
   - the slower channel is left out by default and named in the findings;
     `channels` picks by label and range;
   - acquisitionSystem (voltageRange / amplification = µV per count),
@@ -19,7 +21,9 @@ Writes synthetic EDF files with its own encoder, runs the step end to end
     keepPatientId is true;
   - plain EDF without annotations is contiguous with an empty .evt.
 
-NEGATIVE CONTROLS: a truncated file (finding), a non-EDF file and an EDF+D
+NEGATIVE CONTROLS: a truncated file (finding), metadata that cannot be
+written after the .lfp is (fails, leaves no output), an evtId with a path
+separator (refused), a non-EDF file and an EDF+D
 file without an annotation signal (step fails, no .lfp left), a chosen set
 of channels with mixed rates (fails), existing outputs (step skipped, exit 10).
 
@@ -242,6 +246,41 @@ def main():
         check("plain EDF: empty .evt", Path(d, "s.edf.evt").read_text() == "")
         fnd = " | ".join(yaml.safe_load(yml.read_text())["sourceRecording"]["findings"])
         check("truncated: finding names the missing record", "2 complete data records, header says 3" in fnd, fnd)
+
+    # ── record placement: first record not the earliest; a missing time-keeping TAL ──
+    with tempfile.TemporaryDirectory() as d:
+        sigs = [dict(label="Fp1", **NORM), ANN]
+        recs = [{"Fp1": np.full(8, r + 1), "EDF Annotations": tal(on, keeping=True)} for r, on in enumerate([1, 0, 2])]
+        write_edf(Path(d, "rec.edf"), sigs, recs)
+        rc, out, yml = run_step(d, {"edfFile": "rec.edf"})
+        check("out of order: step exits 0", rc == 0, out[-400:])
+        if rc == 0:
+            got = np.fromfile(Path(d, "s.lfp"), "<i2")
+            check("out of order: each record at its onset, sample 0 = earliest", list(got[::8]) == [2, 1, 3], str(got[::8]))
+    with tempfile.TemporaryDirectory() as d:
+        recs = [{"Fp1": np.full(8, r + 1), "EDF Annotations": tal(on, keeping=True) if r != 2 else b""}
+                for r, on in enumerate([0, 5, 6])]
+        write_edf(Path(d, "rec.edf"), sigs, recs)
+        rc, out, yml = run_step(d, {"edfFile": "rec.edf"})
+        got = np.fromfile(Path(d, "s.lfp"), "<i2")
+        check("missing time-keeping TAL: record follows the one before it",
+              rc == 0 and list(got[::8]) == [1, 0, 0, 0, 0, 2, 3], str(got[::8]))
+        fnd = " | ".join(yaml.safe_load(yml.read_text())["sourceRecording"]["findings"])
+        check("missing time-keeping TAL: finding", "1 data records have no time-keeping" in fnd, fnd)
+        check("no .partial files after success", not list(Path(d).glob("*.partial")))
+
+    # ── NEGATIVE CONTROL: a failure after the .lfp is written leaves no outputs ──
+    with tempfile.TemporaryDirectory() as d:
+        edfd_case(Path(d, "rec.edf"))
+        p = subprocess.run([sys.executable, "-I", os.path.join(SCRIPTS, "process_edfconvert.py"),
+                            "--meta", str(Path(d, "nodir", "m.yaml")), str(Path(d, "rec.edf")), str(Path(d, "s"))],
+                           capture_output=True, text=True)
+        check("metadata not writable: helper fails", p.returncode != 0)
+        check("metadata not writable: no .lfp, .evt or .partial left (a rerun is not skipped)",
+              not [q.name for q in Path(d).iterdir() if q.name != "rec.edf"],
+              str([q.name for q in Path(d).iterdir()]))
+        rc, out, _ = run_step(d, {"edfFile": "rec.edf", "evtId": "a/b"})
+        check("evtId with a path separator: refused", rc != 0 and "evtId" in out, out[-300:])
 
     # ── NEGATIVE CONTROLS: not EDF; EDF+D without annotations ──
     with tempfile.TemporaryDirectory() as d:
