@@ -60,22 +60,43 @@ fallback this rules out spike groups that share channels).
    against 6071, and the identification took 0.16 s against 10.5 s; the
    full search spends most of its iterations on Gaussian components that
    never converge.
-2. **EMG trace** (streaming, `chunkSamples` samples per chunk). For every
-   sample, EMG[t] = Σ<sub>c</sub> (raw[t,c] − μ<sub>c</sub>) · W<sub>c</sub>.
-   The trace is then high-passed at `traceHpFreq` (default `hpFreq`) with
-   a zero-phase 4th-order Butterworth, forward and backward. The unmixing
-   row W was found on high-passed data, but it also picks up the signal
-   below that band; without this filter the subtraction took the LFP out
-   with the EMG (on a synthetic recording with a volume-conducted theta,
-   98 % of the LFP power below 20 Hz), and that LFP in the trace set a
-   threshold no EMG burst reached. `traceHpFreq: 0` keeps the full band.
+2. **EMG trace** (streaming, about `chunkSamples` samples per read). Only
+   what is common to the channels in proportion to the loading is taken.
+   Each channel is de-meaned and high-passed at `traceHpFreq` (default
+   `hpFreq`) with a zero-phase 4th-order Butterworth, forward and
+   backward, and divided by its loading: r[t,c] = xh[t,c] / A<sub>c</sub>.
+   EMG[t] is the mean of r[t,c] over the channels within 3 robust SDs of
+   the channels' median at that sample (the median when none is); a
+   channel's SD is 1.4826 × the median of |r − median| over the
+   identification window. A spike puts its few channels far from the
+   median, so it stays out of the trace and is not subtracted. Channels
+   with |A<sub>c</sub>| under a quarter of the median are not in the
+   estimate (the trace is still subtracted from them). The filter runs on
+   segments of 2<sup>15</sup> samples (or 8 margins) with a margin of
+   10 / `traceHpFreq` s on each side, so the outputs do not depend on
+   `chunkSamples`.
+   With `traceMethod: projection` the trace is, as before,
+   EMG[t] = Σ<sub>c</sub> (raw[t,c] − μ<sub>c</sub>) · W<sub>c</sub>,
+   high-passed afterwards. That weighted sum carries a spike on a few
+   channels, and its subtraction copies it onto all of them: on a
+   synthetic 8-channel recording with three units (noise SD 20), 11–21 %
+   of each unit's peak was removed on its own channel and copies of
+   50–72 appeared on channels without it; the robust trace removed
+   0.3–1.3 % and left copies of 1–4, and took out the same EMG.
+   Without the high-pass the subtraction took the LFP out with the EMG
+   (98 % of a volume-conducted theta's power below 20 Hz), and that LFP in
+   the trace set a threshold no EMG burst reached. `traceHpFreq: 0` keeps
+   the full band; the robust trace then removes the LFP too.
 3. **Threshold** = `thresholdFactor` × 1.4826 × median(|EMG|) of the
-   high-passed trace over the identification window. With
-   `traceHpFreq: 0` it is taken, as before, from the unfiltered
+   trace over the identification window. With `traceMethod: projection`
+   and `traceHpFreq: 0` it is taken, as before, from the unfiltered
    identification subsample.
-4. **Removal** (a second pass over `.dat`). clean[t,c] = raw[t,c] −
-   A<sub>c</sub> · EMG[t] on the group's channels (the channel mean stays
-   in the signal). Channels outside every group are copied unchanged.
+4. **Removal** (a second pass over `.dat`), only when the component is
+   flat: cos(A, 1) = |Σ A| / (√n ‖A‖) at least `minFlatness` (0.9).
+   clean[t,c] = raw[t,c] − A<sub>c</sub> · EMG[t] on the group's channels
+   (the channel mean stays in the signal). A group whose component is not
+   flat is copied unchanged, with a warning; its trace and events are
+   still written. Channels outside every group are copied unchanged.
    Every group is computed from the original `.dat`, not from another
    group's output.
 5. **Events.** |EMG| (high-passed) is smoothed with a boxcar of `envelopeWindowMs`.
@@ -168,6 +189,8 @@ iteration for every probe and the time of each pass (`FastICA time`,
 | `idDuration` | 60 | Length (s) of the identification window. |
 | `chunkSamples` | 1048576 | Samples per channel per streaming chunk (minimum 4096). |
 | `icaSearch` | `uniform` | `uniform`: one FastICA component from the uniform start, the full search when it is not uniform enough; `all`: the full search always. |
+| `traceMethod` | `robust` | `robust`: the trace is the clipped mean over the channels of the high-passed signal divided by the loading, so spikes stay out of it; `projection`: the unmixing row applied to the channels (carries spikes into every channel). |
+| `minFlatness` | 0.9 | A group is cleaned only when cos(loading, uniform) is at least this; else it is copied unchanged. 0 cleans every group. |
 | `backend` | `auto` | `auto`, `cpu`, `cuda`, `hip` or `sycl`. |
 | `emgClean` | `yes` | Write `SESSION-emgclean.dat` (and the link). |
 | `emgTrace` | `yes` | Write `SESSION.emg.<probe>`. |
@@ -211,6 +234,12 @@ turns the output off.
       status: Optional
     - name: icaSearch
       value: uniform
+      status: Optional
+    - name: traceMethod
+      value: robust
+      status: Optional
+    - name: minFlatness
+      value: 0.9
       status: Optional
     - name: backend
       value: auto

@@ -32,6 +32,8 @@
 		<arg><option>-Z</option> <replaceable>idDurationSec</replaceable></arg>
 		<arg><option>-k</option> <replaceable>chunkSamples</replaceable></arg>
 		<arg><option>--ica-search</option> <replaceable>uniform|all</replaceable></arg>
+		<arg><option>--trace</option> <replaceable>robust|projection</replaceable></arg>
+		<arg><option>--min-flatness</option> <replaceable>cos</replaceable></arg>
 		<arg><option>--backend</option> <replaceable>name</replaceable></arg>
 		<arg><option>--no-clean</option></arg>
 		<arg><option>--no-emg-trace</option></arg>
@@ -95,19 +97,26 @@
 			<listitem>
 				<para>
 					<emphasis>Pass 2 (streaming)</emphasis> reads the
-					full <filename>.dat</filename> in chunks of
+					full <filename>.dat</filename> in batches of about
 					<replaceable>chunkSamples</replaceable> samples per
-					channel.  For each probe and each sample t:
-					<literal>EMG_au[t] = (raw[t,:] − μ) · Ws</literal>.
-					The trace is then high-passed at
-					<replaceable>traceHpFreq</replaceable>, zero-phase
-					(forward and backward), and the threshold set to
+					channel.  For each probe and each sample t,
+					<literal>EMG_au[t]</literal> is the mean over the
+					channels of
+					<literal>r[t,c] = xh[t,c] / As[c]</literal>, where
+					<literal>xh</literal> is the channel de-meaned and
+					high-passed at <replaceable>traceHpFreq</replaceable>,
+					zero-phase (forward and backward), leaving out the
+					channels more than 3 robust SDs from the channels'
+					median (see <option>--trace</option>).  The threshold
+					is set to
 					<literal>thresholdFactor · 1.4826 · median(|EMG_au|)</literal>
 					over the identification window.
 					<literal>EMG_au</literal> is written to
-					<filename>basename.emg.&lt;id&gt;</filename>, and a
-					second pass over the <filename>.dat</filename>
-					writes the cleaned signal
+					<filename>basename.emg.&lt;id&gt;</filename>, and,
+					when the loading is flat (see
+					<option>--min-flatness</option>), a second pass over
+					the <filename>.dat</filename> writes the cleaned
+					signal
 					<literal>clean[t,c] = raw[t,c] − As[c]·EMG_au[t]</literal>
 					to <filename>basename-emgclean.dat</filename>.
 				</para>
@@ -310,6 +319,43 @@
 						components, the most uniform kept) always.  The
 						metadata's <literal>fastica.search</literal> says
 						which ran.
+					</para>
+				</listitem>
+			</varlistentry>
+			<varlistentry>
+				<term><option>--trace</option> <replaceable>robust|projection</replaceable></term>
+				<listitem>
+					<para>
+						<literal>robust</literal> (default): the EMG trace
+						is, per sample, the mean over the group's channels
+						of the de-meaned, high-passed signal divided by the
+						loading, leaving out the channels more than 3 robust
+						SDs from the channels' median (each channel's SD
+						from the identification window).  A spike on a few
+						channels is left out of it, so it is not subtracted.
+						Channels with a loading under a quarter of the
+						median loading are not in the estimate.
+						<literal>projection</literal>: the unmixing row
+						applied to the de-meaned channels, then
+						high-passed; a spike on a few channels is in it,
+						and its subtraction copies the spike onto every
+						channel.
+					</para>
+				</listitem>
+			</varlistentry>
+			<varlistentry>
+				<term><option>--min-flatness</option> <replaceable>cos</replaceable></term>
+				<listitem>
+					<para>
+						A group is cleaned only when its loading is within
+						this cosine of the uniform vector, cos(As, 1) =
+						|Σ As| / (√n ‖As‖) (default 0.9); otherwise its
+						channels are copied to the cleaned
+						<filename>.dat</filename> unchanged, with a warning.
+						The trace and the events are written either way;
+						the metadata's <literal>flatness</literal> and
+						<literal>removed</literal> say what was done.
+						0 cleans every group.
 					</para>
 				</listitem>
 			</varlistentry>

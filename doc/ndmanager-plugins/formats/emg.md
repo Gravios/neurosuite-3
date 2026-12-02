@@ -29,20 +29,27 @@ On each probe's channels, `clean[t,c] = raw[t,c] − A[c] · EMG[t]`, with
 `EMG` the high-passed trace below (so the recording below `traceHpFreq`,
 the LFP, is left as it was), rounded
 to the nearest integer and clipped to the int16 range; the channel's DC
-offset is kept. Channels outside every probe are copied unchanged. A
+offset is kept. A probe whose component is not flat (`flatness` under
+`minFlatness` in the metadata, `removed: false`) is copied unchanged, as
+are the channels outside every probe. A
 [`.dat`](dat.md) reader (e.g. NeuroScope) opens it directly. The
 `-emgclean.dat` name does not fit the `SESSION.<ext>` form that
 `inputExtension` selects, hence the `SESSION.emgclean` link.
 
 ## `SESSION.emg.<probe>`
 
-The EMG component, `EMG[t] = Σ_c (raw[t,c] − μ[c]) · W[c]`, high-passed at
-`traceHpFreq` with a zero-phase 4th-order Butterworth (forward and backward;
-`traceHpFreq: 0` leaves it full band), one value per sample of
-`SESSION.dat`, rounded to the nearest integer and clipped to the int16
-range. No scale factor is applied. Because `W` includes the FastICA
-whitening, the trace is in units of the component's standard deviation
-on the high-passed identification data, so it is coarsely quantised;
+The EMG component, one value per sample of `SESSION.dat`. With
+`trace: robust` (the default) it is, per sample, the mean over the
+probe's channels of `xh[t,c] / A[c]` — each channel de-meaned and
+high-passed at `traceHpFreq` with a zero-phase 4th-order Butterworth
+(forward and backward; `traceHpFreq: 0` leaves it full band) — leaving
+out the channels more than 3 robust SDs (`robustSd`) from the channels'
+median at that sample, so spikes stay out of it. With
+`trace: projection` it is `EMG[t] = Σ_c (raw[t,c] − μ[c]) · W[c]`,
+high-passed the same way. Rounded to the nearest integer and clipped to
+the int16 range; no scale factor is applied. The trace is in units of
+the component's standard deviation on the high-passed identification
+data (`A` is in raw units per unit of it), so it is coarsely quantised;
 event detection uses the unrounded values. File size = `nSamples × 2`
 bytes.
 
@@ -74,6 +81,8 @@ Rewritten on every run.
 samplingRate: 20000
 hpFreq: 100
 traceHpFreq: 100              # high-pass of the EMG trace (0 = full band)
+trace: robust                 # robust or projection
+minFlatness: 0.9              # groups with flatness under this are not cleaned
 thresholdFactor: 5
 envelopeWindowMs: 20
 refractorySamples: 400        # after defaulting
@@ -83,6 +92,8 @@ groups:
   - id: 0                     # <probe>
     nEvents: 1234
     uniformityScore: 3.98     # |Σ A/‖A‖| of the chosen component
+    flatness: 0.995           # cos(A, 1) = uniformityScore / √nch
+    removed: true             # subtracted in -emgclean.dat (false: not flat, or no clean file)
     eigenvalueRatio: 0.41     # leading / total eigenvalue of the high-passed covariance
     threshold: 7.4            # in EMG units
     medianEnvelope: 0.99      # median |EMG| (high-passed) over the identification window
@@ -93,7 +104,9 @@ groups:
     channels: [0, 1, 2, 3]    # .dat channels, in .spk.emg order
     channelMean: [...]        # μ, per channel
     loading: [...]            # A, mixing column of the EMG component
-    unmixing: [...]           # W, applied to (raw − μ) to get EMG
+    unmixing: [...]           # W, applied to (raw − μ) to get EMG (trace: projection)
+    estimateChannels: [0, 1, 2, 3]  # trace: robust — the channels it is taken over
+    robustSd: [...]           # trace: robust — SD of xh / A on each of them
 ```
 
 The values above are illustrative.

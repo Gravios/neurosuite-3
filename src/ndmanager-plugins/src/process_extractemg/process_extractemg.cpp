@@ -35,15 +35,21 @@
  *       keeping the most uniform component.  Loading As, unmixing row Ws.
  *
  *   PASS 2  (streaming, full file, chunked)
- *     - read the original .dat in chunks of chunkSamples samples-per-channel
- *     - project the de-meaned signal onto the unmixing row Ws
+ *     - read the original .dat in batches of about chunkSamples samples
+ *     - the EMG trace, per sample: the mean over the channels of
+ *           r[t,c] = xh[t,c] / As[c]
+ *       (xh: the channel de-meaned and high-passed, zero-phase, at
+ *       traceHpFreq, default hpFreq, 0 = full band), leaving out the
+ *       channels more than 3 robust SDs from the channels' median, so a
+ *       spike on a few channels stays out of it; with --trace projection,
  *           EMG_au[t]  =  Σc  ( raw[t,c] - μ[c] ) * Ws[c]
- *     - high-pass EMG_au, zero-phase, at traceHpFreq (default hpFreq; 0 =
- *       full band), and set the threshold from it over the ID window
+ *       high-passed afterwards; the threshold from it over the ID window
  *     - write 1-channel int16( EMG_au )  to <session>.emg.N
- *     - read the .dat again and subtract:
+ *     - when the loading is flat (cos(As, 1) >= minFlatness, default 0.9),
+ *       read the .dat again and subtract:
  *           clean[t,c] = raw[t,c] - As[c] * EMG_au[t]
- *       writing multichannel clean[] to <session>-emgclean.dat
+ *       writing multichannel clean[] to <session>-emgclean.dat (the
+ *       channels of a group that is not flat are copied unchanged)
  *     - smooth |EMG_au| with a boxcar of envelopeWindowMs and detect peaks
  *       above threshold separated by at least refractorySamples
  *
@@ -669,12 +675,24 @@ static void usage(const char *prog)
         "  --no-emg-trace   skip writing  <basename>.emg.N\n"
         "  --no-waveforms   skip writing  <basename>.spk.emg.N\n"
         "\n"
-        "Compute backend (FastICA pow3 inner kernel):\n"
+        "Identification:\n"
         "  --ica-search S   uniform (default): one FastICA component, started\n"
         "                   from a source equal on every channel, kept when its\n"
         "                   loading is within cos 0.8 of uniform, else the full\n"
         "                   search; all: the full deflation search always\n"
         "\n"
+        "Removal:\n"
+        "  --trace M        robust (default): the EMG trace is, per sample, the\n"
+        "                   mean over the channels of the high-passed signal\n"
+        "                   divided by the loading, leaving out the channels more\n"
+        "                   than 3 robust SDs from their median (spikes);\n"
+        "                   projection: (x - mu) . Ws, which carries the spikes\n"
+        "                   into every channel\n"
+        "  --min-flatness C a group is cleaned only when its loading is within\n"
+        "                   cos C of the uniform vector, else its channels are\n"
+        "                   copied unchanged                             (0.9)\n"
+        "\n"
+        "Compute backend (FastICA pow3 inner kernel):\n"
         "  --backend NAME   one of: auto cpu cuda hip sycl accelerate\n"
         "                   (default auto).  auto picks: CUDA > HIP > SYCL > CPU;\n"
         "                   accelerate (Apple BLAS, macOS) only when named.\n"
@@ -756,6 +774,34 @@ static bool parseArgs(int argc, char **argv, EmgArgs &args)
             else if (v == "uniform") args.icaSearchAll = false;
             else {
                 cerr << "process_extractemg: --ica-search takes uniform or all, not " << v << "\n";
+                return false;
+            }
+            continue;
+        }
+        if (a == "--trace") {
+            if (i + 1 >= argc) {
+                cerr << "process_extractemg: --trace requires an argument\n";
+                return false;
+            }
+            const string v = argv[++i];
+            if (v == "projection")  args.traceProjection = true;
+            else if (v == "robust") args.traceProjection = false;
+            else {
+                cerr << "process_extractemg: --trace takes robust or projection, not " << v << "\n";
+                return false;
+            }
+            continue;
+        }
+        if (a == "--min-flatness") {
+            if (i + 1 >= argc) {
+                cerr << "process_extractemg: --min-flatness requires an argument\n";
+                return false;
+            }
+            char *end = nullptr;
+            args.minFlatness = std::strtod(argv[++i], &end);
+            if (end == argv[i] || *end != '\0' || !(args.minFlatness >= 0.0 && args.minFlatness <= 1.0)) {
+                cerr << "process_extractemg: --min-flatness takes a number in [0, 1], not "
+                     << argv[i] << "\n";
                 return false;
             }
             continue;
@@ -1381,19 +1427,22 @@ static bool identifyComponent(const EmgArgs    &args,
 //  Pass 2 — the EMG trace, its high-pass, and the streaming removal
 // =============================================================================
 //
-// 2a  stream the .dat: EMG_au[t] = (x[t,:] - mu) · Ws for every group, kept
-//     in RAM as float for the whole session;
-// 2b  high-pass each group's trace at traceHpFreq, zero-phase (in place),
-//     and set the event threshold from it over the identification window;
+// 2a  the EMG trace of every group, kept in RAM as float for the whole
+//     session: robust (the default, see robustTrace() below), or with
+//     --trace projection EMG_au[t] = (x[t,:] - mu) · Ws;
+// 2b  set the event threshold from the trace over the identification
+//     window, after high-passing the projection at traceHpFreq, zero-phase
+//     (in place; the robust trace is made of high-passed channels);
 // 2c  write the .emg.N traces, and stream the .dat a second time to write
-//     clean[t,c] = raw[t,c] - As[c] · EMG_au[t].
+//     clean[t,c] = raw[t,c] - As[c] · EMG_au[t] for the groups whose
+//     loading is flat (cos(As, 1) >= minFlatness); the others are copied.
 //
 // The component is found on high-passed data; its unmixing row also picks
 // up some of the lower-frequency signal (the LFP).  Subtracting the
 // full-band trace took that out of the cleaned recording along with the
-// EMG, and its envelope buried the EMG bursts under it.  With
-// traceHpFreq 0 the trace stays full band and 2b does nothing (the
-// threshold then comes from the identification pass, as before).
+// EMG, and its envelope buried the EMG bursts under it.  With traceHpFreq
+// 0 the trace stays full band (and the projection's threshold comes from
+// the identification pass, as before).
 // =============================================================================
 
 struct GroupRuntime {
@@ -1401,6 +1450,10 @@ struct GroupRuntime {
     vector<double>  chanMean;         // per-channel mean from PASS 1
     GroupModel      model;            // loading, threshold, etc.
     vector<float>   emgAu;            // full-session EMG component (sample rate)
+    double          flatness = 0.0;   // cos(loading, 1)
+    bool            removes  = true;  // flatness >= minFlatness: the trace is subtracted
+    vector<size_t>  used;             // robust trace: indices into channels it is taken over
+    vector<double>  robustSd;         // robust trace: SD of the ratio, per used channel
 };
 
 // EMG_au[t] of one group for one row of the .dat, in double.
@@ -1413,6 +1466,236 @@ static inline double projectRow(const int16_t *row, const GroupRuntime &r)
     for (size_t c = 0; c < chans.size(); ++c)
         s += ((double)row[chans[c]] - mu[c]) * Ws[c];
     return s;
+}
+
+// -----------------------------------------------------------------------------
+//  The robust trace (--trace robust, the default)
+// -----------------------------------------------------------------------------
+// The projection (x - mu) · Ws is a weighted sum over the channels, so a
+// spike on a few of them is in it, and As · EMG_au then subtracts a scaled
+// copy of that spike from every channel of the group.  The EMG is what all
+// the channels share in proportion to the loading:
+//     r[t,c] = xh[t,c] / As[c],   xh = the channel, de-meaned and high-passed
+// The robust trace is, per sample, the mean of r[t,c] over the channels
+// within kClipSd robust SDs of the channels' median at that sample (the
+// median itself when there is none): a spike puts its channels far from
+// the median, so it is left out instead of entering the trace.  A channel's
+// SD is 1.4826 × the median of |r[t,c] - median over c| over the
+// identification window (at most kSdSamples samples of it, evenly spaced).
+// Channels whose |As| is under kMinLoadingFraction of the group's median
+// |As| are left out of the estimate (there r is mostly noise divided by a
+// small number); the trace is still subtracted from them, scaled by As.
+//
+// The high-pass is zero-phase per channel, per segment of kSegment samples
+// (8 margins when that is longer) with a margin of 10 / traceHpFreq s read on
+// each side: the filter's slowest pole (Q 1.31) decays by e^-24 over it, so
+// the segments join without a seam.  The segments are set by the sampling
+// rate and the cutoff, not by -k, so the outputs do not depend on the chunk
+// size.  With traceHpFreq 0 there is no filter and no margin.
+static constexpr double  kClipSd             = 3.0;
+static constexpr double  kMinLoadingFraction = 0.25;
+static constexpr int64_t kSegment            = int64_t{1} << 15;
+static constexpr int64_t kSdSamples          = 100000;
+
+struct SegmentPlan {
+    int64_t length = 0;   // samples per segment
+    int64_t margin = 0;   // samples read on each side for the high-pass
+    int64_t count  = 0;   // segments in the file
+};
+
+static SegmentPlan segmentPlan(const EmgArgs &args, int64_t totalSamples)
+{
+    SegmentPlan p;
+    p.margin = args.traceHpFreq > 0.0
+        ? static_cast<int64_t>(std::ceil(10.0 * args.samplingRate / args.traceHpFreq)) : 0;
+    p.length = std::max<int64_t>(kSegment, 8 * p.margin);
+    p.count  = (totalSamples + p.length - 1) / p.length;
+    return p;
+}
+
+// The channels the robust trace is taken over: |As| at least
+// kMinLoadingFraction of the median |As| (all the nonzero ones if that
+// leaves none).
+static vector<size_t> estimateChannels(const vector<double> &loading)
+{
+    vector<double> mag(loading.size());
+    for (size_t c = 0; c < loading.size(); ++c) mag[c] = std::fabs(loading[c]);
+    vector<double> sorted = mag;
+    std::nth_element(sorted.begin(), sorted.begin() + static_cast<ptrdiff_t>(sorted.size() / 2), sorted.end());
+    const double floor = kMinLoadingFraction * (sorted.empty() ? 0.0 : sorted[sorted.size() / 2]);
+    vector<size_t> used;
+    for (size_t c = 0; c < mag.size(); ++c)
+        if (mag[c] > 0.0 && mag[c] >= floor) used.push_back(c);
+    return used;
+}
+
+// The median of the nu values v[0], v[stride], ... (scratch holds a copy).
+static double channelMedian(const float *v, size_t stride, size_t nu, vector<double> &scratch)
+{
+    scratch.resize(nu);
+    for (size_t u = 0; u < nu; ++u) scratch[u] = static_cast<double>(v[u * stride]);
+    const auto mid = scratch.begin() + static_cast<ptrdiff_t>(nu / 2);
+    std::nth_element(scratch.begin(), mid, scratch.end());
+    double med = *mid;
+    if (nu % 2 == 0) med = 0.5 * (med + *std::max_element(scratch.begin(), mid));
+    return med;
+}
+
+// The robust trace at one sample, from the ratios v[0], v[stride], ...
+static double clippedMean(const float *v, size_t stride, size_t nu, const vector<double> &sd,
+                          vector<double> &scratch)
+{
+    const double med = channelMedian(v, stride, nu, scratch);
+    double sum = 0.0;
+    size_t kept = 0;
+    for (size_t u = 0; u < nu; ++u) {
+        const double r = static_cast<double>(v[u * stride]);
+        if (std::fabs(r - med) <= kClipSd * sd[u]) { sum += r; ++kept; }
+    }
+    return kept ? sum / static_cast<double>(kept) : med;
+}
+
+// Runs work(g, s0, s1, ratio, stride, scratch) for every group g and every
+// segment [s0, s1) of segments [segA, segB): ratio[u * stride + i] is
+// r[s0 + i, channels[used[u]]].  The .dat is read in batches of about -k
+// samples, margins included; the (group, segment) pairs of a batch run in
+// parallel, each with buffers of its own.
+template <class Work>
+static bool forEachSegment(const EmgArgs &args, FILE *fdat, int64_t totalSamples,
+                           const vector<GroupRuntime> &runtime, const SegmentPlan &plan,
+                           int64_t segA, int64_t segB, Work &&work,
+                           const std::function<void(int64_t)> &done)
+{
+    Butter4HP proto;
+    const bool filtered = args.traceHpFreq > 0.0;
+    if (filtered) proto.design(args.traceHpFreq, args.samplingRate);
+    const int64_t perBatch = std::max<int64_t>(1, args.chunkSamples / plan.length);
+    const size_t  nCh      = static_cast<size_t>(args.nChannels);
+    vector<int16_t> buf;
+    for (int64_t b0 = segA; b0 < segB; b0 += perBatch) {
+        const int64_t b1 = std::min(segB, b0 + perBatch);
+        const int64_t r0 = std::max<int64_t>(0, b0 * plan.length - plan.margin);
+        const int64_t r1 = std::min(totalSamples, b1 * plan.length + plan.margin);
+        buf.resize(static_cast<size_t>(r1 - r0) * nCh);
+        if (neurosuite::core::fseek64(fdat, r0 * args.nChannels * static_cast<int64_t>(sizeof(int16_t)),
+                                      SEEK_SET) != 0
+            || std::fread(buf.data(), sizeof(int16_t), buf.size(), fdat) != buf.size()) {
+            cerr << "process_extractemg: reading samples " << r0 << ".." << r1
+                 << " of the .dat failed\n";
+            return false;
+        }
+        const int nTasks = static_cast<int>((b1 - b0) * static_cast<int64_t>(runtime.size()));
+        #pragma omp parallel for schedule(dynamic, 1)
+        for (int task = 0; task < nTasks; ++task) {
+            const GroupRuntime &r = runtime[static_cast<size_t>(task) % runtime.size()];
+            const size_t  g   = static_cast<size_t>(task) % runtime.size();
+            const int64_t seg = b0 + task / static_cast<int64_t>(runtime.size());
+            const int64_t s0  = seg * plan.length;
+            const int64_t s1  = std::min(totalSamples, s0 + plan.length);
+            const int64_t w0  = std::max<int64_t>(0, s0 - plan.margin);
+            const int64_t w1  = std::min(totalSamples, s1 + plan.margin);
+            const size_t  wn  = static_cast<size_t>(w1 - w0);
+            const size_t  nu  = r.used.size();
+            // Channel-major: the rows are read once, each channel is filtered in place.
+            vector<float> x(nu * wn);
+            const int16_t *rows = buf.data() + static_cast<size_t>(w0 - r0) * nCh;
+            for (size_t i = 0; i < wn; ++i)
+                for (size_t u = 0; u < nu; ++u) {
+                    const size_t k = r.used[u];
+                    x[u * wn + i] = static_cast<float>(
+                        static_cast<double>(rows[i * nCh + static_cast<size_t>(r.channels[k])])
+                        - r.chanMean[k]);
+                }
+            const size_t off = static_cast<size_t>(s0 - w0);
+            for (size_t u = 0; u < nu; ++u) {
+                float *y = x.data() + u * wn;
+                if (filtered) {
+                    // As zeroPhaseHighPass(): forward, then backward, each
+                    // from the value it starts at.
+                    Butter4HP f = proto;
+                    const double first = y[0];
+                    for (size_t i = 0; i < wn; ++i)
+                        y[i] = static_cast<float>(f.step(static_cast<double>(y[i]) - first));
+                    f.reset();
+                    const double last = y[wn - 1];
+                    for (size_t i = wn; i-- > 0;)
+                        y[i] = static_cast<float>(f.step(static_cast<double>(y[i]) - last));
+                }
+                const double inv = 1.0 / r.model.loading[r.used[u]];
+                for (size_t i = off; i < off + static_cast<size_t>(s1 - s0); ++i)
+                    y[i] = static_cast<float>(static_cast<double>(y[i]) * inv);
+            }
+            vector<double> scratch;
+            work(g, s0, s1, x.data() + off, wn, scratch);
+        }
+        done(std::min(totalSamples, b1 * plan.length));
+    }
+    return true;
+}
+
+// The robust trace of every group into emgAu: the channels' SDs from the
+// identification window first, then every segment of the file.
+static bool robustTrace(const EmgArgs &args, FILE *fdat, int64_t totalSamples,
+                        vector<GroupRuntime> &runtime, BlockProgress &prog)
+{
+    const SegmentPlan plan = segmentPlan(args, totalSamples);
+    int64_t idStart = 0, idDur = 0;
+    idWindow(args, totalSamples, idStart, idDur);
+    if (idDur <= 0) { idStart = 0; idDur = totalSamples; }
+    const int64_t stride = std::max<int64_t>(1, idDur / kSdSamples);
+    const int64_t segA   = idStart / plan.length;
+    const int64_t segB   = (idStart + idDur + plan.length - 1) / plan.length;
+    const size_t  nSeg   = static_cast<size_t>(segB - segA);
+
+    for (auto &r : runtime) {
+        r.used = estimateChannels(r.model.loading);
+        r.robustSd.assign(r.used.size(), 0.0);
+    }
+    // |r - median| at every stride-th sample of the window, per (group, segment),
+    // row after row; merged in segment order, so the SDs do not depend on the
+    // thread schedule.
+    vector<vector<float>> dev(runtime.size() * nSeg);
+    auto collect = [&](size_t g, int64_t s0, int64_t s1, const float *ratio, size_t rs,
+                       vector<double> &scratch) {
+        const size_t nu = runtime[g].used.size();
+        vector<float> &out = dev[g * nSeg + static_cast<size_t>(s0 / plan.length - segA)];
+        const int64_t a = std::max(s0, idStart), b = std::min(s1, idStart + idDur);
+        int64_t t = a + (stride - (a - idStart) % stride) % stride;
+        for (; t < b; t += stride) {
+            const float *v = ratio + (t - s0);
+            const double med = channelMedian(v, rs, nu, scratch);
+            for (size_t u = 0; u < nu; ++u)
+                out.push_back(static_cast<float>(std::fabs(static_cast<double>(v[u * rs]) - med)));
+        }
+    };
+    if (!forEachSegment(args, fdat, totalSamples, runtime, plan, segA, segB, collect,
+                        [](int64_t) {}))
+        return false;
+    for (size_t g = 0; g < runtime.size(); ++g) {
+        GroupRuntime &r = runtime[g];
+        const size_t nu = r.used.size();
+        for (size_t u = 0; u < nu; ++u) {
+            vector<double> col;
+            for (size_t k = 0; k < nSeg; ++k) {
+                const vector<float> &d = dev[g * nSeg + k];
+                for (size_t i = u; i < d.size(); i += nu) col.push_back(static_cast<double>(d[i]));
+            }
+            r.robustSd[u] = 1.4826 * medianAbs(col);
+        }
+    }
+    dev.clear();
+    dev.shrink_to_fit();
+
+    for (auto &r : runtime) r.emgAu.assign(static_cast<size_t>(totalSamples), 0.0f);
+    auto trace = [&](size_t g, int64_t s0, int64_t s1, const float *ratio, size_t rs,
+                     vector<double> &scratch) {
+        GroupRuntime &r = runtime[g];
+        for (int64_t t = s0; t < s1; ++t)
+            r.emgAu[static_cast<size_t>(t)] = static_cast<float>(
+                clippedMean(ratio + (t - s0), rs, r.used.size(), r.robustSd, scratch));
+    };
+    return forEachSegment(args, fdat, totalSamples, runtime, plan, 0, plan.count, trace,
+                          [&](int64_t n) { prog.setPosition(n); });
 }
 
 static bool streamProcess(const EmgArgs        &args,
@@ -1438,44 +1721,51 @@ static bool streamProcess(const EmgArgs        &args,
     vector<int16_t> bufRaw((size_t)chunkSamp * args.nChannels);
 
     // -------- 2a: the EMG trace of every group ----------------------------
-    for (auto &r : runtime) r.emgAu.assign((size_t)totalSamples, 0.0f);
-    if (neurosuite::core::fseek64(fdat, 0, SEEK_SET) != 0) {
-        cerr << "process_extractemg: seek failed: " << std::strerror(errno) << "\n";
-        return false;
-    }
-    int64_t soFar = 0;
-    while (soFar < totalSamples) {
-        const int64_t want = std::min(chunkSamp, totalSamples - soFar);
-        const size_t  got  = std::fread(bufRaw.data(), sizeof(int16_t),
-                                        (size_t)(want * args.nChannels), fdat);
-        const int64_t gotN = (int64_t)(got / args.nChannels);
-        if (gotN <= 0) break;
-        const int nBlocks = (int)((gotN + kStreamRows - 1) / kStreamRows);
-        #pragma omp parallel for schedule(static)
-        for (int bi = 0; bi < nBlocks; ++bi)
-        for (size_t g = 0; g < runtime.size(); ++g) {
-            float *au = runtime[g].emgAu.data() + soFar;
-            const int64_t tEnd = std::min(gotN, (int64_t)(bi + 1) * kStreamRows);
-            for (int64_t t = (int64_t)bi * kStreamRows; t < tEnd; ++t)
-                au[t] = (float)projectRow(bufRaw.data() + (size_t)t * args.nChannels, runtime[g]);
+    if (!args.traceProjection) {
+        if (!robustTrace(args, fdat, totalSamples, runtime, prog)) return false;
+    } else {
+        for (auto &r : runtime) r.emgAu.assign((size_t)totalSamples, 0.0f);
+        if (neurosuite::core::fseek64(fdat, 0, SEEK_SET) != 0) {
+            cerr << "process_extractemg: seek failed: " << std::strerror(errno) << "\n";
+            return false;
         }
-        soFar += gotN;
-        prog.setPosition(soFar);
-    }
-    if (soFar != totalSamples) {
-        cerr << "process_extractemg: read " << soFar << " of " << totalSamples
-             << " samples of the .dat\n";
-        return false;
+        int64_t soFar = 0;
+        while (soFar < totalSamples) {
+            const int64_t want = std::min(chunkSamp, totalSamples - soFar);
+            const size_t  got  = std::fread(bufRaw.data(), sizeof(int16_t),
+                                            (size_t)(want * args.nChannels), fdat);
+            const int64_t gotN = (int64_t)(got / args.nChannels);
+            if (gotN <= 0) break;
+            const int nBlocks = (int)((gotN + kStreamRows - 1) / kStreamRows);
+            #pragma omp parallel for schedule(static)
+            for (int bi = 0; bi < nBlocks; ++bi)
+            for (size_t g = 0; g < runtime.size(); ++g) {
+                float *au = runtime[g].emgAu.data() + soFar;
+                const int64_t tEnd = std::min(gotN, (int64_t)(bi + 1) * kStreamRows);
+                for (int64_t t = (int64_t)bi * kStreamRows; t < tEnd; ++t)
+                    au[t] = (float)projectRow(bufRaw.data() + (size_t)t * args.nChannels, runtime[g]);
+            }
+            soFar += gotN;
+            prog.setPosition(soFar);
+        }
+        if (soFar != totalSamples) {
+            cerr << "process_extractemg: read " << soFar << " of " << totalSamples
+                 << " samples of the .dat\n";
+            return false;
+        }
     }
 
     // -------- 2b: high-pass, and the threshold from the high-passed trace --
-    if (highPass) {
+    // (the robust trace is high-passed already, channel by channel; its
+    // threshold comes from it with -H 0 too)
+    if (highPass || !args.traceProjection) {
         int64_t idStart = 0, idDur = 0;
         idWindow(args, totalSamples, idStart, idDur);
         #pragma omp parallel for schedule(dynamic, 1) if(runtime.size() > 1)
         for (int gi = 0; gi < (int)runtime.size(); ++gi) {
             GroupRuntime &r = runtime[(size_t)gi];
-            zeroPhaseHighPass(r.emgAu, args.traceHpFreq, args.samplingRate);
+            if (args.traceProjection)
+                zeroPhaseHighPass(r.emgAu, args.traceHpFreq, args.samplingRate);
             vector<double> idPart((size_t)std::max<int64_t>(idDur, 0));
             for (int64_t t = 0; t < idDur; ++t) idPart[(size_t)t] = r.emgAu[(size_t)(idStart + t)];
             const double med = medianAbs(idPart);
@@ -1484,7 +1774,7 @@ static bool streamProcess(const EmgArgs        &args,
         }
         if (args.verbose)
             for (size_t g = 0; g < runtime.size(); ++g)
-                cout << "    group " << (g + 1) << ": median |EMG_au| (high-passed) = "
+                cout << "    group " << (g + 1) << ": median |EMG_au| = "
                      << runtime[g].model.medianEmgEnvelope << ", threshold = "
                      << runtime[g].model.threshold << "\n";
     }
@@ -1536,7 +1826,7 @@ static bool streamProcess(const EmgArgs        &args,
         return false;
     }
     vector<int16_t> bufClean((size_t)chunkSamp * args.nChannels, 0);
-    soFar = 0;
+    int64_t soFar = 0;
     while (soFar < totalSamples) {
         const int64_t want = std::min(chunkSamp, totalSamples - soFar);
         const size_t  got  = std::fread(bufRaw.data(), sizeof(int16_t),
@@ -1550,6 +1840,7 @@ static bool streamProcess(const EmgArgs        &args,
         #pragma omp parallel for schedule(static)
         for (int bi = 0; bi < nBlocks; ++bi)
         for (size_t g = 0; g < runtime.size(); ++g) {
+            if (!runtime[g].removes) continue;      // not flat: copied unchanged
             const auto &chans = runtime[g].channels;
             const auto &As    = runtime[g].model.loading;
             const float *au   = runtime[g].emgAu.data() + soFar;
@@ -1557,9 +1848,10 @@ static bool streamProcess(const EmgArgs        &args,
             for (int64_t t = (int64_t)bi * kStreamRows; t < tEnd; ++t) {
                 const int16_t *row    = bufRaw.data()   + (size_t)t * args.nChannels;
                 int16_t       *outRow = bufClean.data() + (size_t)t * args.nChannels;
-                // The full-band trace is recomputed in double, as the single
-                // pass did; the high-passed one is the filtered float trace.
-                const double s = highPass ? (double)au[t] : projectRow(row, runtime[g]);
+                // The full-band projection is recomputed in double, as the
+                // single pass did; else the trace is the float one.
+                const double s = (highPass || !args.traceProjection)
+                    ? (double)au[t] : projectRow(row, runtime[g]);
                 // clean[t,c] = raw[t,c] - As[c] * EMG_au[t]  (the channel's DC stays)
                 for (size_t c = 0; c < chans.size(); ++c) {
                     long iv = std::lrint((double)row[chans[c]] - s * As[c]);
@@ -1908,6 +2200,17 @@ int main(int argc, char **argv)
     prog.endStage();
     const double pass1Seconds = secondsSince(pass1Start);
 
+    // Only a flat component is subtracted: cos(As, 1) = |Σ As| / (√n ‖As‖).
+    for (size_t g = 0; g < runtime.size(); ++g) {
+        GroupRuntime &r = runtime[g];
+        r.flatness = r.model.uniformityScore / std::sqrt(static_cast<double>(r.channels.size()));
+        r.removes  = r.flatness >= args.minFlatness;
+        if (!r.removes && args.writeCleanDat)
+            cerr << "process_extractemg: group id " << args.groupIds[g]
+                 << ": the EMG component is not flat (cos(loading, 1) = " << r.flatness
+                 << " < " << args.minFlatness << "); its channels are copied unchanged\n";
+    }
+
     // ------------------------------------------------------------------
     //  PASS 2 — streaming subtraction + EMG_au accumulation
     // ------------------------------------------------------------------
@@ -2024,6 +2327,8 @@ int main(int argc, char **argv)
           << "samplingRate: " << args.samplingRate << "\n"
           << "hpFreq: "       << args.hpFreq << "\n"
           << "traceHpFreq: "  << args.traceHpFreq << "\n"
+          << "trace: "        << (args.traceProjection ? "projection" : "robust") << "\n"
+          << "minFlatness: "  << args.minFlatness << "\n"
           << "thresholdFactor: " << args.thresholdFactor << "\n"
           << "envelopeWindowMs: " << args.envelopeWindowMs << "\n"
           << "refractorySamples: " << args.refractorySamples << "\n"
@@ -2035,6 +2340,8 @@ int main(int argc, char **argv)
             f << "  - id: " << args.groupIds[g] << "\n"
               << "    nEvents: " << allEvents[g].size() << "\n"
               << "    uniformityScore: " << r.model.uniformityScore << "\n"
+              << "    flatness: " << r.flatness << "\n"
+              << "    removed: " << (r.removes && args.writeCleanDat ? "true" : "false") << "\n"
               << "    eigenvalueRatio: " << r.model.eigenvalueRatio << "\n"
               << "    threshold: " << r.model.threshold << "\n"
               << "    medianEnvelope: " << r.model.medianEmgEnvelope << "\n"
@@ -2066,6 +2373,20 @@ int main(int argc, char **argv)
                 f << r.model.unmixing[c];
             }
             f << "]\n";
+            if (!args.traceProjection) {
+                f << "    estimateChannels: [";   // the channels the robust trace is taken over
+                for (size_t u = 0; u < r.used.size(); ++u) {
+                    if (u) f << ", ";
+                    f << r.channels[r.used[u]];
+                }
+                f << "]\n"
+                  << "    robustSd: [";           // SD of xh / As on each of them
+                for (size_t u = 0; u < r.robustSd.size(); ++u) {
+                    if (u) f << ", ";
+                    f << r.robustSd[u];
+                }
+                f << "]\n";
+            }
         }
         if (args.verbose)
             cout << "metadata written → " << mp << "\n";

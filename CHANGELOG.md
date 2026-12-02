@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-02 | [ndm_extractemg: only what is flat across the channels is removed, not spikes](#2026-12-02--ndm_extractemg-only-what-is-flat-across-the-channels-is-removed-not-spikes) |
 | 2026-12-02 | [ndm_extractemg: one FastICA component from the uniform start](#2026-12-02--ndm_extractemg-one-fastica-component-from-the-uniform-start) |
 | 2026-12-02 | [ndm_extractemg: the EMG trace is high-passed before it is subtracted](#2026-12-02--ndm_extractemg-the-emg-trace-is-high-passed-before-it-is-subtracted) |
 | 2026-12-02 | [ndm: ndm_extractspikes cuts at the .rsf beside the .res](#2026-12-02--ndm-ndmextractspikes-cuts-at-the-rsf-beside-the-res) |
@@ -439,6 +440,37 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-02 — ndm_extractemg: only what is flat across the channels is removed, not spikes
+
+The EMG trace is a clipped mean over the channels of the high-passed signal divided by the loading, so spikes stay out of it, and a probe whose component is not flat is not cleaned.
+
+<details>
+<summary>Details</summary>
+
+**Why.** Only what is flat across a probe's channels should be removed, not spikes. The component chosen is the most uniform one, but its trace was the projection (x − μ) · Ws, a weighted sum over the channels: a spike on two or three channels is in it, and As · trace subtracts a scaled copy of it from every channel. On a synthetic 8-channel recording with three units (noise SD 20, peaks 245–391), 11–21 % of each unit's peak was removed on its own channel, and copies of 50–72 appeared on channels the unit is not on. And "most uniform" only ranked the components: when none was flat, the least non-flat one was subtracted anyway.
+
+**Changes** (`process_extractemg`, `ndm_extractemg`):
+- `--trace robust` (`traceMethod`; the default): each channel is de-meaned, high-passed at `traceHpFreq` (zero-phase) and divided by its loading, r[t,c] = xh[t,c] / As[c]. The trace is, per sample, the mean of r over the channels within 3 robust SDs of the channels' median (the median when none is). A channel's SD is 1.4826 × median |r − median| over the identification window (at most 100 000 samples of it). A spike puts its channels far from the median, so it stays out of the trace. Channels with |As| under a quarter of the median are left out of the estimate; the trace is still subtracted from them.
+- The per-channel high-pass runs on segments of 2^15 samples (8 margins when longer) with a margin of 10 / `traceHpFreq` s each side (the slowest pole decays by e^-24 over it). The segments are set by the sampling rate and the cutoff, not by `-k`, so the outputs do not depend on the chunk size or the thread count. The (probe, segment) pairs run in parallel.
+- `--min-flatness C` (`minFlatness`, default 0.9): a probe is cleaned only when cos(As, 1) = |Σ As| / (√n ‖As‖) ≥ C. Otherwise its channels are copied unchanged, with a warning; the trace and the events are written either way.
+- `--trace projection` keeps the old trace.
+- `.emg.meta.yaml` gets `trace`, `minFlatness`, and per group `flatness`, `removed`, and with the robust trace `estimateChannels` and `robustSd`.
+- The command page, the format page, the man page, the template and the file header describe it; NDManager's generated parameter tables are regenerated.
+
+**Tested.** The 8-channel recording above (60 s, 8 Hz LFP, EMG bursts with gains 1 ± 0.05): the robust trace removed 0.3 / 0.9 / 1.3 % of the three units' peaks and left copies of 1.3 / 2.2 / 4.5, against 11.0 / 21.5 / 21.0 % and 49.6 / 52.6 / 72.0 with the projection. The EMG left in the bursts is the same (residual power 0.079 of the EMG's, against 0.080). The cleaned recording is byte-identical with `-k 4096`, `-k 100000`, 1 and 3 threads. Against a whole-file zero-phase filter (scipy), the cleaned recording differs in 0.001 % of the samples (a channel crossing the 3-SD clip in float against double), and within 50 samples of the segment joins only by the rounding (at most 0.5). New ctest `ndm_test_extractemg_spikes` (numpy only, 30 s):
+- flat EMG with three units: under 3 % of every unit's peak removed, copies under 8, EMG left within 1.5× the noise above 100 Hz, meta says `trace: robust`, `removed: true`, all 8 channels in the estimate;
+- EMG gains falling from 1 to 0.05 across the probe (cos 0.85): the cleaned recording is the raw one, `removed: false`;
+- NEGATIVE CONTROLS: `--trace projection` removes over 8 % of a peak and copies over 30; `--min-flatness 0` removes the falling component.
+A planted plain mean (no clipping) fails it (16–25 % removed, copies 45–99), as does a planted removal that ignores the gate. The other EMG tests, `ndm_test_pipeline_designer_defs` and `ndm_test_template_parameters` pass; GCC 13 release build, no warnings; lint passes.
+
+The robust trace costs more: on 32 channels × 300 s of noise, 2 threads, the streaming pass took 3.8 s against 0.9 s (a median per sample over the channels). With `-H 0` (full band) the robust trace also takes out a volume-conducted LFP (as the full-band projection did).
+
+Not tested: a real recording; a GPU backend (unchanged by this patch).
+
+</details>
 
 ---
 

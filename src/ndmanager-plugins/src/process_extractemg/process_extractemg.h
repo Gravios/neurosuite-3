@@ -11,10 +11,11 @@
       1. spatial-mode identification via FastICA on a high-pass-filtered
          subsample, picking the IC whose channel loading is most
          spatially uniform (max |sum(A[:,k]/||A[:,k]||)|),
-      2. linear projection of the raw (un-filtered, de-meaned) trace
-         onto the unmixing row Ws,
-      3. subtraction of the projected component from every channel in
-         the group using the mixing column As,
+      2. the component's trace: per sample, the mean over the channels
+         of the high-passed signal divided by the loading As, leaving
+         out the channels far from the channels' median (spikes),
+      3. subtraction of the trace from every channel in the group,
+         scaled by As, when As is flat (cos(As, 1) >= minFlatness),
       4. discrete event detection from the |EMG_au| envelope.
 
     The "groups" passed in via --channel-groups are typically probes
@@ -27,8 +28,9 @@
       - Pass 1 FastICA: across-probes parallel via 'omp parallel for' over
         groups, with the dat ID-window pre-loaded into a shared buffer.
       - Pass 1 inner pow3 kernel: parallel reduction over t.
-      - Pass 2 streaming projection / subtraction: across-probes parallel
-        per chunk (each probe writes to disjoint channels of bufClean).
+      - Pass 2 trace: parallel over (probe, segment) pairs; subtraction:
+        over blocks of samples (each probe writes to disjoint channels of
+        bufClean).
 
     copyright  (C) 2026 neurosuite-3 contributors
 
@@ -92,6 +94,14 @@ struct EmgArgs {
     // source equal on every channel, kept when it is uniform enough (else the
     // full search); true = the full deflation search always.
     bool        icaSearchAll     = false;
+    // The EMG trace: false (robust, the default) = per sample, the mean over
+    // the channels of high-passed x[t,c] / As[c], leaving out the channels
+    // far from the channels' median (a spike); true = the projection
+    // (x - mu) · Ws, which carries the spikes into every channel.
+    bool        traceProjection  = false;
+    // Only a component flat over the channels is subtracted: the group's
+    // channels are left as they are when cos(As, 1) is under this.
+    double      minFlatness      = 0.9;
 
     // GPU backend for the FastICA pow3 inner kernel.  "auto" picks the
     // first available among CUDA, HIP, SYCL, falling back to CPU.

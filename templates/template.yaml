@@ -842,6 +842,12 @@ programs:
       - name: icaSearch
         value: uniform
         status: Optional
+      - name: traceMethod
+        value: robust
+        status: Optional
+      - name: minFlatness
+        value: 0.9
+        status: Optional
       - name: backend
         value: auto
         status: Optional
@@ -921,6 +927,20 @@ programs:
       uniform (default): one FastICA component, started from a source equal
       on every channel, kept when its loading is within cos 0.8 of uniform,
       else the full search.  all: the full deflation search always.
+
+      # traceMethod
+
+      robust (default): the EMG trace is, per sample, the mean over the
+      channels of the high-passed signal divided by the loading, leaving out
+      the channels more than 3 robust SDs from their median, so spikes stay
+      out of it and are not subtracted.  projection: the unmixing row applied
+      to the channels, which carries the spikes into every channel.
+
+      # minFlatness
+
+      A probe is cleaned only when its EMG loading is within this cosine of
+      the uniform vector (default 0.9); otherwise its channels are copied
+      unchanged.  0 cleans every probe.
 
       # backend
 

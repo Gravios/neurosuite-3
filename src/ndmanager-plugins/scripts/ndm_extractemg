@@ -216,6 +216,8 @@ emgTrace=$(read_script_parameter         $session emgTrace)
 emgWaveforms=$(read_script_parameter     $session emgWaveforms)
 backend=$(read_script_parameter          $session backend)
 icaSearch=$(read_script_parameter        $session icaSearch)
+traceMethod=$(read_script_parameter      $session traceMethod)
+minFlatness=$(read_script_parameter      $session minFlatness)
 
 hpFreq=${hpFreq:-100}
 traceHpFreq=${traceHpFreq:-$hpFreq}
@@ -232,6 +234,8 @@ emgTrace=${emgTrace:-yes}
 emgWaveforms=${emgWaveforms:-yes}
 backend=${backend:-auto}
 icaSearch=${icaSearch:-uniform}
+traceMethod=${traceMethod:-robust}
+minFlatness=${minFlatness:-0.9}
 
 # ////////////////////////////////////////////////////////////////////////////
 # // Skip if all outputs already present
@@ -283,6 +287,8 @@ echo_info "ID window               : ${idStart}s + ${idDuration}s"
 echo_info "Streaming chunk         : ${chunkSamples} samples/channel"
 echo_info "Compute backend         : ${backend}"
 echo_info "FastICA search          : ${icaSearch}"
+echo_info "EMG trace               : ${traceMethod}"
+echo_info "Minimum flatness        : ${minFlatness} (cos of the loading with uniform)"
 
 process_extractemg \
     -n $nChannels \
@@ -302,6 +308,8 @@ process_extractemg \
     -Z $idDuration \
     -k $chunkSamples \
     --ica-search $icaSearch \
+    --trace $traceMethod \
+    --min-flatness $minFlatness \
     --backend $backend \
     $extra \
     -v \
