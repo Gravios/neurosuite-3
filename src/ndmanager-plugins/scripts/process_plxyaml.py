@@ -9,7 +9,11 @@ Reads the ``sourceRecording`` block that process_plxconvert writes to
                         (nBits, nChannels, samplingRate, voltageRange,
                         amplification, offset, bitResolution_uV, nSamples,
                         duration_s); every change is printed
-  - generalInfo         date (from the recording date) and description (from
+  - fieldPotentials     set from sourceRecording.export.fieldPotentials
+                        (lfpSamplingRate), when the converter writes one (a
+                        converter whose output is the .lfp); every change is
+                        printed
+  - generalInfo        date (from the recording date) and description (from
                         the Plexon file comment), only when still empty
   - files               one {samplingRate, extension} entry per extra stream
                         file NeuroScope can read (.pxai, .pxfp, …); an entry
@@ -69,22 +73,26 @@ def merge(param_file: Path, meta_file: Path) -> list[str]:
         meta = (yaml.safe_load(fh) or {}).get("sourceRecording")
     if not isinstance(meta, dict):
         raise SystemExit(f"error: {meta_file} holds no sourceRecording block")
-    acq_new = (meta.get("export") or {}).get("acquisitionSystem") or {}
+    export = meta.get("export") or {}
 
     kind, y = _backend()
     doc = _load(kind, y, param_file)
     changes = []
 
-    acq = doc.get("acquisitionSystem")
-    if not isinstance(acq, dict):
-        acq = {}
-        doc["acquisitionSystem"] = acq
-    for k, v in acq_new.items():
-        if v is None:
+    for section in ("acquisitionSystem", "fieldPotentials"):
+        new = export.get(section) or {}
+        if not new and section != "acquisitionSystem":   # as before for acquisitionSystem
             continue
-        if acq.get(k) != v:
-            changes.append(f"acquisitionSystem.{k}: {acq.get(k)} -> {v}")
-            acq[k] = v
+        cur = doc.get(section)
+        if not isinstance(cur, dict):
+            cur = {}
+            doc[section] = cur
+        for k, v in new.items():
+            if v is None:
+                continue
+            if cur.get(k) != v:
+                changes.append(f"{section}.{k}: {cur.get(k)} -> {v}")
+                cur[k] = v
 
     gi = doc.get("generalInfo")
     if not isinstance(gi, dict):
