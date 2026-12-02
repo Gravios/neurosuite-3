@@ -131,6 +131,13 @@ if(Qt6_FOUND)
     add_test(NAME klusters_test_clustercolor COMMAND klusters_test_clustercolor)
 endif()
 
+# The .clu a command line names by group, stage and method (app/cluargument.h; header-only,
+# custody.hpp and databank.hpp from libneurosuite-core).
+add_executable(klusters_test_cluargument cluargument_test.cpp)
+target_compile_features(klusters_test_cluargument PRIVATE cxx_std_20)
+target_include_directories(klusters_test_cluargument PRIVATE ${_klu_inc} "${_core}")
+add_test(NAME klusters_test_cluargument COMMAND klusters_test_cluargument)
+
 add_executable(klusters_test_reservedclusters reservedclusters_test.cpp)
 target_compile_features(klusters_test_reservedclusters PRIVATE cxx_std_20)
 target_include_directories(klusters_test_reservedclusters PRIVATE ${_klu_inc} "${_shared}")

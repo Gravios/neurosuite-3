@@ -14,6 +14,9 @@ Klusters is an interactive manual spike-sorting application. It loads feature ve
 ```bash
 klusters rat01.clu.standard.5    # the cluster file of electrode group 5
 klusters rat01.fet.standard.5    # or the features of a group not clustered yet
+klusters 5                       # in the session directory: group 5's .clu
+klusters 8 fc_session            # ... its .clu of stage fc_session
+klusters 8 fc_session stderiv_C5_D34   # ... of that method, when several have the stage
 ```
 
 Klusters opens one electrode group at a time, from **File → Open** (`Ctrl+O`)
@@ -23,6 +26,20 @@ or `.par.N` of the group; a name without a group number, such as
 `session.yaml`, is refused. The method and group in the name select every
 other file of the group (see [Files read and written](#files-read-and-written)),
 and the session parameters are read from `<base>.yaml` in the same directory.
+
+**By group number.** `klusters <group> [stage] [method]`, run in the session
+directory, opens the group's `.clu` without typing its name:
+`<session>.clu.<method>.<group>[.<stage>]`. The group alone opens the file
+without a stage; a stage opens the file of that stage. The method is needed
+only when more than one method has such a file: Klusters then lists them on the
+terminal and opens none. A single word that is no stage of the group is taken
+as a method (`klusters 8 stderiv_C5`: the file of that method without a
+stage); `klusters 8 "" stderiv_C5` says the same in full. In a `units` session
+the files are found in the group's directory; the command also works from
+inside that directory. Working copies (`.pending`, `.saving`) are never
+opened this way. When nothing matches, or two sessions in the directory both
+have the group, the files there are are listed and Klusters exits with
+status 2. A file whose name is a number is still opened as a file.
 
 If there is no `<base>.yaml`, the old KiloKlustaKwik text parameter files
 `<base>.par` and `<base>.par.N` are read instead. Legacy `.xml` parameter files

@@ -16,12 +16,16 @@
  ***************************************************************************/
 
 #include <QDir>
+#include <QFile>
 #include <QFileInfo>
 #include <QString>
 #include <QApplication>
 #include <QCommandLineParser>
 #include <QLocale>
 
+#include <cstdio>
+
+#include "cluargument.h"
 #include "klusters.h"
 #include "threadhandoff.h"
 
@@ -87,8 +91,35 @@ int main(int argc, char* argv[])
     parser.setApplicationDescription("Klusters - cluster cutting application");
     parser.addHelpOption();
     parser.addVersionOption();
-    parser.addPositionalArgument("file", "File to open.");
+    parser.addPositionalArgument("file", "File to open: its name, or in the session directory the spike "
+                                 "group's number, then the stage and the method of its .clu when "
+                                 "there are several (klusters 8 fc_session stderiv_C5).",
+                                 "[file | group [stage [method]]]");
     parser.process(app);
+
+    // The file to open, before any window: a group number names the group's .clu
+    // here (cluargument.h); when it names none, or more than one, the answer goes
+    // to the terminal and nothing starts.  A file called by a number is a file.
+    QString fileToOpen;
+    const QStringList positional = parser.positionalArguments();
+    if (!positional.isEmpty()) {
+        const QString first = positional.at(0);
+        if (cluargument::isGroupNumber(first.toStdString()) && !QFileInfo::exists(first)) {
+            std::vector<std::string> words;
+            for (int i = 1; i < positional.size(); ++i)
+                words.push_back(QFile::encodeName(positional.at(i)).toStdString());
+            const cluargument::Resolution found = cluargument::resolve(
+                QFile::encodeName(QDir::currentPath()).toStdString(), first.toInt(), words);
+            if (found.path.empty()) {
+                std::fputs(found.error.c_str(), stderr);
+                return 2;
+            }
+            fileToOpen = QFile::decodeName(found.path.c_str());
+        } else {
+            fileToOpen = QFileInfo(first).isRelative()
+                ? QDir::currentPath() + QDir::separator() + first : first;
+        }
+    }
 
     KlustersApp* Klusters = new KlustersApp();
     Klusters->show();
@@ -103,16 +134,7 @@ int main(int argc, char* argv[])
         return rc;
     }
 
-    const QStringList positional = parser.positionalArguments();
-    if (!positional.isEmpty()) {
-        const QString file = positional.at(0);
-        QFileInfo fInfo(file);
-        if (fInfo.isRelative()) {
-            Klusters->openDocumentFile(QDir::currentPath() + QDir::separator() + file);
-        } else {
-            Klusters->openDocumentFile(file);
-        }
-    }
+    if (!fileToOpen.isEmpty()) Klusters->openDocumentFile(fileToOpen);
 
     int ret = app.exec();
     delete Klusters;

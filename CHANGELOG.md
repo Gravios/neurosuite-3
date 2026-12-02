@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-02 | [klusters: a group's .clu opens by group, stage and method](#2026-12-02--klusters-a-groups-clu-opens-by-group-stage-and-method) |
 | 2026-12-02 | [ndm_extractemg: the banners name the method and its parameters](#2026-12-02--ndm_extractemg-the-banners-name-the-method-and-its-parameters) |
 | 2026-12-02 | [test: the EDF test's integer-rate check does not depend on the YAML layout](#2026-12-02--test-the-edf-tests-integer-rate-check-does-not-depend-on-the-yaml-layout) |
 | 2026-12-02 | [ndm_extractemg: the EMG is estimated band by band and removed only where it is](#2026-12-02--ndm_extractemg-the-emg-is-estimated-band-by-band-and-removed-only-where-it-is) |
@@ -445,6 +446,27 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-02 — klusters: a group's .clu opens by group, stage and method
+
+klusters 8 fc_session, in the session directory, opens that group's .clu of that stage; the method is asked for only when several have it.
+
+<details>
+<summary>Details</summary>
+
+**Why.** Opening a group's cluster file meant typing its whole name, `SESSION.clu.<method>.<group>.<stage>`, or its path in a `units` session.
+
+**Changes.**
+- `klusters <group> [stage] [method]`, run in the session directory, opens the group's `.clu`: the group alone the file without a stage, a stage the file of that stage, the method when more than one has such a file. Klusters then names them on the terminal and opens none, as when nothing matches or two sessions there have the group; it exits with status 2 before any window.
+- One word that is no stage of the group is a method without a stage (`klusters 8 stderiv_C5`); `klusters 8 "" stderiv_C5` says it in full.
+- The files looked at: the `.clu` files of the group in the directory (the flat layout, and a group's own directory), and for each session YAML there the ones in the group's directory of its databank layout. Working copies (`.pending`, `.saving`) are not candidates. A file whose name is a number is still a file.
+- New `app/cluargument.h` (Qt-free: `custody.hpp`'s name parser, `databank.hpp`'s session), used by `main.cpp`, which now decides the file before the window is made. `--help` and the README's Launching section describe it.
+
+**Tested.** New ctest `klusters_test_cluargument` (24 checks, Qt-free): the group alone, a stage, a stage two methods have (both named, with the command to choose), stage and method, a method without a stage, an untagged name, working copies and other groups' and types' files left out, a stage and a method not there, three words, a `units` session from the session directory and from the group's own, two sessions in one directory; NEGATIVE CONTROL: a second method's file of the stage makes it ambiguous. Planted: counting working copies fails it (1 check), not looking in the `units` group directory fails it (2). By hand on a real group directory (group 8, 30 stages of one method), offscreen: `klusters 8 align0` opened `….clu.stderiv_C5.8.align0`; `klusters 8`, `klusters 8 nostage`, `klusters 5` and `klusters 8 a b c` each printed its reason and exited 2. `klusters_selftest_cancel_job` and `klusters_selftest_edit_lock` pass; GCC 13 release build, no warnings; lint passes. Not tested: Windows and macOS; a session directory with a name that is not UTF-8.
+
+</details>
 
 ---
 
