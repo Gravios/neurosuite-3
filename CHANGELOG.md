@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-02 | [test: the units-layout test skips ndm_autoklusta without scikit-learn](#2026-12-02--test-the-units-layout-test-skips-ndm_autoklusta-without-scikit-learn) |
 | 2026-12-02 | [ndm_edf2lfp: EDF / EDF+ recordings to .lfp, .evt and header metadata](#2026-12-02--ndm_edf2lfp-edf--edf-recordings-to-lfp-evt-and-header-metadata) |
 | 2026-12-02 | [ndm_extractemg: only what is flat across the channels is removed, not spikes](#2026-12-02--ndm_extractemg-only-what-is-flat-across-the-channels-is-removed-not-spikes) |
 | 2026-12-02 | [ndm_extractemg: one FastICA component from the uniform start](#2026-12-02--ndm_extractemg-one-fastica-component-from-the-uniform-start) |
@@ -441,6 +442,23 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-02 — test: the units-layout test skips ndm_autoklusta without scikit-learn
+
+ndm_test_steps_units_layout skips its ndm_autoklusta check when python3 lacks scikit-learn or joblib, instead of failing on CI.
+
+<details>
+<summary>Details</summary>
+
+**Why.** `ndm_test_steps_units_layout` failed on CI: its `ndm_autoklusta` check ran whenever KiloKlustaKwik was found, but `ndm_autoklusta` needs scikit-learn and joblib in the `python3` on PATH, and the CI images install only pyyaml, numpy and scipy. The step refused ("Python packages missing"), so train and apply both returned 1 and the check failed. That says nothing about the units layout.
+
+**Change.** The test checks, as `ndm_autoklusta` does, whether `python3` imports yaml, numpy, scipy, sklearn and joblib. Without them it prints a skip line for that check, as it already does without KiloKlustaKwik. The other checks are unchanged.
+
+**Tested.** With scikit-learn blocked (a `sklearn` package on PYTHONPATH that raises ImportError): the check is skipped and the test passes. With scikit-learn present: the check runs and passes, as before. Lint passes. Not tested: the CI run itself.
+
+</details>
 
 ---
 

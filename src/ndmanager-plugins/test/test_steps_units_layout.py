@@ -7,7 +7,8 @@ version: 1}).  In each: ndm_detectspikes, ndm_extractspikes (standard and stderi
 ndm_extractspikes --allMethods, ndm_alignspikes (re-cut from the session's .fil), ndm_pca, and
 ndm_klustakwik when KiloKlustaKwik is found; then ndm_spikecleaner, ndm_denoiseuniform, ndm_stripdat,
 ndm_redetectspikes, ndm_pca_multichannel, process_localise and ndm_drifttracker on the untagged
-names, ndm_autoklusta (train, then apply) on .clu.<g>.K/.final pairs, and whether ndm_lfp sees the
+names, ndm_autoklusta (train, then apply) on .clu.<g>.K/.final pairs (when python3 has scikit-learn
+and joblib), and whether ndm_lfp sees the
 groups' spikes
 (KILOKLUSTAKWIK_BIN, else KiloKlustaKwik or KiloKlustaKwik_cpu on PATH) -- KiloKlustaKwik is given
 the session's base and finds the group's directory and the session's YAML itself.
@@ -66,6 +67,9 @@ if PMC and not os.path.isfile(PMC):
 KK = os.environ.get("KILOKLUSTAKWIK_BIN") or shutil.which("KiloKlustaKwik") or shutil.which("KiloKlustaKwik_cpu")
 if KK and not os.path.isfile(KK):
     KK = None
+# ndm_autoklusta refuses to run without these, in the python3 it runs (the one on PATH)
+AK_PY = shutil.which("python3") is not None and subprocess.run(
+    ["python3", "-c", "import yaml, numpy, scipy, sklearn, joblib"], capture_output=True).returncode == 0
 
 SR, NCH, NS, PEAK = 20000, 8, 32, 11
 fails = 0
@@ -285,7 +289,7 @@ def main():
 
         # ndm_autoklusta: train on (K, final) .clu pairs, then apply -- the .clu.<g>.<label> files, the
         # features and the split candidates in each group's directory
-        if KK:
+        if KK and AK_PY:
             ak = {}
             for d in (flat, units):
                 ak[d] = ""
@@ -325,8 +329,10 @@ def main():
                   and same_auto == outs and not stray,
                   "ndm_autoklusta: trained on each group's .clu.<g>.K/.final in its directory, the applied .clu.<g>.auto "
                   "there, the flat run's bytes; nothing at the top", ak[units][-2500:] + "\n--- flat ---\n" + ak[flat][-800:])
-        else:
+        elif not KK:
             print("  skip: KiloKlustaKwik not found; ndm_autoklusta not run")
+        else:
+            print("  skip: python3 lacks one of pyyaml numpy scipy scikit-learn joblib; ndm_autoklusta not run")
 
         # the steps that work on the untagged legacy names (<base>.res.<g>, <base>.spk.<g>)
         logs = {}
