@@ -45,6 +45,7 @@ inline constexpr int kWtlVersion = 2;   // "wtl <v>"; v2 stores node summaries
 inline constexpr int kTclVersion = 1;   // "tcl <v>"
 inline constexpr int kEapVersion = 1;   // 4th byte of the 'E','A','P' magic
 inline constexpr int kSpkcVersion = 1;  // 4th byte of the 'S','P','C' magic
+inline constexpr int kRsfVersion = 1;   // 4th byte of the 'R','S','F' magic
 
 // ── .clu.N ────────────────────────────────────────────────────────────────
 struct CluFile {
@@ -475,6 +476,36 @@ NEUROSUITE_CORE_EXPORT bool     writeSpkc(const std::string& path, const SpkcFil
 // Position of @p row in f.rows (its record starts at pos * nSamples * nChannels
 // in f.waveforms), or -1 when the row is not listed.
 NEUROSUITE_CORE_EXPORT int64_t  spkcFind(const SpkcFile& f, int64_t row);
+
+// ── .rsf — the sub-sample part of each spike time ──────────────────────────
+// Beside a .res, with the same name and `res` replaced by `rsf`
+// (x.res.stderiv.8.U -> x.rsf.stderiv.8.U): one float32 per .res row, the
+// spike's offset in samples from its .res sample (later is positive),
+// -0.5 <= offset <= 0.5.  The spike's time is res[i] + offset[i]; every
+// waveform space is cut there (spike_extract.hpp, SpikeWindowSpec::offsets).
+// No .rsf = every offset 0.
+//   Header (32 B): 'R','S','F',kRsfVersion; nSpikes u64; group u32; flags u32
+//                  (0); 12 B zero
+//   Body:          nSpikes × float32
+// readRsf rejects a bad magic or version, a size that is not header + nSpikes
+// × 4, and an offset that is not finite or beyond ±0.5; writeRsf refuses the
+// same.  doc/ndmanager-plugins/formats/rsf.md.
+struct RsfFile {
+    int                group = 0;
+    uint32_t           flags = 0;
+    std::vector<float> offsets;           ///< one per .res row, samples
+    bool               ok = false;
+};
+NEUROSUITE_CORE_EXPORT RsfFile     readRsf(const std::string& path);
+NEUROSUITE_CORE_EXPORT bool        writeRsf(const std::string& path, const RsfFile& f);
+// The .rsf name of a .res: the last ".res." (or a trailing ".res") becomes
+// ".rsf."; "" when the name holds no `res` component.
+NEUROSUITE_CORE_EXPORT std::string rsfPathForRes(const std::string& resPath);
+// Each spike's offset for @p nSpikes rows: the .rsf beside @p resPath when it
+// is there and holds nSpikes rows, else nSpikes zeros.  @p found (optional)
+// says which; a .rsf of another length or a bad one is not used (found false).
+NEUROSUITE_CORE_EXPORT std::vector<float> rsfOffsetsFor(const std::string& resPath, int64_t nSpikes,
+                                                        bool* found = nullptr);
 
 // ── .spkr — sparse RESIDUAL waveforms: the other spike of a collision row ────
 // The complement of the .spkc.  A collision row holds its own unit's spike and a

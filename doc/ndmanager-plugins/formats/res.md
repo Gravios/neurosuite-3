@@ -23,6 +23,9 @@ fileSize = nSpikes × 8
 - The waveform of spike `i` in the `.spk` starts at sample
   `res[i] − (peakSampleIndex − 1)` of the source file (`peakSampleIndex` is
   1-based, from the group's `spikeDetection` entry).
+- The sub-sample part of each time, when a realignment found one, is in the
+  [`.rsf`](rsf.md) beside the `.res`; the windows are then cut at
+  `res[i] + offset[i]`.
 - A plain-text form (one decimal integer per line) is also accepted by the
   `neurofileio` readers that auto-detect (NeuroScope, the template generator,
   `process_initeap`). The pipeline writes binary only, and the plugins that

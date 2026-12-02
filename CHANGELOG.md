@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-02 | [core: the .rsf, the sub-sample part of each spike time](#2026-12-02--core-the-rsf-the-sub-sample-part-of-each-spike-time) |
 | 2026-12-01 | [ci: a weekly ThreadSanitizer run](#2026-12-01--ci-a-weekly-threadsanitizer-run) |
 | 2026-12-01 | [klusters: the comments about the blocking quiesce say it has no caller](#2026-12-01--klusters-the-comments-about-the-blocking-quiesce-say-it-has-no-caller) |
 | 2026-12-01 | [klusters, KiloKlustaKwik: the Clang-only warnings](#2026-12-01--klusters-kiloklustakwik-the-clang-only-warnings) |
@@ -435,6 +436,23 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-02 — core: the .rsf, the sub-sample part of each spike time
+
+A `.rsf` beside a `.res` keeps the part of each spike time a realignment finds below one sample, and `extractSpikeWindows` cuts every waveform space there.
+
+<details>
+<summary>Details</summary>
+
+- **Format** (`doc/ndmanager-plugins/formats/rsf.md`): the `.res`'s name with `res` replaced by `rsf`; a 32-byte header (`'R','S','F',1`, nSpikes u64, group, flags) and one float32 per `.res` row, the offset in samples from the row's whole sample (later positive, at most 0.5 either way). No `.rsf` means every offset is 0. `neurofileio::readRsf` / `writeRsf` / `rsfPathForRes` / `rsfOffsetsFor`; the readers refuse a newer version, another size, a non-finite offset or one beyond 0.5.
+- **The cut** (`SpikeWindowSpec::offsets`, `supersample.hpp` `fractionalChannel`): a spike with an offset is cut from the natural cubic spline through the raw samples (three of margin on either side) at `res + offset`, each sample rounded, and the sample before the window — a temporal difference's seed — likewise; the space's transform then runs on them. An offset of 0 cuts the recording's samples, so nothing changes without a `.rsf`. The noise estimator clears the offsets as it clears the super-sample phases (they are indexed by spike).
+- Why: on sirotaA-jg-000005 group 8 (the 40 largest clusters) a top-two-channel alignment cut at the sub-sample time fitted each spike to its cluster's median better in both the raw and the stderiv_C5 space; rounding the times to whole samples lost about half of that (`claude/dual-space-alignment-2026-12-01.md`).
+- **Contract 6**: format `rsf` 1/1 (`kRsfVersion`); `golden.rsf.1` and `rsf_cut_case.{fil,res,rsf,spk}` (a recording from an integer formula, times with offsets, and the windows cut there) are shared with fiber-kit 0.86.0, whose `neuro_io.cut_fractional` cuts the same bytes.
+- Tests: `core_test_rsf` (new: round trip, the files refused, the name, the fallback to zeros); `core_test_spike_extract` (offsets of 0 cut the same bytes, raw and stderiv; on a smooth signal a fractional window is the signal there, within 2; with a transform, the transform of the fractionally cut samples); `core_test_golden_formats`, `core_test_contract`, `core_shared_contract`.
+
+</details>
 
 ---
 

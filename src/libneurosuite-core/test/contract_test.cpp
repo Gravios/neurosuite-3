@@ -167,6 +167,23 @@ int main(int argc, char** argv) {
         io.close();
         check(!neurofileio::readSpkc(P("a.spkc")).ok, "readSpkc rejects a newer version");
     }
+    {   // .rsf: the version is the magic's 4th byte
+        neurofileio::RsfFile f;
+        f.group = 1; f.offsets = {0.25f, -0.5f};
+        check(neurofileio::writeRsf(P("a.rsf"), f), "writeRsf");
+        std::ifstream in(P("a.rsf"), std::ios::binary);
+        char magic[4] = {0, 0, 0, 0};
+        in.read(magic, 4);
+        check(static_cast<unsigned char>(magic[3]) == neurofileio::kRsfVersion,
+              "writeRsf writes version byte " + std::to_string(neurofileio::kRsfVersion));
+        in.close();
+        check(neurofileio::readRsf(P("a.rsf")).ok, "readRsf reads what writeRsf wrote");
+        std::fstream io(P("a.rsf"), std::ios::binary | std::ios::in | std::ios::out);
+        io.seekp(3);
+        io.put(static_cast<char>(neurofileio::kRsfVersion + 1));
+        io.close();
+        check(!neurofileio::readRsf(P("a.rsf")).ok, "readRsf rejects a newer version");
+    }
     {   // .pct (the tree of local PCA spaces): the uint32 after the magic
         neurosuite::pcatree::Tree t;
         t.method = "raw"; t.group = 1; t.nChannels = 1; t.nSamples = 2;

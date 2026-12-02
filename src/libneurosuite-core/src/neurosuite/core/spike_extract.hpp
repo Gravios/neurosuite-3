@@ -90,6 +90,15 @@ struct SpikeWindowSpec {
     int    supersample = 1;
     Interp interp      = Interp::CubicSpline;
     const std::int8_t* phaseTicks = nullptr;
+
+    // Sub-sample spike times (the .rsf beside the .res; base rate only): when
+    // given, spike i is cut at timestamp + offsets[i] (samples, |offset| <= 0.5):
+    // each channel's samples -- and the one before the window, the transform's
+    // seed -- are the natural cubic spline through the raw samples (with
+    // kSupersampleMargin of them on either side) at the fractional times, rounded
+    // to int16, and the transform, when applied, runs on them as on any window.
+    // An offset of 0 cuts exactly the raw samples.  null = 0 for every spike.
+    const float* offsets = nullptr;
     int outSamples() const { return nSamp * (supersample > 1 ? supersample : 1); }
 
     // Read budget for the sliding buffer, in bytes.  Only affects speed.
@@ -140,7 +149,7 @@ inline std::int64_t extractSpikeWindows(std::FILE* fil,
 
     const int  up    = spec.supersample > 1 ? spec.supersample : 1;
     const int  nOut  = spec.nSamp * up;                       // ticks per channel emitted
-    const int  mg    = up > 1 ? kSupersampleMargin : 0;       // raw samples kept on either side
+    const int  mgUp  = up > 1 ? kSupersampleMargin : 0;       // raw samples kept on either side
     std::vector<std::int16_t> wavCM(static_cast<std::size_t>(spec.nChan) * nOut);
     std::vector<std::int16_t> row(static_cast<std::size_t>(spec.nChan) * nOut);
     std::vector<std::int16_t> leadRow(static_cast<std::size_t>(spec.nChan));
@@ -157,6 +166,9 @@ inline std::int64_t extractSpikeWindows(std::FILE* fil,
         const std::int64_t startSample =
             static_cast<std::int64_t>(timestampAt(i)) - spec.peakSample;
         bool got = false;
+        const double frac = (spec.offsets && up == 1) ? static_cast<double>(spec.offsets[i]) : 0.0;
+        const bool   fr   = frac != 0.0;                      // cut at a fractional time (the .rsf)
+        const int    mg   = fr ? kSupersampleMargin : mgUp;
         // With the transform, also hold the sample before the window (its seed).
         const std::int64_t lead =
             (spec.applyTransform && spec.temporalDiff && spec.seedFromPrevious
@@ -193,7 +205,24 @@ inline std::int64_t extractSpikeWindows(std::FILE* fil,
                 && last <= bufStart + bufCount) {
                 const std::int16_t* base =
                     buf.data() + static_cast<std::size_t>(startSample - bufStart) * frameElems;
-                if (up == 1) {
+                if (up == 1 && fr) {
+                    // The raw window with its margins, each channel through the spline at
+                    // the fractional times, from the sample before the window (the seed).
+                    const int nRaw = spec.nSamp + mgLo + mgHi;
+                    const std::int16_t* rb = base - static_cast<std::size_t>(mgLo) * frameElems;
+                    scratch.x.resize(static_cast<std::size_t>(nRaw));
+                    ticks.resize(static_cast<std::size_t>(spec.nSamp) + 1);
+                    for (int ci = 0; ci < spec.nChan; ++ci) {
+                        for (int s = 0; s < nRaw; ++s)
+                            scratch.x[static_cast<std::size_t>(s)] =
+                                rb[static_cast<std::size_t>(s) * frameElems + spec.groupChannels[ci]];
+                        fractionalChannel(scratch.x.data(), nRaw, mgLo, frac, ticks.data(), spec.nSamp + 1, -1, scratch);
+                        leadRow[static_cast<std::size_t>(ci)] = roundToInt16(ticks[0]);
+                        for (int s = 0; s < spec.nSamp; ++s)
+                            wavCM[static_cast<std::size_t>(ci) * spec.nSamp + s] =
+                                roundToInt16(ticks[static_cast<std::size_t>(s) + 1]);
+                    }
+                } else if (up == 1) {
                     for (int s = 0; s < spec.nSamp; ++s)
                         for (int ci = 0; ci < spec.nChan; ++ci)
                             wavCM[static_cast<std::size_t>(ci) * spec.nSamp + s] =
@@ -248,7 +277,7 @@ inline std::int64_t extractSpikeWindows(std::FILE* fil,
             // The seed exists when the raw sample before the window was read: with
             // the lead sample, or (super-sampled) the tick before the window when the
             // low margin holds at least one raw sample.
-            const bool haveSeed = up == 1 ? (lead != 0) : (mgLo >= 1 && spec.seedFromPrevious);
+            const bool haveSeed = (up == 1 && !fr) ? (lead != 0) : (mgLo >= 1 && spec.seedFromPrevious);
             if (spec.applyTransform && up > 1) {
                 // Super-sampled: the transform on the interpolant, in double, rounded once.
                 const std::vector<double>& src = spec.temporalDiff ? dupCM : upCM;

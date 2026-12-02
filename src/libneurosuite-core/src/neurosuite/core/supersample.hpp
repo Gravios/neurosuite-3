@@ -236,6 +236,21 @@ inline void supersampleChannel(const double* raw, int nRaw, int margin, int fact
     }
 }
 
+// One channel at the acquisition rate, cut at a FRACTIONAL time: raw[0..nRaw)
+// as above (index `margin` is the window's first sample); out[k] is the natural
+// cubic spline through the raw samples at margin + firstSample + k + frac,
+// k = 0 .. nOut-1 (firstSample -1 gives the sample before the window first).
+// With frac 0 it is the raw samples themselves (the spline is exact at them).
+// The .rsf's cut (spike_extract.hpp, SpikeWindowSpec::offsets); fiber-kit's
+// neuro_io.cut_fractional is the same arithmetic.
+inline void fractionalChannel(const double* raw, int nRaw, int margin, double frac,
+                              double* out, int nOut, int firstSample, SupersampleScratch& s)
+{
+    naturalSplineCoeffs(raw, nRaw, s);
+    for (int k = 0; k < nOut; ++k)
+        out[k] = splineAt(raw, nRaw, s, margin + firstSample + k + frac);
+}
+
 inline std::int16_t roundToInt16(double v)
 {
     const double r = std::nearbyint(v);

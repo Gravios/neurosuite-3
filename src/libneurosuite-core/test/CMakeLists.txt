@@ -155,6 +155,13 @@ target_include_directories(core_test_pcatree
     PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../src")
 add_test(NAME core_test_pcatree COMMAND core_test_pcatree)
 
+# The .rsf, the sub-sample part of each spike time (neurofileio): round trip, the files
+# refused, the name beside a .res, and the fallback to zero offsets.
+add_executable(core_test_rsf rsf_test.cpp)
+target_compile_features(core_test_rsf PRIVATE cxx_std_20)
+target_link_libraries(core_test_rsf PRIVATE Neurosuite::core)
+add_test(NAME core_test_rsf COMMAND core_test_rsf)
+
 # Running mean/std summaries (running_stats.hpp): the lineage node payload math —
 # meanStdOfRecords + the EXACT weighted combine combineMeanStd.  Headline invariant:
 # combine(A,B) == summary(A∪B), which is why a node keeps no spikes.  Header-only.

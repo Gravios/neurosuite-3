@@ -19,6 +19,7 @@ naming scheme, `SESSION.<type>.<method>.N` — start with
 | [Naming convention](naming.md) | `<base>.<type>.<method>.<group>` and how readers resolve it |
 | [Databank layout](databank.md) | Which directory each file is in: `databank:` in the session YAML, `flat` and `units/probe_<PPPP>/spk_group_<GGGG>/` |
 | [`.res.<method>.N`](res.md) | Spike times (shared by all methods of a group) |
+| [`.rsf.<method>.N`](rsf.md) | The sub-sample part of each spike time, beside the `.res` |
 | [`.spk.<method>.N`](spk.md) | Spike waveforms |
 | [`.fet.<method>.N`](fet.md) | Feature vectors |
 | [`.pca.<method>.N`](pca.md) | PCA basis |

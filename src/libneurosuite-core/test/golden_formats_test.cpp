@@ -3,7 +3,8 @@
 // test/golden/ holds one small file per format, written by neurofileio's C++
 // writers: golden.wti.1 (v1), golden.wti.2 (v2, with parents),
 // golden.wtf.standard.1, golden.wtl.1 (v2 summaries), golden.eap.1,
-// golden.tcl.1 and golden.spkc.standard.1.  spkc_fit_cases.bin (written by
+// golden.tcl.1, golden.spkc.standard.1 and golden.rsf.1.  rsf_cut_case.* is a recording,
+// times with sub-sample offsets and the windows cut there.  spkc_fit_cases.bin (written by
 // fiber-kit) holds collision records and the partner fit expected of them.  fk.wti.1, fk.wti.2 and fk.wtl.1 (v1, spike lists) are written
 // by fiber-kit's neuro_io.  fiber-kit ships byte-identical copies of all of
 // them (test/test_golden_formats.py); contract.yaml records their hashes.
@@ -21,6 +22,7 @@
 // two in step.
 #include "neurosuite/core/decollide_fit.hpp"
 #include "neurosuite/core/pcatree.hpp"
+#include "neurosuite/core/spike_extract.hpp"
 #include <cstdlib>
 #include <algorithm>
 #include <cstring>
@@ -205,6 +207,68 @@ static bool writeFitCase(const fs::path& d) {
     return static_cast<bool>(out) && pt::write((d / "pct_fit_case.pct").string(), fitTree(rec));
 }
 
+// golden.rsf.1: offsets exact in float32, both ends of the range.
+static nf::RsfFile rsf() {
+    nf::RsfFile f;
+    f.group = 3;
+    f.offsets = {0.0f, 0.25f, -0.5f, 0.5f, -0.125f, 0.375f, 0.0f};
+    return f;
+}
+
+// rsf_cut_case.fil / .res / .rsf / .spk: a recording from an integer formula, spike times
+// with sub-sample offsets, and the windows extractSpikeWindows cuts there (raw, base rate).
+// fiber-kit's neuro_io.cut_fractional must cut the same bytes.
+static constexpr int RC_T = 600, RC_TC = 5, RC_NS = 16, RC_PEAK = 6;
+static const std::vector<int> kRcChans = {4, 1, 2};
+static std::vector<int16_t> rcFil() {
+    std::vector<int16_t> f(static_cast<size_t>(RC_T) * RC_TC);
+    for (int t = 0; t < RC_T; ++t)
+        for (int ch = 0; ch < RC_TC; ++ch) {
+            const int u = (t * (ch + 3)) % 97 - 48;                 // a triangle-ish wave
+            const int w = ((t / 7 + ch) % 5) * 40 - 80;
+            f[static_cast<size_t>(t) * RC_TC + ch] = static_cast<int16_t>(u * 25 + w + ((t * 13 + ch * 7) % 9) - 4);
+        }
+    return f;
+}
+static std::vector<int64_t> rcRes() { return {RC_PEAK, RC_PEAK + 1, 40, 41, 120, 233, 400, RC_T - RC_NS + RC_PEAK}; }
+static std::vector<float>   rcOff() { return {0.25f, -0.5f, 0.5f, 0.0f, -0.375f, 0.125f, 0.4375f, -0.25f}; }
+static std::vector<int16_t> rcCut(const fs::path& filPath) {
+    const std::vector<int64_t> ts = rcRes();
+    const std::vector<float> off = rcOff();
+    neurosuite::core::SpikeWindowSpec spec;
+    spec.nSamp = RC_NS; spec.peakSample = RC_PEAK; spec.totalNbChannels = RC_TC;
+    spec.groupChannels = kRcChans.data(); spec.nChan = static_cast<int>(kRcChans.size());
+    spec.offsets = off.data();
+    std::vector<int16_t> out;
+    std::FILE* f = std::fopen(filPath.string().c_str(), "rb");
+    if (!f) return out;
+    neurosuite::core::extractSpikeWindows(f, static_cast<int64_t>(ts.size()), spec,
+        [&](int64_t i) { return ts[static_cast<size_t>(i)]; },
+        [&](int64_t, const int16_t* r) { out.insert(out.end(), r, r + RC_NS * kRcChans.size()); });
+    std::fclose(f);
+    return out;
+}
+static bool writeRsfCase(const fs::path& d) {
+    const std::vector<int16_t> fil = rcFil();
+    {
+        std::ofstream o(d / "rsf_cut_case.fil", std::ios::binary);
+        o.write(reinterpret_cast<const char*>(fil.data()), static_cast<std::streamsize>(fil.size() * 2));   // reinterpret_cast: raw int16
+    }
+    const std::vector<int64_t> ts = rcRes();
+    {
+        std::ofstream o(d / "rsf_cut_case.res", std::ios::binary);
+        o.write(reinterpret_cast<const char*>(ts.data()), static_cast<std::streamsize>(ts.size() * 8));     // reinterpret_cast: raw int64
+    }
+    nf::RsfFile r;
+    r.group = 1;
+    r.offsets = rcOff();
+    if (!nf::writeRsf((d / "rsf_cut_case.rsf").string(), r)) return false;
+    const std::vector<int16_t> spk = rcCut(d / "rsf_cut_case.fil");
+    std::ofstream o(d / "rsf_cut_case.spk", std::ios::binary);
+    o.write(reinterpret_cast<const char*>(spk.data()), static_cast<std::streamsize>(spk.size() * 2));        // reinterpret_cast: raw int16
+    return static_cast<bool>(o) && !spk.empty();
+}
+
 static bool writeAll(const fs::path& d) {
     const std::string b = (d / "golden").string();
     return nf::writeWti(b + ".wti.1", wti(false))
@@ -214,12 +278,13 @@ static bool writeAll(const fs::path& d) {
         && nf::writeEap(b + ".eap.1", EAP_N, EAP_T, EAP_GROUP, EAP_FLAGS, eap())
         && nf::writeTcl(b + ".tcl.1", tcl())
         && nf::writeSpkc(b + ".spkc.standard.1", spkc())
-        && pt::write(b + ".pct.1", pctTree());
+        && pt::write(b + ".pct.1", pctTree())
+        && nf::writeRsf(b + ".rsf.1", rsf());
 }
 
 static const char* const kFiles[] = {"golden.wti.1", "golden.wti.2", "golden.wtf.standard.1",
                                      "golden.wtl.1", "golden.eap.1", "golden.tcl.1",
-                                     "golden.spkc.standard.1", "golden.pct.1"};
+                                     "golden.spkc.standard.1", "golden.pct.1", "golden.rsf.1"};
 
 static std::string slurp(const fs::path& p) {
     std::ifstream in(p, std::ios::binary);
@@ -245,7 +310,7 @@ int main(int argc, char** argv) {
     const fs::path golden = argv[1];
     if (argc > 2 && std::string(argv[2]) == "--write") {
         fs::create_directories(golden);
-        if (!writeAll(golden) || !writeFitCase(golden)) { std::printf("cannot write into %s\n", golden.c_str()); return 1; }
+        if (!writeAll(golden) || !writeFitCase(golden) || !writeRsfCase(golden)) { std::printf("cannot write into %s\n", golden.c_str()); return 1; }
         std::printf("wrote the golden files into %s\n", golden.c_str());
         return 0;
     }
@@ -318,6 +383,24 @@ int main(int argc, char** argv) {
                 && x.evalAligned == y.evalAligned && x.evalStored == y.evalStored;
         }
         check(same, "golden.pct.1: every field of every node");
+    }
+    // golden.rsf.1: every offset.
+    {
+        const nf::RsfFile g = nf::readRsf(b + ".rsf.1"), w = rsf();
+        check(g.ok && g.group == w.group && g.flags == 0 && g.offsets == w.offsets, "golden.rsf.1: header and every offset");
+    }
+    // rsf_cut_case: the recording, times and offsets are the formula's, and extractSpikeWindows
+    // cuts the committed windows from them again.
+    {
+        const std::vector<int16_t> fil = rcFil();
+        const std::string f = slurp(golden / "rsf_cut_case.fil");
+        check(f.size() == fil.size() * 2 && std::memcmp(f.data(), fil.data(), f.size()) == 0, "rsf_cut_case.fil: the formula's recording");
+        const nf::RsfFile r = nf::readRsf((golden / "rsf_cut_case.rsf").string());
+        check(r.ok && r.offsets == rcOff(), "rsf_cut_case.rsf: the offsets");
+        const std::vector<int16_t> cut = rcCut(golden / "rsf_cut_case.fil");
+        const std::string spk = slurp(golden / "rsf_cut_case.spk");
+        check(!cut.empty() && spk.size() == cut.size() * 2 && std::memcmp(spk.data(), cut.data(), spk.size()) == 0,
+              "rsf_cut_case.spk: extractSpikeWindows cuts the committed windows at the fractional times");
     }
     // pct_fit_case: the records are the formula's, and fitNode fits the committed nodes again.
     {

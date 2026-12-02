@@ -29,6 +29,7 @@ This is the sibling of the cluster/spike document reference, [DOCUMENT_MODEL.md]
 | `.lfp` / `.eeg` | binary | `int16`, interleaved | same as `.dat` | downsampled LFP (`.eeg` = legacy name for `.lfp`) |
 | `.fil` | binary | `int16`, interleaved | same as `.dat` | high-pass-filtered signal `.spk` is cut from |
 | `.res(.N)` | text **or** binary | `int64` timestamps | `readRes`/`readResBinary`/`readResAuto` · `writeRes`/`writeResBinary` | one sample-index timestamp per spike |
+| `.rsf(.N)` | binary, 32 B header | `float32` per `.res` row | `readRsf` · `writeRsf` · `rsfPathForRes` · `rsfOffsetsFor` | the sub-sample part of each spike time ([rsf.md](../../../doc/ndmanager-plugins/formats/rsf.md)); the cut: `SpikeWindowSpec::offsets` |
 | `.clu(.N)` | text **or** binary | `int32` ids (+`int32` count) | `readClu`/`readCluBinary` · `writeClu`/`writeCluBinary` | per-spike cluster id; first value = cluster count |
 | `.fet(.N)` | text **or** binary | **binary `int64`** / text ASCII ints | `readFet`/`readFetBinary` · `writeFetBinary` | PCA feature vectors, row-major |
 | `.spk(.N)` | binary | `int16` | `readSpk`/`readSpkRecords` · `writeSpk` | windowed spike waveforms |

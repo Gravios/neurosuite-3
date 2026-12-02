@@ -35,7 +35,7 @@ namespace contract {
 
 // Bumped whenever a value below changes, so two contract.yaml files can be
 // compared by one number first.
-inline constexpr int kContractVersion = 5;   // 5: the .pct (pcatree.hpp)
+inline constexpr int kContractVersion = 6;   // 5: the .pct (pcatree.hpp); 6: the .rsf (neurofileio)
 
 // The ndm-plugin-protocol this build speaks; ndmanager skips a plugin that
 // declares a newer one.
@@ -65,6 +65,7 @@ inline std::vector<FormatVersion> formats() {
         {"spkc", kSpkcVersion, kSpkcVersion},
         {"nst", core::kNsteVersion, core::kNsteVersion},
         {"pct", static_cast<int>(pcatree::kVersion), static_cast<int>(pcatree::kVersion)},
+        {"rsf", kRsfVersion, kRsfVersion},
     };
 }
 

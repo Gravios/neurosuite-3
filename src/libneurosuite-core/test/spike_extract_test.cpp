@@ -217,6 +217,101 @@ int main() {
         check(restSame, "the two conventions differ only in sample 0");
     }
 
+    // ── sub-sample spike times (the .rsf): SpikeWindowSpec::offsets ──
+    {
+        // (a) offsets of 0 cut exactly what no offsets cut, raw and every transform
+        const std::vector<float> zeros(ts.size(), 0.0f);
+        bool same = true;
+        for (SdiffOrder order : {SdiffOrder::None, SdiffOrder::First, SdiffOrder::AllPairs})
+            for (bool tf : {false, true}) {
+                std::vector<std::vector<int16_t>> a, b;
+                for (int k = 0; k < 2; ++k) {
+                    SpikeWindowSpec spec;
+                    spec.nSamp = nSamp; spec.peakSample = peak; spec.totalNbChannels = totalCh;
+                    spec.groupChannels = chans.data(); spec.nChan = static_cast<int>(chans.size());
+                    spec.applyTransform = tf; spec.order = order;
+                    if (k) spec.offsets = zeros.data();
+                    std::FILE* f = std::fopen(path, "rb");
+                    auto& dst = k ? b : a;
+                    extractSpikeWindows(f, static_cast<int64_t>(ts.size()), spec,
+                        [&](int64_t i) { return ts[static_cast<size_t>(i)]; },
+                        [&](int64_t, const int16_t* r) { dst.emplace_back(r, r + nSamp * chans.size()); });
+                    std::fclose(f);
+                }
+                same &= a == b;
+            }
+        check(same, "offsets of 0 cut the same bytes as no offsets (raw and stderiv)");
+
+        // (b) a smooth recording: a window cut at ts + frac is the signal at those times
+        //     (within 2 units; the spline is exact only for polynomials of degree <= 3)
+        const int64_t nT = 3000;
+        const int tc = 3;
+        std::vector<int16_t> sm(static_cast<size_t>(nT) * tc);
+        auto sig = [](double t, int ch) { return 2000.0 * std::sin(0.11 * t + ch) + 700.0 * std::cos(0.031 * t * (ch + 1)); };
+        for (int64_t t = 0; t < nT; ++t)
+            for (int ch = 0; ch < tc; ++ch)
+                sm[static_cast<size_t>(t) * tc + ch] = static_cast<int16_t>(std::lround(sig(static_cast<double>(t), ch)));
+        const char* sp = "spike_extract_test_smooth.fil";
+        std::FILE* ws = std::fopen(sp, "wb");
+        std::fwrite(sm.data(), sizeof(int16_t), sm.size(), ws);
+        std::fclose(ws);
+        const std::vector<int> c3 = {2, 0, 1};
+        const std::vector<int64_t> t3 = {peak, 300, 301, 1200, nT - nSamp + peak};
+        const std::vector<float> fr = {0.25f, -0.5f, 0.5f, 0.125f, -0.3f};
+        SpikeWindowSpec spec;
+        spec.nSamp = nSamp; spec.peakSample = peak; spec.totalNbChannels = tc;
+        spec.groupChannels = c3.data(); spec.nChan = 3; spec.offsets = fr.data();
+        std::FILE* f = std::fopen(sp, "rb");
+        double worst = 0;
+        int64_t oor = -1;
+        std::vector<std::vector<int16_t>> raw;
+        extractSpikeWindows(f, static_cast<int64_t>(t3.size()), spec,
+            [&](int64_t i) { return t3[static_cast<size_t>(i)]; },
+            [&](int64_t i, const int16_t* r) {
+                raw.emplace_back(r, r + nSamp * 3);
+                const double t0 = static_cast<double>(t3[static_cast<size_t>(i)] - peak) + fr[static_cast<size_t>(i)];
+                for (int s = 0; s < nSamp; ++s)
+                    for (int ci = 0; ci < 3; ++ci) {
+                        // an edge window lacks the margin on one side: compare its interior only
+                        if ((i == 0 && s < 2) || (i == 4 && s > nSamp - 3)) continue;
+                        worst = std::max(worst, std::fabs(r[s * 3 + ci] - sig(t0 + s, c3[static_cast<size_t>(ci)])));
+                    }
+            }, &oor);
+        std::fclose(f);
+        check(oor == 0 && worst <= 2.0, "a window cut at a fractional time is the signal there (worst "
+                                        + std::to_string(worst) + ")");
+        // (c) with the transform, the stderiv of the fractional cut: the same transform applied to the
+        //     fractionally cut raw samples, seeded with the fractional sample before the window
+        spec.applyTransform = true; spec.order = SdiffOrder::First;
+        f = std::fopen(sp, "rb");
+        bool tfOk = true;
+        SupersampleScratch sc;
+        extractSpikeWindows(f, static_cast<int64_t>(t3.size()), spec,
+            [&](int64_t i) { return t3[static_cast<size_t>(i)]; },
+            [&](int64_t i, const int16_t* r) {
+                if (i == 0 || i == 4) return;                 // the edges: (b)
+                const int64_t w0 = t3[static_cast<size_t>(i)] - peak;
+                const int mgr = kSupersampleMargin, nRaw = nSamp + 2 * mgr;
+                std::vector<int16_t> cm(static_cast<size_t>(nSamp) * 3), lead(3), sd(3);
+                std::vector<double> x(static_cast<size_t>(nRaw)), out(static_cast<size_t>(nSamp) + 1);
+                for (int ci = 0; ci < 3; ++ci) {
+                    for (int k = 0; k < nRaw; ++k)
+                        x[static_cast<size_t>(k)] = sm[static_cast<size_t>(w0 - mgr + k) * tc + c3[static_cast<size_t>(ci)]];
+                    fractionalChannel(x.data(), nRaw, mgr, fr[static_cast<size_t>(i)], out.data(), nSamp + 1, -1, sc);
+                    lead[static_cast<size_t>(ci)] = roundToInt16(out[0]);
+                    for (int s = 0; s < nSamp; ++s) cm[static_cast<size_t>(ci) * nSamp + s] = roundToInt16(out[static_cast<size_t>(s) + 1]);
+                }
+                stderivSeed(SdiffOrder::First, lead.data(), 3, sd.data());
+                applyStderivTransform(SdiffOrder::First, cm.data(), 3, nSamp, cm.data(), nullptr, sd.data());
+                for (int s = 0; s < nSamp; ++s)
+                    for (int ci = 0; ci < 3; ++ci)
+                        tfOk &= r[s * 3 + ci] == cm[static_cast<size_t>(ci) * nSamp + s];
+            });
+        std::fclose(f);
+        check(tfOk, "with a transform, a fractional window is the transform of the fractionally cut samples");
+        std::remove(sp);
+    }
+
     // detectStderivSeeding tells the two conventions apart from a stored file
     {
         std::vector<int64_t> many;

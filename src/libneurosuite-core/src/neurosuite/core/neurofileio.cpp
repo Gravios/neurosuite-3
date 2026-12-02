@@ -6,6 +6,7 @@
 #include "fileops.hpp"   // replaceFile / processId (ReplacingFile)
 
 #include <charconv>
+#include <cmath>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
@@ -996,6 +997,93 @@ int64_t spkcFind(const SpkcFile& f, int64_t row)
 {
     const auto it = std::lower_bound(f.rows.begin(), f.rows.end(), row);
     return (it != f.rows.end() && *it == row) ? static_cast<int64_t>(it - f.rows.begin()) : -1;
+}
+
+// ── .rsf ───────────────────────────────────────────────────────────────────────
+namespace {
+bool rsfOffsetsValid(const std::vector<float>& v)
+{
+    for (const float x : v)
+        if (!std::isfinite(x) || x < -0.5f || x > 0.5f) return false;
+    return true;
+}
+} // namespace
+
+RsfFile readRsf(const std::string& path)
+{
+    RsfFile f;
+    std::ifstream in(path, std::ios::binary);
+    if (!in) return f;
+    unsigned char magic[4] = {0, 0, 0, 0};
+    in.read(reinterpret_cast<char*>(magic), 4);
+    if (!in || magic[0] != 'R' || magic[1] != 'S' || magic[2] != 'F'
+        || magic[3] < 1 || magic[3] > kRsfVersion)              // every version from 1 up (contract.yaml)
+        return f;
+    uint64_t nSpikes = 0;
+    uint32_t group = 0, flags = 0;
+    in.read(reinterpret_cast<char*>(&nSpikes), 8);
+    in.read(reinterpret_cast<char*>(&group), 4);
+    in.read(reinterpret_cast<char*>(&flags), 4);
+    in.seekg(12, std::ios::cur);                             // -> 32 B header
+    if (!in) return f;
+    const std::streampos bodyStart = in.tellg();
+    in.seekg(0, std::ios::end);
+    const std::streamoff fileBytes = in.tellg();
+    in.seekg(bodyStart);
+    if (!in || bodyStart < 0 || fileBytes < static_cast<std::streamoff>(bodyStart)) return f;
+    const uint64_t avail = static_cast<uint64_t>(fileBytes - static_cast<std::streamoff>(bodyStart));
+    if (avail % 4 != 0 || nSpikes != avail / 4) return f;    // exactly one float per row: no more, no less
+    f.offsets.resize(static_cast<std::size_t>(nSpikes));
+    if (nSpikes)
+        in.read(reinterpret_cast<char*>(f.offsets.data()), static_cast<std::streamsize>(nSpikes * 4));
+    if (!in || !rsfOffsetsValid(f.offsets)) { f.offsets.clear(); return f; }
+    f.group = static_cast<int>(group);
+    f.flags = flags;
+    f.ok = true;
+    return f;
+}
+
+bool writeRsf(const std::string& path, const RsfFile& f)
+{
+    if (!rsfOffsetsValid(f.offsets) || f.group < 0) return false;
+    ReplacingFile file(path, std::ios::binary);
+    std::ofstream& out = file.out;
+    if (!out) return false;
+    const unsigned char magic[4] = {'R', 'S', 'F', static_cast<unsigned char>(kRsfVersion)};
+    out.write(reinterpret_cast<const char*>(magic), 4);
+    const uint64_t n = f.offsets.size();
+    const uint32_t group = static_cast<uint32_t>(f.group);
+    out.write(reinterpret_cast<const char*>(&n), 8);
+    out.write(reinterpret_cast<const char*>(&group), 4);
+    out.write(reinterpret_cast<const char*>(&f.flags), 4);
+    const char pad[12] = {};
+    out.write(pad, 12);
+    if (n) out.write(reinterpret_cast<const char*>(f.offsets.data()), static_cast<std::streamsize>(n * 4));
+    return file.commit();
+}
+
+std::string rsfPathForRes(const std::string& resPath)
+{
+    const std::size_t slash = resPath.find_last_of("/\\");
+    const std::size_t from = slash == std::string::npos ? 0 : slash + 1;
+    const std::size_t mid = resPath.rfind(".res.");
+    if (mid != std::string::npos && mid >= from)
+        return resPath.substr(0, mid) + ".rsf." + resPath.substr(mid + 5);
+    if (resPath.size() >= 4 && resPath.size() - 4 >= from && resPath.compare(resPath.size() - 4, 4, ".res") == 0)
+        return resPath.substr(0, resPath.size() - 4) + ".rsf";
+    return {};
+}
+
+std::vector<float> rsfOffsetsFor(const std::string& resPath, int64_t nSpikes, bool* found)
+{
+    if (found) *found = false;
+    std::vector<float> z(static_cast<std::size_t>(std::max<int64_t>(0, nSpikes)), 0.0f);
+    const std::string p = rsfPathForRes(resPath);
+    if (p.empty()) return z;
+    RsfFile f = readRsf(p);
+    if (!f.ok || static_cast<int64_t>(f.offsets.size()) != nSpikes) return z;
+    if (found) *found = true;
+    return std::move(f.offsets);
 }
 
 // ── .spkr — sparse residual waveforms (see neurofileio.h) ───────────────────
