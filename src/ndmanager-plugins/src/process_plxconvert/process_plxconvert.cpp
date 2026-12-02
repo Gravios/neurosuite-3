@@ -70,7 +70,7 @@
  *                                event-channel summaries, OmniPlex device
  *                                settings, problems found — plus the
  *                                acquisitionSystem values for the session YAML
- *                                (merged by ndm_plx2dat / process_plxyaml.py).
+ *                                (merged by ndm_plx2dat / process_sourceyaml.py).
  *
  * Timeline: every block lands at round((timestamp − t0) / ticksPerSample), so a
  * paused recording keeps its true time base (gaps are zero-filled and listed)

@@ -31,7 +31,7 @@
 #//   ndm_setupgroups or the Probes tab in ndmanager after conversion.
 #//
 #//   Backed by process_plxconvert (C++, no dependencies: parses the file,
-#//   writes the .dat and SESSION.plexon.yaml) and process_plxyaml.py (merges
+#//   writes the .dat and SESSION.plexon.yaml) and process_sourceyaml.py (merges
 #//   that metadata into the session YAML; ruamel.yaml optional — keeps the
 #//   comments of the session YAML when installed).
 #//
@@ -102,10 +102,10 @@ case "${exportSpikes,,}" in false|0|no|off) options+=(--no-spikes) ;; esac
 
 # Locate the Python helper alongside this script, or in PATH
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-PY_HELPER="${SCRIPT_DIR}/process_plxyaml.py"
-[ -f "$PY_HELPER" ] || PY_HELPER="$(command -v process_plxyaml.py)"
+PY_HELPER="${SCRIPT_DIR}/process_sourceyaml.py"
+[ -f "$PY_HELPER" ] || PY_HELPER="$(command -v process_sourceyaml.py)"
 [ -n "$PY_HELPER" ] || {
-    echo_error "process_plxyaml.py not found next to $program or in PATH"; exit $GENERAL_ERROR; }
+    echo_error "process_sourceyaml.py not found next to $program or in PATH"; exit $GENERAL_ERROR; }
 
 # ── Run conversion ─────────────────────────────────────────────────────────────
 
@@ -116,7 +116,7 @@ check_command_status process_plxconvert
 # ── Merge metadata into the session YAML ───────────────────────────────────────
 
 python3 "$PY_HELPER" --param-file "$yamlfile" --meta "$session.plexon.yaml"
-check_command_status process_plxyaml.py
+check_command_status process_sourceyaml.py
 
 echo_info "Conversion complete: $session.dat, $session.$evtId.evt"
 echo_info "Next steps:"

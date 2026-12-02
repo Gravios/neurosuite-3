@@ -24,7 +24,7 @@ Two programs do the work:
   `session.dat`, the event file `session.plx.evt`, one file per extra
   continuous stream, Plexon's online spikes and the metadata file
   `session.plexon.yaml`.
-- **`process_plxyaml.py`** merges that metadata into the session YAML. With
+- **`process_sourceyaml.py`** merges that metadata into the session YAML. With
   `ruamel.yaml` installed the YAML keeps its comments and layout; otherwise
   PyYAML rewrites it and the step says so.
 

@@ -12,7 +12,7 @@ Reads a European Data Format file (EDF, EDF+C, or EDF+D with gaps) and writes
                     "gap start" / "gap end" around the zero-filled gaps
   --meta FILE       a sourceRecording block (header, per-channel table,
                     segments, gaps, events, findings) in the layout
-                    process_plxyaml.py merges into the session YAML
+                    process_sourceyaml.py merges into the session YAML
 
 Counts are the file's own: no rescaling.  A channel whose physical range is
 inverted (physical minimum > physical maximum, a negative gain) is negated

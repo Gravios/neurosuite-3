@@ -202,7 +202,7 @@ so. ParameterYamlWriter (ndmanager), `ndm_xml2yaml` and `process_aomconvert`
 (`ndm_aom2dat`) follow this rule. The check is `flatGroupFilesExist(dir, name)` (`flat_group_files_exist`,
 `ndm_flat_group_files`). A YAML that is edited or saved over keeps the key it
 has, so a session without one stays flat. This includes the steps that rewrite it:
-`ndm_setupgroups`, and `ndm_plx2dat` and `ndm_edf2lfp` (`process_plxyaml.py`).
+`ndm_setupgroups`, and `ndm_plx2dat` and `ndm_edf2lfp` (`process_sourceyaml.py`).
 
 ## Changing a group's probe
 

@@ -366,7 +366,7 @@ programs:
     help: |-
       Convert a Plexon recording (.plx or .pl2, OmniPlex or MAP) to SESSION.dat
       and SESSION.plx.evt, and record its metadata in this YAML (process_plxconvert writes the .dat
-      and SESSION.plexon.yaml; process_plxyaml.py merges the metadata here).
+      and SESSION.plexon.yaml; process_sourceyaml.py merges the metadata here).
 
       One continuous stream is exported as raw int16 counts (no rescaling),
       interleaved, sample-major.  The timeline is rebuilt from the block
@@ -463,7 +463,7 @@ programs:
       Convert an EDF / EDF+ recording (EEG, polysomnography; EDF, EDF+C or
       discontinuous EDF+D) to SESSION.lfp and SESSION.edf.evt, and record its
       header in this YAML (process_edfconvert.py writes the .lfp, the .evt and
-      SESSION.edf.yaml; process_plxyaml.py merges the metadata here).
+      SESSION.edf.yaml; process_sourceyaml.py merges the metadata here).
 
       The data channels are exported as the file's int16 counts (no
       rescaling), interleaved, sample-major, at the file's sampling rate.  The

@@ -4,7 +4,7 @@
   * process_aomconvert writes a new session YAML: it names the layout -- units in an empty
     directory, flat in one that already holds a group file of the session (s.clu.1) -- and the
     session schema 1.1; ndm_resolve_io reads the layout back, and PyYAML reads the whole file;
-  * process_setupgroups and process_plxyaml.py rewrite an existing YAML: the key survives, in
+  * process_setupgroups and process_sourceyaml.py rewrite an existing YAML: the key survives, in
     flow or block form, and still reads as units;
   * process_setupgroups refuses new groups that would put a group whose files are in
     units/probe_0001/spk_group_0001/ under another probe (they would be left behind), and a
@@ -116,14 +116,14 @@ def rewriters(td):
         with open(meta, "w") as fh:
             fh.write("sourceRecording:\n  header: {comment: test}\n"
                      "  export: {sessionFiles: [{extension: dat, samplingRate: 20000}]}\n")
-        r = subprocess.run([sys.executable, os.path.join(SCRIPTS, "process_plxyaml.py"),
+        r = subprocess.run([sys.executable, os.path.join(SCRIPTS, "process_sourceyaml.py"),
                             "--param-file", os.path.join(d, "s.yaml"), "--meta", meta],
                            capture_output=True, text=True, timeout=60)
         doc = yaml.safe_load(open(os.path.join(d, "s.yaml")))
         s = nio.session_of_base(os.path.join(d, "s"))
         check(r.returncode == 0 and doc.get("databank") == {"layout": "units", "version": 1}
               and "sourceRecording" in doc and s.ok and s.layout.name == "units",
-              "process_plxyaml.py merges the Plexon metadata (key in %s form): the key survives" % form,
+              "process_sourceyaml.py merges the Plexon metadata (key in %s form): the key survives" % form,
               (r.returncode, r.stderr[-500:]))
 
 

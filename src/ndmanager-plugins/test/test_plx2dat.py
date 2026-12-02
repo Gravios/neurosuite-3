@@ -4,7 +4,7 @@
 Builds synthetic PLX and PL2 files with an independent writer (this file
 re-encodes both layouts from the format notes, so it is a second witness,
 separate from the reader), converts them with process_plxconvert, merges the
-metadata with process_plxyaml.py, and checks:
+metadata with process_sourceyaml.py, and checks:
 
   1. the .dat holds exactly the written int16 samples, interleaved, with the
      recording pause zero-filled at its true position;
@@ -34,7 +34,7 @@ import yaml
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCRIPTS = os.path.normpath(os.path.join(HERE, "..", "scripts"))
-MERGE = os.path.join(SCRIPTS, "process_plxyaml.py")
+MERGE = os.path.join(SCRIPTS, "process_sourceyaml.py")
 BIN = os.environ.get("PROCESS_PLXCONVERT_BIN") or shutil.which("process_plxconvert")
 
 fails = 0

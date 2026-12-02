@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """
-process_plxyaml.py — merge process_plxconvert metadata into the session YAML
+process_sourceyaml.py — merge a converter's metadata into the session YAML
 
-Reads the ``sourceRecording`` block that process_plxconvert writes to
-``<base>.plexon.yaml`` and merges it into the session parameter file:
+Reads the ``sourceRecording`` block a converter writes next to its outputs
+(process_plxconvert: ``<base>.plexon.yaml``; process_edfconvert.py:
+``<base>.edf.yaml``) and merges it into the session parameter file:
 
   - acquisitionSystem   set from sourceRecording.export.acquisitionSystem
                         (nBits, nChannels, samplingRate, voltageRange,
@@ -13,10 +14,10 @@ Reads the ``sourceRecording`` block that process_plxconvert writes to
                         (lfpSamplingRate), when the converter writes one (a
                         converter whose output is the .lfp); every change is
                         printed
-  - generalInfo        date (from the recording date) and description (from
-                        the Plexon file comment), only when still empty
-  - files               one {samplingRate, extension} entry per extra stream
-                        file NeuroScope can read (.pxai, .pxfp, …); an entry
+  - generalInfo         date (from header.recordedAt) and description (from
+                        header.comment), only when still empty
+  - files               one {samplingRate, extension} entry per file in
+                        export.sessionFiles (.pxai, .pxfp, .lfp, …); an entry
                         with the same extension is updated, others are kept
   - sourceRecording     the whole block, replacing an earlier one
 
@@ -25,7 +26,7 @@ otherwise PyYAML rewrites it (comments are lost, and the script says so).
 The file is replaced atomically.
 
 Usage:
-    process_plxyaml.py --param-file SESSION.yaml --meta SESSION.plexon.yaml
+    process_sourceyaml.py --param-file SESSION.yaml --meta SESSION.<source>.yaml
 
 copyright (C) 2026 neurosuite-3 contributors  GPL-3.0-or-later
 """

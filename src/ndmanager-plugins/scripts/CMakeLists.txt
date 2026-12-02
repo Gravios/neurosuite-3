@@ -93,7 +93,7 @@ install(PROGRAMS
     process_estimategeometry.py
     ndm_list.py
     process_setupgroups.py
-    process_plxyaml.py
+    process_sourceyaml.py
     process_edfconvert.py
     kk_build_prior.py
     kk_resolve_prior.py

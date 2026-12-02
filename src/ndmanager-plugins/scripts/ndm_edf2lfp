@@ -31,7 +31,7 @@
 #//   Does NOT write anatomical or spike-detection groups — use
 #//   ndm_setupgroups or the Probes tab in ndmanager after conversion.
 #//
-#//   Backed by process_edfconvert.py (numpy, PyYAML) and process_plxyaml.py
+#//   Backed by process_edfconvert.py (numpy, PyYAML) and process_sourceyaml.py
 #//   (merges the metadata into the session YAML; ruamel.yaml optional —
 #//   keeps the comments of the session YAML when installed).
 #//
@@ -99,7 +99,7 @@ helper() {
     echo "$h"
 }
 CONVERT=$(helper process_edfconvert.py) || exit $GENERAL_ERROR
-MERGE=$(helper process_plxyaml.py) || exit $GENERAL_ERROR
+MERGE=$(helper process_sourceyaml.py) || exit $GENERAL_ERROR
 
 # ── Run conversion ─────────────────────────────────────────────────────────────
 
@@ -110,7 +110,7 @@ check_command_status process_edfconvert.py
 # ── Merge metadata into the session YAML ───────────────────────────────────────
 
 python3 "$MERGE" --param-file "$yamlfile" --meta "$session.edf.yaml"
-check_command_status process_plxyaml.py
+check_command_status process_sourceyaml.py
 
 echo_info "Conversion complete: $session.lfp, $session.$evtId.evt"
 echo_info "Next steps:"

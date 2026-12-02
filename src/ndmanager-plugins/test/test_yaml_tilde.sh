@@ -6,7 +6,7 @@
 # value, it reached the plugins as an argument (process_plxconvert
 # --chunk "~").  This checks read_script_parameter and yaml_read on every
 # spelling of "empty", that text merely containing ~ is untouched, that
-# ${var:-default} falls through to the default, and that process_plxyaml.py
+# ${var:-default} falls through to the default, and that process_sourceyaml.py
 # fills a generalInfo field holding "~".
 #
 # Run from anywhere:  bash src/ndmanager-plugins/test/test_yaml_tilde.sh
@@ -74,15 +74,15 @@ check "yaml_read: \"~\" field is unset"  ""        "$(get desc)"
 check "yaml_read: ~/path unchanged"      "~/lab/notes.txt" "$(get notes)"
 check "yaml_read_key: \"~\" is unset"    ""        "$(get key)"
 
-# process_plxyaml.py fills a generalInfo field that holds "~"
+# process_sourceyaml.py fills a generalInfo field that holds "~"
 cat > sess.plexon.yaml <<'YAML'
 sourceRecording:
   header: {comment: "plexon comment", recordedAt: "2026-10-06T13:55:47"}
   export: {acquisitionSystem: {nChannels: 8}}
 YAML
-python3 "$SCRIPTS/process_plxyaml.py" --param-file sess.yaml --meta sess.plexon.yaml > merge.txt 2>&1
+python3 "$SCRIPTS/process_sourceyaml.py" --param-file sess.yaml --meta sess.plexon.yaml > merge.txt 2>&1
 desc=$(python3 -c "import yaml;print(yaml.safe_load(open('sess.yaml'))['generalInfo']['description'])")
-check "process_plxyaml fills a \"~\" description" "plexon comment" "$desc"
+check "process_sourceyaml fills a \"~\" description" "plexon comment" "$desc"
 
 echo
 [ $fail -eq 0 ] && echo "OK: $ran checks" || echo "FAILED: $fail of $ran"

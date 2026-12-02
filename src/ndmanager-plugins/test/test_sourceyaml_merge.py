@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""process_plxyaml.py merges a converter's metadata into the session YAML.
+"""process_sourceyaml.py merges a converter's metadata into the session YAML.
 
 Checks the sections it sets from sourceRecording.export:
   - acquisitionSystem: every non-null key is set;
@@ -20,7 +20,7 @@ from pathlib import Path
 import yaml
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-MERGE = os.path.join(HERE, "..", "scripts", "process_plxyaml.py")
+MERGE = os.path.join(HERE, "..", "scripts", "process_sourceyaml.py")
 
 SESSION = """\
 acquisitionSystem: {nBits: 16, nChannels: 8, samplingRate: 20000, voltageRange: 20, amplification: 1000, offset: 0}

@@ -22,7 +22,7 @@ Two helpers do the work:
 
 - **`process_edfconvert.py`** (numpy, PyYAML) reads the file, writes
   `session.lfp`, `session.edf.evt` and the metadata file `session.edf.yaml`.
-- **`process_plxyaml.py`**, the same merge [`ndm_plx2dat`](ndm_plx2dat.md)
+- **`process_sourceyaml.py`**, the same merge [`ndm_plx2dat`](ndm_plx2dat.md)
   uses, merges that metadata into the session YAML. With `ruamel.yaml`
   installed the YAML keeps its comments and layout.
 

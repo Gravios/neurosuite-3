@@ -2,7 +2,7 @@
 """Round-trip test for ndm_edf2lfp (EDF / EDF+ → .lfp + .evt + YAML).
 
 Writes synthetic EDF files with its own encoder, runs the step end to end
-(ndm_edf2lfp → process_edfconvert.py → process_plxyaml.py) and compares the
+(ndm_edf2lfp → process_edfconvert.py → process_sourceyaml.py) and compares the
 .lfp, the .evt and the session YAML with expectations computed here:
 
   - EDF+D with a gap: samples at their true place, the gap zero-filled,
