@@ -32,6 +32,7 @@ of channels with mixed rates (fails), existing outputs (step skipped, exit 10).
 Needs numpy and PyYAML.  Exits nonzero on failure (repo test convention).
 """
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -193,9 +194,12 @@ def main():
         acq, sr = doc["acquisitionSystem"], doc["sourceRecording"]
         check("YAML: nChannels 3, samplingRate 8", acq["nChannels"] == 3 and acq["samplingRate"] == 8)
         text = yml.read_text()
+        # Whatever the layout: ruamel keeps the session's flow style ({..., samplingRate: 8, ...}),
+        # PyYAML alone rewrites it as a block (samplingRate: 8 on a line of its own).
         check("YAML: rates written as integers (scripts read them as text)",
-              "samplingRate: 8," in text and "lfpSamplingRate: 8}" in text and "8.0" not in text,
-              str([ln for ln in text.splitlines() if "8.0" in ln][:3]))
+              re.search(r"\bsamplingRate: 8(?![\d.])", text) is not None
+              and re.search(r"\blfpSamplingRate: 8(?![\d.])", text) is not None and "8.0" not in text,
+              str([ln for ln in text.splitlines() if "amplingRate" in ln][:4]))
         uvpc = 17422 / 65535
         check("YAML: voltageRange/amplification = µV per count",
               abs(acq["voltageRange"] * 1e6 / (65536 * acq["amplification"]) - uvpc) < 1e-9)

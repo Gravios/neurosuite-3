@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-02 | [test: the EDF test's integer-rate check does not depend on the YAML layout](#2026-12-02--test-the-edf-tests-integer-rate-check-does-not-depend-on-the-yaml-layout) |
 | 2026-12-02 | [ndm_extractemg: the EMG is estimated band by band and removed only where it is](#2026-12-02--ndm_extractemg-the-emg-is-estimated-band-by-band-and-removed-only-where-it-is) |
 | 2026-12-02 | [test: the units-layout test skips ndm_autoklusta without scikit-learn](#2026-12-02--test-the-units-layout-test-skips-ndm_autoklusta-without-scikit-learn) |
 | 2026-12-02 | [ndm_edf2lfp: EDF / EDF+ recordings to .lfp, .evt and header metadata](#2026-12-02--ndm_edf2lfp-edf--edf-recordings-to-lfp-evt-and-header-metadata) |
@@ -443,6 +444,23 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-02 — test: the EDF test's integer-rate check does not depend on the YAML layout
+
+ndm_test_edf2lfp passes where ruamel.yaml is not installed and the session file is rewritten as a block.
+
+<details>
+<summary>Details</summary>
+
+**Why.** `ndm_test_edf2lfp` failed on CI at "YAML: rates written as integers". The check looked for the text `samplingRate: 8,` and `lfpSamplingRate: 8}`: the test session's flow style, which only ruamel.yaml keeps when `process_sourceyaml.py` rewrites the file. With PyYAML alone (the CI images, which have no ruamel) the file is rewritten as a block, `samplingRate: 8` on a line of its own, and the check failed though the rates were integers.
+
+**Change.** The check looks for `samplingRate: 8` and `lfpSamplingRate: 8` not followed by a digit or a point, in either layout, and still for no `8.0` anywhere.
+
+**Tested.** The test passes with PyYAML alone and with ruamel.yaml 0.19.1 installed. The pattern rejects `samplingRate: 8.0` and `samplingRate: 80`. Lint passes. Not tested: the CI run itself.
+
+</details>
 
 ---
 
