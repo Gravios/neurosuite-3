@@ -118,6 +118,11 @@ times that.
 Memory: one float32 trace per probe for the events (4 bytes × samples),
 and per thread the samples of one segment.
 
+The output gives the model of every probe (windows, the one-source share,
+the flatness, and per band the quiet power, the EMG in the bursts and φ)
+and the time of the passes (`time: the three passes … events and
+waveforms`).
+
 ### Processing: `method: ica`
 
 1. **Identification** (per group, groups in parallel). Reads `idDuration`

@@ -2300,8 +2300,15 @@ int main(int argc, char **argv)
              << totalSamples << " samples)\n"
              << "  nChannels    : " << args.nChannels << "\n"
              << "  samplingRate : " << args.samplingRate << " Hz\n"
-             << "  hpFreq       : " << args.hpFreq << " Hz\n"
-             << "  thresholdFct : " << args.thresholdFactor << "\n"
+             << "  method       : " << (args.methodIca ? "ica" : "bands") << "\n";
+        if (args.methodIca)
+            cout << "  hpFreq       : " << args.hpFreq << " Hz, trace high-pass " << args.traceHpFreq
+                 << " Hz (" << (args.traceProjection ? "projection" : "robust") << ")\n";
+        else
+            cout << "  emgBand      : " << args.bandLow << " - " << args.bandHigh << " Hz\n"
+                 << "  gain         : " << (args.gainMode == 2 ? "full" : args.gainMode == 1 ? "wiener" : "power")
+                 << " over " << args.gainWindowMs << " ms\n";
+        cout << "  thresholdFct : " << args.thresholdFactor << "\n"
              << "  refractory   : " << args.refractorySamples << " samples\n"
              << "  groups       : " << args.groupChannels.size() << "\n";
         for (size_t g = 0; g < args.groupChannels.size(); ++g) {
@@ -2547,9 +2554,13 @@ int main(int argc, char **argv)
 
     prog.endStage();
     if (args.verbose)
-        cout << "time: identification " << pass1Seconds << " s, streaming "
-             << pass2Seconds << " s, events and waveforms "
-             << secondsSince(pass3Start) << " s\n";
+        if (args.methodIca)
+            cout << "time: identification " << pass1Seconds << " s, streaming "
+                 << pass2Seconds << " s, events and waveforms "
+                 << secondsSince(pass3Start) << " s\n";
+        else
+            cout << "time: the three passes " << pass2Seconds << " s, events and waveforms "
+                 << secondsSince(pass3Start) << " s\n";
     progGuard.ok = true;
     prog.finish();
     return EXIT_SUCCESS;

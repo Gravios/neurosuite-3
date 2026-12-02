@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-02 | [ndm_extractemg: the banners name the method and its parameters](#2026-12-02--ndm_extractemg-the-banners-name-the-method-and-its-parameters) |
 | 2026-12-02 | [test: the EDF test's integer-rate check does not depend on the YAML layout](#2026-12-02--test-the-edf-tests-integer-rate-check-does-not-depend-on-the-yaml-layout) |
 | 2026-12-02 | [ndm_extractemg: the EMG is estimated band by band and removed only where it is](#2026-12-02--ndm_extractemg-the-emg-is-estimated-band-by-band-and-removed-only-where-it-is) |
 | 2026-12-02 | [test: the units-layout test skips ndm_autoklusta without scikit-learn](#2026-12-02--test-the-units-layout-test-skips-ndm_autoklusta-without-scikit-learn) |
@@ -444,6 +445,27 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-02 — ndm_extractemg: the banners name the method and its parameters
+
+The step's banner, its parameter lines and process_extractemg -v describe the method in use (bands by default), and list the files a run writes.
+
+<details>
+<summary>Details</summary>
+
+**Why.** `ndm_extractemg`'s banner still read "Extracting EMG component (per-probe FastICA + event detection)" with the bands method as the default, its header comment described FastICA only, and `process_extractemg -v` printed `hpFreq` and "time: identification 0 s" for a method that has neither.
+
+**Changes.**
+- The step's banner: `SESSION - Removing EMG per probe: traces, bursts and events [method=bands]` (the method is read before it, as `ndm_pca` does).
+- Its parameter lines are the chosen method's: for bands the EMG band, the edges, the envelope, the gain, the bursts and when a probe is cleaned; for ica the high-pass, the trace, the ID window, the search, the backend and the flatness. Then the events' parameters, the chunk, and a new `Outputs` line listing the files this run writes.
+- The script's header comment describes both methods and every file.
+- `process_extractemg -v`: `method`, then `emgBand` and `gain` (bands) or `hpFreq`, the trace high-pass and the trace (ica); at the end `time: the three passes … events and waveforms …` for bands. The command page names that line.
+
+**Tested.** The step run on a synthetic 8-channel session with `method` bands and ica: the banners and lines as above, the `Outputs` line following `emgWaveforms: no`, and a rerun finding every output. `ndm_test_extractemg_link`, `ndm_test_extractemg_bands`, `ndm_test_template_parameters` and `ndm_test_pipeline_designer_defs` pass; lint (shellcheck) passes; no compiler warnings. Not tested: nothing reads these lines (no test or script matches the old banner or the old timing line).
+
+</details>
 
 ---
 

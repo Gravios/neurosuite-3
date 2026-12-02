@@ -2,24 +2,35 @@
 
 #////////////////////////////////////////////////////////////////////////////
 #//
-#//   ndm_extractemg — identify, remove and extract EMG events from a .dat
-#//                    on a per-probe basis.
+#//   ndm_extractemg — find the EMG of a .dat per probe, remove it, and
+#//                    write its traces, bursts and events.
 #//
 #//   Reads the session YAML's `probes:` and
 #//   `anatomicalDescription.channelGroups` sections to derive one channel
 #//   group per probe (= union of that probe's anatomical groups, with
-#//   skip=0 channels only), then runs FastICA per probe to identify the
-#//   EMG component, subtracts it from the raw signal to produce a single
-#//   <session>-emgclean.dat covering all probes, and writes per-probe
-#//   .emg.<id>, .res.emg.<id>, .spk.emg.<id> event files (analogous to
-#//   spike .res / .spk).
+#//   skip=0 channels only), and runs process_extractemg on them:
+#//
+#//     method: bands (default)  the EMG as one distant source of one
+#//         loading over the probe, in bursts: its loading from the
+#//         bursts, an estimate per frequency band, and a gain that follows
+#//         its envelope.  Subtracted only in the EMG band and where the
+#//         envelope says it is; outside the bursts the recording is
+#//         unchanged.
+#//     method: ica  FastICA per probe, the most uniform independent
+#//         component, subtracted above traceHpFreq at all times.
+#//
+#//   Written: one <session>-emgclean.dat covering all probes, and per
+#//   probe .emg.<id> (the EMG that was subtracted), .res.emg.<id> and
+#//   .spk.emg.<id> (events, analogous to spike .res / .spk); with bands
+#//   also .flat.emg.<id> (everything with the EMG's loading), .env.emg.<id>
+#//   (the envelope) and .bst.emg.<id> (burst intervals).
 #//
 #//   When `probes:` is empty or absent (legacy sessions, or sessions
 #//   pre-dating the Probe tab), falls back to one group per
 #//   spikeDetection.channelGroups entry — the earlier behaviour.
 #//
-#//   Compute backend (CPU / CUDA / HIP / SYCL / Accelerate) is selected
-#//   via the `backend` parameter; `auto` picks the first available among
+#//   ica: the compute backend (CPU / CUDA / HIP / SYCL / Accelerate) is
+#//   selected via the `backend` parameter; `auto` picks the first available among
 #//   CUDA, HIP, SYCL, falling back to CPU.  `accelerate` (Apple's BLAS on
 #//   macOS) is used only when named.
 #//
@@ -50,7 +61,11 @@ ndm_resolve_session "$@"
 [ "$NDM_SHIFTED" = 0 ] && set -- "$session" "$@"
 param_ext=$(param_file_ext "$session")
 
-print_header "$session - Extracting EMG component (per-probe FastICA + event detection)"
+# The method is in the banner, so it is read first (bands when not given).
+method=$(read_script_parameter $session method)
+method=${method:-bands}
+
+print_header "$session - Removing EMG per probe: traces, bursts and events [method=$method]"
 
 inputs_missing "$session.$param_ext" $session.dat && exit $INPUTS_MISSING
 
@@ -296,26 +311,39 @@ extra=""
 [ "$emgTrace"     = "no" ] && extra="$extra --no-emg-trace"
 [ "$emgWaveforms" = "no" ] && extra="$extra --no-waveforms"
 
+outputs="-emgclean.dat"
+[ "$emgClean" = "no" ] && outputs=""
+[ "$emgTrace" = "yes" ] && outputs="$outputs .emg"
+if [ "$method" = "bands" ]; then
+    [ "$emgTrace" = "yes" ] && outputs="$outputs .flat.emg .env.emg"
+    outputs="$outputs .bst.emg"
+fi
+outputs="$outputs .res.emg"
+[ "$emgWaveforms" = "yes" ] && outputs="$outputs .spk.emg"
+
 echo_info "Channel groups          : $electrodeList"
 echo_info "Probe IDs               : $probeIdList"
 echo_info "Method                  : $method"
 if [ "$method" = "bands" ]; then
-echo_info "EMG band                : $emgBand Hz, edges $bandEdges, envelope from $envelopeFrom Hz"
-echo_info "Gain                    : $gain over ${gainWindowMs} ms; bursts over ${burstFactor} x the quiet envelope"
-echo_info "Cleaned only when       : one source (share >= $minRankOne), flat (cos >= $minFlatness)"
+    echo_info "EMG band                : ${emgBand/,/ - } Hz (nothing removed outside it)"
+    echo_info "Band edges              : $bandEdges Hz"
+    echo_info "Envelope                : from $envelopeFrom Hz, over ${gainWindowMs} ms"
+    echo_info "Gain                    : $gain"
+    echo_info "Bursts                  : envelope power over ${burstFactor} x its quiet level"
+    echo_info "Cleaned only when       : one source (share >= $minRankOne), flat (cos >= $minFlatness)"
 else
-echo_info "High-pass cutoff        : $hpFreq Hz"
-echo_info "EMG trace high-pass     : $traceHpFreq Hz (0 = full band)"
-echo_info "ID window               : ${idStart}s + ${idDuration}s"
-echo_info "Compute backend         : ${backend}"
-echo_info "FastICA search          : ${icaSearch}"
-echo_info "EMG trace               : ${traceMethod}"
-echo_info "Minimum flatness        : ${minFlatness} (cos of the loading with uniform)"
+    echo_info "High-pass cutoff        : $hpFreq Hz"
+    echo_info "EMG trace               : ${traceMethod}, high-pass $traceHpFreq Hz (0 = full band)"
+    echo_info "ID window               : ${idStart}s + ${idDuration}s"
+    echo_info "FastICA search          : ${icaSearch}"
+    echo_info "Compute backend         : ${backend}"
+    echo_info "Cleaned only when       : flat (cos >= $minFlatness)"
 fi
-echo_info "Threshold factor (×σ)   : $thresholdFactor"
-echo_info "Envelope window         : ${envelopeWindowMs} ms"
+echo_info "Event threshold (×σ)    : $thresholdFactor"
+echo_info "Event envelope window   : ${envelopeWindowMs} ms"
 echo_info "Refractory (samples)    : ${refractoryPeriod} (0 = derive from envelope window)"
 echo_info "Streaming chunk         : ${chunkSamples} samples/channel"
+echo_info "Outputs                 :${outputs:+ }${outputs# }"
 
 process_extractemg \
     -n $nChannels \
