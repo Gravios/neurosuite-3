@@ -157,6 +157,8 @@ def parse_tals(raw: bytes):
     return out
 
 
+# ── Values ────────────────────────────────────────────────────────────────────
+
 def rate_value(hz: float):
     """A rate as the session YAML writes it: 512, not 512.0 (scripts read it as text)."""
     return int(hz) if float(hz).is_integer() else hz
@@ -193,27 +195,11 @@ def select_channels(spec: str | None, data_idx: list[int], signals: list[dict], 
     return chosen
 
 
-def partial_path(p: Path) -> Path:
-    return p.with_name(p.name + ".partial")
+# ── Data records ──────────────────────────────────────────────────────────────
 
-
-# ── Conversion ───────────────────────────────────────────────────────────────
-
-def convert(edf: Path, base: Path, meta_path: Path, channels_spec=None, evt_id="edf",
-            keep_patient_id=False) -> dict:
-    if len(evt_id) != 3 or evt_id.isdigit() or not re.fullmatch(r"[A-Za-z0-9_-]{3}", evt_id):
-        raise EdfError(f"evtId {evt_id!r}: NeuroScope needs exactly 3 characters (letters, digits, _ or -), not all digits")
-    h = read_header(edf)
-    sig = h["signals"]
-    findings: list[str] = []
-    dur = h["recordDuration"]
-    if dur <= 0:
-        raise EdfError("data record duration is 0: the file holds annotations only")
-
-    rec_len = sum(s["samplesPerRecord"] for s in sig)
-    rec_bytes = 2 * rec_len
-    size = edf.stat().st_size
-    n_rec, partial = divmod(size - h["headerBytes"], rec_bytes)
+def count_records(h: dict, file_size: int, record_bytes: int, findings: list[str]) -> int:
+    """Number of complete data records to read; disagreements with the header are findings."""
+    n_rec, partial = divmod(file_size - h["headerBytes"], record_bytes)
     if partial:
         findings.append(f"{partial} bytes after the last complete data record are ignored")
     if h["nRecords"] == -1:
@@ -225,52 +211,53 @@ def convert(edf: Path, base: Path, meta_path: Path, channels_spec=None, evt_id="
         n_rec = h["nRecords"]
     if n_rec < 1:
         raise EdfError("the file holds no complete data record")
+    return n_rec
 
-    annot_idx = [i for i, s in enumerate(sig) if s["label"] == ANNOT_LABEL]
-    data_idx = [i for i, s in enumerate(sig) if s["label"] != ANNOT_LABEL]
-    if not data_idx:
-        raise EdfError("the file has no data channels")
-    subtype = h["reserved"][:5] if h["reserved"].startswith(("EDF+C", "EDF+D")) else "EDF"
-    if subtype != "EDF" and not annot_idx:
-        raise EdfError(f"{subtype} file without an '{ANNOT_LABEL}' signal")
-    chosen = select_channels(channels_spec, data_idx, sig, findings)
-    n = sig[chosen[0]]["samplesPerRecord"]
-    if n < 1:
-        raise EdfError("the chosen channels have no samples in a data record")
-    fs = n / dur
-    fs_yaml = rate_value(fs)
-    starts = np.concatenate([[0], np.cumsum([s["samplesPerRecord"] for s in sig])])
 
-    raw = np.memmap(edf, dtype="<i2", mode="r", offset=h["headerBytes"], shape=(n_rec, rec_len))
+def read_timeline(raw: np.ndarray, starts: np.ndarray, annot_idx: list[int], subtype: str,
+                  dur: float, findings: list[str]):
+    """Each record's onset (s) and every annotation as (onset_s, duration_s | None, text).
 
-    # Record onsets and annotations from the TALs
-    onsets = np.full(n_rec, np.nan) if annot_idx else np.arange(n_rec) * dur
-    events = []              # (onset_s, duration_s | None, text)
-    if annot_idx:
-        missing = 0
-        for r in range(n_rec):
-            tals = []
-            for a in annot_idx:
-                tals += parse_tals(raw[r, starts[a]:starts[a + 1]].tobytes())
-            if tals and tals[0][2][:1] == [""]:
-                onsets[r] = tals[0][0]
-                tals[0] = (tals[0][0], tals[0][1], tals[0][2][1:])
-            elif subtype != "EDF":
-                missing += 1
-            for on, du, texts in tals:
-                for t in texts:
-                    t = " ".join(t.split())
-                    if t:
-                        events.append((on, du, t))
-        # A record without its time-keeping annotation follows the one before it.
-        for r in range(n_rec):
-            if np.isnan(onsets[r]):
-                onsets[r] = onsets[r - 1] + dur if r else 0.0
-        if missing:
-            findings.append(f"{missing} data records have no time-keeping annotation: each placed right after the record before it")
+    The first TAL of a record is its time-keeping TAL: its onset is the
+    record's, its first (empty) text is not an annotation.  Without
+    annotation signals the records are contiguous.
+    """
+    n_rec = raw.shape[0]
+    if not annot_idx:
+        return np.arange(n_rec) * dur, []
+    onsets = np.full(n_rec, np.nan)
+    events, missing = [], 0
+    for r in range(n_rec):
+        tals = []
+        for a in annot_idx:
+            tals += parse_tals(raw[r, starts[a]:starts[a + 1]].tobytes())
+        if tals and tals[0][2][:1] == [""]:
+            onsets[r] = tals[0][0]
+            tals[0] = (tals[0][0], tals[0][1], tals[0][2][1:])
+        elif subtype != "EDF":
+            missing += 1
+        for on, du, texts in tals:
+            for t in texts:
+                t = " ".join(t.split())
+                if t:
+                    events.append((on, du, t))
+    # A record without its time-keeping annotation follows the one before it.
+    for r in range(n_rec):
+        if np.isnan(onsets[r]):
+            onsets[r] = onsets[r - 1] + dur if r else 0.0
+    if missing:
+        findings.append(f"{missing} data records have no time-keeping annotation: each placed right after the record before it")
+    return onsets, events
 
-    # Placement on the sample grid
-    t0 = float(onsets.min())         # .lfp sample 0; the first record need not be the earliest
+
+def place_records(onsets: np.ndarray, fs: float, n: int, subtype: str, findings: list[str]):
+    """Sample position of each record, and the contiguous segments and gaps between them.
+
+    Returns (t0, pos, total, segments, gaps): t0 is the time of .lfp sample 0
+    (the earliest onset, which need not be the first record's), segments and
+    gaps are (start, end) sample pairs.
+    """
+    t0 = float(onsets.min())
     exact = (onsets - t0) * fs
     pos = np.rint(exact).astype(np.int64)
     off = np.abs(exact - pos)
@@ -287,7 +274,6 @@ def convert(edf: Path, base: Path, meta_path: Path, channels_spec=None, evt_id="
         findings.append("EDF+C (continuous) file whose record onsets are not contiguous: placed by their onsets")
     total = int(pos.max()) + n
 
-    # Segments and gaps (in samples, on the sorted placement)
     segments, gaps = [], []
     seg_start, seg_end = int(pos[order[0]]), int(pos[order[0]]) + n
     for r in order[1:]:
@@ -298,8 +284,14 @@ def convert(edf: Path, base: Path, meta_path: Path, channels_spec=None, evt_id="
             seg_start = p
         seg_end = max(seg_end, p + n)
     segments.append((seg_start, seg_end))
+    return t0, pos, total, segments, gaps
 
-    # Per-channel scale and polarity
+
+# ── Scales ────────────────────────────────────────────────────────────────────
+
+def channel_scales(sig: list[dict], chosen: list[int], findings: list[str]):
+    """Per exported channel: its metadata (µV per count, offset, polarity) and
+    its export sign (-1 for an inverted physical range, else 1)."""
     chan_meta, sign = [], []
     for k, i in enumerate(chosen):
         s = sig[i]
@@ -330,17 +322,29 @@ def convert(edf: Path, base: Path, meta_path: Path, channels_spec=None, evt_id="
     big = [c["label"] for c in chan_meta if abs(c["offset_uV"]) > c["uvPerCount"]]
     if big:
         findings.append(f"offset above one count on {', '.join(big)}: not applied, see export.channels[].offset_uV")
+    return chan_meta, sign
 
-    # Write the .lfp (sparse zeros first, then each record at its place)
-    lfp = Path(f"{base}.lfp")
+
+# ── Outputs ───────────────────────────────────────────────────────────────────
+
+def partial_path(p: Path) -> Path:
+    return p.with_name(p.name + ".partial")
+
+
+def write_lfp(path: Path, raw: np.ndarray, starts: np.ndarray, chosen: list[int], n: int,
+              pos: np.ndarray, total: int, sign: list[int]) -> int:
+    """Write the chosen channels, each record at its position (gaps stay zero:
+    the file is made sparse at full size first).  Returns the number of
+    samples clipped (-32768 negated)."""
     nch = len(chosen)
-    with open(partial_path(lfp), "wb") as fh:
+    with open(path, "wb") as fh:
         fh.truncate(total * nch * 2)
-    out = np.memmap(partial_path(lfp), dtype="<i2", mode="r+", shape=(total, nch))
+    out = np.memmap(path, dtype="<i2", mode="r+", shape=(total, nch))
     sign_arr = np.array(sign, dtype=np.int32)
     flip = bool((sign_arr < 0).any())
     clipped = 0
-    step = max(1, CHUNK_BYTES // rec_bytes)
+    n_rec = raw.shape[0]
+    step = max(1, CHUNK_BYTES // (2 * raw.shape[1]))
     for r0 in range(0, n_rec, step):
         r1 = min(n_rec, r0 + step)
         block = np.empty((r1 - r0, n, nch), dtype=np.int16)
@@ -353,13 +357,14 @@ def convert(edf: Path, base: Path, meta_path: Path, channels_spec=None, evt_id="
         for j, r in enumerate(range(r0, r1)):
             out[pos[r]:pos[r] + n] = block[j]
     out.flush()
-    del out, raw
-    if clipped:
-        findings.append(f"{clipped} samples at -32768 on inverted channels have no positive counterpart: written as 32767")
+    del out
+    return clipped
 
-    # Events
-    rows, before = [], 0
-    with_dur = 0
+
+def write_evt(path: Path, events: list, gaps: list, t0: float, fs: float) -> dict:
+    """Annotations (and "<text> end" at the end of one with a duration) and
+    gap markers, in ms from .lfp sample 0, time-sorted.  Returns the counts."""
+    rows, before, with_dur = [], 0, 0
     for on, du, text in events:
         t = (on - t0) * 1000.0
         before += t < 0
@@ -371,40 +376,90 @@ def convert(edf: Path, base: Path, meta_path: Path, channels_spec=None, evt_id="
         rows.append((a / fs * 1000.0, "gap start"))
         rows.append((b / fs * 1000.0, "gap end"))
     rows.sort(key=lambda x: x[0])
-    evt = Path(f"{base}.{evt_id}.evt")
-    with open(partial_path(evt), "w", encoding="utf-8") as fh:
+    with open(path, "w", encoding="utf-8") as fh:
         for t, text in rows:
             fh.write(f"{t:.3f}\t{text}\n")
-    if before:
-        findings.append(f"{before} annotations precede the first data record: negative times in the .evt")
+    return {"nAnnotations": len(events), "withDuration": with_dur,
+            "gapMarkers": 2 * len(gaps), "beforeLfpStart": int(before)}
 
-    # Metadata
+
+def header_metadata(h: dict, edf: Path, subtype: str, n_rec: int, keep_patient_id: bool) -> dict:
     when = recorded_at(h)
     rid = h["recordingId"]
     # EDF+ recording id: Startdate dd-MMM-yyyy admincode technician equipment …; X = unknown
     fields = rid.split()[2:] if rid.startswith("Startdate ") else []
     comment = " ".join(x for x in fields if x != "X")
-    header = {
-        "format": subtype, "version": h["version"], "sourceFile": edf.name, "fileSize": size,
+    return {
+        "format": subtype, "version": h["version"], "sourceFile": edf.name, "fileSize": edf.stat().st_size,
         "recordedAt": when.isoformat() if when else None,
         "startDate": h["startDate"], "startTime": h["startTime"],
         "recordingId": rid, "comment": comment or None,
         "reserved": h["reserved"], "headerBytes": h["headerBytes"],
         "nRecordsHeader": h["nRecords"], "nRecordsRead": int(n_rec),
-        "recordDuration_s": dur, "nSignals": h["nSignals"],
+        "recordDuration_s": h["recordDuration"], "nSignals": h["nSignals"],
+        "patientId": h["patientId"] if keep_patient_id else "not copied (keepPatientId: false)",
     }
-    if keep_patient_id:
-        header["patientId"] = h["patientId"]
-    else:
-        header["patientId"] = "not copied (keepPatientId: false)"
+
+
+# ── Conversion ───────────────────────────────────────────────────────────────
+
+def convert(edf: Path, base: Path, meta_path: Path, channels_spec=None, evt_id="edf",
+            keep_patient_id=False) -> dict:
+    """Write BASE.lfp, BASE.<evt_id>.evt and the metadata; return sourceRecording."""
+    if len(evt_id) != 3 or evt_id.isdigit() or not re.fullmatch(r"[A-Za-z0-9_-]{3}", evt_id):
+        raise EdfError(f"evtId {evt_id!r}: NeuroScope needs exactly 3 characters (letters, digits, _ or -), not all digits")
+    h = read_header(edf)
+    sig = h["signals"]
+    findings: list[str] = []
+    dur = h["recordDuration"]
+    if dur <= 0:
+        raise EdfError("data record duration is 0: the file holds annotations only")
+
+    # What the file holds
+    rec_len = sum(s["samplesPerRecord"] for s in sig)          # int16 samples per data record
+    n_rec = count_records(h, edf.stat().st_size, 2 * rec_len, findings)
+    annot_idx = [i for i, s in enumerate(sig) if s["label"] == ANNOT_LABEL]
+    data_idx = [i for i, s in enumerate(sig) if s["label"] != ANNOT_LABEL]
+    if not data_idx:
+        raise EdfError("the file has no data channels")
+    subtype = h["reserved"][:5] if h["reserved"].startswith(("EDF+C", "EDF+D")) else "EDF"
+    if subtype != "EDF" and not annot_idx:
+        raise EdfError(f"{subtype} file without an '{ANNOT_LABEL}' signal")
+
+    # What is exported
+    chosen = select_channels(channels_spec, data_idx, sig, findings)
+    n = sig[chosen[0]]["samplesPerRecord"]
+    if n < 1:
+        raise EdfError("the chosen channels have no samples in a data record")
+    fs = n / dur
+    fs_yaml = rate_value(fs)
+    starts = np.concatenate([[0], np.cumsum([s["samplesPerRecord"] for s in sig])])  # signal offsets in a record
+    raw = np.memmap(edf, dtype="<i2", mode="r", offset=h["headerBytes"], shape=(n_rec, rec_len))
+
+    onsets, events = read_timeline(raw, starts, annot_idx, subtype, dur, findings)
+    t0, pos, total, segments, gaps = place_records(onsets, fs, n, subtype, findings)
+    chan_meta, sign = channel_scales(sig, chosen, findings)
+
+    # Outputs, under .partial names until all three are complete
+    lfp, evt = Path(f"{base}.lfp"), Path(f"{base}.{evt_id}.evt")
+    clipped = write_lfp(partial_path(lfp), raw, starts, chosen, n, pos, total, sign)
+    del raw
+    if clipped:
+        findings.append(f"{clipped} samples at -32768 on inverted channels have no positive counterpart: written as 32767")
+    evt_counts = write_evt(partial_path(evt), events, gaps, t0, fs)
+    if evt_counts["beforeLfpStart"]:
+        findings.append(f"{evt_counts['beforeLfpStart']} annotations precede the first data record: negative times in the .evt")
+
+    uvpc = chan_meta[0]["uvPerCount"]
     acq = {
-        "nBits": 16, "nChannels": nch, "samplingRate": fs_yaml,
+        "nBits": 16, "nChannels": len(chosen), "samplingRate": fs_yaml,
+        # NeuroScope: µV per count = voltageRange · 1e6 / (2^16 · amplification)
         "voltageRange": uvpc * 65536 * 1000 / 1e6, "amplification": 1000, "offset": 0,
         "bitResolution_uV": uvpc, "nSamples": total, "duration_s": total / fs,
     }
     meta = {"sourceRecording": {
         "converter": "process_edfconvert.py",
-        "header": header,
+        "header": header_metadata(h, edf, subtype, n_rec, keep_patient_id),
         "signals": [{"edfSignal": i + 1, **s, "samplingRate": rate_value(s["samplesPerRecord"] / dur),
                      "exported": i in chosen} for i, s in enumerate(sig)],
         "export": {
@@ -417,8 +472,7 @@ def convert(edf: Path, base: Path, meta_path: Path, channels_spec=None, evt_id="
             "gaps": [{"start_s": a / fs, "end_s": b / fs} for a, b in gaps],
             "channels": chan_meta,
         },
-        "eventFile": {"file": evt.name, "nAnnotations": len(events), "withDuration": with_dur,
-                      "gapMarkers": 2 * len(gaps), "beforeLfpStart": int(before)},
+        "eventFile": {"file": evt.name, **evt_counts},
         "findings": findings,
     }}
     with open(partial_path(meta_path), "w", encoding="utf-8") as fh:
