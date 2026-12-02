@@ -481,8 +481,8 @@ programs:
       µV per count, offset and polarity, and any problems found.  The same
       block is written to SESSION.edf.yaml.
 
-      The EDF patient field (name, sex, birth date) is not copied unless
-      keepPatientId is true.  Anatomical and spike-detection groups are NOT
+      The EDF patient field (name, sex, birth date) and the technician's name
+      are not copied unless keepPatientId is true.  Anatomical and spike-detection groups are NOT
       set — use the Probes tab in ndmanager or ndm_setupgroups.
 
       PARAMETERS
@@ -512,7 +512,9 @@ programs:
       # keepPatientId
 
       Copy the EDF patient field (code, sex, birth date, name) into
-      sourceRecording.header.patientId (default = false: it is not copied).
+      sourceRecording.header.patientId, and the technician's name (the
+      fourth subfield of an EDF+ recording id) into header.recordingId
+      (default = false: neither is copied; the technician reads "withheld").
 
   - name: ndm_ncs2dat
     parameters:

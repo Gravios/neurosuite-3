@@ -25,7 +25,8 @@
 #//
 #//   A channel whose physical range is inverted (negative gain) is negated
 #//   so a positive count is a positive value.  The EDF patient field (name,
-#//   sex, birth date) is not copied unless keepPatientId is true.
+#//   sex, birth date) and the technician's name in the EDF+ recording id are
+#//   not copied unless keepPatientId is true.
 #//
 #//   Does NOT write anatomical or spike-detection groups — use
 #//   ndm_setupgroups or the Probes tab in ndmanager after conversion.

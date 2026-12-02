@@ -17,8 +17,8 @@ Writes synthetic EDF files with its own encoder, runs the step end to end
     `channels` picks by label and range;
   - acquisitionSystem (voltageRange / amplification = µV per count),
     fieldPotentials.lfpSamplingRate and the files: lfp entry are set;
-  - the patient field is not copied (no birth date in any output) unless
-    keepPatientId is true;
+  - the patient field and the technician's name are not copied (no birth
+    date or name in any output) unless keepPatientId is true;
   - plain EDF without annotations is contiguous with an empty .evt.
 
 NEGATIVE CONTROLS: a truncated file (finding), metadata that cannot be
@@ -70,7 +70,7 @@ def write_edf(path, signals, records, subtype="EDF+D", n_records_hdr=None, rec_d
     has label 'EDF Annotations'.  records: list of dicts label -> int array
     (data) or bytes (annotation TALs)."""
     ns = len(signals)
-    hdr = f("0", 8) + f(PATIENT, 80) + f("Startdate 14-JUL-2026 754/26 tech amp", 80)
+    hdr = f("0", 8) + f(PATIENT, 80) + f("Startdate 14-JUL-2026 754/26 Mueller amp", 80)
     hdr += f("14.07.26", 8) + f("12.22.18", 8) + f(256 * (ns + 1), 8)
     hdr += f(subtype if subtype != "EDF" else "", 44)
     hdr += f(len(records) if n_records_hdr is None else n_records_hdr, 8) + f(rec_dur, 8) + f(ns, 4)
@@ -210,6 +210,11 @@ def main():
         check("findings: annotation before first record", "1 annotations precede" in fnd, fnd)
         check("sidecar s.edf.yaml written", Path(d, "s.edf.yaml").is_file())
         check("patient field not copied anywhere", b"1991" not in outputs_text(d) and b"Doe_John" not in outputs_text(d))
+        check("technician's name not copied anywhere", b"Mueller" not in outputs_text(d))
+        check("YAML: recording id keeps admincode and equipment",
+              sr["header"]["recordingId"] == "Startdate 14-JUL-2026 754/26 withheld amp", sr["header"]["recordingId"])
+        check("YAML: generalInfo.description from admincode and equipment", doc["generalInfo"]["description"] == "754/26 amp",
+              str(doc["generalInfo"]["description"]))
 
         rc, out, _ = run_step(d, {"edfFile": "rec.edf"})     # NEGATIVE CONTROL: outputs exist
         check("existing outputs: step skipped (exit 10)", rc == 10, out[-300:])
@@ -224,6 +229,7 @@ def main():
         check("evtId eeg: s.eeg.evt written", Path(d, "s.eeg.evt").is_file())
         hdr = yaml.safe_load(yml.read_text())["sourceRecording"]["header"]
         check("keepPatientId: patient field copied", hdr["patientId"] == PATIENT)
+        check("keepPatientId: technician's name copied", hdr["recordingId"] == "Startdate 14-JUL-2026 754/26 Mueller amp")
 
     # ── NEGATIVE CONTROL: mixed rates chosen ──
     with tempfile.TemporaryDirectory() as d:

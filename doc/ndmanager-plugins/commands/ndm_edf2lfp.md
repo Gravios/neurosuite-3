@@ -68,14 +68,17 @@ digits.
 | `acquisitionSystem` | `nBits`, `nChannels`, `samplingRate`, `voltageRange` / `amplification` (chosen so `voltageRange·10⁶ / (2¹⁶·amplification)` = µV per count of the first channel), `offset`, plus `bitResolution_uV`, `nSamples`, `duration_s`. Each change is printed. |
 | `fieldPotentials` | `lfpSamplingRate` = the file's rate. |
 | `files` | The `lfp` entry at the file's rate (NeuroScope reads an `.lfp`'s rate from it); other entries are kept. |
-| `generalInfo` | `date` from the recording start (the 4-digit year of the EDF+ `Startdate` when present) and `description` from the EDF+ recording-id fields after the date — **only when still empty**. |
+| `generalInfo` | `date` from the recording start (the 4-digit year of the EDF+ `Startdate` when present) and `description` from the EDF+ recording id's administration code, equipment and additional fields (never the technician) — **only when still empty**. |
 | `sourceRecording` | `header` (format, start, recording id, record count and duration, sizes), `signals` (every signal's label, transducer, unit, physical and digital range, prefilter, samples per record, rate, whether exported), `export` (file, time origin, segments, gaps, and per exported channel: label, µV per count, offset in µV, polarity), `eventFile` (counts), `findings` (every inconsistency found). |
 
 The same `sourceRecording` block stays in `session.edf.yaml`.
 
-**The patient field** (EDF+: code, sex, birth date, name) is **not** copied:
-`header.patientId` says so. `keepPatientId: true` copies it. The `.lfp` and
-`.evt` never contain it.
+**Personal data.** The patient field (EDF+: code, sex, birth date, name) is
+**not** copied: `header.patientId` says so. Nor is the technician's name, the
+fourth subfield of an EDF+ recording id: it reads `withheld` in
+`header.recordingId`, and the description never uses it. `keepPatientId:
+true` copies both. A plain-EDF recording id is free text with no defined
+fields and is copied as it is. The `.lfp` and `.evt` contain neither.
 
 Anatomical and spike-detection groups are **not** written — use
 [`ndm_setupgroups`](ndm_setupgroups.md) or the Probes tab in ndmanager after
@@ -118,7 +121,7 @@ letters, digits, `_` or `-`.
 | `edfFile` | — | Path to the `.edf`, absolute or relative to the session directory. |
 | `channels` | every data channel at the highest rate | Subset and order: 1-based indices and ranges counting data channels only, and/or labels, e.g. `1-19,EKGl`. The chosen channels must share one rate. |
 | `evtId` | `edf` | Id of the event file `session.<evtId>.evt`: 3 letters, digits, `_` or `-`, not all digits. |
-| `keepPatientId` | `false` | Copy the EDF patient field into `sourceRecording.header.patientId`. |
+| `keepPatientId` | `false` | Copy the EDF patient field into `sourceRecording.header.patientId`, and the technician's name into `header.recordingId`. |
 
 ## Validation
 
@@ -129,7 +132,7 @@ file with a gap and inverted channels (including `−32768`), annotations with
 and without durations, inside the time-keeping annotation and before the
 first record; records out of time order and a record without its
 time-keeping annotation; channel selection by label and index; a plain EDF; the patient
-field absent from every output unless asked for. Negative controls: a
+field and the technician's name absent from every output unless asked for. Negative controls: a
 truncated file, a failure after the `.lfp` is written (no output left), an
 `evtId` with a path separator, a non-EDF file, an EDF+D file without annotations, mixed
 rates, existing outputs.

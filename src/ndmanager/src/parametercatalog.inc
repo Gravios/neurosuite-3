@@ -189,7 +189,7 @@
 { "ndm_edf2lfp", "evtId", "edf", "Optional", true,
   "Three-character id of the event file SESSION.<evtId>.evt (default = edf). NeuroScope requires exactly 3 characters, not all digits. The file holds every EDF+ annotation in ms from .lfp sample 0 (an annotation with a duration adds \"<text> end\" at its end), plus \"gap start\" / \"gap end\" around zero-filled gaps." },
 { "ndm_edf2lfp", "keepPatientId", "false", "Optional", true,
-  "Copy the EDF patient field (code, sex, birth date, name) into sourceRecording.header.patientId (default = false: it is not copied)." },
+  "Copy the EDF patient field (code, sex, birth date, name) into sourceRecording.header.patientId, and the technician's name (the fourth subfield of an EDF+ recording id) into header.recordingId (default = false: neither is copied; the technician reads \"withheld\")." },
 { "ndm_estimatedrift", "windowSec", "60", "Optional", true,
   "Time window length in seconds for drift computation (default = 60)." },
 { "ndm_estimatedrift", "minUnits", "3", "Optional", true,

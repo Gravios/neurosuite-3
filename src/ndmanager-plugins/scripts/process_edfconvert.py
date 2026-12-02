@@ -19,8 +19,8 @@ inverted (physical minimum > physical maximum, a negative gain) is negated
 on export so a positive count is a positive physical value; -32768 has no
 positive counterpart and becomes 32767 (counted in the findings).
 
-The EDF+ patient field (name, sex, birth date) is not copied unless
---keep-patient-id is given.
+The EDF+ patient field (name, sex, birth date) and the technician subfield of
+the EDF+ recording id are not copied unless --keep-patient-id is given.
 
 Usage:
     process_edfconvert.py [--channels SPEC] [--evt-id ID] [--keep-patient-id]
@@ -383,12 +383,26 @@ def write_evt(path: Path, events: list, gaps: list, t0: float, fs: float) -> dic
             "gapMarkers": 2 * len(gaps), "beforeLfpStart": int(before)}
 
 
+def recording_id(rid: str, keep_personal: bool) -> tuple[str, str]:
+    """The recording id as copied, and the description made from it.
+
+    EDF+: "Startdate dd-MMM-yyyy admincode technician equipment …" (X =
+    unknown).  The technician is a person's name: it is replaced by
+    "withheld" unless keep_personal, and never goes into the description.
+    A plain-EDF recording id is free text, copied as it is, no description.
+    """
+    if not rid.startswith("Startdate "):
+        return rid, ""
+    parts = rid.split()
+    if not keep_personal and len(parts) > 3 and parts[3] != "X":
+        parts[3] = "withheld"
+    fields = parts[2:3] + parts[4:]          # admincode, equipment, additional
+    return " ".join(parts), " ".join(x for x in fields if x != "X")
+
+
 def header_metadata(h: dict, edf: Path, subtype: str, n_rec: int, keep_patient_id: bool) -> dict:
     when = recorded_at(h)
-    rid = h["recordingId"]
-    # EDF+ recording id: Startdate dd-MMM-yyyy admincode technician equipment …; X = unknown
-    fields = rid.split()[2:] if rid.startswith("Startdate ") else []
-    comment = " ".join(x for x in fields if x != "X")
+    rid, comment = recording_id(h["recordingId"], keep_patient_id)
     return {
         "format": subtype, "version": h["version"], "sourceFile": edf.name, "fileSize": edf.stat().st_size,
         "recordedAt": when.isoformat() if when else None,
@@ -491,7 +505,7 @@ def main(argv=None) -> int:
     ap.add_argument("--meta", required=True, type=Path, help="sourceRecording YAML to write")
     ap.add_argument("--channels", help="1-based indices / ranges and/or labels of the data channels, e.g. 1-19,EKGl")
     ap.add_argument("--evt-id", default="edf")
-    ap.add_argument("--keep-patient-id", action="store_true", help="copy the EDF patient field into the metadata")
+    ap.add_argument("--keep-patient-id", action="store_true", help="copy the EDF patient field and the technician's name into the metadata")
     a = ap.parse_args(argv)
     if not a.edf.is_file():
         print(f"error: {a.edf} not found", file=sys.stderr)
