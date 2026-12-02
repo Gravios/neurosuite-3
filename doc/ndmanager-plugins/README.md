@@ -89,7 +89,7 @@ carries on.
 | SciPy | the waveform-adaptation fit (`adaptmodel.py`, used by `process_reassignspikes`) and `ndm_autoklusta`; elsewhere a refinement with a fallback — sub-sample drift in `ndm_estimatedrift`, least-squares in `ndm_localise`, the curve fit in `process_subtractspikes` | yes for those steps |
 | scikit-learn, joblib | `ndm_autoklusta` | yes for that step |
 | libhdf5 | `process_aomconvert` (`ndm_aom2dat`); skipped at configure time without it | optional |
-| ruamel.yaml | keeps comments when `ndm_plx2dat` edits the YAML | optional |
+| ruamel.yaml | keeps comments when `ndm_plx2dat` or `ndm_edf2lfp` edits the YAML | optional |
 | CUDA ≥ 12.8 | GPU paths of `process_butterworth`, `process_medianfilter`, `process_medianthreshold`, `process_spikegrouper`, `process_decomposecollisions` and `process_extractemg` (which also has HIP and SYCL paths); CPU path otherwise. See [install/linux-cuda.md](install/linux-cuda.md) | optional |
 | FFmpeg libraries (libavcodec, libavformat, libavutil, libswscale) | `process_extractleds` (`ndm_extractleds`); skipped at configure time without them | optional |
 | `avconv`, `avprobe` (libav programs) | `ndm_transcodevideo` (always installed; checks for them at run time) | optional |

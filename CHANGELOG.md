@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-02 | [ndm_edf2lfp: EDF / EDF+ recordings to .lfp, .evt and header metadata](#2026-12-02--ndm_edf2lfp-edf--edf-recordings-to-lfp-evt-and-header-metadata) |
 | 2026-12-02 | [ndm_extractemg: only what is flat across the channels is removed, not spikes](#2026-12-02--ndm_extractemg-only-what-is-flat-across-the-channels-is-removed-not-spikes) |
 | 2026-12-02 | [ndm_extractemg: one FastICA component from the uniform start](#2026-12-02--ndm_extractemg-one-fastica-component-from-the-uniform-start) |
 | 2026-12-02 | [ndm_extractemg: the EMG trace is high-passed before it is subtracted](#2026-12-02--ndm_extractemg-the-emg-trace-is-high-passed-before-it-is-subtracted) |
@@ -440,6 +441,31 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-02 — ndm_edf2lfp: EDF / EDF+ recordings to .lfp, .evt and header metadata
+
+A new conversion step for clinical EEG and other EDF files (EDF, EDF+C, discontinuous EDF+D): the data channels to `SESSION.lfp` at the file's rate, the annotations to `SESSION.edf.evt`, the header to the session YAML.
+
+<details>
+<summary>Details</summary>
+
+**Why.** EDF is the exchange format of clinical EEG and polysomnography, and NeuroScope could not open it. Generic readers get two things wrong that matter here: an EDF+D file has gaps that only the per-record time-keeping annotations reveal (MNE 1.13 reads the records back to back), and some systems store the physical range inverted (a negative gain), which flips the trace if the sign is dropped.
+
+**Changes:**
+- `ndm_edf2lfp` (bash, on the `ndm_plx2dat` skeleton) and `process_edfconvert.py` (numpy, PyYAML): the file's own int16 counts, interleaved; records placed at their EDF+ onsets, gaps zero-filled at their true place; an inverted channel negated (−32768 → 32767, counted); by default every data channel at the highest rate, or `channels` by index and label.
+- `.evt`: every annotation in ms from `.lfp` sample 0 (`<text> end` at the end of one with a duration), plus `gap start` / `gap end`.
+- The recording's sampling rate goes to `acquisitionSystem.samplingRate`, `fieldPotentials.lfpSamplingRate` and the `lfp` entry of `files`, as an integer when it is one (the bash steps read it as text).
+- The YAML is updated by `process_plxyaml.py`: `acquisitionSystem` (µV per count as `voltageRange` / `amplification`), `fieldPotentials.lfpSamplingRate`, the `lfp` entry of `files` (the rate NeuroScope reads for an `.lfp`), `generalInfo` when empty, and `sourceRecording` (header, every signal's fields, per channel µV per count, offset and polarity, segments, gaps, findings); the same block in `SESSION.edf.yaml`.
+- The EDF patient field (name, sex, birth date) is not copied unless `keepPatientId` is true.
+- Template block, Pipeline designer row (regenerated `.inc` files), `ndm list steps`, `ndm(1)`, the command page and the `.lfp` / `.evt` / databank / pipeline pages.
+
+**Tested.** New ctest `ndm_test_edf2lfp` (numpy, PyYAML): synthetic files from the test's own encoder, the step run end to end; the `.lfp`, `.evt` and YAML equal independently computed expectations for an EDF+D file with a gap, inverted channels including −32768, annotations with and without durations, inside the time-keeping annotation and before the first record; channel selection by label and index; a plain EDF; no birth date or name in any output unless asked for. NEGATIVE CONTROLS: a truncated file (finding), a non-EDF file and an EDF+D file without annotations (fail, no `.lfp`), mixed rates (fail), existing outputs (exit 10). Planted bugs — onsets ignored, the sign not flipped — fail it. `ndm_test_template_parameters`, `_pipeline_designer_defs`, `_docs`, `_manpages`, `_help`, `_ndm_cli` and `_plxyaml_merge` pass; lint passes.
+
+Not tested: a real clinical EDF file, and NeuroScope opening the result (no Qt build here).
+
+</details>
 
 ---
 

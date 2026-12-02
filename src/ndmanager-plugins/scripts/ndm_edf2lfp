@@ -1,0 +1,117 @@
+#!/usr/bin/env bash
+
+#////////////////////////////////////////////////////////////////////////////
+#//
+#//   Convert an EDF / EDF+ recording (EEG, polysomnography, …) to .lfp
+#//
+#//   Writes SESSION.lfp (the data channels as int16 counts of the file, no
+#//   rescaling, interleaved, sample-major, at the file's sampling rate; an
+#//   EDF+D file's gaps zero-filled at their true place), SESSION.<id>.evt
+#//   (every EDF+ annotation in ms from .lfp sample 0, plus "gap start" /
+#//   "gap end" around the gaps; id = evtId, default edf) and records the EDF
+#//   header in the session YAML:
+#//     - acquisitionSystem   nChannels, samplingRate, voltageRange /
+#//                           amplification (from the file's gain), plus
+#//                           bitResolution_uV, nSamples, duration_s
+#//     - fieldPotentials     lfpSamplingRate = the file's sampling rate
+#//     - files               the lfp entry, at the same rate (NeuroScope)
+#//     - generalInfo         date and description, only when still empty
+#//     - sourceRecording     header, every signal's header fields (label,
+#//                           transducer, unit, ranges, prefilter, rate),
+#//                           per exported channel µV/count, offset and
+#//                           polarity, segments and gaps, event counts,
+#//                           and any problems found
+#//   The same sourceRecording block also goes to SESSION.edf.yaml.
+#//
+#//   A channel whose physical range is inverted (negative gain) is negated
+#//   so a positive count is a positive value.  The EDF patient field (name,
+#//   sex, birth date) is not copied unless keepPatientId is true.
+#//
+#//   Does NOT write anatomical or spike-detection groups — use
+#//   ndm_setupgroups or the Probes tab in ndmanager after conversion.
+#//
+#//   Backed by process_edfconvert.py (numpy, PyYAML) and process_plxyaml.py
+#//   (merges the metadata into the session YAML; ruamel.yaml optional —
+#//   keeps the comments of the session YAML when installed).
+#//
+#//   copyright       (C) 2026 neurosuite-3 contributors
+#//
+#//   This program is free software; you can redistribute it and/or modify
+#//   it under the terms of the GNU General Public License as published by
+#//   the Free Software Foundation; either version 3 of the License, or
+#//   (at your option) any later version.
+#//
+#////////////////////////////////////////////////////////////////////////////
+
+source ndm_functions
+
+program=$(basename $0)
+if [ $# -gt 1 ]; then
+    echo_error "usage: $program [parameter-file]"
+    exit $GENERAL_ERROR
+fi
+ndm_resolve_session "$@"
+[ "$NDM_SHIFTED" = 0 ] && set -- "$session" "$@"
+
+print_header "$session - Converting EDF/EDF+ → .lfp"
+
+check_commands_installed python3
+python3 -c "import numpy, yaml" 2>/dev/null || {
+    echo_error "Python packages missing: install numpy and pyyaml"; exit $GENERAL_ERROR; }
+
+yamlfile=$(find_yaml_file "$session")
+[ -z "$yamlfile" ] && {
+    echo_error "No parameter file found for session '$session' (expected ${session}.yaml)"
+    exit $INPUTS_MISSING; }
+inputs_missing "$yamlfile" && exit $INPUTS_MISSING
+
+# ── Read parameters ────────────────────────────────────────────────────────────
+
+edfFile=$(read_script_parameter $session ndm_edf2lfp edfFile)
+check_mandatory_variable "$edfFile" "missing edfFile (path to the input .edf file)"
+
+if [ ! -f "$edfFile" ]; then
+    echo_error "input file '$edfFile' not found"
+    exit $INPUTS_MISSING
+fi
+
+evtId=$(read_script_parameter $session ndm_edf2lfp evtId)
+check_optional_variable "$evtId" || evtId=edf
+
+if outputs_exist "$session.lfp" "$session.$evtId.evt"; then
+    exit $OUTPUTS_EXIST
+fi
+
+channels=$(read_script_parameter $session ndm_edf2lfp channels)
+keepPatientId=$(read_script_parameter $session ndm_edf2lfp keepPatientId)
+
+options=(--evt-id "$evtId")
+check_optional_variable "$channels" && options+=(--channels "$channels")
+case "${keepPatientId,,}" in true|1|yes|on) options+=(--keep-patient-id) ;; esac
+
+# Locate the Python helpers alongside this script, or in PATH
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+helper() {
+    local h="${SCRIPT_DIR}/$1"
+    [ -f "$h" ] || h="$(command -v "$1")"
+    [ -n "$h" ] || { echo_error "$1 not found next to $program or in PATH"; exit $GENERAL_ERROR; }
+    echo "$h"
+}
+CONVERT=$(helper process_edfconvert.py) || exit $GENERAL_ERROR
+MERGE=$(helper process_plxyaml.py) || exit $GENERAL_ERROR
+
+# ── Run conversion ─────────────────────────────────────────────────────────────
+
+print_header "$session - Processing $edfFile"
+python3 "$CONVERT" "${options[@]}" --meta "$session.edf.yaml" "$edfFile" "$session"
+check_command_status process_edfconvert.py
+
+# ── Merge metadata into the session YAML ───────────────────────────────────────
+
+python3 "$MERGE" --param-file "$yamlfile" --meta "$session.edf.yaml"
+check_command_status process_plxyaml.py
+
+echo_info "Conversion complete: $session.lfp, $session.$evtId.evt"
+echo_info "Next steps:"
+echo_info "  neuroscope $session.lfp  — view the traces and events"
+echo_info "  ndmanager $session.yaml  — add channel groups (or ndm_setupgroups)"

@@ -179,6 +179,14 @@
 								</listitem>
 							</varlistentry>
 							<varlistentry>
+								<term><command>ndm_edf2lfp</command></term>
+								<listitem>
+									<para>
+										convert EDF / EDF+ recordings (EEG) to <replaceable>.lfp</replaceable> (plus events and header metadata).
+									</para>
+								</listitem>
+							</varlistentry>
+							<varlistentry>
 								<term><command>ndm_aom2dat</command></term>
 								<listitem>
 									<para>

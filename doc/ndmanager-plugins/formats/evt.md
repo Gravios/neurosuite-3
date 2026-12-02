@@ -36,6 +36,7 @@ three-character identifier (used as the event file's name in the display).
 | Writer | File |
 |---|---|
 | [`ndm_plx2dat`](../commands/ndm_plx2dat.md) (`process_plxconvert`) | `SESSION.<id>.evt` (default id `plx`): every Plexon digital event, ms from `.dat` sample 0, plus `gap start` / `gap end` around zero-filled pauses |
+| [`ndm_edf2lfp`](../commands/ndm_edf2lfp.md) (`process_edfconvert.py`) | `SESSION.<id>.evt` (default id `edf`): every EDF+ annotation, ms from `.lfp` sample 0, `<text> end` at the end of one with a duration, plus `gap start` / `gap end` around zero-filled gaps |
 | [`ndm_nev2evt`](../commands/format-conversion.md) (`process_nlxconvert`) | `SESSION-<suffix>.nlx.evt` from Neuralynx `.nev` |
 | [`ndm_smr2evt`](../commands/format-conversion.md) (`process_smrconvert -e`) | one file per event channel, `<base>.e<NN>.evt` (channel number padded to three characters: `.e05.evt`, `.e12.evt`, `.123.evt`), from CED `.smr` |
 | NeuroScope | the event file being edited, on Save |

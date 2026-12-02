@@ -58,6 +58,7 @@ one sort uses the same one. See [file naming](formats/naming.md).
 | System | Step | Writes |
 |---|---|---|
 | Plexon `.plx` / `.pl2` | [`ndm_plx2dat`](commands/ndm_plx2dat.md) | `.dat`, `.plx.evt`, `.px<stream>`, `.pxres/.pxclu/.pxspk.N`, header metadata in the YAML |
+| EDF / EDF+ (clinical EEG) | [`ndm_edf2lfp`](commands/ndm_edf2lfp.md) | no `.dat`: `.lfp` at the file's rate, `.edf.evt`, header metadata in the YAML |
 | AlphaOmega `.mat` | [`ndm_aom2dat`](commands/ndm_aom2dat.md) | `.dat` |
 | Neuralynx, CED/Spike2, Amplipex | [format conversion](commands/format-conversion.md) | `.dat`, `.evt`, `.spots` / `.sts` per system |
 | several systems or sessions | [channel manipulation](commands/channel-manipulation.md) — `ndm_resample`, `ndm_mergedat`, `ndm_extractchannels`, `ndm_reorderchannels`, `ndm_concatenate` | one `.dat` |

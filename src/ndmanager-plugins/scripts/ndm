@@ -26,6 +26,7 @@ STEPS='# Running a pipeline
 start	Run a pipeline (a pipeline file from NDManager, or a batch over days)
 # Conversion
 plx2dat	Plexon .plx / .pl2 -> .dat, .evt, extra streams, header metadata
+edf2lfp	EDF / EDF+ (EEG) -> .lfp, .evt, header metadata
 aom2dat	AlphaOmega .mat (HDF5 v7.3) -> .dat
 ncs2dat	Neuralynx .ncs -> .dat
 smr2dat	CED/Spike2 .smr -> .dat

@@ -26,6 +26,7 @@ Every step can also be run through [`ndm`](ndm.md): `ndm detectspikes` is
 | Command | Purpose |
 |---|---|
 | [`ndm_plx2dat`](ndm_plx2dat.md) | Plexon `.plx` / `.pl2` → `.dat`, `.evt`, extra streams, online spikes, header metadata |
+| [`ndm_edf2lfp`](ndm_edf2lfp.md) | EDF / EDF+ (EEG, polysomnography) → `.lfp`, `.evt`, header metadata |
 | [`ndm_aom2dat`](ndm_aom2dat.md) | AlphaOmega `.mat` (HDF5 v7.3) → `.dat` |
 | [`ndm_ncs2dat`](format-conversion.md#ndm_ncs2dat--neuralynx-ncs--dat) | Neuralynx `.ncs` → `.dat` |
 | [`ndm_smr2dat`](format-conversion.md) | CED/Spike2 `.smr` → `.dat` |

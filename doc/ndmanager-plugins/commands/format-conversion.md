@@ -1,8 +1,8 @@
 # Format conversion — Neuralynx, CED/Spike2, Amplipex
 
 Converters that turn raw acquisition files into `.dat`, `.evt`, `.spots`
-and `.sts` files. AlphaOmega and Plexon recordings have their own pages:
-[`ndm_aom2dat`](ndm_aom2dat.md) and [`ndm_plx2dat`](ndm_plx2dat.md).
+and `.sts` files. AlphaOmega, Plexon and EDF recordings have their own pages:
+[`ndm_aom2dat`](ndm_aom2dat.md), [`ndm_plx2dat`](ndm_plx2dat.md) and [`ndm_edf2lfp`](ndm_edf2lfp.md).
 
 **Contents:** [Raw-data layout](#raw-data-layout) · [`ndm_ncs2dat`](#ndm_ncs2dat--neuralynx-ncs--dat) · [`ndm_smr2dat`](#ndm_smr2dat--ced-spike2-smr--dat) · [`ndm_nev2evt`](#ndm_nev2evt--neuralynx-nev--evt) · [`ndm_smr2evt`](#ndm_smr2evt--ced-spike2-smr--evt) · [`ndm_nvt2spots`](#ndm_nvt2spots--neuralynx-nvt--spots--sts) · [`ndm_smi2sts`](#ndm_smi2sts--neuralynx-smi--sts) · [`ndm_tsp2sts`](#ndm_tsp2sts--amplipex-tsp--sts)
 

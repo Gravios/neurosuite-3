@@ -44,6 +44,7 @@ handles 32-bit (`int32`) files and refuses any other width.
 | `SESSION.dat` | the format converters ([`ndm_plx2dat`](../commands/ndm_plx2dat.md), [`ndm_aom2dat`](../commands/ndm_aom2dat.md), `ndm_ncs2dat`, `ndm_smr2dat` — see [format conversion](../commands/format-conversion.md)), [`ndm_mergedat`, `ndm_concatenate`](../commands/channel-manipulation.md) | wide-band recording |
 | `SESSION.fil` | [`ndm_hipass`, `ndm_bandpass`](../commands/signal-processing.md) | high-pass / band-pass filtered copy of the input (default `SESSION.dat`); same rate and channels. Spike detection and extraction read it. |
 | `SESSION.lfp` | [`ndm_lfp`](../commands/signal-processing.md) | low-pass filtered and downsampled to the LFP rate |
+| `SESSION.lfp` | [`ndm_edf2lfp`](../commands/ndm_edf2lfp.md) | an EDF / EDF+ recording's channels at the file's own rate (no `.dat`) |
 | `SESSION.eeg` | older pipelines | legacy name for `.lfp`; NeuroScope still opens it |
 | `SESSION-spkclean.dat` | [`ndm_stripdat`](../commands/ndm_stripdat.md) | `.dat` with spike waveforms subtracted; `ndm_lfp` uses it automatically when present |
 | `SESSION-emgclean.dat` | `ndm_extractemg` | `.dat` with the EMG component removed, plus the link `SESSION.emgclean` → `SESSION-emgclean.dat` |

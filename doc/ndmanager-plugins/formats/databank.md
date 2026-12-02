@@ -187,7 +187,7 @@ session as if it were flat. Run it only on flat sessions.
 | `ndm_databank`, `ndm_xml2yaml` | yes |
 | `ndm_extractemg` | yes: its `.emg.<id>`, `.res.emg.<id>` and `.spk.emg.<id>` are named by probe and stay at the session |
 | `process_aomconvert` (`ndm_aom2dat`) | writes the key in the YAML it creates |
-| `ndm_setupgroups`, `ndm_plx2dat` | keep the key of the YAML they rewrite; `ndm_setupgroups` refuses groups that would strand a group's files (see below) |
+| `ndm_setupgroups`, `ndm_plx2dat`, `ndm_edf2lfp` | keep the key of the YAML they rewrite; `ndm_setupgroups` refuses groups that would strand a group's files (see below) |
 | ndmanager | writes the key in a new session; a save that gives a group another probe moves its directory, after asking (see below) |
 | NeuroScope | opens a group's `.clu` with the `.res` beside it. A `.nrs` keeps absolute paths; when one no longer exists, it looks in the session directory, then in the group's directories (`findSessionFile`) |
 | fiber-kit (0.74.1 and later) | yes: `neuro_io`'s path functions take the session base and find the group's directory (`layout_base`); `fiber-pipeline` names the group's files there; a sub-session or a `fiber-tune` workspace is flat, with a flat YAML copy |
@@ -202,7 +202,7 @@ so. ParameterYamlWriter (ndmanager), `ndm_xml2yaml` and `process_aomconvert`
 (`ndm_aom2dat`) follow this rule. The check is `flatGroupFilesExist(dir, name)` (`flat_group_files_exist`,
 `ndm_flat_group_files`). A YAML that is edited or saved over keeps the key it
 has, so a session without one stays flat. This includes the steps that rewrite it:
-`ndm_setupgroups` and `ndm_plx2dat` (`process_plxyaml.py`).
+`ndm_setupgroups`, and `ndm_plx2dat` and `ndm_edf2lfp` (`process_plxyaml.py`).
 
 ## Changing a group's probe
 

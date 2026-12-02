@@ -447,6 +447,73 @@ programs:
       4 MB of output — a cache-friendly buffer; much larger chunks are
       measurably slower).
 
+  - name: ndm_edf2lfp
+    parameters:
+      - name: edfFile
+        status: Mandatory
+      - name: channels
+        status: Optional
+      - name: evtId
+        value: edf
+        status: Optional
+      - name: keepPatientId
+        value: 'false'
+        status: Optional
+    help: |-
+      Convert an EDF / EDF+ recording (EEG, polysomnography; EDF, EDF+C or
+      discontinuous EDF+D) to SESSION.lfp and SESSION.edf.evt, and record its
+      header in this YAML (process_edfconvert.py writes the .lfp, the .evt and
+      SESSION.edf.yaml; process_plxyaml.py merges the metadata here).
+
+      The data channels are exported as the file's int16 counts (no
+      rescaling), interleaved, sample-major, at the file's sampling rate.  The
+      timeline is rebuilt from the EDF+ record onsets: the gaps of an EDF+D
+      file are zero-filled at their true place and listed under
+      sourceRecording.export.gaps.  A channel whose physical range is
+      inverted (physical minimum > maximum, a negative gain) is negated, so a
+      positive count is a positive value.
+
+      acquisitionSystem (nChannels, samplingRate, voltageRange/amplification,
+      bitResolution_uV), fieldPotentials.lfpSamplingRate and the lfp entry of
+      files are set from the file; generalInfo date/description are filled
+      only when empty; sourceRecording holds the EDF header, every signal's
+      label, transducer, unit, ranges and prefilter, per exported channel the
+      µV per count, offset and polarity, and any problems found.  The same
+      block is written to SESSION.edf.yaml.
+
+      The EDF patient field (name, sex, birth date) is not copied unless
+      keepPatientId is true.  Anatomical and spike-detection groups are NOT
+      set — use the Probes tab in ndmanager or ndm_setupgroups.
+
+      PARAMETERS
+
+      # edfFile
+
+      Path to the .edf file, absolute or relative to the session directory.
+
+      OPTIONAL PARAMETERS
+
+      # channels
+
+      Data channels to export, in this order: 1-based indices and ranges
+      (counting data channels only, not the annotation signal) and/or labels,
+      e.g. 1-19,EKGl (default = every data channel at the highest sampling
+      rate; slower channels are named in the findings).  The chosen channels
+      must share one sampling rate.
+
+      # evtId
+
+      Three-character id of the event file SESSION.<evtId>.evt (default =
+      edf).  NeuroScope requires exactly 3 characters, not all digits.  The
+      file holds every EDF+ annotation in ms from .lfp sample 0 (an
+      annotation with a duration adds "<text> end" at its end), plus
+      "gap start" / "gap end" around zero-filled gaps.
+
+      # keepPatientId
+
+      Copy the EDF patient field (code, sex, birth date, name) into
+      sourceRecording.header.patientId (default = false: it is not copied).
+
   - name: ndm_ncs2dat
     parameters:
       - name: reverse

@@ -65,6 +65,8 @@ META = [
     ("ndm_aom2dat", "AOM → DAT", "AlphaOmega .mat to .dat", "conversion", "wideband", [], False),
     ("ndm_plx2dat", "PLX → DAT", "Plexon .plx/.pl2 to .dat + .evt + header metadata",
      "conversion", "wideband", [], False),
+    ("ndm_edf2lfp", "EDF → LFP", "EDF/EDF+ (EEG) to .lfp + .evt + header metadata",
+     "conversion", "lfp", [], False),
     ("ndm_nev2evt", "NEV → EVT", "Neuralynx .nev events to .evt", "conversion", "events", [], False),
     ("ndm_smr2evt", "SMR → EVT", "CED .smr events to .evt", "conversion", "events", [], False),
     ("ndm_nvt2spots", "NVT → Spots", "Neuralynx .nvt tracking to spots", "conversion", "video", [], False),
