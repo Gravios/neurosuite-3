@@ -35,15 +35,15 @@
  *     - threshold  =  thresholdFactor * MAD(|EMG_au|)
  *
  *   PASS 2  (streaming, full file, chunked)
- *     - re-read original .dat in chunks of chunkSamples samples-per-channel
- *     - apply HP filter (group channels only) with state carried between
- *       chunks for biquad continuity
- *     - project the *un*-filtered (only de-meaned) signal onto As
- *           EMG_au[t]  =  Σc  ( raw[t,c] - μ[c] ) * As[c]
- *     - subtract from raw:
+ *     - read the original .dat in chunks of chunkSamples samples-per-channel
+ *     - project the de-meaned signal onto the unmixing row Ws
+ *           EMG_au[t]  =  Σc  ( raw[t,c] - μ[c] ) * Ws[c]
+ *     - high-pass EMG_au, zero-phase, at traceHpFreq (default hpFreq; 0 =
+ *       full band), and set the threshold from it over the ID window
+ *     - write 1-channel int16( EMG_au )  to <session>.emg.N
+ *     - read the .dat again and subtract:
  *           clean[t,c] = raw[t,c] - As[c] * EMG_au[t]
- *     - write multichannel clean[] to <session>-emgclean.dat
- *     - write 1-channel int16( EMG_au * scale )  to <session>.emg.N
+ *       writing multichannel clean[] to <session>-emgclean.dat
  *     - smooth |EMG_au| with a boxcar of envelopeWindowMs and detect peaks
  *       above threshold separated by at least refractorySamples
  *
@@ -639,6 +639,9 @@ static void usage(const char *prog)
         "  -w  W            samples per event waveform                  (32)\n"
         "  -p  P            peak sample index within waveform           (16)\n"
         "  -f  F            high-pass cutoff for component ID (Hz)     (100)\n"
+        "  -H  F            zero-phase high-pass of the EMG trace before it is\n"
+        "                   subtracted and its envelope taken (Hz)    (= -f)\n"
+        "                   0 = full band\n"
         "  -t  T            threshold = T * MAD(|EMG_au|)               (5.0)\n"
         "  -e  MS           envelope smoothing window (ms)              (20)\n"
         "  -r  R            refractory period (samples)                  (0=auto)\n"
@@ -774,6 +777,7 @@ static bool parseArgs(int argc, char **argv, EmgArgs &args)
         else if (a == "-w") { const char *v = need(); if (!v) return false; args.spikeLength      = std::atoi(v); }
         else if (a == "-p") { const char *v = need(); if (!v) return false; args.peakSampleIndex  = std::atoi(v); }
         else if (a == "-f") { const char *v = need(); if (!v) return false; args.hpFreq           = std::atof(v); }
+        else if (a == "-H") { const char *v = need(); if (!v) return false; args.traceHpFreq      = std::atof(v); }
         else if (a == "-t") { const char *v = need(); if (!v) return false; args.thresholdFactor  = std::atof(v); }
         else if (a == "-e") { const char *v = need(); if (!v) return false; args.envelopeWindowMs = std::atof(v); }
         else if (a == "-r") { const char *v = need(); if (!v) return false; args.refractorySamples = std::atoi(v); }
@@ -847,6 +851,15 @@ static bool parseArgs(int argc, char **argv, EmgArgs &args)
                 owner[(size_t)c] = (int)g;
             }
         }
+    }
+
+    // The trace's high-pass: the identification band unless given; 0 keeps
+    // the full band.
+    if (args.traceHpFreq < 0.0) args.traceHpFreq = args.hpFreq;
+    if (args.traceHpFreq > 0.0 && args.traceHpFreq >= 0.5 * args.samplingRate) {
+        cerr << "process_extractemg: -H " << args.traceHpFreq
+             << " Hz is not below half the sampling rate\n";
+        return false;
     }
 
     // Sanity-default the derived parameters
@@ -934,7 +947,9 @@ static void boxcarAbs(const vector<float>  &signal,
 //     Ws = W[k, :].
 // 5.  Threshold for event detection is computed on the same
 //     subsample by projecting the un-filtered, de-meaned data onto
-//     Ws and taking 1.4826 * thresholdFactor * MAD(|EMG_au|).
+//     Ws and taking 1.4826 * thresholdFactor * MAD(|EMG_au|).  Only
+//     -H 0 keeps it: otherwise Pass 2 replaces it with the same
+//     statistic of the high-passed full-rate trace.
 //
 // Notes
 // -----
@@ -947,6 +962,35 @@ static void boxcarAbs(const vector<float>  &signal,
 //   model.{loading, unmixing, uniformityScore, eigenvalueRatio,
 //          threshold, medianEmgEnvelope, nIcaSweeps, converged}.
 // =============================================================================
+
+// The identification window in samples, clipped to the file: [start, start + dur).
+// dur <= 0 when it lies outside the file.
+static void idWindow(const EmgArgs &args, int64_t totalSamples,
+                     int64_t &startSamp, int64_t &durSamp)
+{
+    startSamp = (int64_t)std::round(args.noiseStartSec * args.samplingRate);
+    durSamp   = (int64_t)std::round(args.noiseDurationSec * args.samplingRate);
+    if (startSamp < 0) startSamp = 0;
+    if (startSamp + durSamp > totalSamples) durSamp = totalSamples - startSamp;
+}
+
+// Zero-phase 4th-order Butterworth high-pass of a trace, in place: a forward
+// pass, then a backward one (filtfilt — the magnitude squared, no phase
+// shift, so the subtracted EMG lines up with the EMG in the recording; a
+// one-way filter shifts the phase near the cutoff and left most of the EMG
+// in).  Each pass first removes the value it starts from, so an offset in
+// the trace makes no start-up step.
+static void zeroPhaseHighPass(vector<float> &y, double cutoffHz, double sampleRateHz)
+{
+    if (y.empty()) return;
+    Butter4HP f;
+    f.design(cutoffHz, sampleRateHz);
+    const double first = y.front();
+    for (float &v : y) v = (float)f.step((double)v - first);
+    f.reset();
+    const double last = y.back();
+    for (size_t i = y.size(); i-- > 0;) y[i] = (float)f.step((double)y[i] - last);
+}
 
 // Progress of one group's identification, 0..1: the two reads of the ID
 // window take the first half, the FastICA components the second.
@@ -967,10 +1011,8 @@ static bool identifyComponent(const EmgArgs    &args,
         return false;
     }
 
-    int64_t startSamp = (int64_t)std::round(args.noiseStartSec * args.samplingRate);
-    int64_t durSamp   = (int64_t)std::round(args.noiseDurationSec * args.samplingRate);
-    if (startSamp < 0) startSamp = 0;
-    if (startSamp + durSamp > totalSamples) durSamp = totalSamples - startSamp;
+    int64_t startSamp = 0, durSamp = 0;
+    idWindow(args, totalSamples, startSamp, durSamp);
     if (durSamp <= 0) {
         cerr << "process_extractemg: ID window outside file\n";
         return false;
@@ -1216,7 +1258,8 @@ static bool identifyComponent(const EmgArgs    &args,
     }
 
     // -----------------------------------------------------------------
-    //  1e — threshold from |EMG_au| on the un-filtered subsample
+    //  1e — threshold from |EMG_au| on the un-filtered subsample (kept
+    //       with -H 0 only; Pass 2 sets it from the high-passed trace)
     //         EMG_au[t] = dot( dmData[t, :], unmixing )
     // -----------------------------------------------------------------
     vector<double> emgAu((size_t)N, 0.0);
@@ -1243,7 +1286,8 @@ static bool identifyComponent(const EmgArgs    &args,
              <<       " (uniformity = " << bestUni << ")\n"
              << "    cov-eig leading / total   = " << model.eigenvalueRatio << "\n"
              << "    median |EMG_au|           = " << mad << "\n"
-             << "    threshold (factor·σ_MAD)  = " << model.threshold << "\n"
+             << "    threshold (factor·σ_MAD)  = " << model.threshold
+             <<       (args.traceHpFreq > 0.0 ? " (full band; replaced in Pass 2)" : "") << "\n"
              << "    loading As :";
         for (int c = 0; c < nch; ++c) cout << ' ' << model.loading[(size_t)c];
         cout << "\n    unmixing Ws :";
@@ -1254,21 +1298,22 @@ static bool identifyComponent(const EmgArgs    &args,
 }
 
 // =============================================================================
-//  Pass 2 — streaming EMG removal + event detection
+//  Pass 2 — the EMG trace, its high-pass, and the streaming removal
 // =============================================================================
 //
-// Per group we keep:
-//   - an array of Butter4HP states (one per group channel) — only used
-//     for diagnostic verification of the high-band signal during streaming,
-//     but the ACTUAL subtraction is on the de-meaned UN-filtered signal,
-//     to match the MATLAB toolbox semantics.
-//   - the channel mean vector computed in PASS 1
-//   - the loading vector computed in PASS 1
-//   - the threshold computed in PASS 1
-//   - a running EMG_au[] accumulator (full-session, in RAM as float to
-//     keep memory bounded; for very long files we'd want chunked event
-//     detection, but for typical sessions ≤ 1 GB float trace is fine)
+// 2a  stream the .dat: EMG_au[t] = (x[t,:] - mu) · Ws for every group, kept
+//     in RAM as float for the whole session;
+// 2b  high-pass each group's trace at traceHpFreq, zero-phase (in place),
+//     and set the event threshold from it over the identification window;
+// 2c  write the .emg.N traces, and stream the .dat a second time to write
+//     clean[t,c] = raw[t,c] - As[c] · EMG_au[t].
 //
+// The component is found on high-passed data; its unmixing row also picks
+// up some of the lower-frequency signal (the LFP).  Subtracting the
+// full-band trace took that out of the cleaned recording along with the
+// EMG, and its envelope buried the EMG bursts under it.  With
+// traceHpFreq 0 the trace stays full band and 2b does nothing (the
+// threshold then comes from the identification pass, as before).
 // =============================================================================
 
 struct GroupRuntime {
@@ -1278,6 +1323,18 @@ struct GroupRuntime {
     vector<float>   emgAu;            // full-session EMG component (sample rate)
 };
 
+// EMG_au[t] of one group for one row of the .dat, in double.
+static inline double projectRow(const int16_t *row, const GroupRuntime &r)
+{
+    const auto &chans = r.channels;
+    const auto &Ws    = r.model.unmixing;
+    const auto &mu    = r.chanMean;
+    double s = 0.0;
+    for (size_t c = 0; c < chans.size(); ++c)
+        s += ((double)row[chans[c]] - mu[c]) * Ws[c];
+    return s;
+}
+
 static bool streamProcess(const EmgArgs        &args,
                           FILE                 *fdat,
                           int64_t               totalSamples,
@@ -1286,53 +1343,26 @@ static bool streamProcess(const EmgArgs        &args,
 {
     if (args.verbose)
         cout << "  PASS 2 (streaming): " << totalSamples << " samples × "
-             << args.nChannels << " channels\n";
+             << args.nChannels << " channels, EMG trace high-pass "
+             << args.traceHpFreq << " Hz" << (args.traceHpFreq > 0.0 ? "" : " (full band)")
+             << "\n";
 
-    // -------- open the cleaned dat for write (if requested) -----------------
-    FILE *fclean = nullptr;
-    if (args.writeCleanDat) {
-        const string p = args.basename + "-emgclean.dat";
-        fclean = std::fopen(p.c_str(), "wb");
-        if (!fclean) {
-            cerr << "process_extractemg: cannot open " << p
-                 << " for write: " << std::strerror(errno) << "\n";
-            return false;
-        }
-    }
+    const bool    highPass  = args.traceHpFreq > 0.0;
+    const int64_t chunkSamp = args.chunkSamples;
+    // The chunk is split over the threads by blocks of samples: every sample
+    // writes only its own emgAu entries and its own row of the clean buffer
+    // (the groups' channels are disjoint, enforced at parseArgs() time), so
+    // every thread is busy whatever the number of probes.  The block count
+    // is an int for OpenMP 2.0 (MSVC).
+    const int64_t kStreamRows = 4096;
+    vector<int16_t> bufRaw((size_t)chunkSamp * args.nChannels);
 
-    // -------- open per-group .emg.N traces ---------------------------------
-    vector<FILE*> femg(runtime.size(), nullptr);
-    if (args.writeEmgTrace) {
-        for (size_t g = 0; g < runtime.size(); ++g) {
-            std::ostringstream oss;
-            oss << args.basename << ".emg." << args.groupIds[g];
-            femg[g] = std::fopen(oss.str().c_str(), "wb");
-            if (!femg[g]) {
-                cerr << "process_extractemg: cannot open " << oss.str()
-                     << " for write: " << std::strerror(errno) << "\n";
-                if (fclean) std::fclose(fclean);
-                for (size_t k = 0; k < g; ++k) if (femg[k]) std::fclose(femg[k]);
-                return false;
-            }
-        }
-    }
-
-    // -------- pre-allocate the full-session EMG_au accumulator -------------
-    for (auto &r : runtime) {
-        r.emgAu.assign((size_t)totalSamples, 0.0f);
-    }
-
-    // -------- chunked stream loop ------------------------------------------
+    // -------- 2a: the EMG trace of every group ----------------------------
+    for (auto &r : runtime) r.emgAu.assign((size_t)totalSamples, 0.0f);
     if (neurosuite::core::fseek64(fdat, 0, SEEK_SET) != 0) {
         cerr << "process_extractemg: seek failed: " << std::strerror(errno) << "\n";
         return false;
     }
-
-    const int64_t chunkSamp = args.chunkSamples;
-    vector<int16_t> bufRaw  ((size_t)chunkSamp * args.nChannels);
-    vector<int16_t> bufClean;
-    if (args.writeCleanDat) bufClean.assign((size_t)chunkSamp * args.nChannels, 0);
-
     int64_t soFar = 0;
     while (soFar < totalSamples) {
         const int64_t want = std::min(chunkSamp, totalSamples - soFar);
@@ -1340,107 +1370,139 @@ static bool streamProcess(const EmgArgs        &args,
                                         (size_t)(want * args.nChannels), fdat);
         const int64_t gotN = (int64_t)(got / args.nChannels);
         if (gotN <= 0) break;
-
-        // Initialise cleaned buffer with raw (we only modify in-group channels)
-        if (args.writeCleanDat)
-            std::memcpy(bufClean.data(), bufRaw.data(),
-                        (size_t)gotN * args.nChannels * sizeof(int16_t));
-
-        // Per-group EMG projection + subtraction
-        //
-        // Every sample is independent: it writes only its own emgAu
-        // entries and its own row of bufClean (the groups' channels are
-        // disjoint, enforced at parseArgs() time).  So the chunk is split
-        // over the threads by blocks of samples, which keeps every thread
-        // busy whatever the number of probes (splitting by probe left a
-        // one-probe session on one thread).  The block count is an int for
-        // OpenMP 2.0 (MSVC); the arithmetic per sample is unchanged.
-        const int64_t kStreamRows = 4096;
-        const int     nStreamBlocks = (int)((gotN + kStreamRows - 1) / kStreamRows);
+        const int nBlocks = (int)((gotN + kStreamRows - 1) / kStreamRows);
         #pragma omp parallel for schedule(static)
-        for (int bi = 0; bi < nStreamBlocks; ++bi)
+        for (int bi = 0; bi < nBlocks; ++bi)
         for (size_t g = 0; g < runtime.size(); ++g) {
-            const auto &chans = runtime[g].channels;
-            const auto &As    = runtime[g].model.loading;       // mixing
-            const auto &Ws    = runtime[g].model.unmixing;      // unmixing
-            const auto &mu    = runtime[g].chanMean;
-            const int   nch   = (int)chans.size();
-            float       *au   = runtime[g].emgAu.data() + soFar;
-            const int64_t tBegin = (int64_t)bi * kStreamRows;
-            const int64_t tEnd   = std::min(gotN, tBegin + kStreamRows);
-
-            for (int64_t t = tBegin; t < tEnd; ++t) {
-                const int16_t *row = bufRaw.data() + (size_t)t * args.nChannels;
-                // EMG_au[t] = (x[t,:] - mu) · Ws    (MATLAB: x*Ws')
-                double s = 0.0;
-                for (int c = 0; c < nch; ++c) {
-                    const double v = (double)row[chans[(size_t)c]] - mu[(size_t)c];
-                    s += v * Ws[(size_t)c];
-                }
-                au[t] = (float)s;
-
-                if (args.writeCleanDat) {
-                    int16_t *outRow = bufClean.data() + (size_t)t * args.nChannels;
-                    // clean[t,c] = raw[t,c] - As[c] * EMG_au[t]
-                    // (preserve DC by leaving μ in raw[t,c]; MATLAB
-                    // equivalently does x = x - EMG_au*As' on the
-                    // de-meaned data and reconstructs DC after.)
-                    for (int c = 0; c < nch; ++c) {
-                        const double sub = s * As[(size_t)c];
-                        const double v   = (double)row[chans[(size_t)c]] - sub;
-                        long iv = std::lrint(v);
-                        if (iv >  32767) iv =  32767;
-                        if (iv < -32768) iv = -32768;
-                        outRow[chans[(size_t)c]] = (int16_t)iv;
-                    }
-                }
-            }
+            float *au = runtime[g].emgAu.data() + soFar;
+            const int64_t tEnd = std::min(gotN, (int64_t)(bi + 1) * kStreamRows);
+            for (int64_t t = (int64_t)bi * kStreamRows; t < tEnd; ++t)
+                au[t] = (float)projectRow(bufRaw.data() + (size_t)t * args.nChannels, runtime[g]);
         }
+        soFar += gotN;
+        prog.setPosition(soFar);
+    }
+    if (soFar != totalSamples) {
+        cerr << "process_extractemg: read " << soFar << " of " << totalSamples
+             << " samples of the .dat\n";
+        return false;
+    }
 
-        // Write cleaned chunk
-        if (args.writeCleanDat) {
-            const size_t toWrite = (size_t)gotN * args.nChannels;
-            if (std::fwrite(bufClean.data(), sizeof(int16_t),
-                            toWrite, fclean) != toWrite) {
-                cerr << "process_extractemg: short write to clean dat\n";
-                if (fclean) std::fclose(fclean);
+    // -------- 2b: high-pass, and the threshold from the high-passed trace --
+    if (highPass) {
+        int64_t idStart = 0, idDur = 0;
+        idWindow(args, totalSamples, idStart, idDur);
+        #pragma omp parallel for schedule(dynamic, 1) if(runtime.size() > 1)
+        for (int gi = 0; gi < (int)runtime.size(); ++gi) {
+            GroupRuntime &r = runtime[(size_t)gi];
+            zeroPhaseHighPass(r.emgAu, args.traceHpFreq, args.samplingRate);
+            vector<double> idPart((size_t)std::max<int64_t>(idDur, 0));
+            for (int64_t t = 0; t < idDur; ++t) idPart[(size_t)t] = r.emgAu[(size_t)(idStart + t)];
+            const double med = medianAbs(idPart);
+            r.model.medianEmgEnvelope = med;
+            r.model.threshold         = args.thresholdFactor * 1.4826 * med;
+        }
+        if (args.verbose)
+            for (size_t g = 0; g < runtime.size(); ++g)
+                cout << "    group " << (g + 1) << ": median |EMG_au| (high-passed) = "
+                     << runtime[g].model.medianEmgEnvelope << ", threshold = "
+                     << runtime[g].model.threshold << "\n";
+    }
+
+    // -------- 2c: the .emg traces --------------------------------------------
+    if (args.writeEmgTrace) {
+        vector<int16_t> emgChunk((size_t)chunkSamp);
+        for (size_t g = 0; g < runtime.size(); ++g) {
+            std::ostringstream oss;
+            oss << args.basename << ".emg." << args.groupIds[g];
+            FILE *femg = std::fopen(oss.str().c_str(), "wb");
+            if (!femg) {
+                cerr << "process_extractemg: cannot open " << oss.str()
+                     << " for write: " << std::strerror(errno) << "\n";
                 return false;
             }
-        }
-
-        // Write per-group .emg.N trace (int16, scaled)
-        if (args.writeEmgTrace) {
-            vector<int16_t> emgChunk((size_t)gotN);
-            for (size_t g = 0; g < runtime.size(); ++g) {
-                const float *au = runtime[g].emgAu.data() + soFar;
-                for (int64_t t = 0; t < gotN; ++t) {
+            bool ok = true;
+            for (int64_t t0 = 0; ok && t0 < totalSamples; t0 += chunkSamp) {
+                const int64_t n = std::min(chunkSamp, totalSamples - t0);
+                const float *au = runtime[g].emgAu.data() + t0;
+                for (int64_t t = 0; t < n; ++t) {
                     long iv = std::lrint((double)au[t]);
                     if (iv >  32767) iv =  32767;
                     if (iv < -32768) iv = -32768;
                     emgChunk[(size_t)t] = (int16_t)iv;
                 }
-                if (std::fwrite(emgChunk.data(), sizeof(int16_t),
-                                (size_t)gotN, femg[g]) != (size_t)gotN) {
-                    cerr << "process_extractemg: short write to .emg." << args.groupIds[g] << "\n";
-                    if (fclean) std::fclose(fclean);
-                    for (auto *fp : femg) if (fp) std::fclose(fp);
-                    return false;
+                ok = std::fwrite(emgChunk.data(), sizeof(int16_t), (size_t)n, femg) == (size_t)n;
+            }
+            // The close is checked: a full disk shows at the close as often as at a write.
+            if (!neurosuite::core::closeChecked(femg) || !ok) {
+                cerr << "process_extractemg: writing " << oss.str() << " failed\n";
+                return false;
+            }
+        }
+    }
+
+    // -------- 2c: the cleaned .dat (a second pass over the .dat) -------------
+    if (!args.writeCleanDat) return true;
+    const string p = args.basename + "-emgclean.dat";
+    FILE *fclean = std::fopen(p.c_str(), "wb");
+    if (!fclean) {
+        cerr << "process_extractemg: cannot open " << p
+             << " for write: " << std::strerror(errno) << "\n";
+        return false;
+    }
+    if (neurosuite::core::fseek64(fdat, 0, SEEK_SET) != 0) {
+        cerr << "process_extractemg: seek failed: " << std::strerror(errno) << "\n";
+        std::fclose(fclean);
+        return false;
+    }
+    vector<int16_t> bufClean((size_t)chunkSamp * args.nChannels, 0);
+    soFar = 0;
+    while (soFar < totalSamples) {
+        const int64_t want = std::min(chunkSamp, totalSamples - soFar);
+        const size_t  got  = std::fread(bufRaw.data(), sizeof(int16_t),
+                                        (size_t)(want * args.nChannels), fdat);
+        const int64_t gotN = (int64_t)(got / args.nChannels);
+        if (gotN <= 0) break;
+        // Channels outside every group pass through unchanged.
+        std::memcpy(bufClean.data(), bufRaw.data(),
+                    (size_t)gotN * args.nChannels * sizeof(int16_t));
+        const int nBlocks = (int)((gotN + kStreamRows - 1) / kStreamRows);
+        #pragma omp parallel for schedule(static)
+        for (int bi = 0; bi < nBlocks; ++bi)
+        for (size_t g = 0; g < runtime.size(); ++g) {
+            const auto &chans = runtime[g].channels;
+            const auto &As    = runtime[g].model.loading;
+            const float *au   = runtime[g].emgAu.data() + soFar;
+            const int64_t tEnd = std::min(gotN, (int64_t)(bi + 1) * kStreamRows);
+            for (int64_t t = (int64_t)bi * kStreamRows; t < tEnd; ++t) {
+                const int16_t *row    = bufRaw.data()   + (size_t)t * args.nChannels;
+                int16_t       *outRow = bufClean.data() + (size_t)t * args.nChannels;
+                // The full-band trace is recomputed in double, as the single
+                // pass did; the high-passed one is the filtered float trace.
+                const double s = highPass ? (double)au[t] : projectRow(row, runtime[g]);
+                // clean[t,c] = raw[t,c] - As[c] * EMG_au[t]  (the channel's DC stays)
+                for (size_t c = 0; c < chans.size(); ++c) {
+                    long iv = std::lrint((double)row[chans[c]] - s * As[c]);
+                    if (iv >  32767) iv =  32767;
+                    if (iv < -32768) iv = -32768;
+                    outRow[chans[c]] = (int16_t)iv;
                 }
             }
         }
-
+        const size_t toWrite = (size_t)gotN * args.nChannels;
+        if (std::fwrite(bufClean.data(), sizeof(int16_t), toWrite, fclean) != toWrite) {
+            cerr << "process_extractemg: short write to clean dat\n";
+            std::fclose(fclean);
+            return false;
+        }
         soFar += gotN;
-        prog.setPosition(soFar);
-        if (args.verbose && (soFar % (chunkSamp * 10) == 0))
-            cout << "    " << soFar << " / " << totalSamples
-                 << " samples processed\n";
+        prog.setPosition(totalSamples + soFar);
     }
-
-    // The closes are checked: a full disk shows at the close as often as at a write.
-    bool closed = !fclean || neurosuite::core::closeChecked(fclean);
-    for (auto *fp : femg) if (fp && !neurosuite::core::closeChecked(fp)) closed = false;
-    if (!closed) cerr << "process_extractemg: writing the clean dat or an .emg trace failed\n";
-    return closed;
+    if (!neurosuite::core::closeChecked(fclean)) {
+        cerr << "process_extractemg: writing the clean dat failed\n";
+        return false;
+    }
+    return true;
 }
 
 // =============================================================================
@@ -1770,7 +1832,8 @@ int main(int argc, char **argv)
     //  PASS 2 — streaming subtraction + EMG_au accumulation
     // ------------------------------------------------------------------
     const auto pass2Start = std::chrono::steady_clock::now();
-    prog.beginStage("CLEAN", totalSamples);
+    // Two passes over the .dat when the cleaned one is written (the trace, then the removal).
+    prog.beginStage("CLEAN", args.writeCleanDat ? 2 * totalSamples : totalSamples);
     if (!streamProcess(args, fdat, totalSamples, runtime, prog)) {
         std::fclose(fdat);
         return EXIT_FAILURE;
@@ -1880,6 +1943,7 @@ int main(int argc, char **argv)
         f << "# Generated by " << programVersion << "\n"
           << "samplingRate: " << args.samplingRate << "\n"
           << "hpFreq: "       << args.hpFreq << "\n"
+          << "traceHpFreq: "  << args.traceHpFreq << "\n"
           << "thresholdFactor: " << args.thresholdFactor << "\n"
           << "envelopeWindowMs: " << args.envelopeWindowMs << "\n"
           << "refractorySamples: " << args.refractorySamples << "\n"

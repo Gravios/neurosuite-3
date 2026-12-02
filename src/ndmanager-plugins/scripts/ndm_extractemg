@@ -202,6 +202,7 @@ peakSample=${peakSample:-16}
 # ////////////////////////////////////////////////////////////////////////////
 
 hpFreq=$(read_script_parameter           $session hpFreq)
+traceHpFreq=$(read_script_parameter      $session traceHpFreq)
 thresholdFactor=$(read_script_parameter  $session thresholdFactor)
 envelopeWindowMs=$(read_script_parameter $session envelopeWindowMs)
 refractoryPeriod=$(read_script_parameter $session refractoryPeriod)
@@ -216,6 +217,7 @@ emgWaveforms=$(read_script_parameter     $session emgWaveforms)
 backend=$(read_script_parameter          $session backend)
 
 hpFreq=${hpFreq:-100}
+traceHpFreq=${traceHpFreq:-$hpFreq}
 thresholdFactor=${thresholdFactor:-5.0}
 envelopeWindowMs=${envelopeWindowMs:-20}
 refractoryPeriod=${refractoryPeriod:-0}
@@ -271,6 +273,7 @@ extra=""
 echo_info "Channel groups          : $electrodeList"
 echo_info "Probe IDs               : $probeIdList"
 echo_info "High-pass cutoff        : $hpFreq Hz"
+echo_info "EMG trace high-pass     : $traceHpFreq Hz (0 = full band)"
 echo_info "Threshold factor (×σ)   : $thresholdFactor"
 echo_info "Envelope window         : ${envelopeWindowMs} ms"
 echo_info "Refractory (samples)    : ${refractoryPeriod} (0 = derive from envelope window)"
@@ -286,6 +289,7 @@ process_extractemg \
     -w $samplesInWaveform \
     -p $peakSample \
     -f $hpFreq \
+    -H $traceHpFreq \
     -t $thresholdFactor \
     -e $envelopeWindowMs \
     -r $refractoryPeriod \

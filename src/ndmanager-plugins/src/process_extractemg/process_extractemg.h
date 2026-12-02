@@ -69,6 +69,11 @@ struct EmgArgs {
     int         peakSampleIndex  = 16;     // index of peak within waveform
 
     double      hpFreq           = 100.0;  // high-pass cutoff (Hz)
+    // High-pass (Hz) of the EMG trace, zero-phase, before it is subtracted and
+    // its envelope taken: the component is found on high-passed data, so the
+    // full-band trace also carries whatever lower-frequency signal (the LFP)
+    // its unmixing row picks up.  < 0 → hpFreq; 0 → full band.
+    double      traceHpFreq      = -1.0;
     double      thresholdFactor  = 5.0;    // threshold = factor * MAD(|EMG_au|)
     double      envelopeWindowMs = 20.0;   // smoothing window for envelope
     int         refractorySamples = 0;     // 0 → fill in from envelopeWindowMs
@@ -107,9 +112,10 @@ struct EmgArgs {
 // eigenvalueRatio    leading eigenvalue / sum(eigenvalues) of the spatial
 //                    covariance, kept for diagnostics.
 // threshold          absolute amplitude threshold for event detection,
-//                    computed as thresholdFactor * 1.4826 * MAD(|EMG_au|)
-//                    on the identification subsample.
-// medianEmgEnvelope  MAD(|EMG_au|) on the subsample (for diagnostics).
+//                    thresholdFactor * 1.4826 * median(|EMG_au|) over the
+//                    identification window: of the high-passed trace, or
+//                    with traceHpFreq 0 of the full-band one on the subsample.
+// medianEmgEnvelope  that median(|EMG_au|) (for diagnostics).
 // nIcaSweeps         number of fixed-point iterations consumed for the
 //                    chosen component.
 // converged          whether FastICA converged within maxIter for the

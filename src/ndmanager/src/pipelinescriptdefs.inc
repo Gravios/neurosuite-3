@@ -72,6 +72,7 @@
     {{ "spotsSamplingRate", "50", "Mandatory" }} },
 { "ndm_extractemg", "Extract EMG", "FastICA EMG removal → .emgclean (-emgclean.dat) + EMG events", "preparation", "",
     {{ "hpFreq", "100", "Optional" },
+     { "traceHpFreq", "100", "Optional" },
      { "thresholdFactor", "5.0", "Optional" },
      { "envelopeWindowMs", "20", "Optional" },
      { "refractoryPeriod", "0", "Optional" },

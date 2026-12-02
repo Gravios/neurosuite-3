@@ -22,6 +22,7 @@
 		<arg><option>-w</option> <replaceable>nSamples</replaceable></arg>
 		<arg><option>-p</option> <replaceable>peakIndex</replaceable></arg>
 		<arg><option>-f</option> <replaceable>hpFreq</replaceable></arg>
+		<arg><option>-H</option> <replaceable>traceHpFreq</replaceable></arg>
 		<arg><option>-t</option> <replaceable>thresholdFactor</replaceable></arg>
 		<arg><option>-e</option> <replaceable>envelopeWindowMs</replaceable></arg>
 		<arg><option>-r</option> <replaceable>refractory</replaceable></arg>
@@ -87,8 +88,7 @@
 					FastICA.  EMG component =
 					<literal>argmax_k |sum(A[:,k] / ||A[:,k]||)|</literal>
 					(matches <filename>EMG_rm_long.m</filename> line
-					259).  Threshold = <literal>thresholdFactor · 1.4826 · MAD(|EMG_au|)</literal>
-					on the un-filtered subsample.
+					259).
 				</para>
 			</listitem>
 			<listitem>
@@ -97,13 +97,18 @@
 					full <filename>.dat</filename> in chunks of
 					<replaceable>chunkSamples</replaceable> samples per
 					channel.  For each probe and each sample t:
-					<literal>EMG_au[t] = (raw[t,:] − μ) · Ws</literal>;
-					the cleaned signal
-					<literal>clean[t,c] = raw[t,c] − As[c]·EMG_au[t]</literal>
-					is written to
-					<filename>basename-emgclean.dat</filename>, and
+					<literal>EMG_au[t] = (raw[t,:] − μ) · Ws</literal>.
+					The trace is then high-passed at
+					<replaceable>traceHpFreq</replaceable>, zero-phase
+					(forward and backward), and the threshold set to
+					<literal>thresholdFactor · 1.4826 · median(|EMG_au|)</literal>
+					over the identification window.
 					<literal>EMG_au</literal> is written to
-					<filename>basename.emg.&lt;id&gt;</filename>.
+					<filename>basename.emg.&lt;id&gt;</filename>, and a
+					second pass over the <filename>.dat</filename>
+					writes the cleaned signal
+					<literal>clean[t,c] = raw[t,c] − As[c]·EMG_au[t]</literal>
+					to <filename>basename-emgclean.dat</filename>.
 				</para>
 			</listitem>
 			<listitem>
@@ -206,6 +211,22 @@
 					<para>
 						High-pass cutoff for FastICA component
 						identification, in Hz (default 100).
+					</para>
+				</listitem>
+			</varlistentry>
+			<varlistentry>
+				<term><option>-H</option> <replaceable>F</replaceable></term>
+				<listitem>
+					<para>
+						Zero-phase high-pass of the EMG trace, in Hz,
+						before it is subtracted and its envelope taken
+						(default: <option>-f</option>).  The unmixing
+						row also picks up lower-frequency signal; the
+						full-band trace would take it (the LFP) out of
+						the cleaned recording and bury the EMG bursts
+						under it.  0 keeps the full band (the behaviour
+						before this option, with the threshold from the
+						un-filtered identification subsample).
 					</para>
 				</listitem>
 			</varlistentry>

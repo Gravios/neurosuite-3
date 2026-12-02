@@ -812,6 +812,9 @@ programs:
       - name: hpFreq
         value: 100
         status: Optional
+      - name: traceHpFreq
+        value: 100
+        status: Optional
       - name: thresholdFactor
         value: 5.0
         status: Optional
@@ -873,9 +876,17 @@ programs:
 
       High-pass cutoff in Hz for component identification (default 100).
 
+      # traceHpFreq
+
+      Zero-phase high-pass in Hz of the EMG trace before it is subtracted and
+      its events detected (default: hpFreq).  The component's unmixing row
+      also picks up lower-frequency signal; subtracting the full-band trace
+      took the LFP out with the EMG.  0 keeps the full band.
+
       # thresholdFactor
 
-      Event threshold as a multiple of 1.4826 · MAD(|EMG|) (default 5.0).
+      Event threshold as a multiple of 1.4826 · median(|EMG|) of the
+      high-passed trace over the identification window (default 5.0).
 
       # envelopeWindowMs
 

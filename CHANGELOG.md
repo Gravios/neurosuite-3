@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-02 | [ndm_extractemg: the EMG trace is high-passed before it is subtracted](#2026-12-02--ndm_extractemg-the-emg-trace-is-high-passed-before-it-is-subtracted) |
 | 2026-12-02 | [ndm: ndm_extractspikes cuts at the .rsf beside the .res](#2026-12-02--ndm-ndmextractspikes-cuts-at-the-rsf-beside-the-res) |
 | 2026-12-02 | [core: the .rsf, the sub-sample part of each spike time](#2026-12-02--core-the-rsf-the-sub-sample-part-of-each-spike-time) |
 | 2026-12-01 | [ci: a weekly ThreadSanitizer run](#2026-12-01--ci-a-weekly-threadsanitizer-run) |
@@ -437,6 +438,38 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-02 — ndm_extractemg: the EMG trace is high-passed before it is subtracted
+
+process_extractemg high-passes the EMG trace, zero-phase, before subtracting it and detecting its events; the full-band trace took the LFP out with the EMG and hid the EMG bursts.
+
+<details>
+<summary>Details</summary>
+
+**Why.** `ndm_extractemg` finds the EMG component on high-passed data (100 Hz) but subtracted it, and detected its events, on the full-band trace, `EMG[t] = (raw[t,:] − μ) · W`. The unmixing row W also picks up the signal below that band, so the subtraction took the LFP out with the EMG, and the LFP in the trace set the event threshold. On a synthetic recording (8 channels at 20 kHz; an 8 Hz theta nearly the same on every channel, gains 1 ± 0.08; 30–1000 Hz EMG bursts, gains 1 ± 0.05; independent noise):
+- the cleaned recording had lost 98 % of the LFP power below 20 Hz;
+- the threshold (23.4) was set by the theta in the trace, and the envelope in the EMG bursts (3.4) never reached it: 0 of the 14 bursts were found, plus 2 events outside them.
+The EMG itself was removed down to the noise.
+
+**Changes** (`process_extractemg`):
+- `-H HZ` (`traceHpFreq` in `ndm_extractemg`, default `hpFreq`): the EMG trace is high-passed with the same 4th-order Butterworth, zero-phase (forward, then backward), before it is subtracted and its envelope taken. A one-way filter shifts the phase near the cutoff, and left most of the EMG in (30× the noise in the test below).
+- The threshold is `thresholdFactor` × 1.4826 × median(|EMG|) of the high-passed trace over the identification window, at the full rate.
+- The streaming pass is split in two: the trace of every probe (held in RAM as before), then, after the filter, a second read of the `.dat` writes `-emgclean.dat`. The extra read happens only when the cleaned recording is written; no extra memory.
+- `-H 0` keeps the full band and the old threshold: its outputs are byte-identical to the previous binary's.
+- `traceHpFreq` goes in `.emg.meta.yaml`. The command page, the EMG format page, the man page and the template say what the trace and the threshold are now.
+
+**Tested.** Same synthetic recording with the default: 0 % of the LFP removed, the EMG left in the bursts at the noise level (0.021 vs a noise floor of 0.018), all 14 bursts found and no event outside them; with `-H 30`, 0.019. New ctest `ndm_test_extractemg_trace_highpass` (numpy only, 40 s):
+- LFP kept (< 1 % removed);
+- EMG removed (left within 1.5× the noise);
+- every burst found, no event outside one;
+- identical outputs with `-k 4096`;
+- `traceHpFreq` in the meta file;
+- NEGATIVE CONTROL: `-H 0` removes 99 % of the LFP and finds 0 of the 4 bursts.
+A planted one-way filter fails it (30× the noise left). `ndm_test_extractemg_link`, `ndm_test_extractemg_pow3` and `ndm_test_template_parameters` pass; GCC 13 release build, no warnings; lint passes. Not tested: a real recording (none here). How much of the LFP the old subtraction removed depends on how close the LFP's spread across the probe is to the EMG's; on a probe where the LFP reverses with depth it is less.
+
+</details>
 
 ---
 

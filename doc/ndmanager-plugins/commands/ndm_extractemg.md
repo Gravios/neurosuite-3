@@ -50,28 +50,37 @@ fallback this rules out spike groups that share channels).
    one whose loading vector is most uniform across channels, i.e. that
    maximises |Σ A[:,k] / ‖A[:,k]‖|. If FastICA stops before finding all
    K components it warns and uses those it found.
-2. **Threshold.** The unmixing row is applied to the *unfiltered*
-   de-meaned subsample to get the EMG trace; threshold =
-   `thresholdFactor` × 1.4826 × median(|EMG|).
-3. **Removal** (streaming, `chunkSamples` samples per chunk). For every
-   sample, EMG[t] = Σ<sub>c</sub> (raw[t,c] − μ<sub>c</sub>) · W<sub>c</sub>,
-   and clean[t,c] = raw[t,c] − A<sub>c</sub> · EMG[t] on the group's
-   channels (the channel mean stays in the signal). Channels outside every
-   group are copied unchanged. Every group is computed from the original
-   `.dat`, not from another group's output.
-4. **Events.** |EMG| is smoothed with a boxcar of `envelopeWindowMs`.
+2. **EMG trace** (streaming, `chunkSamples` samples per chunk). For every
+   sample, EMG[t] = Σ<sub>c</sub> (raw[t,c] − μ<sub>c</sub>) · W<sub>c</sub>.
+   The trace is then high-passed at `traceHpFreq` (default `hpFreq`) with
+   a zero-phase 4th-order Butterworth, forward and backward. The unmixing
+   row W was found on high-passed data, but it also picks up the signal
+   below that band; without this filter the subtraction took the LFP out
+   with the EMG (on a synthetic recording with a volume-conducted theta,
+   98 % of the LFP power below 20 Hz), and that LFP in the trace set a
+   threshold no EMG burst reached. `traceHpFreq: 0` keeps the full band.
+3. **Threshold** = `thresholdFactor` × 1.4826 × median(|EMG|) of the
+   high-passed trace over the identification window. With
+   `traceHpFreq: 0` it is taken, as before, from the unfiltered
+   identification subsample.
+4. **Removal** (a second pass over `.dat`). clean[t,c] = raw[t,c] −
+   A<sub>c</sub> · EMG[t] on the group's channels (the channel mean stays
+   in the signal). Channels outside every group are copied unchanged.
+   Every group is computed from the original `.dat`, not from another
+   group's output.
+5. **Events.** |EMG| (high-passed) is smoothed with a boxcar of `envelopeWindowMs`.
    Scanning forward, the first sample at or above the threshold and at
    least `refractoryPeriod` samples after the previous event opens a
    search window of `peakSearchLength` samples; the envelope maximum in
    it is the event time. Scanning resumes `refractoryPeriod` samples
    after that event.
-5. **Waveforms.** For each event, a window of `nSamples` samples (peak at
+6. **Waveforms.** For each event, a window of `nSamples` samples (peak at
    `peakSampleIndex`) on the group's channels is cut from the original
    `SESSION.dat` — not the filtered `.fil` and not the cleaned file.
    Windows that run past the file edge are zero-padded.
 
 The full-length EMG trace of every group is held in memory as float32
-during steps 3–4: 4 bytes × samples × groups. Event detection (step 4)
+during steps 2–5: 4 bytes × samples × groups. Event detection (step 5)
 adds the smoothed envelope, 8 bytes × samples per group, for all groups
 at once. For 2 h at 20 kHz that is about 0.6 GB per probe for the trace
 and 1.2 GB more per probe while the events are detected.
@@ -79,7 +88,8 @@ and 1.2 GB more per probe while the events are detected.
 **Progress.** A stage bar shows the run on the terminal, like the spike
 detectors': `ICA` (identification, steps 1–2 — the reads of the ID window
 and each accepted FastICA component, summed over the groups), `CLEAN` (the
-streaming pass over `SESSION.dat`, step 3) and `WRITE` (events and
+streaming passes over `SESSION.dat`, steps 2–4: two when the cleaned
+recording is written) and `WRITE` (events and
 waveforms, one step per group), ending with ✓, or ✗ where it failed. It is
 drawn on the terminal itself, so it shows even when the output is logged;
 without a terminal it prints a line every 5 %.
@@ -138,7 +148,8 @@ iteration for every probe and the time of each pass (`FastICA time`,
 | Name | Default | Meaning |
 |---|---|---|
 | `hpFreq` | 100 | High-pass cutoff (Hz) of the identification data. |
-| `thresholdFactor` | 5.0 | Event threshold in units of 1.4826 · median(\|EMG\|). |
+| `traceHpFreq` | `hpFreq` | Zero-phase high-pass (Hz) of the EMG trace before it is subtracted and its events detected; 0 = full band. |
+| `thresholdFactor` | 5.0 | Event threshold in units of 1.4826 · median(\|EMG\|) of the high-passed trace over the identification window. |
 | `envelopeWindowMs` | 20 | Boxcar width (ms) for smoothing \|EMG\| before event detection. |
 | `refractoryPeriod` | 0 | Minimum samples between events; 0 = `envelopeWindowMs` in samples. |
 | `peakSearchLength` | 0 | Samples after a crossing searched for the peak; 0 = `refractoryPeriod`. |
@@ -158,6 +169,9 @@ turns the output off.
 - name: ndm_extractemg
   parameters:
     - name: hpFreq
+      value: 100
+      status: Optional
+    - name: traceHpFreq
       value: 100
       status: Optional
     - name: thresholdFactor
