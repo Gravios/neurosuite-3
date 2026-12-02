@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-02 | [ndm_extractemg: one FastICA component from the uniform start](#2026-12-02--ndm_extractemg-one-fastica-component-from-the-uniform-start) |
 | 2026-12-02 | [ndm_extractemg: the EMG trace is high-passed before it is subtracted](#2026-12-02--ndm_extractemg-the-emg-trace-is-high-passed-before-it-is-subtracted) |
 | 2026-12-02 | [ndm: ndm_extractspikes cuts at the .rsf beside the .res](#2026-12-02--ndm-ndmextractspikes-cuts-at-the-rsf-beside-the-res) |
 | 2026-12-02 | [core: the .rsf, the sub-sample part of each spike time](#2026-12-02--core-the-rsf-the-sub-sample-part-of-each-spike-time) |
@@ -438,6 +439,33 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-02 — ndm_extractemg: one FastICA component from the uniform start
+
+process_extractemg extracts only the EMG component, starting FastICA from the uniform direction, and runs the full search only when that component is not uniform enough.
+
+<details>
+<summary>Details</summary>
+
+**Why.** Only the EMG component is used, and it is the one most equal across a probe's channels, but `ndm_extractemg` ran the full deflation FastICA search, max(round(0.8·nch), min(16, nch)) components, to pick it. The components made of Gaussian noise never converge under pow3, so the search spends most of its iterations failing. On a synthetic 8-channel recording (60 s identification window): 6071 iterations, 3 of 8 components accepted, identification 10.5 s; on a 64-channel probe that is 51 components.
+
+**Changes** (`process_extractemg`):
+- `--ica-search uniform` (`icaSearch` in `ndm_extractemg`; the default): FastICA extracts one component, started from the direction that extracts a source equal on every channel (whitening · 1). It is kept when it converged and its loading is within cos 0.8 of the uniform vector (|Σ A / ‖A‖| ≥ 0.8 √nch).
+- Otherwise the full search runs as before and keeps the most uniform component, as `--ica-search all` always does. A GPU kernel is released between the two runs, since `prepare()` allocates again.
+- `fastIcaDeflationPow3` takes an optional start direction for its first component.
+- `.emg.meta.yaml` gets `fastica.search`: `uniform`, `all`, or `all (uniform start rejected)`.
+- The command page, the format page, the man page and the template describe it. The file header's identification summary, which still described a leading-eigenvector method, now describes FastICA.
+
+**Tested.** The same 8-channel synthetic recording: the uniform start found the same component as the full search (loading cos 1.0000, same norm) in 3 iterations against 6071; identification 0.16 s against 10.5 s. The cleaned recordings differ by at most 1 count, in 0.0004 % of the samples. New ctest `ndm_test_extractemg_uniform_start` (numpy only, 30 s recordings):
+- uniform EMG: the default keeps the uniform start, in at most 50 iterations;
+- it gives the same component as `--ica-search all` (cos > 0.9999, norms within 0.1 %) and the same cleaned recording within 1 count;
+- EMG with gains alternating in sign (no uniform component): the uniform start is rejected and the full search runs;
+- NEGATIVE CONTROL: `--ica-search all` runs the full search, over 100 iterations.
+A planted acceptance that ignores the cos check fails it. The other EMG tests and `ndm_test_template_parameters` pass; GCC 13 release build, no warnings; lint passes. Not tested: a real recording, and a GPU backend (the release and second `prepare()` were checked by reading CUDA's, HIP's and SYCL's code only).
+
+</details>
 
 ---
 

@@ -88,6 +88,10 @@ struct EmgArgs {
     bool        writeEmgTrace    = true;   // <session>.emg.N
     bool        writeWaveforms   = true;   // <session>.spk.emg.N
     bool        verbose          = false;
+    // FastICA search: false = one component, started from the direction of a
+    // source equal on every channel, kept when it is uniform enough (else the
+    // full search); true = the full deflation search always.
+    bool        icaSearchAll     = false;
 
     // GPU backend for the FastICA pow3 inner kernel.  "auto" picks the
     // first available among CUDA, HIP, SYCL, falling back to CPU.
@@ -134,6 +138,7 @@ struct GroupModel {
     double              medianEmgEnvelope = 0.0;
     int                 nIcaSweeps        = 0;
     bool                converged         = false;
+    std::string         icaSearch;          // "uniform", "all", or "all (uniform start rejected)"
 };
 
 // ---------------------------------------------------------------------------
@@ -227,8 +232,9 @@ bool jacobiEigenSym(std::vector<double> &A,
 // Determinism
 // -----------
 // The fixed-point algorithm starts from a random unit vector for each
-// IC.  We expose a `seed` parameter so callers can request reproducible
-// runs.  Pass 0 for nondeterministic seeding from std::random_device.
+// IC (except the first, when firstStart is given).  We expose a `seed`
+// parameter so callers can request reproducible runs.  Pass 0 for
+// nondeterministic seeding from std::random_device.
 // ---------------------------------------------------------------------------
 // Pow3 kernel injection
 // ---------------------
@@ -257,4 +263,9 @@ bool fastIcaDeflationPow3(const std::vector<double> &X,    // N × nch (row-majo
                           Pow3Kernel               *pow3Kernel      = nullptr,
                           // called with the fraction of the K components
                           // accepted so far (progress display); may be empty
-                          const std::function<void(double)> &onProgress = {});
+                          const std::function<void(double)> &onProgress = {},
+                          // when given (nch values): the first component's
+                          // first start is the direction that extracts a
+                          // source with this loading (whitening · start),
+                          // not a random vector
+                          const std::vector<double> *firstStart = nullptr);

@@ -260,6 +260,8 @@
   "Window in seconds FastICA learns from (default 0 + 60)." },
 { "ndm_extractemg", "chunkSamples", "1048576", "Optional", true,
   "Samples per channel per streaming chunk (default 1048576)." },
+{ "ndm_extractemg", "icaSearch", "uniform", "Optional", true,
+  "uniform (default): one FastICA component, started from a source equal on every channel, kept when its loading is within cos 0.8 of uniform, else the full search. all: the full deflation search always." },
 { "ndm_extractemg", "backend", "auto", "Optional", true,
   "auto (default), cpu, cuda, hip, sycl or accelerate (Apple's BLAS, macOS; only when named) for the FastICA kernel; falls back to CPU when the backend is not built or no device is found." },
 { "ndm_extractemg", "emgClean", "yes", "Optional", true,

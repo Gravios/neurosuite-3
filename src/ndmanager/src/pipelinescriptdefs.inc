@@ -81,6 +81,7 @@
      { "idStart", "0", "Optional" },
      { "idDuration", "60", "Optional" },
      { "chunkSamples", "1048576", "Optional" },
+     { "icaSearch", "uniform", "Optional" },
      { "backend", "auto", "Optional" },
      { "emgClean", "yes", "Optional" },
      { "emgTrace", "yes", "Optional" },

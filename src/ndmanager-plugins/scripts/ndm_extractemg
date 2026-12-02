@@ -215,6 +215,7 @@ emgClean=$(read_script_parameter         $session emgClean)
 emgTrace=$(read_script_parameter         $session emgTrace)
 emgWaveforms=$(read_script_parameter     $session emgWaveforms)
 backend=$(read_script_parameter          $session backend)
+icaSearch=$(read_script_parameter        $session icaSearch)
 
 hpFreq=${hpFreq:-100}
 traceHpFreq=${traceHpFreq:-$hpFreq}
@@ -230,6 +231,7 @@ emgClean=${emgClean:-yes}
 emgTrace=${emgTrace:-yes}
 emgWaveforms=${emgWaveforms:-yes}
 backend=${backend:-auto}
+icaSearch=${icaSearch:-uniform}
 
 # ////////////////////////////////////////////////////////////////////////////
 # // Skip if all outputs already present
@@ -280,6 +282,7 @@ echo_info "Refractory (samples)    : ${refractoryPeriod} (0 = derive from envelo
 echo_info "ID window               : ${idStart}s + ${idDuration}s"
 echo_info "Streaming chunk         : ${chunkSamples} samples/channel"
 echo_info "Compute backend         : ${backend}"
+echo_info "FastICA search          : ${icaSearch}"
 
 process_extractemg \
     -n $nChannels \
@@ -298,6 +301,7 @@ process_extractemg \
     -B $idStart \
     -Z $idDuration \
     -k $chunkSamples \
+    --ica-search $icaSearch \
     --backend $backend \
     $extra \
     -v \

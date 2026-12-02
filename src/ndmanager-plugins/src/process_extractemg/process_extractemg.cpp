@@ -28,11 +28,11 @@
  *   PASS 1  (small subsample, in-memory)
  *     - read up to noiseDurationSec seconds of dat starting at noiseStartSec
  *     - per-channel mean removal
- *     - 4-th order Butterworth high-pass at hpFreq
- *     - covariance over group channels
- *     - Jacobi eigendecomposition → leading eigenvector  ( As, unit-norm )
- *     - project subsample onto As to get EMG_au[t]
- *     - threshold  =  thresholdFactor * MAD(|EMG_au|)
+ *     - 4-th order Butterworth high-pass at hpFreq, every downsample-th sample
+ *     - FastICA (pow3) on it: one component started from the direction of a
+ *       source equal on every channel, kept when its loading is within cos
+ *       0.8 of uniform; else (or --ica-search all) the deflation search,
+ *       keeping the most uniform component.  Loading As, unmixing row Ws.
  *
  *   PASS 2  (streaming, full file, chunked)
  *     - read the original .dat in chunks of chunkSamples samples-per-channel
@@ -339,7 +339,8 @@ bool fastIcaDeflationPow3(const std::vector<double> &X,    // N × nch (row-majo
                           int                       failureLimit,
                           uint64_t                  seed,
                           Pow3Kernel               *pow3Kernel,
-                          const std::function<void(double)> &onProgress)
+                          const std::function<void(double)> &onProgress,
+                          const std::vector<double> *firstStart)
 {
     outIterTotal = 0;
     outAcceptedK = 0;
@@ -472,10 +473,22 @@ bool fastIcaDeflationPow3(const std::vector<double> &X,    // N × nch (row-majo
         return n;
     };
 
+    bool firstStartUsed = (firstStart == nullptr || (int)firstStart->size() != nch);
     while (accepted < K) {
 
-        // initial random vector
-        for (int c = 0; c < nch; ++c) w[c] = ndist(rng);
+        if (!firstStartUsed) {
+            // For whitened data z = WM x = WM A s, the row that extracts the
+            // source whose loading is `start` points along WM · start.
+            firstStartUsed = true;
+            for (int i = 0; i < nch; ++i) {
+                double s = 0.0;
+                for (int c = 0; c < nch; ++c) s += WM[(size_t)i * nch + c] * (*firstStart)[(size_t)c];
+                w[i] = s;
+            }
+        } else {
+            // initial random vector
+            for (int c = 0; c < nch; ++c) w[c] = ndist(rng);
+        }
 
         orthoAgainstB(w.data());
         if (normalize(w.data()) == 0.0) {
@@ -657,6 +670,11 @@ static void usage(const char *prog)
         "  --no-waveforms   skip writing  <basename>.spk.emg.N\n"
         "\n"
         "Compute backend (FastICA pow3 inner kernel):\n"
+        "  --ica-search S   uniform (default): one FastICA component, started\n"
+        "                   from a source equal on every channel, kept when its\n"
+        "                   loading is within cos 0.8 of uniform, else the full\n"
+        "                   search; all: the full deflation search always\n"
+        "\n"
         "  --backend NAME   one of: auto cpu cuda hip sycl accelerate\n"
         "                   (default auto).  auto picks: CUDA > HIP > SYCL > CPU;\n"
         "                   accelerate (Apple BLAS, macOS) only when named.\n"
@@ -728,6 +746,20 @@ static bool parseArgs(int argc, char **argv, EmgArgs &args)
         if (a == "--no-clean")     { args.writeCleanDat = false;  continue; }
         if (a == "--no-emg-trace") { args.writeEmgTrace = false;  continue; }
         if (a == "--no-waveforms") { args.writeWaveforms = false; continue; }
+        if (a == "--ica-search") {
+            if (i + 1 >= argc) {
+                cerr << "process_extractemg: --ica-search requires an argument\n";
+                return false;
+            }
+            const string v = argv[++i];
+            if (v == "all")          args.icaSearchAll = true;
+            else if (v == "uniform") args.icaSearchAll = false;
+            else {
+                cerr << "process_extractemg: --ica-search takes uniform or all, not " << v << "\n";
+                return false;
+            }
+            continue;
+        }
         if (a == "--backend") {
             if (i + 1 >= argc) {
                 cerr << "process_extractemg: --backend requires an argument\n";
@@ -940,11 +972,14 @@ static void boxcarAbs(const vector<float>  &signal,
 //     group channel.  After a brief startup transient, every
 //     `downsample`-th sample is kept.
 // 3.  The kept samples form an N × nch sample-major matrix; FastICA
-//     deflation pow3 is run on it (faithful port of fpica.m).
+//     pow3 is run on it (faithful port of fpica.m): by default one
+//     component, started from the direction of a source equal on every
+//     channel, kept when its loading is within cos 0.8 of uniform; else
+//     (or --ica-search all) the deflation search.
 // 4.  The "EMG" component is the column k of A maximising the
 //     uniformity score |sum( A[:, k] / ||A[:, k]|| )|, exactly as in
-//     EMG_rm_long.m line 259.  Loading As = A[:, k]; unmixing
-//     Ws = W[k, :].
+//     EMG_rm_long.m line 259 (the one component, after the uniform
+//     start).  Loading As = A[:, k]; unmixing Ws = W[k, :].
 // 5.  Threshold for event detection is computed on the same
 //     subsample by projecting the un-filtered, de-meaned data onto
 //     Ws and taking 1.4826 * thresholdFactor * MAD(|EMG_au|).  Only
@@ -1154,6 +1189,7 @@ static bool identifyComponent(const EmgArgs    &args,
     vector<double> Amat;   // nch × K, column-major
     vector<double> Wmat;   // K × nch, row-major
     int icaIter = 0, icaAcc = 0;
+    bool icaOk = false;
 
     // Use a deterministic seed derived from the group's first channel
     // index so reruns of the same session reproduce.
@@ -1161,15 +1197,59 @@ static bool identifyComponent(const EmgArgs    &args,
                         ^ (uint64_t)groupChans.front()
                         ^ ((uint64_t)nch << 32);
     const auto icaStart = std::chrono::steady_clock::now();
-    const bool icaOk = fastIcaDeflationPow3(hpData, nch, N, K,
-                                            Amat, Wmat,
-                                            icaIter, icaAcc,
-                                            /*epsilon*/      1e-4,
-                                            /*maxIter*/      1000,
-                                            /*failureLimit*/ 5,
-                                            seed,
-                                            pow3Kernel,
-                                            [&](double f) { report(0.5 + 0.5 * f); });
+
+    // Only the EMG component is used, and it is the one equal on every
+    // channel; FastICA started from that direction converges to it in a few
+    // iterations (3 on a synthetic recording, against 6071 for the full
+    // search, which also spends its iterations on Gaussian components that
+    // never converge).  It is kept when it converged and its loading is
+    // within cos kUniformAccept of the uniform vector; else the full search
+    // runs and picks the most uniform component, as before.
+    const double kUniformAccept = 0.8;
+    bool searchAll = args.icaSearchAll;
+    model.icaSearch = searchAll ? "all" : "uniform";
+    if (!searchAll) {
+        const vector<double> uniform((size_t)nch, 1.0);
+        int it1 = 0, acc1 = 0;
+        const bool ok1 = fastIcaDeflationPow3(hpData, nch, N, 1, Amat, Wmat, it1, acc1,
+                                              1e-4, 1000, 0, seed, pow3Kernel, {}, &uniform);
+        icaIter += it1;
+        double cosUniform = 0.0;
+        if (ok1 && acc1 == 1) {
+            double n2 = 0.0, sum = 0.0;
+            for (int c = 0; c < nch; ++c) { n2 += Amat[(size_t)c] * Amat[(size_t)c]; sum += Amat[(size_t)c]; }
+            if (n2 > 0.0) cosUniform = std::fabs(sum) / std::sqrt(n2 * nch);
+        }
+        if (ok1 && acc1 == 1 && cosUniform >= kUniformAccept) {
+            icaOk  = true;
+            icaAcc = 1;
+            K      = 1;
+            report(1.0);
+        } else {
+            if (args.verbose) {
+                #pragma omp critical
+                cout << "    uniform start " << (ok1 ? "converged" : "did not converge")
+                     << " (cos with uniform " << cosUniform << " < " << kUniformAccept
+                     << " or no component); running the full search\n";
+            }
+            searchAll = true;
+            model.icaSearch = "all (uniform start rejected)";
+            if (pow3Kernel) pow3Kernel->destroy();    // prepare() allocates again
+        }
+    }
+    if (searchAll) {
+        int itAll = 0;
+        icaOk = fastIcaDeflationPow3(hpData, nch, N, K,
+                                     Amat, Wmat,
+                                     itAll, icaAcc,
+                                     /*epsilon*/      1e-4,
+                                     /*maxIter*/      1000,
+                                     /*failureLimit*/ 5,
+                                     seed,
+                                     pow3Kernel,
+                                     [&](double f) { report(0.5 + 0.5 * f); });
+        icaIter += itAll;
+    }
     const double icaSeconds = secondsSince(icaStart);
 
     if (icaAcc == 0) {
@@ -1959,6 +2039,7 @@ int main(int argc, char **argv)
               << "    threshold: " << r.model.threshold << "\n"
               << "    medianEnvelope: " << r.model.medianEmgEnvelope << "\n"
               << "    fastica:\n"
+              << "      search: " << r.model.icaSearch << "\n"
               << "      iterations: " << r.model.nIcaSweeps << "\n"
               << "      converged: " << (r.model.converged ? "true" : "false") << "\n"
               << "    channels: [";

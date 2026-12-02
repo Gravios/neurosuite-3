@@ -31,6 +31,7 @@
 		<arg><option>-B</option> <replaceable>idStartSec</replaceable></arg>
 		<arg><option>-Z</option> <replaceable>idDurationSec</replaceable></arg>
 		<arg><option>-k</option> <replaceable>chunkSamples</replaceable></arg>
+		<arg><option>--ica-search</option> <replaceable>uniform|all</replaceable></arg>
 		<arg><option>--backend</option> <replaceable>name</replaceable></arg>
 		<arg><option>--no-clean</option></arg>
 		<arg><option>--no-emg-trace</option></arg>
@@ -291,6 +292,24 @@
 					<para>
 						Streaming chunk size for Pass 2, in samples per
 						channel (default 1048576).
+					</para>
+				</listitem>
+			</varlistentry>
+			<varlistentry>
+				<term><option>--ica-search</option> <replaceable>uniform|all</replaceable></term>
+				<listitem>
+					<para>
+						<literal>uniform</literal> (default): FastICA
+						extracts one component, started from the
+						direction that extracts a source equal on every
+						channel, and keeps it when it converged and its
+						loading is within cos 0.8 of the uniform vector;
+						otherwise the full search runs.
+						<literal>all</literal>: the full deflation search
+						(<literal>max(round(0.8·nch), min(16, nch))</literal>
+						components, the most uniform kept) always.  The
+						metadata's <literal>fastica.search</literal> says
+						which ran.
 					</para>
 				</listitem>
 			</varlistentry>

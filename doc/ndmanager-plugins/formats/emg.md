@@ -87,7 +87,8 @@ groups:
     threshold: 7.4            # in EMG units
     medianEnvelope: 0.99      # median |EMG| (high-passed) over the identification window
     fastica:
-      iterations: 812         # total over all components
+      search: uniform         # uniform, all, or all (uniform start rejected)
+      iterations: 3           # total over all components (and the rejected start)
       converged: true         # false: fewer than K components found
     channels: [0, 1, 2, 3]    # .dat channels, in .spk.emg order
     channelMean: [...]        # μ, per channel

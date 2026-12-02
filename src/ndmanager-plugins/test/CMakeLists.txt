@@ -23,6 +23,7 @@ list(FILTER _ndm_tests EXCLUDE REGEX "test_(custody|databank)_conformance\\.(py|
 set(_ndm_bin_test_adapt_format PROCESS_REASSIGNSPIKES_BIN process_reassignspikes)
 set(_ndm_bin_test_plx2dat      PROCESS_PLXCONVERT_BIN     process_plxconvert)
 set(_ndm_bin_test_extractemg_trace_highpass PROCESS_EXTRACTEMG_BIN process_extractemg)
+set(_ndm_bin_test_extractemg_uniform_start PROCESS_EXTRACTEMG_BIN process_extractemg)
 set(_ndm_bin_test_session_creators_databank PROCESS_AOMCONVERT_BIN process_aomconvert)
 set(_ndm_bin_test_subset_pca   PROCESS_PCA_BIN            process_pca)
 set(_ndm_bin_test_pca_stdin    PROCESS_PCA_BIN            process_pca)

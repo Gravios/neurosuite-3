@@ -839,6 +839,9 @@ programs:
       - name: chunkSamples
         value: 1048576
         status: Optional
+      - name: icaSearch
+        value: uniform
+        status: Optional
       - name: backend
         value: auto
         status: Optional
@@ -912,6 +915,12 @@ programs:
       # chunkSamples
 
       Samples per channel per streaming chunk (default 1048576).
+
+      # icaSearch
+
+      uniform (default): one FastICA component, started from a source equal
+      on every channel, kept when its loading is within cos 0.8 of uniform,
+      else the full search.  all: the full deflation search always.
 
       # backend
 

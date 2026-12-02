@@ -44,12 +44,22 @@ fallback this rules out spike groups that share channels).
    seconds of `SESSION.dat` from `idStart`, removes each channel's mean,
    applies a 4th-order Butterworth high-pass at `hpFreq`, drops the
    filter's settling time (4 / `hpFreq` s), keeps every `downsample`-th
-   sample (at most 1 000 000), and runs FastICA (deflation, pow3,
-   K = max(round(0.8·nch), min(16, nch)) components, tolerance 1e-4,
-   seed fixed per group so reruns reproduce). The EMG component is the
-   one whose loading vector is most uniform across channels, i.e. that
-   maximises |Σ A[:,k] / ‖A[:,k]‖|. If FastICA stops before finding all
-   K components it warns and uses those it found.
+   sample (at most 1 000 000), and runs FastICA (pow3, tolerance 1e-4).
+   The EMG component is the one whose loading vector is most uniform
+   across channels. With `icaSearch: uniform` (the default) FastICA
+   extracts that one component only, started from the direction that
+   extracts a source equal on every channel, and keeps it when it
+   converged and its loading is within cos 0.8 of the uniform vector
+   (|Σ A / ‖A‖| ≥ 0.8 √nch). Otherwise, and always with
+   `icaSearch: all`, it runs the full deflation search (K =
+   max(round(0.8·nch), min(16, nch)) components, seed fixed per group so
+   reruns reproduce) and keeps the one that maximises
+   |Σ A[:,k] / ‖A[:,k]‖|; if it stops before finding all K components it
+   warns and uses those it found. On a synthetic 8-channel recording the
+   uniform start found the same component (cos 1.0000) in 3 iterations
+   against 6071, and the identification took 0.16 s against 10.5 s; the
+   full search spends most of its iterations on Gaussian components that
+   never converge.
 2. **EMG trace** (streaming, `chunkSamples` samples per chunk). For every
    sample, EMG[t] = Σ<sub>c</sub> (raw[t,c] − μ<sub>c</sub>) · W<sub>c</sub>.
    The trace is then high-passed at `traceHpFreq` (default `hpFreq`) with
@@ -157,6 +167,7 @@ iteration for every probe and the time of each pass (`FastICA time`,
 | `idStart` | 0 | Start (s) of the identification window. |
 | `idDuration` | 60 | Length (s) of the identification window. |
 | `chunkSamples` | 1048576 | Samples per channel per streaming chunk (minimum 4096). |
+| `icaSearch` | `uniform` | `uniform`: one FastICA component from the uniform start, the full search when it is not uniform enough; `all`: the full search always. |
 | `backend` | `auto` | `auto`, `cpu`, `cuda`, `hip` or `sycl`. |
 | `emgClean` | `yes` | Write `SESSION-emgclean.dat` (and the link). |
 | `emgTrace` | `yes` | Write `SESSION.emg.<probe>`. |
@@ -197,6 +208,9 @@ turns the output off.
       status: Optional
     - name: chunkSamples
       value: 1048576
+      status: Optional
+    - name: icaSearch
+      value: uniform
       status: Optional
     - name: backend
       value: auto
