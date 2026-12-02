@@ -66,6 +66,13 @@ yamlfile=$(find_yaml_file "$session")
     exit $INPUTS_MISSING; }
 inputs_missing "$yamlfile" && exit $INPUTS_MISSING
 
+# Locate the Python helper alongside this script, or in PATH
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PY_HELPER="${SCRIPT_DIR}/process_sourceyaml.py"
+[ -f "$PY_HELPER" ] || PY_HELPER="$(command -v process_sourceyaml.py)"
+[ -n "$PY_HELPER" ] || {
+    echo_error "process_sourceyaml.py not found next to $program or in PATH"; exit $GENERAL_ERROR; }
+
 # ── Read parameters ────────────────────────────────────────────────────────────
 
 plexonFile=$(read_script_parameter $session ndm_plx2dat plexonFile)
@@ -79,7 +86,15 @@ fi
 evtId=$(read_script_parameter $session ndm_plx2dat evtId)
 check_optional_variable "$evtId" || evtId=plx
 
+meta="$session.plexon.yaml"
 if outputs_exist "$session.dat" "$session.$evtId.evt"; then
+    # An earlier run converted but did not merge (interrupted, or the merge
+    # failed): complete the merge instead of skipping with the YAML unchanged.
+    if [ -f "$meta" ] && ! python3 "$PY_HELPER" --check --param-file "$yamlfile" --meta "$meta"; then
+        echo_info "completing the metadata merge of an earlier run ($meta)"
+        python3 "$PY_HELPER" --param-file "$yamlfile" --meta "$meta"
+        check_command_status process_sourceyaml.py
+    fi
     exit $OUTPUTS_EXIST
 fi
 
@@ -100,22 +115,15 @@ check_optional_variable "$chunkSamples" && options+=(--chunk "$chunkSamples")
 check_optional_variable "$extraStreams" && options+=(--extra-streams "$extraStreams")
 case "${exportSpikes,,}" in false|0|no|off) options+=(--no-spikes) ;; esac
 
-# Locate the Python helper alongside this script, or in PATH
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-PY_HELPER="${SCRIPT_DIR}/process_sourceyaml.py"
-[ -f "$PY_HELPER" ] || PY_HELPER="$(command -v process_sourceyaml.py)"
-[ -n "$PY_HELPER" ] || {
-    echo_error "process_sourceyaml.py not found next to $program or in PATH"; exit $GENERAL_ERROR; }
-
 # ── Run conversion ─────────────────────────────────────────────────────────────
 
 print_header "$session - Processing $plexonFile"
-process_plxconvert "${options[@]}" --meta "$session.plexon.yaml" "$plexonFile" "$session"
+process_plxconvert "${options[@]}" --meta "$meta" "$plexonFile" "$session"
 check_command_status process_plxconvert
 
 # ── Merge metadata into the session YAML ───────────────────────────────────────
 
-python3 "$PY_HELPER" --param-file "$yamlfile" --meta "$session.plexon.yaml"
+python3 "$PY_HELPER" --param-file "$yamlfile" --meta "$meta"
 check_command_status process_sourceyaml.py
 
 echo_info "Conversion complete: $session.dat, $session.$evtId.evt"

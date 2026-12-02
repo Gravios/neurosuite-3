@@ -19,7 +19,9 @@ Writes synthetic EDF files with its own encoder, runs the step end to end
     fieldPotentials.lfpSamplingRate and the files: lfp entry are set;
   - the patient field and the technician's name are not copied (no birth
     date or name in any output) unless keepPatientId is true;
-  - plain EDF without annotations is contiguous with an empty .evt.
+  - plain EDF without annotations is contiguous with an empty .evt;
+  - a rerun whose outputs exist completes a merge an earlier run did not
+    make, giving the same YAML as a complete run.
 
 NEGATIVE CONTROLS: a truncated file (finding), metadata that cannot be
 written after the .lfp is (fails, leaves no output), an evtId with a path
@@ -150,10 +152,11 @@ programs:
 """
 
 
-def run_step(d, params):
+def run_step(d, params, fresh_yaml=True):
     yml = Path(d, "s.yaml")
-    yml.write_text(SESSION + "".join(
-        f"      - {{name: {k}, value: '{v}', status: Optional}}\n" for k, v in params.items()))
+    if fresh_yaml:
+        yml.write_text(SESSION + "".join(
+            f"      - {{name: {k}, value: '{v}', status: Optional}}\n" for k, v in params.items()))
     p = subprocess.run(["bash", STEP, "s"], cwd=d, capture_output=True, text=True,
                        env={**os.environ, "PATH": f"{SCRIPTS}:{os.environ['PATH']}"})
     return p.returncode, p.stdout + p.stderr, yml
@@ -216,8 +219,16 @@ def main():
         check("YAML: generalInfo.description from admincode and equipment", doc["generalInfo"]["description"] == "754/26 amp",
               str(doc["generalInfo"]["description"]))
 
-        rc, out, _ = run_step(d, {"edfFile": "rec.edf"})     # NEGATIVE CONTROL: outputs exist
+        merged_yaml = yml.read_bytes()
+        rc, out, _ = run_step(d, {"edfFile": "rec.edf"}, fresh_yaml=False)   # NEGATIVE CONTROL: outputs exist
         check("existing outputs: step skipped (exit 10)", rc == 10, out[-300:])
+        check("existing outputs, merged: YAML not rewritten", "completing" not in out and yml.read_bytes() == merged_yaml)
+        rc, out, _ = run_step(d, {"edfFile": "rec.edf"})      # a fresh YAML: as if the merge had not happened
+        doc2 = yaml.safe_load(yml.read_text())
+        check("interrupted merge: rerun completes it",
+              rc == 10 and "completing the metadata merge" in out and doc2["sourceRecording"] == sr
+              and doc2["fieldPotentials"]["lfpSamplingRate"] == 8, out[-300:])
+        check("interrupted merge: same YAML as a complete run", yml.read_bytes() == merged_yaml)
 
     # ── channels by label and range, keepPatientId ──
     with tempfile.TemporaryDirectory() as d:

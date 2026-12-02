@@ -127,6 +127,12 @@ keys: ndmanager writes its own fields over the file it opened and carries
 every key it does not model. Keep `session.plexon.yaml` anyway, as the
 converter's own record of the source file.
 
+**A rerun** whose outputs exist skips the conversion (exit 10). If the
+session YAML does not hold `session.plexon.yaml`'s `sourceRecording` block — an
+earlier run was interrupted between the conversion and the merge, or the
+merge failed — it completes the merge first (`process_sourceyaml.py
+--check`), so nothing needs deleting.
+
 Anatomical and spike-detection groups are **not** written — use
 [`ndm_setupgroups`](ndm_setupgroups.md) or the Probes tab in ndmanager after
 conversion.

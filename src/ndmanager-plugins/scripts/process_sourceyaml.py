@@ -25,8 +25,13 @@ With ruamel.yaml installed the session YAML keeps its comments and layout;
 otherwise PyYAML rewrites it (comments are lost, and the script says so).
 The file is replaced atomically.
 
+A step whose outputs already exist runs it with --check (exit 0 when the
+session YAML holds the metadata file's sourceRecording block, 1 when not), and
+merges when not: a run interrupted between writing its outputs and the merge
+is completed by the next run instead of skipped.
+
 Usage:
-    process_sourceyaml.py --param-file SESSION.yaml --meta SESSION.<source>.yaml
+    process_sourceyaml.py [--check] --param-file SESSION.yaml --meta SESSION.<source>.yaml
 
 copyright (C) 2026 neurosuite-3 contributors  GPL-3.0-or-later
 """
@@ -132,15 +137,28 @@ def merge(param_file: Path, meta_file: Path) -> list[str]:
     return changes
 
 
+def merged(param_file: Path, meta_file: Path) -> bool:
+    """True when the session YAML holds the metadata file's sourceRecording block."""
+    with open(meta_file) as fh:
+        meta = (yaml.safe_load(fh) or {}).get("sourceRecording")
+    with open(param_file) as fh:
+        doc = yaml.safe_load(fh) or {}
+    return meta is not None and doc.get("sourceRecording") == meta
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--param-file", required=True, type=Path)
     ap.add_argument("--meta", required=True, type=Path)
+    ap.add_argument("--check", action="store_true",
+                    help="change nothing; exit 0 if the YAML already holds the metadata, 1 if not")
     a = ap.parse_args(argv)
     for p in (a.param_file, a.meta):
         if not p.is_file():
             print(f"error: {p} not found", file=sys.stderr)
             return 2
+    if a.check:
+        return 0 if merged(a.param_file, a.meta) else 1
     for line in merge(a.param_file, a.meta):
         print(f"  {line}")
     return 0

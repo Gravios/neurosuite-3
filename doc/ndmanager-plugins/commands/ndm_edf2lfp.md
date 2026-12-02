@@ -80,6 +80,12 @@ fourth subfield of an EDF+ recording id: it reads `withheld` in
 true` copies both. A plain-EDF recording id is free text with no defined
 fields and is copied as it is. The `.lfp` and `.evt` contain neither.
 
+**A rerun** whose outputs exist skips the conversion (exit 10). If the
+session YAML does not hold `session.edf.yaml`'s `sourceRecording` block — an
+earlier run was interrupted between the conversion and the merge, or the
+merge failed — it completes the merge first (`process_sourceyaml.py
+--check`), so nothing needs deleting.
+
 Anatomical and spike-detection groups are **not** written — use
 [`ndm_setupgroups`](ndm_setupgroups.md) or the Probes tab in ndmanager after
 conversion.
