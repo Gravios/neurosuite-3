@@ -43,34 +43,34 @@ yamlfile=$(find_yaml_file "$session")
 inputs_missing "$yamlfile" && exit $INPUTS_MISSING
 
 # Read parameters from the programs block
-maxShiftSamp=$(read_script_parameter "$session" ndm_decomposecollisions maxShiftSamp)
+maxShiftSamp=$(read_script_parameter "$session" maxShiftSamp)
 maxShiftSamp=${maxShiftSamp:-10}
 
-corrThreshold=$(read_script_parameter "$session" ndm_decomposecollisions corrThreshold)
+corrThreshold=$(read_script_parameter "$session" corrThreshold)
 corrThreshold=${corrThreshold:-0.85}
 
-residualThreshold=$(read_script_parameter "$session" ndm_decomposecollisions residualThreshold)
+residualThreshold=$(read_script_parameter "$session" residualThreshold)
 residualThreshold=${residualThreshold:-0.25}
 
-minSnrRms=$(read_script_parameter "$session" ndm_decomposecollisions minSnrRms)
+minSnrRms=$(read_script_parameter "$session" minSnrRms)
 minSnrRms=${minSnrRms:-4.0}
 
-minSpikesTemplate=$(read_script_parameter "$session" ndm_decomposecollisions minSpikesTemplate)
+minSpikesTemplate=$(read_script_parameter "$session" minSpikesTemplate)
 minSpikesTemplate=${minSpikesTemplate:-30}
 
-corrWindow=$(read_script_parameter "$session" ndm_decomposecollisions corrWindow)
+corrWindow=$(read_script_parameter "$session" corrWindow)
 corrWindow=${corrWindow:-0}
 
-excludeNoise=$(read_script_parameter "$session" ndm_decomposecollisions excludeNoise)
+excludeNoise=$(read_script_parameter "$session" excludeNoise)
 excludeNoise=${excludeNoise:-true}
 
-overwrite=$(read_script_parameter "$session" ndm_decomposecollisions overwrite)
+overwrite=$(read_script_parameter "$session" overwrite)
 overwrite=${overwrite:-false}
 
-nWorkers=$(read_script_parameter "$session" ndm_decomposecollisions nWorkers)
+nWorkers=$(read_script_parameter "$session" nWorkers)
 nWorkers=${nWorkers:-0}
 
-useGpu=$(read_script_parameter "$session" ndm_decomposecollisions useGpu)
+useGpu=$(read_script_parameter "$session" useGpu)
 useGpu=${useGpu:-false}
 
 # Acquisition parameters

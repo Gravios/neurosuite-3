@@ -58,14 +58,14 @@ nSpikeGroups=$(yaml_count "$session" "//spikeDetection/channelGroups/group")
     echo_error "No spikeDetection groups in $yamlfile"; exit $GENERAL_ERROR; }
 
 # Algorithm knobs (all overridable from the per-script parameter block)
-windowMin=$(read_script_parameter     "$session" ndm_drifttracker windowMin);     windowMin=${windowMin:-5.0}
-overlapMin=$(read_script_parameter    "$session" ndm_drifttracker overlapMin);    overlapMin=${overlapMin:-2.5}
-minWinSpikes=$(read_script_parameter  "$session" ndm_drifttracker minWinSpikes);  minWinSpikes=${minWinSpikes:-30}
-lambda=$(read_script_parameter        "$session" ndm_drifttracker lambda);        lambda=${lambda:-1.0}
-mergeThresh=$(read_script_parameter   "$session" ndm_drifttracker mergeThresh);   mergeThresh=${mergeThresh:-0.05}
-maxShift=$(read_script_parameter      "$session" ndm_drifttracker maxShift);      maxShift=${maxShift:-3}
-minWinOverlap=$(read_script_parameter "$session" ndm_drifttracker minWinOverlap); minWinOverlap=${minWinOverlap:-3}
-spkSuffix=$(read_script_parameter     "$session" ndm_drifttracker spkSuffix);     spkSuffix=${spkSuffix:-spk}
+windowMin=$(read_script_parameter     "$session" windowMin);     windowMin=${windowMin:-5.0}
+overlapMin=$(read_script_parameter    "$session" overlapMin);    overlapMin=${overlapMin:-2.5}
+minWinSpikes=$(read_script_parameter  "$session" minWinSpikes);  minWinSpikes=${minWinSpikes:-30}
+lambda=$(read_script_parameter        "$session" lambda);        lambda=${lambda:-1.0}
+mergeThresh=$(read_script_parameter   "$session" mergeThresh);   mergeThresh=${mergeThresh:-0.05}
+maxShift=$(read_script_parameter      "$session" maxShift);      maxShift=${maxShift:-3}
+minWinOverlap=$(read_script_parameter "$session" minWinOverlap); minWinOverlap=${minWinOverlap:-3}
+spkSuffix=$(read_script_parameter     "$session" spkSuffix);     spkSuffix=${spkSuffix:-spk}
 
 # Loop over spike groups
 for (( g=1; g<=nSpikeGroups; g++ )); do

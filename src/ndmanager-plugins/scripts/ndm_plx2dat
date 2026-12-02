@@ -75,7 +75,7 @@ PY_HELPER="${SCRIPT_DIR}/process_sourceyaml.py"
 
 # ── Read parameters ────────────────────────────────────────────────────────────
 
-plexonFile=$(read_script_parameter $session ndm_plx2dat plexonFile)
+plexonFile=$(read_script_parameter $session plexonFile)
 check_mandatory_variable "$plexonFile" "missing plexonFile (path to the input .plx or .pl2 file)"
 
 if [ ! -f "$plexonFile" ]; then
@@ -83,7 +83,7 @@ if [ ! -f "$plexonFile" ]; then
     exit $INPUTS_MISSING
 fi
 
-evtId=$(read_script_parameter $session ndm_plx2dat evtId)
+evtId=$(read_script_parameter $session evtId)
 check_optional_variable "$evtId" || evtId=plx
 
 meta="$session.plexon.yaml"
@@ -98,13 +98,13 @@ if outputs_exist "$session.dat" "$session.$evtId.evt"; then
     exit $OUTPUTS_EXIST
 fi
 
-stream=$(read_script_parameter $session ndm_plx2dat stream)
-channels=$(read_script_parameter $session ndm_plx2dat channels)
-keepEmpty=$(read_script_parameter $session ndm_plx2dat keepEmpty)
-padToZero=$(read_script_parameter $session ndm_plx2dat padToZero)
-chunkSamples=$(read_script_parameter $session ndm_plx2dat chunkSamples)
-extraStreams=$(read_script_parameter $session ndm_plx2dat extraStreams)
-exportSpikes=$(read_script_parameter $session ndm_plx2dat exportSpikes)
+stream=$(read_script_parameter $session stream)
+channels=$(read_script_parameter $session channels)
+keepEmpty=$(read_script_parameter $session keepEmpty)
+padToZero=$(read_script_parameter $session padToZero)
+chunkSamples=$(read_script_parameter $session chunkSamples)
+extraStreams=$(read_script_parameter $session extraStreams)
+exportSpikes=$(read_script_parameter $session exportSpikes)
 
 options=(--evt-id "$evtId")
 check_optional_variable "$stream"       && options+=(--stream "$stream")

@@ -36,13 +36,13 @@ yamlfile=$(find_yaml_file "$session")
 inputs_missing "$yamlfile" && exit $INPUTS_MISSING
 outputs_exist  "$session.drift" && exit $OUTPUTS_EXIST
 
-windowSec=$(read_script_parameter "$session" ndm_estimatedrift windowSec);  windowSec=${windowSec:-60}
-minUnits=$(read_script_parameter  "$session" ndm_estimatedrift minUnits);   minUnits=${minUnits:-3}
-minSpikes=$(read_script_parameter "$session" ndm_estimatedrift minSpikes);  minSpikes=${minSpikes:-20}
-excludeNoise=$(read_script_parameter "$session" ndm_estimatedrift excludeNoise); excludeNoise=${excludeNoise:-true}
-weightMode=$(read_script_parameter "$session" ndm_estimatedrift weightMode); weightMode=${weightMode:-geometry}
-nWorkers=$(read_script_parameter   "$session" ndm_estimatedrift nWorkers);   nWorkers=${nWorkers:-1}
-probeLibrary=$(read_script_parameter "$session" ndm_estimatedrift probeLibrary)
+windowSec=$(read_script_parameter "$session" windowSec);  windowSec=${windowSec:-60}
+minUnits=$(read_script_parameter  "$session" minUnits);   minUnits=${minUnits:-3}
+minSpikes=$(read_script_parameter "$session" minSpikes);  minSpikes=${minSpikes:-20}
+excludeNoise=$(read_script_parameter "$session" excludeNoise); excludeNoise=${excludeNoise:-true}
+weightMode=$(read_script_parameter "$session" weightMode); weightMode=${weightMode:-geometry}
+nWorkers=$(read_script_parameter   "$session" nWorkers);   nWorkers=${nWorkers:-1}
+probeLibrary=$(read_script_parameter "$session" probeLibrary)
 
 samplingRate=$(yaml_read "$session" "//acquisitionSystem/samplingRate")
 nChannels=$(yaml_read    "$session" "//acquisitionSystem/nChannels")

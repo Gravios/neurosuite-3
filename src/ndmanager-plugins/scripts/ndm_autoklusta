@@ -63,29 +63,29 @@ yamlfile=$(find_yaml_file "$session")
 inputs_missing "$yamlfile" && exit $INPUTS_MISSING
 
 # Parameters (all optional; defaults below)
-mode=$(read_script_parameter        "$session" ndm_autoklusta mode);        mode=${mode:-apply}
-noiseClusters=$(read_script_parameter "$session" ndm_autoklusta noiseClusters); noiseClusters=${noiseClusters:-0,1}
-keepThreshold=$(read_script_parameter "$session" ndm_autoklusta keepThreshold); keepThreshold=${keepThreshold:--1}
-mergeThreshold=$(read_script_parameter "$session" ndm_autoklusta mergeThreshold); mergeThreshold=${mergeThreshold:--1}
-splitThreshold=$(read_script_parameter "$session" ndm_autoklusta splitThreshold); splitThreshold=${splitThreshold:--1}
-splitPurity=$(read_script_parameter "$session" ndm_autoklusta splitPurity); splitPurity=${splitPurity:-0.8}
-useWaveforms=$(read_script_parameter "$session" ndm_autoklusta useWaveforms); useWaveforms=${useWaveforms:-true}
-refractoryMs=$(read_script_parameter "$session" ndm_autoklusta refractoryMs); refractoryMs=${refractoryMs:-2.0}
-reset=$(read_script_parameter       "$session" ndm_autoklusta reset);       reset=${reset:-false}
-force=$(read_script_parameter       "$session" ndm_autoklusta force);       force=${force:-false}
-modelKey=$(read_script_parameter    "$session" ndm_autoklusta modelKey);    modelKey=${modelKey:-default}
-modelPath=$(read_script_parameter   "$session" ndm_autoklusta modelPath)
-probeLibrary=$(read_script_parameter "$session" ndm_autoklusta probeLibrary)
-curationLog=$(read_script_parameter "$session" ndm_autoklusta curationLog)
+mode=$(read_script_parameter        "$session" mode);        mode=${mode:-apply}
+noiseClusters=$(read_script_parameter "$session" noiseClusters); noiseClusters=${noiseClusters:-0,1}
+keepThreshold=$(read_script_parameter "$session" keepThreshold); keepThreshold=${keepThreshold:--1}
+mergeThreshold=$(read_script_parameter "$session" mergeThreshold); mergeThreshold=${mergeThreshold:--1}
+splitThreshold=$(read_script_parameter "$session" splitThreshold); splitThreshold=${splitThreshold:--1}
+splitPurity=$(read_script_parameter "$session" splitPurity); splitPurity=${splitPurity:-0.8}
+useWaveforms=$(read_script_parameter "$session" useWaveforms); useWaveforms=${useWaveforms:-true}
+refractoryMs=$(read_script_parameter "$session" refractoryMs); refractoryMs=${refractoryMs:-2.0}
+reset=$(read_script_parameter       "$session" reset);       reset=${reset:-false}
+force=$(read_script_parameter       "$session" force);       force=${force:-false}
+modelKey=$(read_script_parameter    "$session" modelKey);    modelKey=${modelKey:-default}
+modelPath=$(read_script_parameter   "$session" modelPath)
+probeLibrary=$(read_script_parameter "$session" probeLibrary)
+curationLog=$(read_script_parameter "$session" curationLog)
 
 # Cluster-file naming follows the Klusters convention SESSION.clu.N.<ext>,
 # where the per-group number comes BEFORE the trailing label (e.g.
 # sirotaA-...-20120312.clu.5.K for the raw KlustaKwik output and
 # .clu.5.final for the curated version).  Each *CluExt is that trailing
 # label; empty means the plain SESSION.clu.N with no label.
-rawCluExt=$(read_script_parameter     "$session" ndm_autoklusta rawCluExt)
-curatedCluExt=$(read_script_parameter "$session" ndm_autoklusta curatedCluExt)
-outCluExt=$(read_script_parameter     "$session" ndm_autoklusta outCluExt)
+rawCluExt=$(read_script_parameter     "$session" rawCluExt)
+curatedCluExt=$(read_script_parameter "$session" curatedCluExt)
+outCluExt=$(read_script_parameter     "$session" outCluExt)
 check_optional_variable "$rawCluExt"     || rawCluExt=""
 check_optional_variable "$curatedCluExt" || curatedCluExt=""
 check_optional_variable "$outCluExt"     || outCluExt="autocur"
@@ -97,7 +97,7 @@ check_optional_variable "$outCluExt"     || outCluExt="autocur"
 if [ -n "${2:-}" ]; then
     group=$2
 else
-    group=$(read_script_parameter "$session" ndm_autoklusta group)
+    group=$(read_script_parameter "$session" group)
     check_optional_variable "$group" || group=""
 fi
 

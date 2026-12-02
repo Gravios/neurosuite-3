@@ -40,7 +40,7 @@ inputs_missing "$session.$param_ext" && exit $INPUTS_MISSING
 
 # ── Read parameters ────────────────────────────────────────────────────────────
 
-matFile=$(read_script_parameter $session ndm_aom2dat matFile)
+matFile=$(read_script_parameter $session matFile)
 check_mandatory_variable $matFile "missing matFile (path to input .mat file)"
 
 if [ ! -f "$matFile" ]; then
@@ -52,7 +52,7 @@ if outputs_exist "$session.dat"; then
     exit $OUTPUTS_EXIST
 fi
 
-chunkSamples=$(read_script_parameter $session ndm_aom2dat chunkSamples)
+chunkSamples=$(read_script_parameter $session chunkSamples)
 
 # ── Run conversion (.dat only, no YAML) ──────────────────────────────────────
 

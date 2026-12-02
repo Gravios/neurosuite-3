@@ -58,18 +58,18 @@ yamlfile=$(find_yaml_file "$session")
 inputs_missing "$yamlfile" && exit $INPUTS_MISSING
 
 # Read parameters from the ndm_driftcorrect block (all optional)
-overwrite=$(read_script_parameter "$session" ndm_driftcorrect overwrite)
+overwrite=$(read_script_parameter "$session" overwrite)
 overwrite=${overwrite:-false}
 
-passthroughThreshUm=$(read_script_parameter "$session" ndm_driftcorrect passthroughThreshUm)
+passthroughThreshUm=$(read_script_parameter "$session" passthroughThreshUm)
 passthroughThreshUm=${passthroughThreshUm:-0.25}
 
-probeLibrary=$(read_script_parameter "$session" ndm_driftcorrect probeLibrary)
+probeLibrary=$(read_script_parameter "$session" probeLibrary)
 
-batchSize=$(read_script_parameter "$session" ndm_driftcorrect batchSize)
+batchSize=$(read_script_parameter "$session" batchSize)
 batchSize=${batchSize:-100000}
 
-nWorkers=$(read_script_parameter "$session" ndm_driftcorrect nWorkers)
+nWorkers=$(read_script_parameter "$session" nWorkers)
 nWorkers=${nWorkers:-1}
 
 # Acquisition parameters

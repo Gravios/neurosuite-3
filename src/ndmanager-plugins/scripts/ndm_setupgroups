@@ -43,18 +43,18 @@ yamlfile=$(find_yaml_file "$session")
 inputs_missing "$yamlfile" && exit $INPUTS_MISSING
 
 # Read parameters
-nSamples=$(read_script_parameter        "$session" ndm_setupgroups nSamples)
+nSamples=$(read_script_parameter        "$session" nSamples)
 nSamples=${nSamples:-52}
 
-peakSampleIndex=$(read_script_parameter "$session" ndm_setupgroups peakSampleIndex)
+peakSampleIndex=$(read_script_parameter "$session" peakSampleIndex)
 peakSampleIndex=${peakSampleIndex:-26}
 
-nFeatures=$(read_script_parameter       "$session" ndm_setupgroups nFeatures)
+nFeatures=$(read_script_parameter       "$session" nFeatures)
 nFeatures=${nFeatures:-3}
 
-probeLibrary=$(read_script_parameter    "$session" ndm_setupgroups probeLibrary)
+probeLibrary=$(read_script_parameter    "$session" probeLibrary)
 
-overwrite=$(read_script_parameter       "$session" ndm_setupgroups overwrite)
+overwrite=$(read_script_parameter       "$session" overwrite)
 overwrite=${overwrite:-false}
 
 # Locate the Python helper alongside this script, or in PATH
