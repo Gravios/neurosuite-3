@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""process_extractemg subtracts, and detects events on, the high-passed EMG trace.
+"""process_extractemg (--method ica) subtracts, and detects events on, the high-passed EMG trace.
 
 The component is found on high-passed data, but its unmixing row also picks up
 the lower-frequency signal.  Subtracting the full-band trace took most of a
@@ -81,7 +81,7 @@ def run(d, *extra):
     for f in os.listdir(d):
         if f != "s.dat":
             os.remove(os.path.join(d, f))
-    cmd = [BIN, "-n", str(NCH), "-s", str(FS), "-c", ",".join(map(str, range(NCH))),
+    cmd = [BIN, "--method", "ica", "-n", str(NCH), "-s", str(FS), "-c", ",".join(map(str, range(NCH))),
            "-i", "0", "-Z", "30", *extra, os.path.join(d, "s")]
     p = subprocess.run(cmd, capture_output=True, text=True)
     if p.returncode != 0:

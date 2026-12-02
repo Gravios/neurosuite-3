@@ -8,17 +8,23 @@ ndm_extractemg [session.yaml]
 
 **Input:** `SESSION.dat`; from the session YAML `acquisitionSystem.nChannels` / `samplingRate`, `probes:` and `anatomicalDescription.channelGroups` (or `spikeDetection.channelGroups`)
 
-**Output:** `SESSION-emgclean.dat` (+ link `SESSION.emgclean`); per probe `SESSION.emg.<probe>`, `SESSION.res.emg.<probe>`, `SESSION.spk.emg.<probe>`; `SESSION.emg.meta.yaml` — see [EMG files](../formats/emg.md)
+**Output:** `SESSION-emgclean.dat` (+ link `SESSION.emgclean`); per probe `SESSION.emg.<probe>`, `SESSION.flat.emg.<probe>`, `SESSION.env.emg.<probe>`, `SESSION.bst.emg.<probe>`, `SESSION.res.emg.<probe>`, `SESSION.spk.emg.<probe>`; `SESSION.emg.meta.yaml` — see [EMG files](../formats/emg.md)
 
 ## Description
 
-Muscle (EMG) activity reaches every channel of a probe with nearly the
-same weight. `ndm_extractemg` finds that component with FastICA, one
-probe at a time, subtracts it from the recording, and writes the EMG
-bursts out as events in the same layout as spikes. It is a C++ port
-(`process_extractemg`) of the core of the labbox MATLAB EMG-removal
-toolbox (Chen 2019), in its default configuration: deflation FastICA with
-the pow3 nonlinearity on high-pass filtered data.
+Muscle (EMG) activity is a distant source: it reaches every channel of a
+probe in proportion to the channel's gain, in bursts. `ndm_extractemg`
+finds it one probe at a time, subtracts it from the recording, and writes
+its traces, its bursts and its events (in the layout of spikes). The
+program is `process_extractemg`; it follows the labbox MATLAB EMG-removal
+toolbox (Chen 2019), with two methods:
+
+- `method: bands` (default) follows the toolbox's steps with covariances
+  in place of FastICA, band by band, and subtracts the EMG only in its
+  band and only where its envelope says it is. Outside the bursts, and
+  under `emgBand`'s low edge, the recording is unchanged.
+- `method: ica` is the port of the toolbox's FastICA (deflation, pow3, on
+  high-pass filtered data), subtracted above `traceHpFreq` at all times.
 
 ### Channel groups
 
@@ -38,7 +44,81 @@ Every group needs at least 2 channels, and no channel may belong to two
 groups — `process_extractemg` stops with an error otherwise (in the
 fallback this rules out spike groups that share channels).
 
-### Processing
+### Processing: `method: bands`
+
+The model of a probe's channels is
+x[t,c] = a[c]·(e[t] + r[t]) + local[t,c]: the EMG e and everything else
+that has its loading a (r: the reference electrode's own signal, the far
+field), and what has spatial structure (the LFP, spikes, noise). No
+spatial filter separates e from r; the bursts and the spectrum do.
+
+1. **Bands.** Each channel is split by zero-phase 4th-order Butterworth
+   low-passes at `emgBand`'s low edge, the `bandEdges` and `emgBand`'s
+   high edge, each applied to what the one before left, so the bands sum
+   to the signal exactly. Edges at or over 0.45 × the sampling rate are
+   dropped. Under the low edge and over the high edge nothing is removed.
+2. **Windows** (pass 1). The power of the probe's channel mean in the
+   envelope band (from `envelopeFrom` up) per 0.5 s window. Quiet: under
+   the median. Burst: over 4 × the median. Fewer than 3 s of burst
+   windows, or a recording under 10 s: nothing is removed.
+3. **Covariances** (pass 2). Per band, the channels' covariance in the
+   quiet windows, in the burst windows, and in seven bins of the windows
+   over the median (every stride-th sample, 8 × the band's upper edge per
+   second).
+4. **Loading.** The leading eigenvector of the burst − quiet covariance of
+   the envelope bands, scaled to mean 1 (so the traces are in `.dat`
+   counts). The probe is cleaned only when that excess is one source (its
+   leading eigenvalue's share ≥ `minRankOne`) and the loading is flat
+   (cos with the uniform vector ≥ `minFlatness`); otherwise the reason is
+   reported, the channels are copied unchanged, and the traces are made
+   with a uniform loading.
+5. **Estimate.** Per band, weights w = C⁻¹a / (aᵀC⁻¹a) from the quiet
+   covariance C (1 % diagonal loading): unit gain on the loading, least
+   power from everything else. It is the unmixing row an ICA gives for a
+   source of loading a, without the search. The estimate of a band is
+   w·x; their sum over all bands up to `emgBand`'s high edge is the flat
+   component (`.flat.emg`).
+6. **Gain** (pass 3). The envelope is the power of the envelope bands'
+   estimate over `gainWindowMs`. The EMG's power in a band is
+   S = φ·(envelope − its quiet level), φ fitted over the windows of the top
+   quarter; N is the band's estimate's power in quiet windows. The band's
+   estimate is scaled by `gain: power`, 1 − √(N/(S+N)), which leaves the
+   cleaned signal's band power unbiased in the bursts, or `gain: wiener`,
+   S/(S+N), the least waveform error (band power comes out low in the
+   bursts). Their sum is the EMG (`.emg`); cleaned = raw − a·EMG.
+   `gain: full` subtracts the whole flat component at all times and
+   frequencies: a re-referencing, which takes r with the EMG.
+7. **Bursts.** Where the envelope's power is over `burstFactor` × its
+   quiet level; runs closer than four gain windows are joined
+   (`.bst.emg`). Events and waveforms as in steps 5–6 of the ica method,
+   on the envelope bands' estimate.
+
+The filters run on segments (8 margins of 8 / low edge s, at least 2¹⁵
+samples) read with a margin on each side, and every sum is added in
+segment order: the outputs do not depend on `chunkSamples` or on the
+number of threads.
+
+What it can and cannot remove, measured on 8 minutes of a 64-channel
+Buzsaki64 probe at 32.5 kHz (EMG added with a known waveform):
+
+| Band (Hz) | 30–60 | 60–100 | 100–200 | 200–600 | 600–2000 |
+|---|---|---|---|---|---|
+| EMG / channel power in the bursts | 0.04 | 0.17 | 0.64 | 4.1 | 2.7 |
+| Error after cleaning / channel power | 0.03 | 0.10 | 0.19 | 0.52 | 0.27 |
+| Measured power / true, uncleaned | 1.05 | 1.14 | 1.63 | 5.2 | 3.7 |
+| Measured power / true, cleaned | 1.01 | 1.00 | 1.04 | 1.24 | 1.14 |
+
+In quiet seconds the cleaned recording keeps 98–100 % of its power in
+every band. Under 60 Hz the EMG is a small part of what has its loading
+and stays; use the burst intervals to leave those times out. A spike on
+few channels enters the estimate with its weights: on that probe 0.02–1.6 %
+of the peak was subtracted in the bursts; with 8 channels it is several
+times that.
+
+Memory: one float32 trace per probe for the events (4 bytes × samples),
+and per thread the samples of one segment.
+
+### Processing: `method: ica`
 
 1. **Identification** (per group, groups in parallel). Reads `idDuration`
    seconds of `SESSION.dat` from `idStart`, removes each channel's mean,
@@ -117,9 +197,9 @@ at once. For 2 h at 20 kHz that is about 0.6 GB per probe for the trace
 and 1.2 GB more per probe while the events are detected.
 
 **Progress.** A stage bar shows the run on the terminal, like the spike
-detectors': `ICA` (identification, steps 1–2 — the reads of the ID window
+detectors': `ICA` (ica only: identification, steps 1–2 — the reads of the ID window
 and each accepted FastICA component, summed over the groups), `CLEAN` (the
-streaming passes over `SESSION.dat`, steps 2–4: two when the cleaned
+streaming passes over `SESSION.dat`: three with bands; with ica steps 2–4, two when the cleaned
 recording is written) and `WRITE` (events and
 waveforms, one step per group), ending with ✓, or ✗ where it failed. It is
 drawn on the terminal itself, so it shows even when the output is logged;
@@ -153,12 +233,13 @@ is a regular file, not a link, is left alone with a warning.
 ### Skipping and reruns
 
 If every requested output exists — `.res.emg.<probe>` for every group,
-plus `.spk.emg.<probe>`, `.emg.<probe>` and `-emgclean.dat` when enabled
-— the script only (re)creates the link and exits 0. `.emg.meta.yaml` is
+plus `.spk.emg.<probe>`, `.emg.<probe>` and `-emgclean.dat` when enabled,
+and with `method: bands` `.bst.emg.<probe>` and the `.flat.emg.<probe>`
+and `.env.emg.<probe>` traces — the script only (re)creates the link and exits 0. `.emg.meta.yaml` is
 not checked. If any is missing, all outputs are rewritten. A missing
 `SESSION.dat` or parameter file skips the step (exit 11).
 
-### Compute backend
+### Compute backend (`method: ica`)
 
 FastICA's inner kernel runs on the CPU (OpenMP) or on a GPU when the
 binary is built with `USE_CUDA`, `USE_HIP` or `USE_SYCL` (CMake options;
@@ -178,22 +259,30 @@ iteration for every probe and the time of each pass (`FastICA time`,
 
 | Name | Default | Meaning |
 |---|---|---|
-| `hpFreq` | 100 | High-pass cutoff (Hz) of the identification data. |
-| `traceHpFreq` | `hpFreq` | Zero-phase high-pass (Hz) of the EMG trace before it is subtracted and its events detected; 0 = full band. |
-| `thresholdFactor` | 5.0 | Event threshold in units of 1.4826 · median(\|EMG\|) of the high-passed trace over the identification window. |
+| `method` | `bands` | `bands` or `ica` (see Processing). |
+| `emgBand` | `30,2000` | bands: nothing is removed under the first or over the second frequency (Hz). |
+| `bandEdges` | `60,100,200,600` | bands: the edges between (Hz); each band has its own estimate and gain. |
+| `envelopeFrom` | 200 | bands: the EMG envelope is the power of the estimate from this frequency up (Hz). |
+| `gain` | `power` | bands: `power` (band power unbiased in the bursts), `wiener` (least waveform error) or `full` (the whole flat component at all times: a re-referencing). |
+| `gainWindowMs` | 50 | bands: smoothing of the envelope the gain follows (ms). |
+| `burstFactor` | 5 | bands: a burst is where the envelope power is over this × its quiet level. |
+| `minRankOne` | 0.8 | bands: a group is cleaned only when the bursts' excess covariance is one source (leading eigenvalue share at least this). |
+| `hpFreq` | 100 | ica: high-pass cutoff (Hz) of the identification data. |
+| `traceHpFreq` | `hpFreq` | ica: zero-phase high-pass (Hz) of the EMG trace before it is subtracted and its events detected; 0 = full band. |
+| `thresholdFactor` | 5.0 | Event threshold in units of 1.4826 · median(\|EMG\|): ica, of the high-passed trace over the identification window; bands, of the envelope bands' estimate over the recording. |
 | `envelopeWindowMs` | 20 | Boxcar width (ms) for smoothing \|EMG\| before event detection. |
 | `refractoryPeriod` | 0 | Minimum samples between events; 0 = `envelopeWindowMs` in samples. |
 | `peakSearchLength` | 0 | Samples after a crossing searched for the peak; 0 = `refractoryPeriod`. |
-| `downsample` | 3 | Keep every n-th sample of the identification data. |
-| `idStart` | 0 | Start (s) of the identification window. |
-| `idDuration` | 60 | Length (s) of the identification window. |
+| `downsample` | 3 | ica: keep every n-th sample of the identification data. |
+| `idStart` | 0 | ica: start (s) of the identification window. |
+| `idDuration` | 60 | ica: length (s) of the identification window (bands uses the whole recording). |
 | `chunkSamples` | 1048576 | Samples per channel per streaming chunk (minimum 4096). |
-| `icaSearch` | `uniform` | `uniform`: one FastICA component from the uniform start, the full search when it is not uniform enough; `all`: the full search always. |
-| `traceMethod` | `robust` | `robust`: the trace is the clipped mean over the channels of the high-passed signal divided by the loading, so spikes stay out of it; `projection`: the unmixing row applied to the channels (carries spikes into every channel). |
-| `minFlatness` | 0.9 | A group is cleaned only when cos(loading, uniform) is at least this; else it is copied unchanged. 0 cleans every group. |
-| `backend` | `auto` | `auto`, `cpu`, `cuda`, `hip` or `sycl`. |
+| `icaSearch` | `uniform` | ica: `uniform`: one FastICA component from the uniform start, the full search when it is not uniform enough; `all`: the full search always. |
+| `traceMethod` | `robust` | ica: `robust`: the trace is the clipped mean over the channels of the high-passed signal divided by the loading, so spikes stay out of it; `projection`: the unmixing row applied to the channels (carries spikes into every channel). |
+| `minFlatness` | 0.9 | Both methods: a group is cleaned only when cos(loading, uniform) is at least this; else it is copied unchanged. 0 cleans every group. |
+| `backend` | `auto` | ica: `auto`, `cpu`, `cuda`, `hip` or `sycl`. |
 | `emgClean` | `yes` | Write `SESSION-emgclean.dat` (and the link). |
-| `emgTrace` | `yes` | Write `SESSION.emg.<probe>`. |
+| `emgTrace` | `yes` | Write `SESSION.emg.<probe>` (and with bands `.flat.emg.<probe>`, `.env.emg.<probe>`). |
 | `emgWaveforms` | `yes` | Write `SESSION.spk.emg.<probe>`. |
 
 All are optional. For the three output switches only the value `no`
@@ -202,6 +291,30 @@ turns the output off.
 ```yaml
 - name: ndm_extractemg
   parameters:
+    - name: method
+      value: bands
+      status: Optional
+    - name: emgBand
+      value: '30,2000'
+      status: Optional
+    - name: bandEdges
+      value: '60,100,200,600'
+      status: Optional
+    - name: envelopeFrom
+      value: 200
+      status: Optional
+    - name: gain
+      value: power
+      status: Optional
+    - name: gainWindowMs
+      value: 50
+      status: Optional
+    - name: burstFactor
+      value: 5
+      status: Optional
+    - name: minRankOne
+      value: 0.8
+      status: Optional
     - name: hpFreq
       value: 100
       status: Optional

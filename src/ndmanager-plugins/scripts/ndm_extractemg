@@ -218,6 +218,14 @@ backend=$(read_script_parameter          $session backend)
 icaSearch=$(read_script_parameter        $session icaSearch)
 traceMethod=$(read_script_parameter      $session traceMethod)
 minFlatness=$(read_script_parameter      $session minFlatness)
+method=$(read_script_parameter           $session method)
+emgBand=$(read_script_parameter          $session emgBand)
+bandEdges=$(read_script_parameter        $session bandEdges)
+envelopeFrom=$(read_script_parameter     $session envelopeFrom)
+gain=$(read_script_parameter             $session gain)
+gainWindowMs=$(read_script_parameter     $session gainWindowMs)
+burstFactor=$(read_script_parameter      $session burstFactor)
+minRankOne=$(read_script_parameter       $session minRankOne)
 
 hpFreq=${hpFreq:-100}
 traceHpFreq=${traceHpFreq:-$hpFreq}
@@ -236,6 +244,14 @@ backend=${backend:-auto}
 icaSearch=${icaSearch:-uniform}
 traceMethod=${traceMethod:-robust}
 minFlatness=${minFlatness:-0.9}
+method=${method:-bands}
+emgBand=${emgBand:-30,2000}
+bandEdges=${bandEdges:-60,100,200,600}
+envelopeFrom=${envelopeFrom:-200}
+gain=${gain:-power}
+gainWindowMs=${gainWindowMs:-50}
+burstFactor=${burstFactor:-5}
+minRankOne=${minRankOne:-0.8}
 
 # ////////////////////////////////////////////////////////////////////////////
 # // Skip if all outputs already present
@@ -246,6 +262,10 @@ for probeId in $(echo "$probeIdList" | tr ',' ' '); do
     [ ! -f "$session.res.emg.$probeId" ] && allOk=false
     [ "$emgWaveforms" = "yes" ] && [ ! -f "$session.spk.emg.$probeId" ] && allOk=false
     [ "$emgTrace"     = "yes" ] && [ ! -f "$session.emg.$probeId"     ] && allOk=false
+    if [ "$method" = "bands" ]; then
+        [ ! -f "$session.bst.emg.$probeId" ] && allOk=false
+        [ "$emgTrace" = "yes" ] && { [ -f "$session.flat.emg.$probeId" ] && [ -f "$session.env.emg.$probeId" ] || allOk=false; }
+    fi
 done
 [ "$emgClean" = "yes" ] && [ ! -f "$session-emgclean.dat" ] && allOk=false
 
@@ -278,17 +298,24 @@ extra=""
 
 echo_info "Channel groups          : $electrodeList"
 echo_info "Probe IDs               : $probeIdList"
+echo_info "Method                  : $method"
+if [ "$method" = "bands" ]; then
+echo_info "EMG band                : $emgBand Hz, edges $bandEdges, envelope from $envelopeFrom Hz"
+echo_info "Gain                    : $gain over ${gainWindowMs} ms; bursts over ${burstFactor} x the quiet envelope"
+echo_info "Cleaned only when       : one source (share >= $minRankOne), flat (cos >= $minFlatness)"
+else
 echo_info "High-pass cutoff        : $hpFreq Hz"
 echo_info "EMG trace high-pass     : $traceHpFreq Hz (0 = full band)"
-echo_info "Threshold factor (×σ)   : $thresholdFactor"
-echo_info "Envelope window         : ${envelopeWindowMs} ms"
-echo_info "Refractory (samples)    : ${refractoryPeriod} (0 = derive from envelope window)"
 echo_info "ID window               : ${idStart}s + ${idDuration}s"
-echo_info "Streaming chunk         : ${chunkSamples} samples/channel"
 echo_info "Compute backend         : ${backend}"
 echo_info "FastICA search          : ${icaSearch}"
 echo_info "EMG trace               : ${traceMethod}"
 echo_info "Minimum flatness        : ${minFlatness} (cos of the loading with uniform)"
+fi
+echo_info "Threshold factor (×σ)   : $thresholdFactor"
+echo_info "Envelope window         : ${envelopeWindowMs} ms"
+echo_info "Refractory (samples)    : ${refractoryPeriod} (0 = derive from envelope window)"
+echo_info "Streaming chunk         : ${chunkSamples} samples/channel"
 
 process_extractemg \
     -n $nChannels \
@@ -310,6 +337,14 @@ process_extractemg \
     --ica-search $icaSearch \
     --trace $traceMethod \
     --min-flatness $minFlatness \
+    --method $method \
+    --emg-band $emgBand \
+    --band-edges $bandEdges \
+    --envelope-from $envelopeFrom \
+    --gain $gain \
+    --gain-window $gainWindowMs \
+    --burst-factor $burstFactor \
+    --min-rank-one $minRankOne \
     --backend $backend \
     $extra \
     -v \

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""process_extractemg removes only what is flat across the channels, not spikes.
+"""process_extractemg (--method ica) removes only what is flat across the channels, not spikes.
 
 The EMG trace was the projection (x - mu) . Ws, a weighted sum over the
 channels: a spike on a few channels was in it, and As . trace subtracted a
@@ -92,7 +92,7 @@ def make(path, emg_gain):
 
 
 def run(base, *extra):
-    cmd = [BIN, "-n", str(NCH), "-s", str(FS), "-c", ",".join(map(str, range(NCH))),
+    cmd = [BIN, "--method", "ica", "-n", str(NCH), "-s", str(FS), "-c", ",".join(map(str, range(NCH))),
            "-i", "0", "-Z", "20", *extra, base]
     p = subprocess.run(cmd, capture_output=True, text=True)
     if p.returncode != 0:

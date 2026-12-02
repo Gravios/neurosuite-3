@@ -19,6 +19,14 @@
 		<arg choice="plain"><option>-s</option> <replaceable>samplingRate</replaceable></arg>
 		<arg choice="plain"><option>-c</option> <replaceable>groups</replaceable></arg>
 		<arg><option>-i</option> <replaceable>ids</replaceable></arg>
+		<arg><option>--method</option> <replaceable>bands|ica</replaceable></arg>
+		<arg><option>--emg-band</option> <replaceable>low,high</replaceable></arg>
+		<arg><option>--band-edges</option> <replaceable>f,...</replaceable></arg>
+		<arg><option>--envelope-from</option> <replaceable>f</replaceable></arg>
+		<arg><option>--gain</option> <replaceable>power|wiener|full</replaceable></arg>
+		<arg><option>--gain-window</option> <replaceable>ms</replaceable></arg>
+		<arg><option>--burst-factor</option> <replaceable>x</replaceable></arg>
+		<arg><option>--min-rank-one</option> <replaceable>share</replaceable></arg>
 		<arg><option>-w</option> <replaceable>nSamples</replaceable></arg>
 		<arg><option>-p</option> <replaceable>peakIndex</replaceable></arg>
 		<arg><option>-f</option> <replaceable>hpFreq</replaceable></arg>
@@ -60,7 +68,34 @@
 			columns of the shared cleaned dat.
 		</para>
 		<para>
-			The implementation is a C++ port of the algorithmic core
+			Two methods.  <option>--method bands</option> (default)
+			treats the EMG as one distant source of one loading over
+			the group's channels, in bursts.  The recording is split
+			into frequency bands that sum to it; the loading is the
+			leading eigenvector of the covariance the bursts add in the
+			envelope bands; per band, weights of unit gain on the
+			loading and least power in the quiet windows give an
+			estimate of everything that has the loading; and the EMG is
+			that estimate scaled, per band and time, by a gain from the
+			EMG's power there (from its envelope) against the band's
+			quiet power.  The EMG is subtracted between the edges of
+			<option>--emg-band</option> only, and outside the bursts
+			the gain, so the subtraction, is zero.  Written per group:
+			the EMG (<filename>.emg.&lt;id&gt;</filename>), the whole
+			flat estimate (<filename>.flat.emg.&lt;id&gt;</filename>),
+			the envelope (<filename>.env.emg.&lt;id&gt;</filename>),
+			the burst intervals (<filename>.bst.emg.&lt;id&gt;</filename>),
+			all in <filename>.dat</filename> counts and samples.  It
+			makes three passes over the <filename>.dat</filename>, in
+			segments read with a margin for the filters; the outputs do
+			not depend on <option>-k</option> or on the number of
+			threads.  <option>--method ica</option> is the FastICA
+			port described next, to which the Algorithm section and the
+			options <option>-f -H -d -B -Z --ica-search --trace
+			--backend</option> belong.
+		</para>
+		<para>
+			The ica method is a C++ port of the algorithmic core
 			of the labbox MATLAB <literal>EMG_removing</literal>
 			toolbox (Chen 2019), restricted to the configuration the
 			toolbox uses by default: deflation FastICA with the pow3
@@ -301,6 +336,100 @@
 					<para>
 						Streaming chunk size for Pass 2, in samples per
 						channel (default 1048576).
+					</para>
+				</listitem>
+			</varlistentry>
+			<varlistentry>
+				<term><option>--method</option> <replaceable>bands|ica</replaceable></term>
+				<listitem>
+					<para>
+						The method (default <literal>bands</literal>);
+						see the description.
+					</para>
+				</listitem>
+			</varlistentry>
+			<varlistentry>
+				<term><option>--emg-band</option> <replaceable>low,high</replaceable></term>
+				<listitem>
+					<para>
+						bands: nothing is removed under
+						<replaceable>low</replaceable> or over
+						<replaceable>high</replaceable> Hz (default
+						30,2000).  An edge at or over 0.45 × the sampling
+						rate is dropped: the top band then runs to the
+						Nyquist frequency.
+					</para>
+				</listitem>
+			</varlistentry>
+			<varlistentry>
+				<term><option>--band-edges</option> <replaceable>f,...</replaceable></term>
+				<listitem>
+					<para>
+						bands: the edges between, in Hz (default
+						60,100,200,600).  Each band has its own weights
+						and gain.
+					</para>
+				</listitem>
+			</varlistentry>
+			<varlistentry>
+				<term><option>--envelope-from</option> <replaceable>f</replaceable></term>
+				<listitem>
+					<para>
+						bands: the EMG envelope is the power of the
+						estimate in the bands from
+						<replaceable>f</replaceable> Hz up (default 200),
+						where the EMG is far over everything else.
+					</para>
+				</listitem>
+			</varlistentry>
+			<varlistentry>
+				<term><option>--gain</option> <replaceable>power|wiener|full</replaceable></term>
+				<listitem>
+					<para>
+						bands: with S the EMG's power in a band at a time
+						and N the band's quiet power,
+						<literal>power</literal> (default) is
+						1 − √(N/(S+N)): the band power of the cleaned
+						signal is unbiased in the bursts;
+						<literal>wiener</literal> is S/(S+N): the least
+						waveform error, with the band power low in the
+						bursts; <literal>full</literal> is 1 at every
+						frequency and time: the whole flat estimate is
+						subtracted, which takes the reference's and the
+						far field's signal with the EMG.
+					</para>
+				</listitem>
+			</varlistentry>
+			<varlistentry>
+				<term><option>--gain-window</option> <replaceable>ms</replaceable></term>
+				<listitem>
+					<para>
+						bands: smoothing of the envelope (default 50 ms).
+					</para>
+				</listitem>
+			</varlistentry>
+			<varlistentry>
+				<term><option>--burst-factor</option> <replaceable>x</replaceable></term>
+				<listitem>
+					<para>
+						bands: a burst is where the envelope's power is at
+						least <replaceable>x</replaceable> times its quiet
+						level (default 5).
+					</para>
+				</listitem>
+			</varlistentry>
+			<varlistentry>
+				<term><option>--min-rank-one</option> <replaceable>share</replaceable></term>
+				<listitem>
+					<para>
+						bands: a group is cleaned only when the covariance
+						the bursts add is one source: its leading
+						eigenvalue at least this share of the sum of the
+						eigenvalues' magnitudes (default 0.8), and its
+						loading flat (<option>--min-flatness</option>).
+						Otherwise, as without at least 3 s of bursts, the
+						group's channels are copied unchanged and the
+						reason is given.
 					</para>
 				</listitem>
 			</varlistentry>

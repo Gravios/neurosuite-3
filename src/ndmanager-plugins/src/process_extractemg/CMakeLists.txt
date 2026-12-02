@@ -129,6 +129,7 @@ endif()
 # =============================================================================
 set(_emg_srcs
     process_extractemg.cpp
+    process_extractemg_bands.cpp
     process_extractemg_gpu_cpu.cpp
 )
 if(_emg_cuda_active)

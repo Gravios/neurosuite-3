@@ -21,8 +21,14 @@
  * @file process_extractemg.cpp
  * @brief Identify, subtract and detect EMG events on a multichannel .dat.
  *
- * Pipeline summary
- * ----------------
+ * Two methods.  --method bands (default) is in process_extractemg_bands.cpp:
+ * the EMG as one distant, amplitude-modulated source, estimated band by
+ * band and subtracted only where its envelope says it is.  The rest of this
+ * comment is --method ica, the FastICA port; both share the events, the
+ * waveforms and the metadata file.
+ *
+ * Pipeline summary (--method ica)
+ * -------------------------------
  * Per spikeDetection group:
  *
  *   PASS 1  (small subsample, in-memory)
@@ -675,13 +681,36 @@ static void usage(const char *prog)
         "  --no-emg-trace   skip writing  <basename>.emg.N\n"
         "  --no-waveforms   skip writing  <basename>.spk.emg.N\n"
         "\n"
-        "Identification:\n"
+        "Method:\n"
+        "  --method M       bands (default): the EMG as one flat, amplitude-modulated\n"
+        "                   source, estimated band by band; removed only in the\n"
+        "                   EMG band and, by the gain, only where it is.\n"
+        "                   ica: the FastICA port (the options under\n"
+        "                   Identification and Removal, -f -H -d -B -Z)\n"
+        "\n"
+        "Bands method:\n"
+        "  --emg-band L,H   nothing is removed under L or over H (Hz)  (30,2000)\n"
+        "  --band-edges F,..  the edges between, Hz             (60,100,200,600)\n"
+        "  --envelope-from F  the EMG envelope is the power of the estimate\n"
+        "                   from F Hz up                                 (200)\n"
+        "  --gain G         power (default): the cleaned signal's band power is\n"
+        "                   unbiased in the bursts; wiener: least waveform\n"
+        "                   error; full: gain 1 at all times and frequencies,\n"
+        "                   the whole flat component (a re-referencing)\n"
+        "  --gain-window MS envelope smoothing for the gain (ms)          (50)\n"
+        "  --burst-factor X a burst is where the envelope power is over X times\n"
+        "                   its quiet level                                (5)\n"
+        "  --min-rank-one S clean a group only when the bursts' excess\n"
+        "                   covariance is one source: leading share >= S (0.8)\n"
+        "                   (and its loading flat: --min-flatness)\n"
+        "\n"
+        "Identification (ica):\n"
         "  --ica-search S   uniform (default): one FastICA component, started\n"
         "                   from a source equal on every channel, kept when its\n"
         "                   loading is within cos 0.8 of uniform, else the full\n"
         "                   search; all: the full deflation search always\n"
         "\n"
-        "Removal:\n"
+        "Removal (ica; --min-flatness for both methods):\n"
         "  --trace M        robust (default): the EMG trace is, per sample, the\n"
         "                   mean over the channels of the high-passed signal\n"
         "                   divided by the loading, leaving out the channels more\n"
@@ -790,6 +819,61 @@ static bool parseArgs(int argc, char **argv, EmgArgs &args)
                 cerr << "process_extractemg: --trace takes robust or projection, not " << v << "\n";
                 return false;
             }
+            continue;
+        }
+        if (a == "--method") {
+            if (i + 1 >= argc) { cerr << "process_extractemg: --method requires an argument\n"; return false; }
+            const string v = argv[++i];
+            if (v == "ica")        args.methodIca = true;
+            else if (v == "bands") args.methodIca = false;
+            else { cerr << "process_extractemg: --method takes bands or ica, not " << v << "\n"; return false; }
+            continue;
+        }
+        if (a == "--gain") {
+            if (i + 1 >= argc) { cerr << "process_extractemg: --gain requires an argument\n"; return false; }
+            const string v = argv[++i];
+            if (v == "power")       args.gainMode = 0;
+            else if (v == "wiener") args.gainMode = 1;
+            else if (v == "full")   args.gainMode = 2;
+            else { cerr << "process_extractemg: --gain takes power, wiener or full, not " << v << "\n"; return false; }
+            continue;
+        }
+        if (a == "--emg-band" || a == "--band-edges") {
+            if (i + 1 >= argc) { cerr << "process_extractemg: " << a << " requires an argument\n"; return false; }
+            vector<double> values;
+            std::stringstream list(argv[++i]);
+            string item;
+            bool good = true;
+            while (std::getline(list, item, ',')) {
+                char *end = nullptr;
+                const double v = std::strtod(item.c_str(), &end);
+                if (item.empty() || *end != '\0' || !(v > 0.0)) good = false;
+                values.push_back(v);
+            }
+            if (!good || (a == "--emg-band" && (values.size() != 2 || values[0] >= values[1]))) {
+                cerr << "process_extractemg: " << a << " takes "
+                     << (a == "--emg-band" ? "LOW,HIGH in Hz, LOW < HIGH" : "frequencies in Hz, comma-separated")
+                     << ", not " << argv[i] << "\n";
+                return false;
+            }
+            if (a == "--emg-band") { args.bandLow = values[0]; args.bandHigh = values[1]; }
+            else                   args.bandEdges = values;
+            continue;
+        }
+        if (a == "--envelope-from" || a == "--gain-window" || a == "--burst-factor" || a == "--min-rank-one") {
+            if (i + 1 >= argc) { cerr << "process_extractemg: " << a << " requires an argument\n"; return false; }
+            char *end = nullptr;
+            const double v = std::strtod(argv[++i], &end);
+            const bool share = a == "--min-rank-one";
+            if (end == argv[i] || *end != '\0' || !(share ? (v >= 0.0 && v <= 1.0) : v > 0.0)) {
+                cerr << "process_extractemg: " << a << " takes a "
+                     << (share ? "number in [0, 1]" : "positive number") << ", not " << argv[i] << "\n";
+                return false;
+            }
+            if (a == "--envelope-from")     args.envelopeFrom = v;
+            else if (a == "--gain-window")  args.gainWindowMs = v;
+            else if (a == "--burst-factor") args.burstFactor  = v;
+            else                            args.minRankOne   = v;
             continue;
         }
         if (a == "--min-flatness") {
@@ -1445,17 +1529,6 @@ static bool identifyComponent(const EmgArgs    &args,
 // the identification pass, as before).
 // =============================================================================
 
-struct GroupRuntime {
-    vector<int>     channels;         // copy of groupChannels[g]
-    vector<double>  chanMean;         // per-channel mean from PASS 1
-    GroupModel      model;            // loading, threshold, etc.
-    vector<float>   emgAu;            // full-session EMG component (sample rate)
-    double          flatness = 0.0;   // cos(loading, 1)
-    bool            removes  = true;  // flatness >= minFlatness: the trace is subtracted
-    vector<size_t>  used;             // robust trace: indices into channels it is taken over
-    vector<double>  robustSd;         // robust trace: SD of the ratio, per used channel
-};
-
 // EMG_au[t] of one group for one row of the .dat, in double.
 static inline double projectRow(const int16_t *row, const GroupRuntime &r)
 {
@@ -2004,79 +2077,56 @@ static bool extractWaveforms(const EmgArgs         &args,
 //  main
 // =============================================================================
 
-int main(int argc, char **argv)
+// One group's record of the .emg.meta.yaml, bands method.
+static void writeBandsRecord(std::ostream &f, const EmgArgs &args, size_t g, const GroupRuntime &r,
+                             size_t nEvents)
 {
-    EmgArgs args;
-    if (!parseArgs(argc, argv, args)) return EXIT_FAILURE;
-
-    const string datPath = args.basename + ".dat";
-    const int64_t fsize  = fileSizeBytes(datPath);
-    if (fsize < 0) {
-        cerr << "process_extractemg: cannot stat " << datPath
-             << ": " << std::strerror(errno) << "\n";
-        return EXIT_FAILURE;
+    const BandsModel &m = r.bands;
+    auto list = [&f](const char *key, const vector<double> &v) {
+        f << key << "[";
+        for (size_t i = 0; i < v.size(); ++i) f << (i ? ", " : "") << v[i];
+        f << "]\n";
+    };
+    f << "  - id: " << args.groupIds[g] << "\n"
+      << "    nEvents: " << nEvents << "\n"
+      << "    removed: " << (r.removes && args.writeCleanDat ? "true" : "false") << "\n";
+    if (!r.removes) f << "    notRemovedBecause: \"" << m.notRemovedBecause << "\"\n";
+    f << "    flatness: " << r.flatness << "\n"
+      << "    rankOne: " << m.rankOne << "\n"
+      << "    windows: {all: " << m.windows << ", quiet: " << m.quietWindows << ", burst: "
+      << m.burstWindows << "}\n"
+      << "    bursts: {intervals: " << m.burstIntervals << ", seconds: "
+      << static_cast<double>(m.burstSamples) / args.samplingRate << "}\n"
+      << "    envelopeQuiet: " << m.envelopeQuiet << "\n"
+      << "    threshold: " << r.model.threshold << "\n"
+      << "    medianEnvelope: " << r.model.medianEmgEnvelope << "\n"
+      << "    channels: [";
+    for (size_t c = 0; c < r.channels.size(); ++c) f << (c ? ", " : "") << r.channels[c];
+    f << "]\n";
+    list("    channelMean: ", r.chanMean);
+    list("    loading: ", m.loading);
+    f << "    bands:\n";
+    for (size_t b = 0; b < m.weights.size(); ++b) {
+        const bool emg = static_cast<int>(b) >= m.emgFirst && static_cast<int>(b) <= m.emgLast;
+        f << "      - band: [" << (b == 0 ? 0.0 : m.edges[b - 1]) << ", "
+          << (b < m.edges.size() ? m.edges[b] : 0.5 * args.samplingRate) << "]\n"
+          << "        emg: " << (emg ? "true" : "false") << "\n"
+          << "        envelope: " << (m.inEnvelope[b] ? "true" : "false") << "\n"
+          << "        quietPower: " << m.noise[b] << "\n"
+          << "        burstExcess: " << m.excess[b] << "\n"
+          << "        phi: " << m.phi[b] << "\n";
+        list("        weights: ", m.weights[b]);
     }
-    const int64_t totalSamples = fsize / (args.nChannels * (int64_t)sizeof(int16_t));
-    if (fsize % (args.nChannels * (int64_t)sizeof(int16_t)) != 0) {
-        cerr << "process_extractemg: " << datPath << " size " << fsize
-             << " not a multiple of nChannels(" << args.nChannels
-             << ") × 2 bytes\n";
-        return EXIT_FAILURE;
-    }
+}
 
-    if (args.verbose) {
-        cout << programVersion << "\n"
-             << "  basename     : " << args.basename << "\n"
-             << "  dat          : " << datPath << " (" << fsize << " B, "
-             << totalSamples << " samples)\n"
-             << "  nChannels    : " << args.nChannels << "\n"
-             << "  samplingRate : " << args.samplingRate << " Hz\n"
-             << "  hpFreq       : " << args.hpFreq << " Hz\n"
-             << "  thresholdFct : " << args.thresholdFactor << "\n"
-             << "  refractory   : " << args.refractorySamples << " samples\n"
-             << "  groups       : " << args.groupChannels.size() << "\n";
-        for (size_t g = 0; g < args.groupChannels.size(); ++g) {
-            cout << "    group " << (g+1) << " (id=" << args.groupIds[g]
-                 << ", " << args.groupChannels[g].size() << " ch):";
-            for (int c : args.groupChannels[g]) cout << ' ' << c;
-            cout << "\n";
-        }
-    }
-
-    FILE *fdat = std::fopen(datPath.c_str(), "rb");
-    if (!fdat) {
-        cerr << "process_extractemg: cannot open " << datPath
-             << ": " << std::strerror(errno) << "\n";
-        return EXIT_FAILURE;
-    }
-
-    // ------------------------------------------------------------------
-    //  PASS 1 — identify EMG component for each group (parallel-safe)
-    //
-    //  Each iteration is independent: separate FILE* descriptor opened
-    //  inside the parallel region (fopen/fseek/fread is not thread-safe
-    //  on a shared FILE*), separate FastICA run, separate model.  The
-    //  identifyComponent function itself is internally OpenMP-parallel
-    //  in its pow3 inner kernel; the threads are split between the two
-    //  levels (probes × pow3 step), so every thread works whatever the
-    //  number of probes.
-    // ------------------------------------------------------------------
-    vector<GroupRuntime> runtime(args.groupChannels.size());
-    for (size_t g = 0; g < args.groupChannels.size(); ++g)
-        runtime[g].channels = args.groupChannels[g];
-
-    // Stage progress on the terminal (drawn to /dev/tty, so it shows even
-    // when the wrapper captures output): ICA -- identification of each
-    // probe's EMG component; CLEAN -- the streaming pass over the .dat
-    // (subtraction, EMG trace); WRITE -- events and waveforms per probe.
-    // A failure ends the bar with a red cross instead of the tick.
+// =============================================================================
+//  The ica method: identification of every group, then the streaming pass
+// =============================================================================
+static bool icaPasses(const EmgArgs &args, const string &datPath, FILE *fdat, int64_t totalSamples,
+                      vector<GroupRuntime> &runtime, BlockProgress &prog,
+                      double &pass1Seconds, double &pass2Seconds)
+{
     const size_t nGroups = runtime.size();
-    BlockProgress prog(args.basename);
-    struct FailOnExit {
-        BlockProgress &p;
-        bool ok = false;
-        ~FailOnExit() { if (!ok) p.setFailed(); }
-    } progGuard{prog};
 
     // ICA: each group reports its own 0..1 fraction (threads in parallel);
     // the bar shows their sum.  BlockProgress is not thread-safe, hence the
@@ -2194,11 +2244,11 @@ int main(int argc, char **argv)
     if (pass1Failed) {
         cerr << "process_extractemg: Pass 1 failed at group " << pass1FailGroup
              << " (id=" << args.groupIds[(size_t)pass1FailGroup] << ")\n";
-        return EXIT_FAILURE;
+        return false;
     }
 
     prog.endStage();
-    const double pass1Seconds = secondsSince(pass1Start);
+    pass1Seconds = secondsSince(pass1Start);
 
     // Only a flat component is subtracted: cos(As, 1) = |Σ As| / (√n ‖As‖).
     for (size_t g = 0; g < runtime.size(); ++g) {
@@ -2217,13 +2267,104 @@ int main(int argc, char **argv)
     const auto pass2Start = std::chrono::steady_clock::now();
     // Two passes over the .dat when the cleaned one is written (the trace, then the removal).
     prog.beginStage("CLEAN", args.writeCleanDat ? 2 * totalSamples : totalSamples);
-    if (!streamProcess(args, fdat, totalSamples, runtime, prog)) {
-        std::fclose(fdat);
+    if (!streamProcess(args, fdat, totalSamples, runtime, prog)) return false;
+    prog.endStage();
+    pass2Seconds = secondsSince(pass2Start);
+    return true;
+}
+
+int main(int argc, char **argv)
+{
+    EmgArgs args;
+    if (!parseArgs(argc, argv, args)) return EXIT_FAILURE;
+
+    const string datPath = args.basename + ".dat";
+    const int64_t fsize  = fileSizeBytes(datPath);
+    if (fsize < 0) {
+        cerr << "process_extractemg: cannot stat " << datPath
+             << ": " << std::strerror(errno) << "\n";
         return EXIT_FAILURE;
     }
+    const int64_t totalSamples = fsize / (args.nChannels * (int64_t)sizeof(int16_t));
+    if (fsize % (args.nChannels * (int64_t)sizeof(int16_t)) != 0) {
+        cerr << "process_extractemg: " << datPath << " size " << fsize
+             << " not a multiple of nChannels(" << args.nChannels
+             << ") × 2 bytes\n";
+        return EXIT_FAILURE;
+    }
+
+    if (args.verbose) {
+        cout << programVersion << "\n"
+             << "  basename     : " << args.basename << "\n"
+             << "  dat          : " << datPath << " (" << fsize << " B, "
+             << totalSamples << " samples)\n"
+             << "  nChannels    : " << args.nChannels << "\n"
+             << "  samplingRate : " << args.samplingRate << " Hz\n"
+             << "  hpFreq       : " << args.hpFreq << " Hz\n"
+             << "  thresholdFct : " << args.thresholdFactor << "\n"
+             << "  refractory   : " << args.refractorySamples << " samples\n"
+             << "  groups       : " << args.groupChannels.size() << "\n";
+        for (size_t g = 0; g < args.groupChannels.size(); ++g) {
+            cout << "    group " << (g+1) << " (id=" << args.groupIds[g]
+                 << ", " << args.groupChannels[g].size() << " ch):";
+            for (int c : args.groupChannels[g]) cout << ' ' << c;
+            cout << "\n";
+        }
+    }
+
+    FILE *fdat = std::fopen(datPath.c_str(), "rb");
+    if (!fdat) {
+        cerr << "process_extractemg: cannot open " << datPath
+             << ": " << std::strerror(errno) << "\n";
+        return EXIT_FAILURE;
+    }
+
+    // ------------------------------------------------------------------
+    //  PASS 1 — identify EMG component for each group (parallel-safe)
+    //
+    //  Each iteration is independent: separate FILE* descriptor opened
+    //  inside the parallel region (fopen/fseek/fread is not thread-safe
+    //  on a shared FILE*), separate FastICA run, separate model.  The
+    //  identifyComponent function itself is internally OpenMP-parallel
+    //  in its pow3 inner kernel; the threads are split between the two
+    //  levels (probes × pow3 step), so every thread works whatever the
+    //  number of probes.
+    // ------------------------------------------------------------------
+    vector<GroupRuntime> runtime(args.groupChannels.size());
+    for (size_t g = 0; g < args.groupChannels.size(); ++g)
+        runtime[g].channels = args.groupChannels[g];
+
+    // Stage progress on the terminal (drawn to /dev/tty, so it shows even
+    // when the wrapper captures output): ICA -- identification of each
+    // probe's EMG component; CLEAN -- the streaming pass over the .dat
+    // (subtraction, EMG trace); WRITE -- events and waveforms per probe.
+    // A failure ends the bar with a red cross instead of the tick.
+    const size_t nGroups = runtime.size();
+    BlockProgress prog(args.basename);
+    struct FailOnExit {
+        BlockProgress &p;
+        bool ok = false;
+        ~FailOnExit() { if (!ok) p.setFailed(); }
+    } progGuard{prog};
+
+    double pass1Seconds = 0.0, pass2Seconds = 0.0;
+    if (args.methodIca) {
+        if (!icaPasses(args, datPath, fdat, totalSamples, runtime, prog, pass1Seconds, pass2Seconds)) {
+            std::fclose(fdat);
+            return EXIT_FAILURE;
+        }
+    } else {
+        // Three passes over the .dat: the envelope, the covariances, the removal.
+        const auto start = std::chrono::steady_clock::now();
+        prog.beginStage("CLEAN", 3 * totalSamples);
+        if (!bandsProcess(args, fdat, totalSamples, runtime, prog)) {
+            std::fclose(fdat);
+            return EXIT_FAILURE;
+        }
+        prog.endStage();
+        pass2Seconds = secondsSince(start);
+    }
     std::fclose(fdat);
-    prog.endStage();
-    const double pass2Seconds = secondsSince(pass2Start);
 
     // ------------------------------------------------------------------
     //  Detect events for each group (parallel across probes)
@@ -2325,10 +2466,18 @@ int main(int argc, char **argv)
         }
         f << "# Generated by " << programVersion << "\n"
           << "samplingRate: " << args.samplingRate << "\n"
-          << "hpFreq: "       << args.hpFreq << "\n"
-          << "traceHpFreq: "  << args.traceHpFreq << "\n"
-          << "trace: "        << (args.traceProjection ? "projection" : "robust") << "\n"
-          << "minFlatness: "  << args.minFlatness << "\n"
+          << "method: "       << (args.methodIca ? "ica" : "bands") << "\n";
+        if (args.methodIca)
+            f << "hpFreq: "       << args.hpFreq << "\n"
+              << "traceHpFreq: "  << args.traceHpFreq << "\n"
+              << "trace: "        << (args.traceProjection ? "projection" : "robust") << "\n";
+        else
+            f << "emgBand: [" << args.bandLow << ", " << args.bandHigh << "]\n"
+              << "gain: " << (args.gainMode == 2 ? "full" : args.gainMode == 1 ? "wiener" : "power") << "\n"
+              << "gainWindowMs: " << args.gainWindowMs << "\n"
+              << "burstFactor: " << args.burstFactor << "\n"
+              << "minRankOne: " << args.minRankOne << "\n";
+        f << "minFlatness: "  << args.minFlatness << "\n"
           << "thresholdFactor: " << args.thresholdFactor << "\n"
           << "envelopeWindowMs: " << args.envelopeWindowMs << "\n"
           << "refractorySamples: " << args.refractorySamples << "\n"
@@ -2337,6 +2486,10 @@ int main(int argc, char **argv)
           << "groups:\n";
         for (size_t g = 0; g < runtime.size(); ++g) {
             const auto &r = runtime[g];
+            if (!args.methodIca) {
+                writeBandsRecord(f, args, g, r, allEvents[g].size());
+                continue;
+            }
             f << "  - id: " << args.groupIds[g] << "\n"
               << "    nEvents: " << allEvents[g].size() << "\n"
               << "    uniformityScore: " << r.model.uniformityScore << "\n"

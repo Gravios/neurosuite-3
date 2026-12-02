@@ -878,6 +878,30 @@ programs:
 
   - name: ndm_extractemg
     parameters:
+      - name: method
+        value: bands
+        status: Optional
+      - name: emgBand
+        value: '30,2000'
+        status: Optional
+      - name: bandEdges
+        value: '60,100,200,600'
+        status: Optional
+      - name: envelopeFrom
+        value: 200
+        status: Optional
+      - name: gain
+        value: power
+        status: Optional
+      - name: gainWindowMs
+        value: 50
+        status: Optional
+      - name: burstFactor
+        value: 5
+        status: Optional
+      - name: minRankOne
+        value: 0.8
+        status: Optional
       - name: hpFreq
         value: 100
         status: Optional
@@ -930,18 +954,26 @@ programs:
         value: 'yes'
         status: Optional
     help: |-
-      Identify and remove the EMG component of the .dat with FastICA, per probe,
-      and write the EMG events out as spikes.
+      Identify and remove the EMG of the .dat, per probe, and write its
+      traces, bursts and events.
 
-      FastICA (deflation, pow3) runs on each probe's anatomical channels
-      (skip = 0), high-pass filtered; the EMG component is the independent
-      component whose channel loading is most uniform.  Outputs:
-        <session>-emgclean.dat        EMG component subtracted (all probes),
+      The EMG is a distant source: it reaches every channel of a probe
+      (anatomical channels, skip = 0) in proportion to the channel's gain, in
+      bursts.  With method bands (default) its loading is taken from the
+      bursts, an estimate is made in each frequency band, and it is
+      subtracted only in the EMG band and only where the envelope says it
+      is: outside the bursts, and under 30 Hz, the recording is unchanged.
+      method ica is the FastICA port (the most uniform independent component,
+      subtracted above traceHpFreq at all times).  Outputs:
+        <session>-emgclean.dat        EMG subtracted (all probes),
                                       also linked as <session>.emgclean
-        <session>.emg.<probe>         1-channel EMG trace
+        <session>.emg.<probe>         the EMG that was subtracted
+        <session>.flat.emg.<probe>    the whole flat component (bands)
+        <session>.env.emg.<probe>     the EMG envelope (bands)
+        <session>.bst.emg.<probe>     burst intervals, samples (bands)
         <session>.res.emg.<probe>     EMG event times (samples)
         <session>.spk.emg.<probe>     EMG event waveforms
-        <session>.emg.meta.yaml       loadings, unmixing, convergence
+        <session>.emg.meta.yaml       the model of every probe
       Without probes: the spike groups are used instead.
 
       Run before ndm_hipass to detect spikes on the cleaned signal: set
@@ -950,9 +982,52 @@ programs:
 
       OPTIONAL PARAMETERS
 
+      # method
+
+      bands (default) or ica.  The parameters from hpFreq to downsample,
+      idStart, idDuration, icaSearch, traceMethod and backend are ica's;
+      emgBand to minRankOne are bands'.
+
+      # emgBand
+
+      Low,high in Hz (default 30,2000): nothing is removed under the first or
+      over the second.
+
+      # bandEdges
+
+      The edges between, in Hz (default 60,100,200,600): each band has its
+      own estimate and gain.
+
+      # envelopeFrom
+
+      The EMG envelope is the power of the estimate from this frequency up,
+      Hz (default 200).
+
+      # gain
+
+      power (default): the cleaned signal's band power is unbiased in the
+      bursts.  wiener: least waveform error (band power comes out low in the
+      bursts).  full: the whole flat component is subtracted at all times and
+      frequencies, a re-referencing; it takes the reference's and the far
+      field's signal with the EMG.
+
+      # gainWindowMs
+
+      Smoothing of the envelope the gain follows, ms (default 50).
+
+      # burstFactor
+
+      A burst is where the envelope power is over this many times its quiet
+      level (default 5).
+
+      # minRankOne
+
+      A probe is cleaned only when the bursts' excess covariance is one
+      source: its leading eigenvalue's share at least this (default 0.8).
+
       # hpFreq
 
-      High-pass cutoff in Hz for component identification (default 100).
+      ica.  High-pass cutoff in Hz for component identification (default 100).
 
       # traceHpFreq
 

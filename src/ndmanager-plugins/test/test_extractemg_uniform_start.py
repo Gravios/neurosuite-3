@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""process_extractemg finds the EMG component with one FastICA run from the
+"""process_extractemg (--method ica) finds the EMG component with one FastICA run from the
 uniform direction, and falls back to the full search when that is not it.
 
 Only the EMG component is used, and it is the one most equal across the
@@ -63,7 +63,7 @@ def make(path, gains):
 
 
 def run(base, *extra):
-    cmd = [BIN, "-n", str(NCH), "-s", str(FS), "-c", ",".join(map(str, range(NCH))),
+    cmd = [BIN, "--method", "ica", "-n", str(NCH), "-s", str(FS), "-c", ",".join(map(str, range(NCH))),
            "-i", "0", "-Z", "20", *extra, base]
     p = subprocess.run(cmd, capture_output=True, text=True)
     if p.returncode != 0:

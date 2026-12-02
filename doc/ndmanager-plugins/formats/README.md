@@ -10,7 +10,7 @@ naming scheme, `SESSION.<type>.<method>.N` — start with
 |---|---|
 | [`.dat` / `.fil` / `.lfp`](dat.md) | Interleaved int16 signals (wide-band, filtered, LFP; also `-spkclean.dat`, `.emgclean`, slices) |
 | [`.px<stream>`](pxstream.md) | Extra Plexon continuous streams (`.pxai`, `.pxfp`, …) |
-| [EMG files](emg.md) | `-emgclean.dat`, `.emg.<probe>`, EMG events and metadata from `ndm_extractemg` |
+| [EMG files](emg.md) | `-emgclean.dat`, `.emg.<probe>`, the flat component, envelope, bursts, events and metadata from `ndm_extractemg` |
 
 ## Spikes and clusters
 

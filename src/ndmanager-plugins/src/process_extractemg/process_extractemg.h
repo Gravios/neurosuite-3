@@ -4,7 +4,11 @@
     Shared types and declarations for process_extractemg.
 
     EMG component identification and removal for multichannel
-    extracellular .dat recordings.  C++ port of the algorithmic core of
+    extracellular .dat recordings.
+
+    Two methods (EmgArgs::methodIca).  The default, bands, is described in
+    process_extractemg_bands.cpp.  The rest of this comment is the ica
+    method: a C++ port of the algorithmic core of
     the labbox MATLAB EMG_removing toolbox (Chen 2019), using FastICA
     deflation pow3 (faithful port of FastICA_25/fpica.m, case 10):
 
@@ -43,6 +47,7 @@
 #pragma once
 
 #include <cstdint>
+#include <cstdio>
 #include <string>
 #include <functional>
 #include <vector>
@@ -103,6 +108,31 @@ struct EmgArgs {
     // channels are left as they are when cos(As, 1) is under this.
     double      minFlatness      = 0.9;
 
+    // ---- method ---------------------------------------------------------
+    // false (bands, the default): the EMG as an amplitude-modulated source of
+    // one flat loading, estimated band by band (process_extractemg_bands.cpp);
+    // true: the FastICA port above.
+    bool        methodIca        = false;
+    // bands: nothing is removed under bandLow or above bandHigh (Hz); the
+    // edges between split the EMG band.  Edges at or over 0.45 × the sampling
+    // rate are dropped (the top band then runs to the Nyquist frequency).
+    double      bandLow          = 30.0;
+    double      bandHigh         = 2000.0;
+    std::vector<double> bandEdges = {60.0, 100.0, 200.0, 600.0};
+    // bands: the EMG envelope is the power of the estimate from this
+    // frequency up (Hz), smoothed over gainWindowMs.
+    double      envelopeFrom     = 200.0;
+    double      gainWindowMs     = 50.0;
+    // bands: 0 power (the band power of the cleaned signal is unbiased in the
+    // bursts), 1 wiener (least waveform error), 2 full (gain 1 at every
+    // frequency and time: the whole flat component, a re-referencing).
+    int         gainMode         = 0;
+    // bands: a burst is where the envelope power is over burstFactor × its
+    // quiet level; the group is cleaned only when the bursts' excess
+    // covariance is one source (leading eigenvalue share >= minRankOne).
+    double      burstFactor      = 5.0;
+    double      minRankOne       = 0.8;
+
     // GPU backend for the FastICA pow3 inner kernel.  "auto" picks the
     // first available among CUDA, HIP, SYCL, falling back to CPU.
     // String-form is parsed in main(); kept as enum here so the rest of
@@ -150,6 +180,57 @@ struct GroupModel {
     bool                converged         = false;
     std::string         icaSearch;          // "uniform", "all", or "all (uniform start rejected)"
 };
+
+// ---------------------------------------------------------------------------
+// The bands method's model of one group (process_extractemg_bands.cpp).
+//
+// edges      the low-pass edges, ascending (Hz): band 0 is under edges[0],
+//            band k is edges[k-1]..edges[k], the last band is over the last
+//            edge.  emgFirst..emgLast are the bands the EMG is removed in.
+// loading    a: the EMG's loading, mean 1 (so the traces are in .dat counts)
+// weights    w_b per band (nBands × nch): unit gain on a, least power from
+//            the quiet covariance (band 0: from all windows)
+// noise      N_b: power of w_b · x_b in quiet windows
+// phi        EMG power in band b per unit of envelope power over its quiet level
+// excess     EMG power in band b in the burst windows
+// ---------------------------------------------------------------------------
+struct BandsModel {
+    std::vector<double> edges;
+    int                 emgFirst = 1, emgLast = 0;
+    std::vector<char>   inEnvelope;         // per band
+    std::vector<double> loading;
+    std::vector<std::vector<double>> weights;
+    std::vector<double> noise, phi, excess;
+    double              envelopeQuiet  = 0.0;   // N_env: quiet power of the envelope bands' estimate
+    double              rankOne        = 0.0;   // leading eigenvalue share of burst - quiet covariance
+    int64_t             windows = 0, quietWindows = 0, burstWindows = 0;
+    int64_t             burstIntervals = 0, burstSamples = 0;
+    std::string         notRemovedBecause;      // empty: removed
+};
+
+// ---------------------------------------------------------------------------
+// One group while the program runs.
+// ---------------------------------------------------------------------------
+struct GroupRuntime {
+    std::vector<int>     channels;         // copy of groupChannels[g]
+    std::vector<double>  chanMean;         // per-channel mean
+    GroupModel           model;            // loading, threshold, etc.
+    std::vector<float>   emgAu;            // full-session trace the events are detected on
+    double               flatness = 0.0;   // cos(loading, 1)
+    bool                 removes  = true;  // the trace is subtracted in the cleaned .dat
+    std::vector<size_t>  used;             // ica, robust trace: indices into channels it is taken over
+    std::vector<double>  robustSd;         // ica, robust trace: SD of the ratio, per used channel
+    BandsModel           bands;            // bands method
+};
+
+class BlockProgress;
+
+// The bands method: three passes over the .dat (envelope, covariances,
+// removal).  Writes the cleaned .dat and the traces; leaves in every group
+// its model, the trace the events are detected on (emgAu) and the
+// threshold.  False on a read or write error (reported on stderr).
+bool bandsProcess(const EmgArgs &args, std::FILE *fdat, int64_t totalSamples,
+                  std::vector<GroupRuntime> &runtime, BlockProgress &prog);
 
 // ---------------------------------------------------------------------------
 // 4th-order Butterworth high-pass filter, two cascaded biquads in

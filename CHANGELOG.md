@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-02 | [ndm_extractemg: the EMG is estimated band by band and removed only where it is](#2026-12-02--ndm_extractemg-the-emg-is-estimated-band-by-band-and-removed-only-where-it-is) |
 | 2026-12-02 | [test: the units-layout test skips ndm_autoklusta without scikit-learn](#2026-12-02--test-the-units-layout-test-skips-ndm_autoklusta-without-scikit-learn) |
 | 2026-12-02 | [ndm_edf2lfp: EDF / EDF+ recordings to .lfp, .evt and header metadata](#2026-12-02--ndm_edf2lfp-edf--edf-recordings-to-lfp-evt-and-header-metadata) |
 | 2026-12-02 | [ndm_extractemg: only what is flat across the channels is removed, not spikes](#2026-12-02--ndm_extractemg-only-what-is-flat-across-the-channels-is-removed-not-spikes) |
@@ -442,6 +443,42 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-02 — ndm_extractemg: the EMG is estimated band by band and removed only where it is
+
+A new default method for the .dat: the EMG's loading from its bursts, an estimate per frequency band, and a gain that follows its envelope, so the recording is unchanged outside the bursts and under 30 Hz; the flat component, the envelope and the burst intervals are written.
+
+<details>
+<summary>Details</summary>
+
+**Why.** The cleaned recording is for LFP spectra, and should run on the `.dat`. On a real probe (64-channel Buzsaki64, 32.5 kHz, 8 minutes) the FastICA port did neither well. Identifying on the 32 kHz data high-passed at 100 Hz, where everything over 2 kHz is spikes and noise, gave a loading falling 3× across the shanks; the loading the bursts add is flat (0.97–1.04 per shank). The uniform start was rejected, so the full search ran: 190 s. And what has the EMG's loading is not only EMG: the reference electrode's own signal and the far field have it too, 30–46 % of a channel's power in quiet periods in every band, so subtracting the component at all times (the original toolbox, full band; this port, above 100 Hz) takes that out of the recording. The original's steps, read as a mixing problem, are: EMG periods → the loading where the EMG dominates → an unmixing row with unit gain on it → subtract. This patch does those with covariances, per frequency band, and adds the one thing a spatial filter cannot do: a gain in time and frequency.
+
+**Changes** (`process_extractemg`, `ndm_extractemg`):
+- `--method bands` (`method`; the default), in the new `process_extractemg_bands.cpp`. `--method ica` is the port as it was, with its options.
+- Bands by successive zero-phase Butterworth low-passes, each on what the one before left (they sum to the signal): under 30 Hz and over 2000 Hz untouched; 30–60, 60–100, 100–200, 200–600, 600–2000 Hz in between (`--emg-band`, `--band-edges`).
+- Pass 1: channel means; windows of 0.5 s by the envelope-band power of the channel mean: quiet under the median, burst over 4 × it.
+- Pass 2: per band the channels' covariance in quiet, burst and seven envelope bins. The loading is the leading eigenvector of the burst − quiet covariance of the envelope bands (mean 1, so the traces are in counts). Per band: weights C⁻¹a / (aᵀC⁻¹a) from the quiet covariance (the unmixing row of a source of loading a, without the ICA search), the estimate's quiet power N, and φ, the EMG's power per unit of envelope.
+- Pass 3: the envelope over `--gain-window` (50 ms); per band and sample the gain `power`, 1 − √(N/(S+N)) (default: band power unbiased in the bursts), `wiener`, S/(S+N), or `full`, 1 (the whole flat component: the original's result); cleaned = raw − loading × EMG.
+- A group is cleaned only with at least 3 s of bursts, an excess that is one source (`--min-rank-one`, 0.8) and a flat loading (`--min-flatness`); else it is copied, with the reason on stderr and in the metadata.
+- New per-probe files, all with the method token `emg` so they stay at the session in a `units` databank: `.flat.emg.<probe>` (everything with the loading, from 0 Hz to the high edge), `.env.emg.<probe>` (the envelope), `.bst.emg.<probe>` (burst intervals, int64 pairs). `.emg.<probe>` is the EMG that was subtracted, now in `.dat` counts. raw = cleaned + loading × `.emg`.
+- Segments with a margin for the filters, sums added in segment order: the outputs do not depend on `-k` or the number of threads. No FastICA, no GPU kernel.
+- `.emg.meta.yaml` has `method`, and for bands the model of every band. The command page, the format page, naming, the man page and the template describe it; the three ica tests name their method; NDManager's generated parameter tables are regenerated.
+
+**Tested** on the real probe (8 minutes, 64 channels, 2 threads): 40 s for the three passes. One-source share 0.984, flatness 0.998, loading equal to the one from a 1250 Hz copy (cos 1.0000).
+- Quiet seconds: cleaned / raw channel power 0.984–1.000 in every band from 1 Hz to 6 kHz.
+- Burst seconds, burst / quiet power, raw → cleaned: 1.15 → 1.07 (30–60 Hz), 1.36 → 1.05, 2.00 → 0.90, 9.17 → 1.12 (200–600), 4.45 → 1.06 (600–2000).
+- An EMG of the measured spectrum and the real envelope, moved by 410 s, added with the loading: error / channel power 0.64 → 0.19 (100–200 Hz), 4.13 → 0.52 (200–600), 2.67 → 0.27 (600–2000); measured / true power 1.63 → 1.04, 5.17 → 1.24, 3.67 → 1.14; 60–100 Hz 1.14 → 1.00.
+- 8000 spikes added on one shank (footprint over its 8 sites): of a −500 peak 0.02 % is subtracted outside the bursts and 0.06 % inside; of a −1500 peak on the shank with the largest weights 0.50 % and 1.58 %, copies on other shanks at most 25 counts (channel noise 200–460).
+- The traces, bursts, events and metadata are byte-identical with `-k 4096` and 1 thread, and with `-k 300000`.
+New ctest `ndm_test_extractemg_bands` (numpy only; 8 channels, theta with structure, a 1/f background with the EMG's loading, EMG bursts, three units): the loading (cos > 0.999); outside the bursts under 0.5 % removed (measured 0.03 %; 0.0000 % below 30 Hz); in the bursts error under a quarter of the EMG (0.11) and 200–600 Hz power within 0.7–1.3 of the true (0.81; raw 6.2); raw = cleaned + loading × trace; the burst intervals; the flat trace; spikes; `-k` and threads; no seam (the recording without its first 10000 samples gives the same traces within 10 counts); `wiener`; a falling loading and a recording without bursts are not cleaned. NEGATIVE CONTROLS: `--gain full` removes 11.7 % of the power below 30 Hz outside the bursts and 13.9 % of a spike's peak; `--min-flatness 0` removes the falling loading. Planted: φ = 0 (error 1.0), no filter margin (seam 305 counts), mean weights in place of the minimum-variance ones (flat trace r 0.44): each fails it.
+
+**Limits.** Under 60 Hz the EMG is a small part of what has its loading (0.3× in the bursts at 30–60 Hz) and mostly stays: leave the bursts out with `.bst.emg`. The low-frequency noise that came with the strongest bursts on this probe is not flat and is not removed. A spike on few channels enters the estimate with its weights: with 8 channels up to 3 % of a peak is subtracted outside the bursts and 12 % inside (the test's numbers). Quiet is the lower half of the windows: where the EMG is there most of the time, less of it is removed.
+
+Not tested: another probe or session; a recording with line noise (the original removes line-noise components; not ported); `inputExtension` for the wrapper (to run on a spike-subtracted `.dat`) is not added.
+
+</details>
 
 ---
 

@@ -16,6 +16,7 @@ cat > "$TMP/bin/process_extractemg" <<'SH'
 #!/bin/bash
 base=${@: -1}
 : > "$base-emgclean.dat"; : > "$base.res.emg.1"; : > "$base.spk.emg.1"; : > "$base.emg.1"
+: > "$base.flat.emg.1"; : > "$base.env.emg.1"; : > "$base.bst.emg.1"
 SH
 chmod +x "$TMP/bin/"*
 cd "$TMP/s"
