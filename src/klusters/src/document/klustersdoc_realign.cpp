@@ -589,6 +589,33 @@ KlustersDoc::RealignBasis KlustersDoc::resolveRealignBasis(
 // Two functions: the basis the candidates are scored on, and the search.
 // ---------------------------------------------------------------------------
 
+// The basis a _D lag space's refinement scores on: its waveform space's (the
+// .pca of stderiv_C5 for stderiv_C5_D34).  The lag basis holds PC1 at three lags
+// on a widened window, so its projection energy has no single peak at the
+// alignment; the waveform space's basis is the one the same refinement uses when
+// that space is shown, over the same .spk.  Invalid, with the reason in the log,
+// when that basis is not there or is not this .spk's (the refinement is skipped).
+static neurosuite::core::PcaBasis realignLagRefineBasis(const QString& waveformPcaPath,
+                                                        const neurosuite::core::PcaBasis& lagBasis,
+                                                        int nChan, int nSamp, QTextStream& log)
+{
+    neurosuite::core::PcaBasis b;
+    const QString name = QFileInfo(waveformPcaPath).fileName();
+    if (!neurosuite::core::loadPca(waveformPcaPath.toStdString(), b) || !b.valid()) {
+        log << "PCA-projection refine: a lag space refines on its waveform space's basis, and " << name
+            << " is not there — skipped; the xcorr alignment stands.\n";
+        return neurosuite::core::PcaBasis{};
+    }
+    if (b.nCh > nChan || b.recShift < 0 || b.recShift + b.data2use > nSamp
+        || neurosuite::core::hasTemporalDiff(b.method) != neurosuite::core::hasTemporalDiff(lagBasis.method)) {
+        log << "PCA-projection refine: " << name << " does not fit these waveforms (" << b.nCh << " channels, window "
+            << b.recShift << "+" << b.data2use << " of " << nSamp << ") — skipped; the xcorr alignment stands.\n";
+        return neurosuite::core::PcaBasis{};
+    }
+    log << "PCA-projection refine: on the waveform space's basis, " << name << " (a lag space).\n";
+    return b;
+}
+
 // The basis the refinement scores on: a COPY of the space's basis, restricted to
 // the curator's channel selection and weighted by the correlation window.
 static neurosuite::core::PcaBasis realignRefineBasis(const neurosuite::core::PcaBasis& pca,
@@ -1934,8 +1961,12 @@ bool KlustersDoc::realignSpikes(int clusterId, QString& logOut, int& nShifted,
     // spikes afterwards (followMovedSpikes).  The shown space's working set must
     // be in place (workingSetOf, seeded by the app before the job starts) and
     // loaded: a borrowed space whose Data still reads the committed files is
-    // refused, as is a _D lag space (its basis is not a plain per-channel PCAE
-    // to refine lags against: align in its waveform space).
+    // refused.  A _D lag space reads its waveform space's .spk, so the alignment
+    // is the one that space would get: the same waveforms, the same template;
+    // only the PCA refinement needs that space's basis (realignLagRefineBasis),
+    // the lag basis being PC1 at three lags, not a basis to refine lags against.
+    // The moved spikes are re-projected through the lag space's own basis, an
+    // ordinary PCAE basis on a widened window.
     QString wsErr;
     const SpaceFiles ws = workingSetOf(activeMethod, &wsErr, /*seed*/ false);
     if (!ws.valid) {
@@ -1943,12 +1974,7 @@ bool KlustersDoc::realignSpikes(int clusterId, QString& logOut, int& nShifted,
         if (liveLog) liveLog(logOut, true);
         return false;
     }
-    if (neurosuite::custody::parseMethodToken(activeMethod.toStdString()).lag >= 1) {
-        logOut = tr("Realign does not run in a lag (_D) feature space; show its waveform space (%1) first.\n")
-                     .arg(QString::fromStdString(neurosuite::custody::waveformToken(activeMethod.toStdString())));
-        if (liveLog) liveLog(logOut, true);
-        return false;
-    }
+    const bool lagSpace = neurosuite::custody::parseMethodToken(activeMethod.toStdString()).lag >= 1;
     if (!ws.isOrigin) {
         // A detached space (no basis: a per-spike table such as .fet.manifold) has
         // no features to re-project: align in a waveform space.
@@ -2400,13 +2426,23 @@ bool KlustersDoc::realignSpikes(int clusterId, QString& logOut, int& nShifted,
     // spikes' rows of wavBuf by their windows at the new time.  Skipped, with a
     // line in the log, when the basis did not load or the recording cannot be
     // opened.
-    if (pcaRefine && pca.valid()) {
-        const PcaBasis pcaRef = realignRefineBasis(pca, channelSelection, kernel, kernelWidth, peakSamp0,
+    // In a _D lag space it scores on the waveform space's basis; without one it
+    // is skipped and the xcorr alignment stands.
+    const PcaBasis refineOn = !pcaRefine ? PcaBasis{}
+                            : lagSpace   ? realignLagRefineBasis(
+                                               QString::fromStdString(neurosuite::custody::methodPath(
+                                                   (QFileInfo(docUrl).absolutePath() + QDir::separator() + baseName).toStdString(), "pca",
+                                                   neurosuite::custody::waveformToken(activeMethod.toStdString()),
+                                                   electrodeGroupID.toInt())),
+                                               pca, nChan, nSamp, log)
+                            : pca;
+    if (pcaRefine && refineOn.valid()) {
+        const PcaBasis pcaRef = realignRefineBasis(refineOn, channelSelection, kernel, kernelWidth, peakSamp0,
                                                    nSamp, nChan, wavBuf, N, log);
 
         log << "PCA-projection refine pass: search ±" << maxShift
             << " samples, "
-            << pca.nCh << " channels × " << pca.nComp << " components\n";
+            << refineOn.nCh << " channels × " << refineOn.nComp << " components\n";
         emitFlush();
 
         const int totalNbChanP82 = clusteringData->getTotalNbChannels();
@@ -2429,7 +2465,7 @@ bool KlustersDoc::realignSpikes(int clusterId, QString& logOut, int& nShifted,
             refine.totalNbChan   = totalNbChanP82;
             refine.groupChannels = groupChannelsP82;
             refine.nChan = nChan; refine.nSamp = nSamp; refine.peakSamp0 = peakSamp0; refine.maxShift = maxShift;
-            refine.pca = &pca; refine.pcaRef = &pcaRef;
+            refine.pca = &refineOn; refine.pcaRef = &pcaRef;
             refine.stderiv = isStderivRealign; refine.stderivSeeded = stderivSeeded;
             refine.stderivOrder   = stderivOrder;
             refine.stderivPartner = stderivPartnerPtr;
@@ -2457,7 +2493,7 @@ bool KlustersDoc::realignSpikes(int clusterId, QString& logOut, int& nShifted,
             log << "  total shifted after refine: " << nShifted << "\n";
             emitFlush();
         }
-    } else if (pcaRefine) {
+    } else if (pcaRefine && !lagSpace) {                // (realignLagRefineBasis says why itself)
         log << "PCA-projection refine requested but PCA basis not loaded "
                "— skipping.\n";
         emitFlush();
@@ -3219,6 +3255,7 @@ bool KlustersDoc::nudgeClusterTimestamps(int clusterId, int deltaSamples)
     if (deltaSamples == 0) return true;
     // Like realign, the nudge runs IN THE SHOWN SPACE: it rewrites that space's
     // .spk/.fet working copies and the shared .res; every other space follows.
+    // (A _D lag space too: its basis is an ordinary PCAE basis on a widened window.)
     QString wsErr;
     const SpaceFiles ws = workingSetOf(activeMethod, &wsErr, /*seed*/ false);
     auto refuse = [&](const QString& why) {
@@ -3227,8 +3264,6 @@ bool KlustersDoc::nudgeClusterTimestamps(int clusterId, int deltaSamples)
         return false;
     };
     if (!ws.valid) return refuse(tr("Nudge: the %1 space has no working copies to write (%2).").arg(activeMethod, wsErr));
-    if (neurosuite::custody::parseMethodToken(activeMethod.toStdString()).lag >= 1)
-        return refuse(tr("Nudge does not run in a lag (_D) feature space; show its waveform space first."));
     for (const FeatureSpace& s : availableFeatureSpaces())
         if (s.method == activeMethod && s.method != originMethod && !s.projection)
             return refuse(tr("Nudge does not run in the %1 space: its features are not a projection of waveforms (no basis); show a waveform space first.").arg(activeMethod));

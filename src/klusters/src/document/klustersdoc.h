@@ -2559,7 +2559,7 @@ public:
      *  @p error when the space is unknown or cannot be made ready. */
     SpaceFiles workingSetOf(const QString& method, QString* error, bool seed = true);
     /** Make the shown space ready for a realign or nudge IN it: seed its working
-     *  copies if it has none and reload it from them.  Refuses a _D lag space.
+     *  copies if it has none and reload it from them.
      *  The .clu's own space is always ready. */
     bool prepareShownSpaceForRealign(QString* error);
     /** Reload the shown space from its files as they are now. */

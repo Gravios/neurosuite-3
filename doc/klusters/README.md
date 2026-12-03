@@ -142,7 +142,13 @@ space; pick the `(.clu)` entry to go back.
   `.fil` read of the moved spikes and a rewrite of them in each space per
   realign or nudge; with the preference off, these operations are off while
   another space is shown and the other spaces keep their old spike times
-  until synced. Not in a lag (`_D`) space — show its waveform space. A Save
+  until synced. A lag (`_D`) space aligns as its waveform space does: it
+  reads that space's waveforms (`stderiv_C5_D34` reads `.spk.stderiv_C5`), so
+  the template and the lags found are the same, and the moved spikes are
+  re-projected through the lag basis. The PCA-projection refinement scores on
+  the waveform space's basis (`.pca.stderiv_C5.N`); without that file it is
+  skipped, with a line in the realign log, and the cross-correlation alignment
+  stands. A Save
   As into another space refuses while that space holds an unsaved realign.
 - **Save As**, **decollide** and **template generation** still need the
   `.clu`'s own space. **Recluster** works, using the shown space's features.

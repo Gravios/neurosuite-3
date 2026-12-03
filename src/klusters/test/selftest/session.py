@@ -74,6 +74,51 @@ def project(spk, means, evecs, nch, nsamp, ncomp):
     return out
 
 
+def lag_basis(spk, nch, nsamp, lag):
+    """The lag space's basis (formats/naming.md, _D<lag>4): per channel PC1 and PC2 fitted on the
+    window [lag, nsamp - lag), laid out as process_pca --lag does on the window widened by the lag
+    each side (here the whole waveform): PC1 at offsets 0, lag, 2 lag, PC2 at lag.  [ch][4][nsamp]."""
+    X = spk.reshape(len(spk), nsamp, nch)
+    d2u = nsamp - 2 * lag
+    out = np.zeros((nch, 4, nsamp))
+    for ch in range(nch):
+        x = X[:, lag:lag + d2u, ch].astype(np.float64)
+        w, v = np.linalg.eigh(np.cov(x - x.mean(0), rowvar=False))
+        pc = v[:, np.argsort(w)[::-1][:2]].T
+        for c, (comp, off) in enumerate(((0, 0), (0, lag), (0, 2 * lag), (1, lag))):
+            out[ch, c, off:off + d2u] = pc[comp]
+    return out
+
+
+def lag_project(spk, basis, nch, nsamp):
+    """The lag features: the waveforms as they are (not centred) through lag_basis."""
+    X = spk.reshape(len(spk), nsamp, nch).astype(np.float64)
+    out = np.zeros((len(spk), nch * 4), np.int64)
+    for ch in range(nch):
+        out[:, ch * 4:(ch + 1) * 4] = np.rint(X[:, :, ch] @ basis[ch].T).astype(np.int64)
+    return out
+
+
+def add_lag_space(base, made, group=1, method="standard", lag=3):
+    """Add the lag space <method>_D<lag>4 to a session of make_session: its .fet and .pca (a PCAE
+    basis that is not centred, with zero means), over the .spk of <method>.  Returns its token
+    and its basis (lag_project gives the features of any waveforms)."""
+    nch = len(CHANS)
+    token = f"{method}_D{lag}4"
+    basis = lag_basis(made["spk"], nch, NSAMP, lag)
+    with open(f"{base}.pca.{token}.{group}", "wb") as fh:
+        np.array([PCAE_MAGIC, PCAE_VERSION, nch, NSAMP, 4, 0, 0, 0, nch], np.int32).tofile(fh)
+        for ch in range(nch):
+            np.zeros(NSAMP, np.float64).tofile(fh)
+        for ch in range(nch):
+            basis[ch].reshape(-1).astype(np.float64).tofile(fh)
+    fet = np.concatenate([lag_project(made["spk"], basis, nch, NSAMP), made["res"][:, None]], axis=1).astype(np.int64)
+    with open(f"{base}.fet.{token}.{group}", "wb") as fh:
+        np.array([fet.shape[1]], np.int32).tofile(fh)
+        fet.tofile(fh)
+    return token, basis
+
+
 def cut(fil, res, chans, nsamp, peak):
     """Windows [res - (peak - 1), + nsamp) of the group's channels, sample-major."""
     n = len(res)

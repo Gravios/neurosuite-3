@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-03 | [klusters: realign and nudge run in a lag (_D) feature space](#2026-12-03--klusters-realign-and-nudge-run-in-a-lag-_d-feature-space) |
 | 2026-12-02 | [klusters: a group's .clu opens by group, stage and method](#2026-12-02--klusters-a-groups-clu-opens-by-group-stage-and-method) |
 | 2026-12-02 | [ndm_extractemg: the banners name the method and its parameters](#2026-12-02--ndm_extractemg-the-banners-name-the-method-and-its-parameters) |
 | 2026-12-02 | [test: the EDF test's integer-rate check does not depend on the YAML layout](#2026-12-02--test-the-edf-tests-integer-rate-check-does-not-depend-on-the-yaml-layout) |
@@ -446,6 +447,30 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-03 — klusters: realign and nudge run in a lag (_D) feature space
+
+Realign, Align All and nudge in a lag space such as stderiv_C5_D34 were refused with "show its waveform space first"; they now run there and give what they give in its waveform space.
+
+<details>
+<summary>Details</summary>
+
+**Why.** With `stderiv_C5_D34` shown, or a `.clu` of that space open, Realign, Align All and nudge stopped with "Realign does not run in a lag (_D) feature space; show its waveform space (stderiv_C5) first". The lag space has no waveform file of its own: it reads `.spk.stderiv_C5`, the file the realign would work on after the switch. The refusal was there for one step only, the PCA-projection refinement, which moves each spike to the lag where its projection onto the space's basis has the most energy; a lag basis holds PC1 at three lags, so that energy has no single peak at the alignment.
+
+**Changes.**
+- `KlustersDoc::realignSpikes`, `nudgeClusterTimestamps` and `prepareShownSpaceForRealign` no longer refuse a lag space, shown over a `.clu` of another space or the `.clu`'s own. The template, the cross-correlation passes, the RMS recenter and the centroid mode work on the waveforms, which are the waveform space's. The moved spikes are re-projected through the lag space's own basis (an ordinary PCAE basis on a widened window, as the follow and Sync Feature Spaces already took it), and every other space follows as after any realign.
+- The PCA-projection refinement of a lag space scores on its waveform space's basis (`.pca.stderiv_C5.N` for `stderiv_C5_D34`), new `realignLagRefineBasis`; the log names the file. Without that file, or when it does not fit the waveforms, the refinement is skipped with a line in the log and the cross-correlation alignment stands.
+- The preference's tooltip (Curation → Realignment → *Realign and nudge in the shown feature space*) and the README's Feature spaces section say so.
+
+**Tested.** New selftest `klusters_selftest_realign_in_lag_space` (28 checks) on the synthetic session with a lag space added (`session.add_lag_space`: `standard_D34`, laid out as `process_pca --lag` does). The lag space shown over a `.clu` in `standard` (realign by cross-correlation, nudge, Save) and the lag space as the `.clu`'s own (realign with the PCA refinement, nudge, Save): the lag space stays the one shown; the `.res`, `.spk.standard` and `.fet.standard` are those of the same steps run in `standard` on the same files; the `.spk` is a fresh cut of the recording at the new times; `.fet.standard_D34` is the new waveforms through the lag basis. The waveform basis removed: the log says the refinement was skipped, the `.res` is the cross-correlation alignment's. Realign, Undo, Save leaves the four files as they came; realign, Undo, Redo, Save gives those of realign, Save. NEGATIVE CONTROL: the refinement changes 299 of cluster 2's 300 times, so equality with the reference checks it. The binary before the change fails 20 of the checks, with the message above in its log. PLANTED BUG: the refinement scored on the lag basis itself gives 299 other times and fails 7 checks.
+By hand, not a ctest (it needs the pipeline's binaries): the same session extracted and projected by `ndm_extractspikes --method stderiv_C5` and `ndm_pca --method stderiv_C5_D34`, then realign of cluster 2, nudge of cluster 3 and Save with the `.clu` in `stderiv_C5_D34`, against the same with the `.clu` in `stderiv_C5`: the `.res`, `.spk.stderiv_C5`, `.fet.stderiv_C5` and `.fet.stderiv_C5_D34` are byte-identical in all four realign modes (cross-correlation, PCA refinement, RMS recenter, centroid).
+The 121 Klusters ctests pass (71 selftests among them).
+
+**Not tested.** A real session; a lag space over super-sampled waveforms (`ndm_pca` does not build one); Align All and the automatic realign after a merge in a lag space (they call the same `realignSpikes`); the GPU path of the refinement (no GPU here).
+
+</details>
 
 ---
 

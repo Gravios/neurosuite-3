@@ -467,11 +467,6 @@ bool KlustersDoc::prepareShownSpaceForRealign(QString* error)
     if (!clusteringData) { if (error) *error = tr("No document is open."); return false; }
     if (!ensureWorkingCopies(error)) return false;
     if (activeMethod == originMethod) return true;
-    if (neurosuite::custody::parseMethodToken(activeMethod.toStdString()).lag >= 1) {
-        if (error) *error = tr("Realign and nudge do not run in a lag (_D) feature space; show its waveform space (%1) first.")
-                                .arg(QString::fromStdString(neurosuite::custody::waveformToken(activeMethod.toStdString())));
-        return false;
-    }
     const SpaceFiles ws = workingSetOf(activeMethod, error, /*seed*/ true);
     if (!ws.valid) return false;
     if (activeSpkPath != ws.spkWork || activeFetPath != ws.fetWork) {
