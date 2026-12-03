@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-03 | [docs: handbook.html regenerated (the Requirements paragraph re-wrapped)](#2026-12-03--docs-handbookhtml-regenerated-the-requirements-paragraph-re-wrapped) |
 | 2026-12-03 | [klusters: the automatic realign leaves large clusters alone; a merge aligns the smaller part to the larger](#2026-12-03--klusters-the-automatic-realign-leaves-large-clusters-alone-a-merge-aligns-the-smaller-part-to-the-larger) |
 | 2026-12-03 | [build: klusters_test_pluginregistry finds yaml-cpp](#2026-12-03--build-klusters_test_pluginregistry-finds-yaml-cpp) |
 | 2026-12-03 | [build: process_extractemg_bands compiles with MSVC](#2026-12-03--build-process_extractemg_bands-compiles-with-msvc) |
@@ -454,6 +455,25 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-03 — docs: handbook.html regenerated (the Requirements paragraph re-wrapped)
+
+The docs workflow failed on the in-app NeuroScope handbook: one paragraph, edited in place on 2026-11-30, was not wrapped as doc/site/gen.sh wraps it.
+
+<details>
+<summary>Details</summary>
+
+**Why.** The docs workflow failed: it runs `doc/site/gen.sh` and compares the committed in-app handbook with the output, and the Requirements paragraph of `src/neuroscope/doc/en/handbook.html` was wrapped differently. The paragraph had been edited in place on 2026-11-30 (ec23572, "and libxml2" taken out) with its line breaks kept, instead of being regenerated; pandoc wraps the shorter text otherwise.
+
+**Changes.** `handbook.html` is `gen.sh`'s output again: the four lines of that paragraph, re-wrapped. The text is unchanged, and so are the Markdown chapters under `doc/site/docs/handbook/`.
+
+**Tested.** `doc/site/gen.sh` (pandoc 3.1.3, the version of the workflow's Ubuntu 24.04) leaves the tree without a difference after this commit; the file it writes is the one the failed run's diff shows (blob 5e28d34).
+
+**Not tested.** The workflow itself.
+
+</details>
 
 ---
 
