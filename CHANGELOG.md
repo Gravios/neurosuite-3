@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-03 | [build: process_extractemg_bands compiles with MSVC](#2026-12-03--build-process_extractemg_bands-compiles-with-msvc) |
 | 2026-12-03 | [klusters: Ctrl+right-drag zooms the cluster view's horizontal axis](#2026-12-03--klusters-ctrlright-drag-zooms-the-cluster-views-horizontal-axis) |
 | 2026-12-03 | [klusters: Sync Feature Spaces is the last entry of the Spikes menu](#2026-12-03--klusters-sync-feature-spaces-is-the-last-entry-of-the-spikes-menu) |
 | 2026-12-03 | [klusters: a feature space behind the spike times is marked and synced when shown](#2026-12-03--klusters-a-feature-space-behind-the-spike-times-is-marked-and-synced-when-shown) |
@@ -451,6 +452,25 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-03 — build: process_extractemg_bands compiles with MSVC
+
+The Windows build failed on two bare `#pragma omp simd` in the bands method (C7660); they are guarded as in spectralengine.cpp.
+
+<details>
+<summary>Details</summary>
+
+**Why.** The Windows build failed: `process_extractemg_bands.cpp(151)` and `(722)`, `error C7660: 'simd': requires '-openmp:experimental'`. MSVC's `/openmp` is OpenMP 2.0 and refuses `#pragma omp simd`; the two loops of the `bands` method (ns-0244) had it bare.
+
+**Changes.** Both pragmas are compiled only when the compiler is not MSVC (`#if !defined(_MSC_VER) || defined(__clang__)`), the guard `spectralengine.cpp` already uses for the same error. With MSVC the two loops are left to its vectoriser; GCC, Clang and clang-cl compile what they compiled before. No `omp simd` in the tree is unguarded now.
+
+**Tested.** Linux, GCC: `process_extractemg` builds and the six `ndm_test_extractemg_*` ctests pass (the code GCC sees is unchanged).
+
+**Not tested.** The MSVC build itself (no Windows here): the fix is the guard that file's sibling already builds with under MSVC, and the log shows no other error in this file.
+
+</details>
 
 ---
 

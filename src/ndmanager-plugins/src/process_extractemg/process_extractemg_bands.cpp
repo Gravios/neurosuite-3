@@ -148,7 +148,9 @@ inline void lowPassPass(const LowPass4 &f, const double *x, double *y, size_t n,
         const double *in = x + t * kLanes;
         for (int l = 0; l < kLanes; ++l) v[l] = in[l] - base[l];
         for (int k = 0; k < 2; ++k) {
+#if !defined(_MSC_VER) || defined(__clang__)   // MSVC: simd needs /openmp:experimental (C7660)
             #pragma omp simd
+#endif
             for (int l = 0; l < kLanes; ++l) {
                 const double o = f.b0[k] * v[l] + z1[k][l];
                 z1[k][l] = f.b1[k] * v[l] - f.a1[k] * o + z2[k][l];
@@ -719,7 +721,9 @@ bool bandsProcess(const EmgArgs &args, std::FILE *fdat, int64_t totalSamples,
                     for (size_t i = 0; i < n; ++i) {
                         const double xi = x[i];
                         double *ai = acc + i * n;
+#if !defined(_MSC_VER) || defined(__clang__)   // (as above)
                         #pragma omp simd
+#endif
                         for (size_t j = i; j < n; ++j) ai[j] += xi * x[j];
                     }
                     ++out.countAt(cls, b);
