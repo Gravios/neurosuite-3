@@ -10,7 +10,9 @@
  * space-aware realign is tested without a person at the GUI.
  *
  * Spec:  { "clu": "<path>", "report": "<path>", "steps": [ ... ] }
- * Steps: {"show": "<method>"}            showFeatureSpace
+ * Steps: {"show": "<method>"}            showFeatureSpace; with "byUser": true, picked in the Space
+ *                                        box (a space behind the spike times is synced first)
+ *        {"syncSpaces": true}            Spikes > Sync Feature Spaces, its box closed ("box": its text)
  *        {"realign": <cluster>}          startRealignForCluster (the saved settings)
  *        {"nudge": [<cluster>, <delta>]} nudgeClusterTimestamps + the follow
  *        {"supersample": <factor>}       buildSupersampledSpace (no Save As offer)
@@ -383,9 +385,30 @@ bool KlustersApp::selfTestRunStep(const QJsonObject& step, QJsonObject& result)
     if (!doc) { result.insert(QStringLiteral("error"), QStringLiteral("no document")); return false; }
     if (step.contains(QStringLiteral("show"))) {
         const QString m = step.value(QStringLiteral("show")).toString();
+        if (step.value(QStringLiteral("byUser")).toBool()) {
+            const int index = featureSpaceCombo ? featureSpaceCombo->findData(m) : -1;
+            if (index < 0) { result.insert(QStringLiteral("error"), QStringLiteral("not in the Space box")); return false; }
+            slotFeatureSpaceActivated(index);
+            result.insert(QStringLiteral("active"), doc->activeFeatureMethod());
+            result.insert(QStringLiteral("status"), statusBar()->currentMessage());
+            return doc->activeFeatureMethod() == m;
+        }
         const bool ok = showFeatureSpace(m, /*syncFirst*/ false);
         result.insert(QStringLiteral("active"), doc->activeFeatureMethod());
         return ok && doc->activeFeatureMethod() == m;
+    }
+    if (step.contains(QStringLiteral("syncSpaces"))) {
+        // {"syncSpaces": true}: the menu command; its information or warning box is read and closed.
+        QString boxText;
+        QTimer::singleShot(0, this, [&boxText]() {
+            if (auto* box = qobject_cast<QMessageBox*>(QApplication::activeModalWidget())) {
+                boxText = box->text();
+                box->accept();
+            }
+        });
+        slotSyncFeatureSpaces();
+        result.insert(QStringLiteral("box"), boxText);
+        return true;
     }
     if (step.contains(QStringLiteral("realign"))) {
         const int id = step.value(QStringLiteral("realign")).toInt();
@@ -2173,10 +2196,15 @@ QJsonObject KlustersApp::selfTestDump(int clusterId) const
         o.insert(QStringLiteral("held"), doc->featureSpaceHeld(s));
         o.insert(QStringLiteral("synced"), s.synced);
         o.insert(QStringLiteral("syncStale"), s.syncStale);
+        o.insert(QStringLiteral("behind"), static_cast<double>(s.method == doc->cluMethod() ? doc->cluSpaceBehindRes()
+                                                                                             : doc->spikesBehind(s.method)));
         o.insert(QStringLiteral("reason"), s.reason);
         spaces.append(o);
     }
     d.insert(QStringLiteral("spaces"), spaces);
+    QJsonArray spaceBox;                                    // the Space box's items, as shown
+    for (int i = 0; featureSpaceCombo && i < featureSpaceCombo->count(); ++i) spaceBox.append(featureSpaceCombo->itemText(i));
+    d.insert(QStringLiteral("spaceBox"), spaceBox);
     if (clusterId >= 0) {
         // The loaded table's times (and phases) of the cluster's spikes, in row order.
         const Data& data_ = doc->data();

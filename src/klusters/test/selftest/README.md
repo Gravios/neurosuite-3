@@ -28,7 +28,9 @@ shown `_U4` space with the `.clu` in `standard`: sub-sample phases, the base spa
 alignment quality), `test_realign_in_lag_space.py` (realign, nudge, Undo and Redo in a `_D` lag
 space, shown or the `.clu`'s own: the files are those of the same steps in its waveform space;
 the PCA refinement on that space's basis, skipped without it),
-`test_realign_base_from_supersampled_clu.py` (Save As into `_U4`, a
+`test_spaces_behind.py` (a space whose features are at other times than the session's is
+marked and synced when picked; the `.clu`'s own space behind the `.res` is marked and nothing is
+synced to it), `test_realign_base_from_supersampled_clu.py` (Save As into `_U4`, a
 base-rate realign with the `.clu` in `_U4`), `test_detached_space.py` (a detached space --
 a per-spike table with no basis, `.fet.manifold.1` -- neither blocks a realign in the space
 it shares waveforms with nor loses its features; its time column follows; a realign asked for

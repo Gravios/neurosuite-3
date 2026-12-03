@@ -48,7 +48,10 @@ void KlustersApp::populateFeatureSpaceCombo()
     auto* model = qobject_cast<QStandardItemModel*>(featureSpaceCombo->model());
     for (const KlustersDoc::FeatureSpace& s : doc->availableFeatureSpaces()) {
         QString label = s.method;
-        if (s.method == doc->cluMethod()) label += tr("  (.clu)");
+        const bool isClu = s.method == doc->cluMethod();
+        const qint64 behind = isClu ? doc->cluSpaceBehindRes() : doc->spikesBehind(s.method);
+        if (isClu) label += behind > 0 ? tr("  (.clu, behind the .res)") : tr("  (.clu)");
+        else if (behind > 0) label += tr("  (behind)");
         featureSpaceCombo->addItem(label, s.method);
         const int row = featureSpaceCombo->count() - 1;
         QString tip = s.usable
@@ -66,6 +69,15 @@ void KlustersApp::populateFeatureSpaceCombo()
                 ? tr("\nSynced this session, but spike times have changed since: "
                      "sync again (Spikes > Sync Feature Spaces).")
                 : tr("\nSynced to the current spike times this session (written by Save).");
+        if (behind > 0)
+            tip += isClu
+                ? tr("\nBehind the .res: %n spike(s) have another time in the .res than in this space's "
+                     "features, so its waveforms and features are those of the old times. It cannot be "
+                     "synced while it is the .clu's own space: open the group through a space that is "
+                     "current and show this one there, or extract and project it again.", nullptr, static_cast<int>(behind))
+                : tr("\nBehind the spike times: %n spike(s) moved since its features were computed. "
+                     "It is synced when you show it (Spikes > Sync Feature Spaces syncs every space).",
+                     nullptr, static_cast<int>(behind));
         featureSpaceCombo->setItemData(row, tip, Qt::ToolTipRole);
         if (!s.usable && model)
             if (QStandardItem* item = model->item(row)) item->setEnabled(false);
@@ -114,10 +126,34 @@ void KlustersApp::preloadFeatureSpaces()
     slotStatusMsg(tr("Loading feature spaces into memory…"));
     QApplication::processEvents(QEventLoop::ExcludeUserInputEvents);
     const qint64 held = doc->preloadFeatureSpaces();
+    doc->checkSpikeTimes();                        // which of them are behind (the Space box marks them)
     QApplication::restoreOverrideCursor();
     statusBar()->showMessage(tr("Feature spaces in memory: %1 MB.")
                                  .arg(static_cast<double>(held) / (1024.0 * 1024.0), 0, 'f', 0),
                              4000);
+}
+
+void KlustersApp::announceSpacesBehind()
+{
+    if (!doc || doc->url().isEmpty()) return;
+    if (const qint64 n = doc->cluSpaceBehindRes(); n > 0) {
+        const QString msg = tr("The %1 space (the .clu's own) is behind the .res: %n spike(s) have another time there, "
+                               "so its waveforms and features are those of the old times. Open the group through a "
+                               "space that is current, or extract and project %1 again.", nullptr, static_cast<int>(n))
+                                .arg(doc->cluMethod());
+        qWarning().noquote() << "[spaces]" << msg;
+        statusBar()->showMessage(msg, 20000);
+        return;
+    }
+    QStringList behind;
+    for (const KlustersDoc::FeatureSpace& s : doc->availableFeatureSpaces())
+        if (s.method != doc->cluMethod() && doc->spikesBehind(s.method) > 0)
+            behind << tr("%1 (%n spike(s))", nullptr, static_cast<int>(doc->spikesBehind(s.method))).arg(s.method);
+    if (behind.isEmpty()) return;
+    const QString msg = tr("Behind the spike times: %1. Each is synced when it is shown; "
+                           "Spikes > Sync Feature Spaces syncs them all.").arg(behind.join(QStringLiteral(", ")));
+    qInfo().noquote() << "[spaces]" << msg;
+    statusBar()->showMessage(msg, 12000);
 }
 
 void KlustersApp::slotFeatureSpaceActivated(int index)
@@ -133,10 +169,27 @@ void KlustersApp::slotFeatureSpaceActivated(int index)
         return;
     }
 
-    // Preference: bring the target space to the current spike times first.
-    const bool sync = configuration().getSyncFeatureSpaceOnSwitch()
-                      && method != doc->cluMethod();
+    // A space that is behind the spike times is brought to them first (its
+    // features and waveforms would be those of the old times); so is any space
+    // when the preference asks for it.  Not while the .clu's own space is itself
+    // behind the .res: the session's times are then the old ones, and a sync
+    // would take a current space back to them.
+    qint64 behind = 0;
+    if (method != doc->cluMethod() && method != KlustersDoc::localPcaMethod()) {
+        QApplication::setOverrideCursor(Qt::WaitCursor);
+        doc->checkSpikeTimes(method);              // reads it when it is not held (a super-sampled space)
+        QApplication::restoreOverrideCursor();
+        behind = doc->spikesBehind(method);
+    }
+    const bool cluBehind = doc->cluSpaceBehindRes() > 0;
+    const bool sync = method != doc->cluMethod() && !cluBehind
+                      && (behind > 0 || configuration().getSyncFeatureSpaceOnSwitch());
     if (!showFeatureSpace(method, sync)) return;
+    if (behind > 0 && !cluBehind && doc->spikesBehind(method) == 0) {
+        slotStatusMsg(tr("%1 was behind the spike times (%n spike(s) had moved): synced, then shown. Save writes it.",
+                         nullptr, static_cast<int>(behind)).arg(method));
+        return;
+    }
 
     slotStatusMsg(doc->isBorrowedSpace()
         ? tr("Showing the %1 feature space (%2 dimensions).  The .clu stays %3; "
@@ -649,8 +702,9 @@ void KlustersApp::returnFromRealignSpace()
         doc->dropMovedSpikes();
     }
 
+    doc->checkSpikeTimes();                         // a space that did not follow is behind now
     if (realignReturnSpace.isEmpty()) {
-        populateFeatureSpaceCombo();                // stale / synced marks
+        populateFeatureSpaceCombo();                // behind / stale / synced marks
         return;
     }
     const QString method = realignReturnSpace;
@@ -784,6 +838,17 @@ void KlustersApp::slotSyncFeatureSpaces()
     if ((featureSpaceCombo && !featureSpaceCombo->isEnabled()) || fileJobRunning()) {
         statusBar()->showMessage(tr("Wait for the running job to finish before syncing "
                                     "feature spaces."), 5000);
+        return;
+    }
+    // The session's times are the .clu space's: when that space is behind the
+    // .res, a sync would take every other space back to its old times.
+    doc->checkSpikeTimes();
+    if (const qint64 n = doc->cluSpaceBehindRes(); n > 0) {
+        QMessageBox::warning(this, tr("Sync Feature Spaces"),
+            tr("Nothing was synced: the %1 space (the .clu's own) is itself behind the .res (%n spike(s) have "
+               "another time there), and a sync brings the other spaces to this space's times.\n\n"
+               "Open the group through a space that is current and sync from there, or extract and "
+               "project %1 again.", nullptr, static_cast<int>(n)).arg(doc->cluMethod()));
         return;
     }
     const int oldDims = doc->nbDimensions();

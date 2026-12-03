@@ -315,7 +315,7 @@
              <string>Sync a feature space to the current spike times when switching to it</string>
             </property>
             <property name="toolTip">
-             <string>When you pick another method in the Space box, first re-extract that space's .spk from the .fil at the session's current spike times and re-project its .fet through its own .pca basis, so realign / nudge done in the .clu's space carry over. The results are working copies, saved with Save and discarded if you close without saving. Off by default; when on, each switch costs one .fil pass over the group. Spikes → Sync Feature Spaces does the same for every space on demand.</string>
+             <string>When you pick another method in the Space box, first re-extract that space's .spk from the .fil at the session's current spike times and re-project its .fet through its own .pca basis, so realign / nudge done in the .clu's space carry over. The results are working copies, saved with Save and discarded if you close without saving. Off by default; when on, each switch costs one .fil pass over the group. A space that is behind the spike times (marked so in the Space box) is synced when you pick it whether this is on or off. Spikes → Sync Feature Spaces does the same for every space on demand.</string>
             </property>
             <property name="checked">
              <bool>false</bool>

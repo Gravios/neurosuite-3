@@ -877,7 +877,10 @@ bool KlustersDoc::syncOneSpace(const QString& method, QSet<QString>& methodsDone
                          "saved files.\n";
     }
     if (promoted) {
-        for (const Plan& p : plans) methodsDone.insert(p.method);
+        for (const Plan& p : plans) {
+            methodsDone.insert(p.method);
+            timesChecked.remove(p.method);           // checkSpikeTimes: a new verdict, the shown space's too
+        }
         setModified(true);
     }
 
@@ -1676,6 +1679,92 @@ void KlustersDoc::releaseFeatureSpaces()
     SpkMemoryCache::instance().clear();
     fetMemory.clear();
     shownOnDemand.clear();
+    timesChecked.clear();
+    cluTimesChecked = TimesChecked{};
+}
+
+void KlustersDoc::checkSpikeTimes(const QString& alsoMethod)
+{
+    if (!clusteringData || docUrl.isEmpty()) {
+        timesChecked.clear();
+        cluTimesChecked = TimesChecked{};
+        return;
+    }
+    const int64_t nSpikes = static_cast<int64_t>(clusteringData->totalNbOfSpikes());
+    const int     timeDim = clusteringData->timeDimension();
+    const quint64 now     = spikeTimesGeneration.load();
+    // The session's times: the loaded table's time column, whichever space is
+    // shown (a switch keeps it; realign and nudge write it).
+    std::vector<int64_t> session;
+    auto sessionTimes = [&]() -> const std::vector<int64_t>& {
+        if (session.empty()) {
+            session.resize(static_cast<size_t>(nSpikes));
+            for (int64_t r = 0; r < nSpikes; ++r)
+                session[static_cast<size_t>(r)] =
+                    static_cast<int64_t>(clusteringData->featureValue(static_cast<dataType>(r + 1), timeDim));
+        }
+        return session;
+    };
+    auto sameVersion = [now](const TimesChecked& c, const QString& path, const QFileInfo& info) {
+        return c.path == path && c.size == info.size() && c.modified == info.lastModified() && c.generation == now;
+    };
+
+    QHash<QString, TimesChecked> next;
+    for (const FeatureSpace& s : availableFeatureSpaces()) {
+        if (!s.usable || s.method == originMethod) continue;
+        const TimesChecked before = timesChecked.value(s.method);
+        // Shown: its working copy is rewritten by every realign made in it (re-reading
+        // it each time would cost a full file read per edit), and the rows a realign
+        // rewrites are at the session's times: the verdict stands until a sync.
+        // (Its first realign there replaces the file by a working copy seeded from it.)
+        if (s.method == activeMethod && !before.path.isEmpty()) {
+            TimesChecked kept = before;
+            kept.path = s.fetPath;
+            next.insert(s.method, kept);
+            continue;
+        }
+        if (!fetMemory.contains(s.fetPath) && s.method != alsoMethod) {
+            if (before.path == s.fetPath) next.insert(s.method, before);     // not held: as last seen
+            continue;
+        }
+        const QFileInfo info(s.fetPath);
+        if (sameVersion(before, s.fetPath, info)) { next.insert(s.method, before); continue; }
+        const std::shared_ptr<const neurofileio::FetBinaryFile> table = featuresInMemory(s.fetPath);
+        if (!table || table->nSpikes != nSpikes || table->nFeatures < 1) continue;
+        const std::vector<int64_t>& times = sessionTimes();
+        const size_t nDims = static_cast<size_t>(table->nFeatures);
+        TimesChecked c;
+        c.path = s.fetPath;
+        c.size = info.size();
+        c.modified = info.lastModified();
+        c.generation = now;
+        for (int64_t r = 0; r < nSpikes; ++r)
+            if (table->values[static_cast<size_t>(r) * nDims + nDims - 1] != times[static_cast<size_t>(r)]) ++c.differing;
+        next.insert(s.method, c);
+    }
+    timesChecked.swap(next);
+
+    // The .clu's own space against the live .res.  A super-sampled .clu space is
+    // left out: the .res it resolves may be the tick one.
+    const QString resPath = (!pendingResPath.isEmpty() && QFileInfo::exists(pendingResPath)) ? pendingResPath : origResPath;
+    const QFileInfo resInfo(resPath);
+    if (neurosuite::custody::supersampleOf(originMethod.toStdString()) > 1 || !resInfo.exists()) {
+        cluTimesChecked = TimesChecked{};
+    } else if (!sameVersion(cluTimesChecked, resPath, resInfo)) {
+        TimesChecked c;
+        c.path = resPath;
+        c.size = resInfo.size();
+        c.modified = resInfo.lastModified();
+        c.generation = now;
+        bool ok = false;
+        const std::vector<int64_t> res = neurofileio::readResAuto(resPath.toLocal8Bit().toStdString(), &ok);
+        if (ok && static_cast<int64_t>(res.size()) == nSpikes) {
+            const std::vector<int64_t>& times = sessionTimes();
+            for (int64_t r = 0; r < nSpikes; ++r)
+                if (res[static_cast<size_t>(r)] != times[static_cast<size_t>(r)]) ++c.differing;
+        }
+        cluTimesChecked = c;
+    }
 }
 
 void KlustersDoc::discardSyncedFeatureSpaces()

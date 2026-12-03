@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-03 | [klusters: a feature space behind the spike times is marked and synced when shown](#2026-12-03--klusters-a-feature-space-behind-the-spike-times-is-marked-and-synced-when-shown) |
 | 2026-12-03 | [klusters: Align All Clusters is Clusters > Realign](#2026-12-03--klusters-align-all-clusters-is-clusters--realign) |
 | 2026-12-03 | [klusters: realign and nudge run in a lag (_D) feature space](#2026-12-03--klusters-realign-and-nudge-run-in-a-lag-_d-feature-space) |
 | 2026-12-02 | [klusters: a group's .clu opens by group, stage and method](#2026-12-02--klusters-a-groups-clu-opens-by-group-stage-and-method) |
@@ -448,6 +449,31 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-03 — klusters: a feature space behind the spike times is marked and synced when shown
+
+A space whose features were computed at other spike times than the session's is found at open, marked in the Space box and synced when picked; the .clu's own space behind the .res is marked and nothing is synced to it.
+
+<details>
+<summary>Details</summary>
+
+**Why.** A realign brings the other feature spaces along (the follow), so Spikes → Sync Feature Spaces is rarely needed — except for a space that is already behind: the follow was off or failed, or the `.res` was moved by another program or by a session in another space. Nothing said a space was behind. The Space box listed it like any other, and showing it showed features (and waveforms) of the old times against the new ones.
+
+**Changes.**
+- New `KlustersDoc::checkSpikeTimes()`: each usable space's time column is compared with the session's times, and the session's times with the live `.res`. `spikesBehind(method)` and `cluSpaceBehindRes()` give the counts. It runs when a group is opened and after every switch, sync, save, realign and nudge; a verdict is kept per file version and spike-times generation, so a run in which nothing changed compares nothing. A super-sampled space, which is not held in memory until shown, is checked when it is picked.
+- The Space box marks a space that is behind — `standard  (behind)` — with the number of spikes in its tooltip; the status bar and the log name the spaces behind when the group opens (`announceSpacesBehind`).
+- **Picking a space that is behind syncs it first**, whatever *Sync a feature space … when switching to it* says, and the status bar says so. Save writes the synced files. With the follow switched off this is new behaviour: a space left behind by a realign used to be shown as it was.
+- The `.clu`'s own space behind the `.res` is marked `(.clu, behind the .res)` and named in the status bar. The session's times are then that space's old ones, so nothing is synced to them: picking another space shows it as it is, and Sync Feature Spaces refuses with a box that says why.
+- Self-test harness: `{"show": m, "byUser": true}` (picked in the Space box), `{"syncSpaces": true}`, and `behind` and `spaceBox` in the dump.
+
+**Tested.** New selftest `klusters_selftest_spaces_behind` (27 checks) on the synthetic session with a lag space (`standard_D34`) and a super-sampled one (`standard_U4`, its own waveform file). A run with the follow off realigns, nudges and saves; opened again, the lag space is marked behind by the 533 spikes that moved (dump, Space box text, log), and `standard_U4`, not in memory, is not yet checked; each, picked in the box, is synced first; after Save `.fet.standard_D34`, `.fet.standard_U4`, `.spk.standard_U4` and `.res.standard_U4` are byte-identical to those of the same moves made with the follow on, and the lag features are the new waveforms through the lag basis. The `.res` alone moved: the `.clu`'s own space is marked behind by that count, Sync Feature Spaces refuses, the lag space is shown and not synced, no file changes; the same with the lag space behind too. NEGATIVE CONTROL: shown by the harness's direct show, the lag space is saved as it was and stays marked. PLANTED BUGS: without the "behind" condition on the sync 9 checks fail; without the guard for a `.clu` space behind the `.res` the "both behind" check fails.
+The 122 Klusters ctests pass.
+
+**Not tested.** A real session, and the cost of the check on one (it reads one column of each table held in memory and the `.res`, once per change; not timed on a large group). The phases of a super-sampled space are not compared, only its times. A `.clu` opened in a super-sampled space is not compared with the `.res`. The automatic return to a space after a realign, the reload that restores the shown space, and the harness's direct show do not check or sync.
+
+</details>
 
 ---
 

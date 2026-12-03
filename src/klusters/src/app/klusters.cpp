@@ -2938,6 +2938,7 @@ void KlustersApp::initDisplay(){
     //Feature-space switcher: hold every space in memory, list them.
     preloadFeatureSpaces();
     populateFeatureSpaceCombo();
+    announceSpacesBehind();
     featureSpaceSpacerAction->setVisible(true);
     featureSpaceLabelAction->setVisible(true);
     featureSpaceComboAction->setVisible(true);

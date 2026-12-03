@@ -1329,6 +1329,9 @@ private:
     /** Hold every usable space's .fet/.spk in memory (KlustersDoc::
      *  preloadFeatureSpaces), with a wait cursor and a status-bar note. */
     void preloadFeatureSpaces();
+    /** Say in the status bar (and the log) which feature spaces are behind the
+     *  spike times, by the document's last check: after a document is opened. */
+    void announceSpacesBehind();
     /** True while a job that reads or writes the group's files is running: a
      *  save, a realign or nudge, or a plugin.  Switching, syncing and the time
      *  sort wait for it (the Space box's enabled state is not enough: a

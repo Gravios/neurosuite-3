@@ -142,7 +142,8 @@ space; pick the `(.clu)` entry to go back.
   `.fil` read of the moved spikes and a rewrite of them in each space per
   realign or nudge; with the preference off, these operations are off while
   another space is shown and the other spaces keep their old spike times
-  until synced. A lag (`_D`) space aligns as its waveform space does: it
+  until synced (each is then marked *behind* in the Space box and synced when
+  you show it, see *Keeping spaces in sync*). A lag (`_D`) space aligns as its waveform space does: it
   reads that space's waveforms (`stderiv_C5_D34` reads `.spk.stderiv_C5`), so
   the template and the lags found are the same, and the moved spikes are
   re-projected through the lag basis. The PCA-projection refinement scores on
@@ -226,7 +227,30 @@ already current and only its `.fet` is followed; a space over a different
 waveform file (`standard`, say) gets both. A space counts as current when
 its feature times are the session's and, super-sampled, its phases are the
 group's (one set per factor, in the tick `.res`); one that is behind gets a
-full sync instead of a follow. **Spikes → Sync Feature Spaces** brings every other space up
+full sync instead of a follow.
+
+**A space that is behind** — its features were computed at other spike times
+than the session's, because a follow was off or failed, or another program
+moved the `.res` — is found when the group is opened and after every realign,
+nudge, sync and save: Klusters compares each space's time column with the
+session's. It is marked **(behind)** in the Space box, with the number of
+spikes in its tooltip, and the status bar and the log name it when the group
+opens. **Picking it in the Space box syncs it first** (one pass over the
+`.fil` for a space with a waveform file of its own; a re-projection for a lag
+space), whatever the preference below says, and the status bar says so; Save
+writes the synced files. A super-sampled space is not held in memory until it
+is shown, so it is checked when you pick it. The check is of the times (a
+super-sampled space's phases are not compared).
+When the `.clu`'s **own** space is the one behind — the `.res` holds other
+times than its features, as after a realign made and saved from another
+space's `.clu` with the follow off — it is marked **(.clu, behind the .res)**
+and named in the status bar. The session's times are then that space's old
+ones, so nothing is synced to them: picking another space shows it as it is,
+and Sync Feature Spaces refuses. Open the group through a space that is
+current (`klusters <group> <stage> <method>`), where this one is marked behind
+and synced when shown, or extract and project it again.
+
+**Spikes → Sync Feature Spaces** brings every other space up
 to date: it re-extracts each waveform file the `.clu` space does not use from
 the `.fil` at the current spike times (once, however many spaces read it) and
 re-projects every other space's `.fet` through its own `.pca` basis (lag `_D`

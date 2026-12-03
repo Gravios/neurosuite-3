@@ -2622,6 +2622,24 @@ public:
     bool syncAllFeatureSpaces(QString& logOut);
     /** Delete every synced working copy and forget it. */
     void discardSyncedFeatureSpaces();
+    /** Which spaces are BEHIND the session's spike times: every usable space
+     *  whose table is in memory (and @p alsoMethod, read if it is not: a
+     *  super-sampled space is not held until it is shown) has its time column
+     *  compared with the session's, and the session's times with the live .res
+     *  -- the .clu's own space is the one behind when they differ (a .res another
+     *  tool, or a session in another space with the follow off, moved since its
+     *  .fet was written).  A space is behind after a realign elsewhere that it did
+     *  not follow; its features and waveforms are then those of the old times.
+     *  Cheap when nothing changed: a verdict is kept per file version and
+     *  spike-times generation.  The space shown keeps its verdict (its file is
+     *  rewritten by every realign in it; a sync gives it a new one). */
+    void checkSpikeTimes(const QString& alsoMethod = QString());
+    /** Spikes of @p method whose feature time is not the session's, by the last
+     *  checkSpikeTimes(); 0 when it is current or was not checked. */
+    qint64 spikesBehind(const QString& method) const { return timesChecked.value(method).differing; }
+    /** Spikes whose time in the .clu's own space is not the live .res's; 0 when
+     *  they agree or could not be compared (a super-sampled .clu space). */
+    qint64 cluSpaceBehindRes() const { return cluTimesChecked.differing; }
     /** Bring every other feature space up to the spike times realign / nudge
      *  moved since the last call: each moved spike is re-extracted from the
      *  .fil into each other waveform file (once per file, in its own domain and
@@ -3147,6 +3165,17 @@ private:
     /** Super-sampled spaces shown since the document opened: the ones
      *  preloadFeatureSpaces keeps in memory (the others are read on demand). */
     QSet<QString> shownOnDemand;
+    /** checkSpikeTimes(): the verdict on one file version at one spike-times
+     *  generation (a space's .fet; the live .res for the .clu's own space). */
+    struct TimesChecked {
+        QString   path;
+        qint64    size = -1;
+        QDateTime modified;
+        quint64   generation = 0;
+        qint64    differing = 0;
+    };
+    QHash<QString, TimesChecked> timesChecked;   // by method; the .clu's own is not in it
+    TimesChecked cluTimesChecked;
     /** The table of @p path for the file as it is now: held, or read and held. */
     std::shared_ptr<const neurofileio::FetBinaryFile> featuresInMemory(const QString& path);
     /** Hold @p fet as the table of @p path for the file as it is now. */
