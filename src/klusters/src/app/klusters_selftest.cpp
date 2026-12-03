@@ -64,7 +64,7 @@
  *        {"keyCommand": "<id>"}          run a key command of the binding registry; reports blocked / idsChanged
  *        {"undo": true} / {"redo": true} Edit > Undo / Redo; report the steps left each way and the status line
  *        {"undoState": true}             the steps Undo and Redo can take now
- *        {"alignAll": true}              Spikes > Align All Clusters, confirmed
+ *        {"alignAll": true}              Clusters > Realign, confirmed
  *        {"cancelJob": true}             Edit > Cancel Running Job; reports whether there was one to cancel
  *        {"actionsEnabled": true}        the command ids that can be triggered now and those that
  *                                        cannot, and which jobs run
@@ -1482,7 +1482,7 @@ bool KlustersApp::selfTestRunStep(const QJsonObject& step, QJsonObject& result)
         return true;
     }
     if (step.contains(QStringLiteral("alignAll"))) {
-        // {"alignAll": true}: Spikes > Align All Clusters, its question answered yes.
+        // {"alignAll": true}: Clusters > Realign, its question answered yes.
         QTimer::singleShot(0, this, []() {
             if (auto* box = qobject_cast<QMessageBox*>(QApplication::activeModalWidget()))
                 if (QAbstractButton* yes = box->button(QMessageBox::Yes)) yes->click();

@@ -1594,7 +1594,7 @@ ClusterSnapshot Data::computeSnapshot(int clusterId,
         // min_element(begin+mid+1, end): it both averaged the wrong pair AND, when
         // mid+1 == nPairs (nPairs == 2, i.e. a 3-spike cluster), dereferenced
         // end() -- the heap-buffer-overflow read at data.cpp:737 that aborted
-        // "Align all clusters" while snapshotting for the curation log.
+        // Clusters > Realign while snapshotting for the curation log.
         snap.isiMedianMs = (nPairs % 2 == 1)
             ? isiSorted[mid]
             : 0.5 * (isiSorted[mid]
@@ -1927,7 +1927,7 @@ ClusterSnapshot Data::computeSnapshot(int clusterId,
     // Reference: Schmitzer-Torbert et al. (2005) Neuroscience 131(1).
     //
     // This is an O(nSpikes) Mahalanobis pass over EVERY spike in the group, per
-    // cluster.  During a PCA-Center Align All (thousands of clusters, each doing
+    // cluster.  During a Clusters > Realign (thousands of clusters, each doing
     // a before+after snapshot) it dominates the whole run — the other realign
     // phases measure ~0 ms while this is ~95 ms/snapshot.  In batch mode the
     // caller passes liteIsolation to skip it: the realign only shifts spikes

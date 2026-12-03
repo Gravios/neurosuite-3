@@ -420,12 +420,14 @@ QList<CommandSpec> KlustersApp::commandTable()
                      "Blocks start at the origin of the session, so the boundaries are the "
                      "same for every cluster and the pieces line up in time.\n"
                      "Works on a parent or, in child view, on an atom.")).editing();
-    t << CommandSpec("action.pcaAlignAllClusters", "Spikes", tr("&Align All Clusters"), ON(triggered, slotPcaAlignAllClusters))
+    // (The id is from when this was Spikes > Clusters > Realign Clusters; an id is permanent.)
+    t << CommandSpec("action.pcaAlignAllClusters", "Clusters", tr("R&ealign"), ON(triggered, slotPcaAlignAllClusters))
             .shortcut(Qt::SHIFT | Qt::Key_P)
-            .toolTip(tr("Run Realign Spikes on every cluster (skipping noise=0 and "
-                     "artifact=1) with its settings: the Refinement preferences and the "
-                     "Top-Channels spin box.  Each cluster's result is auto-accepted as a "
-                     "pending change; the batch can be stopped with Edit > Cancel Running Job (Ctrl+.).")).editing();
+            .toolTip(tr("Run Spikes > Realign Spikes on every cluster of the layer shown (the "
+                     "children in the child view; skipping noise=0 and artifact=1) with its "
+                     "settings: the Refinement preferences and the Top-Channels spin box.  "
+                     "Each cluster's result is auto-accepted as a pending change; the batch "
+                     "can be stopped with Edit > Cancel Running Job (Ctrl+.).")).editing();
     t << CommandSpec("action.syncFeatureSpaces", "", tr("S&ync Feature Spaces"), ON(triggered, slotSyncFeatureSpaces))
             .toolTip(tr("Bring every other feature space (method) of this group up to the current "
                      "spike times: re-extract its waveforms from the .fil and re-project its "
@@ -480,7 +482,7 @@ QList<CommandSpec> KlustersApp::commandTable()
                      "cluster model beats the single-cluster BIC, split the cluster in two.")).editing();
 
     // ── Clusters, Split, Spikes, View (were Actions) ──────────────────────────────────
-    // No keyboard shortcut: Shift+P is owned by "PCA-Center Align All Clusters"
+    // No keyboard shortcut: Shift+P is owned by Clusters > Realign
     // (mPcaAlignAllClusters, above).  Both actions used to bind Shift+P, so Qt
     // reported an ambiguous shortcut overload and dispatched neither; probe
     // drift is now reachable from the Spikes menu only.

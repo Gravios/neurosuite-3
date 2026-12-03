@@ -732,7 +732,7 @@ void KlustersApp::applyFeatureSpaceLocks()
         }
     }
     const bool borrowed = doc && doc->isBorrowedSpace();
-    // Realign, Align All and nudge run from any space when the preference is
+    // Realign, Clusters > Realign and nudge run from any space when the preference is
     // on (enterClusterSpaceForRealign); Save As always needs the .clu's own.
     const bool anySpace = configuration().getRealignFromAnySpace();
     featureSpaceLocking = true;

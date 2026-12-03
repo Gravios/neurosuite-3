@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-03 | [klusters: Align All Clusters is Clusters > Realign](#2026-12-03--klusters-align-all-clusters-is-clusters--realign) |
 | 2026-12-03 | [klusters: realign and nudge run in a lag (_D) feature space](#2026-12-03--klusters-realign-and-nudge-run-in-a-lag-_d-feature-space) |
 | 2026-12-02 | [klusters: a group's .clu opens by group, stage and method](#2026-12-02--klusters-a-groups-clu-opens-by-group-stage-and-method) |
 | 2026-12-02 | [ndm_extractemg: the banners name the method and its parameters](#2026-12-02--ndm_extractemg-the-banners-name-the-method-and-its-parameters) |
@@ -447,6 +448,30 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-03 — klusters: Align All Clusters is Clusters > Realign
+
+Spikes → Align All Clusters is renamed Realign and moved to the Clusters menu; key and id unchanged.
+
+<details>
+<summary>Details</summary>
+
+**Why.** Requested: the command that realigns every cluster belongs with the commands on whole clusters, under the name of what it does.
+
+**Changes.**
+- The command is **Clusters → Realign** (`Shift+P`, unchanged), after Auto-Merge Similar Clusters; it is no longer in the Spikes menu. Its id stays `action.pcaAlignAllClusters`, so a rebound key and a radial-menu layout that name it still do. In Preferences → Input it is listed under Clusters as "Realign".
+- Its messages follow: the confirmation and the "no clusters" box are titled "Realign", the status bar and the progress bar say "Realign: n / m clusters …" and "Realign complete: …".
+- The tooltip says which clusters it takes: those of the layer shown (the children in the child view).
+- **Spikes → Realign Spikes…** (the selected cluster) is unchanged.
+- The manual (`doc/klusters/README.md`, which also says what the command does in the child view), `doc/spikerealign/README.md`, `hierarchical-clustering.md`, `CONCURRENCY.md`, two preference tooltips and the comments that named "Align All" use the new name. The self-test step is still `{"alignAll": true}`.
+
+**Tested.** `klusters_selftest_command_table` failed on exactly this command before its snapshot was updated (menu Spikes → Clusters, text, tooltip, the registry's category and label; nothing else), and passes with the updated `commands.golden.json`; `klusters_selftest_command_ids_stable` passes (the id resolves). The 121 Klusters ctests pass, `klusters_selftest_realign_undo` (which runs the command) among them.
+
+**Not tested.** The menu on a screen (the build here has no display).
+
+</details>
 
 ---
 

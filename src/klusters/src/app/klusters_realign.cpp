@@ -224,7 +224,7 @@ void KlustersApp::startRealignForCluster(int clusterId)
 // renumber/matrix step queued after it cannot touch Data until the realignment
 // has settled — the serialisation the merge race needed.
 //
-// The batch path (Align All) is separate: startRealignBatchWorker /
+// The batch path (Clusters > Realign) is separate: startRealignBatchWorker /
 // slotRealignBatchFinished, which still use realignThread/realignWorker.
 //
 // The legacy guards (realignRunning, autoPostMerge hand-off,
@@ -314,7 +314,7 @@ void KlustersApp::slotRealignClusterDone(int pos, int /*total*/, int clusterId,
     }
     if (realignProgressBar)
         realignProgressBar->setValue(pos);
-    slotStatusMsg(tr("Align All: %1 / %2 clusters …")
+    slotStatusMsg(tr("Realign: %1 / %2 clusters …")
                   .arg(pos).arg(realignBatchTotal));
 }
 
@@ -353,14 +353,14 @@ void KlustersApp::slotRealignBatchFinished(bool /*ok*/, int /*nShifted*/,
     flushRealignBatchRefresh();   // one deferred view refresh for all clusters
 
     if (realignProgressBar) realignProgressBar->hide();
-    slotStatusMsg(tr("Align All complete: %1 accepted, %2 failed, "
+    slotStatusMsg(tr("Realign complete: %1 accepted, %2 failed, "
                      "%3 spike(s) shifted total.")
                   .arg(realignBatchAccepted)
                   .arg(realignBatchFailed)
                   .arg(realignBatchShiftedTotal));
     slotStateChanged(QStringLiteral("noRealignState"));
     // Post-edit auto-realign only: reapply the renumber the inline path would
-    // otherwise have done.  A manual PCA-Center Align All does not renumber.
+    // otherwise have done.  A manual Clusters > Realign does not renumber.
     if (realignPostOpRenumberMatrix) {
         realignPostOpRenumberMatrix = false;
         if (realignPostOpSetChanged && configuration().getAutoRenumberAfterMerge()) {
@@ -372,7 +372,7 @@ void KlustersApp::slotRealignBatchFinished(bool /*ok*/, int /*nShifted*/,
     // The batch realign shifted spikes, so waveforms and the reprojected features
     // changed and the error / template / residual matrices are now stale.
     // Recompute them when the "auto-update matrices after cluster edits"
-    // preference is on — for a manual PCA-Center Align All as well as a post-op
+    // preference is on — for a manual Clusters > Realign as well as a post-op
     // realign, mirroring the inline-edit path.  slotUpdateErrorMatrix() also
     // refreshes the template matrix (view->updateTemplateMatrix) and no-ops for
     // any matrix view that isn't open.
@@ -396,7 +396,7 @@ void KlustersApp::slotRealignBatchFinished(bool /*ok*/, int /*nShifted*/,
     // As the single-cluster path does when its queue drains: the other feature
     // spaces follow the moved spikes (followMovedSpikes re-cuts and re-projects
     // them at the new times), and a batch started from another space goes back
-    // to it.  Without this an Align All, or a post-edit auto realign, left every
+    // to it.  Without this a Clusters > Realign, or a post-edit auto realign, left every
     // other space at the old spike times and the display in the .clu's space
     // (or, switched back by hand, showing the unfollowed old waveforms).
     QTimer::singleShot(0, this, &KlustersApp::returnFromRealignSpace);
@@ -595,7 +595,7 @@ void KlustersApp::flushRealignBatchRefresh()
 // ---------------------------------------------------------------------------
 void KlustersApp::slotPcaAlignAllClusters()
 {
-    if (realignBlockedHere(tr("Align All"))) return;
+    if (realignBlockedHere(tr("Realign"))) return;
 
     if (realignRunning) {
         // Status bar, not a modal.
@@ -631,7 +631,7 @@ void KlustersApp::slotPcaAlignAllClusters()
         }
     }
     if (clusters.isEmpty()) {
-        QMessageBox::information(this, tr("Align All Clusters"),
+        QMessageBox::information(this, tr("Realign"),
             tr("No clusters with id > 1 found in the current document."));
         return;
     }
@@ -639,7 +639,7 @@ void KlustersApp::slotPcaAlignAllClusters()
     // The same realignment as Realign Spikes, cluster by cluster: its saved
     // settings (threshold, iterations, max shift, the Top-Channels gate and the
     // post-alignment mode).  This batch used to drop the mode and force
-    // --pca-refine on every cluster, so Align All moved spikes differently from
+    // --pca-refine on every cluster, so the batch moved spikes differently from
     // the single-cluster command (the README describes them as the same).  For
     // the PCA refine, choose it as the post-alignment mode in the preferences.
     realignArgs = buildRealignArgs();
@@ -655,7 +655,7 @@ void KlustersApp::slotPcaAlignAllClusters()
         "the batch.  Edit > Cancel Running Job (Ctrl+.) stops it after the cluster in progress.")
         .arg(clusters.size())
         .arg(realignBatchArgs);
-    if (QMessageBox::question(this, tr("Align All Clusters"),
+    if (QMessageBox::question(this, tr("Realign"),
                               question,
                               QMessageBox::Yes | QMessageBox::No,
                               QMessageBox::No) != QMessageBox::Yes) {
@@ -677,7 +677,7 @@ void KlustersApp::slotPcaAlignAllClusters()
     }
     realignProgressBar->setRange(0, clusters.size());
     realignProgressBar->setValue(0);
-    realignProgressBar->setFormat(tr("Align: %v / %m clusters"));
+    realignProgressBar->setFormat(tr("Realign: %v / %m clusters"));
     realignProgressBar->show();
 
     // Clean up any leftover thread / worker from a prior single-cluster run.
@@ -698,7 +698,7 @@ void KlustersApp::slotPcaAlignAllClusters()
     // per-cluster thread-spawn + GUI round-trip is paid once for the batch.
     // The shown space's working copies in place right before the batch starts
     // (after the confirmation above).
-    if (!enterClusterSpaceForRealign(tr("Align All"))) return;
+    if (!enterClusterSpaceForRealign(tr("Realign"))) return;
     realignBatchActive       = true;
     realignBatchTotal        = clusters.size();
     realignBatchAccepted     = 0;
@@ -714,7 +714,7 @@ void KlustersApp::slotPcaAlignAllClusters()
 
     realignRunning = true;
     slotStateChanged(QStringLiteral("realignState"));
-    slotStatusMsg(tr("Align All: 0 / %1 clusters …").arg(clusters.size()));
+    slotStatusMsg(tr("Realign: 0 / %1 clusters …").arg(clusters.size()));
     startRealignBatchWorker(clusters, realignBatchArgs);
 }
 
@@ -724,7 +724,7 @@ void KlustersApp::applyRealignResult(bool ok, int /*nShifted*/,
                                      QString /*backupBase*/,
                                      int /*nChan*/, int /*nSamp*/)
 {
-    // (Batch / PCA-Center Align All completes via slotRealignClusterDone +
+    // (The batch, Clusters > Realign, completes via slotRealignClusterDone +
     // slotRealignBatchFinished, not through here; applyRealignResult is the
     // single-cluster result handler.)
 

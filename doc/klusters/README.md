@@ -127,7 +127,7 @@ space; pick the `(.clu)` entry to go back.
   reason as its tooltip.
 - **Save** always writes the `.clu` under the method it was opened with,
   whichever space is shown.
-- **Realign**, **Align All**, **nudge** and the automatic post-edit realign
+- **Realign Spikes**, **Clusters → Realign**, **nudge** and the automatic post-edit realign
   run **in the space shown** (Preferences → Curation → Realignment → *Realign
   and nudge in the shown feature space; every other space follows*, on by
   default): they align on the shown space's waveforms and basis — sub-sample
@@ -857,7 +857,7 @@ cluster**: id 16 777 116 + chunk, in the block 2^24 − 100 … 2^24 − 1
 ([reserved ids](../ndmanager-plugins/formats/clu.md#reserved-ids)). Klusters
 protects these clusters. When an operation on the clusters you selected leaves
 one out, the status bar says so. Operations over all clusters (Purge Small
-Clusters, the feature-outlier strip, Auto-Merge, Align All, the sorts) leave
+Clusters, the feature-outlier strip, Auto-Merge, Clusters → Realign, the sorts) leave
 them out without a note.
 
 - **Nothing is added to one.** An edit that would put a spike into a reserved
@@ -884,7 +884,7 @@ them out without a note.
 - **The matrices leave them out:** the error, template, residual and drift
   matrices, the merge recommendations, Auto-Merge's scores and Split by KNN's
   reference clusters. A reserved chunk cluster is not a unit.
-- **Align All and the automatic realign after an edit skip them.** Realign on
+- **Clusters → Realign and the automatic realign after an edit skip them.** Realign on
   a selected cluster still runs.
 
 Klusters shows a reserved chunk cluster as **R** and its chunk: R0 … R99, the
@@ -1982,7 +1982,7 @@ panel is saved in the clustering's `.cli` file, not in the log.
 ## While a job runs
 
 A recluster (KlustaKwik, fiber-kit, a plugin, a drift job), a realignment (the
-one you start, the automatic one after a merge or an edit, Align All), a nudge
+one you start, the automatic one after a merge or an edit, Clusters → Realign), a nudge
 and a save each own the clustering until they end.  While one runs, every
 command that edits it is disabled: the tools, Group and Delete, the Hierarchy
 menu, the split, strip and sort commands, Recluster and Realign, the
@@ -1993,7 +1993,7 @@ clusters, the displays, the views, the trace navigation.
   appears in the status bar) is the one command that works meanwhile:
   - a recluster, drift or plugin program is stopped; its result is discarded
     and the clustering is as it was;
-  - a realignment of several clusters (after an edit, Align All) stops after
+  - a realignment of several clusters (after an edit, Clusters → Realign) stops after
     the cluster in progress; the clusters already realigned stay realigned;
   - the realignment of one cluster, a nudge and a save cannot be interrupted
     (a realign writes its rows in place): they end by themselves.
@@ -2204,10 +2204,13 @@ When no clusters are selected or auto-select is disabled, klusters falls back to
 
 **Spikes → Realign Spikes…** (`Shift+L`) realigns the first selected
 cluster (ID above 1) of the active display at once, with the settings in
-**Edit → Preferences → Curation → Realignment**; there is no dialog. **Spikes →
-Align All Clusters** (`Shift+P`) runs the same alignment, with the same
+**Edit → Preferences → Curation → Realignment**; there is no dialog. **Clusters →
+Realign** (`Shift+P`; **Spikes → Align All Clusters** before 2026-12-03) runs
+the same alignment, with the same
 settings (including the Parameters toolbar's top-channels box and the
-post-alignment mode), over every cluster except 0 and 1. Before 2026-10-21 it
+post-alignment mode), over every cluster except 0 and 1 of the layer shown:
+the parents in the parent view, and in the child view every child of every
+parent, each aligned to its own template (the view stays on the children). Before 2026-10-21 it
 always added the PCA refine pass whatever the mode, so its results differed
 from Realign Spikes'; choose the PCA refine as the post-alignment mode to get
 that behaviour.
@@ -2259,7 +2262,7 @@ session files. The session files are updated atomically on save:
   the spike time, the waveform and the features, exactly as they were — and
   `Ctrl+Y` writes the realigned rows again. The other feature spaces follow, as
   they do after the realign.
-  - **Align All** is one step. The automatic realign after a merge belongs to
+  - **Clusters → Realign** is one step. The automatic realign after a merge belongs to
     the merge's step: undoing the merge also puts the spikes back.
   - It works across a **Save**: undo after saving and save again to have the
     old rows on disk.
@@ -2271,7 +2274,7 @@ session files. The session files are updated atomically on save:
     take together is **Preferences → General → Session → Undo → Memory for the
     undo of realigns** (4 GB unless changed). Beyond it the oldest realign
     steps are dropped (the edits of the same step stay undoable), and a single
-    realign or Align All larger than it cannot be undone: the status bar says
+    realign or Clusters → Realign larger than it cannot be undone: the status bar says
     so. With 0, no realign is kept.
 - A **nudge** is **not undoable**, and it ends the undo of the realigns before
   it: their kept rows no longer describe the files. `Ctrl+Z` then goes to the

@@ -27,7 +27,7 @@ public:
      *  @p ids back-to-back in this one thread (emitting clusterDone per cluster
      *  and finished once at the end), instead of doing a single cluster.  This
      *  collapses the per-cluster QThread-spawn + GUI-signal round-trip that
-     *  otherwise dominates a PCA-Center Align All. */
+     *  otherwise dominates a Clusters > Realign. */
     void setBatch(const QList<int>& ids) { clusterIds = ids; }
 
     /** When true, the per-spike realignment detail is streamed to stderr.  When

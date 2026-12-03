@@ -724,7 +724,7 @@ bool KlustersApp::cancellableJobRuns(QString* what) const
         return is(QStringLiteral("process"));
     if (mPluginRunning && mPluginProcess && mPluginProcess->isRunning())
         return is(QStringLiteral("plugin"));
-    // Several clusters in one worker (the realign after an edit, Align All): it can stop
+    // Several clusters in one worker (the realign after an edit, Clusters > Realign): it can stop
     // between two of them.  One cluster's realign cannot be stopped halfway.
     if (realignRunning && realignWorker && realignBatchTotal > 1)
         return is(QStringLiteral("realign"));

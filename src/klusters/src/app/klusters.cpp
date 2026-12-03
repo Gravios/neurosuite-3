@@ -828,7 +828,7 @@ void KlustersApp::createMenus()
     fill(viewMenu, { mIncreasePointSize, mDecreasePointSize, nullptr, mImmediateSelection, mDelaySelection });
 
     fill(clustersMenu, { mGroupeClusters, mDeleteArtifact, mDeleteNoisy, nullptr,
-                         mRenumberClusters, mPurgeSmallClusters, mRemoveDuplicateSpikes, mAutoMerge, nullptr, mMarkCollisions, mCollisionRowsToChild, mRemoveCollisionMarks, mRemoveUnconfirmedMarks, mAddResidualSpikes, mRebuildExtendedRecords, nullptr,
+                         mRenumberClusters, mPurgeSmallClusters, mRemoveDuplicateSpikes, mAutoMerge, mPcaAlignAllClusters, nullptr, mMarkCollisions, mCollisionRowsToChild, mRemoveCollisionMarks, mRemoveUnconfirmedMarks, mAddResidualSpikes, mRebuildExtendedRecords, nullptr,
                          mMarkAsTemplate, mGenerateTemplate, nullptr });
     clustersMenu->addMenu(mClusterSortMenu);
     fill(splitMenu, { mWatershed, mDipSplit, mSplitByKnn, mPartitionByTime, nullptr,
@@ -837,7 +837,7 @@ void KlustersApp::createMenus()
                       mSetObliqueBasis });
     fill(reclusterMenu, { mReCluster, mReclusterMedian, mReclusterChannelVar, mReclusterAgainst, mReclusterFiberKit, nullptr });
     reclusterMenu->addMenu(mReclusterEngineMenu);
-    fill(spikesMenu, { mRealignSpikes, mPcaAlignAllClusters, nullptr, mSortSpikesByTime, mSyncFeatureSpaces, nullptr,
+    fill(spikesMenu, { mRealignSpikes, nullptr, mSortSpikesByTime, mSyncFeatureSpaces, nullptr,
                        mSupersampleX2, mSupersampleX4, mExportBaseRate, nullptr,
                        mGenerateProbeDrift, mApplyDriftSiblings });
     // Hierarchy sits with the other editing menus, before Tools.

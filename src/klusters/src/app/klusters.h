@@ -951,7 +951,7 @@ public:
                             QString backupBase, int nChan, int nSamp);
 
     /**Per-cluster progress callback for a single batch worker running
-     * PCA-Center Align All (see startRealignBatchWorker / RealignWorker batch
+     * Clusters > Realign (see startRealignBatchWorker / RealignWorker batch
      * mode).  Updates the progress bar and batch counters and records the
      * cluster for the deferred view refresh.*/
     void slotRealignClusterDone(int pos, int total, int clusterId,
@@ -1338,7 +1338,7 @@ private:
      *  it to the current spike times first), refresh the views, the Space box
      *  and the action locks.  False (after a warning) when it cannot. */
     bool showFeatureSpace(const QString& method, bool syncFirst);
-    /** Before a realign / Align All / nudge (@p what, for messages): if another
+    /** Before a realign / Clusters > Realign / nudge (@p what, for messages): if another
      *  space is shown, swap to the .clu's own space and remember the shown one
      *  (returnFromRealignSpace brings it back).  With the "realign from any
      *  space" preference off this refuses instead, like refuseInBorrowedSpace
@@ -2320,7 +2320,7 @@ private:
     /**Start ONE worker that processes the whole @p clusterIds list back-to-back
      * in a single thread (RealignWorker batch mode), wired to
      * slotRealignClusterDone (progress) and slotRealignBatchFinished (finalise).
-     * Replaces the per-cluster startRealignWorker loop for PCA-Center Align All
+     * Replaces the per-cluster startRealignWorker loop for Clusters > Realign
      * so the ~450ms/cluster orchestration round-trip is paid once.*/
     void startRealignBatchWorker(const QList<int>& clusterIds,
                                  const QString& launchArgs);
@@ -2342,7 +2342,7 @@ private:
 
     /**Flush the deferred view refresh accumulated in realignBatchTouched:
      * invalidate the waveform/correlogram caches for every touched cluster,
-     * then force one refresh pass.  Called once when a PCA-Center Align All
+     * then force one refresh pass.  Called once when a Clusters > Realign
      * batch finishes or is aborted, instead of per cluster.*/
     void flushRealignBatchRefresh();
 

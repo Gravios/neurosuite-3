@@ -2816,7 +2816,7 @@ public:
 
     /** Convenience: snapshot each cluster in @p clusterIds.
      *  Computes all cluster centroids once and reuses them across the set.
-     *  During a PCA-Center Align All batch the centroids come from the
+     *  During a Clusters > Realign batch the centroids come from the
      *  batch-scoped cache (computed once for the whole run) instead of a fresh
      *  full-dataset pass per call — see beginRealignBatchLog(). */
     QList<ClusterSnapshot> snapshotClusters(const QList<int>& clusterIds,
@@ -2840,7 +2840,7 @@ public:
             return snaps;
         }
         if (centroidCacheEnabled) {
-            // Batch (PCA-Center Align All): skip the O(nSpikes) L-ratio /
+            // Batch (Clusters > Realign): skip the O(nSpikes) L-ratio /
             // isolation-distance pass, the dominant per-cluster cost — see
             // computeSnapshot()'s liteIsolation parameter.
             const QMap<int,QVector<double>>& centroids = cachedCentroids();
@@ -3530,7 +3530,7 @@ private:
     bool noSeedOnNextOpen = false;      // openNextWithoutWorkingCopies
     int64_t nudgeHeldBack = 0;          // lastNudgeHeldBack
 
-    /** Cached PCA basis for realignSpikes.  A PCA-Center Align All batch shares
+    /** Cached PCA basis for realignSpikes.  A Clusters > Realign batch shares
      *  one group's basis, so it is read from .pca/.pcaD once and reused for every
      *  cluster instead of re-read per call.  Keyed by path + mtime so it
      *  self-invalidates if the basis file is regenerated. */
@@ -3999,7 +3999,7 @@ private:
     int lastLoggedActionIdx = -1;
 
     /// Batch-scoped cache of all cluster centroids.  While enabled (during a
-    /// PCA-Center Align All), snapshotClusters() computes the full-dataset
+    /// Clusters > Realign), snapshotClusters() computes the full-dataset
     /// computeAllCentroids() pass once and reuses it, instead of twice per
     /// cluster.  Per-cluster realign logging stays on, so the log still streams
     /// cluster-by-cluster and undo stays per-cluster.  The cached centroids
@@ -4021,7 +4021,7 @@ private:
     }
 
 public:
-    /** Enable the batch-scoped centroid cache for a PCA-Center Align All run so
+    /** Enable the batch-scoped centroid cache for a Clusters > Realign run so
      *  every cluster's per-cluster logBefore/logAfter reuses a single
      *  computeAllCentroids() pass.  Per-cluster logging is left ON (the log
      *  streams per cluster and undo stays per-cluster).  Pairs with

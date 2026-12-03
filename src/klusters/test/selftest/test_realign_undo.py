@@ -3,7 +3,7 @@
 back exactly what was there and Redo exactly what the realign wrote.  Every case is judged on the saved
 files, byte for byte: a sequence of steps ending in Save must leave the files another, simpler sequence
 leaves ("realign, undo, save" the untouched session; "realign, undo, redo, save" what "realign, save"
-leaves; and so on).  Also: what a realign step is in the history (one step; Align All one step; the
+leaves; and so on).  Also: what a realign step is in the history (one step; Clusters > Realign one step; the
 automatic realign after a merge part of the merge's step), that a nudge ends the undo of earlier
 realigns, and that a realign done in another feature space is undone there, the shown space coming back.
 """
@@ -173,14 +173,14 @@ def main():
     check(ran(rep) and st and st[0]["undoSteps"] == 2, "1 MB holds both small realigns", st[:1])
     check(got == orig, "... and both are undone", differing(got, orig))
 
-    # ── Align All is one step ────────────────────────────────────
+    # ── Clusters > Realign is one step ────────────────────────────────────
     rep, all_aligned, _ = run(klusters, [{"alignAll": True}, STATE, SAVE])
     st = results(rep, "undoSteps")
-    check(ran(rep) and all_aligned != orig and st and st[0]["undoSteps"] == 1, "Align All is one undo step", st)
+    check(ran(rep) and all_aligned != orig and st and st[0]["undoSteps"] == 1, "Clusters > Realign is one undo step", st)
     rep, got, _ = run(klusters, [{"alignAll": True}, UNDO, SAVE])
-    check(ran(rep) and got == orig, "Align All, undo, save: the untouched session's", differing(got, orig))
+    check(ran(rep) and got == orig, "Clusters > Realign, undo, save: the untouched session's", differing(got, orig))
     rep, got, _ = run(klusters, [{"alignAll": True}, UNDO, REDO, SAVE])
-    check(ran(rep) and got == all_aligned, "... and redone: Align All's files", differing(got, all_aligned))
+    check(ran(rep) and got == all_aligned, "... and redone: Clusters > Realign's files", differing(got, all_aligned))
 
     # ── the automatic realign after a merge is part of the merge's step ─
     rep, merged, _ = run(klusters, [{"group": [2, 3]}, STATE, SAVE], autoRealign=True)

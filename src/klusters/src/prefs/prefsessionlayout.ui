@@ -203,7 +203,7 @@
           <item>
            <widget class="QSpinBox" name="realignUndoMemorySpinBox">
             <property name="toolTip">
-             <string>A realign can be undone because the rows it rewrote are kept: for each spike of the cluster the old and the new waveform, time and features. This is what all kept realigns may take together. When they take more, the oldest realign steps are dropped (the edits of the same step stay undoable); a single realign or Align All larger than this cannot be undone. 0: realigns are not kept for undo.</string>
+             <string>A realign can be undone because the rows it rewrote are kept: for each spike of the cluster the old and the new waveform, time and features. This is what all kept realigns may take together. When they take more, the oldest realign steps are dropped (the edits of the same step stay undoable); a single realign, of one cluster or of all (Clusters &gt; Realign), larger than this cannot be undone. 0: realigns are not kept for undo.</string>
             </property>
             <property name="minimum">
              <number>0</number>

@@ -44,7 +44,7 @@ void RealignWorker::run()
 
     // ── Batch mode ─────────────────────────────────────────────────────────
     // Loop realignSpikes over the whole cluster list in this single thread.
-    // This is the key fix for PCA-Center Align All: the per-cluster QThread
+    // This is the key fix for Clusters > Realign: the per-cluster QThread
     // teardown + queued finished() to the GUI thread + next-worker spawn
     // (~450ms/cluster, independent of spike count) collapses to one round-trip
     // for the entire batch.  Per-cluster feedback is emitted via clusterDone.
@@ -52,7 +52,7 @@ void RealignWorker::run()
         // During a batch, realignSpikes' per-spike stream (e.g. the per-spike
         // --pca-refine detail) is written to stderr only.  Forwarding it to the
         // GUI log panel posts one queued event per spike, which on a full-group
-        // Align All (hundreds of thousands of lines) floods the GUI event loop:
+        // Clusters > Realign (hundreds of thousands of lines) floods the GUI event loop:
         // each line did an O(items) scrollToBottom, so per-line cost grew as the
         // panel filled and the queued clusterDone progress updates piled up
         // behind the backlog — the worker finished the whole list while the
