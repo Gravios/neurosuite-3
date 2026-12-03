@@ -1985,6 +1985,29 @@ public:
                        QVector<float>* meanAfter  = nullptr,
                        QString*        backupBase  = nullptr);
 
+    /** What a merge put under its largest cluster: noted by groupClusters() for the
+     *  cluster the merge gave, so that the automatic realign can align those spikes to
+     *  the largest cluster's instead of realigning the whole (the size limit of the
+     *  automatic realign, Preferences > Realignment). */
+    struct MergePart {
+        std::vector<int64_t> rows;   ///< 0-based rows of every merged cluster but the largest
+        qint64 mergedSize = 0;       ///< spikes of the cluster the merge gave
+    };
+    /** The merges noted since the last call, by the id of the cluster each gave; they
+     *  are forgotten.  (An id renumbered or a cluster edited since is no longer the
+     *  merge's: compare mergedSize with the cluster's size before using one.) */
+    QHash<int, MergePart> takeMergeParts();
+    /** For each cluster of @p parts, the next realignSpikes() of it moves only those
+     *  rows (0-based; those of them that are in the cluster): each is aligned to the
+     *  mean waveform of the cluster's OTHER spikes, which do not move.  One-shot per
+     *  cluster; with no other spike in the cluster the realign is the usual one.
+     *  REPLACES what was set before: whoever starts a realign job sets its parts
+     *  (none, for a realign of whole clusters) and clears them when the job is over,
+     *  so that none is left for a later realign of the same cluster. */
+    void setRealignParts(QHash<int, std::vector<int64_t>> parts);
+    /** Spikes of parent cluster @p clusterId (0 when there is none). */
+    qint64 parentClusterSize(int clusterId) const;
+
     /**Invalidates the in-memory waveform cache for @p clusterId.
      * Call this after any in-place modification of the .spk file (e.g. after
      * spike realignment) so the waveform viewer re-reads from disk.
@@ -3764,6 +3787,9 @@ private:
     QList<int>           scopeResolvedClusters;         // held children of the scoped parent(s)
     QList<int>           scopeResolvedParents;          // held contributing parents, block order
     QList<int>           modifiedParents;            // parent parents created/modified since the last post-edit drain
+    QHash<int, MergePart> mergeParts;                // groupClusters(): by merged id, until takeMergeParts()
+    QHash<int, std::vector<int64_t>> realignParts;   // setRealignParts(): taken by realignSpikes (realignPartsMutex)
+    QMutex               realignPartsMutex;          // set on the GUI thread, taken on the realign worker's
     QList<int>           collisionRowClusters;       // clusters holding a corrected collision row (klustersdoc_spkc.cpp)
     // A corrected row's FEATURES are re-projected from its corrected record, in memory only (the
     // .fet on disk stays the projection of the .spk).  Per waveform space, per row: the feature

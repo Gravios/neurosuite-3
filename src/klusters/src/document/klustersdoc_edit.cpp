@@ -133,9 +133,31 @@ int KlustersDoc::groupClusters(QList<int> clustersToGroup,KlustersView& activeVi
     // PARENT-layer edit: group() merges parent clusters; the child layer follows
     // through the hierarchy refresh below, it is not the thing being merged.
     idsBelongTo(parentData(), clustersToGroup, "groupClusters");
+    // The rows the merge puts under its largest cluster, for the automatic realign
+    // (takeMergeParts): read before the merge, while the clusters are still apart.
+    MergePart part;
+    {
+        std::vector<std::vector<int64_t>> rowsOf;
+        size_t largest = 0;
+        for (int id : clustersToGroup) {
+            std::vector<int64_t> rows;
+            SortableTable t;
+            if (parentData().spikePositions(id, t)) {
+                rows.resize(static_cast<size_t>(t.nbOfColumns()));
+                for (size_t i = 0; i < rows.size(); ++i)
+                    rows[i] = static_cast<int64_t>(t(1, static_cast<dataType>(i + 1))) - 1;
+            }
+            part.mergedSize += static_cast<qint64>(rows.size());
+            rowsOf.push_back(std::move(rows));
+            if (rowsOf.back().size() > rowsOf[largest].size()) largest = rowsOf.size() - 1;   // the first, on a tie
+        }
+        for (size_t k = 0; k < rowsOf.size(); ++k)
+            if (k != largest) part.rows.insert(part.rows.end(), rowsOf[k].begin(), rowsOf[k].end());
+    }
     // dataType, not float: a float is exact only to 2^24 (the reserved ids sit at its top).
     const dataType newClusterId = parentData().groupClusters(clustersToGroup);
     int newClusterIdint = static_cast<int>(newClusterId);
+    if (!part.rows.empty()) mergeParts.insert(newClusterIdint, std::move(part));
 
     //Prepare the undo
     prepareUndo(newClusterIdint,clustersToGroup);
@@ -204,6 +226,24 @@ QString KlustersDoc::layerTagsFor(const QList<int>& ids) const
                           : QStringLiteral("-"));
     }
     return out.join(QLatin1Char(' '));
+}
+
+QHash<int, KlustersDoc::MergePart> KlustersDoc::takeMergeParts()
+{
+    QHash<int, MergePart> out;
+    out.swap(mergeParts);
+    return out;
+}
+
+void KlustersDoc::setRealignParts(QHash<int, std::vector<int64_t>> parts)
+{
+    QMutexLocker lk(&realignPartsMutex);
+    realignParts = std::move(parts);
+}
+
+qint64 KlustersDoc::parentClusterSize(int clusterId) const
+{
+    return clusteringData ? static_cast<qint64>(parentData().nbOfSpikes(static_cast<dataType>(clusterId))) : 0;
 }
 
 void KlustersDoc::noteModifiedParent(int clusterId)

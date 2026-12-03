@@ -17,6 +17,8 @@
  *      added to their cumulative shift; the next pass starts from 1.
  *      A pass that moves nothing ends the computation.
  *
+ * With Options::reference, steps 1 and 2 are replaced by that template, as given.
+ *
  * No file, no cluster model, no Qt: Klusters' realignSpikes calls it and then
  * re-extracts the spikes at their new times, and anything else that has a
  * cluster's waveforms in memory can call it too.  It was a part of
@@ -49,6 +51,12 @@ struct Options {
     int    topChannels = 0;      ///< > 0 and < nChan: only the template's largest channels count
     Kernel kernel      = Kernel::None;
     int    kernelWidth = 1;      ///< half-width in samples (Gauss, Hann)
+    /** A template given from outside (channel-major, nChan * nSamp), or null.  With one, the
+     *  spikes are aligned TO IT in every pass: it replaces the spikes' own mean and is used as
+     *  it is, not rolled onto `peakSample` -- where it has its peak is where the spikes are
+     *  put.  For aligning a part of a cluster to the rest of it (the realign after a merge
+     *  into a large cluster).  finalScores() scores against it too. */
+    const int16_t* reference = nullptr;
 };
 
 struct Result {

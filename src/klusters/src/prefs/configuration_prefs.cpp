@@ -113,6 +113,8 @@ const QList<PrefSpec>& Configuration::prefTable()
         t << prefVia("General", "supersampleInterp", &Configuration::supersampleInterp, 2, &Configuration::setSupersampleInterp).on("supersampleInterpCombo");
         t << pref("General", "matrixFollowSelection", &Configuration::matrixFollowSelection, true);
         t << pref("General", "autoRealignAfterMerge", &Configuration::autoRealignAfterMerge, true).on("autoRealignAfterMergeCheckBox");
+        t << prefVia("General", "autoRealignMaxClusterSize", &Configuration::autoRealignMaxClusterSize, 64000,
+                     &Configuration::setAutoRealignMaxClusterSize).on("autoRealignMaxClusterSizeSpinBox");   // 0 .. 100000000, in the setter
         t << pref("General", "autoRenumberAfterMerge", &Configuration::autoRenumberAfterMerge, true).on("autoRenumberAfterMergeCheckBox");
         t << prefVia("General", "tsneSpikeCap", &Configuration::tsneSpikeCap, 32000, &Configuration::setTsneSpikeCap).on("tsneCapLineEdit");
         t << prefVia("General", "tsnePerplexityStep", &Configuration::tsnePerplexityStep, 5, &Configuration::setTsnePerplexityStep).on("tsneStepLineEdit");

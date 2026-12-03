@@ -119,6 +119,9 @@ public:
     void setSupersampleInterp(int i)      {supersampleInterp = (i >= 0 && i <= 2) ? i : 2;}
     void setMatrixFollowSelection(bool b) {matrixFollowSelection = b;}
     void setAutoRealignAfterMerge(bool b) {autoRealignAfterMerge = b;}
+    /** The automatic realign leaves alone a cluster of this many spikes or more; when a
+     *  merge gives one, the smaller clusters' spikes are aligned to the largest.  0: no limit. */
+    void setAutoRealignMaxClusterSize(int n) {autoRealignMaxClusterSize = qBound(0, n, 100000000);}
     void setAutoRenumberAfterMerge(bool b) {autoRenumberAfterMerge = b;}
     void setTsneSpikeCap(int n) {tsneSpikeCap = (n < 1000) ? 1000 : n;}
     void setTsnePerplexityStep(int n) {tsnePerplexityStep = (n < 1) ? 1 : n;}
@@ -285,6 +288,7 @@ public:
     int    getSupersampleInterp() const   {return supersampleInterp;}   // 0 cubic spline, 1 Lanczos-3, 2 smoothing spline
     bool   getMatrixFollowSelection() const {return matrixFollowSelection;}
     bool   getAutoRealignAfterMerge() const {return autoRealignAfterMerge;}
+    int    getAutoRealignMaxClusterSize() const {return autoRealignMaxClusterSize;}
     bool   getAutoRenumberAfterMerge() const {return autoRenumberAfterMerge;}
     int    getTsneSpikeCap() const {return tsneSpikeCap;}
     int    getTsnePerplexityStep() const {return tsnePerplexityStep;}
@@ -586,6 +590,7 @@ private:
     int     supersampleInterp = 2;             // 0 cubic spline, 1 Lanczos-3, 2 smoothing spline (default)
     bool    matrixFollowSelection = true;      // View > Follow Selection in Matrices: the matrices centre on the selected parent / child
     bool    autoRealignAfterMerge;  // run spike alignment after each interactive merge
+    int     autoRealignMaxClusterSize = 64000;   // ... but not on a cluster of this many spikes or more (0: no limit)
     bool    autoRenumberAfterMerge;        // renumber clusters after each merge (interactive + auto-merge)
     int     tsneSpikeCap;                  // feature-view t-SNE: max spikes embedded (latency budget)
     int     tsnePerplexityStep;            // feature-view t-SNE: up/down arrow perplexity increment

@@ -531,6 +531,65 @@ void alignsWhatItShould()
     }
 }
 
+// Options::reference: the spikes are put where the template given has its peak, not on
+// peakSample, and the template is the one given, not the spikes' mean.
+void alignsToAReference()
+{
+    // The "larger cluster": aligned (no jitter), 3 samples late of the alignment sample.
+    const Cluster big = make("reference", 21, 4, 32, 16, 600, 400, 60, 0, 3, 0.0);
+    const size_t elems = static_cast<size_t>(big.nChan) * static_cast<size_t>(big.nSamp);
+    std::vector<int64_t> sum(elems, 0);
+    for (int i = 0; i < big.n; ++i)
+        for (size_t k = 0; k < elems; ++k) sum[k] += big.wav[static_cast<size_t>(i) * elems + k];
+    std::vector<int16_t> tmpl(elems);
+    for (size_t k = 0; k < elems; ++k) tmpl[k] = static_cast<int16_t>(sum[k] / big.n);
+    const std::vector<int16_t> tmplAsGiven = tmpl;
+
+    // The "smaller cluster": the same unit, jittered about the alignment sample.
+    const Cluster small = make("part", 22, 4, 32, 16, 200, 400, 60, 4, 0, 0.0);
+    // Where the spikes are left, in samples from the alignment sample (the median of jitter - shift).
+    auto median = [&](const std::vector<int>& shift) {
+        std::vector<int> r(static_cast<size_t>(small.n));
+        for (int i = 0; i < small.n; ++i) r[static_cast<size_t>(i)] = small.jitter[static_cast<size_t>(i)] - shift[static_cast<size_t>(i)];
+        std::nth_element(r.begin(), r.begin() + small.n / 2, r.end());
+        return r[static_cast<size_t>(small.n / 2)];
+    };
+    realign_pass::Options o;
+    o.peakSample = 16; o.maxShift = 8; o.minScore = 0.10f; o.iterations = 2;
+
+    std::vector<int16_t> own = small.wav;                      // NEGATIVE CONTROL: its own mean
+    realign_pass::Result resOwn;
+    CHECK(realign_pass::clusterShifts(own.data(), small.n, small.nChan, small.nSamp, o, resOwn), "own mean: failed");
+
+    o.reference = tmpl.data();
+    std::vector<int16_t> w = small.wav;
+    realign_pass::Result res;
+    CHECK(realign_pass::clusterShifts(w.data(), small.n, small.nChan, small.nSamp, o, res), "reference: failed");
+    const double before = residualSd(small, std::vector<int>(static_cast<size_t>(small.n), 0));
+    const double after  = residualSd(small, res.shift);
+    std::printf("  to a reference     jitter sd %.2f -> %.2f, left at %+d of the alignment sample (own mean: %+d)\n",
+                before, after, median(res.shift), median(resOwn.shift));
+    CHECK(after < 0.6 * before, "reference: jitter sd %.2f -> %.2f, expected a clear drop", before, after);
+    CHECK(median(res.shift) == 3, "reference: the spikes are at %+d of the alignment sample, the reference is at +3", median(res.shift));
+    CHECK(std::abs(median(resOwn.shift)) <= 1, "NEGATIVE CONTROL: without a reference the spikes should be on the alignment sample, not at %+d",
+          median(resOwn.shift));
+    CHECK(tmpl == tmplAsGiven, "reference: the template given was changed");
+
+    // The final scores are against the reference too: the part scores higher against the
+    // template it was aligned to than the same waveforms do against a template 6 samples off.
+    std::vector<float> scores, scoresOff;
+    CHECK(realign_pass::finalScores(w.data(), small.n, small.nChan, small.nSamp, o, scores), "reference: final scores failed");
+    std::vector<int16_t> off = tmpl;
+    realign_pass::rollSpike(off.data(), small.nChan, small.nSamp, 6);
+    o.reference = off.data();
+    CHECK(realign_pass::finalScores(w.data(), small.n, small.nChan, small.nSamp, o, scoresOff), "reference: final scores failed");
+    double a = 0.0, b = 0.0;
+    for (float v : scores) a += v;
+    for (float v : scoresOff) b += v;
+    CHECK(a / small.n > 0.8 && b < 0.5 * a, "reference: mean final score %.2f against the reference, %.2f against one 6 samples off",
+          a / small.n, b / small.n);
+}
+
 void edges()
 {
     realign_pass::Result res;
@@ -579,6 +638,7 @@ int main()
     std::printf("xcorr back end: %s\n", XcorrDispatch::backendName());
     sameAsBefore();
     alignsWhatItShould();
+    alignsToAReference();
     edges();
     if (failures) { std::printf("%d failure(s)\n", failures); return 1; }
     std::printf("ok\n");

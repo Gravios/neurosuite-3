@@ -174,12 +174,19 @@ void KlustersApp::slotRealignSpikes()
 // Traced: the realign is a PARENT-layer operation and its completion selects its
 // cluster in the parent palette, so a child id reaching it is the shortest route
 // from a child-layer edit to a parent-view flip.
-void KlustersApp::startRealignForCluster(int clusterId)
+void KlustersApp::startRealignForCluster(int clusterId, std::vector<int64_t> partRows)
 {
     // The shown space's working copies in place, right before the job starts
     // (after any confirmation): realign runs IN the shown space; every other
     // space follows when it is done (returnFromRealignSpace).
     if (!enterClusterSpaceForRealign(tr("Realign"))) return;
+    // The part to align to the rest of the cluster (the automatic realign after a
+    // merge into a large cluster), or none: set for this job only.
+    {
+        QHash<int, std::vector<int64_t>> parts;
+        if (!partRows.empty()) parts.insert(clusterId, std::move(partRows));
+        doc->setRealignParts(std::move(parts));
+    }
     realignArgs = buildRealignArgs();   // saved mode + top-ch gate
     // A child (the child view is showing it): remember so the completion lands
     // in the child palette and the extrema pass takes its PARENT (the doc's
@@ -327,6 +334,7 @@ void KlustersApp::slotRealignBatchFinished(bool /*ok*/, int /*nShifted*/,
 {
     realignRunning = false;
     if (doc) doc->setLogTrigger(QStringLiteral("manual"));
+    if (doc) doc->setRealignParts({});              // none is left for a later realign (a cancelled batch)
 
     if (realignThread) {
         realignThread->quit();
@@ -415,7 +423,8 @@ void KlustersApp::slotRealignBatchFinished(bool /*ok*/, int /*nShifted*/,
 // non-empty and already filtered to existing members with id>1, and the realign
 // lane idle (!realignRunning && !realignBatchActive).
 // ---------------------------------------------------------------------------
-void KlustersApp::startPostOpRealign(const QList<int>& parents, bool setChanged)
+void KlustersApp::startPostOpRealign(const QList<int>& parents, bool setChanged,
+                                     QHash<int, std::vector<int64_t>> parts)
 {
     if (parents.isEmpty()) return;
     // From another feature space the automatic post-edit realign runs in the
@@ -453,6 +462,7 @@ void KlustersApp::startPostOpRealign(const QList<int>& parents, bool setChanged)
     }
     // The shown space's working copies in place right before the batch starts.
     if (!enterClusterSpaceForRealign(tr("Realign"), /*silent=*/true)) return;
+    doc->setRealignParts(std::move(parts));         // for this batch only (cleared when it is over)
     // Initialise batch state and launch ONE worker for the whole list.
     realignBatchActive          = true;
     realignBatchTotal           = parents.size();
@@ -699,6 +709,7 @@ void KlustersApp::slotPcaAlignAllClusters()
     // The shown space's working copies in place right before the batch starts
     // (after the confirmation above).
     if (!enterClusterSpaceForRealign(tr("Realign"))) return;
+    doc->setRealignParts({});                       // whole clusters
     realignBatchActive       = true;
     realignBatchTotal        = clusters.size();
     realignBatchAccepted     = 0;
@@ -730,6 +741,7 @@ void KlustersApp::applyRealignResult(bool ok, int /*nShifted*/,
 
     // Unlock the UI.
     slotStateChanged(QStringLiteral("noRealignState"));
+    if (doc) doc->setRealignParts({});              // none is left for a later realign
 
     if (ok) {
         // Auto-accept the realignment.  The accept/reject review popup has

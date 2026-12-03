@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-03 | [klusters: the automatic realign leaves large clusters alone; a merge aligns the smaller part to the larger](#2026-12-03--klusters-the-automatic-realign-leaves-large-clusters-alone-a-merge-aligns-the-smaller-part-to-the-larger) |
 | 2026-12-03 | [build: klusters_test_pluginregistry finds yaml-cpp](#2026-12-03--build-klusters_test_pluginregistry-finds-yaml-cpp) |
 | 2026-12-03 | [build: process_extractemg_bands compiles with MSVC](#2026-12-03--build-process_extractemg_bands-compiles-with-msvc) |
 | 2026-12-03 | [klusters: Ctrl+right-drag zooms the cluster view's horizontal axis](#2026-12-03--klusters-ctrlright-drag-zooms-the-cluster-views-horizontal-axis) |
@@ -453,6 +454,33 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-03 — klusters: the automatic realign leaves large clusters alone; a merge aligns the smaller part to the larger
+
+A size limit for the automatic realign (64000 spikes by default): larger clusters are left as they are, and when a merge gives one, the smaller cluster's spikes are aligned to the largest cluster's, which do not move.
+
+<details>
+<summary>Details</summary>
+
+**Why.** Requested: the automatic realign should not run on large clusters (it takes long there and seldom changes them), but when another cluster is merged with a large one, the smaller cluster should be aligned to the larger.
+
+**Changes.**
+- New preference **Edit → Preferences → Curation → Realignment → Do not auto-align a cluster of this many spikes or more** (`autoRealignMaxClusterSize`, default 64000, 0: no limit). The automatic realign — after a merge, and of the clusters another edit made or changed — leaves a cluster of that many spikes or more as it is; the status bar and the log name the clusters left (`KlustersApp::planAutoRealign`).
+- When a **merge** gives such a cluster, the spikes of the smaller cluster(s) are **aligned to the largest**, whose spikes do not move. `KlustersDoc::groupClusters` notes the rows of every merged cluster but the largest (`takeMergeParts`); the realign job is given them (`setRealignParts`, for that job only), and `realignSpikes` then works on those rows with a template from outside: the mean waveform of the cluster's other spikes (of 4000 of them, evenly spread, when there are more). The RMS recenter is left out of a part realign (it would move the part as a group); the other settings apply. On a tie the first cluster counts as the largest. Both merge paths: the palette's Group (a single realign job) and Hierarchy → Merge Parents (the batch).
+- `realign_pass::Options::reference` (libklustersshared): a template given from outside replaces the spikes' own mean in every pass and is used as it is, not rolled onto the alignment sample; `finalScores` scores against it.
+- Realign Spikes and Clusters → Realign are not limited.
+- The curation log's `SESSION_OPEN` records `auto_realign_max_cluster_size`.
+
+**Tested.**
+`klustersshared_realign_pass_test`, new case: a part jittered about the alignment sample, aligned to a reference that sits 3 samples late, ends at +3 with its jitter sd down from 2.52 to 0.49; without the reference it ends at 0 (NEGATIVE CONTROL); the template given is not changed; the final scores are against the reference. PLANTED BUG: the reference ignored — the case fails.
+New selftest `klusters_selftest_auto_realign_size_limit` (16 checks), the synthetic session with cluster 3 cut into 3 (200 spikes) and 4 (100). Group 3 + 4 with the limit at 250: no spike of the old cluster 3 moves, 73 of the old cluster 4's do; the log says 100 spikes are aligned to the mean of the 200 others; the spread of time − true time of the old cluster 4 drops from 1.34 to 0.52 and its median offset is the larger cluster's; the waveforms on disk are a fresh cut at the new times. NEGATIVE CONTROLS: with the limit off, and with it above the merged size, the whole cluster is realigned (158 spikes of the old cluster 3 move) and the files are the same. Realign Spikes on the merged cluster afterwards realigns the whole cluster (no part is left). The merge and its part realign are one undo step: Undo, Save gives the session's files back. Not a merge (a lasso split into two clusters of 150): with the limit off both are realigned, with it at 100 neither is, no time changes, and the log names them. Merge Parents on a session with a child layer (the batch): with the limit at 300 the second parent's spikes move and the first's do not; with it off both move.
+`klusters_selftest_settings_file` differed on the new key only before `settings.golden.json` was updated (7 cases). The 124 Klusters and libklustersshared ctests pass.
+
+**Not tested.** A real session, and a cluster of 64000 spikes (the tests use limits of a few hundred). A merge of three or more clusters. Two merges in a row before the realign runs (a cluster merged again loses the note of its first merge: only the last merge's smaller part is aligned). The batch Auto-Merge does not realign at all, as before. A part realign in the child view (merges of children do not use it).
+
+</details>
 
 ---
 

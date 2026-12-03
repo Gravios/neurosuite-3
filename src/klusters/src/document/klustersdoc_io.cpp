@@ -745,6 +745,7 @@ int KlustersDoc::openDocument(const QString &url,QString& errorInformation, cons
                     // What Klusters does by itself after an edit: a reader must not take
                     // these for the curator's actions (they also carry "trigger").
                     { QStringLiteral("auto_realign_after_merge"),  configuration().getAutoRealignAfterMerge() },
+                    { QStringLiteral("auto_realign_max_cluster_size"), configuration().getAutoRealignMaxClusterSize() },
                     { QStringLiteral("auto_renumber_after_merge"), configuration().getAutoRenumberAfterMerge() },
                     { QStringLiteral("considered_min_dwell_s"),    consideredMinDwellS },
                     { QStringLiteral("klusters_version"), QApplication::applicationVersion() },

@@ -2216,16 +2216,69 @@ bool KlustersDoc::realignSpikes(int clusterId, QString& logOut, int& nShifted,
         log << "ERROR: cluster " << clusterId << " not found.\n";
         return false;
     }
-    const int64_t N = static_cast<int64_t>(spkTable.nbOfColumns());
-    if (N == 0) { log << "Cluster is empty.\n"; emitFlush(); return true; }
-    log << N << " spikes in cluster.\n";
+    const int64_t nInCluster = static_cast<int64_t>(spkTable.nbOfColumns());
+    if (nInCluster == 0) { log << "Cluster is empty.\n"; emitFlush(); return true; }
+    log << nInCluster << " spikes in cluster.\n";
     emitFlush();
 
     // gidx[i] = 0-based global file index of cluster spike i
-    std::vector<int64_t> gidx(static_cast<size_t>(N));
-    for (int64_t i = 0; i < N; ++i)
+    std::vector<int64_t> gidx(static_cast<size_t>(nInCluster));
+    for (int64_t i = 0; i < nInCluster; ++i)
         gidx[static_cast<size_t>(i)] =
             static_cast<int64_t>(spkTable(1, static_cast<dataType>(i + 1))) - 1;
+
+    // A PART of the cluster (setRealignParts: the spikes a merge put under a larger
+    // cluster) is aligned to the mean of the cluster's other spikes, which do not
+    // move: from here on the "cluster" is that part, and the passes get the others'
+    // mean as their template.  That mean is of a sample of the others, evenly spread.
+    std::vector<int16_t> partReference;                     // channel-major; empty: the usual realign
+    {
+        std::vector<int64_t> partRows;
+        {
+            QMutexLocker lk(&realignPartsMutex);
+            const auto it = realignParts.find(clusterId);
+            if (it != realignParts.end()) { partRows = std::move(it.value()); realignParts.erase(it); }
+        }
+        if (!partRows.empty()) {
+            std::sort(partRows.begin(), partRows.end());
+            std::vector<int64_t> moving, others;
+            for (int64_t g : gidx)
+                (std::binary_search(partRows.begin(), partRows.end(), g) ? moving : others).push_back(g);
+            if (moving.empty() || others.empty()) {
+                log << "Part realign asked for, but " << (moving.empty() ? "none of its rows is" : "every spike is")
+                    << " in the cluster: the whole cluster is realigned.\n";
+            } else {
+                constexpr size_t maxSample = 4000;
+                std::vector<int64_t> sample;
+                const size_t step = std::max<size_t>(1, others.size() / maxSample);
+                for (size_t k = 0; k < others.size() && sample.size() < maxSample; k += step) sample.push_back(others[k]);
+                std::vector<int16_t> ref;
+                const realign_io::Outcome read =
+                    realign_io::readWaveforms(spkPath.toLocal8Bit().toStdString(), sample, nChan, nSamp, ref);
+                if (!read.ok) {
+                    log << "ERROR: cannot read the waveforms the part is aligned to (" << spkPath << ").  Nothing was changed.\n";
+                    emitFlush();
+                    return false;
+                }
+                const size_t elems = static_cast<size_t>(nChan) * static_cast<size_t>(nSamp);
+                std::vector<int64_t> sum(elems, 0);
+                for (size_t i = 0; i < sample.size(); ++i)
+                    for (size_t k = 0; k < elems; ++k) sum[k] += ref[i * elems + k];
+                partReference.resize(elems);
+                for (size_t k = 0; k < elems; ++k)
+                    partReference[k] = static_cast<int16_t>(sum[k] / static_cast<int64_t>(sample.size()));
+                log << "Part realign: " << moving.size() << " spike(s) are aligned to the mean of the cluster's "
+                    << others.size() << " other(s) (of " << sample.size() << " of them), which do not move.\n";
+                gidx = std::move(moving);
+                if (rmsRecenter) {
+                    rmsRecenter = false;
+                    log << "  (no RMS recenter: it would move the part as a group, away from the others)\n";
+                }
+                emitFlush();
+            }
+        }
+    }
+    const int64_t N = static_cast<int64_t>(gidx.size());
 
     // -----------------------------------------------------------------------
     // No backup needed: writes are deferred until saveDocument() is called.
@@ -2403,6 +2456,7 @@ bool KlustersDoc::realignSpikes(int clusterId, QString& logOut, int& nShifted,
         passOptions.topChannels = nTopChan;
         passOptions.kernel      = kernel;
         passOptions.kernelWidth = kernelWidth;
+        passOptions.reference   = partReference.empty() ? nullptr : partReference.data();
         realign_pass::Result pass;
         const bool passOk = realign_pass::clusterShifts(wavBuf.data(), N, nChan, nSamp, passOptions, pass);
         for (size_t k = 0; k < pass.moved.size(); ++k)
@@ -2540,6 +2594,7 @@ bool KlustersDoc::realignSpikes(int clusterId, QString& logOut, int& nShifted,
         scoreOptions.topChannels = nTopChan;
         scoreOptions.kernel      = kernel;
         scoreOptions.kernelWidth = kernelWidth;
+        scoreOptions.reference   = partReference.empty() ? nullptr : partReference.data();
         std::vector<float> allScores;
         realign_pass::finalScores(wavBuf.data(), N, nChan, nSamp, scoreOptions, allScores);
         const realign_pass::Summary stats = realign_pass::summarize(allScores, cumShift, minScore);

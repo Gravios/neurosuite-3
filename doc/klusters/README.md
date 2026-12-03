@@ -1780,6 +1780,7 @@ Consequences worth knowing:
 `SESSION_OPEN` also records `method`, `stage`, `clu_file`, `n_spikes`,
 `n_clusters`, `hierarchical` and `klusters_version`, so a log can be tied to
 the pipeline output it curated; and `auto_realign_after_merge`,
+`auto_realign_max_cluster_size`,
 `auto_renumber_after_merge` (what Klusters does by itself after an edit) and
 `considered_min_dwell_s`.  `hierarchical` says whether a `.clc` is there to
 load: the line is written before the child layer exists (until 2026-11-24 it
@@ -2241,6 +2242,28 @@ parent, each aligned to its own template (the view stays on the children). Befor
 always added the PCA refine pass whatever the mode, so its results differed
 from Realign Spikes'; choose the PCA refine as the post-alignment mode to get
 that behaviour.
+
+**The automatic realign and large clusters.** With *Auto-align spikes after
+each merge* on, Klusters realigns the cluster a merge gave and the clusters
+another edit made or changed. **Edit → Preferences → Curation → Realignment →
+Do not auto-align a cluster of this many spikes or more** (64 000 by default;
+0: no limit) keeps it off large clusters, where it takes long and seldom
+changes anything:
+
+- A cluster of that many spikes or more is **left as it is** by the automatic
+  realign. The status bar and the log name the clusters left.
+- When a **merge** gives such a cluster, it is not realigned as a whole. The
+  spikes of the smaller cluster(s) are **aligned to the largest one**: the
+  template is the mean waveform of the largest cluster's spikes (of 4000 of
+  them, evenly spread, when it has more), used as it is, and that cluster's
+  spikes do not move. The realign log says "Part realign: … spike(s) are
+  aligned to the mean of the cluster's … other(s)". The other settings apply
+  as usual (threshold, passes, maximum shift, correlation window, the PCA
+  refinement); the RMS recenter is left out, since it would move the part as a
+  group. On a tie the first cluster selected counts as the largest. The merge
+  and this realign are one undo step, as before.
+- **Spikes → Realign Spikes** and **Clusters → Realign** are not limited: they
+  realign whole clusters of any size.
 
 ### How it works
 

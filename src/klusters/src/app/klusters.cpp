@@ -5944,13 +5944,19 @@ void KlustersApp::slotGroupClusters(QList<int> selectedClusters){
     // renamed it yet) and the matrices recompute against the final, realigned,
     // renumbered state.  If auto-align is off (or can't run), do the renumber +
     // matrix update immediately.
+    //
+    // The size limit (planAutoRealign): a merged cluster of that many spikes or more
+    // is not realigned as a whole; the smaller clusters' spikes are aligned to the
+    // largest one's.
     bool deferredForRealign = false;
-    if (configuration().getAutoRealignAfterMerge()
+    const bool autoRealign = configuration().getAutoRealignAfterMerge()
             && mergedClusterId > 1 && !realignRunning && !realignBatchActive
-            && doc->clusterHasMembers(mergedClusterId)) {
+            && doc->clusterHasMembers(mergedClusterId);
+    AutoRealignPlan plan = planAutoRealign(QList<int>{ mergedClusterId }, autoRealign);
+    if (autoRealign && plan.clusters.contains(mergedClusterId)) {
         doc->setLogTrigger(QStringLiteral("after_merge"));   // not the curator's realign: reset when the job is done
         realignFollowsEdit = true;                 // ... and undone with the merge, as one step
-        startRealignForCluster(mergedClusterId);   // RealignJob on realignQueue
+        startRealignForCluster(mergedClusterId, plan.parts.take(mergedClusterId));   // RealignJob on realignQueue
         realignQueue->enqueue(new LambdaJob(       // post-merge, strictly after it
             [this]() { autoPostMerge(); },
             QStringLiteral("post-merge renumber+matrix")));
@@ -6150,6 +6156,35 @@ void KlustersApp::pollConsolidationUnlock(){
     slotStatusMsg(tr("Ready."));
 }
 
+KlustersApp::AutoRealignPlan KlustersApp::planAutoRealign(const QList<int>& clusters, bool announce)
+{
+    AutoRealignPlan plan;
+    QHash<int, KlustersDoc::MergePart> merges = doc->takeMergeParts();
+    const int limit = configuration().getAutoRealignMaxClusterSize();
+    for (int c : clusters) {
+        const qint64 n = doc->parentClusterSize(c);
+        if (limit <= 0 || n < limit) { plan.clusters.append(c); continue; }
+        // A merge of this edit gave it (and it is still as the merge left it): its
+        // smaller clusters are aligned to its largest.
+        const auto it = merges.find(c);
+        if (it != merges.end() && it->mergedSize == n && !it->rows.empty()) {
+            plan.parts.insert(c, std::move(it->rows));
+            plan.clusters.append(c);
+        } else {
+            plan.left.append(c);
+        }
+    }
+    if (announce && !plan.left.isEmpty()) {
+        QStringList ids;
+        for (int c : plan.left) ids << QString::number(c);
+        const QString msg = tr("Automatic realign: cluster(s) %1 left as they are (%2 spikes or more; "
+                               "Preferences > Realignment).").arg(ids.join(QStringLiteral(", "))).arg(limit);
+        qInfo().noquote() << "[realign]" << msg;
+        statusBar()->showMessage(msg, 6000);
+    }
+    return plan;
+}
+
 void KlustersApp::autoPostClusterEdit(bool clusterSetChanged)
 {
     // Drain the parents this operation created/modified.  Always clear the set (so it
@@ -6160,18 +6195,21 @@ void KlustersApp::autoPostClusterEdit(bool clusterSetChanged)
     if (KlustersDoc::scopeTraceEnabled() && !dirty.isEmpty())
         qDebug().noquote() << QStringLiteral("[scope] autoPostClusterEdit dirty=%1")
                               .arg(doc->layerTagsFor(dirty));
-    if (configuration().getAutoRealignAfterMerge()
-            && !realignRunning && !realignBatchActive) {
-        QList<int> parents;
-        for (int f : dirty)   // a reserved chunk cluster is no unit: nothing to align it to
-            if (f > 1 && !isReservedClusterId(f) && doc->clusterHasMembers(f))
-                parents.append(f);
-        if (!parents.isEmpty()) {
-            // Async: lock change-initiating actions, show progress, realign the
-            // modified parents as one batch, then renumber + matrix on batch finish.
-            startPostOpRealign(parents, clusterSetChanged);
-            return;
-        }
+    const bool autoRealign = configuration().getAutoRealignAfterMerge()
+            && !realignRunning && !realignBatchActive;
+    QList<int> parents;
+    for (int f : dirty)   // a reserved chunk cluster is no unit: nothing to align it to
+        if (f > 1 && !isReservedClusterId(f) && doc->clusterHasMembers(f))
+            parents.append(f);
+    // The size limit: large clusters are left alone, but for one a merge of this edit
+    // gave, whose smaller clusters are aligned to the largest.  (Called whether or not a
+    // realign follows: it takes the merges the document noted.)
+    AutoRealignPlan plan = planAutoRealign(parents, autoRealign);
+    if (autoRealign && !plan.clusters.isEmpty()) {
+        // Async: lock change-initiating actions, show progress, realign the
+        // modified parents as one batch, then renumber + matrix on batch finish.
+        startPostOpRealign(plan.clusters, clusterSetChanged, std::move(plan.parts));
+        return;
     }
     // No realign (option off, lane busy, or nothing realignable): renumber first
     // (only when the set actually changed and the option is on), then recompute

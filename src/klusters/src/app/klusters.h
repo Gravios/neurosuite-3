@@ -2277,7 +2277,20 @@ private:
      * (buildRealignArgs()).  No dialog is shown.  Used by slotRealignSpikes
      * and by the auto-align-after-merge path.  Caller must ensure doc is
      * open and no realignment is already running.*/
-    void startRealignForCluster(int clusterId);
+    void startRealignForCluster(int clusterId, std::vector<int64_t> partRows = {});
+    /** What the automatic realign does with @p clusters under the size limit
+     *  (Preferences > Realignment: a cluster of that many spikes or more is left alone;
+     *  one a merge just gave has the smaller clusters' spikes aligned to the largest). */
+    struct AutoRealignPlan {
+        QList<int> clusters;                              ///< to realign
+        QHash<int, std::vector<int64_t>> parts;           ///< of them: only these rows, aligned to the cluster's others
+        QList<int> left;                                  ///< left alone for their size
+    };
+    /** The plan for @p clusters.  Takes the merges the document noted since the last
+     *  call (KlustersDoc::takeMergeParts), so call it once per edit, whether or not a
+     *  realign follows.  @p announce: say in the status bar and the log which clusters
+     *  are left alone. */
+    AutoRealignPlan planAutoRealign(const QList<int>& clusters, bool announce);
     /// Run the configured post-merge automation (renumber clusters and/or
     /// recompute matrices) once a merge operation has completed.  No-op unless
     /// the corresponding Preferences > Refinement options are enabled.
@@ -2333,7 +2346,8 @@ private:
      * actions and showing the progress bar.  Sets realignPostOpRenumberMatrix so the
      * batch-finish handler runs renumber + matrix.  Mirrors the Align-All launch but
      * scoped to the given parents and with no confirm dialog.*/
-    void startPostOpRealign(const QList<int>& parents, bool setChanged);
+    void startPostOpRealign(const QList<int>& parents, bool setChanged,
+                            QHash<int, std::vector<int64_t>> parts = {});
 
     /**Apply the doc's pending post-edit parent selection (KlustersDoc::
      * takePendingParentSelection): switch to parent scope and select/focus the

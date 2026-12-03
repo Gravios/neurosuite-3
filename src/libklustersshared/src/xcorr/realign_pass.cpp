@@ -138,15 +138,17 @@ bool clusterShifts(int16_t* waveforms, int64_t N, int nChan, int nSamp,
     const bool masked = o.topChannels > 0 && o.topChannels < nChan;
 
     for (int iter = 0; iter < o.iterations; ++iter) {
-        // The mean template of the spikes as aligned so far.
-        std::vector<int16_t> tmpl = meanTemplate(waveforms, N, spkElems);
+        // The mean template of the spikes as aligned so far -- or the one given, which
+        // the spikes are aligned to as it is.
+        std::vector<int16_t> tmpl = o.reference ? std::vector<int16_t>(o.reference, o.reference + spkElems)
+                                                : meanTemplate(waveforms, N, spkElems);
 
         // The channels that count: the topChannels largest of the template, or all.
         const std::vector<uint8_t> chanUse = channelsThatCount(tmpl.data(), nChan, nSamp, o.topChannels);
 
         // Roll the template so that its peak is on peakSample.  Without this the
         // correlation would move every spike away from the true peak.
-        {
+        if (!o.reference) {
             int    tmplPeak = 0;
             double bestAmp  = -1.0;
             for (int t = 0; t < nSamp; ++t) {
@@ -208,7 +210,8 @@ bool finalScores(const int16_t* waveforms, int64_t N, int nChan, int nSamp,
     scores.assign(static_cast<size_t>(std::max<int64_t>(N, 0)), 0.0f);
     const size_t spkElems = static_cast<size_t>(nChan) * static_cast<size_t>(nSamp);
     if (N <= 0 || spkElems == 0) return true;
-    const std::vector<int16_t> tmpl = meanTemplate(waveforms, N, spkElems);
+    const std::vector<int16_t> tmpl = o.reference ? std::vector<int16_t>(o.reference, o.reference + spkElems)
+                                                  : meanTemplate(waveforms, N, spkElems);
     const bool masked = o.topChannels > 0 && o.topChannels < nChan;
     Masked m;
     if (masked) m.apply(waveforms, N, tmpl, channelsThatCount(tmpl.data(), nChan, nSamp, o.topChannels), nChan, nSamp);

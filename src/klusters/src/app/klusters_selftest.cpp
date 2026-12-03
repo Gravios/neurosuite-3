@@ -202,6 +202,8 @@ void KlustersApp::startSelfTest(const QString& specPath)
     // The three automatic steps after a cluster edit (Preferences > Clustering).
     if (spec.contains(QStringLiteral("autoRealign")))
         configuration().setAutoRealignAfterMerge(spec.value(QStringLiteral("autoRealign")).toBool());
+    if (spec.contains(QStringLiteral("autoRealignMaxClusterSize")))   // the size limit of the automatic realign; 0: none
+        configuration().setAutoRealignMaxClusterSize(spec.value(QStringLiteral("autoRealignMaxClusterSize")).toInt());
     if (spec.contains(QStringLiteral("autoRenumber")))
         configuration().setAutoRenumberAfterMerge(spec.value(QStringLiteral("autoRenumber")).toBool());
     if (spec.contains(QStringLiteral("autoMatrices")))
