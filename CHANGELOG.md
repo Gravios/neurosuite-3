@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-03 | [build: klusters_test_pluginregistry finds yaml-cpp](#2026-12-03--build-klusters_test_pluginregistry-finds-yaml-cpp) |
 | 2026-12-03 | [build: process_extractemg_bands compiles with MSVC](#2026-12-03--build-process_extractemg_bands-compiles-with-msvc) |
 | 2026-12-03 | [klusters: Ctrl+right-drag zooms the cluster view's horizontal axis](#2026-12-03--klusters-ctrlright-drag-zooms-the-cluster-views-horizontal-axis) |
 | 2026-12-03 | [klusters: Sync Feature Spaces is the last entry of the Spikes menu](#2026-12-03--klusters-sync-feature-spaces-is-the-last-entry-of-the-spikes-menu) |
@@ -452,6 +453,25 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-03 — build: klusters_test_pluginregistry finds yaml-cpp
+
+The macOS build failed on 'yaml-cpp/yaml.h' not found in the plugin-registry test; the test now finds the package and links its imported target.
+
+<details>
+<summary>Details</summary>
+
+**Why.** The macOS build failed at `klusters_test_pluginregistry`: `pluginregistry.cpp:13: fatal error: 'yaml-cpp/yaml.h' file not found`. The test linked `yaml-cpp` without finding the package in its own directory. An imported target is visible only in the directory that found it, so the name was no target there and linked as a plain `-lyaml-cpp`, with no include directory. That builds where the headers are in `/usr/include` and not with Homebrew (nor would it link with vcpkg). `src/ndmanager/CMakeLists.txt` already documents the same trap.
+
+**Changes.** `src/klusters/test/CMakeLists.txt` calls `find_package(yaml-cpp REQUIRED)` before the test and links the imported target: `yaml-cpp::yaml-cpp` when the package defines it (0.8 and later; some packages keep the bare name beside it, some do not), else `yaml-cpp`.
+
+**Tested.** Linux (yaml-cpp 0.8, which defines only `yaml-cpp::yaml-cpp`): before the change the name was not a target in that directory (checked with `if(TARGET …)` at configure) and the test linked `-lyaml-cpp`; with it the link line names the imported library (`/usr/lib/x86_64-linux-gnu/libyaml-cpp.so.0.8.0`), and `klusters_test_pluginregistry` builds and passes.
+
+**Not tested.** The macOS build itself (no Mac here). The two `-Wunused-result` warnings of `pluginregistry_test.cpp` in the same log (`QFile::open` unchecked) are warnings and are left as they are.
+
+</details>
 
 ---
 

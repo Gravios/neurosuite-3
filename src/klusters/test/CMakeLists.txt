@@ -175,11 +175,22 @@ endif()
 # pluginregistry + pluginsettings -- the plugin descriptor contract (typed parameters, the
 # command: template, buildArgv) and the per-plugin defaults store.  QtCore and yaml-cpp.
 if (Qt6_FOUND)
+# The package must be found in this directory: libklustersshared's find_package() makes the
+# yaml-cpp target visible only in its own, and an unknown name links as a plain library --
+# -lyaml-cpp with no include directory, which builds on Linux (/usr/include) and not with
+# Homebrew or vcpkg.  The imported target is yaml-cpp::yaml-cpp from 0.8 on (some packages
+# keep the bare name beside it, some do not) and yaml-cpp before.
+find_package(yaml-cpp REQUIRED)
+if (TARGET yaml-cpp::yaml-cpp)
+    set(_klu_yaml yaml-cpp::yaml-cpp)
+else()
+    set(_klu_yaml yaml-cpp)
+endif()
 add_executable(klusters_test_pluginregistry pluginregistry_test.cpp
     "${_klu_src}/app/pluginregistry.cpp" "${_klu_src}/prefs/pluginsettings.cpp")
 target_compile_features(klusters_test_pluginregistry PRIVATE cxx_std_20)
 target_include_directories(klusters_test_pluginregistry PRIVATE ${_klu_inc})
-target_link_libraries(klusters_test_pluginregistry PRIVATE Qt6::Core yaml-cpp)
+target_link_libraries(klusters_test_pluginregistry PRIVATE Qt6::Core ${_klu_yaml})
 target_compile_definitions(klusters_test_pluginregistry PRIVATE
     KLUSTERS_SHIPPED_DESCRIPTORS="${CMAKE_CURRENT_SOURCE_DIR}/../plugins/descriptions")
 add_test(NAME klusters_test_pluginregistry COMMAND klusters_test_pluginregistry)
