@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-03 | [klusters: Sync Feature Spaces is the last entry of the Spikes menu](#2026-12-03--klusters-sync-feature-spaces-is-the-last-entry-of-the-spikes-menu) |
 | 2026-12-03 | [klusters: a feature space behind the spike times is marked and synced when shown](#2026-12-03--klusters-a-feature-space-behind-the-spike-times-is-marked-and-synced-when-shown) |
 | 2026-12-03 | [klusters: Align All Clusters is Clusters > Realign](#2026-12-03--klusters-align-all-clusters-is-clusters--realign) |
 | 2026-12-03 | [klusters: realign and nudge run in a lag (_D) feature space](#2026-12-03--klusters-realign-and-nudge-run-in-a-lag-_d-feature-space) |
@@ -449,6 +450,28 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-03 — klusters: Sync Feature Spaces is the last entry of the Spikes menu
+
+Sync Feature Spaces moves to the end of the Spikes menu, under its own separator; its tooltip says it is seldom needed.
+
+<details>
+<summary>Details</summary>
+
+**Why.** Requested with the check of spaces behind: Sync Feature Spaces is now a repair command, and it sat in the middle of the Spikes menu beside the commands used every day.
+
+**Changes.**
+- It is the last entry of the Spikes menu, under a separator of its own. It stays in Spikes and not, as first suggested, in Tools: Tools is the mouse tools of the cluster view (and their toolbar), and the menus are by what a command does — this one is about spike times and features.
+- Its tooltip says when it is needed: seldom, since the other spaces follow a realign and a space that is behind is synced when shown.
+- The id, `action.syncFeatureSpaces`, is unchanged.
+
+**Tested.** `klusters_selftest_command_table` differed on this command's tooltip and on the order of the commands only, before its snapshot was updated; it passes with the updated `commands.golden.json`, as do `klusters_selftest_command_ids_stable`, `klusters_selftest_spaces_behind` and `klusters_selftest_edit_lock`.
+
+**Not tested.** The menu on a screen.
+
+</details>
 
 ---
 

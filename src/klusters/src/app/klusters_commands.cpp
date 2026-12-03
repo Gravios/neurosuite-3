@@ -430,9 +430,10 @@ QList<CommandSpec> KlustersApp::commandTable()
                      "can be stopped with Edit > Cancel Running Job (Ctrl+.).")).editing();
     t << CommandSpec("action.syncFeatureSpaces", "", tr("S&ync Feature Spaces"), ON(triggered, slotSyncFeatureSpaces))
             .toolTip(tr("Bring every other feature space (method) of this group up to the current "
-                     "spike times: re-extract its waveforms from the .fil and re-project its "
-                     "features through its own PCA basis.  Use after realigning or nudging in "
-                     "the .clu's own space.  The results are working copies, written by Save.")).editing();
+                     "spike times at once: re-extract its waveforms from the .fil and re-project its "
+                     "features through its own PCA basis.  Seldom needed: the other spaces follow a "
+                     "realign or nudge, and a space that is behind (marked so in the Space box) is "
+                     "synced when you show it.  The results are working copies, written by Save.")).editing();
     // Super-sampled waveform spaces (Preferences > Realignment > Super-sampling gates them).
     t << CommandSpec("space.supersample2", "Spikes", tr("Super-sample ×2…")).editing();
     t << CommandSpec("space.supersample4", "Spikes", tr("Super-sample ×4…")).editing();

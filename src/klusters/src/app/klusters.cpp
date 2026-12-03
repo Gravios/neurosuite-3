@@ -837,9 +837,12 @@ void KlustersApp::createMenus()
                       mSetObliqueBasis });
     fill(reclusterMenu, { mReCluster, mReclusterMedian, mReclusterChannelVar, mReclusterAgainst, mReclusterFiberKit, nullptr });
     reclusterMenu->addMenu(mReclusterEngineMenu);
-    fill(spikesMenu, { mRealignSpikes, nullptr, mSortSpikesByTime, mSyncFeatureSpaces, nullptr,
+    // Sync Feature Spaces last, on its own: a repair command since the other spaces
+    // follow a realign and a space that is behind is synced when it is shown.
+    fill(spikesMenu, { mRealignSpikes, nullptr, mSortSpikesByTime, nullptr,
                        mSupersampleX2, mSupersampleX4, mExportBaseRate, nullptr,
-                       mGenerateProbeDrift, mApplyDriftSiblings });
+                       mGenerateProbeDrift, mApplyDriftSiblings, nullptr,
+                       mSyncFeatureSpaces });
     // Hierarchy sits with the other editing menus, before Tools.
     menuBar()->insertMenu(toolsMenu->menuAction(), hierarchyMenu);
     //Custom connections

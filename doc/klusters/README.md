@@ -250,8 +250,9 @@ and Sync Feature Spaces refuses. Open the group through a space that is
 current (`klusters <group> <stage> <method>`), where this one is marked behind
 and synced when shown, or extract and project it again.
 
-**Spikes → Sync Feature Spaces** brings every other space up
-to date: it re-extracts each waveform file the `.clu` space does not use from
+**Spikes → Sync Feature Spaces** (the last entry of the menu: with the follow
+and the sync of a space that is behind, it is seldom needed) brings every other space up
+to date at once: it re-extracts each waveform file the `.clu` space does not use from
 the `.fil` at the current spike times (once, however many spaces read it) and
 re-projects every other space's `.fet` through its own `.pca` basis (lag `_D`
 spaces included). To do this automatically, turn on **Preferences →
