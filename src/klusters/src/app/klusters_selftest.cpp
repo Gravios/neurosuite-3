@@ -67,6 +67,13 @@
  *        {"undo": true} / {"redo": true} Edit > Undo / Redo; report the steps left each way and the status line
  *        {"undoState": true}             the steps Undo and Redo can take now
  *        {"alignAll": true}              Clusters > Realign, confirmed
+ *        {"featureDrag": {...}}          a press-drag-release on the active cluster view with real mouse
+ *                                        events: "at": [x, y] (fractions of the view), "button": "right" |
+ *                                        "left", "ctrl": bool, "moves": [[dx, dy], ...] (pixels from the
+ *                                        press); reports the world rectangle shown before, after each
+ *                                        move and after the release, the view's size, the press pixel,
+ *                                        and whether a popup opened; "describe": "<id>" adds that
+ *                                        command of the binding registry (category, label, chord)
  *        {"cancelJob": true}             Edit > Cancel Running Job; reports whether there was one to cancel
  *        {"actionsEnabled": true}        the command ids that can be triggered now and those that
  *                                        cannot, and which jobs run
@@ -652,6 +659,53 @@ bool KlustersApp::selfTestRunStep(const QJsonObject& step, QJsonObject& result)
             slotRecommendationActivated(ids);
         }
         result.insert(QStringLiteral("consideredDwell"), doc->consideredMinDwell());
+        return true;
+    }
+    if (step.contains(QStringLiteral("featureDrag"))) {
+        ClusterView* cv = activeClusterView();
+        if (!cv) { result.insert(QStringLiteral("error"), QStringLiteral("no cluster view")); return false; }
+        const QJsonObject o = step.value(QStringLiteral("featureDrag")).toObject();
+        const QJsonArray at = o.value(QStringLiteral("at")).toArray();
+        const QPointF p0(std::round(at.at(0).toDouble(0.5) * cv->width()), std::round(at.at(1).toDouble(0.5) * cv->height()));
+        const Qt::MouseButton button = o.value(QStringLiteral("button")).toString() == QLatin1String("left") ? Qt::LeftButton : Qt::RightButton;
+        const Qt::KeyboardModifiers mods = o.value(QStringLiteral("ctrl")).toBool(true) ? Qt::ControlModifier : Qt::NoModifier;
+        const QPointF origin = cv->mapToGlobal(QPoint(0, 0));
+        auto world = [cv]() {
+            const QRect r = cv->shownWorld();
+            return QJsonArray{ r.left(), r.top(), r.right(), r.bottom() };
+        };
+        bool popup = false;
+        auto closePopup = [&popup]() {
+            if (QWidget* w = QApplication::activePopupWidget()) { popup = true; w->close(); }
+        };
+        result.insert(QStringLiteral("size"), QJsonArray{ cv->width(), cv->height() });
+        result.insert(QStringLiteral("press"), QJsonArray{ p0.x(), p0.y() });
+        result.insert(QStringLiteral("before"), world());
+        QTimer::singleShot(0, this, closePopup);              // a menu that execs would block the step
+        QMouseEvent press(QEvent::MouseButtonPress, p0, p0 + origin, button, button, mods);
+        QApplication::sendEvent(cv, &press);
+        closePopup();
+        QJsonArray moved;
+        QPointF last = p0;
+        for (const QJsonValue& v : o.value(QStringLiteral("moves")).toArray()) {
+            last = p0 + QPointF(v.toArray().at(0).toDouble(), v.toArray().at(1).toDouble());
+            QMouseEvent move(QEvent::MouseMove, last, last + origin, Qt::NoButton, button, mods);
+            QApplication::sendEvent(cv, &move);
+            moved.append(world());
+        }
+        result.insert(QStringLiteral("moved"), moved);
+        QMouseEvent release(QEvent::MouseButtonRelease, last, last + origin, button, Qt::NoButton, mods);
+        QApplication::sendEvent(cv, &release);
+        closePopup();
+        result.insert(QStringLiteral("after"), world());
+        result.insert(QStringLiteral("popup"), popup);
+        result.insert(QStringLiteral("cursor"), static_cast<int>(cv->cursor().shape()));
+        if (o.contains(QStringLiteral("describe")))
+            for (const input::Command& c : input::registry().commands())
+                if (c.id == o.value(QStringLiteral("describe")).toString())
+                    result.insert(QStringLiteral("command"), QJsonObject{
+                        { QStringLiteral("category"), c.category }, { QStringLiteral("label"), c.label },
+                        { QStringLiteral("scope"), c.scopeId }, { QStringLiteral("chord"), c.defaultChord.displayString() } });
         return true;
     }
     if (step.contains(QStringLiteral("multiLasso"))) {

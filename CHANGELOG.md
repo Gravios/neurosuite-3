@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-03 | [klusters: Ctrl+right-drag zooms the cluster view's horizontal axis](#2026-12-03--klusters-ctrlright-drag-zooms-the-cluster-views-horizontal-axis) |
 | 2026-12-03 | [klusters: Sync Feature Spaces is the last entry of the Spikes menu](#2026-12-03--klusters-sync-feature-spaces-is-the-last-entry-of-the-spikes-menu) |
 | 2026-12-03 | [klusters: a feature space behind the spike times is marked and synced when shown](#2026-12-03--klusters-a-feature-space-behind-the-spike-times-is-marked-and-synced-when-shown) |
 | 2026-12-03 | [klusters: Align All Clusters is Clusters > Realign](#2026-12-03--klusters-align-all-clusters-is-clusters--realign) |
@@ -450,6 +451,31 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-03 — klusters: Ctrl+right-drag zooms the cluster view's horizontal axis
+
+A new gesture in the feature view: hold Ctrl, press the right button and drag to stretch or compress the horizontal axis alone, about the point pressed.
+
+<details>
+<summary>Details</summary>
+
+**Why.** Requested: a zoom of the horizontal axis alone in the feature view, by Ctrl+right-drag. The view had Ctrl+wheel (both axes, about the cursor) and Ctrl+drag (pan); stretching one axis — time, when it is the abscissa — took a rubber-band or several steps.
+
+**Changes.**
+- New gesture `cluster.dragZoomX` in the cluster view's scope (`ClusterView::registerInput`): a **Ctrl+Right** press begins it (`beginDragZoomX`), the drag is `dragZoomXTo` from `mouseMoveEvent`, the release ends it. To the right of the press the abscissa is stretched by 2 per 120 pixels, to the left compressed; the ordinate is untouched; the world point pressed stays under its pixel. Everything is computed from the window of the press, so dragging back restores it exactly. `ZoomWindow::setVisible` keeps the window inside the world and its zoom limits.
+- It works in every mode (a lasso tool on, the lineage overlay) and in the oblique / t-SNE embedding, where the embedding's view is narrowed. The cursor is the horizontal-resize one during the drag. Ctrl is needed for the press only.
+- The press is rebindable: Preferences → Input → Zoom → *Zoom horizontally*; it is in the shortcut list. A plain right press is unchanged (the radial menu; the lasso's undo-vertex; the overlay's menu).
+- Self-test harness: `{"featureDrag": {...}}` sends a press-drag-release with real mouse events to the active cluster view and reports the world rectangle shown after each move; `ClusterView::shownWorld()`.
+- The manual's Cluster Display section and mouse summary describe it.
+
+**Tested.** New selftest `klusters_selftest_feature_zoom_x` (14 checks), real mouse events on the synthetic session: 60 px to the right gives the press width / √2 and 120 px half of it; top and bottom never change, with a vertical component in the drag too; the world abscissa under the press stays under its pixel, pressed at the middle and at a quarter of the view; back at the press point the window is exactly the press's; the window stays as dragged after the release; 120 px to the left doubles the width, and at the world's extent it stays; no popup opens; the cursor is restored; the command is in the registry (scope, category, Ctrl+Right). NEGATIVE CONTROLS: a Ctrl+Right drag straight down changes nothing; a Ctrl+Left drag pans with the width unchanged; a plain Right press opens the menu and leaves the window. PLANTED BUG: zooming about the middle of the view instead of the point pressed fails the quarter-of-the-view check.
+The 123 Klusters ctests pass.
+
+**Not tested.** On a screen, with a real mouse (the events are sent to the view, which is 58 × 67 pixels in the headless run; the delivery of the moves by the window system after a press that the event filter consumed is Qt's implicit grab, not exercised here). The embedding (oblique / t-SNE) branch. With auto-scale on (`A`), where the view refits at each redraw as it does for the wheel zoom. The gesture rebound to another button.
+
+</details>
 
 ---
 

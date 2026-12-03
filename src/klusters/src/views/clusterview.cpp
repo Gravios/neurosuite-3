@@ -2038,6 +2038,45 @@ void ClusterView::beginCtrlPan(const QPoint& pos)
     setCursor(Qt::ClosedHandCursor);
 }
 
+void ClusterView::beginDragZoomX(const QPoint& pos, Qt::MouseButton button)
+{
+    dragZoomXArmed        = true;
+    dragZoomXButton       = button;
+    dragZoomXAnchorPx     = pos;
+    dragZoomXPressWindow  = static_cast<QRect>(window);
+    dragZoomXAnchorWorldX = viewportToWorld(pos.x(), pos.y()).x();
+    dragZoomXPressView    = tsneView_;
+    setCursor(Qt::SizeHorCursor);
+}
+
+void ClusterView::dragZoomXTo(const QPoint& pos)
+{
+    const double factor = std::exp2((pos.x() - dragZoomXAnchorPx.x()) / dragZoomXPxPerDoubling);
+    if (tsneMode) {
+        // The embedding's view is a fraction of the embedding: its width alone changes,
+        // the embedded abscissa pressed staying at its fraction of the viewport.
+        const QRect   vp = contentsRect();
+        const QRectF& v  = dragZoomXPressView;
+        const double fx = qBound(0.0, (dragZoomXAnchorPx.x() - vp.left()) / qMax(1.0, double(vp.width())), 1.0);
+        const double ax = v.left() + fx * v.width();
+        const double w  = qBound(0.02, v.width() / factor, 1.0);
+        setEmbeddingView(QRectF(ax - fx * w, v.top(), w, v.height()));
+        return;
+    }
+    const QRect& wr = dragZoomXPressWindow;
+    const double W  = static_cast<double>(wr.right()) - wr.left();
+    if (W <= 0.0) return;
+    const double fx = (static_cast<double>(dragZoomXAnchorWorldX) - wr.left()) / W;
+    const double Wn = W / factor;
+    const double l  = static_cast<double>(dragZoomXAnchorWorldX) - fx * Wn;
+    // (ZoomWindow keeps the window inside the world and within its zoom limits.)
+    if (window.setVisible(static_cast<float>(l), static_cast<float>(wr.top()),
+                          static_cast<float>(l + Wn), static_cast<float>(wr.bottom()))) {
+        invalidate(REDRAW);
+        update();
+    }
+}
+
 int ClusterView::lineageBoundaryGrabAt(const QPoint& vp)
 {
     // The exact grab test the old Shift+Left press branch used.
@@ -2306,6 +2345,32 @@ void ClusterView::registerInput(input::BindingRegistry& reg)
     };
     reg.addCommand(zout);
 
+    // Horizontal drag-zoom: Ctrl+Right (AtLeast+Ctrl) begins it, in every mode, in the
+    // scatter and in the embedding.  Gesture kind: begin only; the body is dragZoomXTo from
+    // mouseMoveEvent, the disarm in mouseReleaseEvent.  A right press reaches the registry
+    // from KlustersView's event filter (before this view's mousePressEvent), where this
+    // resolves ahead of the App scope's plain-Right radial menu; the lasso's undo-vertex
+    // (plain Right, Exact) and the lineage overlay's menu (an unbound Right) are not it.
+    input::Command zx;
+    zx.id       = QStringLiteral("cluster.dragZoomX");
+    zx.scopeId  = QStringLiteral("view.cluster.scatter");
+    zx.label    = tr("Zoom horizontally (drag right: in, left: out)");
+    zx.category = tr("Zoom");
+    zx.kind     = input::Kind::Gesture;
+    zx.defaultChord = input::Chord::button(Qt::RightButton, Qt::ControlModifier,
+                                           input::Phase::Press, input::ModMatch::AtLeast);
+    zx.enabled  = [](const input::Ctx& c){
+        return qobject_cast<ClusterView*>(c.view) != nullptr && c.event
+            && c.event->type() == QEvent::MouseButtonPress;
+    };
+    zx.invoke   = [](const input::Ctx& c){
+        auto* cv = qobject_cast<ClusterView*>(c.view);
+        if (cv && c.event)
+            cv->beginDragZoomX(static_cast<QMouseEvent*>(c.event)->position().toPoint(),
+                               static_cast<QMouseEvent*>(c.event)->button());
+    };
+    reg.addCommand(zx);
+
     // ── The polygon-lasso presses (the four selection modes) ─────────────────────────
     // Shared by the feature scatter and the t-SNE embedding — selectionPoint() handles
     // both coordinate spaces.  A ToolMode scope live only in those modes, so its plain
@@ -2459,6 +2524,13 @@ void ClusterView::mousePressEvent(QMouseEvent* e){
 }
 
 void ClusterView::mouseReleaseEvent(QMouseEvent* event){
+    // End a horizontal drag-zoom (cluster.dragZoomX): the window stays as dragged.
+    if (dragZoomXArmed && event->button() == dragZoomXButton) {
+        dragZoomXArmed = false;
+        applyModeCursor();
+        event->accept();
+        return;
+    }
     // Lineage overlay (§11.3): finish a Shift+left-drag of a region boundary.
     if (lineageDragBoundary_ >= 0) {
         const int i = lineageDragBoundary_; lineageDragBoundary_ = -1;
@@ -3848,6 +3920,14 @@ void ClusterView::mouseMoveEvent(QMouseEvent* e){
             lineageLassoDragged_ = true;
         lineageLassoRect_ = QRect(lineageLassoAnchor_, vp).normalized();
         if (lineageLassoDragged_) { invalidate(REFRESH); update(); }
+        e->accept();
+        return;
+    }
+    // Horizontal drag-zoom (cluster.dragZoomX), in the scatter and in the embedding.  The
+    // modifier is needed for the press only.
+    if (dragZoomXArmed) {
+        if (e->buttons() & dragZoomXButton) dragZoomXTo(e->position().toPoint());
+        else { dragZoomXArmed = false; applyModeCursor(); }       // its release went elsewhere
         e->accept();
         return;
     }

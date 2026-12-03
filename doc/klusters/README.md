@@ -565,7 +565,8 @@ The defaults for the most-used actions:
 
 Mouse, in the Cluster Display: with a lasso tool on, left-click adds a
 vertex, right-click removes the last one and middle-click closes the lasso.
-`Ctrl`+wheel zooms and `Ctrl`+drag pans (also in the matrices). Right-click
+`Ctrl`+wheel zooms and `Ctrl`+drag pans (also in the matrices);
+`Ctrl`+right-drag zooms the horizontal axis alone. Right-click
 elsewhere opens the [radial menu](#radial-context-menu-experimental).
 
 ---
@@ -681,6 +682,7 @@ Displays spike feature vectors as a 2-D scatter plot. The x and y axes are selec
 - **Point size**: `=` / `Shift+=` to increase; `-` to decrease.
 - **Lasso**: with a cutting tool on (New Cluster, Split Clusters, Delete Artifact / Noisy Spikes), left-click adds a vertex, right-click removes the last one, and middle-click closes the polygon.
 - **Zoom and pan**: `Ctrl`+wheel zooms toward the cursor, `Ctrl`+drag pans, and a double-click shows everything again. `A` toggles auto-scale to the shown clusters.
+- **Horizontal zoom**: hold `Ctrl`, press the right button and drag: to the right stretches the horizontal axis (a factor of 2 per 120 pixels), to the left compresses it, and the vertical axis does not change. The point under the press stays where it is, and dragging back to it restores the view as it was. It works with a tool on, with the lineage overlay, and in the oblique / t-SNE embedding. The press is rebindable (Preferences → Input → Zoom → *Zoom horizontally*); `Ctrl` is needed for the press only.
 - **Pick a time**: with no tool on, a click scrolls the Trace Display to the nearest spike.
 
 Multiple Cluster Displays can be open simultaneously with different axis pairs, allowing quality assessment in several projection planes at once.

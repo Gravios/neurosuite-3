@@ -236,6 +236,19 @@ public:
      *  Invoked by the cluster.wheelZoomIn / cluster.wheelZoomOut Action commands; was inline
      *  in wheelEvent. */
     void wheelZoomAtCursor(bool zoomIn, const QPoint& viewportPos);
+    /** Begin a horizontal drag-zoom at viewport point @p pos with @p button held: the window (in the oblique /
+     *  t-SNE embedding, its view) as it is now and the world abscissa under the cursor are
+     *  kept, and the cursor becomes the horizontal-resize one.  The drag body is
+     *  dragZoomXTo (from mouseMoveEvent), the disarm in mouseReleaseEvent.  Invoked by the
+     *  cluster.dragZoomX Gesture command (Ctrl+Right by default). */
+    void beginDragZoomX(const QPoint& pos, Qt::MouseButton button);
+    /** The drag of beginDragZoomX has reached viewport point @p pos: the abscissa is zoomed
+     *  by 2 per dragZoomXPxPerDoubling pixels to the right of the press (out to its left),
+     *  from the window of the press, the point pressed staying under its pixel; the ordinate
+     *  is untouched. */
+    void dragZoomXTo(const QPoint& pos);
+    /** The world rectangle shown (the feature scatter's window; a self-test reads it). */
+    QRect shownWorld() const { return static_cast<QRect>(window); }
     /** The template class the lineage overlay edits (auto-seed + new regions).  Set
      *  by the template palette when a class is selected; defaults to 0.  When the
      *  overlay is engaged, switching class tiles that class and repaints. */
@@ -921,6 +934,15 @@ private:
     long   ctrlPanPressWorldX{0};   // world point under the cursor at press
     long   ctrlPanPressWorldY{0};   // (kept fixed so the grab point tracks the cursor)
     static constexpr int   ctrlPanDragThreshold{3};   // px before a press becomes a pan
+    // ── Horizontal drag-zoom (cluster.dragZoomX): everything is computed from the state
+    //    at the press, so a drag back to the press point restores the window exactly. ──
+    bool   dragZoomXArmed{false};
+    Qt::MouseButton dragZoomXButton{Qt::RightButton};   // the button that began it (it can be rebound)
+    QPoint dragZoomXAnchorPx;       // viewport pixel of the press
+    QRect  dragZoomXPressWindow;    // the world window at the press
+    long   dragZoomXAnchorWorldX{0};// world abscissa under the cursor at the press
+    QRectF dragZoomXPressView;      // the embedding's view at the press (oblique / t-SNE)
+    static constexpr double dragZoomXPxPerDoubling{120.0};   // px of drag per factor of 2
     static constexpr float ctrlWheelZoomStep{1.25f};  // zoom factor per wheel notch
 
 Q_SIGNALS:
