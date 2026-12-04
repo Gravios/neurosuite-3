@@ -79,11 +79,25 @@ struct UnitAnnotation {
         return parts.join(QStringLiteral(", "));
     }
 
-    /** Each field of @p a joined to this one's with "--" (a merge of units). */
+    /** One field of a merge of units: the values that say something, each once, joined with "--".
+     *  Empty with empty is empty, a value with empty or with itself is the value, and a value
+     *  already in the other (as one of its "--" parts) is not added again -- so merging unlabelled
+     *  units, or a unit into one with the same label, leaves no trace, and only a disagreement
+     *  ("good--messy") shows.  Before 2026-12-05 every field was joined, empty or not, and the
+     *  dashes grew by two with every merge ("--", "----", ...). */
+    static QString mergedField(const QString& x, const QString& y) {
+        QStringList parts;
+        for (const QString& v : {x, y})
+            for (const QString& p : v.split(QStringLiteral("--"), Qt::SkipEmptyParts))
+                if (!p.trimmed().isEmpty() && !parts.contains(p)) parts << p;
+        return parts.join(QStringLiteral("--"));
+    }
+
+    /** Each field merged with @p a's (a merge of units): see mergedField(). */
     UnitAnnotation mergedWith(const UnitAnnotation& a) const {
         const QStringList x = fields(), y = a.fields();
         QStringList out;
-        for (int i = 0; i < kFields; ++i) out << x.at(i) + QStringLiteral("--") + y.at(i);
+        for (int i = 0; i < kFields; ++i) out << mergedField(x.at(i), y.at(i));
         return fromFields(out);
     }
 

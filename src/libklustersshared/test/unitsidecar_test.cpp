@@ -47,6 +47,17 @@ int main()
               && back[0].division == "thalamus", "a unit with only a new field is written");
     }
 
+    {   // what Klusters' old merge left: every field "--", "----", ... -- it reads as empty, and is not written back
+        check(unitsidecar::parse("7\t26\t--\t--\t--\t--\t--\t--\t--\t--\t--\n"
+                                 "7\t237\t----\t----\t----\tgood--------\t--------\t--\t--\t--\t--\n"
+                                 "7\t5\t-\tpyr-int\t\t\t\n", back, &err) && back.size() == 3
+              && back[0].describesNothing() && back[1].structure.empty() && back[1].quality == "good--------"
+              && back[2].structure == "-" && back[2].type == "pyr-int",
+              "fields of dashes only read as empty; a single dash and a value with dashes are kept");
+        check(unitsidecar::format(back).find("\t26\t") == std::string::npos,
+              "a unit whose fields were all dashes is not written back");
+    }
+
     check(unitsidecar::pathFor("/d/rat.clu.stderiv_C5.3.mf") == "/d/rat.cli.stderiv_C5.3.mf", "name");
     check(unitsidecar::pathFor("/d/rat.clu.3") == "/d/rat.cli.3", "untagged name");
     check(unitsidecar::pathFor("/d.clu.x/rat.fet.3").empty(), "no .clu. in the file name");

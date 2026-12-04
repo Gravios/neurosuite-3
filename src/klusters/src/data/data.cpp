@@ -4124,7 +4124,7 @@ dataType Data::groupClusters(QList<int>& clustersToGroup){
             nbOfspikes.append(nbSpikesOfCluster);
 
             //Take care of the user information about the current cluster:
-            //every field of the merged units, joined with "--".
+            //each field's values joined with "--", each once (UnitAnnotation::mergedField).
             if(first){
                 newAnnotation = iterator.value().annotation();
                 first = false;

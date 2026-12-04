@@ -42,6 +42,11 @@ with eleven tab-separated fields, in the order of the YAML `units` table:
   Coordinate Framework; `regionId` then lets the hierarchy (structure ⊂
   region ⊂ division) be looked up instead of typed. UBERON IDs work across
   species.
+- Merging units in Klusters merges their fields: the values that say something, each once, joined with
+  `--` (`good` with nothing is `good`, `good` with `good` is `good`, `good` with `messy` is
+  `good--messy`).  Before 2026-12-05 every field was joined, empty or not, so merges of unlabelled
+  units wrote `--`, `----`, … into every field; a field of dashes only now reads as empty, and the
+  next save drops such units from the file.
 - A tab, newline, carriage return or backslash inside a field is written as
   `\t`, `\n`, `\r` or `\\`.
 - Units with every descriptive field empty are not written; a file with no

@@ -114,6 +114,13 @@ target_include_directories(klusters_test_undohistory PRIVATE ${_klu_inc} "${_sha
 target_link_libraries(klusters_test_undohistory PRIVATE Qt6::Core)
 add_test(NAME klusters_test_undohistory COMMAND klusters_test_undohistory)
 
+# What a merge of units does to their curator's fields (document/unitannotation.h; QtCore).
+add_executable(klusters_test_unitannotation unitannotation_test.cpp)
+target_compile_features(klusters_test_unitannotation PRIVATE cxx_std_20)
+target_include_directories(klusters_test_unitannotation PRIVATE ${_klu_inc})
+target_link_libraries(klusters_test_unitannotation PRIVATE Qt6::Core)
+add_test(NAME klusters_test_unitannotation COMMAND klusters_test_unitannotation)
+
 # What a realign reads of one cluster from .spk / .res / .fet (no session, no Qt).
 add_executable(klusters_test_realignio realignio_test.cpp "${_klu_src}/data/realignio.cpp")
 target_compile_features(klusters_test_realignio PRIVATE cxx_std_20)

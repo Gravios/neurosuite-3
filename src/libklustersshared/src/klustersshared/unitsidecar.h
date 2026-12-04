@@ -22,7 +22,9 @@
  * in the order of the YAML units table (the last four were added later; a
  * line with fewer fields reads them as empty, so v1 files read unchanged).  A tab, newline, carriage return or
  * backslash inside a field is written as \t, \n, \r or \\.  Units with every
- * descriptive field empty are not written.
+ * descriptive field empty are not written.  A field of dashes only ("--",
+ * "----", ...) reads as empty: Klusters before 2026-12-05 joined the fields of
+ * merged units with "--" even when they were empty, and such files exist.
  */
 #ifndef KLUSTERSSHARED_UNITSIDECAR_H
 #define KLUSTERSSHARED_UNITSIDECAR_H
@@ -71,6 +73,12 @@ inline std::string escape(const std::string& s)
         }
     }
     return o;
+}
+
+/** True for "--", "----", ...: what a merge of unlabelled units left before 2026-12-05. */
+inline bool onlyDashes(const std::string& s)
+{
+    return s.size() >= 2 && s.find_first_not_of('-') == std::string::npos;
 }
 
 inline std::string unescape(const std::string& s)
@@ -133,6 +141,8 @@ inline bool parse(const std::string& text, std::vector<Row>& rows, std::string* 
             return false;
         }
         f.resize(11);
+        for (std::size_t i = 2; i < f.size(); ++i)
+            if (onlyDashes(f[i])) f[i].clear();
         r.structure = unescape(f[2]);
         r.type = unescape(f[3]);
         r.isolationDistance = unescape(f[4]);
