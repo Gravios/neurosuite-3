@@ -31,6 +31,8 @@ the PCA refinement on that space's basis, skipped without it),
 `test_quit_saves_with_displays.py` (the window closed with unsaved changes and displays open:
 the save the quit asks for, then the close, without a crash, also when the close waits for a
 display's job; the spec's `closeWindow`),
+`test_sort_updates_matrices.py` (a sort updates the open curation matrices: each is up to date after
+it and shows what an explicit update shows; the step `menuCommand`),
 `test_auto_realign_size_limit.py` (the automatic realign leaves a cluster of the limit's size alone;
 after a merge into one, the smaller cluster's spikes are aligned to the larger's, which do not move),
 `test_feature_zoom_x.py` (Ctrl+right-drag zooms the cluster view's horizontal axis alone, about

@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-04 | [klusters: a sort updates the open curation matrices](#2026-12-04--klusters-a-sort-updates-the-open-curation-matrices) |
 | 2026-12-04 | [klusters: no crash at quit after the save it asks for (the displays are closed before the document)](#2026-12-04--klusters-no-crash-at-quit-after-the-save-it-asks-for-the-displays-are-closed-before-the-document) |
 | 2026-12-04 | [ndm_databank: refuses a two-probe session whose spike groups have no probeId; `sync` moves groups to their probe](#2026-12-04--ndm_databank-refuses-a-two-probe-session-whose-spike-groups-have-no-probeid-sync-moves-groups-to-their-probe) |
 | 2026-12-03 | [docs: handbook.html regenerated (the Requirements paragraph re-wrapped)](#2026-12-03--docs-handbookhtml-regenerated-the-requirements-paragraph-re-wrapped) |
@@ -457,6 +458,30 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-04 — klusters: a sort updates the open curation matrices
+
+Sorting the clusters (Clusters > Sort Clusters) renumbers them, which left the open error, template and residual matrices out of date until U was pressed. A sort now updates every open curation matrix, in every display.
+
+<details>
+<summary>Details</summary>
+
+**Why.** A sort renumbers the clusters, and every open curation matrix (error, template, residual) was then left out of date, its rows under the old ids, until `U` was pressed. Only Reorder by Similarity (`Shift+S`) asked for the update, and only in the display shown.
+
+**What changed.**
+- `KlustersDoc::reorderClustersByPermutation`, the renumbering every sort ends in, calls `updateSimilarityMatrices()` after the rename: the update an edit asks for, of all four matrices in every display. Nothing is computed where no matrix is open, and a matrix hold defers it as for an edit.
+- Reorder by Similarity no longer asks for the update itself (it would launch twice).
+- Harness: the step `{"menuCommand": "<id>"}` triggers a menu command as a click on its entry; the `matrixView` step waits for a computation under way and reports `outOfDate`.
+
+**Checked.** `test_sort_updates_matrices.py`, three clusters that Sort by Spike Count renames, for each of the four matrices: up to date after the sort with nothing asked, and the same picture as after the sort and an explicit update; the same after Sort by Nearest-Neighbour Waveform (which calls the renumbering directly); Reorder by Similarity leaves the error and template matrices up to date; an error matrix whose display is not the one shown during the sort is up to date when shown again. NEGATIVE CONTROL (error, template, residual): Undo of the sort leaves the matrix out of date. PLANTED: without the new call 14 of the 29 checks fail (every one above that is not about the drift matrix). The other Klusters tests pass (127 in all).
+
+**Does not change.** A sort under the child scope (`V`): it renumbers nothing, and the matrices already follow its order. The drift matrix: it computes again whenever it is shown out of date, and a renumbering hides and shows the views, so it was up to date after a sort already. Undo and Redo of a sort ask for no update, as for any edit. Renumbering that is no sort (Renumber, the palette's `T`) is as before.
+
+**Not tested.** A real session, where the update's cost is that of `U` (the error matrix reuses its cached columns under the new ids; the template and residual matrices are computed again); a real display.
+
+</details>
 
 ---
 

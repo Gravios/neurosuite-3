@@ -659,5 +659,10 @@ int KlustersDoc::reorderClustersByPermutation(const QList<int>& requestedOrder,
     prepareUndo(fullOldToNew, fullNewToOld);
     applyClusterRename(partialOldToNew, &fullOldToNew);
 
+    // The rename left every open curation matrix out of date (its rows are under the old
+    // ids): update them, as an edit does, in every display.  Nothing launches where no
+    // matrix is open.  Every sort comes through here, so none has to ask for it.
+    updateSimilarityMatrices();
+
     return partialOldToNew.size();
 }

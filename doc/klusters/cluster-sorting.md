@@ -14,6 +14,11 @@ step that rewrites the `.clu` IDs and updates every view and the palette,
 via `reorderClustersByPermutation`). The curation log gets one **Sort All
 Clusters** (`SORT_ALL`) entry with the old → new id map.
 
+A renumbering sort leaves the open curation matrices (error, template,
+residual, drift) under the old ids, so it updates them, in every display,
+as `U` would; nothing is computed where no matrix is open. Undoing the
+sort does not: press `U`.
+
 ## Reorder by Similarity (`Shift+S`)
 
 Orders the non-special clusters so that similar ones are adjacent. Two

@@ -55,15 +55,20 @@
  *        {"matrixSelect": [ids]}         a click on a cell of a curation matrix ("add": true: Ctrl);
  *                                        reports the layer shown and both palettes' selections
  *        {"matrixView": {...}}           one of the four curation matrices ("which"), opened if "open",
- *                                        at "size": [w, h], computed if "update", then driven by "do":
+ *                                        at "size": [w, h], computed if "update" (else a computation
+ *                                        under way is waited for), then driven by "do":
  *                                        {"wheel": [x, y, delta]} (Ctrl+wheel), {"drag": [x0, y0, x1, y1]}
  *                                        (Ctrl+left), {"click": [x, y]}, {"follow": id}, {"state": [zoom,
  *                                        panX, panY]}; after each: the zoom and pan last
- *                                        announced, the clusters shown, a hash of the view's picture
+ *                                        announced, the clusters shown, a hash of the view's picture;
+ *                                        reports "computed", "outOfDate" and the matrix's "clusters"
  *        {"commandDump": true}           every menu command with its text, keys, tips and state, the
  *                                        binding registry's commands, and the edit lock's set
  *        {"configWrite": true}           write the configuration as read; {"prefKeys": [keys]} work Preferences by keys
  *        {"keyCommand": "<id>"}          run a key command of the binding registry; reports blocked / idsChanged
+ *        {"menuCommand": "<id>"}         trigger a menu command (COMMANDS_AND_PREFERENCES.md) as a click on
+ *                                        its entry would; reports known / commandEnabled / idsChanged
+ *                                        and the parents' "sizes" afterwards
  *        {"undo": true} / {"redo": true} Edit > Undo / Redo; report the steps left each way and the status line
  *        {"undoState": true}             the steps Undo and Redo can take now
  *        {"alignAll": true}              Clusters > Realign, confirmed
@@ -281,6 +286,14 @@ void selfTestDriveMatrix(View* view, const QJsonObject& o, QJsonObject& result, 
         while ((view->isThreadsRunning() || !view->hasComputedData()) && t.elapsed() < 60000)
             QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
         settle();
+    } else {
+        // A computation something else started (an edit, a sort) is let end: the report is
+        // of the matrix it leaves.
+        settle();
+        QElapsedTimer t; t.start();
+        while (view->isThreadsRunning() && t.elapsed() < 60000)
+            QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
+        settle();
     }
     const QPoint origin = view->mapToGlobal(QPoint(0, 0));
     for (const QJsonValue& v : o.value(QStringLiteral("do")).toArray()) {
@@ -338,6 +351,7 @@ void selfTestDriveMatrix(View* view, const QJsonObject& o, QJsonObject& result, 
     }
     QObject::disconnect(c);
     result.insert(QStringLiteral("computed"), view->hasComputedData());
+    result.insert(QStringLiteral("outOfDate"), view->isOutOfDate());
     QJsonArray ids;
     for (int id : view->matrixClusterList()) ids.append(id);
     result.insert(QStringLiteral("clusters"), ids);
@@ -1686,6 +1700,29 @@ bool KlustersApp::selfTestRunStep(const QJsonObject& step, QJsonObject& result)
         result.insert(QStringLiteral("blocked"), blocked);
         result.insert(QStringLiteral("commandEnabled"), on);
         result.insert(QStringLiteral("idsChanged"), before != ids());
+        return true;
+    }
+    if (step.contains(QStringLiteral("menuCommand"))) {
+        // {"menuCommand": "<id>"}: the menu entry of that command, triggered when it is enabled.
+        const QString id = step.value(QStringLiteral("menuCommand")).toString();
+        QAction* action = commandActions.value(id, nullptr);
+        auto ids = [this] {
+            QJsonArray a;
+            if (doc) for (dataType i : doc->parentData().clusterIds()) a.append(static_cast<int>(i));
+            return a;
+        };
+        const QJsonArray before = ids();
+        const bool on = action && action->isEnabled();
+        if (on) action->trigger();
+        QApplication::processEvents();
+        result.insert(QStringLiteral("menuCommand"), id);
+        result.insert(QStringLiteral("known"), action != nullptr);
+        result.insert(QStringLiteral("commandEnabled"), on);
+        result.insert(QStringLiteral("idsChanged"), before != ids());
+        QJsonObject sizes;                                  // a sort keeps the ids: who is where now
+        if (doc) for (dataType i : doc->parentData().clusterIds())
+            sizes.insert(QString::number(i), static_cast<double>(doc->parentData().nbOfSpikes(i)));
+        result.insert(QStringLiteral("sizes"), sizes);
         return true;
     }
     if (step.contains(QStringLiteral("cancelJob"))) {
