@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-04 | [ndm_databank: refuses a two-probe session whose spike groups have no probeId; `sync` moves groups to their probe](#2026-12-04--ndm_databank-refuses-a-two-probe-session-whose-spike-groups-have-no-probeid-sync-moves-groups-to-their-probe) |
 | 2026-12-03 | [docs: handbook.html regenerated (the Requirements paragraph re-wrapped)](#2026-12-03--docs-handbookhtml-regenerated-the-requirements-paragraph-re-wrapped) |
 | 2026-12-03 | [klusters: the automatic realign leaves large clusters alone; a merge aligns the smaller part to the larger](#2026-12-03--klusters-the-automatic-realign-leaves-large-clusters-alone-a-merge-aligns-the-smaller-part-to-the-larger) |
 | 2026-12-03 | [build: klusters_test_pluginregistry finds yaml-cpp](#2026-12-03--build-klusters_test_pluginregistry-finds-yaml-cpp) |
@@ -455,6 +456,26 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-04 — ndm_databank: refuses a two-probe session whose spike groups have no probeId; `sync` moves groups to their probe
+
+`ndm_databank migrate` put every spike group of a two-probe session under `units/probe_0001/`: the groups had no `probeId` in `spikeDetection.channelGroups`, and a group without one is taken as probe 0. It now refuses such a session, and a new `ndm_databank sync` moves groups already migrated into the probe directory their YAML names.
+
+<details>
+<summary>Details</summary>
+
+**Why.** On 2026-12-04 `ndm_databank migrate` on sirotaA-jg-000005-20120316 (96 channels, a 64-channel and a 32-channel probe, `probes:` listing both) moved groups 9-12 into `units/probe_0001/` with groups 1-8. The migration follows `spikeDetection.channelGroups[g-1].probeId`, 0 when absent (as `ParameterYamlReader::getProbeId`, so Klusters looks for the files there too); that YAML's spike groups did not carry it. A YAML that does not read was also taken as "every group on probe 0".
+
+**What changed.**
+- `migrate` to `units` refuses, moving nothing, when the YAML does not read, or the session has more than one probe (the YAML's `probes:`, or `<session>.probe.<id>.probe` files: that session's YAML predates `probes:`) while a spike group has no `probeId`. The message names each such group and, when the anatomical group with the same channels has a `probeId`, that value. A one-probe session needs none, as before.
+- `ndm_databank sync SESSION [--dry-run]` (units) moves each group's files into the directory its YAML names now: after a `probeId` was added or changed. Klusters working copies or a file in the way refuse it, as for `migrate`; a directory it empties is removed.
+- `migrate` and `sync` share the move / put-back code.
+
+**Checked.** `test_databank_migrate.py`: two probes with groups lacking `probeId` (refused, both anatomical probe ids named, nothing moved); an unreadable YAML (refused); a one-probe session without `probeId` (NEGATIVE CONTROL: migrates); a group migrated under probe 0 whose YAML then gains `probeId: 1` (`sync --dry-run` lists, `sync` moves its 7 files to `probe_0002`, the old directory removed, group 1 untouched, the group resolves). `test_databank_conformance.sh` unchanged (94 checks).
+
+</details>
 
 ---
 

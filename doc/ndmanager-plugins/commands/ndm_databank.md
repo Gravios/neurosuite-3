@@ -5,6 +5,7 @@
 ```bash
 ndm_databank show SESSION
 ndm_databank migrate SESSION [--to LAYOUT] [--dry-run]
+ndm_databank sync SESSION [--dry-run]
 ```
 
 `SESSION` is the session base (`<dir>/<session>`) or its `.yaml`.
@@ -16,6 +17,8 @@ ndm_databank migrate SESSION [--to LAYOUT] [--dry-run]
 - `show` prints the layout.
 - `migrate` moves the files of every spike group and writes the `databank:`
   key into the YAML.
+- `sync` moves the files of each spike group into the probe directory the YAML
+  names for it now.
 
 ## Description
 
@@ -39,7 +42,21 @@ YAML lists, plus any group that has files.
 `LAYOUT` (default `units`). Working copies and stages (`.clu.standard.2.fc_unmix`)
 move with their group. Session-wide files (`.dat`, `.fil`, `.lfp`, `.yaml`,
 `.nrs`, …) and other sessions' files stay where they are. Each group goes
-under the probe the YAML gives it, or probe 0 when the YAML has none.
+under the probe its `spikeDetection.channelGroups` entry gives it (`probeId`),
+or probe 0 when it has none.
+
+**`sync`** (`units` only) moves each spike group's files into the directory the
+YAML names for it now: run it after a group's `probeId` was added or changed.
+A group directory it empties is removed. The same refusals as `migrate` apply,
+and `--dry-run` lists the moves.
+
+**Probes.** `migrate` to `units` and `sync` refuse, and move nothing, when the
+YAML does not read, or when the session has more than one probe (the YAML's
+`probes:`, or `<session>.probe.<id>.probe` files beside it) and a spike group has
+no `probeId`: such a group would be put under probe 0. The message
+names each such group and, when the anatomical group with the same channels has
+a `probeId`, that value. Add it to the spike group (`ndm_setupgroups` writes it)
+and run the command again. A session with one probe needs no `probeId`.
 
 Nothing moves in two cases:
 

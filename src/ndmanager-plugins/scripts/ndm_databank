@@ -5,6 +5,7 @@ ndm_databank — a session's databank layout: show it, or move the session to an
 Usage:
     ndm_databank show SESSION
     ndm_databank migrate SESSION [--to LAYOUT] [--dry-run]
+    ndm_databank sync SESSION [--dry-run]
 
 SESSION is the session base (<dir>/<session>), or its .yaml.
 
@@ -24,6 +25,14 @@ migrate  moves every spike group's files (working copies and stages included) in
          a group has Klusters working copies (.pending: the session is open).  A move
          that fails puts back what it moved; the YAML is written last, so the session
          is in one layout or the other.  --dry-run lists the moves.
+sync     (units) moves each spike group's files into the probe directory the session YAML
+         names for it now: after a group's probeId was added or changed in
+         spikeDetection.channelGroups.  The same refusals as migrate; emptied
+         directories are removed.
+
+migrate and sync refuse a YAML that does not read, and a session with more than one probe
+(the YAML's probes:, or <session>.probe.<id>.probe files) while a spike group has no probeId:
+such a group would go under probe 0.
 
 Exits 0 on success, 1 on a refusal or failure, 2 on a usage error.
 """
@@ -85,6 +94,130 @@ def show(s):
     return 0
 
 
+def _channel_set(chs):
+    out = set()
+    for c in chs or []:
+        c = c.get("id") if isinstance(c, dict) else c
+        if isinstance(c, int) and not isinstance(c, bool):
+            out.add(c)
+    return frozenset(out)
+
+
+def probe_problems(yaml_path):
+    """Why the YAML's probe of each spike group cannot be trusted for a units layout: it does
+    not read, or the session has several probes (the YAML's probes:, or <session>.probe.<id>.probe
+    files) and a spike group has no probeId (it would be taken as probe 0).  For such a group the anatomical group with the same channels is named when it
+    has a probeId.  Empty when there is nothing to say."""
+    doc, _ = nio._load_yaml(yaml_path)
+    if not isinstance(doc, dict):
+        return ["%s does not read as YAML: the probe of no spike group is known" % yaml_path]
+    probes = doc.get("probes") or []
+    ids = {p.get("probeId", 0) for p in probes if isinstance(p, dict)} if isinstance(probes, list) else set()
+    # an older YAML without probes: -- the session's probe files say how many there are
+    d, name = os.path.dirname(yaml_path) or ".", os.path.basename(yaml_path)[:-5]
+    for f in os.listdir(d):
+        m = re.match(re.escape(name) + r"\.probe\.(\d+)\.probe$", f)
+        if m:
+            ids.add(int(m.group(1)))
+    if len(ids) < 2:
+        return []
+    sd = (doc.get("spikeDetection") or {}).get("channelGroups") or [] if isinstance(doc.get("spikeDetection"), dict) else []
+    anat = (doc.get("anatomicalDescription") or {}).get("channelGroups") or [] \
+        if isinstance(doc.get("anatomicalDescription"), dict) else []
+    anat_probe = {}
+    for a in anat:
+        if isinstance(a, dict) and "probeId" in a:
+            anat_probe.setdefault(_channel_set(a.get("channels")), a["probeId"])
+    out = []
+    for i, g in enumerate(sd, 1):
+        if isinstance(g, dict) and "probeId" not in g:
+            hint = anat_probe.get(_channel_set(g.get("channels")))
+            out.append("spike group %d has no probeId (the session has probes %s)%s" % (
+                i, ", ".join(str(x) for x in sorted(ids, key=str)),
+                "" if hint is None else "; the anatomical group with its channels says probeId: %s" % hint))
+    return out
+
+
+def check_probes(s):
+    problems = probe_problems(s.yaml_path())
+    if problems:
+        for p in problems:
+            print("ndm_databank: " + p, file=sys.stderr)
+        die("nothing moved: give every spike group its probeId in spikeDetection.channelGroups "
+            "(ndm_setupgroups writes it), then run this again")
+
+
+def apply_moves(s, moves, refusals, dry_run, what):
+    """Move (src, dst) pairs, or refuse them all; put back what moved when one fails.  Returns
+    the pairs moved ([] on a dry run)."""
+    if refusals:
+        for r in refusals:
+            print("ndm_databank: " + r, file=sys.stderr)
+        die("nothing moved")
+    for src, dst in moves:
+        print("%s -> %s" % (os.path.relpath(src, s.dir), os.path.relpath(dst, s.dir)))
+    if dry_run:
+        print("(dry run: %d file%s%s)" % (len(moves), "" if len(moves) == 1 else "s", what))
+        return []
+    done = []
+    try:
+        for src, dst in moves:
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            os.rename(src, dst)
+            done.append((src, dst))
+    except OSError as e:
+        for src, dst in reversed(done):
+            try:
+                os.rename(dst, src)
+            except OSError as e2:
+                print("ndm_databank: could not put back %s: %s" % (dst, e2), file=sys.stderr)
+        die("the move failed (%s); the files moved are back where they were" % e)
+    return done
+
+
+def remove_emptied(s, done):
+    for src, _ in done:
+        d = os.path.dirname(src)
+        while os.path.abspath(d) != os.path.abspath(s.dir) and os.path.isdir(d) and not os.listdir(d):
+            os.rmdir(d)
+            d = os.path.dirname(d)
+
+
+def sync(s, dry_run):
+    """Each group's files into the directory the YAML names for it now (units)."""
+    if not s.ok:
+        die(s.problem)
+    if s.layout.name == "flat":
+        print("%s is flat: its directories do not name probes; nothing to move" % s.base())
+        return 0
+    check_probes(s)
+    moves, refusals = [], []
+    for g in groups_of(s):
+        want = s.group_dir(g)
+        for rel in s.layout.existing_group_dirs(s.dir, g):
+            src_dir = os.path.join(s.dir, rel) if rel else s.dir
+            if os.path.abspath(src_dir) == os.path.abspath(want):
+                continue
+            files = nio.group_files(nio.Session(src_dir, s.name), g)
+            if any(f.endswith((".pending", ".pending.sync", ".pending.tmp", ".saving")) for f in files):
+                refusals.append("group %d has Klusters working copies in %s: close the session first" % (g, rel))
+                continue
+            for f in files:
+                to_path = os.path.join(want, os.path.basename(f))
+                if os.path.exists(to_path):
+                    refusals.append("%s exists already" % os.path.relpath(to_path, s.dir))
+                moves.append((f, to_path))
+    if not moves and not refusals:
+        print("%s: every spike group is in the directory its YAML names" % s.base())
+        return 0
+    done = apply_moves(s, moves, refusals, dry_run, "")
+    if dry_run:
+        return 0
+    remove_emptied(s, done)
+    print("%s: %d file%s moved to their groups' probe directories" % (s.base(), len(done), "" if len(done) == 1 else "s"))
+    return 0
+
+
 def write_databank(yaml_path, layout, version):
     """Put databank: {layout, version} into the YAML, replacing the key it has (flow or
     block), else after the parameters block; the rest of the text is kept as it is."""
@@ -128,6 +261,8 @@ def migrate(s, to, dry_run):
     if s.layout.name == target.name:
         print("%s is %s already; nothing to move" % (s.base(), to))
         return 0
+    if target.name != "flat":
+        check_probes(s)
     dest = nio.Session(s.dir, s.name, target)
     dest.probe_of_group = dict(s.probe_of_group)
     moves, refusals = [], []
@@ -143,22 +278,10 @@ def migrate(s, to, dry_run):
             if os.path.exists(to_path):
                 refusals.append("%s exists already" % os.path.relpath(to_path, s.dir))
             moves.append((f, to_path))
-    if refusals:
-        for r in refusals:
-            print("ndm_databank: " + r, file=sys.stderr)
-        die("nothing moved")
-    for src, dst in moves:
-        print("%s -> %s" % (os.path.relpath(src, s.dir), os.path.relpath(dst, s.dir)))
+    done = apply_moves(s, moves, refusals, dry_run, ", the YAML would say %s" % nio.databank_line(to, 1))
     if dry_run:
-        print("(dry run: %d file%s, the YAML would say %s)" % (len(moves), "" if len(moves) == 1 else "s",
-                                                              nio.databank_line(to, 1)))
         return 0
-    done = []
     try:
-        for src, dst in moves:
-            os.makedirs(os.path.dirname(dst), exist_ok=True)
-            os.rename(src, dst)
-            done.append((src, dst))
         write_databank(s.yaml_path(), to, 1)
     except OSError as e:
         for src, dst in reversed(done):
@@ -166,13 +289,9 @@ def migrate(s, to, dry_run):
                 os.rename(dst, src)
             except OSError as e2:
                 print("ndm_databank: could not put back %s: %s" % (dst, e2), file=sys.stderr)
-        die("the move failed (%s); the files moved are back where they were" % e)
+        die("the YAML could not be written (%s); the files moved are back where they were" % e)
     # group directories the move emptied (units -> flat)
-    for src, _ in done:
-        d = os.path.dirname(src)
-        while os.path.abspath(d) != os.path.abspath(s.dir) and os.path.isdir(d) and not os.listdir(d):
-            os.rmdir(d)
-            d = os.path.dirname(d)
+    remove_emptied(s, done)
     print("%s: %d file%s moved; databank layout %s, version 1" % (s.base(), len(done), "" if len(done) == 1 else "s", to))
     return 0
 
@@ -182,7 +301,7 @@ def main(argv):
         print(__doc__.strip())
         return 0
     cmd, rest = argv[0], argv[1:]
-    if cmd not in ("show", "migrate") or not rest:
+    if cmd not in ("show", "migrate", "sync") or not rest:
         print(__doc__.strip(), file=sys.stderr)
         return 2
     to, dry = "units", False
@@ -202,7 +321,9 @@ def main(argv):
         print(__doc__.strip(), file=sys.stderr)
         return 2
     s = nio.session_of_base(session_base(args[0]))
-    return show(s) if cmd == "show" else migrate(s, to, dry)
+    if cmd == "show":
+        return show(s)
+    return sync(s, dry) if cmd == "sync" else migrate(s, to, dry)
 
 
 if __name__ == "__main__":

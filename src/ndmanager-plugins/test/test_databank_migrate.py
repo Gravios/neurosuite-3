@@ -54,6 +54,19 @@ spikeDetection:
       probeId: 1
 """
 
+PROBES = """probes:
+  - probeId: 0
+    channelOffset: 0
+  - probeId: 1
+    channelOffset: 4
+anatomicalDescription:
+  channelGroups:
+    - channels: [{id: 0, skip: 0}, {id: 1, skip: 0}, {id: 2, skip: 0}, {id: 3, skip: 0}]
+      probeId: 0
+    - channels: [{id: 4, skip: 0}, {id: 5, skip: 0}, {id: 6, skip: 0}, {id: 7, skip: 0}]
+      probeId: 1
+"""
+
 WIDE = ["s.dat", "s.fil", "s.nrs", "t.clu.standard.1", "s.dat.drift.1", "s.probe.0.probe", "s.evt.1",
         "s.emg.1", "s.res.emg.1", "s.spk.emg.0"]                                   # EMG: named by probe
 GROUP = ["s.%s.standard.%d" % (t, g) for g in (1, 2) for t in ("res", "spk", "clu", "fet")] + \
@@ -165,6 +178,72 @@ def main():
               "a block-form key is replaced, not doubled", y)
         r = run("migrate", base, "--to", "hives")
         check(r.returncode == 1 and "not known" in r.stderr, "a layout not known is refused")
+
+    # two probes listed, a spike group without probeId (2026-12-04: groups 9-12 of a two-probe
+    # session went under probe_0001): migrate refuses, naming the anatomical group's probeId
+    with tempfile.TemporaryDirectory() as d:
+        make(d)
+        base = os.path.join(d, "s")
+        two = YAML.replace("      probeId: 1\n", "") + PROBES
+        with open(base + ".yaml", "w") as fh:
+            fh.write(two)
+        before = tree(d)
+        r = run("migrate", base)
+        check(r.returncode == 1 and "spike group 2 has no probeId" in r.stderr and "says probeId: 1" in r.stderr
+              and "spike group 1 has no probeId" in r.stderr and "says probeId: 0" in r.stderr
+              and tree(d) == before and open(base + ".yaml").read() == two,
+              "two probes, groups without probeId: migrate refuses, names each anatomical probeId, moves nothing",
+              r.stderr)
+        with open(base + ".yaml", "w") as fh:
+            fh.write("spikeDetection: [\n")
+        r = run("migrate", base)
+        check(r.returncode == 1 and tree(d) - {"s.yaml"} == before - {"s.yaml"},
+              "a YAML that does not read: migrate refuses, moves nothing", r.stderr)
+        # an older YAML: no probes: section, but two probe files beside it
+        with open(base + ".yaml", "w") as fh:
+            fh.write(YAML.replace("      probeId: 1\n", ""))
+        open(base + ".probe.1.probe", "w").close()
+        r = run("migrate", base)
+        check(r.returncode == 1 and "spike group 2 has no probeId (the session has probes 0, 1)" in r.stderr
+              and not os.path.exists(os.path.join(d, "units")),
+              "no probes: section but s.probe.0.probe and s.probe.1.probe: migrate refuses", r.stderr)
+        os.remove(base + ".probe.1.probe")
+        # NEGATIVE CONTROL: one probe listed and no probeId anywhere is a one-probe session -- migrates
+        with open(base + ".yaml", "w") as fh:
+            fh.write(YAML.replace("      probeId: 1\n", "") + PROBES.split("  - probeId: 1")[0])
+        r = run("migrate", base, "--dry-run")
+        check(r.returncode == 0 and "units/probe_0001/spk_group_0002/" in r.stdout,
+              "NEGATIVE CONTROL: one probe and no probeId: migrates, group 2 under probe_0001", r.stderr)
+
+    # sync: the session migrated with group 2 on probe 0; the YAML then gains its probeId 1
+    with tempfile.TemporaryDirectory() as d:
+        make(d)
+        base = os.path.join(d, "s")
+        with open(base + ".yaml", "w") as fh:
+            fh.write(YAML.replace("      probeId: 1\n", ""))
+        r = run("migrate", base)
+        check(r.returncode == 0 and os.path.isfile(os.path.join(d, "units/probe_0001/spk_group_0002/s.clu.standard.2")),
+              "sync setup: group 2 migrated under probe_0001", r.stderr)
+        r = run("sync", base)
+        check(r.returncode == 0 and "every spike group is in the directory" in r.stdout,
+              "sync with nothing to move says so", r.stdout + r.stderr)
+        y = open(base + ".yaml").read().replace("    - channels: [4, 5, 6, 7]\n      nSamples: 32\n",
+                                                 "    - channels: [4, 5, 6, 7]\n      nSamples: 32\n      probeId: 1\n")
+        y = y.replace("    - channels: [0, 1, 2, 3]\n      nSamples: 32\n",
+                      "    - channels: [0, 1, 2, 3]\n      nSamples: 32\n      probeId: 0\n")
+        with open(base + ".yaml", "w") as fh:
+            fh.write(y + PROBES)
+        g1 = sorted(os.listdir(os.path.join(d, "units/probe_0001/spk_group_0001")))
+        r = run("sync", base, "--dry-run")
+        check(r.returncode == 0 and "units/probe_0001/spk_group_0002/s.clu.standard.2 -> units/probe_0002/spk_group_0002/" in r.stdout
+              and os.path.isdir(os.path.join(d, "units/probe_0001/spk_group_0002")), "sync --dry-run lists the moves, moves nothing", r.stdout)
+        r = run("sync", base)
+        g2 = sorted(os.listdir(os.path.join(d, "units/probe_0002/spk_group_0002")))
+        check(r.returncode == 0 and len(g2) == 7 and not os.path.exists(os.path.join(d, "units/probe_0001/spk_group_0002"))
+              and sorted(os.listdir(os.path.join(d, "units/probe_0001/spk_group_0001"))) == g1,
+              "sync: group 2's 7 files to probe_0002, its old directory removed; NEGATIVE CONTROL: group 1 stays", r.stdout + r.stderr)
+        s2 = nio.locate_session(os.path.join(d, "units/probe_0002/spk_group_0002/s.clu.standard.2"))
+        check(s2.ok and s2.resolve("res", 2, "standard").found, "after sync the group resolves where the YAML puts it")
     print("FAILED" if fails else "PASSED", f"({fails} failure(s))" if fails else "")
     return 1 if fails else 0
 
