@@ -4,6 +4,14 @@
 run(klusters, clu, steps, workdir, **prefs) writes the spec, runs the binary with
 QT_QPA_PLATFORM=offscreen and NS3_KLUSTERS_SELFTEST, and returns the report dict
 (code, results).  KLUSTERS_BIN names the binary; the tests skip (exit 77) without it.
+
+Klusters leaves through its destructors once the steps are done, with no question asked.
+closeWindow=True in the prefs makes it leave as a curator does, by closing the window (the
+close event, the displays and the document closed); closeWindow="save" leaves the document as
+the steps left it and answers the "save it?" question Yes; closeWindow="saveDeferred" does that
+the way the close goes when a display's job is still running (the question, then the event
+that closes once the job is done).  rep["rc"] is the exit status either way (negative: killed
+by that signal).
 """
 import json
 import os

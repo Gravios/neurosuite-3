@@ -581,6 +581,7 @@ private:
     QJsonArray  selfTestResults_;
     QJsonArray  selfTestAnswerNo_;      ///< "answerNo" of the spec: boxes holding one of these texts get No
     QString     selfTestReport_;
+    int         selfTestCloseWindow_ = 0;   // spec "closeWindow": 1 leave by closing the window, 2 saving first, 3 saving first and deferred
     QTimer*     selfTestTimer_ = nullptr;
     int         selfTestIndex_ = 0;
     int         selfTestIdleTicks_ = 0;
@@ -1329,6 +1330,10 @@ private:
     /** Hold every usable space's .fet/.spk in memory (KlustersDoc::
      *  preloadFeatureSpaces), with a wait cursor and a status-bar note. */
     void preloadFeatureSpaces();
+    /** Delete every display (and reset the cluster palette): what a close of the document
+     *  does FIRST, so that no display is left to receive its jobs' results once the data is
+     *  gone.  File > Close and the quit use it. */
+    void closeDisplays();
     /** Say in the status bar (and the log) which feature spaces are behind the
      *  spike times, by the document's last check: after a document is opened. */
     void announceSpacesBehind();

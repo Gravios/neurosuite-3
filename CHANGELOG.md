@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-04 | [klusters: no crash at quit after the save it asks for (the displays are closed before the document)](#2026-12-04--klusters-no-crash-at-quit-after-the-save-it-asks-for-the-displays-are-closed-before-the-document) |
 | 2026-12-04 | [ndm_databank: refuses a two-probe session whose spike groups have no probeId; `sync` moves groups to their probe](#2026-12-04--ndm_databank-refuses-a-two-probe-session-whose-spike-groups-have-no-probeid-sync-moves-groups-to-their-probe) |
 | 2026-12-03 | [docs: handbook.html regenerated (the Requirements paragraph re-wrapped)](#2026-12-03--docs-handbookhtml-regenerated-the-requirements-paragraph-re-wrapped) |
 | 2026-12-03 | [klusters: the automatic realign leaves large clusters alone; a merge aligns the smaller part to the larger](#2026-12-03--klusters-the-automatic-realign-leaves-large-clusters-alone-a-merge-aligns-the-smaller-part-to-the-larger) |
@@ -456,6 +457,32 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-04 — klusters: no crash at quit after the save it asks for (the displays are closed before the document)
+
+Quitting Klusters with unsaved changes and answering Yes could end in a segmentation fault after the save: the document was closed with the displays still there, and a waveform view then read data that was gone. The displays are now deleted first, as File > Close does.
+
+<details>
+<summary>Details</summary>
+
+**Why.** On 2026-12-04 Klusters, quit on a migrated spike group with "re-extract on save" on, wrote the save's log line and then died with a segmentation fault. The quit closed the document with the displays still there (File > Close deletes them first), and a display then reached a document without data. Two routes, both reproduced and both with AddressSanitizer's trace ending in `Data::currentSnapshot` on a null `Data`:
+- The save the quit asks for ends, like any save, by rebuilding the residuals and, when they are shown, pushing them to the views. A waveform view starts a job whose result comes back as a posted event; `closeDocument()` deletes the data; the event, delivered after it, takes `WaveformView::customEvent` to `getWaveforms()`.
+- With a display's job still running at the quit, the close waits for it (`CloseDocumentEvent`). That event's handler closed the document itself and then called `close()`; the first display removed resizes the next one, and `WaveformView::resizeEvent` reads the data. Under load this is the usual route, and it is the likely one on a session of that size.
+
+**What changed.**
+- `KlustersApp::closeDisplays()` deletes the displays (each view fences its jobs and drops its posted events in its destructor), resets the palette and hides the cluster panel. The quit calls it before `closeDocument()`; File > Close uses it in place of its own loop.
+- The `CloseDocumentEvent` handler no longer closes the document: the `close()` or File > Close it goes on to does, after the displays, or leaves the document open with its displays when it has to wait again (a process still running). Nothing is asked twice: `canCloseView()` leaves the document unmodified.
+- Harness: `"closeWindow"` in the spec makes Klusters leave by closing its window (`true`), saving first when the question comes (`"save"`), or that with the close deferred as for a running job (`"saveDeferred"`); `rep["rc"]` is the exit status. Without it the run leaves through the destructors, as before, so the quit was not covered.
+
+**Checked.** `test_quit_saves_with_displays.py`: residuals shown, a waveform display, an edit, then the window closed with the save question answered Yes: exit status 0, the save logged, the files equal those of a Save followed by a normal exit; the same with the close deferred; the window closed after a Save; NEGATIVE CONTROL: the saved files differ from the session as built. Before the fix the first case ends with signal 11 and leaves `rx.clu.standard.1.rs.pending` behind. PLANTED: with `closeDisplays()` in place and the handler still closing the document, the deferred case ends with signal 11 every time, and the plain case in 9 of 12 runs on a loaded machine (the job still running); with the fix 12 of 12 pass there, and 8 of 8 on an AddressSanitizer build, without a report. The other Klusters tests pass (126).
+
+**Does not change.** What a save writes; File > Close; closing one display. The units layout plays no part: the same crash came with a flat session.
+
+**Not tested.** The session of the report, or a real display (the harness runs offscreen). Closing the last display (`slotDisplayClose`) still closes the document before it deletes that display, with nothing delivered in between; left as it is.
+
+</details>
 
 ---
 

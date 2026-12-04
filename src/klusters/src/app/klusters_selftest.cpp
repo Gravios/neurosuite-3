@@ -104,11 +104,16 @@
  * A modal dialog that opens during a step is closed (its default button) and
  * recorded in the step's result, so the run never hangs on one.  "answerNo": [texts]
  * in the spec: a message box whose title or text holds one of them gets No instead.
+ * "closeWindow" in the spec: once the steps are done Klusters leaves by closing its
+ * window, as a curator does (true), saving first when the question comes ("save"; or
+ * "saveDeferred", the close made to wait for a display's job as it does when one is still
+ * running); without it, through the destructors, with no question.
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 #include "neurosuite/core/drift_partition.hpp"   // uniformPartition (residualScan)
 #include "klusters.h"
+#include "threadhandoff.h"
 #include "klustersdoc.h"
 #include "klustersview.h"
 #include <qextendtabwidget.h>
@@ -178,6 +183,11 @@ void KlustersApp::startSelfTest(const QString& specPath)
         return;
     }
     // The preference the steps assume unless the spec says otherwise.
+    {   // "closeWindow": true, or "save" (see selfTestFinish)
+        const QJsonValue v = spec.value(QStringLiteral("closeWindow"));
+        selfTestCloseWindow_ = v.toString() == QLatin1String("save") ? 2
+                             : v.toString() == QLatin1String("saveDeferred") ? 3 : (v.toBool() ? 1 : 0);
+    }
     if (spec.contains(QStringLiteral("reextractOnSave")))
         configuration().setReextractSpikesOnSave(spec.value(QStringLiteral("reextractOnSave")).toBool());
     if (spec.contains(QStringLiteral("realignFromAnySpace")))
@@ -2315,7 +2325,33 @@ void KlustersApp::selfTestFinish(int code)
         if (out.open(QIODevice::WriteOnly | QIODevice::Truncate))
             out.write(QJsonDocument(rep).toJson());
     }
-    // Leave without the "save changes?" question: the files are what the steps wrote.
-    if (doc) doc->setModified(false);
-    QTimer::singleShot(0, qApp, [code]() { qApp->exit(code); });
+    // "closeWindow" in the spec: leave as the curator does, by closing the window (the
+    // close event, queryClose, the displays and the document closed, then whatever events
+    // that left behind), and not through the destructors only.  true: nothing to save.
+    // "save": the document is left as the steps left it, and the "save it?" question is
+    // answered Yes (the save the close asks for, then the close).  "saveDeferred": the same,
+    // the way the close goes when a display's job is still running at that moment: the
+    // question, then the CloseDocumentEvent that closes once the job is done.
+    const bool byClose   = selfTestCloseWindow_ != 0;
+    const bool saveFirst = selfTestCloseWindow_ >= 2;
+    const bool deferred  = selfTestCloseWindow_ == 3;
+    // Otherwise leave without the "save changes?" question: the files are what the steps wrote.
+    if (doc && !saveFirst) doc->setModified(false);
+    QTimer::singleShot(0, this, [this, code, byClose, saveFirst, deferred]() {
+        if (byClose) {
+            if (saveFirst) {
+                auto* yes = new QTimer(this);              // the question is modal: answered from a timer
+                connect(yes, &QTimer::timeout, this, []() {
+                    if (auto* box = qobject_cast<QMessageBox*>(QApplication::activeModalWidget()))
+                        if (QAbstractButton* b = box->button(QMessageBox::Yes)) b->click();
+                });
+                yes->start(50);
+            }
+            if (!deferred) close();
+            else if (doc && doc->canCloseView())           // as queryClose, its job still running
+                threadhandoff::post(this, doc->getCloseDocumentEvent(QStringLiteral("queryClose")));
+        }
+        // After the events the close left behind have run, as they do when a curator quits.
+        QTimer::singleShot(byClose ? 200 : 0, qApp, [code]() { qApp->exit(code); });
+    });
 }

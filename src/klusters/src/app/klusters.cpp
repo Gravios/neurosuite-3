@@ -3589,6 +3589,7 @@ bool KlustersApp::queryClose()
                     mPluginProcess = nullptr;
                     mPluginRunning = false;
                 }
+                closeDisplays();                 // before the document: see there
                 doc->closeDocument();
                 finishWorkingStage();
                 QApplication::restoreOverrideCursor();
@@ -3703,7 +3704,12 @@ void KlustersApp::customEvent (QEvent* event){
 
         //Try to close the document again
         if(doc->canCloseDocument(this,origin)){
-            doc->closeDocument();
+            // The document is closed by close() / slotFileClose() below, after the displays
+            // (closeDisplays), or left open with them when that close waits again (a process
+            // still running).  It was also closed here, first: the displays were then over a
+            // document without data, and the removal of the first one resized the next, a
+            // waveform view, into it (a segmentation fault).  Nothing is asked twice:
+            // canCloseView() left the document unmodified.
 
             //Execute what is need it after the close depending on the callingMethod
             if(origin == "queryClose"){
@@ -3756,6 +3762,34 @@ void KlustersApp::slotFileOpen()
     slotStatusMsg(tr("Ready."));
 }
 
+void KlustersApp::closeDisplays()
+{
+    // The displays go BEFORE the document's data.  A display's work comes back to it as a
+    // posted event (a waveform job's result, which asks for the means next), and each view
+    // fences its jobs and drops its posted events in its destructor.  With the document
+    // closed first and the displays left to the window's destruction, as the quit did, an
+    // event delivered in between reached a view whose document had no data: after a save the
+    // quit asked for, whose work afterwards (the collision rows, the residuals shown)
+    // refreshes the displays, that was a segmentation fault.  Removing a tab is itself such
+    // an event for the display shown next (it is resized).
+    if (!tabsParent) return;
+    {
+        // Quiet while the displays go: each removal moves the current tab, and
+        // slotTabChange on a display left would reach the matrix docks of the
+        // ones already deleted (a crash with three displays or more).
+        const QSignalBlocker quiet(tabsParent);
+        while(tabsParent->count() > 0){
+            QWidget* current = tabsParent->widget(0);
+            tabsParent->removeTab(0);
+            delete current;
+        }
+    }
+    //reset the cluster palette and hide the cluster panel
+    clusterPalette->reset();
+    clusterPanel->hide();
+    mainDock = nullptr;
+}
+
 void KlustersApp::slotFileClose(){
     if(doc != nullptr){
         if(realignLaneBusy(tr("Close"))) return;
@@ -3795,21 +3829,7 @@ void KlustersApp::slotFileClose(){
                     mPluginProcess = nullptr;
                     mPluginRunning = false;
                 }
-                {
-                    // Quiet while the displays go: each removal moves the current tab, and
-                    // slotTabChange on a display left would reach the matrix docks of the
-                    // ones already deleted (a crash with three displays or more).
-                    const QSignalBlocker quiet(tabsParent);
-                    while(tabsParent->count() > 0){
-                        QWidget* current = tabsParent->widget(0);
-                        tabsParent->removeTab(0);
-                        delete current;
-                    }
-                }
-                //reset the cluster palette and hide the cluster panel
-                clusterPalette->reset();
-                clusterPanel->hide();
-                mainDock = nullptr;
+                closeDisplays();                 // before the document: see there
                 doc->closeDocument();
                 finishWorkingStage();            // Add Residual Spikes' stage: kept (saved) or dropped
                 realignReturnSpace.clear();      // nothing to return to any more
