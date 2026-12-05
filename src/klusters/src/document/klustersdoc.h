@@ -2108,6 +2108,11 @@ public:
      *  geometry.  The .clu's own entry points at the pending copies, so it carries
      *  any unsaved realign / nudge. */
     QList<FeatureSpace> availableFeatureSpaces() const;
+    /** The waveform files of the usable feature spaces other than the shown one, each once and
+     *  only when it is on disk at the group's geometry: the pair records of the curation log
+     *  compute their matrices in each (Data::pairEvidence).  Cached until the shown .spk or the
+     *  spike times change. */
+    QList<PairShapeSource> pairShapeSources() const;
     /** Method the .clu was opened (and is saved) under. */
     const QString& cluMethod() const { return originMethod; }
     /** Method whose .fet/.spk are currently loaded. */
@@ -4004,6 +4009,9 @@ private:
     /// True between a successful logBefore() and its logAfter() -- the guard
     /// that keeps a lone logAfter() from committing onto a stale entry.
     bool logActionOpen = false;
+    /// pairShapeSources()' cache and what it was made for (shown .spk, spike-times generation).
+    mutable QList<PairShapeSource> pairShapeCache;
+    mutable QString pairShapeCacheKey;
 
 public:
     /** What starts the logged actions from now on ("manual", "after_merge",

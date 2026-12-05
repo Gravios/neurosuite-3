@@ -111,7 +111,7 @@ int KlustersDoc::groupClusters(QList<int> clustersToGroup,KlustersView& activeVi
             for (int j = i + 1; j < clustersToGroup.size(); ++j) {
                 if (!allPairs && clustersToGroup[i] != largest && clustersToGroup[j] != largest)
                     continue;
-                QMap<QString, QVariant> d = parentData().pairEvidence(clustersToGroup[i], clustersToGroup[j]);
+                QMap<QString, QVariant> d = parentData().pairEvidence(clustersToGroup[i], clustersToGroup[j], pairShapeSources());
                 d.insert(QStringLiteral("detail"), QStringLiteral("pair"));
                 d.insert(QStringLiteral("role"), QStringLiteral("merged"));
                 d.insert(QStringLiteral("pairing"), allPairs ? QStringLiteral("all") : QStringLiteral("vs_largest"));

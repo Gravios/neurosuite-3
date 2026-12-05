@@ -199,6 +199,14 @@ if (TARGET yaml-cpp::yaml-cpp)
 else()
     set(_klu_yaml yaml-cpp)
 endif()
+# probesites -- each channel of a group placed on its probe, and the probe copied whole, for the
+# curation log.  QtCore, yaml-cpp and libklustersshared (readProbesSection).
+add_executable(klusters_test_probesites probesites_test.cpp "${_klu_src}/compute/probesites.cpp")
+target_compile_features(klusters_test_probesites PRIVATE cxx_std_20)
+target_include_directories(klusters_test_probesites PRIVATE ${_klu_inc})
+target_link_libraries(klusters_test_probesites PRIVATE klustersshared Qt6::Core ${_klu_yaml})
+add_test(NAME klusters_test_probesites COMMAND klusters_test_probesites)
+
 add_executable(klusters_test_pluginregistry pluginregistry_test.cpp
     "${_klu_src}/app/pluginregistry.cpp" "${_klu_src}/prefs/pluginsettings.cpp")
 target_compile_features(klusters_test_pluginregistry PRIVATE cxx_std_20)

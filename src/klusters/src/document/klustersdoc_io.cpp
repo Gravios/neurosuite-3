@@ -72,6 +72,7 @@
 #include "clustercolor.h"
 #include "klusters.h"
 #include "klustersdoc.h"
+#include "probesites.h"
 #include "klustersjobpool.h"
 #include "minmaxthread.h"   // complete type for the finished-signal connect
 #include "configuration.h"
@@ -755,6 +756,34 @@ int KlustersDoc::openDocument(const QString &url,QString& errorInformation, cons
             // preference so every still-undoable action retains a tentative
             // log entry whose status flips on undo/redo.
             curationLogger->setMaxBufferEntries(nbUndo);
+            // Where the matrices' columns sit, and what their values are: one SESSION_CONTEXT
+            // with the group's channels placed on the probe (from the session's .probe files)
+            // and the recording's sampling and gain.
+            {
+                const probesites::GroupSites sites =
+                    probesites::load(parameterFileUrl(), clusteringData->getCurrentChannels());
+                const int bits = clusteringData->getResolution();
+                const double range = clusteringData->getVoltageRange();
+                const double gain  = clusteringData->getAmplification();
+                QVariantMap rec{
+                    { QStringLiteral("n_samples"),     clusteringData->baseNbSamplesPerWaveform() },
+                    { QStringLiteral("peak_index"),    clusteringData->basePeakSampleIndex() - 1 },
+                    { QStringLiteral("sample_rate"),   clusteringData->getSamplingRate() },
+                    { QStringLiteral("resolution_bits"), bits },
+                    { QStringLiteral("voltage_range_v"), range },
+                    { QStringLiteral("amplification"), gain },
+                };
+                if (bits > 0 && gain > 0 && range > 0)
+                    rec.insert(QStringLiteral("uv_per_unit"), range / gain / std::ldexp(1.0, bits) * 1e6);
+                curationLogger->noteContext({
+                    { QStringLiteral("detail"),    QStringLiteral("probe") },
+                    { QStringLiteral("parameter_file"), parameterFileUrl() },
+                    { QStringLiteral("probe"),     probesites::toVariant(sites) },
+                    { QStringLiteral("recording"), rec },
+                });
+                if (!sites.error.isEmpty())
+                    qInfo().noquote() << "[curation log] probe geometry:" << sites.error;
+            }
             consideredSel.clear(); recommendedSel.clear(); consideredActed = false;
             consideredSinceMs = QDateTime::currentMSecsSinceEpoch();
         } else {

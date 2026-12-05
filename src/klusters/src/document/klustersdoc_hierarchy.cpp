@@ -2037,7 +2037,7 @@ int KlustersDoc::mergeChildren(const QList<int>& children, KlustersView& activeV
         const double dwell = (QDateTime::currentMSecsSinceEpoch() - consideredSinceMs) / 1000.0;
         const bool wasShown = consideredChildLayer && sorted == consideredSel;
         auto record = [&](int a, int b) {
-            QMap<QString, QVariant> d = childData->pairEvidence(a, b);
+            QMap<QString, QVariant> d = childData->pairEvidence(a, b, pairShapeSources());
             d.insert(QStringLiteral("detail"), QStringLiteral("pair"));
             d.insert(QStringLiteral("layer"), QStringLiteral("child"));
             d.insert(QStringLiteral("parent"), parentId);

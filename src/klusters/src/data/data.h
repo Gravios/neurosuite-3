@@ -125,6 +125,17 @@ class WaveformThread;
 class CorrelationThread;
 
 
+/** Another waveform file of the open group (another feature space's .spk): the same spikes in
+ *  the same row order, nSamples x nChannels int16 per row, sample-major.  Data::pairEvidence
+ *  computes the aligned-waveform matrices from it too. */
+struct PairShapeSource {
+    QString method;      ///< the feature space's token
+    QString spkMethod;   ///< the token its .spk was found under
+    QString path;        ///< the .spk
+    int nSamples = 0;
+    int peakIndex = 0;   ///< 0-based
+};
+
 class Data;
 
 /**Reserve cluster ids.
@@ -941,7 +952,7 @@ public:
      *                          +-4 sample shifts, channel means removed; NaN
      *                          when either mean is not cached
      *    time_overlap          overlap of the two spans / the shorter span */
-    QMap<QString, QVariant> pairEvidence(int a, int b) const;
+    QMap<QString, QVariant> pairEvidence(int a, int b, const QList<PairShapeSource>& more = {}) const;
 
     /** The labelling (as labelByFeatureRow gives it) held by the newest undo
      *  level: the state before the last committed edit.  Empty when there is no

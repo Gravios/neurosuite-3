@@ -914,7 +914,7 @@ void KlustersDoc::noteShownParents(const QList<int>& shown, bool childLayer)
         const Data& d0 = onChild ? *childData : parentData();
         for (int i = 0; i < was.size(); ++i)
             for (int j = i + 1; j < was.size(); ++j) {
-                QMap<QString, QVariant> d = d0.pairEvidence(was[i], was[j]);
+                QMap<QString, QVariant> d = d0.pairEvidence(was[i], was[j], pairShapeSources());
                 d.insert(QStringLiteral("detail"), QStringLiteral("pair"));
                 d.insert(QStringLiteral("layer"), onChild ? QStringLiteral("child") : QStringLiteral("parent"));
                 d.insert(QStringLiteral("role"), QStringLiteral("considered"));
@@ -959,7 +959,7 @@ void KlustersDoc::logChildSeparation(const QList<int>& leaving)
             if (n > stayN) { stayN = n; stay = s; }
         }
         if (stay < 0) continue;                        // the whole parent leaves: nothing it left
-        QMap<QString, QVariant> d = childData->pairEvidence(c, stay);
+        QMap<QString, QVariant> d = childData->pairEvidence(c, stay, pairShapeSources());
         d.insert(QStringLiteral("detail"), QStringLiteral("pair"));
         d.insert(QStringLiteral("layer"), QStringLiteral("child"));
         d.insert(QStringLiteral("role"), QStringLiteral("leaving_vs_largest_staying"));
@@ -980,7 +980,7 @@ void KlustersDoc::logPairShape(Data& d, int a, int b, const QString& role, const
         return;
     if (a <= 1 || b <= 1 || a == b || d.nbOfSpikes(a) == 0 || d.nbOfSpikes(b) == 0)
         return;
-    QMap<QString, QVariant> r = d.pairEvidence(a, b);
+    QMap<QString, QVariant> r = d.pairEvidence(a, b, pairShapeSources());
     r.insert(QStringLiteral("detail"), QStringLiteral("pair"));
     r.insert(QStringLiteral("role"), role);
     r.insert(QStringLiteral("edit"), edit);

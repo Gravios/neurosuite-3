@@ -163,6 +163,37 @@ QList<KlustersDoc::FeatureSpace> KlustersDoc::availableFeatureSpaces() const
     return spaces;
 }
 
+QList<PairShapeSource> KlustersDoc::pairShapeSources() const
+{
+    if (!clusteringData) return {};
+    const QString key = activeSpkPath + QLatin1Char('|') + QString::number(spikeTimesGeneration.load());
+    if (key == pairShapeCacheKey) return pairShapeCache;
+    QList<PairShapeSource> out;
+    QStringList seen{ QFileInfo(activeSpkPath).absoluteFilePath() };
+    const qint64 nSpikes = static_cast<qint64>(clusteringData->totalNbOfSpikes());
+    const int nC = clusteringData->nbOfChannels();
+    const int baseNS = clusteringData->baseNbSamplesPerWaveform();
+    const int basePeak = clusteringData->basePeakSampleIndex();      // 1-based
+    for (const FeatureSpace& s : availableFeatureSpaces()) {
+        if (!s.usable) continue;
+        const QFileInfo fi(s.spkPath);
+        const QString abs = fi.absoluteFilePath();
+        if (seen.contains(abs)) continue;
+        seen << abs;
+        const int factor = std::max(1, neurosuite::custody::supersampleOf(s.spkMethod.toStdString()));
+        const qint64 want = nSpikes * nC * baseNS * factor * static_cast<qint64>(sizeof(int16_t));
+        if (!fi.isFile() || fi.size() != want) continue;     // a stage file not built: no block
+        PairShapeSource src;
+        src.method = s.method; src.spkMethod = s.spkMethod; src.path = abs;
+        src.nSamples = baseNS * factor;
+        src.peakIndex = (basePeak - 1) * factor;
+        out << src;
+    }
+    pairShapeCache = out;
+    pairShapeCacheKey = key;
+    return out;
+}
+
 bool KlustersDoc::switchFeatureSpace(const QString& method, QString& errorInformation)
 {
     if (!clusteringData) {

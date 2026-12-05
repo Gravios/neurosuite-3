@@ -1913,6 +1913,33 @@ cluster's spikes about the merged median over that about its own: Σ(var +
 undone action keeps its block; its `status` says so.  Python:
 `fiber_kit.curation_log.pairs(path)`.
 
+**Every feature space.** The block above is computed from the `.spk` on screen
+(with any corrected collision rows).  The same spikes are then read from the `.spk`
+of every other usable feature space of the group that is on disk (standard,
+stderiv_C5, a `_D` lag space, a `_U` super-sampled one, ...: each file once), and
+their 17 matrices follow in the same `.mat` block.  `mat_spaces` lists them, the
+shown one first (`space: shown`): `space`, `spk_method`, `spk_file`, `rel_offset`
+(bytes from `mat_offset`), `shape`, `sample_rate`, `peak_index`, and that space's
+`aligned_cos` and `merge_spread_a` / `_b`.  A record costs ~23 KB per space.
+Each record also says what the axes are: `mat_channels` (the global channel of
+each column, the `.spk` order), `mat_sample_rate`, `mat_peak_index` (0-based) and
+`mat_units` (`adc`, raw `.spk` values).
+
+**The probe**, so a log stands alone: when the log opens, one `SESSION_CONTEXT`
+with `detail: probe` copies the geometry out of the session's `.probe` files.
+`probe` holds, in the group's channel order, `channels`, `probe_id`, `shank`,
+`site` and `x_um` / `y_um` (as the `.probe` file measures them: `y` above the tip;
+null where a channel is on no probe), `geometry_ok`, `geometry_error`; and
+`probes`, one per probe holding a channel of the group, with `probe_file`,
+`probe_path`, `probe_sha256`, `vendor`, `model`, `layout`, `plane`,
+`channel_offset`, `n_shanks`, `shank_spacing_um`, `site_area_um2`, every site of
+the probe resolved (`site_channel`, `site_shank`, `site_x_um`, `site_y_um`;
+`channelMap.map` followed) and `content`, the whole `probeFile` node.
+`recording` gives `n_samples`, `peak_index` (0-based), `sample_rate`,
+`resolution_bits`, `voltage_range_v`, `amplification` and `uv_per_unit` (µV per
+`.spk` unit).  Python: `fiber_kit.curation_log.probe(path)`; `pairs()` gives
+each record's `spaces`.
+
 **CONSIDERED** is the other half of the same decision: a comparison the
 curator made and did **not** act on.  When two to four parents (not the bins)
 have been shown together for at least `considered_min_dwell_s` (2 s) and the

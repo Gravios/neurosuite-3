@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-05 | [klusters: the curation log copies the probe and keeps the pair matrices of every feature space](#2026-12-05--klusters-the-curation-log-copies-the-probe-and-keeps-the-pair-matrices-of-every-feature-space) |
 | 2026-12-05 | [klusters: splits, strips, reclusters and moves log the aligned waveforms too](#2026-12-05--klusters-splits-strips-reclusters-and-moves-log-the-aligned-waveforms-too) |
 | 2026-12-05 | [klusters: the curation log keeps the aligned waveforms behind every merge decision](#2026-12-05--klusters-the-curation-log-keeps-the-aligned-waveforms-behind-every-merge-decision) |
 | 2026-12-04 | [klusters: a sort updates the open curation matrices](#2026-12-04--klusters-a-sort-updates-the-open-curation-matrices) |
@@ -460,6 +461,37 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-05 — klusters: the curation log copies the probe and keeps the pair matrices of every feature space
+
+A curation log now stands alone: when it opens it copies the probe geometry out of the session's `.probe` files (each channel's probe, shank, site and position, every site of each probe, the file itself and its hash) with the recording's sampling and gain. Each `pair` record says what its matrices' axes are, and holds the 17 matrices from the `.spk` of every feature space of the group, not only the one shown.
+
+<details>
+<summary>Details</summary>
+
+**Why.** The pair matrices are one column per channel; without the probe a reader cannot tell which columns are neighbours, which shank they are on, or how far apart they are, and a log taken away from its session lost that. And the same pair can look different in the raw, the standardised-derivative, the lag and the super-sampled spaces: a model should see them all.
+
+**What changed.**
+- New `compute/probesites.{h,cpp}`: each channel of the group placed on its probe from the session YAML `probes:` section and the `.probe` files (next to the session, else under `probeLibraryPath`), following `channelMap.map` and `count_per_shank`; each probe copied whole (resolved sites and the `probeFile` node as JSON) with its sha256.
+- At log open, one `SESSION_CONTEXT` with `detail: probe`: `probe` (that), `recording` (`n_samples`, `peak_index`, `sample_rate`, `resolution_bits`, `voltage_range_v`, `amplification`, `uv_per_unit`) and `parameter_file`.
+- `Data::pairEvidence` adds `mat_channels`, `mat_sample_rate`, `mat_peak_index`, `mat_units`, and takes the other waveform files (`KlustersDoc::pairShapeSources`: each usable feature space's `.spk` on disk at the group's geometry, once, the shown one excluded). It reads the same spikes from each and appends their matrices to the block; `mat_spaces` lists every block (`space`, `spk_method`, `rel_offset`, `shape`, `sample_rate`, `peak_index`, and the space's `aligned_cos` and spreads). Every pair record gets them.
+- The logger writes an invalid value as `null` (it wrote `""`).
+- doc/klusters/README.md describes the probe record and `mat_spaces`.
+
+**Checked.**
+- New `klusters_test_probesites` (12 checks): two probes, one with a per-shank channel map and one found only in the library; every channel's probe, shank, site and position; the map followed; all sites and the whole file copied with its hash; a YAML null kept as null.
+  - NEGATIVE CONTROLS: a channel on no probe is unknown and named in the error; a missing YAML gives no site; two shanks without `count_per_shank` are refused.
+- Klusters builds; `klusters_test_mergeshape` and `klusters_test_curationlogger` pass.
+
+**Cost.** ~23 KB of `.mat` per pair and space, so with four spaces ~90 KB a pair; the extra spaces' spikes are read from disk at the decision (2 × 1000 records per space).
+
+**Not tested.** A real session in the GUI.
+
+**Not changed.** `driftgeometry.cpp` (the drift matrix) still takes a channel's site as channel − offset and ignores `channelMap.map`.
+
+</details>
 
 ---
 

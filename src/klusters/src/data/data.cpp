@@ -46,6 +46,7 @@
 //Qt include files
 #include <QTextStream>
 #include <QStringList>
+#include <QFile>
 #include <QFileInfo>
 #include <QString>
 #include <QRegularExpression>
@@ -2020,7 +2021,7 @@ ClusterSnapshot Data::computeSnapshot(int clusterId,
 
 
 
-QMap<QString, QVariant> Data::pairEvidence(int a, int b) const
+QMap<QString, QVariant> Data::pairEvidence(int a, int b, const QList<PairShapeSource>& more) const
 {
     QMap<QString, QVariant> out;
     out.insert(QStringLiteral("cluster_a"), a);
@@ -2190,13 +2191,14 @@ QMap<QString, QVariant> Data::pairEvidence(int a, int b) const
                 T.push_back(t);
             }
         };
-        std::vector<float> WA, WB; std::vector<double> TA, TB;
-        if (nPts > 0) {
-            read(pick(rowsA), WA, TA);
-            read(pick(rowsB), WB, TB);
-        }
+        const std::vector<std::pair<double, long>> pickA = pick(rowsA), pickB = pick(rowsB);
         std::vector<double> allT(ta); allT.insert(allT.end(), tb.begin(), tb.end());
         std::sort(allT.begin(), allT.end());
+        std::vector<float> WA, WB; std::vector<double> TA, TB;
+        if (nPts > 0) {
+            read(pickA, WA, TA);
+            read(pickB, WB, TB);
+        }
         const mergeshape::Result R = mergeshape::compute(WA, TA, WB, TB, allT, nS, nC);
         if (R.ok) {
             out.insert(QStringLiteral("aligned_cos"), R.alignedCos);
@@ -2212,9 +2214,71 @@ QMap<QString, QVariant> Data::pairEvidence(int a, int b) const
             for (const auto& x : mergeshape::names()) nm << QString::fromStdString(x);
             out.insert(QStringLiteral("mat_names"), nm);
             out.insert(QStringLiteral("mat_shape"), QVariantList{static_cast<int>(nm.size()), nS, nC});
-            out.insert(QStringLiteral("_matrices"),
-                       QByteArray(reinterpret_cast<const char*>(R.mats.data()),
-                                  static_cast<qsizetype>(R.mats.size() * sizeof(float))));
+            // What the axes are: the channels in column order (global ADC numbers, placed on the
+            // probe by the log's SESSION_CONTEXT "probe" record), the samples' rate (super-sampled
+            // when such a space is shown), the peak sample (0-based), and raw .spk units.
+            QVariantList chs;
+            for (int c : currentChannels) chs << c;
+            out.insert(QStringLiteral("mat_channels"), chs);
+            out.insert(QStringLiteral("mat_sample_rate"), samplingRate * std::max(1, supersampleFactorInUse));
+            out.insert(QStringLiteral("mat_peak_index"), peakPositionInWaveform - 1);
+            out.insert(QStringLiteral("mat_units"), QStringLiteral("adc"));
+            QByteArray blob(reinterpret_cast<const char*>(R.mats.data()),
+                            static_cast<qsizetype>(R.mats.size() * sizeof(float)));
+            // The same spikes in every other waveform file of the group: one block each, after
+            // the shown space's, described in "mat_spaces" (offsets relative to mat_offset).
+            QVariantList spaces;
+            spaces << QVariantMap{
+                { QStringLiteral("space"), QStringLiteral("shown") },
+                { QStringLiteral("rel_offset"), 0 },
+                { QStringLiteral("shape"), QVariantList{static_cast<int>(nm.size()), nS, nC} },
+                { QStringLiteral("sample_rate"), samplingRate * std::max(1, supersampleFactorInUse) },
+                { QStringLiteral("peak_index"), peakPositionInWaveform - 1 },
+                { QStringLiteral("aligned_cos"), R.alignedCos },
+                { QStringLiteral("merge_spread_a"), R.spreadA },
+                { QStringLiteral("merge_spread_b"), R.spreadB },
+            };
+            for (const PairShapeSource& src : more) {
+                const int mS = src.nSamples;
+                const size_t mPts = static_cast<size_t>(mS) * static_cast<size_t>(nC);
+                QFile f(src.path);
+                if (mS <= 0 || !f.open(QIODevice::ReadOnly)) continue;
+                const qint64 recBytes = static_cast<qint64>(mPts * sizeof(int16_t));
+                std::vector<int16_t> raw(mPts);
+                auto readFile = [&](const std::vector<std::pair<double, long>>& r,
+                                    std::vector<float>& W, std::vector<double>& T) {
+                    for (const auto& [t, row] : r) {
+                        if (!f.seek(static_cast<qint64>(row) * recBytes)
+                                || f.read(reinterpret_cast<char*>(raw.data()), recBytes) != recBytes)
+                            continue;
+                        for (int c = 0; c < nC; ++c)
+                            for (int s2 = 0; s2 < mS; ++s2)
+                                W.push_back(static_cast<float>(raw[static_cast<size_t>(s2) * nC + c]));
+                        T.push_back(t);
+                    }
+                };
+                std::vector<float> XA, XB; std::vector<double> UA, UB;
+                readFile(pickA, XA, UA);
+                readFile(pickB, XB, UB);
+                const mergeshape::Result Q = mergeshape::compute(XA, UA, XB, UB, allT, mS, nC);
+                if (!Q.ok) continue;
+                spaces << QVariantMap{
+                    { QStringLiteral("space"), src.method },
+                    { QStringLiteral("spk_method"), src.spkMethod },
+                    { QStringLiteral("spk_file"), QFileInfo(src.path).fileName() },
+                    { QStringLiteral("rel_offset"), static_cast<qlonglong>(blob.size()) },
+                    { QStringLiteral("shape"), QVariantList{static_cast<int>(nm.size()), mS, nC} },
+                    { QStringLiteral("sample_rate"), samplingRate * std::max(1, mS / std::max(1, baseNbSamplesInWaveform)) },
+                    { QStringLiteral("peak_index"), src.peakIndex },
+                    { QStringLiteral("aligned_cos"), Q.alignedCos },
+                    { QStringLiteral("merge_spread_a"), Q.spreadA },
+                    { QStringLiteral("merge_spread_b"), Q.spreadB },
+                };
+                blob.append(reinterpret_cast<const char*>(Q.mats.data()),
+                            static_cast<qsizetype>(Q.mats.size() * sizeof(float)));
+            }
+            out.insert(QStringLiteral("mat_spaces"), spaces);
+            out.insert(QStringLiteral("_matrices"), blob);
         }
     }
     return out;

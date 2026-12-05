@@ -48,6 +48,7 @@ set(klusters_SRCS
     views/residualmatrixview.cpp
     jobs/pairxcorrthread.cpp
     compute/driftgeometry.cpp
+    compute/probesites.cpp           # each channel's probe, shank and site, for the curation log
     jobs/driftmatrixthread.cpp
     jobs/driftshiftthread.cpp
     views/driftmatrixview.cpp

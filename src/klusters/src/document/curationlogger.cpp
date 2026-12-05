@@ -602,6 +602,10 @@ void CurationLogger::writeLine(const QString& phase,
 void CurationLogger::writeJsonValue(const QVariant& v)
 {
     switch (v.typeId()) {
+        case QMetaType::UnknownType:            // an invalid QVariant: a YAML null, an absent value
+        case QMetaType::Nullptr:
+            out << "null";
+            break;
         case QMetaType::Int:
         case QMetaType::UInt:
         case QMetaType::LongLong:
