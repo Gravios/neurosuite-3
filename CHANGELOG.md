@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-05 | [klusters: the pair records no longer repeat the shown space's matrices](#2026-12-05--klusters-the-pair-records-no-longer-repeat-the-shown-spaces-matrices) |
 | 2026-12-05 | [klusters: the curation log copies the probe and keeps the pair matrices of every feature space](#2026-12-05--klusters-the-curation-log-copies-the-probe-and-keeps-the-pair-matrices-of-every-feature-space) |
 | 2026-12-05 | [klusters: splits, strips, reclusters and moves log the aligned waveforms too](#2026-12-05--klusters-splits-strips-reclusters-and-moves-log-the-aligned-waveforms-too) |
 | 2026-12-05 | [klusters: the curation log keeps the aligned waveforms behind every merge decision](#2026-12-05--klusters-the-curation-log-keeps-the-aligned-waveforms-behind-every-merge-decision) |
@@ -461,6 +462,23 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-05 — klusters: the pair records no longer repeat the shown space's matrices
+
+On 0316 group 8, shown in the stderiv_C5_D34 space, every pair record held the stderiv_C5 matrices twice (23 KB per record): once as `shown` and again as `stderiv_C5`, read from the same `.spk`. The two differed only where the shown block holds corrected collision rows. A `_D` lag space shows the waveforms of the space it lags, and the file check did not catch it. A space is now left out when its `.spk` method is the shown space's, or when its file is the shown one by canonical path.
+
+<details>
+<summary>Details</summary>
+
+**Checked.** Klusters builds. On the 0316 group 8 log (320 records with matrices) the `shown` and `stderiv_C5` blocks were bit-identical in 285 records; in the other 35 the corrected collision rows made the difference (aligned_cos differed by at most 0.04, median 0.0006). The `standard` block is a different space and stays (aligned_cos 0.987 against 0.968 on the first record).
+
+**Lost.** The uncorrected version of the shown space's waveforms: it is the `.spk` itself, and the corrected one is what the curator saw.
+
+**Not tested.** A session in the GUI after the fix.
+
+</details>
 
 ---
 

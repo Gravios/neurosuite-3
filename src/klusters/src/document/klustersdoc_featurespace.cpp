@@ -169,15 +169,29 @@ QList<PairShapeSource> KlustersDoc::pairShapeSources() const
     const QString key = activeSpkPath + QLatin1Char('|') + QString::number(spikeTimesGeneration.load());
     if (key == pairShapeCacheKey) return pairShapeCache;
     QList<PairShapeSource> out;
-    QStringList seen{ QFileInfo(activeSpkPath).absoluteFilePath() };
+    // The shown space's waveforms are the record's first block already.  A space is left out
+    // when it reads the same file (by its canonical path: a pending copy, a link) or the same
+    // .spk method as the shown one -- a _D lag space shows the waveforms of the space it lags,
+    // and 0316 group 8 logged the stderiv_C5 block twice, once as "shown".
+    auto canon = [](const QString& p) {
+        const QFileInfo fi(p);
+        const QString c = fi.canonicalFilePath();
+        return c.isEmpty() ? fi.absoluteFilePath() : c;
+    };
+    const QList<FeatureSpace> spaces = availableFeatureSpaces();
+    QStringList seen{ canon(activeSpkPath) };
+    QString shownSpkMethod;
+    for (const FeatureSpace& s : spaces)
+        if (s.method == activeMethod) { shownSpkMethod = s.spkMethod; seen << canon(s.spkPath); }
     const qint64 nSpikes = static_cast<qint64>(clusteringData->totalNbOfSpikes());
     const int nC = clusteringData->nbOfChannels();
     const int baseNS = clusteringData->baseNbSamplesPerWaveform();
     const int basePeak = clusteringData->basePeakSampleIndex();      // 1-based
-    for (const FeatureSpace& s : availableFeatureSpaces()) {
-        if (!s.usable) continue;
+    for (const FeatureSpace& s : spaces) {
+        if (!s.usable || s.method == activeMethod) continue;
+        if (!shownSpkMethod.isEmpty() && s.spkMethod == shownSpkMethod) continue;
         const QFileInfo fi(s.spkPath);
-        const QString abs = fi.absoluteFilePath();
+        const QString abs = canon(s.spkPath);
         if (seen.contains(abs)) continue;
         seen << abs;
         const int factor = std::max(1, neurosuite::custody::supersampleOf(s.spkMethod.toStdString()));
