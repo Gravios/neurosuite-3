@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-05 | [klusters: the curation log keeps the aligned waveforms behind every merge decision](#2026-12-05--klusters-the-curation-log-keeps-the-aligned-waveforms-behind-every-merge-decision) |
 | 2026-12-04 | [klusters: a sort updates the open curation matrices](#2026-12-04--klusters-a-sort-updates-the-open-curation-matrices) |
 | 2026-12-04 | [klusters: no crash at quit after the save it asks for (the displays are closed before the document)](#2026-12-04--klusters-no-crash-at-quit-after-the-save-it-asks-for-the-displays-are-closed-before-the-document) |
 | 2026-12-04 | [ndm_databank: refuses a two-probe session whose spike groups have no probeId; `sync` moves groups to their probe](#2026-12-04--ndm_databank-refuses-a-two-probe-session-whose-spike-groups-have-no-probeid-sync-moves-groups-to-their-probe) |
@@ -458,6 +459,46 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-05 — klusters: the curation log keeps the aligned waveforms behind every merge decision
+
+Each `pair` record of the curation log (a merge, a pair looked at and left, a child leaving its parent) now carries the two clusters' waveforms after a common alignment: 17 nSamples × nChannels matrices in a `<log>.mat` sidecar (medians, residual mean and variance, early / late and short- / long-interval medians), and the scalars `aligned_cos` and `merge_spread_a` / `_b`.
+
+<details>
+<summary>Details</summary>
+
+**Why.** The merge records kept only scalars (template cosine of the cached means, amplitude ratio, cross-refractory counts, time overlap), and those could not be used to test a merge check from the logs alone. On 0316 group 7 the cosine of the two medians after aligning both clusters to their common median separated the pairs the curator merged from those left better than the logged `template_cos` (AUC 0.87 / 0.92 against 0.80 / 0.83). And whether a smaller, same-shaped cluster is drift or an adaptation tail needs time- and interval-split medians, which no scalar keeps.
+
+**What changed.**
+- New `compute/mergeshape.h` (header-only, no Qt). It takes the pooled median of A and B, moves every spike by the integer shift (±4 samples) that best matches it (edges held), and computes from the aligned spikes:
+  - `median_a`, `median_b`, `median_ab`;
+  - the residual `mean` and `var` about each own median (`a`, `b`, `ab`);
+  - medians of the first and last third of each cluster in time;
+  - medians of the spikes whose preceding spike of A ∪ B is under 20 ms, and of the rest.
+
+  It also gives `aligned_cos`, `merge_spread_*` (Σ(var + (mean + median − median_ab)²) / Σ(var + mean²): the merged median's mean square residual over the own one's, so 1 means the merge costs nothing), and the shifts' mean and spread.
+- `Data::pairEvidence` reads up to 1000 spikes of each cluster, evenly spread in time, from the `.spk` the view shows (corrected collision rows included), and adds the scalars, `mat_names`, `mat_shape` and the matrices as float32 under `_matrices`.
+- `CurationLogger::recordActionDetails` appends `_matrices` to `<log>.mat` at once and logs `mat_file`, `mat_offset` (bytes) and `mat_dtype`. An undone action keeps its block; its `status` says so.
+- docs/klusters/README.md, under `ACTION_DETAIL` records, describes the fields.
+
+**Checked.**
+- New `klusters_test_mergeshape` (10 checks):
+  - one cell split in two halves, one recorded 2 samples late: aligned_cos ~1, the delay recovered as the shift difference, spread ~1;
+  - residual variance = the noise variance;
+  - two cells: low aligned_cos, spread > 2;
+  - a drift shows in the early / late thirds;
+  - spikes 5 ms after another land in the short-interval median, and empty medians are NaN.
+  - NEGATIVE CONTROLS: no drift gives early = late; under 5 spikes gives no result.
+- `klusters_test_curationlogger` (2 new checks): the blocks go to `.mat` at the logged offsets, and a record without matrices gets no fields.
+- Klusters builds.
+
+**Cost.** About 23 KB of `.mat` per pair at 42 × 8 (17 matrices of float32), so a few MB per session. Reading 2 × 1000 spikes and the medians happen on the GUI thread at the merge: milliseconds.
+
+**Not tested.** A real session in the GUI.
+
+</details>
 
 ---
 

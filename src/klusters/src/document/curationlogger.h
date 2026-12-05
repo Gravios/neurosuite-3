@@ -485,6 +485,7 @@ private:
     void writeJsonValue(const QVariant& v);
 
     QFile       file;
+    QFile       matFile;           ///< <log>.mat: float32 matrices the details point to (mat_offset)
     QTextStream out;
 
     QString sessionBaseName;

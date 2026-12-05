@@ -114,6 +114,12 @@ target_include_directories(klusters_test_undohistory PRIVATE ${_klu_inc} "${_sha
 target_link_libraries(klusters_test_undohistory PRIVATE Qt6::Core)
 add_test(NAME klusters_test_undohistory COMMAND klusters_test_undohistory)
 
+# The waveforms behind a merge decision, after alignment (compute/mergeshape.h; no Qt).
+add_executable(klusters_test_mergeshape mergeshape_test.cpp)
+target_compile_features(klusters_test_mergeshape PRIVATE cxx_std_20)
+target_include_directories(klusters_test_mergeshape PRIVATE ${_klu_inc})
+add_test(NAME klusters_test_mergeshape COMMAND klusters_test_mergeshape)
+
 # What a merge of units does to their curator's fields (document/unitannotation.h; QtCore).
 add_executable(klusters_test_unitannotation unitannotation_test.cpp)
 target_compile_features(klusters_test_unitannotation PRIVATE cxx_std_20)

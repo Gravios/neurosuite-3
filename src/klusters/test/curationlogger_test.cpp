@@ -28,6 +28,8 @@
 #include <QJsonObject>
 #include <QJsonArray>
 #include <QTemporaryDir>
+#include <QFile>
+#include <cstring>
 #include <QTextStream>
 
 #include <cmath>
@@ -317,6 +319,38 @@ int main(int argc, char** argv)
     check(flipped && st6.value(2) == "bad" && st6.value(1) == "bad",
           "a child edit is flipped by index, and the walk flips the parent merge under it");
     check(!gone && st6.value(0) == "good", "a child edit past the depth has left the buffer: setUndone says so, it stays good");
+
+    // Matrices under "_matrices" go to the <log>.mat sidecar; the record says where.
+    const QString path7 = dir.filePath("rat.cur.stderiv.7.mat");
+    {
+        CurationLogger log;
+        log.open(path7, "rat.clu.stderiv.7.mat", "7", 32552.0, 8, 32, {});
+        std::vector<float> m1(12), m2(6);
+        for (int i = 0; i < 12; ++i) m1[i] = 0.5f * i;
+        for (int i = 0; i < 6; ++i) m2[i] = -1.0f - i;
+        log.beginAction(CurationLogger::ActionType::GROUP, QList<ClusterSnapshot>{snap(2), snap(3)});
+        log.recordActionDetails({{"detail", "pair"}, {"cluster_a", 2},
+                                 {"_matrices", QByteArray(reinterpret_cast<const char*>(m1.data()), 48)}});
+        log.commitAction(snap(2));
+        log.beginAction(CurationLogger::ActionType::CONSIDERED, QList<ClusterSnapshot>());
+        log.recordActionDetails({{"detail", "pair"}, {"cluster_a", 4},
+                                 {"_matrices", QByteArray(reinterpret_cast<const char*>(m2.data()), 24)}});
+        log.recordActionDetails({{"detail", "pair"}, {"cluster_a", 5}});            // no matrices: no fields
+        log.markCurrentActionNotUndoable();
+        log.close();
+    }
+    QList<QJsonObject> P7;
+    for (const QJsonObject& o : readLines(path7)) if (o["detail"].toString() == "pair") P7 << o;
+    QFile mf(path7 + ".mat");
+    const bool opened = mf.open(QIODevice::ReadOnly);
+    const QByteArray mat = opened ? mf.readAll() : QByteArray();
+    auto at = [&](qint64 off, int i) { float v; std::memcpy(&v, mat.constData() + off + 4 * i, 4); return v; };
+    check(P7.size() == 3 && !P7[0].contains("_matrices") && P7[0]["mat_file"].toString() == "rat.cur.stderiv.7.mat.mat"
+          && P7[0]["mat_offset"].toInt() == 0 && P7[1]["mat_offset"].toInt() == 48 && P7[0]["mat_dtype"] == "float32"
+          && !P7[2].contains("mat_offset"),
+          "matrices go to <log>.mat; each record keeps the file and its byte offset, none where there were none");
+    check(opened && mat.size() == 72 && at(0, 11) == 5.5f && at(48, 0) == -1.0f && at(48, 5) == -6.0f,
+          "the sidecar holds the float32 blocks as written, at the logged offsets");
 
     std::printf("%s (%d checks, %d failed)\n", g_fail ? "FAILED" : "OK", g_ran, g_fail);
     return g_fail ? 1 : 0;

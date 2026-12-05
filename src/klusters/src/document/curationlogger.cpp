@@ -8,6 +8,7 @@
  *  finalised curatorial decisions, not their tentative undo/redo dance.
  ***************************************************************************/
 
+#include <QFileInfo>
 #include "curationlogger.h"
 
 #include <QDateTime>
@@ -117,6 +118,8 @@ void CurationLogger::checkpoint()
 // ---------------------------------------------------------------------------
 void CurationLogger::close()
 {
+    if (matFile.isOpen())
+        matFile.close();
     if (!file.isOpen())
         return;
 
@@ -341,8 +344,34 @@ void CurationLogger::commitAction(const ClusterSnapshot& after)
 void CurationLogger::recordActionDetails(const QMap<QString, QVariant>& details)
 {
     if (details.isEmpty()) return;
-    if (PendingEntry* p = currentPending())
-        p->details.append(details);
+    PendingEntry* p = currentPending();
+    if (!p) return;
+    QMap<QString, QVariant> d = details;
+    // Matrices (a QByteArray of float32 under "_matrices", e.g. Data::pairEvidence's merge
+    // shape) go to the binary sidecar <log>.mat, appended at once: the record keeps the file
+    // name and the byte offset.  An action undone later keeps its block; its status says so.
+    const auto it = d.find(QStringLiteral("_matrices"));
+    if (it != d.end()) {
+        const QByteArray blob = it.value().toByteArray();
+        d.erase(it);
+        if (!blob.isEmpty()) {
+            if (!matFile.isOpen()) {
+                matFile.setFileName(file.fileName() + QStringLiteral(".mat"));
+                if (!matFile.open(QIODevice::Append))
+                    qWarning("CurationLogger: cannot open %s", qPrintable(matFile.fileName()));
+            }
+            if (matFile.isOpen()) {
+                const qint64 off = matFile.size();
+                if (matFile.write(blob) == blob.size()) {
+                    matFile.flush();
+                    d.insert(QStringLiteral("mat_file"), QFileInfo(matFile.fileName()).fileName());
+                    d.insert(QStringLiteral("mat_offset"), off);
+                    d.insert(QStringLiteral("mat_dtype"), QStringLiteral("float32"));
+                }
+            }
+        }
+    }
+    p->details.append(d);
 }
 
 // ---------------------------------------------------------------------------

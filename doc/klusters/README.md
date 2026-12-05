@@ -1888,6 +1888,31 @@ Since 2026-11-24 the record also holds:
 | `selection_matches` | the merged set was exactly the selection shown |
 | `recommended` | the Recommended-merges panel had selected this set |
 
+Since 2026-12-05 each `pair` record (of a merge, a CONSIDERED pair, a child
+leaving its parent) also carries the waveforms behind the decision, **after
+alignment** (`compute/mergeshape.h`): up to 1000 spikes of each cluster, evenly
+spread in time, are read from the `.spk` the view shows; their pooled median is
+taken; every spike is moved by the integer shift (±4 samples) that best matches
+it; and from the aligned spikes come 17 matrices of nSamples × nChannels
+(sample-major), written as float32 to the sidecar `<log>.mat`:
+
+| matrices (in `mat_names` order) | |
+|---|---|
+| `median_a`, `median_b`, `median_ab` | per-point medians of A, B and the two together |
+| `resid_mean_*`, `resid_var_*` (`a`, `b`, `ab`) | mean and variance of each spike minus its own median |
+| `median_*_early`, `median_*_late` (`a`, `b`) | medians of the first and last third of the cluster's spikes in time: a drift shows here |
+| `median_*_short_isi`, `median_*_long_isi` (`a`, `b`) | spikes whose preceding spike of A ∪ B is under 20 ms, and the rest: an adaptation tail shows here |
+
+A median of fewer than 5 spikes is NaN. The record holds `mat_file`,
+`mat_offset` (bytes), `mat_dtype`, `mat_shape` (`[17, nSamples, nChannels]`),
+`mat_names`, and the scalars `aligned_cos` (the two medians, sharing one
+alignment), `merge_spread_a` / `merge_spread_b` (mean square residual of the
+cluster's spikes about the merged median over that about its own: Σ(var +
+(mean + median − median_ab)²) / Σ(var + mean²); 1 = the merge costs it nothing),
+`align_shift_mean_*` / `align_shift_sd_*` and `shape_n_*` (spikes used).  An
+undone action keeps its block; its `status` says so.  Python:
+`fiber_kit.curation_log.pairs(path)`.
+
 **CONSIDERED** is the other half of the same decision: a comparison the
 curator made and did **not** act on.  When two to four parents (not the bins)
 have been shown together for at least `considered_min_dwell_s` (2 s) and the

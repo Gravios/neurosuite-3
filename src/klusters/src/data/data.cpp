@@ -1,4 +1,5 @@
 #include "klusters.h"
+#include "compute/mergeshape.h"
 #include <algorithm>
 #include <cmath>
 #include <iterator>
@@ -2030,12 +2031,15 @@ QMap<QString, QVariant> Data::pairEvidence(int a, int b) const
     const long tsCol    = std::min<long>(nbDimensions, features.nbOfColumns());
     const double invFs  = (samplingRate > 0.0) ? (1.0 / samplingRate) : 0.0;
     std::vector<double> ta, tb;
+    std::vector<std::pair<double, long>> rowsA, rowsB;     // (time, .spk row 0-based) for the shape below
     for (int s = 1; s <= static_cast<int>(nbSpikes); ++s) {
         const int c = static_cast<int>((*spikesByCluster)(2, s));
         if (c != a && c != b) continue;
         const int row = static_cast<int>((*spikesByCluster)(1, s));
         if (row < 1 || row > featRows || tsCol < 1) continue;
-        (c == a ? ta : tb).push_back(static_cast<double>(features(row, tsCol)) * invFs);
+        const double t = static_cast<double>(features(row, tsCol)) * invFs;
+        (c == a ? ta : tb).push_back(t);
+        (c == a ? rowsA : rowsB).emplace_back(t, static_cast<long>(row) - 1);
     }
     std::sort(ta.begin(), ta.end()); std::sort(tb.begin(), tb.end());
     out.insert(QStringLiteral("n_a"), static_cast<qlonglong>(ta.size()));
@@ -2159,6 +2163,60 @@ QMap<QString, QVariant> Data::pairEvidence(int a, int b) const
     out.insert(QStringLiteral("template_lag"), bestLag);       // samples; != 0: the two are misaligned
     out.insert(QStringLiteral("profile_cos"), profCos);        // per-channel peak-to-peak vectors
     out.insert(QStringLiteral("amp_ratio"), ampRatio);         // smaller / larger largest-channel peak-to-peak
+    // ── the waveforms behind the decision, after alignment (compute/mergeshape.h) ──
+    // Up to kShapeSpikes spikes of each, evenly spread in time, read from the .spk the
+    // view shows.  The matrices travel under "_matrices" (float32, names() order); the
+    // curation logger moves them to its .mat sidecar and logs where they are.
+    {
+        constexpr size_t kShapeSpikes = 1000;
+        const std::shared_ptr<const ClusteringSnapshot> snap = currentSnapshot();
+        const int nS = nbSamplesInWaveform, nC = nbChannels;
+        const size_t nPts = static_cast<size_t>(nS) * static_cast<size_t>(nC);
+        auto pick = [&](std::vector<std::pair<double, long>>& r) {
+            std::sort(r.begin(), r.end());
+            if (r.size() <= kShapeSpikes) return r;
+            std::vector<std::pair<double, long>> o; o.reserve(kShapeSpikes);
+            for (size_t i = 0; i < kShapeSpikes; ++i) o.push_back(r[i * r.size() / kShapeSpikes]);
+            return o;
+        };
+        auto read = [&](const std::vector<std::pair<double, long>>& r, std::vector<float>& W, std::vector<double>& T) {
+            std::vector<int16_t> raw(nPts);
+            for (const auto& [t, row] : r) {
+                if (!snap || !snap->readSpk(raw.data(), static_cast<qint64>(nPts * sizeof(int16_t)),
+                                            static_cast<qint64>(row) * static_cast<qint64>(nPts * sizeof(int16_t))))
+                    continue;
+                for (int c = 0; c < nC; ++c)            // .spk is sample-major; mergeshape wants channel-major
+                    for (int s = 0; s < nS; ++s) W.push_back(static_cast<float>(raw[static_cast<size_t>(s) * nC + c]));
+                T.push_back(t);
+            }
+        };
+        std::vector<float> WA, WB; std::vector<double> TA, TB;
+        if (nPts > 0) {
+            read(pick(rowsA), WA, TA);
+            read(pick(rowsB), WB, TB);
+        }
+        std::vector<double> allT(ta); allT.insert(allT.end(), tb.begin(), tb.end());
+        std::sort(allT.begin(), allT.end());
+        const mergeshape::Result R = mergeshape::compute(WA, TA, WB, TB, allT, nS, nC);
+        if (R.ok) {
+            out.insert(QStringLiteral("aligned_cos"), R.alignedCos);
+            out.insert(QStringLiteral("merge_spread_a"), R.spreadA);
+            out.insert(QStringLiteral("merge_spread_b"), R.spreadB);
+            out.insert(QStringLiteral("align_shift_mean_a"), R.shiftMeanA);
+            out.insert(QStringLiteral("align_shift_sd_a"), R.shiftSdA);
+            out.insert(QStringLiteral("align_shift_mean_b"), R.shiftMeanB);
+            out.insert(QStringLiteral("align_shift_sd_b"), R.shiftSdB);
+            out.insert(QStringLiteral("shape_n_a"), static_cast<qlonglong>(R.usedA));
+            out.insert(QStringLiteral("shape_n_b"), static_cast<qlonglong>(R.usedB));
+            QVariantList nm;                            // QVariantList: the logger writes it as a JSON array
+            for (const auto& x : mergeshape::names()) nm << QString::fromStdString(x);
+            out.insert(QStringLiteral("mat_names"), nm);
+            out.insert(QStringLiteral("mat_shape"), QVariantList{static_cast<int>(nm.size()), nS, nC});
+            out.insert(QStringLiteral("_matrices"),
+                       QByteArray(reinterpret_cast<const char*>(R.mats.data()),
+                                  static_cast<qsizetype>(R.mats.size() * sizeof(float))));
+        }
+    }
     return out;
 }
 
