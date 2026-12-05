@@ -917,6 +917,7 @@ void KlustersDoc::noteShownParents(const QList<int>& shown, bool childLayer)
                 QMap<QString, QVariant> d = d0.pairEvidence(was[i], was[j]);
                 d.insert(QStringLiteral("detail"), QStringLiteral("pair"));
                 d.insert(QStringLiteral("layer"), onChild ? QStringLiteral("child") : QStringLiteral("parent"));
+                d.insert(QStringLiteral("role"), QStringLiteral("considered"));
                 d.insert(QStringLiteral("dwell_s"), dwell);
                 d.insert(QStringLiteral("n_shown"), static_cast<int>(was.size()));
                 d.insert(QStringLiteral("recommended"), recommended);
@@ -970,6 +971,40 @@ void KlustersDoc::logChildSeparation(const QList<int>& leaving)
         ++written;
     }
     if (consideredChildLayer) consideredActed = true;  // the children on screen were acted on
+}
+
+void KlustersDoc::logPairShape(Data& d, int a, int b, const QString& role, const QString& edit,
+                               bool onChild, const QMap<QString, QVariant>& extra)
+{
+    if (!curationLogger || !curationLogger->isOpen() || !logActionOpen)
+        return;
+    if (a <= 1 || b <= 1 || a == b || d.nbOfSpikes(a) == 0 || d.nbOfSpikes(b) == 0)
+        return;
+    QMap<QString, QVariant> r = d.pairEvidence(a, b);
+    r.insert(QStringLiteral("detail"), QStringLiteral("pair"));
+    r.insert(QStringLiteral("role"), role);
+    r.insert(QStringLiteral("edit"), edit);
+    r.insert(QStringLiteral("layer"), onChild ? QStringLiteral("child") : QStringLiteral("parent"));
+    for (auto it = extra.constBegin(); it != extra.constEnd(); ++it) r.insert(it.key(), it.value());
+    curationLogger->recordActionDetails(r);
+}
+
+void KlustersDoc::logPieceShapes(Data& d, QList<int> pieces, const QString& edit, bool onChild,
+                                 int kMax)
+{
+    if (!curationLogger || !curationLogger->isOpen() || !logActionOpen)
+        return;
+    pieces.erase(std::remove_if(pieces.begin(), pieces.end(),
+                                [&](int c) { return c <= 1 || d.nbOfSpikes(c) == 0; }), pieces.end());
+    std::sort(pieces.begin(), pieces.end());
+    pieces.erase(std::unique(pieces.begin(), pieces.end()), pieces.end());
+    std::stable_sort(pieces.begin(), pieces.end(),
+                     [&](int x, int y) { return d.nbOfSpikes(x) > d.nbOfSpikes(y); });
+    while (pieces.size() > kMax) pieces.removeLast();
+    for (int i = 0; i < pieces.size(); ++i)
+        for (int j = i + 1; j < pieces.size(); ++j)
+            logPairShape(d, pieces[i], pieces[j], QStringLiteral("split_parts"), edit, onChild,
+                         { { QStringLiteral("n_pieces"), static_cast<int>(pieces.size()) } });
 }
 
 void KlustersDoc::beginGesture(const QString& kind, const QMap<QString, QVariant>& plan)

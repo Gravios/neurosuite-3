@@ -2041,6 +2041,7 @@ int KlustersDoc::mergeChildren(const QList<int>& children, KlustersView& activeV
             d.insert(QStringLiteral("detail"), QStringLiteral("pair"));
             d.insert(QStringLiteral("layer"), QStringLiteral("child"));
             d.insert(QStringLiteral("parent"), parentId);
+            d.insert(QStringLiteral("role"), QStringLiteral("merged"));
             d.insert(QStringLiteral("pairing"), allPairs ? QStringLiteral("all") : QStringLiteral("vs_largest"));
             d.insert(QStringLiteral("n_merged"), static_cast<int>(sorted.size()));
             d.insert(QStringLiteral("dwell_s"), dwell);

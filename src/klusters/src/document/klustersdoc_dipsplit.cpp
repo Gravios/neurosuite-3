@@ -506,6 +506,7 @@ KlustersDoc::dipSplitApply(const DipSplitDecision& D,
         QMap<QString, QVariant> details = buildLogDetails(D, leftId, rightId);
         curationLogger->recordActionDetails(details);
     }
+    logPieceShapes(parentData(), QList<int>{ leftId, rightId }, QStringLiteral("dip_split"), false);
     logAfter(QList<int>{ leftId, rightId });
 
     // ── Build result ─────────────────────────────────────────────────────
@@ -693,6 +694,20 @@ KlustersDoc::splitClusterByKnnVsReferences(int    sourceCluster,
         details.insert(QStringLiteral("emptied"),            emptiedV);
         details.insert(QStringLiteral("status"),             QStringLiteral("accepted"));
         curationLogger->recordActionDetails(details);
+    }
+    {
+        // The pieces against each other and what was left of the source, and each
+        // piece against the reference it was matched to.
+        QList<int> pieces = newClusters;
+        if (!emptiedClusters.contains(sourceCluster)) pieces.append(sourceCluster);
+        logPieceShapes(parentData(), pieces, QStringLiteral("knn_split_vs_references"), false);
+        for (int i = 0; i < newClusters.size(); ++i) {
+            const int ref = matchedReferences.value(i, -1);
+            if (ref > 1)
+                logPairShape(parentData(), newClusters[i], ref, QStringLiteral("piece_vs_reference"),
+                             QStringLiteral("knn_split_vs_references"), false,
+                             { { QStringLiteral("reference"), ref } });
+        }
     }
     logAfter(newClusters);
 

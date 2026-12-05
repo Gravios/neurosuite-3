@@ -365,6 +365,7 @@ int KlustersDoc::watershedSelectedClusters(const QList<int>& selectedClusters,
         curationLogger->recordActionDetails(details);
     }
 
+    logPieceShapes(parentData(), newClusterList, QStringLiteral("watershed"), false);
     logAfter(newClusterList);
 
     return newClusterList.size();
@@ -477,6 +478,7 @@ int KlustersDoc::watershedSelectedChildren(const QList<int>& selectedChildren,
         curationLogger->recordActionDetails({{ QStringLiteral("n_basins"), res.numBasins },
                                              { QStringLiteral("n_points"), static_cast<int>(xs.size()) },
                                              { QStringLiteral("parent"), owner }});
+    logPieceShapes(*childData, newChildList, QStringLiteral("watershed"), true);
     logChildAfter(newChildList);
 
     // One self-snapshotting childData edit (integrateBasinLabeling calls

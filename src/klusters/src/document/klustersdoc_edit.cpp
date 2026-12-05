@@ -99,10 +99,23 @@ int KlustersDoc::groupClusters(QList<int> clustersToGroup,KlustersView& activeVi
     // ratio, template cosine, time overlap); two single-cluster snapshots cannot
     // give them back.  One detail per pair, measured before the merge.
     if (curationLogger && curationLogger->isOpen() && logActionOpen) {
+        // All pairs up to six clusters; above that each against the largest, as
+        // mergeChildren (every pair carries its matrices, and 55 clusters are 1,485 pairs).
+        const bool allPairs = clustersToGroup.size() <= 6;
+        int largest = clustersToGroup.first(); long largestN = -1;
+        for (int c : clustersToGroup) {
+            const long n = static_cast<long>(parentData().nbOfSpikes(c));
+            if (n > largestN) { largestN = n; largest = c; }
+        }
         for (int i = 0; i < clustersToGroup.size(); ++i)
             for (int j = i + 1; j < clustersToGroup.size(); ++j) {
+                if (!allPairs && clustersToGroup[i] != largest && clustersToGroup[j] != largest)
+                    continue;
                 QMap<QString, QVariant> d = parentData().pairEvidence(clustersToGroup[i], clustersToGroup[j]);
                 d.insert(QStringLiteral("detail"), QStringLiteral("pair"));
+                d.insert(QStringLiteral("role"), QStringLiteral("merged"));
+                d.insert(QStringLiteral("pairing"), allPairs ? QStringLiteral("all") : QStringLiteral("vs_largest"));
+                d.insert(QStringLiteral("n_merged"), static_cast<int>(clustersToGroup.size()));
                 // How long the pair was on screen before the merge, and whether the
                 // Recommended-merges panel had selected it.
                 d.insert(QStringLiteral("dwell_s"),
@@ -386,6 +399,10 @@ void KlustersDoc::moveSpikeSubsetToCluster(int fromCluster,
 
     logBefore(CurationLogger::ActionType::MOVE_SPIKES,
               QList<int>{ fromCluster, toCluster });
+    // A move is a partial merge: the pair it joins, measured before it.
+    logPairShape(parentData(), fromCluster, toCluster, QStringLiteral("move_from_vs_to"),
+                 QStringLiteral("move_spikes"), false,
+                 { { QStringLiteral("n_moved"), static_cast<int>(spkFileIndices.size()) } });
 
     // Convert 0-based .spk indices to 1-based feature-row indices.
     QSet<dataType> featureRowSet;
@@ -1237,6 +1254,12 @@ int KlustersDoc::createNewCluster(const SpikeSelection& selection, const QList <
         // child is a sibling under the SAME parent.  Refresh the child layer and let
         // the child palette select + focus the new sibling.
         const int newChild = static_cast<int>(newClusterId);
+        // What was taken off against what it was taken from (a strip's spikes
+        // against the kept cluster): the aligned medians and residuals behind the cut.
+        for (int src : fromClusters)
+            if (!emptyClusters.contains(src))
+                logPairShape(targetData, newChild, src, QStringLiteral("split_off_vs_source"),
+                             selection.algorithm(), true);
         {
             QList<int> res = fromClusters; res.append(newChild);
             logChildAfter(res);
@@ -1349,6 +1372,11 @@ int KlustersDoc::createNewCluster(const SpikeSelection& selection, const QList <
             details.insert(QStringLiteral("n_emptied_sources"), static_cast<int>(emptyClusters.size()));
             curationLogger->recordActionDetails(details);
         }
+        // The cut's evidence, as on the child layer: new cluster against each source it left.
+        for (int src : resultIds)
+            if (src != newClusterIdint)
+                logPairShape(targetData, newClusterIdint, src, QStringLiteral("split_off_vs_source"),
+                             selection.algorithm(), false);
         logAfter(resultIds);
     }
     //One return for all three branches: 0 when nothing was created, the new
@@ -1404,6 +1432,10 @@ QList<int> KlustersDoc::createNewClusters(const SpikeSelection& selection, const
         // Child split: the new children are siblings under the same parent(s).
         // Refresh the child layer and let the child palette select + focus them.
         std::sort(newClusters.begin(), newClusters.end());
+        for (auto it = fromToNewClusterIds.constBegin(); it != fromToNewClusterIds.constEnd(); ++it)
+            if (!emptyClusters.contains(it.key()))
+                logPairShape(targetData, it.value(), it.key(), QStringLiteral("split_off_vs_source"),
+                             selection.algorithm(), true);
         {
             QList<int> res = fromClusters; res += newClusters;
             logChildAfter(res);
@@ -1528,6 +1560,10 @@ QList<int> KlustersDoc::createNewClusters(const SpikeSelection& selection, const
                 details.insert(QStringLiteral("n_emptied_sources"), static_cast<int>(emptyClusters.size()));
                 curationLogger->recordActionDetails(details);
             }
+            for (auto it = fromToNewClusterIds.constBegin(); it != fromToNewClusterIds.constEnd(); ++it)
+                if (!emptyClusters.contains(it.key()))
+                    logPairShape(targetData, it.value(), it.key(), QStringLiteral("split_off_vs_source"),
+                                 selection.algorithm() + QStringLiteral("_n"), false);
             logAfter(resultIds);
         }
     }

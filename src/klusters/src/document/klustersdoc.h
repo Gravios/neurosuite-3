@@ -4037,6 +4037,17 @@ private:
      *  from.  Recorded on the newest entry (the gesture just begun), before any
      *  spike moves.  A parent whose children all leave gives none. */
     void logChildSeparation(const QList<int>& leaving);
+    /** Curation log: one `pair` record (Data::pairEvidence -- the aligned medians and
+     *  residual matrices of compute/mergeshape.h) for the pair (@p a, @p b) of @p d, on
+     *  the open entry, tagged with @p role, @p edit (what made the pair: an algorithm
+     *  label, "recluster", "watershed", ...) and the layer.  Nothing when no entry is
+     *  open, either id is noise/artefact (<= 1) or empty, or a == b. */
+    void logPairShape(Data& d, int a, int b, const QString& role, const QString& edit,
+                      bool onChild, const QMap<QString, QVariant>& extra = {});
+    /** logPairShape for the pieces an edit left: every pair among the @p kMax largest
+     *  of @p pieces (role "split_parts"). */
+    void logPieceShapes(Data& d, QList<int> pieces, const QString& edit, bool onChild,
+                        int kMax = 6);
     /// The parents shown together since consideredSinceMs (see noteShownParents).
     QList<int> consideredSel;
     qint64     consideredSinceMs = 0;

@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-05 | [klusters: splits, strips, reclusters and moves log the aligned waveforms too](#2026-12-05--klusters-splits-strips-reclusters-and-moves-log-the-aligned-waveforms-too) |
 | 2026-12-05 | [klusters: the curation log keeps the aligned waveforms behind every merge decision](#2026-12-05--klusters-the-curation-log-keeps-the-aligned-waveforms-behind-every-merge-decision) |
 | 2026-12-04 | [klusters: a sort updates the open curation matrices](#2026-12-04--klusters-a-sort-updates-the-open-curation-matrices) |
 | 2026-12-04 | [klusters: no crash at quit after the save it asks for (the displays are closed before the document)](#2026-12-04--klusters-no-crash-at-quit-after-the-save-it-asks-for-the-displays-are-closed-before-the-document) |
@@ -459,6 +460,35 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-05 — klusters: splits, strips, reclusters and moves log the aligned waveforms too
+
+The `pair` records with the aligned-waveform matrices (previous entry) are now written for every edit that splits or joins clusters: reclusters (plain and against references), polygon and lasso splits, every strip (template, waveform-outlier, residual-outlier, core cut), dip and KNN splits, watershed, and spike moves, besides merges and pairs left apart. Each record says which: `role` and `edit`.
+
+<details>
+<summary>Details</summary>
+
+**Why.** A model that learns curation decisions from the log needs the same evidence for every kind of decision, and the labels come from what the curator kept: a merge kept, a pair left apart, a split undone (the pieces belonged together) or kept.
+
+**What changed.**
+- `KlustersDoc::logPairShape` writes one `pair` record (`Data::pairEvidence`) on the open entry with `role`, `edit` and `layer`; `logPieceShapes` writes every pair among the six largest pieces (`role: split_parts`). Bins and empty clusters give none.
+- Records, by `role`:
+  - `recluster_pieces`: `RECLUSTER`, every pair among the six largest results (`mode`: `plain` / `against_references`; against references only the pieces of the mixed cluster);
+  - `piece_vs_reference`: a recluster against references, each piece against each reference (at most six; `reference_pooled_in_piece`, `reference_pooled`), and a KNN split, each piece against its matched reference;
+  - `split_off_vs_source`: `SPLIT` / `SPLIT_N` on both layers, the new cluster against each source that kept spikes. `edit` is the selection's label, so the strips are told apart (`template_strip`, `waveform_outlier_strip`, `residual_outlier_strip`, `core_cut`, `burst_followers`, `manual_polygon`, `manual_multi_lasso`, `time_partition`, ...);
+  - `split_parts`: dip split, KNN split, watershed (both layers);
+  - `move_from_vs_to`: `MOVE_SPIKES`, before the move (`n_moved`);
+  - `merged` (`GROUP`, `HIERARCHY_EDIT`) and `considered` (`CONSIDERED`): the role is now written.
+- `GROUP` logs every pair up to six clusters and above that each against the largest (`pairing`, `n_merged`), as `mergeChildren` already did: every pair carries ~23 KB of matrices.
+- doc/klusters/README.md, under the pair records, lists the roles.
+
+**Checked.** Klusters builds; `klusters_test_mergeshape` and `klusters_test_curationlogger` pass.
+
+**Not tested.** A real session in the GUI.
+
+</details>
 
 ---
 

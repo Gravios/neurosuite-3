@@ -1940,6 +1940,24 @@ child ids in `cluster_a` / `cluster_b`:
 | `HIERARCHY_EDIT` (`mergeChildren`) | the children merged, measured before the merge: every pair up to six children, above that each against the largest (`pairing`: `all` / `vs_largest`); `parent`, `n_merged`, `dwell_s`, `selection_matches` |
 | `GESTURE` `promoteChildren`, `dropChildrenToBin` | each child taken out against the largest sibling that **stays** in its parent (`role: leaving_vs_largest_staying`, `parent`, `n_leaving`): what it was separated from. At most 12 per command; none when the whole parent leaves, and none for the promotions a Dissolve or Break Up runs inside itself |
 
+**Every edit that splits or joins** gets the same records, so each decision has
+its waveforms behind it.  Each `pair` record carries `role` (and, where the edit
+is not a merge, `edit`: what made the pair):
+
+| `role` | Entries | the pair |
+|---|---|---|
+| `merged` | `GROUP` (parents), `HIERARCHY_EDIT` (children) | two of the clusters merged, before the merge: every pair up to six, above that each against the largest (`pairing`, `n_merged`) |
+| `considered` | `CONSIDERED` | two shown and left apart |
+| `move_from_vs_to` | `MOVE_SPIKES` | the cluster the spikes leave and the one they join, before the move (`n_moved`): a partial merge |
+| `split_off_vs_source` | `SPLIT`, `SPLIT_N`, both layers | the new cluster against each source that kept spikes, after the cut.  `edit` is the selection's label: `manual_polygon`, `manual_multi_lasso`, `time_partition`, `template_strip`, `waveform_outlier_strip`, `residual_outlier_strip`, `core_cut` (Split Off Spurious Spikes), `burst_followers`, ... (`_n` appended for `SPLIT_N`) |
+| `split_parts` | `SPLIT` (`dip_split`, `knn_split_vs_references`), `WATERSHED` (both layers) | every pair among the six largest pieces left (`n_pieces`) |
+| `recluster_pieces` | `RECLUSTER` | every pair among the six largest result clusters (`mode`: `plain` / `against_references`; against references only the pieces of the mixed cluster) |
+| `piece_vs_reference` | `RECLUSTER` against references, `SPLIT` `knn_split_vs_references` | a piece against a reference (at most six) it was compared with (`reference`; for a recluster also `reference_pooled_in_piece`, `reference_pooled`) |
+
+A split's records are labelled by what happened next: an undone split has
+`status: bad` (the pieces belonged together), a kept one `good`.  Bins (0, 1)
+and empty clusters give none, so `DELETE_*` give none.
+
 Children merged or taken out are not also logged as `CONSIDERED`.
 `template_cos` and the fields derived from the mean waveforms are `null`
 for a child whose mean was not cached (it had not been drawn).

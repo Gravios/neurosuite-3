@@ -308,6 +308,39 @@ int KlustersDoc::integrateReclusteredClusters(QList<int>& clustersToRecluster,QL
             { QStringLiteral("largest_share"),    total > 0 ? static_cast<double>(largest) / static_cast<double>(total) : 0.0 },
             { QStringLiteral("unchanged"),        reclusteredClusterList.size() <= clustersToRecluster.size() },
         });
+        // The waveforms behind the result, as for a merge (Data::pairEvidence, compute/mergeshape.h):
+        // one `pair` record per pair of the largest pieces ("recluster_pieces": would putting them
+        // back together cost them?), and against references, per piece and reference
+        // ("piece_vs_reference": is the piece the reference?).  Undoing the recluster marks them bad.
+        constexpr int kMaxPieces = 6, kMaxRefs = 6;
+        QList<int> pieces = reclusteredClusterList;
+        std::sort(pieces.begin(), pieces.end(), [&](int x, int y) { return rt->nbOfSpikes(x) > rt->nbOfSpikes(y); });
+        if (against) {                                  // the pieces of the mixed cluster only
+            const auto& rep = rt->reclusterAgainstReport();
+            pieces.erase(std::remove_if(pieces.begin(), pieces.end(),
+                                        [&](int c) { return !rep.pieces.contains(c); }), pieces.end());
+        }
+        while (pieces.size() > kMaxPieces) pieces.removeLast();
+        const QString mode = against ? QStringLiteral("against_references") : QStringLiteral("plain");
+        auto record = [&](int a, int b, const QString& role, QVariantMap extra) {
+            extra.insert(QStringLiteral("mode"), mode);
+            logPairShape(*rt, a, b, role, QStringLiteral("recluster"), onChild, extra);
+        };
+        for (int i = 0; i < pieces.size(); ++i)
+            for (int j = i + 1; j < pieces.size(); ++j)
+                record(pieces[i], pieces[j], QStringLiteral("recluster_pieces"), {});
+        if (against) {
+            const auto& rep = rt->reclusterAgainstReport();
+            int nr = 0;
+            for (const auto& ref : rep.references) {
+                if (nr++ >= kMaxRefs) break;
+                for (int pc : pieces)
+                    record(pc, ref.id, QStringLiteral("piece_vs_reference"),
+                           { { QStringLiteral("reference"), ref.id },
+                             { QStringLiteral("reference_pooled_in_piece"), ref.byPiece.value(pc, 0) },
+                             { QStringLiteral("reference_pooled"), ref.pooled } });
+            }
+        }
     }
 
     // Log the newly created clusters — reclusteredClusterList is populated by
