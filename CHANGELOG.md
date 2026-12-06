@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-06 | [ndm_extractspikes: --stage cuts waveforms at another set of spike times](#2026-12-06--ndm_extractspikes---stage-cuts-waveforms-at-another-set-of-spike-times) |
 | 2026-12-05 | [klusters: the pair records no longer repeat the shown space's matrices](#2026-12-05--klusters-the-pair-records-no-longer-repeat-the-shown-spaces-matrices) |
 | 2026-12-05 | [klusters: the curation log copies the probe and keeps the pair matrices of every feature space](#2026-12-05--klusters-the-curation-log-copies-the-probe-and-keeps-the-pair-matrices-of-every-feature-space) |
 | 2026-12-05 | [klusters: splits, strips, reclusters and moves log the aligned waveforms too](#2026-12-05--klusters-splits-strips-reclusters-and-moves-log-the-aligned-waveforms-too) |
@@ -462,6 +463,44 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-06 — ndm_extractspikes: --stage cuts waveforms at another set of spike times
+
+`ndm_extractspikes --stage TAG [--res FILE --group N]` cuts a group's waveforms at a stage's spike times (`.res.<M>.N.TAG`, the shared `.res`'s name with `.TAG`; `--res FILE` writes it first) and writes `.spk.<method>.N.TAG` and `.nst.<method>.N.TAG` beside them. The shared `.res`, `.spk` and other per-spike files are not touched.
+
+<details>
+<summary>Details</summary>
+
+**Why.** Extraction only ever read the shared `.res` that `ndm_detectspikes` writes. Waveforms at any other times (the union of a new sort and an old neurosuite-2 sort of the same group, say) could not be cut without overwriting the shared `.res` and with it every per-spike file of the group.
+
+**What changed.**
+- `ndm_process_spikes` (extract mode) takes `--stage TAG` and `--res FILE`:
+  - the stage's `.res` is named from the shared `.res`, found or expected, with `.TAG` appended: a stage's tagged file (`naming.md`);
+  - `--res FILE` checks the file (present, a multiple of 8 bytes) and copies it there; it needs `--stage` and exactly one `--group`. A stage `.res` that differs from `FILE` is replaced only with `--force`;
+  - without `--res`, every group's stage `.res` must exist; a missing one is an error naming the expected file;
+  - the engine runs `-R` on that `.res` exactly as on the shared one (the `.rsf` beside it is used when present), and its `.spk` / `.nst` are written under `.TAG`;
+  - the post-extraction filter (`flatRunMax` / `dedupSamples`) is not run on a stage: its rows are kept as given;
+  - the "nothing to do" rule looks for the stage's `.spk`.
+- Refused before any engine runs: `--res` without `--stage`, a tag that is not letters, digits, `_` and `-` starting with a letter or `_`, `--stage` with super-sampling, with `--allMethods` and on `ndm_detectspikes`.
+- `ndm_extract_preflight` takes a fifth argument that leaves out its shared-`.res` check; `--stage` passes it, so `--check` does not ask for the shared `.res`.
+- docs: commands/spike-detection.md (synopsis and "Other spike times: a stage"), the `ndm_extractspikes` header.
+
+**Checked.**
+- New `test_extract_stage.sh` (30 checks, stand-in engines that log the `.res` they are handed):
+  - `--res --stage --group`: the engine gets the given times; the stage `.res`, `.spk` and `.nst` are written; the shared `.spk` and `.res` are untouched; it works with the shared `.res` absent;
+  - `--stage` alone on every group with a stage `.res`; "nothing to do" without `--force`; a missing stage `.res` names the expected file;
+  - a differing stage `.res` is refused without `--force` and replaced with it; the same file again is accepted;
+  - every refusal above, with no engine call;
+  - the filter is not run on a stage, and the stage `.res` is unchanged;
+  - NEGATIVE CONTROLS: without `--stage` the shared `.res` is cut and the shared `.spk` written; `--check` without `--stage` still asks for the shared `.res`.
+- With the real engines (`process_extractspikes`, `process_extractspikes_stderiv`) on a synthetic 8-channel `.fil` with `sdiffPairs`: for `standard` and `stderiv_C5`, the stage `.spk` and `.nst` cut at 300 times are byte-identical to the shared ones cut at the same times.
+- `test_extract_group`, `test_extract_res_name`, `test_extract_all_methods`, `test_extract_geometry`, `test_extract_noise_params`, `test_input_extension` pass.
+
+**Not done.** `ndm_pca` / `ndm_refeaturize` do not take a stage yet, so the stage's `.fet` must be projected another way before Klusters can open it.
+
+</details>
 
 ---
 

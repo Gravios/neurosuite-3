@@ -269,6 +269,7 @@ Run-time log line:
 
 ```bash
 ndm_extractspikes [session.yaml] [--method M] [--methodOrder N] [--inputExtension EXT] [--group N[,M...]] [--force] [--check]
+ndm_extractspikes [session.yaml] --stage TAG [--res FILE --group N] [--method M] [--force] [--check]
 ndm_extractspikes [session.yaml] --allMethods [--check] [--inputExtension EXT]
 ```
 
@@ -336,6 +337,39 @@ and `.clu`.  A time whose window does not lie inside the `.fil` (within
 zeros and a warning; before 2026-10-17 such a time was skipped, which shifted
 every later waveform against its spike.
 
+### Other spike times: a stage (`--stage`, `--res`)
+
+`--stage TAG` cuts the waveforms at a **stage's** spike times instead of the
+shared `.res`: another set of rows for the group, such as the union of two
+sorts or a hand-made list of times. The stage's `.res` is the shared `.res`'s
+name with `.TAG` appended, and the waveforms are written beside it:
+
+| File | Name |
+|---|---|
+| the stage's spike times | `session.res.<M>.N.TAG` (`M` = the detection method, as for the shared `.res`) |
+| its waveforms | `session.spk.<method>.N.TAG` |
+| their noise statistics | `session.nst.<method>.N.TAG` |
+
+These are a stage's tagged files ([naming](../formats/naming.md#naming-model)):
+Klusters opens a `.clu` tagged `TAG` on them once its `.fet` exists too.
+
+`--res FILE` (with `--group N`, one group) copies `FILE` to the stage's `.res`
+first; without `--res`, each group's stage `.res` must exist already, and a
+group without one is an error naming the expected file. A stage `.res` that
+exists and differs from `FILE` is replaced only with `--force`.
+
+```bash
+ndm_extractspikes session.yaml --stage union --res union.res --group 8 --method stderiv_C5
+ndm_extractspikes session.yaml --stage union --group 8 --method standard
+```
+
+The shared `.res`, `.spk` and every other per-spike file are not touched, and
+the shared `.res` need not exist. The post-extraction filter
+(`flatRunMax` / `dedupSamples`) is not run on a stage: its rows are kept as
+given, one waveform per time, in the file's order. `--stage` is refused with
+super-sampling, with `--allMethods` and on `ndm_detectspikes`; `--res` without
+`--stage` is refused. Features are not projected by this step.
+
 ### Session-file check (`--check`)
 
 Before any engine runs, the step checks that the session file holds
@@ -351,7 +385,7 @@ runs the check alone and exits 0 when it passes.
 | `stderiv_C<n>` | a group without `sdiffPairs`; a pattern of another order than `<n>`; a pattern whose entry count differs from the group's channel count, or that names a channel beyond the group |
 | bare `stderiv` | the entry-count and channel checks, for groups that have a pattern |
 | the method token | not an extraction method, or a feature-space token (`_D<lag><dims>`: extract its waveform method) |
-| spike times | a group without a `.res` (any method) |
+| spike times | a group without a `.res` (any method); not checked under `--stage`, whose `.res` is checked when the run starts |
 
 Without the `stderiv_C<n>` checks, a group whose pattern is missing or does not
 fit its channels is differenced all-pairs by the engine without a word, under a
