@@ -47,7 +47,7 @@
 #
 #  USAGE
 #    ndm_extractspikes [parameter-file] [--method M] [--methodOrder N]
-#                      [--inputExtension EXT] [--group N[,M...]] [--force] [--check]
+#                      [--inputExtension EXT] [--group N[,M...]] [--resMethod M] [--force] [--check]
 #                      [--supersample F] [--interp smooth|spline|lanczos3]
 #    ndm_extractspikes [parameter-file] --stage TAG [--res FILE --group N]
 #                      [--method M] [--force] [--check]
@@ -63,6 +63,8 @@
 #    re-extracts (overwrites) every group for every waveform method the session
 #    has .spk/.nst/.fet/.pca/.clu files for, skipping and reporting the ones the
 #    session file does not cover, and lists the feature spaces to re-project.
+#    --resMethod M cuts at <base>.res.<M>.N, whatever the session file's
+#    ndm_detectspikes method says (--method still names the .spk).
 #    --stage TAG cuts at a STAGE's spike times instead: the shared .res's name
 #    with .TAG appended, which --res FILE (one group, --group N) writes first,
 #    and writes .spk.<method>.N.TAG / .nst.<method>.N.TAG beside it; the shared

@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-06 | [ndm_extractspikes: --resMethod names the .res to cut at](#2026-12-06--ndm_extractspikes---resmethod-names-the-res-to-cut-at) |
 | 2026-12-06 | [ndm_extractspikes: --stage cuts waveforms at another set of spike times](#2026-12-06--ndm_extractspikes---stage-cuts-waveforms-at-another-set-of-spike-times) |
 | 2026-12-05 | [klusters: the pair records no longer repeat the shown space's matrices](#2026-12-05--klusters-the-pair-records-no-longer-repeat-the-shown-spaces-matrices) |
 | 2026-12-05 | [klusters: the curation log copies the probe and keeps the pair matrices of every feature space](#2026-12-05--klusters-the-curation-log-copies-the-probe-and-keeps-the-pair-matrices-of-every-feature-space) |
@@ -463,6 +464,34 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-06 — ndm_extractspikes: --resMethod names the .res to cut at
+
+`ndm_extractspikes --resMethod M` cuts at `<base>.res.<M>.N` (`.res.<M>.N.<stage>` under `--stage`) instead of the `.res` named from the session file's `ndm_detectspikes` method. `--method` still picks the engine and names the `.spk`.
+
+<details>
+<summary>Details</summary>
+
+**Why.** The `.res` is found only through the `ndm_detectspikes` node's `method`. A session file set to `standard` beside a `.res.stderiv.N` (0316: the yaml was changed after detection) stops extraction with "group 8 has no ….res.standard.8", and `--method` cannot help: it names the waveform engine, not the spike times.
+
+**What changed.**
+- `ndm_process_spikes` (extract) takes `--resMethod M` (and `--resMethod=M`): each group's `.res` is `ndm_method_path(group base, res, group, M)`, with `.TAG` appended under `--stage`; a missing one is an error naming it. The token is letters, digits and `_`.
+- The preflight's shared-`.res` check is left out under `--resMethod`, as under `--stage`.
+- The "no .res" message now also names `--resMethod`.
+- Refused: on `ndm_detectspikes`, and with super-sampling (its tick `.res` is named from the shared one).
+- docs: commands/spike-detection.md, the `ndm_extractspikes` header.
+
+**Checked.**
+- New `test_extract_res_method.sh` (13 checks):
+  - a session file saying `standard` beside only `.res.stderiv.1`: without the flag the run stops and names `--resMethod`; with `--resMethod stderiv` the engine cuts at `.res.stderiv.1` and `--method standard` writes `.spk.standard.1`;
+  - with `--stage`: `.res.stderiv.1.u` written from `--res` and read back;
+  - refusals: the named `.res` missing, a bad token, `ndm_detectspikes`, super-sampling;
+  - NEGATIVE CONTROLS: `--check` fails without the flag; without the flag the session-file-named `.res` is cut.
+- `test_extract_stage` and the six other extract tests pass.
+
+</details>
 
 ---
 

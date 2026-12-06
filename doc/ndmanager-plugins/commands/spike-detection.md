@@ -268,8 +268,8 @@ Run-time log line:
 ### Synopsis
 
 ```bash
-ndm_extractspikes [session.yaml] [--method M] [--methodOrder N] [--inputExtension EXT] [--group N[,M...]] [--force] [--check]
-ndm_extractspikes [session.yaml] --stage TAG [--res FILE --group N] [--method M] [--force] [--check]
+ndm_extractspikes [session.yaml] [--method M] [--methodOrder N] [--inputExtension EXT] [--group N[,M...]] [--resMethod M] [--force] [--check]
+ndm_extractspikes [session.yaml] --stage TAG [--res FILE --group N] [--resMethod M] [--method M] [--force] [--check]
 ndm_extractspikes [session.yaml] --allMethods [--check] [--inputExtension EXT]
 ```
 
@@ -296,6 +296,15 @@ stops before any engine runs, naming the expected file and the `.res` files
 present (`--check` reports the same).  Each group's `.res` is printed with its
 spike count.  The same rule applies to `ndm_pca`, `ndm_refeaturize` and
 `ndm_reextractspikes`.
+
+`--resMethod M` names the `.res` directly: `session.res.<M>.N` is cut,
+whatever the session file's detection method says, and a missing one is an
+error naming it. Use it when the `.res` on disk carries another token than the
+`ndm_detectspikes` node (a session file set to `standard` beside a
+`.res.stderiv.N`). `--method` still picks the waveform engine and names the
+`.spk`, so `--method standard --resMethod stderiv` writes
+`session.spk.standard.N` cut at `session.res.stderiv.N`. With `--stage TAG` the
+stage's `.res` is `session.res.<M>.N.TAG`. Not with super-sampling.
 
 When the session file sets no detection method (a session detected before
 `ndm_detectspikes`, or by hand), the first `.res` found is used: this method's
@@ -385,7 +394,7 @@ runs the check alone and exits 0 when it passes.
 | `stderiv_C<n>` | a group without `sdiffPairs`; a pattern of another order than `<n>`; a pattern whose entry count differs from the group's channel count, or that names a channel beyond the group |
 | bare `stderiv` | the entry-count and channel checks, for groups that have a pattern |
 | the method token | not an extraction method, or a feature-space token (`_D<lag><dims>`: extract its waveform method) |
-| spike times | a group without a `.res` (any method); not checked under `--stage`, whose `.res` is checked when the run starts |
+| spike times | a group without a `.res` (any method); not checked under `--stage` or `--resMethod`, whose `.res` is checked when the run starts |
 
 Without the `stderiv_C<n>` checks, a group whose pattern is missing or does not
 fit its channels is differenced all-pairs by the engine without a word, under a
