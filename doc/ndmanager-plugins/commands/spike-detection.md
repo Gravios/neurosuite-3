@@ -270,6 +270,7 @@ Run-time log line:
 ```bash
 ndm_extractspikes [session.yaml] [--method M] [--methodOrder N] [--inputExtension EXT] [--group N[,M...]] [--resMethod M] [--force] [--check]
 ndm_extractspikes [session.yaml] --stage TAG [--res FILE --group N] [--resMethod M] [--method M] [--force] [--check]
+ndm_extractspikes [session.yaml] --resFile FILE [--group N] [--method M]
 ndm_extractspikes [session.yaml] --allMethods [--check] [--inputExtension EXT]
 ```
 
@@ -346,6 +347,27 @@ and `.clu`.  A time whose window does not lie inside the `.fil` (within
 zeros and a warning; before 2026-10-17 such a time was skipped, which shifted
 every later waveform against its spike.
 
+### Any `.res` as it is (`--resFile`)
+
+`--resFile FILE` cuts at the times in `FILE` exactly as they are, one waveform
+per time in the file's order, wherever the file is and whatever it is called,
+and writes the waveforms beside it. Nothing else of the session is read or
+written: its own `.res` need not exist, and the post-extraction filter is not
+run.
+
+| `FILE` | Group | Written beside it |
+|---|---|---|
+| `<base>.res[.<token>].<group>[.<tag>]` | from the name (`--group`, if given, must agree) | `<base>.spk.<method>.<group>[.<tag>]`, `<base>.nst.<method>.<group>[.<tag>]` |
+| any other name | `--group N` (required) | `FILE.spk.<method>`, `FILE.nst.<method>` |
+
+```bash
+ndm_extractspikes session.yaml --resFile /path/to/sirotaA-jg-000005-20120316.res.composite.8 --method standard
+# -> /path/to/sirotaA-jg-000005-20120316.spk.standard.8
+```
+
+The group's channels and window come from the session file. Not with
+`--stage`, `--res`, `--resMethod` or super-sampling.
+
 ### Other spike times: a stage (`--stage`, `--res`)
 
 `--stage TAG` cuts the waveforms at a **stage's** spike times instead of the
@@ -394,7 +416,7 @@ runs the check alone and exits 0 when it passes.
 | `stderiv_C<n>` | a group without `sdiffPairs`; a pattern of another order than `<n>`; a pattern whose entry count differs from the group's channel count, or that names a channel beyond the group |
 | bare `stderiv` | the entry-count and channel checks, for groups that have a pattern |
 | the method token | not an extraction method, or a feature-space token (`_D<lag><dims>`: extract its waveform method) |
-| spike times | a group without a `.res` (any method); not checked under `--stage` or `--resMethod`, whose `.res` is checked when the run starts |
+| spike times | a group without a `.res` (any method); not checked under `--stage`, `--resMethod` or `--resFile`, whose `.res` is checked when the run starts |
 
 Without the `stderiv_C<n>` checks, a group whose pattern is missing or does not
 fit its channels is differenced all-pairs by the engine without a word, under a

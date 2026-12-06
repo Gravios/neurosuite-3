@@ -135,7 +135,7 @@ echo "the post-extraction filter:"
 yaml 0
 cp s.res.standard.1.union "$TMP/before.res"
 run --stage union --group 1; st=$?
-check '[ $st -eq 0 ] && grep -q "not run on a stage" out.log && cmp -s "$TMP/before.res" s.res.standard.1.union' "not run on a stage; its .res is kept as given"
+check '[ $st -eq 0 ] && grep -q "Post-extraction filter.*not run" out.log && cmp -s "$TMP/before.res" s.res.standard.1.union' "not run on a stage; its .res is kept as given"
 yaml -1
 
 echo "--check:"

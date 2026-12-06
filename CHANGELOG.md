@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-06 | [ndm_extractspikes: --resFile cuts at any .res as it is](#2026-12-06--ndm_extractspikes---resfile-cuts-at-any-res-as-it-is) |
 | 2026-12-06 | [ndm_extractspikes: --resMethod names the .res to cut at](#2026-12-06--ndm_extractspikes---resmethod-names-the-res-to-cut-at) |
 | 2026-12-06 | [ndm_extractspikes: --stage cuts waveforms at another set of spike times](#2026-12-06--ndm_extractspikes---stage-cuts-waveforms-at-another-set-of-spike-times) |
 | 2026-12-05 | [klusters: the pair records no longer repeat the shown space's matrices](#2026-12-05--klusters-the-pair-records-no-longer-repeat-the-shown-spaces-matrices) |
@@ -464,6 +465,38 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-06 — ndm_extractspikes: --resFile cuts at any .res as it is
+
+`ndm_extractspikes --resFile FILE [--group N]` cuts at the times in `FILE` as they are, wherever it is and whatever it is called, and writes `<base>.spk.<method>.<group>[.<tag>]` and `.nst` beside it. Nothing else of the session is read or written.
+
+<details>
+<summary>Details</summary>
+
+**Why.** `--resMethod` and `--stage` still name the `.res` from the session's group base, so a `.res` kept elsewhere (another directory, a databank layout the file is not in) or under any other name could not be extracted.
+
+**What changed.**
+- `ndm_process_spikes` (extract) takes `--resFile FILE`:
+  - checked present and a multiple of 8 bytes;
+  - a name `<base>.res[.<token>].<group>[.<tag>]` (`ndm_parse_anchor`) gives the group, which `--group` must agree with, and the output `<base>.spk.<method>.<group>[.<tag>]` / `.nst` in `FILE`'s directory;
+  - any other name needs `--group N` and gets `FILE.spk.<method>` / `FILE.nst.<method>`;
+  - the group's channels and window come from the session file, the shared-`.res` check is left out, and the post-extraction filter is not run.
+- Refused: with `--stage`, `--res` or `--resMethod`, on `ndm_detectspikes`, with super-sampling.
+- The filter's skip line now reads "not run (the given rows are kept as they are)" for a stage too.
+- docs: commands/spike-detection.md ("Any .res as it is"), the `ndm_extractspikes` header.
+
+**Checked.**
+- New `test_extract_res_file.sh` (16 checks):
+  - a named `.res` in another directory: cut with its group's channels though the session has no `.res`; `.spk` / `.nst` written beside it and nothing in the session; a tag kept and `--method` naming the output;
+  - an unnamed file: written with `--group` as `FILE.spk.<method>`, refused without it;
+  - every refusal above, with no engine call; the filter not run and the file unchanged;
+  - NEGATIVE CONTROL: without the flag the session's `.res` is cut.
+- With the real engines on a synthetic 8-channel `.fil`: for `standard` and `stderiv_C5` the `--resFile` `.spk` and `.nst` are byte-identical to a normal extraction at the same times.
+- `test_extract_stage`, `test_extract_res_method` and the six other extract tests pass.
+
+</details>
 
 ---
 
