@@ -1049,7 +1049,7 @@ int main(int argc,char *argv[]) {
 		} else {
 			useInMemory[grp] = true;
 			// Exact allocation: nSpikes × (spikeLength × nChanGrp) shorts.
-			allWaveforms[grp].resize((size_t)(nSpikes * wavLen));
+			allWaveforms[grp].resize((size_t)nSpikes * (size_t)wavLen);   // in size_t: memCapGB above 4 allows more than 2^31 shorts
 		}
 
 		// Append this group's spikes to the merged event list.
@@ -1231,7 +1231,7 @@ int main(int argc,char *argv[]) {
 		}
 		if(nSpikes > 0)
 			fwrite(allWaveforms[grp].data(), sizeof(short),
-			       (size_t)(nSpikes * wavLen), spkFile);
+			       (size_t)nSpikes * (size_t)wavLen, spkFile);
 		neurosuite::core::closeOutputOrExit(spkFile, "a .spk");
 
 		allWaveforms[grp].clear();

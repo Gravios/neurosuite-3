@@ -79,9 +79,12 @@ int main(int argc, char* argv[])
     FILE* rf = fopen(resPath, "rb");
     if (!rf) die("cannot open .res file");
 
-    neurosuite::core::fseek64(rf, 0, SEEK_END);
+    // Measure the .res; a failed seek or tell is an error (rewind() reports none,
+    // and a tell of -1 would read as a negative spike count).
+    if (neurosuite::core::fseek64(rf, 0, SEEK_END) != 0) die("cannot seek in the .res file");
     int64_t resBytes = (int64_t)neurosuite::core::ftell64(rf);
-    rewind(rf);
+    if (resBytes < 0) die("cannot tell the size of the .res file");
+    if (neurosuite::core::fseek64(rf, 0, SEEK_SET) != 0) die("cannot seek to the start of the .res file");
 
     int64_t nResSpikes = resBytes / (int64_t)sizeof(int64_t);
     if (nResSpikes != nSpikes) {

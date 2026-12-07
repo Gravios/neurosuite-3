@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-07 | [engines: a failed seek or tell is an error; in-memory waveform sizes in size_t](#2026-12-07--engines-a-failed-seek-or-tell-is-an-error-in-memory-waveform-sizes-in-size_t) |
 | 2026-12-07 | [ndm_custody: three unused older names are deprecated](#2026-12-07--ndm_custody-three-unused-older-names-are-deprecated) |
 | 2026-12-07 | [ndm_supersampled_res keeps an alias as written](#2026-12-07--ndm_supersampled_res-keeps-an-alias-as-written) |
 | 2026-12-07 | [the ndm steps refuse a session path with a blank](#2026-12-07--the-ndm-steps-refuse-a-session-path-with-a-blank) |
@@ -482,6 +483,29 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-07 — engines: a failed seek or tell is an error; in-memory waveform sizes in size_t
+
+The engines that measure or re-read an input file now check the seek and the tell: a failure is an error that names the file. Before, it read as a negative spike count or as a short read with the wrong cause. `process_extractspikes` also sizes its in-memory waveform buffer in `size_t`, so a `memCapGB` above 4 can no longer overflow the count. Output is unchanged.
+
+<details>
+<summary>Details</summary>
+
+**Why.** Found by the 2026-12-07 audit.
+- **`rewind`** reports no error (clang-tidy `bugprone-unsafe-functions`). Where it followed `fseek(END)` / `ftell`, those were unchecked too, and a tell of -1 became the file size.
+- **Widening casts** (`bugprone-misplaced-widening-cast`): `(size_t)(nSpikes * wavLen)` multiplies in `int`. The in-memory path is taken only under the memory cap, which keeps the product below 2^31 at the default 2 GB but not above 4 GB.
+
+**What changed.**
+- `process_pca`, `process_medianthreshold`: the seek back to the start is checked.
+- `process_mergefeatures`, `process_refeaturize`, `process_refeaturize_stderiv`: seek to the end, tell and seek back are all checked.
+- `process_extractspikes`: the buffer size and write count are products in `size_t`; so are the per-spike sizes in the two refeaturizers.
+- Left as they are: the other widening findings. They index within one spike or one window (channels × components, frames × channels), far from 2^31.
+
+**Checked.** The 41 PCA, refeaturize, extraction (byte comparisons included), median-threshold and merge tests pass. A failing seek or tell cannot be made on a regular file in a test, so those error paths are read, not run.
+
+</details>
 
 ---
 

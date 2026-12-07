@@ -641,7 +641,12 @@ int main(int argc,char *argv[])
 	// Get data
 	if ( arguments.isInputFileProvided )
 	{
-		rewind(inputFile); // put the position indicator at the beginning of the stream
+		if (neurosuite::core::fseek64(inputFile, 0, SEEK_SET) != 0) {   // rewind() would not report it
+			cerr << "error: cannot seek to the start of the input file." << endl;
+			progress->setFailed();
+			delete progress;
+			exit(1);
+		}
 		nRecordsRead = fread(rawData,sizeof(short),nRecords,inputFile);
 		fclose(inputFile);
 	}

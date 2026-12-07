@@ -204,9 +204,14 @@ int main(int argc, char** argv)
     if (!spkFile) {
         cerr << "error: cannot open spike file '" << spkPath << "'" << endl; return 1;
     }
-    neurosuite::core::fseek64(spkFile, 0, SEEK_END);
-    long long spkSize = static_cast<long long>(neurosuite::core::ftell64(spkFile));
-    rewind(spkFile);
+    // A failed seek or tell is an error: rewind() reports none, and a size of -1
+    // would read as no spikes.
+    long long spkSize = -1;
+    if (neurosuite::core::fseek64(spkFile, 0, SEEK_END) == 0)
+        spkSize = static_cast<long long>(neurosuite::core::ftell64(spkFile));
+    if (spkSize < 0 || neurosuite::core::fseek64(spkFile, 0, SEEK_SET) != 0) {
+        cerr << "error: cannot measure spike file '" << spkPath << "'" << endl; return 1;
+    }
 
     long long bytesPerSpike = static_cast<long long>(nChannels) * waveformLength * 2; // int16
     if (spkSize % bytesPerSpike != 0) {
@@ -255,7 +260,7 @@ int main(int argc, char** argv)
         if (neurosuite::core::fseek64(spkFile, offset, SEEK_SET) != 0) {
             cerr << "error: seek failed for spike " << idx << endl; continue;
         }
-        size_t samplesPerSpike = static_cast<size_t>(nChannels * waveformLength);
+        size_t samplesPerSpike = static_cast<size_t>(nChannels) * static_cast<size_t>(waveformLength);
         if (fread(waveform.data(), sizeof(short), samplesPerSpike, spkFile) != samplesPerSpike) {
             cerr << "error: read failed for spike " << idx << endl; continue;
         }
