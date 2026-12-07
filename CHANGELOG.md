@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-07 | [ndm_functions: session names are read literally](#2026-12-07--ndm_functions-session-names-are-read-literally) |
 | 2026-12-07 | [cleanup: dead variables, imports and functions in the ndmanager-plugins programs](#2026-12-07--cleanup-dead-variables-imports-and-functions-in-the-ndmanager-plugins-programs) |
 | 2026-12-07 | [process_resample: -v reports the frames and the samples held at the int16 range](#2026-12-07--process_resample--v-reports-the-frames-and-the-samples-held-at-the-int16-range) |
 | 2026-12-07 | [process_shadowcluster: the reference .fet must be of the reference .res](#2026-12-07--process_shadowcluster-the-reference-fet-must-be-of-the-reference-res) |
@@ -475,6 +476,23 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-07 — ndm_functions: session names are read literally
+
+`dirname_part`, `filename_part` and `filename_date` (ndm_functions, used by `ndm_start` and the session-creating steps) read a session name literally. A prefix with a glob or regex character (`rat[1]`, `r*t`, `rat.1`) was taken as a pattern: the description came back as the whole name, the prefix was expanded to the names of files in the current directory, or `nn` and the description took the wrong part. Ordinary names give the parts they always gave.
+
+<details>
+<summary>Details</summary>
+
+**Why.** Found by the 2026-12-07 audit (shellcheck SC2295: `${name#$prefix-$date}` matches the prefix as a pattern). Looking at the same functions turned up two more ways a name was not read as written: `echo $name | sed …` and `echo $prefix-$date` glob their argument, and the prefix was put into `sed` patterns unescaped.
+
+**What changed.** In the three functions: the strip patterns quote their parts, the `echo`s quote their arguments, and the prefix is escaped before it goes into a `sed` pattern.
+
+**Checked.** New `test_name_parts_literal.sh` (11 checks), run in a directory holding files the glob `r*t` matches: directory and file names with `[1]`, `*` and `.` in the prefix; NEGATIVE CONTROL: ordinary names (`rat01-20120312-ripples-tmaze`, `rat01-2012-03-12-04-a-b-c.dat`, an `.ab1.evt`) give the same parts as the previous functions, all of which were compared part by part. The previous functions fail four of the checks. `test_start_clean_yaml`, `test_ndm_cli`, the session-creator and databank tests pass.
+
+</details>
 
 ---
 

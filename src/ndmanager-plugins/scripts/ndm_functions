@@ -1174,15 +1174,15 @@ dirname_part()
 	# Start with the 'easy' ones
 	date=$(filename_date $dirname)
 	[ -z "$date" ] && return
-	prefix=$(echo $dirname|sed -E '/(.*)-'$date'.*/!d;s//\1/')
+	prefix=$(echo "$dirname"|sed -E '/(.*)-'$date'.*/!d;s//\1/')
 
 	# Deal with the 'hard' end of the filename
-	description=${dirname#$prefix-$date}
+	description=${dirname#"$prefix-$date"}
 	if [ -z "$suffix" ] && ! $no_suffix
 	then
-		suffix=$(echo $description|sed -E '/.*-(.*)/!d;s//\1/')
+		suffix=$(echo "$description"|sed -E '/.*-(.*)/!d;s//\1/')
 	fi
-	description=${description%$suffix}
+	description=${description%"$suffix"}
 	description=${description%-}
 	description=${description#-}
 
@@ -1195,9 +1195,9 @@ dirname_part()
 		echo -e "suffix =\t$suffix"
 	elif [ $part == 'base' ]
 	then
-		echo $prefix-$date
+		echo "$prefix-$date"
 	else
-		echo ${!1}
+		echo "${!1}"
 	fi
 }
 
@@ -1240,28 +1240,31 @@ filename_part()
 	# Start with the 'easy' ones
 	date=$(filename_date $filename)
 	[ -z "$date" ] && return
-	prefix=$(echo $filename|sed -E '/(.*)-'$date'.*/!d;s//\1/')
-	nn=$(echo $filename|sed -E '/'$prefix'-'$date'-([0-9]{2})-.*/!d;s//\1/')
-	extension=$(echo $filename|sed -E '/.*[.](.*)/!d;s//\1/')
+	prefix=$(echo "$filename"|sed -E '/(.*)-'$date'.*/!d;s//\1/')
+	# the prefix as a literal in the patterns below (a name may hold . * [ ] ^ $)
+	local rprefix
+	rprefix=$(printf '%s' "$prefix" | sed 's/[][\.*^$/+?(){}|]/\\&/g')
+	nn=$(echo "$filename"|sed -E '/'"$rprefix"'-'$date'-([0-9]{2})-.*/!d;s//\1/')
+	extension=$(echo "$filename"|sed -E '/.*[.](.*)/!d;s//\1/')
 	[ ! -z "$extension" ] && p_extension=.$extension
 
 	# Special case: evt files end in .ccc.evt where 'c' is any character
 	if [ "$extension" == "evt" ]
 	then
-		evt=$(echo $filename|sed -E '/.*[.](.{3})[.]'$extension'/!d;s//\1/')
+		evt=$(echo "$filename"|sed -E '/.*[.](.{3})[.]'$extension'/!d;s//\1/')
 		[ ! -z "$evt" ] && p_evt=.$evt
 	fi
 
 	# Deal with the 'hard' end of the filename
-	end=$(echo $filename|sed -E '/'$prefix'-'$date'-'$nn'-(.*)'$p_evt$p_extension'/!d;s//\1/')
-	NNN=$(echo $end|sed -E '/.*-([0-9]+).*/!d;s//\1/')
-	description=${end%-$NNN}
-	description=${description%$p_evt}
+	end=$(echo "$filename"|sed -E '/'"$rprefix"'-'$date'-'$nn'-(.*)'$p_evt$p_extension'/!d;s//\1/')
+	NNN=$(echo "$end"|sed -E '/.*-([0-9]+).*/!d;s//\1/')
+	description=${end%-"$NNN"}
+	description=${description%"$p_evt"}
 	if [ -z "$suffix" ] && ! $no_suffix
 	then
-		suffix=$(echo $description|sed -E '/.*-(.*)/!d;s//\1/')
+		suffix=$(echo "$description"|sed -E '/.*-(.*)/!d;s//\1/')
 	fi
-	description=${description%-$suffix}
+	description=${description%-"$suffix"}
 
 	if [ $part == 'all' ]
 	then
@@ -1276,9 +1279,9 @@ filename_part()
 		echo -e "extension =\t$extension"
 	elif [ $part == 'base' ]
 	then
-		echo $prefix-$date-$nn-$description
+		echo "$prefix-$date-$nn-$description"
 	else
-		echo ${!1}
+		echo "${!1}"
 	fi
 }
 
@@ -1290,9 +1293,9 @@ filename_date()
 	local filename=$1
 
 	# Case 1: date is specified as YYYYMMDD in the file name
-	d=$(echo $filename | sed -E '/.*([0-9]{8}).*/!d;s//\1/')
+	d=$(echo "$filename" | sed -E '/.*([0-9]{8}).*/!d;s//\1/')
 	# Case 2: date is specified as YYYY-MM-DD in the file name
-	[ -z "$d" ] && d=$(echo $filename | sed -E '/.*([0-9]{4}-[0-9]{2}-[0-9]{2}).*/!d; s//\1/')
+	[ -z "$d" ] && d=$(echo "$filename" | sed -E '/.*([0-9]{4}-[0-9]{2}-[0-9]{2}).*/!d; s//\1/')
 
 	echo $d
 }
