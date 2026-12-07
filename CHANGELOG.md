@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-07 | [ndm_supersampled_res keeps an alias as written](#2026-12-07--ndm_supersampled_res-keeps-an-alias-as-written) |
 | 2026-12-07 | [the ndm steps refuse a session path with a blank](#2026-12-07--the-ndm-steps-refuse-a-session-path-with-a-blank) |
 | 2026-12-07 | [channel expressions: only the parser writes a program](#2026-12-07--channel-expressions-only-the-parser-writes-a-program) |
 | 2026-12-07 | [process_spikegrouper refuses a channel it cannot read; two YAML readers say what they skipped](#2026-12-07--process_spikegrouper-refuses-a-channel-it-cannot-read-two-yaml-readers-say-what-they-skipped) |
@@ -480,6 +481,25 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-07 — ndm_supersampled_res keeps an alias as written
+
+`ndm_supersampled_res` (bash) names a super-sampled `.res` after the shared one as written. It had been naming it from the parsed family and kind, so since the aliases came in it named `.res.stderiv.N` as `.res.stderiv_C6_U4.N` and `.res.cmstd.N` as `.res.stderiv_S3_U2.N`. `custody::supersampledRes`, `ndm_resolve_io` and fiber-kit name them `stderiv_U4` and `cmstd_U2`, so a bash step would look for, or write, a tick `.res` that nothing else reads.
+
+<details>
+<summary>Details</summary>
+
+**Why.** Found while deprecating the old names in `ndm_custody`. ns-0251 changed the token composers to keep an alias as written, but this function composed its token inline. The table had no `supersampled_res` row with an alias, so the four mirrors agreed on every row there was.
+
+**What changed.**
+- `ndm_supersampled_res` uses `ndm_supersampled_token`, as the other mirrors use their composer.
+- custody_vectors.tsv gains 4 `supersampled_res` rows: `.res.stderiv` → `stderiv_U4` (absent, and present), `.res.cmstd` → `cmstd_U2`, preferred `stderivex_U4` → `stderivex_U4`. `contract.yaml` carries the new MD5, and so does fiber-kit's (fk-0121).
+
+**Checked.** The previous bash function fails the 4 new rows. With the fix, the C++, bash, Python and fiber-kit runners pass, and so does the shared-contract check against fiber-kit.
+
+</details>
 
 ---
 
