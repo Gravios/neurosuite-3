@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-07 | [ndm_start stops at a directory it cannot enter; ndm_extractleds tests its check directly](#2026-12-07--ndm_start-stops-at-a-directory-it-cannot-enter-ndm_extractleds-tests-its-check-directly) |
 | 2026-12-07 | [ndm_functions: session names are read literally](#2026-12-07--ndm_functions-session-names-are-read-literally) |
 | 2026-12-07 | [cleanup: dead variables, imports and functions in the ndmanager-plugins programs](#2026-12-07--cleanup-dead-variables-imports-and-functions-in-the-ndmanager-plugins-programs) |
 | 2026-12-07 | [process_resample: -v reports the frames and the samples held at the int16 range](#2026-12-07--process_resample--v-reports-the-frames-and-the-samples-held-at-the-int16-range) |
@@ -476,6 +477,23 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-07 — ndm_start stops at a directory it cannot enter; ndm_extractleds tests its check directly
+
+`ndm_start` stops when it cannot enter a session directory, and `ndm_extractleds` tests `extension_exists` directly.
+
+<details>
+<summary>Details</summary>
+
+**Why.** Found by the 2026-12-07 audit. `ndm_start` ran `cd $directory` unchecked and ends each directory with `cd ..`: a directory it could not enter (no permission to it) had its template edited in the parent, and every later directory was handled one level up (SC2164). `ndm_extractleds` wrote `if $(extension_exists …)`: the function prints nothing and returns a status, so this worked only through bash's rule for an empty command (SC2091).
+
+**What changed.** `cd "$directory" || exit` with an error naming the directory; `if extension_exists …` (same result).
+
+**Checked.** shellcheck has no SC2164 / SC2091 left in the two scripts; `test_start_clean_yaml` passes.
+
+</details>
 
 ---
 

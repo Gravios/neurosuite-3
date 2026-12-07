@@ -62,7 +62,7 @@ $show || options="-hide"
 
 if $useTrackerData
 then
-	if $(extension_exists "nvt" $directory $session $suffix)
+	if extension_exists "nvt" $directory $session $suffix
 	then
 		ndm_nvt2spots "$session.$param_ext"
 	else
@@ -93,13 +93,13 @@ else
 		check_command_status process_extractleds
 		mv ${video_file/$extension/spots} $spots_file
 	done
-	if $(extension_exists "smi" $directory $session $suffix)
+	if extension_exists "smi" $directory $session $suffix
 	then
 		# Neuralynx systems: generate timestamp file
 		ndm_smi2sts "$session.$param_ext"
 		step_completed ndm_smi2sts || exit $GENERAL_ERROR
 	fi
-	if $(extension_exists "tsp" $directory $session $suffix)
+	if extension_exists "tsp" $directory $session $suffix
 	then
 		# Neuralynx systems: generate timestamp file
 		ndm_tsp2sts "$session.$param_ext"
