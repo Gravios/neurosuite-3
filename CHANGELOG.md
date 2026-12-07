@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-07 | [process_shadowcluster: the reference .fet must be of the reference .res](#2026-12-07--process_shadowcluster-the-reference-fet-must-be-of-the-reference-res) |
 | 2026-12-07 | [ndm_redetectspikes: each spike group is cut with its own window](#2026-12-07--ndm_redetectspikes-each-spike-group-is-cut-with-its-own-window) |
 | 2026-12-07 | [ndm_pca_multichannel: the session's PCA window reaches the engine](#2026-12-07--ndm_pca_multichannel-the-sessions-pca-window-reaches-the-engine) |
 | 2026-12-07 | [process_pca: -b, -a and -p are checked together, by one rule](#2026-12-07--process_pca--b--a-and--p-are-checked-together-by-one-rule) |
@@ -472,6 +473,26 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-07 — process_shadowcluster: the reference .fet must be of the reference .res
+
+`process_shadowcluster` checks that the reference `.fet` is of the reference `.res` before it merges, and `ndm_reextractspikes` now gives it the `.res`. The merged `.res` is written from the `.fet`'s time column, so a `.fet` whose times differ from the `.res` (one fitted before a re-detection or an alignment) would have replaced the `.res` with the `.fet`'s times. Such a group now stops with the first spike that differs; re-run `ndm_pca` for it.
+
+<details>
+<summary>Details</summary>
+
+**Why.** Found by the 2026-12-07 audit: the engine built the path of `<ref>.res.<g>` (documented among its inputs) and never read it (clang-tidy `bugprone-unused-local-non-trivial-variable`). The reference times come from the `.fet`'s last column. `ndm_reextractspikes` linked only the `.spk`, `.fet` and `.clu` under the reference stem.
+
+**What changed.**
+- `process_shadowcluster`: when `<ref>.res.<g>` is there it must hold the `.fet`'s spike count and, row for row, its time column; otherwise exit 1, naming the spike and both times. Without a `.res` the merge goes on from the `.fet` as before (`-v` says so).
+- `ndm_reextractspikes` links the group's shared `.res` under the reference stem too, and removes the link with the others.
+- docs: commands/ndm_reextractspikes.md (step 3).
+
+**Checked.** New `test_shadowcluster_ref_res.sh` (4 checks): a `.res` one sample off at spike 2 and a `.res` one spike short are refused before any other reference file is read; NEGATIVE CONTROLS: a matching `.res` and no `.res` get past the check (the run goes on to the `.clu`).
+
+</details>
 
 ---
 

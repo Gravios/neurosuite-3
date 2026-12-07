@@ -430,7 +430,7 @@ refBase=$session-reextr-ref
 # Clean any stale sandbox outputs from a previous aborted run.
 rm -f "$mergeStem".{res,spk,fet,clu,pca,shadowmark}.[0-9]*
 rm -f "$mergeStem".{res,spk,fet,clu,pca,shadowmark}.[0-9]*.tmp
-rm -f "$refBase".{spk,fet,clu,pca}.[0-9]*
+rm -f "$refBase".{res,spk,fet,clu,pca}.[0-9]*
 
 committedCount=0
 noSpikesCount=0
@@ -466,12 +466,13 @@ for group in $(seq 1 $nElectrodeGroups); do
         fi
     done
 
-    # process_shadowcluster reads <refBase>.{spk,fet,clu,pca}.N and writes
+    # process_shadowcluster reads <refBase>.{res,spk,fet,clu,pca}.N (the .res to
+    # check that the .fet's time column is these spikes) and writes
     # <outBase>.{spk,fet,clu,res}.N, hard-coding the raw extensions on the read
     # side.  Link the dotted files to raw-named entries under a dedicated refBase
     # (never the live files), so a failure leaves the session untouched and the
     # commit is a set of atomic renames onto the dotted names.
-    for pair in "spk ${groupSpkFile[$group]}" "fet ${groupFetFile[$group]}" "clu ${groupCluFile[$group]}"; do
+    for pair in "res ${groupResFile[$group]}" "spk ${groupSpkFile[$group]}" "fet ${groupFetFile[$group]}" "clu ${groupCluFile[$group]}"; do
         ext=${pair%% *}; src=${pair#* }
         rm -f "$refBase.$ext.$group"
         ln -sf "$(realpath "$src")" "$refBase.$ext.$group"
@@ -497,7 +498,7 @@ for group in $(seq 1 $nElectrodeGroups); do
     sc_status=$?
 
     # Tear down the read-side links (live dotted files were never touched).
-    rm -f "$refBase".{spk,fet,clu,pca}."$group"
+    rm -f "$refBase".{res,spk,fet,clu,pca}."$group"
 
     if [ $sc_status -ne 0 ]; then
         echo_error "  group $group: process_shadowcluster failed; live files untouched"
@@ -535,7 +536,7 @@ done
 # Sweep any leftover sandbox files.
 rm -f "$mergeStem".{res,spk,fet,clu,pca,shadowmark}.[0-9]*
 rm -f "$mergeStem".{res,spk,fet,clu,pca,shadowmark}.[0-9]*.tmp
-rm -f "$refBase".{spk,fet,clu,pca}.[0-9]*
+rm -f "$refBase".{res,spk,fet,clu,pca}.[0-9]*
 
 echo_info ""
 echo_info "Done — $committedCount/$activeCount eligible group(s) had new spikes merged in-place"

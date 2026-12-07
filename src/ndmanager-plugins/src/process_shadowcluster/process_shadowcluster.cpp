@@ -73,7 +73,8 @@
  *   <refBase>.clu.<g>   int32 nClusters header; nSpikes × int32 ids
  *   <refBase>.spk.<g>   int16 sample-major within each waveform:
  *                       wav[s*nChanGroup + c]; no header
- *   <refBase>.res.<g>   int64 timestamps, no header
+ *   <refBase>.res.<g>   int64 timestamps, no header; when present it must
+ *                       equal the .fet's time column (else exit 1)
  *   <refBase>.pca.<g>   PCA basis (see loadPcaModel below — both header
  *                       dialects supported)
  *   <newBase>.res.<g>   int64 timestamps from process_reextractspikes
@@ -430,6 +431,35 @@ int main(int argc, char **argv)
                                   fetRaw.data() + sizeof(int32_t));
     // Timestamp is last column; non-timestamp feature dim = nDims - 1.
     const int nFeatDim = nDims - 1;
+
+    // ── the reference .res must be the .fet's spike times ────────────────
+    //   The merge takes the reference times from the .fet's last column and
+    //   writes them to <out>.res, so a .fet out of step with its .res (re-
+    //   detected, re-aligned, cut at another stage) would replace the .res
+    //   with other times, silently.  The .res is checked when it is there; a
+    //   session without one is merged from the .fet as before.
+    {
+        vector<uint8_t> refResRaw;
+        if (readFullFile(refRes, refResRaw)) {
+            if (refResRaw.size() != nRefSpikes * sizeof(int64_t)) {
+                cerr << "error: " << refRes << " has " << refResRaw.size() / sizeof(int64_t)
+                     << " spikes, " << refFet << " " << nRefSpikes << endl;
+                return 1;
+            }
+            const int64_t *res64 = reinterpret_cast<const int64_t *>(refResRaw.data());
+            for (size_t i = 0; i < nRefSpikes; ++i) {
+                const int64_t ts = fetData[i * (size_t)nDims + (size_t)nFeatDim];
+                if (res64[i] != ts) {
+                    cerr << "error: spike " << i << ": " << refRes << " says " << res64[i]
+                         << ", the time column of " << refFet << " " << ts
+                         << " (the .fet is not of this .res)" << endl;
+                    return 1;
+                }
+            }
+        } else if (verbose) {
+            cerr << "note: no " << refRes << "; the reference times are the .fet's" << endl;
+        }
+    }
 
     // ── load reference .clu ───────────────────────────────────────────────
     //   int32 nClusters header + nSpikes × int32 ids

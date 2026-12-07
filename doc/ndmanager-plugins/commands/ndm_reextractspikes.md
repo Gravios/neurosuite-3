@@ -25,7 +25,11 @@ into the existing sort.
    samples of an existing spike time, so only missed spikes survive.
 2. **Backup.** On the first merge of a group, each original is copied to
    `<file>.bak`; an existing `.bak` is kept, not overwritten.
-3. **Shadow clustering (Pass 2).** `process_shadowcluster` projects each new
+3. **Shadow clustering (Pass 2).** `process_shadowcluster` first checks that
+   the group's `.fet` is of its `.res`: the merged `.res` is written from the
+   `.fet`'s time column, so a `.fet` whose times differ from the `.res` (one
+   computed before a re-detection or an alignment) stops the group with the
+   first spike that differs. Re-run `ndm_pca` for it. It then projects each new
    waveform through the group's PCA basis and assigns it by robust
    Mahalanobis distance (per-dimension median and MAD × 1.4826) to the
    nearest eligible parent cluster, or to one "unmatched" bin when it fails
