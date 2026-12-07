@@ -24,7 +24,8 @@
 #    standard  PCA on raw .spk.standard.N        -> .fet.standard.N / .pca.standard.N
 #    sdiff     PCA on raw .spk.sdiff.N           -> .fet.sdiff.N    / .pca.sdiff.N
 #    stderiv   PCA on stderiv-domain .spk.stderiv.N (channel-reduced for
-#              methodOrder 1/3) -> .fet.stderiv.N / .pca.stderiv.N
+#              orders 1/3/4/5) -> .fet.stderiv.N / .pca.stderiv.N; every stderiv
+#              token states its order (stderiv = stderiv_C6, cmstd = stderiv_S3)
 #
 #  For stderiv the .spk already holds the transformed waveform (written by the
 #  extractor), so process_pca_stderiv only performs the channel reduction
@@ -32,12 +33,13 @@
 #
 #  PARAMETERS (YAML, under program node ndm_pca)
 #    method       standard | sdiff | stderiv   (default standard), optionally
-#                 suffixed _D<lag><dims> (e.g. stderiv_C5_D34): ALSO write the
-#                 lagged feature space -- per channel PC1 at -lag/0/+lag samples
-#                 (+ PC2 when dims is 4) -- as .fet/.pca.<method>.N, beside the
-#                 ordinary .fet/.pca of the waveform method (the token without
-#                 _D...), which is what the .spk is read under.
-#    methodOrder  spatial derivative order, 0-3 (default 3; stderiv only).
+#                 suffixed _D<lag><dims> (e.g. stderiv_C5_D34; stderivex is
+#                 stderiv_C6_D34): ALSO write the lagged feature space -- per
+#                 channel PC1 at -lag/0/+lag samples (+ PC2 when dims is 4) -- as
+#                 .fet/.pca.<method>.N, beside the ordinary .fet/.pca of the
+#                 waveform method (the token without _D..., stderiv for stderivex),
+#                 which is what the .spk is read under.  A list runs once per method.
+#    methodOrder  spatial derivative order, 1-3 (default 3; sdiff only).
 #                 Accepts the deprecated alias `sdiffOrder`.
 #  plus the usual nFeatures / peakSampleIndex / before / after / extra /
 #  excludeClusters / threadsPerGroup.
@@ -127,7 +129,7 @@ if [ -n "$featLag" ] && [ "$upFactor" != 1 ]; then
 	exit $GENERAL_ERROR
 fi
 if [ -n "$featLag" ]; then
-	waveMethod=${method%_D[0-9][0-9]}
+	waveMethod=$(ndm_waveform_token "$method")       # stderiv_C5_D34 -> stderiv_C5, stderivex -> stderiv
 	if [ "$featLag" -lt 1 ]; then
 		echo_error "method '$method': the _D lag must be 1-9 samples"
 		exit $GENERAL_ERROR

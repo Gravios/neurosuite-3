@@ -110,6 +110,15 @@ while IFS= read -r line; do
             got="$(ndm_base_rate_token "${F[1]}")"
             [ "$got" = "${F[2]:-}" ] || { echo "FAIL base_rate_token ${F[1]} -> ${F[2]:-} (got $got)"; fail=$((fail+1)); }
             ;;
+        method_lag)
+            ndm_parse_method_token "${F[1]}"
+            [ "${NDM_M_LAG:-0}/${NDM_M_DIMS:-0}" = "${F[2]:-0}/${F[3]:-0}" ] || \
+                { echo "FAIL method_lag ${F[1]} -> ${F[2]:-0}/${F[3]:-0} (got ${NDM_M_LAG:-0}/${NDM_M_DIMS:-0})"; fail=$((fail+1)); }
+            ;;
+        supersampled_token)
+            got="$(ndm_supersampled_token "${F[1]}" "${F[2]}")"
+            [ "$got" = "${F[3]:-}" ] || { echo "FAIL supersampled_token ${F[1]} x${F[2]} -> ${F[3]:-} (got $got)"; fail=$((fail+1)); }
+            ;;
         drops_last)
             if ndm_sdiff_drops_last "${F[1]}"; then got=1; else got=0; fi
             [ "$got" = "${F[2]:-0}" ] || { echo "FAIL drops_last ${F[1]} -> ${F[2]:-0} (got $got)"; fail=$((fail+1)); }

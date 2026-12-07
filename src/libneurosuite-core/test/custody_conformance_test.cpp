@@ -153,6 +153,13 @@ int main(int argc, char** argv) {
                 std::remove((base + "." + suf).c_str());
         } else if (kind == "base_rate_token") {
             check(baseRateToken(f[1]) == f[2], "base_rate_token " + f[1] + " -> " + f[2]);
+        } else if (kind == "method_lag") {
+            const MethodSpec ms = parseMethodToken(f[1]);
+            check(ms.lag == std::atoi(f[2].c_str()) && ms.dims == std::atoi(f[3].c_str()),
+                  "method_lag " + f[1] + " -> " + f[2] + "/" + f[3]);
+        } else if (kind == "supersampled_token") {
+            check(supersampledToken(f[1], std::atoi(f[2].c_str())) == f[3],
+                  "supersampled_token " + f[1] + " x" + f[2] + " -> " + f[3]);
         } else if (kind == "drops_last") {
             check(sdiffDropsLastChannel(std::atoi(f[1].c_str())) == (f[2] == "1"),
                   "drops_last " + f[1] + " -> " + f[2]);

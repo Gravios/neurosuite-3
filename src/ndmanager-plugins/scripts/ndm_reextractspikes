@@ -284,8 +284,8 @@ done
 electrodeList=${electrodeList#:}
 sdiffPairsList=${sdiffPairsList#:}
 
-# The custom-pattern methods (stderiv_C4 / _C5, and a bare stderiv token on a
-# session with sdiffPairs) were extracted with the session's pattern, so the
+# The custom-pattern methods (stderiv_C4 / _C5 / _C6; bare stderiv is _C6) were
+# extracted with the session's pattern, so the
 # second pass must difference with the same pattern — passing only -d 4/5 left
 # the engine without a partner map and it fell back to the all-pairs derivative.
 # Same rules as ndm_extractspikes (ndm_functions).
@@ -308,11 +308,6 @@ if [ "$methodFamily" = stderiv ]; then
             sdiffPairsArg=(-P "$sdiffPairsList"); reOrderArg=()
             ;;
         S) : ;;
-        *)
-            if [ "$havePairs" = 1 ]; then
-                sdiffPairsArg=(-P "$sdiffPairsList"); reOrderArg=()
-            fi
-            ;;
     esac
 fi
 

@@ -48,7 +48,8 @@ inline const char* kDefaultMethod() { return "standard"; }
 // A method token is <family>[_<kind><order>], e.g. "stderiv_C4":
 //   family  the engine — standard | sdiff | stderiv
 //   kind    'S' the plain methodOrder spatial derivative, 'C' the session's
-//           custom difference pattern (sdiffPairs); absent on a bare token
+//           custom difference pattern (sdiffPairs); absent on bare standard /
+//           sdiff (bare stderiv is stderiv_C6: see the aliases below)
 //   order   the spatial-derivative order actually applied; -1 when absent
 // Recording kind+order in the NAME is what lets a consumer know how a file was
 // produced without re-reading session parameters that may have been edited
@@ -61,6 +62,12 @@ struct MethodSpec {
     int         lag;     // feature-space lag from a _D<lag><dims> suffix; 0 when absent
     int         dims;    // features per channel from that suffix; 0 when absent
     int         supersample = 1;   // _U<factor>: the waveforms are super-sampled by this factor (1 = not)
+    // The stem as written (stderivex, cmstd, stderiv_foo for an opaque token), and
+    // whether the kind / lag came from an alias rather than the name: the composers
+    // (waveformToken, supersampledToken, baseRateToken) rebuild the name as written.
+    std::string stem;
+    bool        impliedKind = false;
+    bool        impliedLag  = false;
 };
 
 // Peel one <letter><digits> suffix off the end of @p m, if the LAST underscore
@@ -120,10 +127,17 @@ inline bool peelSuffix(std::string& m, char& letter, int& value)
 // this, ndm_resolve_io.parse_method_token, ndm_custody's ndm_parse_method_token
 // and fiber-kit's neuro_io.parse_variant_token -- are held to the same rows of
 // custody_vectors.tsv (method_token, waveform_token).
+//
+// ALIASES.  Three stems stand for a fixed kind (and lag), written without them:
+//   stderiv    stderiv_C6      the expression pattern; a written kind wins (stderiv_C5)
+//   stderivex  stderiv_C6_D34  its lag feature space; no kind or lag may be written
+//   cmstd      stderiv_S3      all-pairs order 3, the detection preset; no kind written
+// The family is "stderiv" for all three; `stem` keeps the written one.
 inline MethodSpec parseMethodToken(const std::string& m)
 {
     MethodSpec spec;
     spec.family = m;
+    spec.stem   = m;
     spec.kind   = '\0';
     spec.order  = -1;
     spec.lag    = 0;
@@ -161,10 +175,36 @@ inline MethodSpec parseMethodToken(const std::string& m)
         }
         spec.family = rest;
     }
+    spec.stem = spec.family;
+    if (spec.family == "stderiv") {
+        if (!sawKind) { spec.kind = 'C'; spec.order = 6; spec.impliedKind = true; }
+    } else if (spec.family == "stderivex") {
+        if (sawKind || sawDims) return opaque;
+        spec.family = "stderiv";
+        spec.kind = 'C'; spec.order = 6; spec.impliedKind = true;
+        spec.lag = 3; spec.dims = 4; spec.impliedLag = true;
+    } else if (spec.family == "cmstd") {
+        if (sawKind) return opaque;
+        spec.family = "stderiv";
+        spec.kind = 'S'; spec.order = 3; spec.impliedKind = true;
+    }
     return spec;
 }
 
-// True for the stderiv family: the bare legacy token and any stderiv_<kind><order>.
+// The parts of a parsed token as written: "_<kind><order>" / "_D<lag><dims>"
+// unless absent or implied by an alias.
+inline std::string writtenKind(const MethodSpec& s)
+{
+    if (s.kind == '\0' || s.impliedKind) return {};
+    return std::string("_") + s.kind + std::to_string(s.order);
+}
+inline std::string writtenLag(const MethodSpec& s)
+{
+    if (s.lag < 1 || s.impliedLag) return {};
+    return "_D" + std::to_string(s.lag) + std::to_string(s.dims);
+}
+
+// True for the stderiv family: stderiv, stderivex, cmstd and any stderiv_<kind><order>.
 // Deliberately not a plain "stderiv" prefix test — "stderivfoo" is a different
 // family and must not be treated as the transformed domain.
 inline bool isStderivMethod(const std::string& m)
@@ -172,16 +212,16 @@ inline bool isStderivMethod(const std::string& m)
 
 // The WAVEFORM token of a feature-space token: a _D<lag><dims> suffix names a
 // feature space computed over the waveforms of the token without it, so
-// stderiv_C5_D34 -> stderiv_C5 and stderiv_D34 -> stderiv.  Returns @p m itself
-// when it carries no (well-formed, single-digit) lag, so opaque tokens are never
+// stderiv_C5_D34 -> stderiv_C5, stderiv_D34 -> stderiv and stderivex -> stderiv.
+// Returns @p m itself when it carries no lag, so opaque tokens are never
 // rewritten.  Mirrors ndm_waveform_token (ndm_custody) and waveform_token
 // (ndm_resolve_io.py).
 inline std::string waveformToken(const std::string& m)
 {
     const MethodSpec s = parseMethodToken(m);
-    if (s.lag < 1 || s.lag > 9) return m;
-    std::string w = s.family;
-    if (s.kind != '\0') { w += '_'; w += s.kind; w += std::to_string(s.order); }
+    if (s.lag < 1) return m;
+    // stderivex: its waveforms are the plain stderiv ones.
+    std::string w = (s.impliedLag ? s.family : s.stem) + writtenKind(s);
     if (s.supersample > 1) { w += "_U"; w += std::to_string(s.supersample); }
     return w;
 }
@@ -203,12 +243,7 @@ inline std::string supersampledToken(const std::string& mIn, int factor)
     const std::string m = mIn.empty() ? std::string(kDefaultMethod()) : mIn;
     const MethodSpec s = parseMethodToken(m);
     if (factor < 2 || factor > 9 || s.supersample != 1) return m;
-    if (s.kind == '\0' && s.lag == 0 && s.family != m) return m;   // opaque
-    std::string w = s.family;
-    if (s.kind != '\0') { w += '_'; w += s.kind; w += std::to_string(s.order); }
-    w += "_U"; w += std::to_string(factor);
-    if (s.lag >= 1) { w += "_D"; w += std::to_string(s.lag); w += std::to_string(s.dims); }
-    return w;
+    return s.stem + writtenKind(s) + "_U" + std::to_string(factor) + writtenLag(s);
 }
 
 // The base-rate token of a super-sampled one: the _U<factor> dropped, kind and lag
@@ -222,10 +257,7 @@ inline std::string baseRateToken(const std::string& m)
 {
     const MethodSpec s = parseMethodToken(m);
     if (s.supersample <= 1) return m;
-    std::string w = s.family;
-    if (s.kind != '\0') { w += '_'; w += s.kind; w += std::to_string(s.order); }
-    if (s.lag >= 1) { w += "_D"; w += std::to_string(s.lag); w += std::to_string(s.dims); }
-    return w;
+    return s.stem + writtenKind(s) + writtenLag(s);
 }
 
 // True when a spatial derivative of @p order leaves one channel that the PCA stage

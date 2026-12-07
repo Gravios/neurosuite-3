@@ -82,8 +82,7 @@ detection engine.
   the extractor would write for it. The convention found is logged per group;
   when it cannot be decided, the previous-sample convention is used.
   A suffixed token (`stderiv_S<n>`) fixes the order and overrides
-  `methodOrder`. `stderiv_C<n>` tokens (and a bare `stderiv` on a session
-  whose spike groups define `sdiffPairs`) pass the groups' `sdiffPairs`
+  `methodOrder`. `stderiv_C<n>` tokens (bare `stderiv` is `stderiv_C6`) pass the groups' `sdiffPairs`
   patterns to the engine with `-P`, exactly as `ndm_extractspikes` does, so the
   second pass differences in the same space as the session's `.spk`; a '+'
   in any pattern selects order 5. `stderiv_C<n>` fails if no group defines

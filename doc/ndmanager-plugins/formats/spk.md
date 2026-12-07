@@ -40,7 +40,7 @@ All three keep the full group width. For `stderiv`, the channel reduction that
 drops a linearly dependent channel happens later, inside
 [`ndm_pca`](../commands/pca.md) (`process_pca_stderiv -d 4`), not in the file.
 The derivative order and pattern are given by the method token (`_S<n>`,
-`_C4`, `_C5`) or, for a bare token, by `methodOrder` / `sdiffPairs`; see
+`_C4`, `_C5`, `_C6`; bare `stderiv` is `_C6`, `cmstd` is `_S3`); see
 [method tokens](naming.md#method-tokens).
 
 So `.spk.standard.N` and `.spk.stderiv.N` hold different data and are not

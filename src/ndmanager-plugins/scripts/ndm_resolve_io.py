@@ -180,9 +180,11 @@ def waveform_token(method):
     well-formed single-digit lag, so an opaque token is never rewritten.  Mirrors
     waveformToken (custody.hpp) and ndm_waveform_token (ndm_custody)."""
     s = parse_method_token(method)
-    if not (1 <= s.lag <= 9):
+    if s.lag < 1:
         return method
-    return s.family + (f"_{s.kind}{s.order}" if s.kind else "") + (f"_U{s.supersample}" if s.supersample > 1 else "")
+    # stderivex: its waveforms are the plain stderiv ones.
+    return ((s.family if s.implied_lag else s.stem) + _written_kind(s)
+            + (f"_U{s.supersample}" if s.supersample > 1 else ""))
 
 
 def supersample_of(method):
@@ -190,6 +192,19 @@ def supersample_of(method):
     stderiv_C5_U4_D34 -> 4.  Mirrors supersampleOf (custody.hpp), ndm_supersample_of
     (ndm_custody) and supersample_of (fiber-kit neuro_io)."""
     return parse_method_token(method).supersample
+
+
+def supersampled_token(method, factor):
+    """The token of the super-sampled space over `method` by `factor`: _U<factor> after
+    the kind, before any lag written (stderiv_C5_D34, 4 -> stderiv_C5_U4_D34;
+    stderivex -> stderivex_U4; "" -> standard_U4).  Unchanged when the factor is not
+    2-9 or the token already carries _U.  Mirrors supersampledToken (custody.hpp),
+    ndm_supersampled_token (ndm_custody) and supersampled_token (fiber-kit neuro_io)."""
+    method = method or DEFAULT_METHOD
+    s = parse_method_token(method)
+    if not (2 <= factor <= 9) or s.supersample != 1:
+        return method
+    return s.stem + _written_kind(s) + f"_U{factor}" + _written_lag(s)
 
 
 def base_rate_token(method):
@@ -202,15 +217,30 @@ def base_rate_token(method):
     s = parse_method_token(method)
     if s.supersample <= 1:
         return method
-    w = s.family + (f"_{s.kind}{s.order}" if s.kind else "")
-    if s.lag >= 1:
-        w += f"_D{s.lag}{s.dims}"
-    return w
+    return s.stem + _written_kind(s) + _written_lag(s)
 
 
-# lag/dims default to 0 so existing unpacking by position keeps working.
-MethodSpec = namedtuple("MethodSpec", "family kind order lag dims supersample",
-                        defaults=(0, 0, 1))
+# lag/dims default to 0 so existing unpacking by position keeps working.  stem is the
+# family as written (stderivex, cmstd; the whole token when opaque) and implied_kind /
+# implied_lag say the kind / lag came from an alias, not the name, so the composers
+# rebuild the name as written.
+MethodSpec = namedtuple("MethodSpec",
+                        "family kind order lag dims supersample stem implied_kind implied_lag",
+                        defaults=(0, 0, 1, None, False, False))
+
+# stem -> (kind, order, lag, dims): the tokens that stand for a fixed kind (and lag).
+#   stderiv    stderiv_C6      the expression pattern; a written kind wins (stderiv_C5)
+#   stderivex  stderiv_C6_D34  its lag feature space; no kind or lag may be written
+#   cmstd      stderiv_S3      all-pairs order 3, the detection preset; no kind written
+_ALIASES = {"stderiv": ("C", 6, 0, 0), "stderivex": ("C", 6, 3, 4), "cmstd": ("S", 3, 0, 0)}
+
+
+def _written_kind(s):
+    return f"_{s.kind}{s.order}" if s.kind and not s.implied_kind else ""
+
+
+def _written_lag(s):
+    return f"_D{s.lag}{s.dims}" if s.lag >= 1 and not s.implied_lag else ""
 
 
 def parse_method_token(method):
@@ -227,6 +257,7 @@ def parse_method_token(method):
     A token that does not match the suffix grammar is opaque: the whole string
     becomes the family, so an unknown token never masquerades as a known one.
     """
+    opaque = MethodSpec(method, None, None, 0, 0, 1, method)
     rest, kind, order, lag, dims, up = method, None, None, 0, 0, 1
     while True:
         cut = rest.rfind("_")
@@ -237,26 +268,36 @@ def parse_method_token(method):
             break
         if suffix[0] == "D":
             if lag or len(suffix) != 3 or suffix[1] == "0":   # repeated, not _D<lag><dims>, lag 0
-                return MethodSpec(method, None, None, 0, 0, 1)
+                return opaque
             lag, dims = int(suffix[1]), int(suffix[2])
         elif suffix[0] == "U":
             if up != 1 or len(suffix) != 2 or int(suffix[1]) < 2:   # repeated, not one digit, 0 or 1
-                return MethodSpec(method, None, None, 0, 0, 1)
+                return opaque
             up = int(suffix[1])
         elif suffix[0] in ("S", "C"):
             if kind or len(suffix) - 1 > 9:   # repeated, or an order longer than 9 digits
-                return MethodSpec(method, None, None, 0, 0, 1)
+                return opaque
             kind, order = suffix[0], int(suffix[1:])
         else:
-            return MethodSpec(method, None, None, 0, 0, 1)
+            return opaque
         rest = rest[:cut]
+    if rest in _ALIASES:
+        a_kind, a_order, a_lag, a_dims = _ALIASES[rest]
+        if rest != "stderiv" and (kind or (a_lag and lag)):   # stderivex_C5, stderivex_D21, cmstd_S2
+            return opaque
+        ik, il = kind is None, bool(a_lag)
+        if ik:
+            kind, order = a_kind, a_order
+        if il:
+            lag, dims = a_lag, a_dims
+        return MethodSpec("stderiv", kind, order, lag, dims, up, rest, ik, il)
     if kind is None and not lag and up == 1:
-        return MethodSpec(method, None, None, 0, 0, 1)
-    return MethodSpec(rest, kind, order, lag, dims, up)
+        return opaque
+    return MethodSpec(rest, kind, order, lag, dims, up, rest)
 
 
 def is_stderiv_method(method):
-    """True for the stderiv family: bare "stderiv" and any stderiv_<kind><order>.
+    """True for the stderiv family: stderiv, stderivex, cmstd and any stderiv_<kind><order>.
 
     Not a prefix test - "stderivfoo" is a different family.
     """
@@ -310,11 +351,7 @@ def supersampled_res(base, group, factor, preferred=""):
     shared = resolve_any(base, "res", group, preferred)
     tok = shared.method if shared.found else base_rate_token(preferred)
     tok = tok or DEFAULT_METHOD
-    s = parse_method_token(tok)
-    if 2 <= factor <= 9 and s.supersample == 1 and not (s.kind is None and not s.lag and s.family != tok):
-        method = s.family + (f"_{s.kind}{s.order}" if s.kind else "") + f"_U{factor}" + (f"_D{s.lag}{s.dims}" if s.lag else "")
-    else:
-        method = tok
+    method = supersampled_token(tok, factor)
     path = method_path(base, "res", method, group)
     return Resolved(path, method, file_exists(path))
 

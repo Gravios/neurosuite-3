@@ -73,8 +73,8 @@ steps read the one this node's `method` names (below).
 | `peakSearchLength` | — (mandatory) | peak-search window length (samples) |
 | `start` | — (mandatory) | start of the noise window (s) |
 | `duration` | — (mandatory) | length of the noise window (s) |
-| `method` | `standard` | detection engine and `.res` tag: `standard`, `sdiff`, `stderiv`, `stderiv_S<order>`, `stderiv_C<order>` — see [Methods](#methods-method-methodorder) |
-| `methodOrder` | `3` | spatial-derivative order 0–3 (`sdiff`/`stderiv`); legacy name `sdiffOrder` is still read |
+| `method` | `standard` | detection engine and `.res` tag: `standard`, `sdiff`, `stderiv` (= `stderiv_C6`), `cmstd` (= `stderiv_S3` with the [detection preset](#the-cmstd-preset)), `stderiv_S<order>`, `stderiv_C<order>` — see [Methods](#methods-method-methodorder) |
+| `methodOrder` | `3` | spatial-derivative order 0–3 (`sdiff`; every `stderiv` token states its own); legacy name `sdiffOrder` is still read |
 | `inputExtension` | `fil` | input file extension |
 | `thresholdNoise` | engine default `sdiff` | `stderiv` only — signal σ is measured on ([below](#threshold-noise-base-thresholdnoise-engine--t)) |
 | `recenterMode` | engine default `stderiv` | `stderiv` only — `stderiv` or `raw` ([below](#re-centring-recentermode-recenterhalfwidth-recentertopchannels-engine--c--w--k)) |
@@ -87,7 +87,7 @@ steps read the one this node's `method` names (below).
 
 Setting any of `thresholdNoise`, `recenterMode`, `recenterHalfWidth`,
 `recenterTopChannels`, `detectArms: hybrid`, `flatRunMax` or `dedupSamples` with a method other than
-`stderiv` is an error, not ignored.  Missing mandatory parameters stop the step
+the `stderiv` family is an error, not ignored.  Missing mandatory parameters stop the step
 (exit 1).  Resolution order, the `general` block and `inputExtension` handling
 are described in [parameters](../parameters.md).
 
@@ -104,7 +104,40 @@ are described in [parameters](../parameters.md).
   - {name: memCapGB,         status: Optional}
 ```
 
-The remaining sections apply to the `stderiv` engine only.
+### The `cmstd` preset
+
+`cmstd` is `stderiv_S3` (all-pairs spatial derivative, then the temporal
+difference) with a set of detection parameters built in, so a session
+file does not have to repeat them:
+
+| Parameter | `cmstd` value |
+|---|---|
+| `thresholdNoise` | `stderiv` |
+| `detectArms` | `hybrid` |
+| `recenterMode` | `raw` |
+| `recenterHalfWidth` | `8` |
+| `recenterTopChannels` | `2` |
+| `dedupSamples` | `3` |
+
+A value the node (or `general`) sets wins over the preset value: the preset
+only fills what the session file leaves out.  The step lists the preset in
+its output.  The `.res` is written as `.res.cmstd.N`.  Outside detection
+`cmstd` is plain `stderiv_S3`: `ndm_extractspikes --method cmstd` writes
+`.spk.cmstd.N` with no preset.
+
+```yaml
+- name: ndm_detectspikes
+  parameters:
+  - {name: thresholdFactor,  value: 1.3, status: Mandatory}
+  - {name: refractoryPeriod, value: 25,  status: Mandatory}
+  - {name: peakSearchLength, value: 50,  status: Mandatory}
+  - {name: start,            value: 0,   status: Mandatory}
+  - {name: duration,         value: 60,  status: Mandatory}
+  - {name: method,           value: cmstd, status: Optional}
+```
+
+The remaining sections apply to the `stderiv` engine only (every
+`stderiv` token, `cmstd` included).
 
 ### Threshold noise base (`thresholdNoise`, engine `-T`)
 
@@ -426,15 +459,13 @@ runs the check alone and exits 0 when it passes.
 | `acquisitionSystem` | `nChannels`, `nBits` or `samplingRate` missing |
 | every group with channels | `nSamples` or `peakSampleIndex` missing or not a whole number; `peakSampleIndex` ≥ `nSamples`; a channel number ≥ `nChannels` |
 | `sdiff`, `stderiv` with a spatial order | a one-channel group |
-| `stderiv_C<n>` | a group without `sdiffPairs`; a pattern of another order than `<n>`; a pattern whose entry count differs from the group's channel count, or that names a channel beyond the group |
-| bare `stderiv` | the entry-count and channel checks, for groups that have a pattern |
+| `stderiv_C<n>`, `stderiv` (= `_C6`) | a group without `sdiffPairs`; a pattern of another order than `<n>` (for `stderiv`, a group not written as expressions); a pattern whose entry count differs from the group's channel count, or that names a channel beyond the group |
 | the method token | not an extraction method, or a feature-space token (`_D<lag><dims>`: extract its waveform method) |
 | spike times | a group without a `.res` (any method); not checked under `--stage`, `--resMethod` or `--resFile`, whose `.res` is checked when the run starts |
 
 Without the `stderiv_C<n>` checks, a group whose pattern is missing or does not
 fit its channels is differenced all-pairs by the engine without a word, under a
-name that says otherwise. A bare `stderiv` token where only some groups have a
-pattern gets a warning: the others run order `methodOrder` under the same name.
+name that says otherwise.
 
 ### All methods (`--allMethods`)
 
@@ -448,8 +479,9 @@ warning.
 1. **List.** For each method, it lists the groups that have a `.spk` and the
    feature spaces built on it.
 2. **Check.** It runs the session-file check (above) on each method, and warns
-   when a bare token does not name its spatial order: such a method is
-   re-extracted with the order the node and patterns give now.
+   when an `sdiff` token does not name its spatial order: such a method is
+   re-extracted with the order the node gives now.  A `.spk.stderiv.N` cut
+   before `stderiv` meant `stderiv_C6` is re-extracted as `stderiv_C6`.
 3. **Re-extract.** It re-extracts each method that passes, with `--force`:
    existing `.spk` files are overwritten.
 4. **Report.** It reports the methods it refused and lists the feature spaces
@@ -631,7 +663,8 @@ downstream is a channel reduction on that file, not the transform itself (see
 [PCA](pca.md)).  Common-mode noise is rejected twice (spatial, then temporal),
 which is why `stderiv` is the usual choice for high-density probes.
 
-Spatial-derivative orders (`methodOrder`, engine `-d`; default 3):
+Spatial-derivative orders (engine `-d`; `methodOrder` for `sdiff`, default 3;
+a `stderiv` token states its own):
 
 | Order | Name | Formula |
 |---|---|---|
@@ -650,7 +683,9 @@ Qualified `stderiv` tokens state the transform in the file name:
 
 | Token | Transform |
 |---|---|
-| `stderiv` | `methodOrder`; if any group defines `sdiffPairs`, that pattern is applied instead (and a disagreeing `methodOrder` is reported as ignored) |
+| `stderiv` | `stderiv_C6`: the groups' `sdiffPairs` written as expressions.  Refused when a group has none, or has one in an older form (convert it, below, or name `stderiv_C4` / `stderiv_C5`) |
+| `stderivex` | `stderiv_C6_D34`: a feature-space token over the `stderiv` waveforms (`ndm_pca` and later; extraction refuses it) |
+| `cmstd` | `stderiv_S3`, with the [detection preset](#the-cmstd-preset) in `ndm_detectspikes` |
 | `stderiv_S<1-3>` | plain spatial derivative of that order; `sdiffPairs` deliberately unused.  The token's order overrides `methodOrder` |
 | `stderiv_C4`, `stderiv_C5`, `stderiv_C6` | the groups' `sdiffPairs` pattern: order 4 single-partner, order 5 reference-set, order 6 expressions.  Refused when no group defines `sdiffPairs` or when the digit disagrees with the pattern |
 
@@ -726,14 +761,16 @@ blank, or with `*`, would otherwise not read as a string.
 When one group uses expressions and another an older form, the older form is
 written as the expressions it computes (`0-1` as `c0-c1`, `0-1+2` as
 `c0-(c1+c2)/2`) — the same values to the last bit — so the whole run is order
-6.  The grammar is `neurosuite/core/channel_expr.hpp`; its cross-language test
+6.  That is the engines' reading of a `-P` value; the steps' session-file
+check asks every group of a `_C6` method (`stderiv`, `stderivex`) to be
+written as expressions, so convert the older groups in the session file.  The grammar is `neurosuite/core/channel_expr.hpp`; its cross-language test
 vectors are `src/libneurosuite-core/test/sdiff_expr_vectors.tsv`.
 
 `ndm_alignspikes` re-extracts from `.fil`, so it
 must apply the *same* spatial operator the `.spk` was built with; for a `_C`
 method they pass the group's pattern through `-P`, and skip a group that has no
-pattern (with a warning) rather than aligning it with all-pairs.  A bare
-`stderiv` token passes the pattern when the group has one, as extraction does.
+pattern (with a warning) rather than aligning it with all-pairs.  Bare
+`stderiv` is `_C6` and passes the pattern; `cmstd` is `_S3` and passes none.
 `_S1`/`_S2` are refused — first-difference and Laplacian are not implemented in
 the aligners.
 

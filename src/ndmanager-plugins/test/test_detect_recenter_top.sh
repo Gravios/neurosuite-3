@@ -55,17 +55,17 @@ YAML
 head -c 400000 /dev/zero > s.fil
 run() { rm -f "$ARGLOG" s.res.*; PATH="$TMP/bin:$SCRIPTS:$PATH" bash "$SCRIPTS/ndm_detectspikes" s > out.log 2>&1; }
 
-yaml stderiv "      - {name: recenterTopChannels, value: 2, status: Optional}"
+yaml stderiv_S3 "      - {name: recenterTopChannels, value: 2, status: Optional}"
 run; st=$?
 check '[ $st -eq 0 ] && grep -q "process_extractspikes_stderiv .*-k 2" "$ARGLOG"' "recenterTopChannels 2 reaches the engine as -k 2"
 check 'grep -q "on the 2 strongest channels" out.log' "the run log says so"
-yaml stderiv "      - {name: recenterTopChannels, value: 0, status: Optional}"
+yaml stderiv_S3 "      - {name: recenterTopChannels, value: 0, status: Optional}"
 run; st=$?
 check '[ $st -eq 0 ] && grep -q -- "-k 0" "$ARGLOG"' "0 is passed as -k 0 (all channels)"
-yaml stderiv ""
+yaml stderiv_S3 ""
 run; st=$?
 check '[ $st -eq 0 ] && [ -s "$ARGLOG" ] && ! grep -q -- " -k " "$ARGLOG"' "unset: no -k (negative control)"
-yaml stderiv "      - {name: recenterTopChannels, value: two, status: Optional}"
+yaml stderiv_S3 "      - {name: recenterTopChannels, value: two, status: Optional}"
 run; st=$?
 check '[ $st -ne 0 ] && [ ! -e "$ARGLOG" ] && grep -q "non-negative integer" out.log' "a bad value is refused before the engine"
 yaml standard "      - {name: recenterTopChannels, value: 2, status: Optional}"

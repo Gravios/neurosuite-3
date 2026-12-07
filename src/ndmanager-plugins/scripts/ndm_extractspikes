@@ -30,8 +30,10 @@
 #  every window is cut at res + offset, so all methods share the aligned times.
 #
 #  PARAMETERS (session file, ndm_extractspikes node)
-#    method          standard | sdiff | stderiv        (default standard)
-#    methodOrder     spatial-derivative order 0-3       (sdiff/stderiv; default 3)
+#    method          standard | sdiff | stderiv[_S<n>|_C<n>] | cmstd  (default standard;
+#                    a list runs once per method).  stderiv = stderiv_C6 (the
+#                    sdiffPairs expressions), cmstd = stderiv_S3
+#    methodOrder     spatial-derivative order 0-3       (sdiff; default 3)
 #    inputExtension  input data extension               (default fil)
 #    supersample     1 (off) | 2-9: SUPER-SAMPLED windows -- the raw window is
 #                    cut with a margin and interpolated to nSamples x factor

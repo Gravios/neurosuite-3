@@ -136,9 +136,9 @@ inline SdiffPattern readSdiffPattern(const QString& parameterFile, const QString
 // The session's custom pattern for a stderiv space of method token @p method.
 // The token says whether it applies (formats/naming.md): "_C<n>" was built with
 // the sdiffPairs pattern, "_S<n>" with the plain order its basis carries -- any
-// pattern deliberately unused.  A bare legacy "stderiv" token cannot say, and its
-// basis reports all-pairs even when a pattern was used, so it follows the session.
-// A _D lag token carries its waveform token's kind (stderiv_S3_D34 -> 'S').
+// pattern deliberately unused.  Bare "stderiv" and "stderivex" are _C6 and "cmstd"
+// is _S3 (custody.hpp, the aliases).  A _D lag token carries its waveform token's
+// kind (stderiv_S3_D34 -> 'S').
 inline SdiffPattern sdiffPatternForMethod(const QString& parameterFile, const QString& group,
                                           int nChan, int totalNbChannels, const QString& method) {
     if (neurosuite::custody::parseMethodToken(method.toStdString()).kind == 'S')

@@ -150,7 +150,7 @@ check '[ "$(comp ndm estimategeometry -)" = "--estimateKnown --force --help --in
       "completion: a step's options, from its usage line"
 check '[ "$(comp ndm detectspikes --m)" = "--method --methodOrder " ]' "completion: options parsed in ndm_functions (detect/extract)"
 check '[ "$(comp ndm estimategeometry --layout "")" = "bundle free " ]' "completion: an option's choices"
-check '[ "$(comp ndm klustakwik --method "")" = "sdiff standard stderiv " ]' "completion: --method"
+check '[ "$(comp ndm klustakwik --method "")" = "cmstd sdiff standard stderiv stderivex " ]' "completion: --method"
 check '[ "$(comp ndm pca 2 --methodOrder "")" = "0 1 2 3 " ]' "completion: --methodOrder"
 x=$(comp ndm estimategeometry --inputExtension "")
 check 'printf "%s\n" $x | grep -qx fil && printf "%s\n" $x | grep -qx lfp && ! printf "%s\n" $x | grep -qx yaml' \

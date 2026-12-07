@@ -43,8 +43,8 @@ runs.
 | `stderiv`, `stderiv_S<order>`, `stderiv_C<order>` | `.spk.<token>.N` | The `.spk` already holds the transformed waveform. `process_pca_stderiv -d 4` only drops the linearly dependent channel (see `dropLastChannel`), then `process_pca` runs on the reduced set. |
 
 A suffixed token states the order itself (`stderiv_S3` is order 3,
-`stderiv_C5` is order 5) and overrides `methodOrder`. For the bare `stderiv`
-token `methodOrder` is used and must be 1–5. Tokens are described under
+`stderiv_C5` is order 5) and overrides `methodOrder`; every `stderiv` token
+does (bare `stderiv` and `stderivex` are order 6, `cmstd` order 3). Tokens are described under
 [method tokens](../formats/naming.md#method-tokens). The flattened
 `(method, order)` is passed to `process_pca --pca-method` and written into the
 basis header.
@@ -131,7 +131,7 @@ ndm_pca session.yaml 3 -- --varimax-max-iter 50
 | Name | Default | Meaning |
 |---|---|---|
 | `method` | `standard` | Method token. A trailing `_D<lag><dims>` also writes the lagged feature space (below). `--method` overrides it. |
-| `methodOrder` | 3 | Spatial-derivative order for `sdiff` (1–3) and bare `stderiv` (1–5). Ignored for `standard` and when the token carries its own order. The deprecated name `sdiffOrder` is still read. `--methodOrder` overrides it. |
+| `methodOrder` | 3 | Spatial-derivative order for `sdiff` (1–3). Ignored for `standard` and the `stderiv` tokens, which carry their own order. The deprecated name `sdiffOrder` is still read. `--methodOrder` overrides it. |
 | `before` | unset (template: 12) | Samples before the peak in the PCA window. One value or one per group. |
 | `after` | unset (template: 12) | Samples after the peak. Same format as `before`. |
 | `extra` | `false` | `true` appends the spike's peak value on each channel as an extra feature (`process_pca -x`). |
@@ -174,7 +174,9 @@ also write the lagged feature space that fiber-kit uses (`fiber-session
 | | `.fet/.pca.stderiv_C5_D34.N` (lagged, same fit) |
 
 The `.spk`, `.res` and the ordinary `.fet`/`.pca` use the waveform token (the
-token without `_D…`); only the lag pair carries the full token.
+token without `_D…`); only the lag pair carries the full token.  `stderivex`
+is `stderiv_C6_D34` under its own name: it reads `.spk.stderiv.N`, writes the
+ordinary `.fet/.pca.stderiv.N` and the lag pair `.fet/.pca.stderivex.N`.
 `excludeClusters` reads `.clu.<full token>.N`.
 
 The lag basis is an ordinary PCAE file on the PCA window widened by `lag` on each
@@ -269,7 +271,7 @@ finds no input. Re-run `ndm_pca` for a lag feature space instead.
 | Name | Default | Meaning |
 |---|---|---|
 | `method` | `standard` | Method token, as in `ndm_pca`. `--method` overrides it. |
-| `methodOrder` | 3 | Spatial-derivative order 1–3 for `sdiff` / bare `stderiv`; a suffixed token's own order wins. Deprecated name `sdiffOrder` is still read. `--methodOrder` overrides it. |
+| `methodOrder` | 3 | Spatial-derivative order 1–3 for `sdiff`; a `stderiv` token's own order wins. Deprecated name `sdiffOrder` is still read. `--methodOrder` overrides it. |
 | `extra` | `false` | Append per-channel peak values. Must match the `extra` used by `ndm_pca` when it fit the basis, or the column count disagrees. |
 | `dropLastChannel` | value of the `ndm_pca` block, else `true` | Stderiv channel drop. Read from this block first, then from `ndm_pca`. It must match the fit; a different width projects wrongly without an error. |
 

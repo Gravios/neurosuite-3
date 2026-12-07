@@ -89,10 +89,9 @@ pattern, so:
   `-P`. A group without `sdiffPairs` is skipped with a warning. A token whose
   order disagrees with the pattern (`_C4` with a reference-set pattern) is
   refused.
-- a bare `stderiv` passes the group's `sdiffPairs` when the group defines one,
-  because that is how `ndm_extractspikes` extracted it; `stderiv_S3` never
-  passes it. This is the same rule `ndm_extractspikes` and
-  `ndm_reextractspikes` use.
+- bare `stderiv` is `stderiv_C6` and passes the pattern like any `_C` token;
+  `cmstd` is `stderiv_S3` and, like it, never passes it. This is the same
+  rule `ndm_extractspikes` and `ndm_reextractspikes` use.
 
 See [custom difference patterns and alignment](spike-detection.md#custom-difference-patterns-and-alignment).
 

@@ -1543,7 +1543,8 @@ ndm_shared_res()
 {
 	local base="$1" group="$2" pref="${3:-}" det cand mm gb
 	gb="$(ndm_gbase "$base" "$group")"                 # the group's files (databank layout)
-	local sF="${NDM_M_FAMILY-}" sK="${NDM_M_KIND-}" sO="${NDM_M_ORDER-}" sL="${NDM_M_LAG-}" sD="${NDM_M_DIMS-}" sE="${NDM_M_ERROR-}" sU="${NDM_M_UP-}"
+	# ndm_check_method_token below sets NDM_M_*: these locals keep the caller's.
+	local NDM_M_FAMILY NDM_M_STEM NDM_M_KIND NDM_M_ORDER NDM_M_LAG NDM_M_DIMS NDM_M_UP NDM_M_IK NDM_M_IL NDM_M_ERROR
 	# The shared .res is base-rate: a _U<factor> preference asks for its base-rate token.
 	[ -n "$pref" ] && pref=$(ndm_base_rate_token "$pref")
 	det=$(read_script_parameter -s ndm_detectspikes -a "" "$base" method)
@@ -1576,7 +1577,6 @@ ndm_shared_res()
 			else out="$(ndm_method_path "$gb" res "$group" "${pref:-standard}")"; NDM_R_METHOD="$pref"; fi
 		fi
 	fi
-	NDM_M_FAMILY="$sF"; NDM_M_KIND="$sK"; NDM_M_ORDER="$sO"; NDM_M_LAG="$sL"; NDM_M_DIMS="$sD"; NDM_M_ERROR="$sE"; NDM_M_UP="$sU"
 	echo "$out"
 	return $rc
 }
@@ -1606,17 +1606,15 @@ ndm_shared_res_missing()
 # extracting METHOD needs, and that what the engine would run is what the
 # token names.  Prints one line per finding, "error: ..." or "warning: ...";
 # returns 1 if there is any error.  METHODORDER is the node / CLI order (used by
-# sdiff and the bare stderiv token without a pattern).
+# sdiff; every stderiv token states its own).
 #   - acquisitionSystem nChannels, nBits, samplingRate;
 #   - per group with channels: nSamples and peakSampleIndex, numeric, the peak
 #     inside the window, channel numbers inside nChannels;
 #   - sdiff / stderiv with a spatial order: no one-channel group;
-#   - stderiv_C<n>: every group has sdiffPairs, of order <n>, with one entry per
-#     channel and no index beyond the group (the engine would otherwise run
-#     all-pairs for that group, under a _C name, without a word);
-#   - bare stderiv: the same entry / index checks where a group has a pattern,
-#     and a warning when only some groups have one (the others run order
-#     METHODORDER under the same name);
+#   - stderiv_C<n> (bare stderiv and stderivex are _C6): every group has
+#     sdiffPairs, of order <n>, with one entry per channel and no index beyond the
+#     group (the engine would otherwise run all-pairs for that group, under a _C
+#     name, without a word);
 #   - a shared .res for every group.
 ndm_extract_preflight()
 {
@@ -1624,9 +1622,7 @@ ndm_extract_preflight()
 	local only=${4:-}                                        # optional: "N M ..." = check only these groups (--group)
 	local noShared=${5:-}                                    # optional: 1 = a stage's .res stands in for the shared one: not checked here
 	local fam kind tokOrd nCh nBits sr nG g chans nChG ns ps pairs pOrd nEnt maxIdx c
-	local withPairs=0 withoutPairs=0
 	_pf_err()  { echo "error: $*"; errors=$((errors + 1)); }
-	_pf_warn() { echo "warning: $*"; }
 	if ! ndm_check_method_token "$m"; then _pf_err "$NDM_M_ERROR"; return 1; fi
 	fam=$NDM_M_FAMILY; kind=$NDM_M_KIND; tokOrd=$NDM_M_ORDER
 	local effOrd=$ord                                       # the spatial order the engine runs
@@ -1672,11 +1668,9 @@ ndm_extract_preflight()
 		param_read_failed "$pairs" && pairs=
 		pairs=${pairs//[[:space:]]/}
 		if [ -z "$pairs" ]; then
-			withoutPairs=$((withoutPairs + 1))
 			[ "$kind" = C ] && _pf_err "group $g has no sdiffPairs; $m needs the custom pattern on every group"
 			continue
 		fi
-		withPairs=$((withPairs + 1))
 		[ "$kind" = S ] && continue                            # the pattern is deliberately unused
 		pOrd=$(ndm_sdiff_pattern_order "$pairs")
 		[ "$kind" = C ] && [ "$pOrd" != "$tokOrd" ] && \
@@ -1688,9 +1682,6 @@ ndm_extract_preflight()
 		[ "$maxIdx" -lt "$nChG" ] || \
 			_pf_err "group $g: sdiffPairs names channel $maxIdx; the group has channels 0-$((nChG - 1))"
 	done
-	if [ "$fam" = stderiv ] && [ -z "$kind" ] && [ $withPairs -gt 0 ] && [ $withoutPairs -gt 0 ]; then
-		_pf_warn "$withPairs group(s) have sdiffPairs and $withoutPairs do not: under the bare token '$m' the latter run order $ord; name the method stderiv_C<n> or stderiv_S<n>"
-	fi
 	for g in $(seq 1 "$nG"); do
 		if [ -n "$only" ]; then case " $only " in *" $g "*) : ;; *) continue ;; esac; fi
 		chans=$(yaml_read "$sess" "//spikeDetection/channelGroups/group[$g]/channels/channel")
@@ -1699,7 +1690,7 @@ ndm_extract_preflight()
 		local _r
 		_r=$(ndm_shared_res "$sess" "$g" "$m") || _pf_err "$(ndm_shared_res_missing "$sess" "$g" "$_r")"
 	done
-	unset -f _pf_err _pf_warn
+	unset -f _pf_err
 	[ $errors -eq 0 ]
 }
 
@@ -1877,7 +1868,9 @@ ndm_process_spikes()
 	fi
 	if [ ${#positionals[@]} -gt 1 ]; then
 		echo_error "usage: $program [parameter-file] [--method M] [--methodOrder 0-3] [--inputExtension EXT] [--group N[,M...]] [--resFile FILE | --resMethod M] [--stage TAG [--res FILE]] [--force]"
-		echo_error "  M = standard | sdiff | stderiv | stderiv_S<order> | stderiv_C<order>"
+		echo_error "  M = standard | sdiff | stderiv | cmstd | stderiv_S<order> | stderiv_C<order>"
+		echo_error "      stderiv           = stderiv_C6: the session's sdiffPairs expressions"
+		echo_error "      cmstd             = stderiv_S3, with the detection preset (ndm_detectspikes)"
 		echo_error "      stderiv_S<order>  plain spatial derivative (1-3); any sdiffPairs left unused"
 		echo_error "      stderiv_C<order>  session sdiffPairs applied; order 4 single-partner,"
 		echo_error "                        order 5 reference-set (a pattern written with '+'),"
@@ -1966,6 +1959,7 @@ ndm_process_spikes()
 	methodFamily=$NDM_M_FAMILY
 	methodKind=$NDM_M_KIND
 	methodTokenOrder=$NDM_M_ORDER
+	methodStem=$NDM_M_STEM
 	outMethod=$method
 	[ "$supersample" != 1 ] && outMethod=$(ndm_supersampled_token "$method" "$supersample")
 	methodOrder=$methodOrderOverride
@@ -2141,21 +2135,6 @@ ndm_process_spikes()
 			S)
 				# Explicit: run the plain derivative and leave any sdiffPairs unused.
 			;;
-			*)
-				# Bare legacy token: historical behaviour, apply the pattern when present.
-				if [ "$havePairs" = 1 ]; then
-					sdiffPairsArg=(-P "$sdiffPairsList")
-					# The pattern decides the order, so a methodOrder asking for something
-					# else is not honoured.  Say so rather than quietly running a different
-					# transform than the node requests.
-					impliedOrder=$(ndm_sdiff_pattern_order "$sdiffPairsList")
-					if [ "$methodOrder" != "$impliedOrder" ]; then
-						echo_warning "methodOrder=$methodOrder ignored: the sdiffPairs pattern determines the order (=$impliedOrder)"
-						echo_warning "  use method stderiv_C$impliedOrder to state it, or stderiv_S<order> to skip the pattern"
-					fi
-					methodOrder=$impliedOrder
-				fi
-			;;
 		esac
 	fi
 
@@ -2195,10 +2174,27 @@ ndm_process_spikes()
 		startInBytes=$(secondsToBytes $start)
 		durationInBytes=$(secondsToBytes $duration)
 
+		# cmstd: stderiv_S3 detection with its preset -- noise measured on the
+		# stderiv signal, the hybrid arms, raw re-centring +-8 samples over each
+		# spike's 2 strongest channels, and duplicates within 3 samples dropped.  A
+		# parameter the node sets wins over its preset value.
+		local -A detPreset=()
+		if [ "$methodStem" = cmstd ]; then
+			detPreset=([thresholdNoise]=stderiv [detectArms]=hybrid [recenterMode]=raw
+			           [recenterHalfWidth]=8 [recenterTopChannels]=2 [dedupSamples]=3)
+			echo_info "Detection preset cmstd (stderiv_S3): thresholdNoise stderiv, detectArms hybrid, recenterMode raw, recenterHalfWidth 8, recenterTopChannels 2, dedupSamples 3; node values override"
+		fi
+		_det_param() {
+			local v
+			v=$(read_script_parameter $session "$1")
+			param_read_failed "$v" && v=
+			echo "${v:-${detPreset[$1]:-}}"
+		}
+
 		# thresholdNoise: which signal the stderiv engine measures sigma on.
 		# Empty keeps the engine default (sdiff, historical).  Only the stderiv
 		# engine implements it; asking for it elsewhere is refused, not ignored.
-		thresholdNoise=$(read_script_parameter $session thresholdNoise)
+		thresholdNoise=$(_det_param thresholdNoise)
 		thresholdNoiseArg=
 		if [ -n "$thresholdNoise" ]; then
 			case "$thresholdNoise" in
@@ -2216,8 +2212,8 @@ ndm_process_spikes()
 		# recenterMode / recenterHalfWidth: where each detection is placed before
 		# the shared .res is written (stderiv engine only).  Empty keeps the
 		# engine's historical stderiv-energy search over its historical window.
-		recenterMode=$(read_script_parameter $session recenterMode)
-		recenterHalfWidth=$(read_script_parameter $session recenterHalfWidth)
+		recenterMode=$(_det_param recenterMode)
+		recenterHalfWidth=$(_det_param recenterHalfWidth)
 		recenterArg=
 		if [ -n "$recenterMode$recenterHalfWidth" ] && [ "$methodFamily" != stderiv ]; then
 			echo_error "recenterMode/recenterHalfWidth apply to method stderiv only (method is '$method')"
@@ -2239,7 +2235,7 @@ ndm_process_spikes()
 		fi
 		# recenterTopChannels N: the re-centring sum runs over each spike's N
 		# strongest channels of the group (0 / unset = all, historical).
-		recenterTopChannels=$(read_script_parameter $session recenterTopChannels)
+		recenterTopChannels=$(_det_param recenterTopChannels)
 		if [ -n "$recenterTopChannels" ]; then
 			if [ "$methodFamily" != stderiv ]; then
 				echo_error "recenterTopChannels applies to method stderiv only (method is '$method')"
@@ -2256,7 +2252,7 @@ ndm_process_spikes()
 		# the group-referenced raw signal and merges it with the stderiv pass; each
 		# pass thresholds on its own signal's sigma, so it implies (and conflicts
 		# with an explicit sdiff) thresholdNoise.
-		detectArms=$(read_script_parameter $session detectArms)
+		detectArms=$(_det_param detectArms)
 		hybridArg=
 		case "$detectArms" in
 			''|stderiv) : ;;
@@ -2279,8 +2275,8 @@ ndm_process_spikes()
 		# (zero-filled gaps, stuck lines); unset/0 = off.  dedupSamples N drops a
 		# spike re-centred within N samples of the previous kept one; unset = 0
 		# (identical positions only), -1 = off.
-		flatRunMax=$(read_script_parameter $session flatRunMax)
-		dedupSamples=$(read_script_parameter $session dedupSamples)
+		flatRunMax=$(_det_param flatRunMax)
+		dedupSamples=$(_det_param dedupSamples)
 		cleanupArg=
 		if [ "$methodFamily" = stderiv ]; then
 			case "$flatRunMax" in
@@ -2703,7 +2699,7 @@ ndm_extract_all_methods()
 		echo_info "  feature spaces:${features[$m]:- none}"
 		ndm_parse_method_token "$m"
 		if [ "$NDM_M_FAMILY" != standard ] && [ -z "$NDM_M_KIND" ]; then
-			echo_warning "  '$m' does not name its spatial order: the node's methodOrder ($nodeOrder) or the sdiffPairs decide it, as for the files already there only if neither changed"
+			echo_warning "  '$m' does not name its spatial order: the node's methodOrder ($nodeOrder) decides it, as for the files already there only if it did not change"
 		fi
 		st=0
 		pf=$(ndm_extract_preflight "$session" "$m" "$nodeOrder") || st=1

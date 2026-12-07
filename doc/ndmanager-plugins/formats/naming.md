@@ -165,6 +165,23 @@ parsed from the right, so a token may carry several.
 | `_U<factor>` | one digit, 2–9 | **super-sampled** waveform space: each raw sample interpolated into `factor` ticks (cubic spline from the recording; Klusters' super-sample mode), so the `.spk` holds `factor × nSamples` samples per waveform with the peak at 0-based tick `(peakSampleIndex − 1) × factor`. Part of the waveform token (`standard_U4`, `stderiv_C5_U4`). A **`.res` under a `_U` token is in ticks**: `sample × factor + phase` (int64, one per spike, in the shared `.res`'s row order). There is **one per factor for the whole group**, named after the shared base-rate `.res` — its token with `_U<factor>` (`.res.stderiv_S3.6` → `.res.stderiv_S3_U4.6`; `standard_U4` for an untagged one), never one per space: spike times are one thing for every space, and every `_U<factor>` space's phase column carries the same phases. `supersampledRes(base, group, factor, preferred)` names it (C++ / `supersampled_res` in Python, fiber-kit / `ndm_supersampled_res`). Written by Klusters' first super-sample build at that factor and at every save of a session that touched a `_U<factor>` space; never the shared base-rate `.res` (resolution takes a `_U` method's res at the base rate). |
 | `_D<lag><dims>` | one digit each | lagged PCA feature space: per channel PC1 at −lag/0/+lag samples, plus PC2 when dims is 4 |
 
+Three tokens are **aliases**: a stem that stands for a fixed kind (and lag),
+written without them. The file keeps the name as written (`.spk.stderiv.N`,
+`.fet.stderivex.N`, `.res.cmstd.N`).
+
+| Token | Means | Suffixes it takes |
+|---|---|---|
+| `stderiv` | `stderiv_C6`: the session's `sdiffPairs` expressions | a written kind wins (`stderiv_C5`, `stderiv_S3`); `_U`, `_D` |
+| `stderivex` | `stderiv_C6_D34`: the lag-3, 4-column feature space over the `stderiv` waveforms | `_U` only |
+| `cmstd` | `stderiv_S3`, plus the detection preset of [`ndm_detectspikes`](../commands/spike-detection.md#the-cmstd-preset) | `_U`, `_D` (no kind) |
+
+A kind or lag written on an alias that fixes it (`stderivex_C5`,
+`stderivex_D21`, `cmstd_S2`) makes the token opaque. The waveform token of
+`stderivex` is `stderiv`; the composers keep the written stem
+(`stderivex` super-sampled is `stderivex_U4`). Before 2026-12-07 a bare
+`stderiv` named no order: it ran `methodOrder`, or the session's pattern when a
+group had one. Such files keep their name and now read as `stderiv_C6`.
+
 Examples: `stderiv_S3` (plain all-pairs), `stderiv_C4` (single-partner
 pattern), `stderiv_C5` (reference-set pattern), `stderiv_C6` (expression
 pattern), `stderiv_C5_D34` (lag-3,
@@ -177,24 +194,23 @@ token and stays (`custody::supersampleOf`, `ndm_supersample_of`,
 
 Rules, enforced by `ndm_check_method_token` (bash) before any wrapper runs:
 
-- The family must be `standard`, `sdiff` or `stderiv`.
+- The family must be `standard`, `sdiff` or `stderiv` (the aliases are `stderiv`).
 - The `_S`/`_C` suffix applies to `stderiv` only.
-- `_S` takes order 1–3; `_C` takes order 4 (single-partner pattern) or 5
-  (reference-set pattern). `stderiv_S4` and `stderiv_C3` are refused.
-- Orders 4 and 5 come from the pattern itself (`+` present ⇒ 5, else 4); they
-  cannot be requested through `methodOrder`. A `_C` token whose digit
-  disagrees with the session's `sdiffPairs` is refused.
+- `_S` takes order 1–3; `_C` takes order 4 (single-partner pattern), 5
+  (reference-set pattern) or 6 (expressions). `stderiv_S4` and `stderiv_C3` are refused.
+- Orders 4–6 come from the pattern itself (a channel named `c<n>` ⇒ 6, else
+  `+` present ⇒ 5, else 4); they cannot be requested through `methodOrder`. A
+  `_C` token whose digit disagrees with the session's `sdiffPairs` is refused.
 - A token that does not match the grammar is **opaque**: the whole string is
   the family, so an unknown token is never mistaken for a known one.
 
 `isStderivMethod` / `ndm_is_stderiv_method` / `is_stderiv_method` is true for
-the whole stderiv family — `stderiv` and any parsed `stderiv_*` token. It is not
+the whole stderiv family — `stderiv`, `stderivex`, `cmstd` and any parsed `stderiv_*` token. It is not
 a prefix test: `stderivfoo` is a different (opaque) family.
 
 The point of recording kind and order in the *name*: a consumer knows how a file
 was produced without re-reading session parameters that may have changed since.
-A bare `stderiv` carries no order, so nothing beyond the family can be inferred
-from it.
+The aliases carry theirs by definition.
 
 ## Reading a name
 

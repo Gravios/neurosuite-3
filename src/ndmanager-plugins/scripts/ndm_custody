@@ -136,30 +136,39 @@ ndm_resolve()
     esac
 }
 
-# Decompose a method token <family>[_<kind><order>][_D<lag><dims>] into
+# Decompose a method token <family>[_<kind><order>][_U<factor>][_D<lag><dims>]
+# into NDM_M_FAMILY / NDM_M_KIND / NDM_M_ORDER / NDM_M_LAG / NDM_M_DIMS / NDM_M_UP.
+# Kind is S (plain spatial derivative) or C (the session's custom sdiffPairs
+# pattern); order is the spatial-derivative order actually applied.  A token that
+# does not match the suffix grammar is opaque: the whole string becomes the
+# family, so an unknown token never masquerades as a known one.
 # NOTE: named _token to stay clear of ndm_parse_method in ndm_functions, which
-# parses a --method FLAG out of an argument list.  ndm_functions sources this file
-# afterwards, so a clashing name here silently replaces that one.
-# NDM_M_FAMILY / NDM_M_KIND / NDM_M_ORDER.  Kind is S (plain methodOrder
-# derivative) or C (the session's custom sdiffPairs pattern); order is the
-# spatial-derivative order actually applied.  A token that does not match the
-# suffix grammar is opaque: the whole string becomes the family, so an unknown
-# token never masquerades as a known one.
+# parses a --method FLAG out of an argument list.
+#
+# ALIASES.  Three stems stand for a fixed kind (and lag), written without them:
+#   stderiv    stderiv_C6      the expression pattern (sdiffPairs c0 - (c1+c2)/2);
+#                              a written kind wins (stderiv_C5, stderiv_S3)
+#   stderivex  stderiv_C6_D34  its lag feature space; no kind or lag may be written
+#   cmstd      stderiv_S3      all-pairs order 3, the detection preset (ndm_functions
+#                              supplies its detection defaults); no kind may be written
+# The family is stderiv for all three.  NDM_M_STEM keeps the stem as written and
+# NDM_M_IK / NDM_M_IL are 1 when the kind / lag came from the alias, so the
+# composers below rebuild the name as written (stderivex_U4, never stderiv_C6_U4_D34).
+# Mirrors parseMethodToken (custody.hpp), parse_method_token (ndm_resolve_io.py)
+# and parse_variant_token (fiber-kit neuro_io), held to custody_vectors.tsv.
+_ndm_m_opaque() {
+    NDM_M_FAMILY="$1"; NDM_M_STEM="$1"; NDM_M_KIND=""; NDM_M_ORDER=""; NDM_M_LAG=""; NDM_M_DIMS=""
+    NDM_M_UP=1; NDM_M_IK=""; NDM_M_IL=""
+}
 ndm_parse_method_token() {
     local m="$1" suf rest
-    NDM_M_FAMILY="$m"; NDM_M_KIND=""; NDM_M_ORDER=""; NDM_M_LAG=""; NDM_M_DIMS=""; NDM_M_UP=1
+    _ndm_m_opaque "$m"
     rest="$m"
-    # Peel suffixes from the RIGHT, so a token may carry more than one.  Parsing
-    # only the last one made stderiv_C5_D34 opaque -- 'D' is neither S nor C, so
-    # the whole string became the family and ndm_is_stderiv_method said no for a
-    # session that is plainly stderiv.
-    #
-    # Only an _<char><digits> part is peeled; anything else ends the peeling and
-    # keeps what was peeled.  A part with an unknown letter, a repeated kind or
-    # lag, an order longer than 9 digits, or a _D without exactly two digits or
-    # with lag 0 makes the WHOLE token opaque, as parseMethodToken (custody.hpp)
-    # and parse_method_token (ndm_resolve_io.py) do (custody_vectors.tsv,
-    # method_token / waveform_token).
+    # Peel suffixes from the RIGHT, so a token may carry more than one.  Only an
+    # _<char><digits> part is peeled; anything else ends the peeling and keeps what
+    # was peeled.  A part with an unknown letter, a repeated kind, lag or factor, an
+    # order longer than 9 digits, a _D without exactly two digits or with lag 0, or a
+    # _U that is not one digit 2-9 makes the WHOLE token opaque.
     while : ; do
         case "$rest" in *_*) ;; *) break ;; esac
         suf="${rest##*_}"
@@ -167,97 +176,101 @@ ndm_parse_method_token() {
         case "${suf:1}" in *[!0123456789]*) break ;; esac
         case "${suf:0:1}" in
             D)  if [ -n "$NDM_M_LAG" ] || [ ${#suf} -ne 3 ] || [ "${suf:1:1}" = 0 ]; then
-                    NDM_M_FAMILY="$m"; NDM_M_KIND=""; NDM_M_ORDER=""; NDM_M_LAG=""; NDM_M_DIMS=""; NDM_M_UP=1
-                    return 0
+                    _ndm_m_opaque "$m"; return 0
                 fi
                 NDM_M_LAG="${suf:1:1}"; NDM_M_DIMS="${suf:2:1}" ;;
-            U)  # _U<factor>: one digit 2-9, the super-sampled waveform space
-                if [ "$NDM_M_UP" != 1 ] || [ ${#suf} -ne 2 ] || [ "${suf:1:1}" -lt 2 ]; then
-                    NDM_M_FAMILY="$m"; NDM_M_KIND=""; NDM_M_ORDER=""; NDM_M_LAG=""; NDM_M_DIMS=""; NDM_M_UP=1
-                    return 0
+            U)  if [ "$NDM_M_UP" != 1 ] || [ ${#suf} -ne 2 ] || [ "${suf:1:1}" -lt 2 ]; then
+                    _ndm_m_opaque "$m"; return 0
                 fi
                 NDM_M_UP="${suf:1:1}" ;;
-            S|C) if [ -n "$NDM_M_KIND" ] || [ ${#suf} -gt 10 ]; then   # repeated, or order > 9 digits
-                    NDM_M_FAMILY="$m"; NDM_M_KIND=""; NDM_M_ORDER=""; NDM_M_LAG=""; NDM_M_DIMS=""; NDM_M_UP=1
-                    return 0
+            S|C) if [ -n "$NDM_M_KIND" ] || [ ${#suf} -gt 10 ]; then
+                    _ndm_m_opaque "$m"; return 0
                 fi
                 NDM_M_KIND="${suf:0:1}"; NDM_M_ORDER=$((10#${suf:1})) ;;
-            *)  NDM_M_FAMILY="$m"; NDM_M_KIND=""; NDM_M_ORDER=""; NDM_M_LAG=""; NDM_M_DIMS=""; NDM_M_UP=1
-                return 0 ;;
+            *)  _ndm_m_opaque "$m"; return 0 ;;
         esac
         rest="${rest%_*}"
-        NDM_M_FAMILY="$rest"
     done
+    NDM_M_FAMILY="$rest"; NDM_M_STEM="$rest"
+    case "$rest" in
+        stderiv)
+            if [ -z "$NDM_M_KIND" ]; then NDM_M_KIND=C; NDM_M_ORDER=6; NDM_M_IK=1; fi ;;
+        stderivex)
+            if [ -n "$NDM_M_KIND" ] || [ -n "$NDM_M_LAG" ]; then _ndm_m_opaque "$m"; return 0; fi
+            NDM_M_FAMILY=stderiv; NDM_M_KIND=C; NDM_M_ORDER=6; NDM_M_IK=1
+            NDM_M_LAG=3; NDM_M_DIMS=4; NDM_M_IL=1 ;;
+        cmstd)
+            if [ -n "$NDM_M_KIND" ]; then _ndm_m_opaque "$m"; return 0; fi
+            NDM_M_FAMILY=stderiv; NDM_M_KIND=S; NDM_M_ORDER=3; NDM_M_IK=1 ;;
+    esac
+    return 0
 }
 
+# The parts of a parsed token as written: "_<kind><order>" unless the alias implied
+# it, "_D<lag><dims>" unless the alias implied it (both empty when absent).
+_ndm_m_written_kind() { [ -n "$NDM_M_KIND" ] && [ -z "$NDM_M_IK" ] && echo "_${NDM_M_KIND}${NDM_M_ORDER}"; return 0; }
+_ndm_m_written_lag()  { [ -n "$NDM_M_LAG" ] && [ -z "$NDM_M_IL" ] && echo "_D${NDM_M_LAG}${NDM_M_DIMS}"; return 0; }
+
 # Waveform token of a feature-space token: _D<lag><dims> names a feature space over the
-# waveforms of the token without it (stderiv_C5_D34 -> stderiv_C5, stderiv_D34 -> stderiv).
-# Echoes the token unchanged when it has no well-formed single-digit lag, so an opaque
-# token is never rewritten.  Leaves NDM_M_* as they were.  Mirrors waveformToken
-# (custody.hpp) and waveform_token (ndm_resolve_io.py).
+# waveforms of the token without it (stderiv_C5_D34 -> stderiv_C5, stderiv_D34 -> stderiv,
+# stderivex -> stderiv, stderivex_U4 -> stderiv_U4).  Echoes the token unchanged when it
+# has no lag, so an opaque token is never rewritten.  Leaves NDM_M_* as they were.
+# Mirrors waveformToken (custody.hpp) and waveform_token (ndm_resolve_io.py).
 ndm_waveform_token() {
-    local m="$1" sF="${NDM_M_FAMILY-}" sK="${NDM_M_KIND-}" sO="${NDM_M_ORDER-}" sL="${NDM_M_LAG-}" sD="${NDM_M_DIMS-}" sU="${NDM_M_UP-}" w
+    local NDM_M_FAMILY NDM_M_STEM NDM_M_KIND NDM_M_ORDER NDM_M_LAG NDM_M_DIMS NDM_M_UP NDM_M_IK NDM_M_IL
+    local m="$1" w
     ndm_parse_method_token "$m"
-    if [ -n "$NDM_M_LAG" ] && [ "$NDM_M_LAG" -ge 1 ] 2>/dev/null; then
-        w="$NDM_M_FAMILY"
-        [ -n "$NDM_M_KIND" ] && w="${w}_${NDM_M_KIND}${NDM_M_ORDER}"
-        [ "$NDM_M_UP" != 1 ] && w="${w}_U${NDM_M_UP}"
-    else
-        w="$m"
-    fi
-    NDM_M_FAMILY="$sF"; NDM_M_KIND="$sK"; NDM_M_ORDER="$sO"; NDM_M_LAG="$sL"; NDM_M_DIMS="$sD"; NDM_M_UP="$sU"
+    if [ -z "$NDM_M_LAG" ]; then echo "$m"; return 0; fi
+    w="$NDM_M_STEM"
+    [ -n "$NDM_M_IL" ] && w="$NDM_M_FAMILY"               # stderivex: its waveforms are stderiv
+    w="$w$(_ndm_m_written_kind)"
+    [ "$NDM_M_UP" != 1 ] && w="${w}_U${NDM_M_UP}"
     echo "$w"
 }
 
 # The super-sampling factor a token carries (1 when none): standard_U4 -> 4.  Mirrors
-# supersampleOf (custody.hpp) and supersample_of (ndm_resolve_io.py).
-# NOTE: clobbers NDM_M_* as a side effect.
+# supersampleOf (custody.hpp) and supersample_of (ndm_resolve_io.py).  Leaves NDM_M_*.
 ndm_supersample_of() {
+    local NDM_M_FAMILY NDM_M_STEM NDM_M_KIND NDM_M_ORDER NDM_M_LAG NDM_M_DIMS NDM_M_UP NDM_M_IK NDM_M_IL
     ndm_parse_method_token "$1"
     echo "$NDM_M_UP"
 }
 
 # The super-sampled token of a base-rate one: _U<factor> after the kind, before the
-# lag (stderiv_C5_D34 -> stderiv_C5_U4_D34; an empty/untagged token -> standard_U4).
-# Unchanged when the factor is not 2-9 or the token already carries _U (or is
-# opaque).  Mirrors supersampledToken (custody.hpp) / supersampled_token (neuro_io).
-# NOTE: clobbers NDM_M_* as a side effect.
+# lag (stderiv_C5_D34 -> stderiv_C5_U4_D34, stderivex -> stderivex_U4; an empty /
+# untagged token -> standard_U4).  Unchanged when the factor is not 2-9 or the token
+# already carries _U.  Mirrors supersampledToken (custody.hpp) / supersampled_token
+# (neuro_io).  Leaves NDM_M_*.
 ndm_supersampled_token() {
-    local m="$1" factor="$2" w
+    local NDM_M_FAMILY NDM_M_STEM NDM_M_KIND NDM_M_ORDER NDM_M_LAG NDM_M_DIMS NDM_M_UP NDM_M_IK NDM_M_IL
+    local m="$1" factor="$2"
     [ -n "$m" ] || m=standard
     ndm_parse_method_token "$m"
-    if [ "$factor" -ge 2 ] 2>/dev/null && [ "$factor" -le 9 ] && [ "$NDM_M_UP" = 1 ] \
-       && { [ -n "$NDM_M_KIND" ] || [ -n "$NDM_M_LAG" ] || [ "$NDM_M_FAMILY" = "$m" ]; }; then
-        w="$NDM_M_FAMILY"
-        [ -n "$NDM_M_KIND" ] && w="${w}_${NDM_M_KIND}${NDM_M_ORDER}"
-        w="${w}_U${factor}"
-        if [ -n "$NDM_M_LAG" ] && [ "$NDM_M_LAG" -ge 1 ] 2>/dev/null; then w="${w}_D${NDM_M_LAG}${NDM_M_DIMS}"; fi
+    if [ "$factor" -ge 2 ] 2>/dev/null && [ "$factor" -le 9 ] && [ "$NDM_M_UP" = 1 ]; then
+        echo "$NDM_M_STEM$(_ndm_m_written_kind)_U${factor}$(_ndm_m_written_lag)"
     else
-        w="$m"
+        echo "$m"
     fi
-    echo "$w"
 }
 
 # The base-rate token of a super-sampled one: the _U<factor> dropped, kind and lag
-# kept (stderiv_C5_U4_D34 -> stderiv_C5_D34); unchanged without _U.  A .res under
-# a _U token holds TICKS (Klusters' super-sampled .res), a _U .spk another
-# geometry: the shared base-rate copy is the one under this token.  Mirrors
-# baseRateToken (custody.hpp) and base_rate_token (ndm_resolve_io.py, neuro_io).
+# kept (stderiv_C5_U4_D34 -> stderiv_C5_D34, stderivex_U4 -> stderivex); unchanged
+# without _U.  A .res under a _U token holds TICKS (Klusters' super-sampled .res), a
+# _U .spk another geometry: the shared base-rate copy is the one under this token.
+# Mirrors baseRateToken (custody.hpp) and base_rate_token (ndm_resolve_io.py,
+# neuro_io).  Leaves NDM_M_*.
 ndm_base_rate_token() {
-    local m="$1" sF="${NDM_M_FAMILY-}" sK="${NDM_M_KIND-}" sO="${NDM_M_ORDER-}" sL="${NDM_M_LAG-}" sD="${NDM_M_DIMS-}" sU="${NDM_M_UP-}" w
+    local NDM_M_FAMILY NDM_M_STEM NDM_M_KIND NDM_M_ORDER NDM_M_LAG NDM_M_DIMS NDM_M_UP NDM_M_IK NDM_M_IL
+    local m="$1"
     ndm_parse_method_token "$m"
     if [ "$NDM_M_UP" != 1 ]; then
-        w="$NDM_M_FAMILY"
-        [ -n "$NDM_M_KIND" ] && w="${w}_${NDM_M_KIND}${NDM_M_ORDER}"
-        if [ -n "$NDM_M_LAG" ] && [ "$NDM_M_LAG" -ge 1 ] 2>/dev/null; then w="${w}_D${NDM_M_LAG}${NDM_M_DIMS}"; fi
+        echo "$NDM_M_STEM$(_ndm_m_written_kind)$(_ndm_m_written_lag)"
     else
-        w="$m"
+        echo "$m"
     fi
-    NDM_M_FAMILY="$sF"; NDM_M_KIND="$sK"; NDM_M_ORDER="$sO"; NDM_M_LAG="$sL"; NDM_M_DIMS="$sD"; NDM_M_UP="$sU"
-    echo "$w"
 }
 
-# True for the stderiv family: bare legacy "stderiv" and any stderiv_<kind><order>.
+# True for the stderiv family: stderiv, stderivex, cmstd and any stderiv_<kind><order>.
 # Not a prefix test - "stderivfoo" is a different family.
 # NOTE: clobbers NDM_M_* as a side effect.
 ndm_is_stderiv_method() { ndm_parse_method_token "$1"; [ "$NDM_M_FAMILY" = stderiv ]; }
@@ -296,7 +309,13 @@ ndm_check_method_token() {
     ndm_parse_method_token "$m"
     case "$NDM_M_FAMILY" in
         standard|sdiff|stderiv) : ;;
-        *) NDM_M_ERROR="unknown method '$m' (expected standard, sdiff or stderiv, optionally suffixed _S<order> or _C<order>)"; return 1 ;;
+        stderivex_*|cmstd_*)
+            case "${m%%_*}" in
+                stderivex) NDM_M_ERROR="method '$m': stderivex is stderiv_C6_D34 and takes no _S/_C/_D suffix (only _U<factor>)" ;;
+                cmstd)     NDM_M_ERROR="method '$m': cmstd is stderiv_S3 and takes no _S/_C suffix" ;;
+            esac
+            return 1 ;;
+        *) NDM_M_ERROR="unknown method '$m' (expected standard, sdiff, stderiv, stderivex or cmstd; stderiv optionally suffixed _S<order> or _C<order>)"; return 1 ;;
     esac
     [ -z "$NDM_M_KIND" ] && return 0
     if [ "$NDM_M_FAMILY" != stderiv ]; then

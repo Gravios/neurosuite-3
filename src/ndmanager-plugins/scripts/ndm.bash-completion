@@ -3,7 +3,7 @@
 #   ndm list <TAB>            probes spikegroups programs steps
 #   ndm help <TAB>            the steps
 #   ndm <step> -<TAB>         the step's options, from its usage line
-#   ndm <step> --method <TAB> the option's values (standard sdiff stderiv, ...)
+#   ndm <step> --method <TAB> the option's values (standard sdiff stderiv stderivex cmstd, ...)
 #   ndm <step> <TAB>          session files; for a step that takes a spike
 #                             group (ndm klustakwik, pca, localise, ...), the
 #                             session's group numbers as well
@@ -66,7 +66,7 @@ _ndm_choices()
     case "$arg" in *"|"*) printf '%s\n' "$arg" | tr '|' '\n' | grep -v '[<>]' ;; esac
     case "$opt" in
         --methodOrder) printf '%s\n' 0 1 2 3 ;;
-        --method) case "$arg" in *"|"*) ;; *) printf '%s\n' standard sdiff stderiv ;; esac ;;
+        --method) case "$arg" in *"|"*) ;; *) printf '%s\n' standard sdiff stderiv stderivex cmstd ;; esac ;;
     esac
 }
 

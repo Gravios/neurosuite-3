@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-07 | [method aliases: cmstd (stderiv_S3 + the detection preset), stderiv = stderiv_C6, stderivex = stderiv_C6_D34](#2026-12-07--method-aliases-cmstd-stderiv_s3--the-detection-preset-stderiv--stderiv_c6-stderivex--stderiv_c6_d34) |
 | 2026-12-07 | [steps downstream of detection take a list of methods](#2026-12-07--steps-downstream-of-detection-take-a-list-of-methods) |
 | 2026-12-07 | [ndm_detectspikes: recenterTopChannels re-centres on each spike's strongest channels](#2026-12-07--ndm_detectspikes-recentertopchannels-re-centres-on-each-spikes-strongest-channels) |
 | 2026-12-06 | [ndm_extractspikes: --resFile cuts at any .res as it is](#2026-12-06--ndm_extractspikes---resfile-cuts-at-any-res-as-it-is) |
@@ -467,6 +468,43 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-07 — method aliases: cmstd (stderiv_S3 + the detection preset), stderiv = stderiv_C6, stderivex = stderiv_C6_D34
+
+Three tokens now stand for a fixed transform, written without the suffixes: `cmstd` is `stderiv_S3`, and in `ndm_detectspikes` it brings its own detection parameters; bare `stderiv` is `stderiv_C6`, the groups' `sdiffPairs` written as expressions; `stderivex` is `stderiv_C6_D34`, the lag feature space over the `stderiv` waveforms. Files keep the name as written (`.res.cmstd.N`, `.spk.stderiv.N`, `.fet.stderivex.N`).
+
+<details>
+<summary>Details</summary>
+
+**Why.** A session detected the way the 0312 session is (all-pairs order 3, hybrid arms, raw re-centring ±8 over the 2 strongest channels, duplicates within 3 samples dropped) repeated five parameters in every session file. The expression form (`c0 - (c2 + c4)/2`) is the one pattern form that keeps every channel for PCA, so it is the one the bare name should mean, and the lag space used for the larger units needed a short name.
+
+**What changed.**
+- Token grammar, in all four parsers (`custody.hpp` `parseMethodToken`, `ndm_custody` `ndm_parse_method_token`, `ndm_resolve_io.parse_method_token`, fiber-kit `neuro_io.parse_variant_token`):
+  - `stderiv` without a kind is `stderiv_C6` (a written kind still wins: `stderiv_C5`, `stderiv_S3`); `stderivex` is `stderiv_C6_D34` and takes `_U` only; `cmstd` is `stderiv_S3` and takes `_U` and `_D`. The family is `stderiv` for all three; a kind or lag written on an alias that fixes it (`stderivex_C5`, `stderivex_D21`, `cmstd_S2`) makes the token opaque.
+  - The spec keeps the stem as written and whether the kind and lag were implied, so `waveformToken` / `supersampledToken` / `baseRateToken` rebuild the name as written: `stderivex` → waveforms `stderiv`, super-sampled `stderivex_U4`.
+  - Python gains `supersampled_token` (it was inlined in `supersampled_res`).
+- `ndm_detectspikes` with `cmstd`: `thresholdNoise stderiv`, `detectArms hybrid`, `recenterMode raw`, `recenterHalfWidth 8`, `recenterTopChannels 2`, `dedupSamples 3`, each only where the node (or `general`) leaves it unset; the run log lists the preset.
+- Bare `stderiv` now needs `sdiffPairs` on every group, written as expressions; an older-form group is refused (name the method `stderiv_C4` / `stderiv_C5`, or convert the pattern). Before, the bare token ran `methodOrder`, or the pattern when a group had one; its files keep their name and now read as `stderiv_C6`.
+- Removed as unreachable, since every `stderiv` token now names its kind: the bare-token branches of `ndm_process_spikes`, `ndm_alignspikes` and `ndm_reextractspikes`, and the session-file check's "only some groups have a pattern" warning.
+- `ndm_pca` takes the waveform token from `ndm_waveform_token` (it stripped `_D..` with a pattern, which would have read `stderivex` as itself).
+- The custody helpers that rebuild a token keep the caller's `NDM_M_*` (`local` copies; `ndm_supersample_of` and `ndm_supersampled_token` clobbered them).
+- Conformance vectors: two new kinds, `method_lag` and `supersampled_token`, run by all four mirrors; 42 new rows; the rows for `stderiv` and `stderiv_D34` now say `C 6`. `contract.yaml` carries the table's new MD5.
+- docs: naming.md (aliases), spike-detection.md (the cmstd preset, Methods, the session-file check), parameters.md, pca.md, alignment.md, ndm_reextractspikes.md, formats/pca.md, formats/spk.md; template help and the regenerated parameter catalog; bash completion offers `stderivex` and `cmstd`.
+
+**Checked.**
+- The custody conformance runners (C++, bash, Python, fiber-kit) pass; a NEGATIVE CONTROL table with two wrong rows fails in each.
+- New `test_method_aliases.sh` (18 checks), with stand-in engines:
+  - `cmstd` passes `-d 3 -T stderiv -C raw -W 8 -k 2 -H -U 3`, no `-P`, and writes `.res.cmstd.N`; node values override single preset entries;
+  - NEGATIVE CONTROL: `stderiv_S3` gets none of the preset;
+  - bare `stderiv` is refused without `sdiffPairs` and with an older-form pattern, and runs `-P` with expressions;
+  - `stderivex` is refused by extraction, naming its waveform method; `stderivex_C5` and `cmstd_S2` are refused with what the alias means.
+- Real engines on a synthetic 8-channel recording: `.res.cmstd.1` is byte-identical to `stderiv_S3` with the five parameters set by hand; `.spk.stderiv.1` cut with the expression form of the Buzsaki64L reference sets is byte-identical to `.spk.stderiv_C5.1` cut with `0-2+4,…`.
+- `test_detect_recenter_top.sh` now runs `stderiv_S3` (it ran bare `stderiv` on a group without `sdiffPairs`); `test_ndm_cli.sh` expects the two new completions.
+- `ctest`: 245 of 248 pass; `klusters_selftest_undo_pairing` fails the same way without this change (it reads the first `.cur.*` file as JSON lines and meets a binary one) and `kk_test_per_channel_split` is disabled.
+
+</details>
 
 ---
 

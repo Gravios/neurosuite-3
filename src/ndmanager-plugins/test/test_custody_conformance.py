@@ -118,6 +118,14 @@ def run_vectors(vpath):
                     got = cst.base_rate_token(f[1])
                     ok = got == f[2]
                     desc = "base_rate_token {} -> {} (got {})".format(f[1], f[2], got)
+                elif kind == "method_lag":
+                    ms = cst.parse_method_token(f[1])
+                    ok = (ms.lag, ms.dims) == (int(f[2] or 0), int(f[3] or 0))
+                    desc = "method_lag {} -> {}/{} (got {}/{})".format(f[1], f[2], f[3], ms.lag, ms.dims)
+                elif kind == "supersampled_token":
+                    got = cst.supersampled_token(f[1], int(f[2]))
+                    ok = got == f[3]
+                    desc = "supersampled_token {} x{} -> {} (got {})".format(f[1], f[2], f[3], got)
                 elif kind == "drops_last":
                     got = cst.sdiff_drops_last(int(f[1]))
                     ok = got == (f[2] == "1")
