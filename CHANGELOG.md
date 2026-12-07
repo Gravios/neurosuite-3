@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-07 | [process_spikegrouper refuses a channel it cannot read; two YAML readers say what they skipped](#2026-12-07--process_spikegrouper-refuses-a-channel-it-cannot-read-two-yaml-readers-say-what-they-skipped) |
 | 2026-12-07 | [ndm_start stops at a directory it cannot enter; ndm_extractleds tests its check directly](#2026-12-07--ndm_start-stops-at-a-directory-it-cannot-enter-ndm_extractleds-tests-its-check-directly) |
 | 2026-12-07 | [ndm_functions: session names are read literally](#2026-12-07--ndm_functions-session-names-are-read-literally) |
 | 2026-12-07 | [cleanup: dead variables, imports and functions in the ndmanager-plugins programs](#2026-12-07--cleanup-dead-variables-imports-and-functions-in-the-ndmanager-plugins-programs) |
@@ -477,6 +478,29 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-07 — process_spikegrouper refuses a channel it cannot read; two YAML readers say what they skipped
+
+`process_spikegrouper` refuses a channel entry it cannot read, and `process_drifttracker` / `process_reassignspikes` say which part of the session file they could not read. Each of the four places ended in an empty `catch`.
+
+<details>
+<summary>Details</summary>
+
+**Why.** Found by the 2026-12-07 audit (clang-tidy `bugprone-empty-catch`).
+- `process_spikegrouper` dropped a channel entry it could not parse. The group then came out a channel short, and every later position was off by one, in a file it rewrites. `stoi` also read `1x` as 1.
+- The two YAML readers skipped a block that the YAML library could not read, and gave no message.
+
+**What changed.**
+- `process_spikegrouper`: a spike-group (`- N`) or anatomical (`- id: N`) entry must be a whole number (blanks and a trailing `# comment` allowed). Anything else exits 1, naming the file and the line, before the file is touched.
+- `process_drifttracker`, `process_reassignspikes`: `catch (const YAML::Exception&)` with a warning naming the block. The values stay at their defaults, as before, and the checks that follow still apply.
+
+**Checked.**
+- New `test_spikegrouper_bad_channel.sh` (4 checks): `1x` in a spike group and `one` in an anatomical group are refused, and the file is left untouched. NEGATIVE CONTROLS: numbers, and numbers followed by a comment, get past both readers.
+- `test_adapt_format` (`process_reassignspikes`) and the drift tests pass.
+
+</details>
 
 ---
 

@@ -104,7 +104,10 @@ static void loadSamplingRateFromYaml(const string &path, double &samplingRate)
         const auto &acq = root["acquisitionSystem"];
         if (acq && acq.IsMap() && acq["samplingRate"])
             samplingRate = acq["samplingRate"].as<double>(0.0);
-    } catch (...) {}
+    } catch (const YAML::Exception &e) {
+        fprintf(stderr, "[reassignspikes] warning: %s: acquisitionSystem.samplingRate not read: %s\n",
+                path.c_str(), e.what());
+    }
 }
 
 // ===========================================================================

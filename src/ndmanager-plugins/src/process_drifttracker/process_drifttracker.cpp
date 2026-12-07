@@ -552,7 +552,10 @@ void fillFromYaml(Params& p)
         const auto& acq = root["acquisitionSystem"];
         if (acq && acq.IsMap() && acq["samplingRate"] && p.samplingRate <= 0.0)
             p.samplingRate = acq["samplingRate"].as<double>(0.0);
-    } catch (...) {}
+    } catch (const YAML::Exception& e) {
+        fprintf(stderr, "[drifttracker] warning: %s: acquisitionSystem.samplingRate not read: %s\n",
+                path.c_str(), e.what());
+    }
 
     // spikeDetection.channelGroups[grp-1] — per-group geometry
     try {
@@ -588,7 +591,10 @@ void fillFromYaml(Params& p)
             p.nSamp = grp["nSamples"].as<int>(0);
         if (grp["peakSampleIndex"] && p.peakSample <= 0)
             p.peakSample = grp["peakSampleIndex"].as<int>(0);
-    } catch (...) {}
+    } catch (const YAML::Exception& e) {
+        fprintf(stderr, "[drifttracker] warning: %s: spikeDetection.channelGroups not read: %s\n",
+                path.c_str(), e.what());
+    }
 }
 
 bool validateGeometry(const Params& p)

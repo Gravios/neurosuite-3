@@ -1105,6 +1105,20 @@ static int indent(const string& s) {
 //       - id: 1
 //         ...
 // ---------------------------------------------------------------------------
+// A channel number as the whole of @p text (blanks and a trailing # comment
+// allowed): "12", "12  # ref" yes; "1x", "x" or "" no (stoi alone reads "1x" as 1).
+static bool readChannelNumber(const string& textIn, int& out)
+{
+    const string text = textIn.substr(0, textIn.find('#'));
+    const size_t a = text.find_first_not_of(" \t");
+    const size_t b = text.find_last_not_of(" \t\r");
+    if (a == string::npos) return false;
+    const string t = text.substr(a, b - a + 1);
+    if (t.empty() || t.find_first_not_of("0123456789") != string::npos || t.size() > 9) return false;
+    out = std::stoi(t);
+    return true;
+}
+
 static vector<vector<int>> readAnatomicalGroups(const string& yamlPath)
 {
     ifstream fin(yamlPath);
@@ -1154,10 +1168,14 @@ static vector<vector<int>> readAnatomicalGroups(const string& yamlPath)
         }
         // Channel id line: "- id: N"
         if (inGroup && t.rfind("- id:", 0) == 0) {
-            try {
-                int id = stoi(t.substr(5));
-                cur.push_back(id);
-            } catch(...) {}
+            // A channel that cannot be read would silently leave the group a
+            // channel short (and every later position off by one): refuse.
+            int id = 0;
+            if (!readChannelNumber(t.substr(5), id)) {
+                cerr << "error: " << yamlPath << ": anatomical group channel '" << t << "' is not a channel number\n";
+                exit(1);
+            }
+            cur.push_back(id);
             continue;
         }
         // skip: line — ignore
@@ -1257,7 +1275,12 @@ static vector<ChannelGroup> readYamlGroups(const string& yamlPath)
         }
         if (inChannels && t.rfind("- ", 0) == 0) {
             // Channel id entry like "    - 42"
-            try { cur.channels.push_back(stoi(t.substr(2))); } catch(...) {}
+            int id = 0;
+            if (!readChannelNumber(t.substr(2), id)) {
+                cerr << "error: " << yamlPath << ": spike group channel '" << t << "' is not a channel number\n";
+                exit(1);
+            }
+            cur.channels.push_back(id);
             continue;
         }
         // Other group fields
