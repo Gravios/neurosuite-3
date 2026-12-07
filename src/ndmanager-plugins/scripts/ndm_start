@@ -74,6 +74,7 @@ else
 	exit $INPUTS_MISSING
 fi
 template_file="$template.$param_ext"
+ndm_refuse_blanks "$template_file"
 
 # Check required files
 inputs_missing "$template_file" && exit $INPUTS_MISSING

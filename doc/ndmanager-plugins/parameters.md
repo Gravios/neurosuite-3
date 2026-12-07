@@ -14,6 +14,10 @@ its own parameters.
 
 ---
 
+A session's directory and files must not have a blank (space, tab, newline)
+in their path: the steps stop with an error naming the path before they read
+or write anything.
+
 ## Where parameters live
 
 ```yaml

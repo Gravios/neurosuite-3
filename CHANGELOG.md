@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-07 | [the ndm steps refuse a session path with a blank](#2026-12-07--the-ndm-steps-refuse-a-session-path-with-a-blank) |
 | 2026-12-07 | [channel expressions: only the parser writes a program](#2026-12-07--channel-expressions-only-the-parser-writes-a-program) |
 | 2026-12-07 | [process_spikegrouper refuses a channel it cannot read; two YAML readers say what they skipped](#2026-12-07--process_spikegrouper-refuses-a-channel-it-cannot-read-two-yaml-readers-say-what-they-skipped) |
 | 2026-12-07 | [ndm_start stops at a directory it cannot enter; ndm_extractleds tests its check directly](#2026-12-07--ndm_start-stops-at-a-directory-it-cannot-enter-ndm_extractleds-tests-its-check-directly) |
@@ -479,6 +480,32 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-07 — the ndm steps refuse a session path with a blank
+
+The ndm steps refuse a session whose path has a blank (space, tab, newline). They stop with an error naming the path before they read or write anything, instead of failing part-way or writing beside the path. Blanks in paths are not supported.
+
+<details>
+<summary>Details</summary>
+
+**Why.** The 2026-12-07 audit counted about 1,500 unquoted expansions (shellcheck SC2086). Every one of them splits a path at its blanks. The decision is to not support blanks, and to say so where a step starts.
+
+**What changed.**
+- `ndm_functions`: `ndm_refuse_blanks PATH...` exits 1 on a blank in any path. A relative path is checked together with the working directory.
+- It is called by `ndm_resolve_session` (every step that resolves a session), `ndm_concatenate` and `ndm_start` (its template).
+- docs: parameters.md, commands/ndm_functions.md.
+
+**Checked.** New `test_blank_paths.sh` (4 checks):
+- `ndm_detectspikes` in a directory named `my session` is refused before the engine, and nothing is written;
+- a session file named `my session/s.yaml` from outside is refused;
+- `ndm_start` with its template under such a directory is refused;
+- NEGATIVE CONTROL: the same session in a plain directory runs.
+
+All 81 ndm script, custody and databank tests pass.
+
+</details>
 
 ---
 

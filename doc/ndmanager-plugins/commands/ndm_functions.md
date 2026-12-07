@@ -118,7 +118,7 @@ reads the same settings as the main sort.
 
 | Function | Sets / returns |
 |---|---|
-| `ndm_resolve_session [arg]` | `$session`: `arg` (extension stripped) if `arg.yaml`/`.yml` exists in the current directory, else the directory's name. A session whose only parameter file is `SESSION.xml` **exits 1** with the command that converts it (`ndm_reject_xml`). Also `$directory` (directory name) and `$NDM_SHIFTED` (1 if `arg` was used). Then reads the session's [databank layout](#databank-layout--where-a-groups-files-are) once (`ndm_layout_init`); a layout or version the step does not know **exits 1** before anything is read or written |
+| `ndm_resolve_session [arg]` | `$session`: `arg` (extension stripped) if `arg.yaml`/`.yml` exists in the current directory, else the directory's name. A session whose only parameter file is `SESSION.xml` **exits 1** with the command that converts it (`ndm_reject_xml`). Also `$directory` (directory name) and `$NDM_SHIFTED` (1 if `arg` was used). A session path with a blank **exits 1** (`ndm_refuse_blanks`). Then reads the session's [databank layout](#databank-layout--where-a-groups-files-are) once (`ndm_layout_init`); a layout or version the step does not know **exits 1** before anything is read or written |
 | `ndm_input_extension default [override]` | `$inputExtension` from `override`, else the `inputExtension` parameter, else `default`; leading dots removed. `$NDM_INPUT_EXPLICIT=1` when the value was given rather than defaulted |
 | `ndm_input_missing` | Like `inputs_missing "$session.$param_ext" "$session.$inputExtension"`, except that an explicitly given input that does not exist **exits 1** with an error instead of returning 0 for a skip |
 | `ndm_parse_method "$@"` | `$NDM_METHOD` from `--method M` / `--method=M`; the other arguments in `$NDM_ARGS` |
@@ -154,6 +154,7 @@ runs on both.
 
 | Function | Use |
 |---|---|
+| `ndm_refuse_blanks path...` | **Exits 1** naming the first path (made absolute with the working directory) that holds a space, tab or newline: the steps do not support blanks in paths. `ndm_resolve_session`, `ndm_concatenate` and `ndm_start` call it |
 | `ndm_layout_init session` | Reads the layout and every group's base with one call, into a cache. `ndm_resolve_session` calls it. Returns 1 for a layout or version not known |
 | `ndm_gbase session group` | The base of the group's files, from the cache: `session` in a flat session, `<dir>/units/probe_<PPPP>/spk_group_<GGGG>/<name>` in a units one |
 | `ndm_gbase_mk session group` | The same, with the group's directory made first (a step that writes) |

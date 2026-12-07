@@ -30,6 +30,7 @@ concatenated=${concatenated%.xml}
 concatenated=${concatenated%.yaml}
 concatenated=${concatenated%.yml}
 [ -f "$concatenated.yaml" ] || [ -f "$concatenated.yml" ] || [ ! -f "$concatenated.xml" ] || ndm_reject_xml "$concatenated"
+ndm_refuse_blanks "$concatenated"
 param_ext=$(param_file_ext "$concatenated")
 
 # Check required files

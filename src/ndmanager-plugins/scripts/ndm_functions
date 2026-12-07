@@ -589,6 +589,24 @@ ndm_reject_xml()
 	exit $GENERAL_ERROR
 }
 
+# ndm_refuse_blanks PATH...
+# The steps do not support a blank (space, tab, newline) in a session's path:
+# their file names go through word splitting all over.  Stop with a clear
+# message instead of failing somewhere in the middle (or writing beside the
+# path).  Relative paths are checked together with the working directory.
+ndm_refuse_blanks()
+{
+	local p full
+	for p in "$@"; do
+		case "$p" in /*) full=$p ;; *) full="$(pwd)/$p" ;; esac
+		case "$full" in
+			*[[:space:]]*)
+				echo_error "'$full' has a blank in it; the ndm steps do not support blanks in paths (rename the directory or file)"
+				exit $GENERAL_ERROR ;;
+		esac
+	done
+}
+
 ndm_resolve_session()
 {
 	NDM_SHIFTED=0
@@ -607,6 +625,7 @@ ndm_resolve_session()
 		fi
 	fi
 	[ -f "${session}.yaml" ] || [ -f "${session}.yml" ] || [ ! -f "${session}.xml" ] || ndm_reject_xml "$session"
+	ndm_refuse_blanks "$session"
 	# Where the session's files are (doc/ndmanager-plugins/formats/databank.md): a group's
 	# files are under ndm_gbase "$session" <group>, the rest at "$session".  A layout or
 	# version this step does not know: stop before anything is read or written.
