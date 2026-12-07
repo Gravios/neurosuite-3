@@ -655,7 +655,7 @@ bool NLXExtractor::isRestart(Time gap,Time timestamp)
 	// ('close' is taken as half the max gap, so that no subsequent timestamp can match the same restart event)
 	if ( fabs(gap) <= threshold ) return false;
 	if ( restartsUndefined ) return true; // best guess if no nev and no restart files are provided
-	for ( int i = 0 ; i < nRestarts ; ++ i ) if ( fabs(restarts[i]-timestamp) < threshold/2 ) return true;
+	for ( int i = 0 ; i < nRestarts ; ++ i ) if ( fabs(static_cast<double>(restarts[i]-timestamp)) < threshold/2.0 ) return true;   // half the gap, not rounded down
 	return false;
 }
 

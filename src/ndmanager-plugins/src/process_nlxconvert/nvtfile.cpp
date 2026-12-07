@@ -108,9 +108,10 @@ void NVTFile::writeFrame(ofstream &output)
 		output << (targets[i] & NVT_MASK_Y)/NVT_SHIFT_Y << '\t';				// y coordinate
 		output << -1 << '\t';															// dummy x size stdev
 		output << -1 << '\t';															// dummy y size stdev
-		R = (targets[i] & NVT_MASK_RED)/NVT_MASK_RED;							// red component
-		G = (targets[i] & NVT_MASK_GREEN)/NVT_MASK_GREEN;						// green component
-		B = (targets[i] & NVT_MASK_BLUE)/NVT_MASK_BLUE;							// blue component
+		// Each colour is one bit of the target word (customtypes.h), so 0 or 1.
+		R = (targets[i] & NVT_MASK_RED)   ? 1.0 : 0.0;					// red component
+		G = (targets[i] & NVT_MASK_GREEN) ? 1.0 : 0.0;					// green component
+		B = (targets[i] & NVT_MASK_BLUE)  ? 1.0 : 0.0;					// blue component
 
 		output << 16.0+65.738*R+129.057*G+25.064*B << '\t';		// Y' value
 		output << 128.0+112.439*R-94.154*G-18.285*B << '\t';		// Cr value

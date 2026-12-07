@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-07 | [process_nlxconvert: the restart window is half the threshold exactly; colours read as bits](#2026-12-07--process_nlxconvert-the-restart-window-is-half-the-threshold-exactly-colours-read-as-bits) |
 | 2026-12-07 | [engines: a failed seek or tell is an error; in-memory waveform sizes in size_t](#2026-12-07--engines-a-failed-seek-or-tell-is-an-error-in-memory-waveform-sizes-in-size_t) |
 | 2026-12-07 | [ndm_custody: three unused older names are deprecated](#2026-12-07--ndm_custody-three-unused-older-names-are-deprecated) |
 | 2026-12-07 | [ndm_supersampled_res keeps an alias as written](#2026-12-07--ndm_supersampled_res-keeps-an-alias-as-written) |
@@ -483,6 +484,25 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-07 — process_nlxconvert: the restart window is half the threshold exactly; colours read as bits
+
+`process_nlxconvert`: the restart window is half the gap threshold exactly, and the spot colours are read as the single bits they are.
+
+<details>
+<summary>Details</summary>
+
+**Why.** Found by the 2026-12-07 audit (`bugprone-integer-division`).
+- `threshold/2` is integer division on the `int64` timestamps, so an odd threshold lost half a microsecond.
+- `(word & MASK)/MASK` gives 0 or 1 only because each mask is one bit (`customtypes.h`, 2^28–2^30). That is right, but it reads like a loss of precision.
+
+**What changed.** `threshold/2.0` in `isRestart`. In `NVTFile::writeFrame` the colours are `(word & MASK) ? 1.0 : 0.0`, which gives the same values as before.
+
+**Checked.** Built; no test covers these converters. The colour values are unchanged by construction. A restart is now matched up to half an odd threshold where it stopped half a microsecond short.
+
+</details>
 
 ---
 
