@@ -34,6 +34,9 @@
 #  Usage:
 #    ndm_pca_multichannel [session] [electrodeGroup]
 #
+#  The PCA window is the group's peakSampleIndex and the before / after of this
+#  node, else of ndm_pca's (else general) -- the window ndm_pca uses.
+#
 #  Additional flags are passed through to process_pca_multichannel:
 #    --probe-template NAME     (tetrode | octrode-linear | neuropixels1 | ...)
 #    --channel-positions FILE  override built-in geometry
@@ -114,6 +117,13 @@ once()
     nFeatures=${nFeatures:-6}
     [ "$nElectrodes" -gt 0 ] || { echo_error "group $electrodeGroup has no channels in $session.$param_ext"; exit $GENERAL_ERROR; }
     check_mandatory_variable "$waveformLength" "missing number of samples per waveform"
+
+    # The PCA window, as ndm_pca reads it: peakSampleIndex from the group, before /
+    # after from this node, else ndm_pca's (else general).
+    local options
+    options=$(ndm_pca_window_args "$session" "$electrodeGroup" 1 \
+        "$(read_script_parameter -a ndm_pca $session before)" "$(read_script_parameter -a ndm_pca $session after)")
+    [ -n "$options" ] && echo_info "Group $electrodeGroup: PCA window $options"
 
     process_pca_multichannel \
         -g $electrodeGroup \

@@ -1525,6 +1525,37 @@ ndm_sdiff_max_index()
 	echo "$nums" | awk 'BEGIN { m = -1 } NF { if ($1 + 0 > m) m = $1 + 0 } END { print m }'
 }
 
+# ndm_pca_window_args SESSION GROUP FACTOR BEFORE AFTER
+# The PCA window flags of a group, as process_pca and process_pca_multichannel
+# take them: "-p <peakSampleIndex>" from the group, "-b" / "-a" from BEFORE /
+# AFTER -- the step's before / after as read_script_parameter gives them (the
+# step reads them, so its parameters stay visible in the step): one value for
+# every group or a list with one per group (any spelling: [6, 8], "6 8", 6,8).
+# An unset value is left out.  With FACTOR > 1 (super-sampled waveforms) the
+# values are in ticks: the 1-based peak p becomes (p - 1) * FACTOR + 1, before
+# and after scale by FACTOR.
+ndm_pca_window_args()
+{
+	local sess=$1 grp=$2 factor=${3:-1} out= peak v flag
+	local -a vals
+	peak=$(yaml_read "$sess" "//spikeDetection/channelGroups/group[$grp]/peakSampleIndex")
+	if check_optional_variable "$peak"; then
+		[ "$factor" != 1 ] && peak=$(( (peak - 1) * factor + 1 ))
+		out="$out -p $peak"
+	fi
+	for flag in -b -a; do
+		if [ "$flag" = -b ]; then v=${4:-}; else v=${5:-}; fi
+		param_read_failed "$v" && continue
+		v="${v//[\[\]\'\"]/ }"; v="${v//,/ }"          # [6, 8] / '6 8' / 6,8 -> 6 8
+		read -r -a vals <<< "$v"
+		if [ ${#vals[@]} -eq 1 ]; then v=${vals[0]}; else v=${vals[grp - 1]:-}; fi
+		check_optional_variable "$v" || continue
+		[ "$factor" != 1 ] && v=$(( v * factor ))
+		out="$out $flag $v"
+	done
+	echo "${out# }"
+}
+
 # ndm_shared_res SESSION GROUP [PREFERRED_METHOD]
 # The group's shared spike times: the .res ndm_detectspikes writes.  Its name is
 # taken from the session file, not guessed from the files present:

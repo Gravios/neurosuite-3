@@ -281,12 +281,6 @@ See [parameters](../parameters.md) for how values are looked up.
 
 ## `ndm_pca_multichannel` — joint multi-channel PCA (`.spk` → `.fetM`, `.pcaM`)
 
-> **Not usable at present.** The script calls `read_xpath_int` and
-> `read_xpath_count`, which are not defined in `ndm_functions`. The group's
-> channel count and waveform length come back empty, and without an
-> `electrodeGroup` argument no group is processed. Until the script is fixed,
-> call `process_pca_multichannel` directly (below).
-
 ### Synopsis
 
 ```bash
@@ -307,11 +301,12 @@ directions can be mapped back to positions, and can optionally weight the
 covariance by distance to focus large groups (Neuropixels-scale) on the
 spike-bearing channels.
 
-It has no YAML parameter block. The script reads the group's `channels`,
-`nSamples` and `nFeatures` (default 6) from the session YAML and passes any
-further options to `process_pca_multichannel`. A group whose `.fetM` exists is
-skipped. The script does not use method-tagged names, `before`/`after`, or the
-peak position.
+The script reads the group's `channels`, `nSamples` and `nFeatures` (default 6)
+from the session YAML, and the PCA window as `ndm_pca` does: the group's
+`peakSampleIndex` and `before` / `after` from an `ndm_pca_multichannel` block,
+else from `ndm_pca`'s (else `general`). Any further options go to
+`process_pca_multichannel`. A group whose `.fetM` exists is skipped. The script
+does not use method-tagged names.
 
 Output layouts:
 

@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-07 | [ndm_pca_multichannel: the session's PCA window reaches the engine](#2026-12-07--ndm_pca_multichannel-the-sessions-pca-window-reaches-the-engine) |
 | 2026-12-07 | [process_pca: -b, -a and -p are checked together, by one rule](#2026-12-07--process_pca--b--a-and--p-are-checked-together-by-one-rule) |
 | 2026-12-07 | [test: the Klusters self-tests read the curation log, not its matrix file](#2026-12-07--test-the-klusters-self-tests-read-the-curation-log-not-its-matrix-file) |
 | 2026-12-07 | [method aliases: cmstd (stderiv_S3 + the detection preset), stderiv = stderiv_C6, stderivex = stderiv_C6_D34](#2026-12-07--method-aliases-cmstd-stderiv_s3--the-detection-preset-stderiv--stderiv_c6-stderivex--stderiv_c6_d34) |
@@ -470,6 +471,32 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-07 — ndm_pca_multichannel: the session's PCA window reaches the engine
+
+`ndm_pca_multichannel` passes the group's PCA window to `process_pca_multichannel`: `peakSampleIndex`, and `before` / `after` from its own block, else from `ndm_pca`'s. It passed an `$options` it never set, so every group was fit on the whole waveform. Sessions that set a window get different `.fetM` / `.pcaM` from now on.
+
+<details>
+<summary>Details</summary>
+
+**Why.** Found by the 2026-12-07 audit (shellcheck SC2154: `options` referenced, never assigned). `ndm_pca` builds `-p/-b/-a` from the session; this step, documented as its drop-in alternative, forwarded an empty variable.
+
+**What changed.**
+- `ndm_functions`: `ndm_pca_window_args SESSION GROUP FACTOR BEFORE AFTER` gives a group's window flags — `-p` from the group, `-b` / `-a` from the `before` / `after` the step read (so the steps still name their parameters, which the template and designer checks read); one value for every group or one per group; in ticks for a super-sampled space.
+- `ndm_pca` uses it in place of its own copy of that code. Its arguments are the same, except that a per-group list written as a YAML list (`[12, 14]`) now works; the YAML reader returns it with its brackets and commas, which the old code passed on (`-b [12,`).
+- `ndm_pca_multichannel` uses it, reading `before` / `after` from its own block with `ndm_pca`'s as the fallback, and logs the window.
+- docs: commands/pca.md drops the stale "not usable at present" note (the script reads the YAML with `yaml_read` now) and describes the window.
+
+**Checked.**
+- New `test_pca_window_session.sh` (13 checks):
+  - the helper: one value, one per group in three spellings, super-sampled ticks, a node's own value over `ndm_pca`'s;
+  - `ndm_pca_multichannel` with a stand-in engine: each group's window reaches the engine, it is logged, and flags after `--` still pass;
+  - NEGATIVE CONTROLS: without the fallback only `-p`; a group past the per-group list gets only the value given for every group.
+- `test_pca_force`, `test_subset_pca`, `test_extract_supersample`, `test_steps_units_layout`, `test_template_parameters`, `test_pipeline_designer_defs` and the other ndm script tests pass.
+
+</details>
 
 ---
 

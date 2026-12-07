@@ -280,23 +280,8 @@ once()
 
 	# PCA on partial waveform?  (in ticks for a super-sampled space: the 1-based peak
 	# sample p becomes tick (p - 1) * factor + 1, before/after scale by the factor)
-	peak=$(yaml_read $session "//spikeDetection/channelGroups/group[$electrodeGroup]/peakSampleIndex")
-	if check_optional_variable $peak; then
-		[ "$upFactor" != 1 ] && peak=$(( (peak - 1) * upFactor + 1 ))
-		options="$options -p $peak"
-	fi
-	before=($(read_script_parameter $session before))
-	[ ${#before[*]} -eq 1 ] && before=${before[0]} || before=${before[$electrodeGroup-1]}
-	if check_optional_variable $before; then
-		[ "$upFactor" != 1 ] && before=$(( before * upFactor ))
-		options="$options -b $before"
-	fi
-	after=($(read_script_parameter $session after))
-	[ ${#after[*]} -eq 1 ] && after=${after[0]} || after=${after[$electrodeGroup-1]}
-	if check_optional_variable $after; then
-		[ "$upFactor" != 1 ] && after=$(( after * upFactor ))
-		options="$options -a $after"
-	fi
+	options="$options $(ndm_pca_window_args "$session" "$electrodeGroup" "$upFactor" \
+		"$(read_script_parameter $session before)" "$(read_script_parameter $session after)")"
 
 	# Extra features?
 	extra=$(read_script_parameter $session extra)
