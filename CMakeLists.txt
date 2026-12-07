@@ -119,6 +119,16 @@ endif()
 
 project(neurosuite-3 VERSION 3.1.0 LANGUAGES CXX C ${_cuda_lang})
 
+# Windows: a 32-bit configure (the x86 compiler of a plain or "Developer" prompt) stops here, with
+# the fix, instead of failing later in the Qt6 package lookup with a message about Qt's version.
+if(WIN32)
+    include(cmake/RequireX64.cmake)
+    ns_windows_arch_problem(_ns_arch_problem "${CMAKE_SIZEOF_VOID_P}" "${CMAKE_CXX_COMPILER}")
+    if(_ns_arch_problem)
+        message(FATAL_ERROR "${_ns_arch_problem}")
+    endif()
+endif()
+
 # Regression test suite (opt-in; run with ctest).  OFF by default so normal
 # builds are unaffected.  When ON it builds the C++ unit tests under each
 # subproject's test/ dir plus the build-system invariant checks under tests/.

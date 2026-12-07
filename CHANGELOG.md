@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-07 | [Windows: a 32-bit configure stops at once and says to use the x64 prompt](#2026-12-07--windows-a-32-bit-configure-stops-at-once-and-says-to-use-the-x64-prompt) |
 | 2026-12-07 | [style: ndmanager-plugins programs (Python annotations, shell arithmetic and locals)](#2026-12-07--style-ndmanager-plugins-programs-python-annotations-shell-arithmetic-and-locals) |
 | 2026-12-07 | [ndm_applydrift and collision_viewer run on Python 3.10 / 3.11 again](#2026-12-07--ndm_applydrift-and-collision_viewer-run-on-python-310--311-again) |
 | 2026-12-07 | [process_nlxconvert: the restart window is half the threshold exactly; colours read as bits](#2026-12-07--process_nlxconvert-the-restart-window-is-half-the-threshold-exactly-colours-read-as-bits) |
@@ -488,6 +489,27 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-07 — Windows: a 32-bit configure stops at once and says to use the x64 prompt
+
+Configuring from a plain cmd window or the "Developer Command Prompt for VS 2022" uses the 32-bit MSVC compiler (`bin\Hostx86\x86\cl.exe`). The 64-bit Qt then fails in `find_package(Qt6)` with a message about Qt's version, and the CMake cache keeps the x86 compiler even after switching prompts.
+
+<details>
+<summary>Details</summary>
+
+**What changed.**
+- `cmake/RequireX64.cmake`: `ns_windows_arch_problem(<out> <sizeof_void_p> <compiler>)` returns the explanation for a 32-bit configure, empty otherwise. The top-level `CMakeLists.txt` calls it on Windows right after `project()`, before any Qt lookup, and stops with it: the compiler found, the x64 Native Tools prompt or `vcvars64.bat`, delete the build directory (the cache), configure again.
+- `doc/BUILD.md` §9 (Troubleshooting): a row for the Qt6 "(64bit)" error that names the cause, a 32-bit configure, and the fix.
+- `doc/INSTALL.md` step 3: why it must be the x64 prompt, and to delete `build\` after configuring from another prompt.
+
+**Checked.**
+- `tests/cmake_invariants.cmake` (the `build_invariants` ctest), new section 10:
+  - a 32-bit configure gets the message (the x64 prompt, the compiler, the cache to delete);
+  - NEGATIVE CONTROL: a 64-bit configure passes;
+  - the top-level CMakeLists runs the check after `project()` and before any Qt lookup or `add_subdirectory` (fails when the call is removed).
+- A Linux configure is unchanged (the check is inside `if(WIN32)`). Not run on Windows here.
+
+</details>
 
 ## 2026-12-07 — style: ndmanager-plugins programs (Python annotations, shell arithmetic and locals)
 

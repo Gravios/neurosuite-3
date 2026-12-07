@@ -94,7 +94,11 @@ Options: `-DryRun` (show the steps, change nothing), `-WithHdf5`
 ### 3. Build and install
 
 Open a **new** "x64 Native Tools Command Prompt for VS 2022" (Start menu), so a
-freshly installed Visual Studio is found, and in the repository:
+freshly installed Visual Studio is found, and in the repository. It must be the
+**x64** prompt: a plain cmd window or the "Developer Command Prompt" sets up the
+32-bit compiler, which cannot use the 64-bit Qt (the configure stops and says so).
+If you ever configured from another prompt, delete `build\` first: its cache keeps
+the compiler it found.
 
 ```bat
 cmake --preset windows
