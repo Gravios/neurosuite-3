@@ -39,8 +39,10 @@ it and exits 0.
 All per-group files use the **untagged** names (`session.res.N`,
 `session.spk.N`, `session.clu.N`, `session.fet.N`); method-tagged
 `.<type>.<method>.N` files are neither read nor updated. The `.clu` is read
-and written as text. The detection engine applies group 1's `nSamples` and
-`peakSampleIndex` to every group.
+and written as text. Each group is cut with its own `nSamples` and
+`peakSampleIndex`: the engine takes one window per run, so groups that differ
+run in one batch per window, as in `ndm_extractspikes`. (Before 2026-12-07
+every group was cut with group 1's window.)
 
 Re-run [`ndm_pca`](pca.md) and [`ndm_klustakwik`](ndm_klustakwik.md) (or sort
 in Klusters) afterwards. For a non-destructive alternative that keeps the

@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-07 | [ndm_redetectspikes: each spike group is cut with its own window](#2026-12-07--ndm_redetectspikes-each-spike-group-is-cut-with-its-own-window) |
 | 2026-12-07 | [ndm_pca_multichannel: the session's PCA window reaches the engine](#2026-12-07--ndm_pca_multichannel-the-sessions-pca-window-reaches-the-engine) |
 | 2026-12-07 | [process_pca: -b, -a and -p are checked together, by one rule](#2026-12-07--process_pca--b--a-and--p-are-checked-together-by-one-rule) |
 | 2026-12-07 | [test: the Klusters self-tests read the curation log, not its matrix file](#2026-12-07--test-the-klusters-self-tests-read-the-curation-log-not-its-matrix-file) |
@@ -471,6 +472,26 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-07 — ndm_redetectspikes: each spike group is cut with its own window
+
+`ndm_redetectspikes` cuts each spike group with its own window. Groups of equal `nSamples` / `peakSampleIndex` run in one `process_extractspikes` call, with their own channels and thresholds, as `ndm_extractspikes` runs them since 2026-10-21. It cut every group with group 1's window, so a group whose `peakSampleIndex` differed got new spikes offset from their `.res` before they were merged into its files.
+
+<details>
+<summary>Details</summary>
+
+**Why.** Found by the 2026-12-07 audit: the loop that read each group's geometry kept only group 1's (`firstNSamples`, `firstPeakSample`), and its comment promised a check that was not there.
+
+**What changed.** The groups are batched by `(nSamples, peakSampleIndex)`; each batch runs the engine on its groups' channels and their thresholds (taken from the one threshold run, in group order), under its own temporary stem, and its files are renamed to their groups. The run log lists the batches when there is more than one. Removed: the unused `waveformArgs`. docs: commands/ndm_redetectspikes.md.
+
+**Checked.**
+- New `test_redetect_geometry.sh` (8 checks, stand-in engines): three groups, 1 and 3 on one window and 2 on another, give two calls with the right `-c`, `-w`, `-p` and `-t`; each group's merge gets the file cut for it; no temporary files are left. NEGATIVE CONTROL: one geometry runs one call with every group, as before.
+- The previous script fails the five geometry checks and passes the negative control.
+- `test_redetect_params` passes.
+
+</details>
 
 ---
 

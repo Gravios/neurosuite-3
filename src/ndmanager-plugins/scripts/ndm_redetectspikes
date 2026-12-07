@@ -173,50 +173,63 @@ baseline=$(unset LANG && echo $baseline \
 echo_info "  thresholds: $baseline"
 
 echo_info "Extracting spike waveforms from $cleanFil"
-
-# Use the clean stem as the base — process_extractspikes writes
-# $cleanStem-tmp.res.N and $cleanStem-tmp.spk.N
-ln -sf $cleanFil $cleanStem-tmp.fil
 export PROCESS_EXTRACTSPIKES_MEM_CAP_GB=${memCapGB:-2}
 
-# Build the per-group nSamples / peakSample args
-waveformArgs=""
+# process_extractspikes takes one -w / -p for every group it is given, so the
+# groups run in batches of equal (nSamples, peakSampleIndex), as ndm_extractspikes
+# runs them: each group is cut with its own window.  (Every group was cut with
+# group 1's, which offset the windows of a group whose peakSampleIndex differs.)
+# The thresholds are per group, in group order, so each batch takes its groups'.
+IFS=':' read -r -a groupThresholds <<< "$baseline"
+IFS=':' read -r -a groupChannels <<< "$electrodeList"
+declare -A geomGroups=()
+geomKeys=()
 for group in $(seq 1 $nElectrodeGroups)
 do
 	samplesInWaveform=$(yaml_read $session \
 		"//spikeDetection/channelGroups/group[$group]/nSamples")
 	peakSample=$(yaml_read $session \
 		"//spikeDetection/channelGroups/group[$group]/peakSampleIndex")
-	# process_extractspikes uses the single -w and -p for all groups
-	# (they must be the same for all groups — standard ndm convention)
-	# Take the first group's values (same check as ndm_extractspikes)
-	if [ "$group" -eq 1 ]
-	then
-		firstNSamples=$samplesInWaveform
-		firstPeakSample=$peakSample
-	fi
+	key="$samplesInWaveform:$peakSample"
+	[ -n "${geomGroups[$key]:-}" ] || geomKeys+=("$key")
+	geomGroups[$key]="${geomGroups[$key]:-} $group"
 done
+[ ${#geomKeys[@]} -gt 1 ] && echo_info "Spike groups differ in waveform geometry: process_extractspikes runs once per geometry"
 
-process_extractspikes \
-	-n $nChannels \
-	-c $electrodeList \
-	-w $firstNSamples \
-	-p $firstPeakSample \
-	-t $baseline \
-	-l $peakSearchLength \
-	-r $refractoryPeriod \
-	$cleanStem-tmp
-check_command_status process_extractspikes
-
-rm -f $cleanStem-tmp.fil
-
-# Rename process_extractspikes outputs: cleanStem-tmp.res/spk.i → cleanStem.res/spk.group
-declare -i gi=0
-for group in $(seq 1 $nElectrodeGroups)
+batch=0
+for key in "${geomKeys[@]}"
 do
-	gi=$gi+1
-	mv $cleanStem-tmp.res.$gi $cleanStem.res.$group
-	mv $cleanStem-tmp.spk.$gi $cleanStem.spk.$group
+	batch=$((batch + 1))
+	batchStem=$cleanStem-tmp$batch
+	batchChannels= ; batchThresholds=
+	for group in ${geomGroups[$key]}
+	do
+		batchChannels="$batchChannels:${groupChannels[group - 1]}"
+		batchThresholds="$batchThresholds:${groupThresholds[group - 1]}"
+	done
+	[ ${#geomKeys[@]} -gt 1 ] && echo_info "  nSamples ${key%%:*}, peakSampleIndex ${key#*:}: group(s)${geomGroups[$key]}"
+	# process_extractspikes writes <stem>.res.i / .spk.i, i = the group's place in -c
+	ln -sf $cleanFil $batchStem.fil
+	process_extractspikes \
+		-n $nChannels \
+		-c ${batchChannels#:} \
+		-w ${key%%:*} \
+		-p ${key#*:} \
+		-t ${batchThresholds#:} \
+		-l $peakSearchLength \
+		-r $refractoryPeriod \
+		$batchStem
+	check_command_status process_extractspikes
+	rm -f $batchStem.fil
+
+	# Rename: <batch stem>.res/spk.i -> <clean stem>.res/spk.<group>
+	i=0
+	for group in ${geomGroups[$key]}
+	do
+		i=$((i + 1))
+		mv $batchStem.res.$i $cleanStem.res.$group
+		mv $batchStem.spk.$i $cleanStem.spk.$group
+	done
 done
 
 # ////////////////////////////////////////////////////////////////////////////////////////////////
