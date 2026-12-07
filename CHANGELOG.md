@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-07 | [ndm_custody: three unused older names are deprecated](#2026-12-07--ndm_custody-three-unused-older-names-are-deprecated) |
 | 2026-12-07 | [ndm_supersampled_res keeps an alias as written](#2026-12-07--ndm_supersampled_res-keeps-an-alias-as-written) |
 | 2026-12-07 | [the ndm steps refuse a session path with a blank](#2026-12-07--the-ndm-steps-refuse-a-session-path-with-a-blank) |
 | 2026-12-07 | [channel expressions: only the parser writes a program](#2026-12-07--channel-expressions-only-the-parser-writes-a-program) |
@@ -481,6 +482,26 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-07 — ndm_custody: three unused older names are deprecated
+
+Three `ndm_custody` names that nothing in neurosuite-3 calls are deprecated: `ndm_resolve_method`, `ndm_method_from_path` and `ndm_resolved_is_stderiv`. They still answer as before. The first call in a run says on stderr which name to use instead. They will be removed once no script of yours calls them.
+
+<details>
+<summary>Details</summary>
+
+**Why.** The 2026-12-07 audit found seven documented helpers in `ndm_functions` / `ndm_custody` with no caller in the repository. Decision: deprecate the three that are older spellings of another function, and keep `filename_part`, `list_suffixes`, `prefix_has_date` and `ndm_base_for` as library functions for your own scripts.
+
+**What changed.**
+- `ndm_custody`: `_ndm_deprecated OLD NEW` prints `<program>: OLD is deprecated (2026-12-07) and will be removed; use NEW` once per run (a call inside `$(…)` is its own run).
+- Replacements: `ndm_method_path` then `[ -f … ]`, `ndm_method_of`, `ndm_is_stderiv_method "$NDM_R_METHOD"`.
+- docs: commands/ndm_functions.md marks them deprecated; `ndm_is_stderiv_method` is listed with the aliases.
+
+**Checked.** New `test_deprecated_names.sh` (6 checks): each name gives its replacement's answer and says once that it is deprecated; NEGATIVE CONTROL: the replacements print nothing on stderr. The custody conformance runners pass.
+
+</details>
 
 ---
 

@@ -1521,7 +1521,8 @@ ndm_parse_method()
 # ── Mandatory-method resolution (chain-of-custody naming) ───────────────────
 # ── Chain-of-custody file relationships ─────────────────────────────────────
 # The policy (classify / method_path / method_of / parse_anchor / resolve and
-# the ndm_resolve_method / ndm_resolve_shared / ndm_method_from_path shims) lives
+# the ndm_resolve_shared shim and the deprecated ndm_resolve_method /
+# ndm_method_from_path / ndm_resolved_is_stderiv) lives
 # in ndm_custody — the single bash home, mirroring custody.hpp (C++) and
 # ndm_resolve_io.py (Python), kept honest by custody_vectors.tsv.
 source ndm_custody

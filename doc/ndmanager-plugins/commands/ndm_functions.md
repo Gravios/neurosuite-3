@@ -199,9 +199,10 @@ Every type belongs to one class:
 | `ndm_parse_method_token token` | Splits `family[_<S\|C><order>][_D<lag><dims>]` into `NDM_M_FAMILY`, `_KIND`, `_ORDER`, `_LAG`, `_DIMS`; an unmatched token is all family |
 | `ndm_check_method_token token` | Returns 1 with `NDM_M_ERROR` for an unknown family, `_S`/`_C` on a family other than `stderiv`, `_S` order outside 1–3, or `_C` order other than 4/5 |
 | `ndm_waveform_token token` | The token without its `_D` suffix |
-| `ndm_is_stderiv_method token`, `ndm_resolved_is_stderiv` | True for `stderiv` and any `stderiv_*` token (not a prefix test) |
+| `ndm_is_stderiv_method token` | True for the stderiv family — `stderiv`, `stderivex`, `cmstd` and any `stderiv_*` token (not a prefix test) |
 | `ndm_sdiff_drops_last order` | True for orders 1, 3, 4, 5 (PCA sees nChannels − 1) |
-| `ndm_resolve_method`, `ndm_resolve_shared`, `ndm_method_from_path` | Older names: strict path, Shared resolve, `ndm_method_of` |
+| `ndm_resolve_shared` | Older name of the Shared resolve (`ndm_resolve`) |
+| `ndm_resolve_method`, `ndm_method_from_path`, `ndm_resolved_is_stderiv` | **Deprecated** (2026-12-07; nothing in neurosuite-3 calls them) and to be removed: use `ndm_method_path` then `[ -f … ]`, `ndm_method_of`, and `ndm_is_stderiv_method "$NDM_R_METHOD"`. Each says so on stderr the first time a run calls it |
 
 ## See also
 

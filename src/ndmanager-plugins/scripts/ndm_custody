@@ -55,7 +55,18 @@ ndm_method_of()
 }
 
 # Stage-1 alias.
-ndm_method_from_path() { ndm_method_of "$1"; }
+# _ndm_deprecated OLD NEW: say once per run (on stderr) that OLD is deprecated in
+# favour of NEW.  Deprecated 2026-12-07, to be removed once no script of yours
+# calls them: ndm_method_from_path, ndm_resolve_method, ndm_resolved_is_stderiv.
+_ndm_deprecated() {
+    local v="_NDM_DEPRECATED_$1"
+    [ -n "${!v:-}" ] && return 0
+    printf -v "$v" 1
+    printf '%s: %s is deprecated (2026-12-07) and will be removed; use %s\n' \
+        "${program:-ndm}" "$1" "$2" >&2
+}
+
+ndm_method_from_path() { _ndm_deprecated ndm_method_from_path ndm_method_of; ndm_method_of "$1"; }
 
 # parse_anchor PATH -> sets NDM_A_{OK,BASE,TYPE,METHOD,GROUP,SUFFIX}
 ndm_parse_anchor()
@@ -275,7 +286,7 @@ ndm_base_rate_token() {
 # NOTE: clobbers NDM_M_* as a side effect.
 ndm_is_stderiv_method() { ndm_parse_method_token "$1"; [ "$NDM_M_FAMILY" = stderiv ]; }
 
-ndm_resolved_is_stderiv() { ndm_is_stderiv_method "$NDM_R_METHOD"; }
+ndm_resolved_is_stderiv() { _ndm_deprecated ndm_resolved_is_stderiv 'ndm_is_stderiv_method "$NDM_R_METHOD"'; ndm_is_stderiv_method "$NDM_R_METHOD"; }
 
 # True when a spatial derivative of <order> leaves one channel that the downstream
 # SDIFF_PASS reduction drops, so PCA sees nChannels-1:
@@ -404,7 +415,7 @@ ndm_supersampled_res() {
 # ── backward-compatible names ───────────────────────────────────────────────
 # Strict method-pinned resolve (composes <base>.<type>.<method>.<group>, no
 # fallback); echoes path, rc 0 if it exists.
-ndm_resolve_method() { local p; p="$(ndm_method_path "$1" "$2" "$3" "$4")"; echo "$p"; [ -f "$p" ]; }
+ndm_resolve_method() { _ndm_deprecated ndm_resolve_method 'ndm_method_path, then test -f'; local p; p="$(ndm_method_path "$1" "$2" "$3" "$4")"; echo "$p"; [ -f "$p" ]; }
 # Shared resolve (method->standard->untagged fallback); echoes path, rc 0 if a
 # file was found.
 ndm_resolve_shared() { ndm_resolve "$1" "$2" "$3" "$4"; }
