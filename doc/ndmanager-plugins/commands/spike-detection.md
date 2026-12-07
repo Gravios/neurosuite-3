@@ -77,15 +77,16 @@ steps read the one this node's `method` names (below).
 | `methodOrder` | `3` | spatial-derivative order 0–3 (`sdiff`/`stderiv`); legacy name `sdiffOrder` is still read |
 | `inputExtension` | `fil` | input file extension |
 | `thresholdNoise` | engine default `sdiff` | `stderiv` only — signal σ is measured on ([below](#threshold-noise-base-thresholdnoise-engine--t)) |
-| `recenterMode` | engine default `stderiv` | `stderiv` only — `stderiv` or `raw` ([below](#re-centring-recentermode-recenterhalfwidth-engine--c--w)) |
+| `recenterMode` | engine default `stderiv` | `stderiv` only — `stderiv` or `raw` ([below](#re-centring-recentermode-recenterhalfwidth-recentertopchannels-engine--c--w--k)) |
 | `recenterHalfWidth` | historical window | `stderiv` only — re-centring half-width in samples; `0` = none |
+| `recenterTopChannels` | all channels | `stderiv` only — re-centre on each spike's N strongest channels ([below](#re-centring-recentermode-recenterhalfwidth-recentertopchannels-engine--c--w--k)) |
 | `detectArms` | `stderiv` | `stderiv` only — `hybrid` adds a raw-signal pass ([below](#hybrid-detection-detectarms-hybrid-engine--h)) |
 | `flatRunMax` | off | `stderiv` only — reject spikes whose raw window has a flat run longer than N ([below](#post-detection-clean-up-flatrunmax-dedupsamples-engine--f--u)) |
 | `dedupSamples` | `0` | `stderiv` only — drop a spike within N samples of the previous kept one; `-1` = off |
 | `memCapGB` | `2` | memory cap for the engine (GB) |
 
 Setting any of `thresholdNoise`, `recenterMode`, `recenterHalfWidth`,
-`detectArms: hybrid`, `flatRunMax` or `dedupSamples` with a method other than
+`recenterTopChannels`, `detectArms: hybrid`, `flatRunMax` or `dedupSamples` with a method other than
 `stderiv` is an error, not ignored.  Missing mandatory parameters stop the step
 (exit 1).  Resolution order, the `general` block and `inputExtension` handling
 are described in [parameters](../parameters.md).
@@ -134,7 +135,7 @@ Group 6 noise base: sdiff (historical); effective threshold 5.13..5.49 sigma of 
   - {name: thresholdFactor, value: 1.33,    status: Mandatory}
 ```
 
-### Re-centring (`recenterMode`, `recenterHalfWidth`; engine `-C`, `-W`)
+### Re-centring (`recenterMode`, `recenterHalfWidth`, `recenterTopChannels`; engine `-C`, `-W`, `-k`)
 
 After detection each spike is moved to a refined position, and that position
 is what the shared `.res` records.  `ndm_extractspikes` extracts exactly there;
@@ -147,6 +148,7 @@ it does not re-centre.  (`.res` files written by engine builds before
 | `recenterMode: raw` | sample of maximum negative deflection of the group-referenced raw signal (x − group mean), Σ over the group in per-channel noise units — the physical trough |
 | `recenterHalfWidth: N` | search ±N samples around the detection; `0` = no re-centring |
 | `recenterHalfWidth` unset | historical window `[−(peakSampleIndex−1), peakSearchLength−peakSampleIndex]` |
+| `recenterTopChannels: N` | sum over each spike's N strongest channels: the N whose largest term (\|stderiv\| or raw deflection) in the search window is largest; `0`, unset or N ≥ the group's size = all channels |
 
 The historical window is wide (−20…+19 samples at `peakSearchLength` 40): on
 the reference chunk it moves 9.8% of detections by more than 5 samples and 3.4%
@@ -179,6 +181,17 @@ steepest fall precedes the trough).
   parameters:
   - {name: recenterMode,      value: raw, status: Optional}
   - {name: recenterHalfWidth, value: 8,   status: Optional}
+```
+
+With all channels in the sum, a spike whose largest deflection is on one
+channel can be placed on a weaker, later deflection that several of its
+neighbours share (a footprint split across channels, a second unit's
+overlap). `recenterTopChannels` keeps the sum on the strongest channels,
+chosen per spike, so it follows where the spike is largest. It applies to
+`recenterMode` `stderiv` and `raw` alike; the run log prints it.
+
+```yaml
+  - {name: recenterTopChannels, value: 2, status: Optional}
 ```
 
 ### Hybrid detection (`detectArms: hybrid`, engine `-H`)

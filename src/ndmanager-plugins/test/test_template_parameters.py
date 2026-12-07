@@ -44,7 +44,7 @@ EXTERNAL = {"ndm_fiber-kit"}
 PROCESS_SPIKES = {
     "ndm_detectspikes": ["method", "methodOrder", "inputExtension", "thresholdFactor",
                          "refractoryPeriod", "peakSearchLength", "start", "duration",
-                         "thresholdNoise", "recenterMode", "recenterHalfWidth", "detectArms",
+                         "thresholdNoise", "recenterMode", "recenterHalfWidth", "recenterTopChannels", "detectArms",
                          "flatRunMax", "dedupSamples", "memCapGB"],
     "ndm_extractspikes": ["method", "methodOrder", "inputExtension", "memCapGB",
                           "flatRunMax", "dedupSamples",

@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-07 | [ndm_detectspikes: recenterTopChannels re-centres on each spike's strongest channels](#2026-12-07--ndm_detectspikes-recentertopchannels-re-centres-on-each-spikes-strongest-channels) |
 | 2026-12-06 | [ndm_extractspikes: --resFile cuts at any .res as it is](#2026-12-06--ndm_extractspikes---resfile-cuts-at-any-res-as-it-is) |
 | 2026-12-06 | [ndm_extractspikes: --resMethod names the .res to cut at](#2026-12-06--ndm_extractspikes---resmethod-names-the-res-to-cut-at) |
 | 2026-12-06 | [ndm_extractspikes: --stage cuts waveforms at another set of spike times](#2026-12-06--ndm_extractspikes---stage-cuts-waveforms-at-another-set-of-spike-times) |
@@ -465,6 +466,33 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-07 — ndm_detectspikes: recenterTopChannels re-centres on each spike's strongest channels
+
+`recenterTopChannels: N` (stderiv engine `-k N`) sums the re-centring term over each spike's N strongest channels of the group, not over all of them. 0 or unset keeps all channels, and the `.res` and `.spk` are then byte-identical to before.
+
+<details>
+<summary>Details</summary>
+
+**Why.** Re-centring places each detection at the sample where |stderiv| (or, with `recenterMode raw`, the group-referenced raw deflection) summed over the whole group is largest. A spike whose largest deflection is on one channel can be pulled onto a weaker, later deflection that several neighbours share: a footprint split across channels, or an overlapping unit. Klusters' realignment and `ndm_alignspikes` already have a top-channels count; detection did not.
+
+**What changed.**
+- `process_extractspikes_stderiv -k N` (0..MAX_CHANNO; default 0). The search collects each channel's term at each candidate sample, ranks the channels by their largest term in the window (ties to the lower index), and maximises the sum over the first N. N = 0 or N ≥ the group's size sums all channels, in the same order as before. It applies to `-C stderiv` and `-C raw`, and the run header prints `topChannels`.
+- `ndm_detectspikes` reads `recenterTopChannels` and passes `-k`. A non-integer value, or any method other than stderiv, is refused before the engine runs. The run log says "on the N strongest channels".
+- `templates/template.yaml` (a commented parameter and its help); `parametercatalog.inc` regenerated; docs: commands/spike-detection.md (parameter table, the re-centring section).
+
+**Checked.**
+- New `test_recenter_top_channels.py` (19 checks, the real engine; registered with its binary in `test/CMakeLists.txt`). On a 4-channel group with a large deflection on channel 0 and smaller shared ones on channels 1–3 five samples later:
+  - `-k 0` places every spike on the later deflection and `-k 1` on channel 0's, 5 samples earlier, for both `-C stderiv` and `-C raw`;
+  - NEGATIVE CONTROLS: `-k 4`, `-k 9` and no `-k` give the `-k 0` `.res` byte for byte;
+  - `-k -1`, `-k x` and `-k 1x` are refused, and the run log names the setting.
+- New `test_detect_recenter_top.sh` (6 checks): the parameter reaches the engine as `-k N`; unset passes no `-k` (negative control); a bad value and method standard are refused.
+- Against the engine before this change, on a synthetic 8-channel `.fil` (6 units, 11,179 detections, all-pairs order), for the historical window, `-C raw -W 8` and `-W 5`: the `.res` and `.spk` are byte-identical with no `-k` and with `-k 8`. `-k 2` keeps the 11,179 detections and moves about half of their times (`-W 5`: 51% unchanged, 65% within a sample).
+- `test_extract_alignment`, `test_extract_noise`, `test_extract_rsf`, `test_template_parameters` and `test_pipeline_designer_defs` pass.
+
+</details>
 
 ---
 

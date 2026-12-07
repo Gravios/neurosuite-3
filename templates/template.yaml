@@ -1640,13 +1640,16 @@ programs:
       # - name: thresholdNoise
       #   value: stderiv
       #   status: Optional
-    # recenterMode / recenterHalfWidth (stderiv only): where each detection is
+    # recenterMode / recenterHalfWidth / recenterTopChannels (stderiv only): where each detection is
     # placed before .res is written -- see help.
       # - name: recenterMode
       #   value: raw
       #   status: Optional
       # - name: recenterHalfWidth
       #   value: 8
+      #   status: Optional
+      # - name: recenterTopChannels
+      #   value: 2
       #   status: Optional
     # detectArms (stderiv only): stderiv (default) | hybrid -- see help.
       # - name: detectArms
@@ -1733,6 +1736,16 @@ programs:
       [-(peakSampleIndex-1), peakSearchLength-peakSampleIndex], which can move a
       detection onto a neighbouring spike.  recenterMode raw with 8 was the best
       tested setting on the reference session.
+
+      # recenterTopChannels
+
+      stderiv engine only: sum the re-centring term over each spike's N strongest
+      channels of the group -- the N whose largest term in the search window is
+      largest -- instead of over all of them.  0 or unset = all channels
+      (historical); N >= the group's size is the same.  With all channels, a unit
+      whose largest deflection sits on one channel can be pulled onto a weaker,
+      later deflection that its neighbours share; a small N keeps the time on the
+      strongest channels.  Applies to recenterMode stderiv and raw alike.
 
       # detectArms
 

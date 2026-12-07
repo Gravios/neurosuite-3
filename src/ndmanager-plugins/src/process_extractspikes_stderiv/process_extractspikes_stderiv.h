@@ -140,12 +140,16 @@ struct arguments {
     bool   isThreshSizeBytesProvided;
     ThresholdNoise thresholdNoise;
 
-    // Re-centring of each detection before .res is written (-C / -W).
+    // Re-centring of each detection before .res is written (-C / -W / -k).
     // recenterHalfWidth < 0 keeps the historical asymmetric search window
     // [-timeBefore, peakLength-1-timeBefore]; >= 0 searches +-halfWidth samples
     // around the detection (0 = no re-centring).
     RecenterMode recenterMode;
     int          recenterHalfWidth;
+    // -k N: the re-centring sum runs over the N channels of the group with the
+    // largest contribution in the search window (per spike), not over all of
+    // them.  0 = all channels (historical); N >= the group's size = all.
+    int          recenterTopChannels;
     bool         isThresholdNoiseProvided;
 
     // Hybrid detection (-H): a second detection pass on the group-referenced raw

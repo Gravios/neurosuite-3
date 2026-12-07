@@ -60,6 +60,8 @@ set(_ndm_bin_test_steps_units_layout
     PROCESS_DRIFTTRACKER_BIN          process_drifttracker
     PROCESS_PCA_MULTICHANNEL_BIN      process_pca_multichannel
     KILOKLUSTAKWIK_BIN                KiloKlustaKwik_cpu)
+set(_ndm_bin_test_recenter_top_channels
+    PROCESS_EXTRACTSPIKES_STDERIV_BIN process_extractspikes_stderiv)
 set(_ndm_bin_test_extract_rsf
     PROCESS_EXTRACTSPIKES_BIN         process_extractspikes
     PROCESS_EXTRACTSPIKES_SDIFF_BIN   process_extractspikes_sdiff

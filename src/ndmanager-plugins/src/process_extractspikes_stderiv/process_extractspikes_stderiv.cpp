@@ -549,7 +549,11 @@ static void help(const char *name)
          << "                  per-channel noise units -- the physical trough.\n"
          << "  -W halfWidth    search +-halfWidth samples around the detection\n"
          << "                  (0 = no re-centring).  Unset = historical window\n"
-         << "                  [-(p-1), l-p] samples.\n\n"
+         << "                  [-(p-1), l-p] samples.\n"
+         << "  -k N            sum over the N channels of the group with the largest\n"
+         << "                  contribution in the search window (per spike: max over\n"
+         << "                  the window of that channel's term), not over all of them.\n"
+         << "                  0 = all channels (default, historical).\n\n"
          << "Spatial derivative:\n"
          << "  -d order        0=none  1=first-diff  2=Laplacian  3=allpairs (default)\n"
          << "  -P g1:g2:...    custom per-group difference patterns.  Each group is\n"
@@ -592,6 +596,7 @@ void parseArgs(int argc, char **argv, arguments &a)
     a.thresholdNoise           = THRNOISE_SDIFF; // historical default
     a.recenterMode             = RECENTER_STDERIV; // historical default
     a.recenterHalfWidth        = -1;               // historical window
+    a.recenterTopChannels      = 0;                // all channels (historical)
     a.isThresholdNoiseProvided = false;
     a.hybrid                   = false;
     a.flatRunMax               = 0;    // off
@@ -674,6 +679,13 @@ void parseArgs(int argc, char **argv, arguments &a)
                         exit(1);
                     }
                     a.recenterHalfWidth = w; break; }
+        case 'k': { const char *v = argv[++i]; char *end = nullptr;
+                    const long n = strtol(v, &end, 10);
+                    if(end == v || *end != '\0' || n < 0 || n > MAX_CHANNO) {
+                        cerr << "error: -k must be an integer from 0 to " << MAX_CHANNO << "." << endl;
+                        exit(1);
+                    }
+                    a.recenterTopChannels = (int)n; break; }
         case 'd': { int o = atoi(argv[++i]);
                     if(o < 0 || o > 3) {
                         cerr << "error: -d must be 0, 1, 2, or 3." << endl;
@@ -814,7 +826,9 @@ int main(int argc, char *argv[])
                                       ? "stderiv" : "sdiff") << "\n"
              << "recenter     : " << (args.recenterMode == RECENTER_RAW ? "raw" : "stderiv")
              << " halfWidth " << args.recenterHalfWidth
-             << (args.recenterHalfWidth < 0 ? " (historical window)" : "") << "\n"
+             << (args.recenterHalfWidth < 0 ? " (historical window)" : "")
+             << " topChannels " << args.recenterTopChannels
+             << (args.recenterTopChannels == 0 ? " (all)" : "") << "\n"
              << "hybrid       : " << (args.hybrid ? "yes (stderiv + raw arm)" : "no") << "\n"
              << "flatRunMax   : " << args.flatRunMax << (args.flatRunMax ? "" : " (off)") << "\n"
              << "dedup        : " << args.dedupSamples << (args.dedupSamples < 0 ? " (off)" : " samples") << "\n";
@@ -1666,6 +1680,11 @@ int main(int argc, char *argv[])
         for(int g = 0; g < nbGroups; g++) maxNCG = std::max(maxNCG, channelNb_grp[g]);
         std::vector<double> rowBuf(static_cast<size_t>(maxNCG));
         std::vector<double> xPrevBuf(static_cast<size_t>(maxNCG));
+        // Re-centring scratch: per-sample per-channel terms, each channel's
+        // peak term, the channel order, and which channels enter the sum (-k).
+        std::vector<double> termBuf, peakBuf;
+        std::vector<int>    orderBuf;
+        std::vector<char>   useBuf;
 
         for(const SpikeEvent &ev : allEvents) {
             if(args.isInputFileProvided) prog.setPosition((long long)ev.fileOffset);
@@ -1730,12 +1749,18 @@ int main(int argc, char *argv[])
                     sdPrevSearch[static_cast<size_t>(ci)] =
                         sdiffAt(args.sdiffOrder, xPrev, ci, nCG, grp);
             }
+            // Each channel's term at each candidate sample (|stderiv|, or the
+            // raw deflection in noise units); the re-centred sample maximises
+            // their sum over the group -- or, with -k N, over the N channels
+            // whose largest term in the window is largest.
+            const int nSearch = std::max(0, searchEnd - searchStart + 1);
+            termBuf.assign(static_cast<size_t>(nSearch) * nCG, 0.0);
             for(int s = searchStart; s <= searchEnd; s++) {
                 const short *fr = wideFrame.data() + s * args.totalChannelNumber;
+                double *term = termBuf.data() + static_cast<size_t>(s - searchStart) * nCG;
                 // Build compact row for this group
                 double *row = rowBuf.data();
                 for(int ci=0; ci<nCG; ci++) row[ci] = fr[cL[ci]];
-                double amp = 0.0;
                 if(rawRecenter) {
                     // Group-referenced raw deflection in per-channel noise
                     // units; negative-going only unless -a (abs) was given.
@@ -1745,9 +1770,8 @@ int main(int argc, char *argv[])
                     const vector<double> &sg = carSigma[static_cast<size_t>(grp)];
                     for(int ci = 0; ci < nCG; ci++) {
                         const double d = (row[ci] - mean) / sg[static_cast<size_t>(ci)];
-                        amp += args.isDisableAbs ? (d < 0.0 ? -d : 0.0) : std::abs(d);
+                        term[ci] = args.isDisableAbs ? (d < 0.0 ? -d : 0.0) : std::abs(d);
                     }
-                    if(amp > bestAmp) { bestAmp = amp; refinedPeakInWide = s; }
                     continue;
                 }
                 for(int ci = 0; ci < nCG; ci++) {
@@ -1755,9 +1779,31 @@ int main(int argc, char *argv[])
                     // Temporal difference
                     double td = sd - sdPrevSearch[static_cast<size_t>(ci)];
                     sdPrevSearch[static_cast<size_t>(ci)] = sd;
-                    amp += std::abs(td);
+                    term[ci] = std::abs(td);
                 }
-                if(amp > bestAmp) { bestAmp = amp; refinedPeakInWide = s; }
+            }
+            const int nTop = (args.recenterTopChannels > 0 && args.recenterTopChannels < nCG)
+                           ? args.recenterTopChannels : nCG;
+            useBuf.assign(static_cast<size_t>(nCG), 1);
+            if(nTop < nCG && nSearch > 0) {
+                // Rank channels by their largest term in the window (ties: the
+                // lower index first, so the choice is deterministic).
+                peakBuf.assign(static_cast<size_t>(nCG), 0.0);
+                for(int k = 0; k < nSearch; k++)
+                    for(int ci = 0; ci < nCG; ci++)
+                        peakBuf[(size_t)ci] = std::max(peakBuf[(size_t)ci], termBuf[(size_t)k * nCG + ci]);
+                orderBuf.resize(static_cast<size_t>(nCG));
+                for(int ci = 0; ci < nCG; ci++) orderBuf[(size_t)ci] = ci;
+                std::stable_sort(orderBuf.begin(), orderBuf.end(),
+                                 [&](int x, int y) { return peakBuf[(size_t)x] > peakBuf[(size_t)y]; });
+                std::fill(useBuf.begin(), useBuf.end(), 0);
+                for(int k = 0; k < nTop; k++) useBuf[(size_t)orderBuf[(size_t)k]] = 1;
+            }
+            for(int k = 0; k < nSearch; k++) {
+                const double *term = termBuf.data() + static_cast<size_t>(k) * nCG;
+                double amp = 0.0;
+                for(int ci = 0; ci < nCG; ci++) if(useBuf[(size_t)ci]) amp += term[ci];
+                if(amp > bestAmp) { bestAmp = amp; refinedPeakInWide = searchStart + k; }
             }
 
             // Extract spikeLength samples centred on the refined peak.

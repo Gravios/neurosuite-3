@@ -2165,6 +2165,20 @@ ndm_process_spikes()
 			esac
 			recenterArg="$recenterArg -W $recenterHalfWidth"
 		fi
+		# recenterTopChannels N: the re-centring sum runs over each spike's N
+		# strongest channels of the group (0 / unset = all, historical).
+		recenterTopChannels=$(read_script_parameter $session recenterTopChannels)
+		if [ -n "$recenterTopChannels" ]; then
+			if [ "$methodFamily" != stderiv ]; then
+				echo_error "recenterTopChannels applies to method stderiv only (method is '$method')"
+				exit $GENERAL_ERROR
+			fi
+			case "$recenterTopChannels" in
+				''|*[!0-9]*) echo_error "recenterTopChannels must be a non-negative integer (got '$recenterTopChannels')"
+				             exit $GENERAL_ERROR ;;
+			esac
+			recenterArg="$recenterArg -k $recenterTopChannels"
+		fi
 
 		# detectArms: stderiv (default) | hybrid.  hybrid adds a detection pass on
 		# the group-referenced raw signal and merges it with the stderiv pass; each
@@ -2460,7 +2474,7 @@ ndm_process_spikes()
 				if [ "$mode" = detect ]; then
 					echo_info " Threshold factor           : $thresholdFactor"
 					[ -n "$thresholdNoise" ] && echo_info " Threshold noise base       : $thresholdNoise"
-					[ -n "$recenterArg" ] && echo_info " Re-centring                : ${recenterMode:-stderiv} ${recenterHalfWidth:+(+-$recenterHalfWidth samples)}"
+					[ -n "$recenterArg" ] && echo_info " Re-centring                : ${recenterMode:-stderiv} ${recenterHalfWidth:+(+-$recenterHalfWidth samples)}${recenterTopChannels:+ on the $recenterTopChannels strongest channels}"
 					[ -n "$hybridArg" ] && echo_info " Detection arms             : stderiv + raw (hybrid)"
 					[ -n "$cleanupArg" ] && echo_info " Clean-up                   : ${flatRunMax:+flat runs > $flatRunMax samples rejected; }duplicates within ${dedupSamples} samples dropped"
 					echo_info " Detecting + extracting spike waveforms"
