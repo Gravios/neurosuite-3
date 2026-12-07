@@ -1281,18 +1281,19 @@ void parseArgs(const int argc,char **argv,arguments &arguments)
 		cerr << "error: --lag needs --lag-fet <output>." << endl;
 		exit(1);
 	}
-	if( arguments.isBeforeSpikeProvided)
-		if ( !arguments.isPeakPositionProvided || !arguments.isAfterSpikeProvided)
-		{
-			cerr << "error : missing number of samples after peak or peak position." << endl;
-			exit(1);
-		}
-	if( arguments.isAfterSpikeProvided )
-		if( !arguments.isBeforeSpikeProvided  || !arguments.isBeforeSpikeProvided)
-		{
-			cerr << "error : missing number of samples before peak or peak position." << endl;
-			exit(1);
-		}
+	// A partial window is -b, -a and -p together; -p alone is allowed (extra
+	// features, or a warning and the whole waveform in checkInputs).  The second
+	// of the two checks this replaces tested -b twice: the first one already
+	// refused -b and -a without -p, so what is accepted has not changed.
+	if( (arguments.isBeforeSpikeProvided || arguments.isAfterSpikeProvided)
+	    && !(arguments.isBeforeSpikeProvided && arguments.isAfterSpikeProvided && arguments.isPeakPositionProvided) )
+	{
+		cerr << "error: a partial window needs -b, -a and -p together; missing:"
+		     << (arguments.isBeforeSpikeProvided  ? "" : " -b (samples before the peak)")
+		     << (arguments.isAfterSpikeProvided   ? "" : " -a (samples after the peak)")
+		     << (arguments.isPeakPositionProvided ? "" : " -p (peak position)") << endl;
+		exit(1);
+	}
 } // parseArgs
 
 

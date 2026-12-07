@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-07 | [process_pca: -b, -a and -p are checked together, by one rule](#2026-12-07--process_pca--b--a-and--p-are-checked-together-by-one-rule) |
 | 2026-12-07 | [test: the Klusters self-tests read the curation log, not its matrix file](#2026-12-07--test-the-klusters-self-tests-read-the-curation-log-not-its-matrix-file) |
 | 2026-12-07 | [method aliases: cmstd (stderiv_S3 + the detection preset), stderiv = stderiv_C6, stderivex = stderiv_C6_D34](#2026-12-07--method-aliases-cmstd-stderiv_s3--the-detection-preset-stderiv--stderiv_c6-stderivex--stderiv_c6_d34) |
 | 2026-12-07 | [steps downstream of detection take a list of methods](#2026-12-07--steps-downstream-of-detection-take-a-list-of-methods) |
@@ -469,6 +470,25 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-07 — process_pca: -b, -a and -p are checked together, by one rule
+
+`process_pca` checks its partial-window flags in one place: `-b`, `-a` and `-p` go together, and the error names the ones missing. What is accepted has not changed.
+
+<details>
+<summary>Details</summary>
+
+**Why.** The second of the two checks tested `-b` twice (`!isBeforeSpikeProvided || !isBeforeSpikeProvided`; g++ `-Wlogical-op`, clang-tidy `misc-redundant-expression`), where its message says it checks the peak position. The first check already refused `-b` and `-a` without `-p`, so no input got through, but the code did not say what it checks.
+
+**What changed.** One rule: `-b` or `-a` needs all three of `-b`, `-a`, `-p`. `-p` alone stays allowed (extra features; the whole waveform, with the warning).
+
+**Checked.**
+- New `test_pca_window_args.sh` (16 checks): each of `-b`, `-a`, `-b -a`, `-b -p`, `-a -p` is refused, writes nothing and names each missing flag; NEGATIVE CONTROLS: no flags, `-p` alone (with its warning) and all three run, and the three-flag run's features differ from the whole waveform's.
+- The previous `parseArgs` built beside it accepts and refuses exactly the same eight combinations (exit status compared).
+
+</details>
 
 ---
 
