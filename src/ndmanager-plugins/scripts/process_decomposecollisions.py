@@ -156,7 +156,6 @@ import multiprocessing as mp
 import os
 import struct
 import sys
-from typing import Optional
 import numpy as np
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -337,7 +336,6 @@ def build_templates(
         # Per-spike peak-to-peak on each site
         ptp_per_spike = wf_unit.max(axis=1) - wf_unit.min(axis=1)  # (n_uid, n_sites)
         dom_ch        = int(np.argmax(ptp_per_spike.mean(axis=0)))
-        dom_ptp       = ptp_per_spike[:, dom_ch]
 
         norm2 = float(np.sum(tmpl ** 2))
         if norm2 < 1e-12:
@@ -368,71 +366,6 @@ def build_templates(
         }
 
     return templates
-
-
-# ─────────────────────────────────────────────────────────────────────────────
-# Single-template correlation scan
-# ─────────────────────────────────────────────────────────────────────────────
-
-def best_single_match(
-    wf:           np.ndarray,     # (n_samp, n_sites) float64
-    templates:    dict[int, dict],
-    max_shift:    int,
-    corr_window:  int = 0,        # half-width around peak; 0 = full waveform
-    peak_idx:     int = -1,        # peak sample index; -1 = n_samp//2
-) -> tuple[int, int, float]:
-    """
-    Find the (unit, shift, correlation) triplet that maximises the all-channel
-    Pearson r between the spike waveform and the circularly-shifted template.
-
-    When corr_window > 0, the Pearson r is computed only on samples
-    [peak_idx - corr_window .. peak_idx + corr_window] of the rolled
-    template vs the spike.  This focuses scoring on the spike core and
-    suppresses baseline noise at the waveform edges.  corr_window = 0
-    uses the full waveform.
-
-    Returns (best_unit_id, best_shift_samp, best_corr).
-    """
-    n_samp, n_sites = wf.shape
-    best_uid  = -1
-    best_tau  = 0
-    best_corr = -2.0
-
-    # Compute the slice for the central correlation window
-    if corr_window > 0:
-        pk = peak_idx if peak_idx >= 0 else n_samp // 2
-        c_lo = max(0, pk - corr_window)
-        c_hi = min(n_samp, pk + corr_window + 1)
-    else:
-        c_lo, c_hi = 0, n_samp
-
-    # Pre-flatten and centre the spike window once outside the inner loop
-    a = wf[c_lo:c_hi, :].ravel().astype(np.float64)
-    a_c = a - a.mean()
-    a_norm = math.sqrt(float((a_c ** 2).sum()))
-    if a_norm < 1e-12:
-        return best_uid, best_tau, best_corr
-
-    for uid, td in templates.items():
-        tmpl_norm = td["template_norm"]    # (n_samp, n_sites)
-
-        for tau in range(-max_shift, max_shift + 1):
-            # Circular shift then slice the same central window
-            t_shifted = np.roll(tmpl_norm, tau, axis=0)
-            b   = t_shifted[c_lo:c_hi, :].ravel()
-            b_c = b - b.mean()
-            b_norm = math.sqrt(float((b_c ** 2).sum()))
-            if b_norm < 1e-12:
-                continue
-
-            r = float(np.dot(a_c, b_c) / (a_norm * b_norm))
-
-            if r > best_corr:
-                best_corr = r
-                best_uid  = uid
-                best_tau  = tau
-
-    return best_uid, best_tau, best_corr
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -522,7 +455,6 @@ def two_component_pursuit_assigned(
     Pearson r of the raw spike vs its assigned template at τ=0.
     """
     n_samp, n_sites = wf.shape
-    stride = n_samp * n_sites
     wf_norm = float(np.linalg.norm(wf))
     if wf_norm < 1e-12:
         return {}, {}, 1.0, 0.0, assigned_uid
@@ -723,30 +655,6 @@ def two_component_pursuit(
 
     rel_residual = float(np.linalg.norm(best2_R)) / wf_norm
     return comp1, comp2, rel_residual, best2_R
-
-
-# ─────────────────────────────────────────────────────────────────────────────
-# Amplitude plausibility gate
-# ─────────────────────────────────────────────────────────────────────────────
-
-def amplitude_in_range(
-    amplitude:   float,
-    unit_id:     int,
-    templates:   dict[int, dict],
-) -> bool:
-    """
-    Check that the fitted scalar amplitude is within the 1st–99th percentile
-    of the unit's empirical amplitude distribution on its dominant channel.
-    """
-    td = templates.get(unit_id)
-    if td is None:
-        return False
-    mean_amp = td["amp_mean"]
-    if mean_amp < 1e-6:
-        return False
-    lo = td["amp_pct01"] / mean_amp
-    hi = td["amp_pct99"] / mean_amp
-    return lo <= amplitude <= hi
 
 
 def amplitude_clamp(td: dict) -> tuple[float, float]:

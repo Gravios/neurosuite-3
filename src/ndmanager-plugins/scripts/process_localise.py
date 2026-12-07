@@ -316,7 +316,6 @@ def monopole_fit(ptp: np.ndarray, xy_sites: np.ndarray,
     All units in µm / ADC counts.  residual_rms is in log-amplitude space.
     Returns NaN tuple on failure.
     """
-    n_sites = len(ptp)
     eps     = np.maximum(ptp, 1.0)   # log needs positive values
     obs_log = np.log(eps.astype(float))
 

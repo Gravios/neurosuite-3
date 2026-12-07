@@ -432,7 +432,6 @@ dispatch_graph_per_directory()
 
 # List of directories
 suffix=$(get_suffix 0 ${suffixes[*]})
-explicit_list=false
 if [ $# -eq 0 ]
 then
 	if [ -z "$suffix" ]
@@ -452,7 +451,6 @@ then
 	fi
 else
 	directories=$*
-	explicit_list=true
 fi
 
 # Decide once at top which dispatch source to use.  Priority:
@@ -465,7 +463,6 @@ fi
 #      (legacy in-YAML pipeline form, kept for backward compat)
 #   4. Fall through to flag-driven legacy mode (no graph at all)
 USE_GRAPH=false
-GRAPH_SOURCE=""
 GRAPH_PLUGINS=()
 
 # Resolve a candidate pipeline file path.
@@ -492,7 +489,6 @@ then
 	if [ ${#GRAPH_PLUGINS[@]} -gt 0 ]
 	then
 		USE_GRAPH=true
-		GRAPH_SOURCE="$pipeline_default"
 		echo_info "ndm_start: pipeline file '$pipeline_default' (${#GRAPH_PLUGINS[@]} plugin(s))"
 	else
 		echo_warning "pipeline file '$pipeline_default' parsed empty; falling back to YAML"
@@ -502,7 +498,6 @@ fi
 if ! $USE_GRAPH && graph_has_root "$template"
 then
 	USE_GRAPH=true
-	GRAPH_SOURCE="programs: block"
 	while IFS= read -r line
 	do
 		[ -n "$line" ] && GRAPH_PLUGINS+=("$line")

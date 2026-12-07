@@ -78,7 +78,6 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 from __future__ import annotations
 import argparse
-import math
 import os
 import shutil
 import sys

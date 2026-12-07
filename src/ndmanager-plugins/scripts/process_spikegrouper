@@ -308,7 +308,6 @@ def main():
     all_new_groups: list[list[int]] = []
 
     for grp_idx, channel_ids in enumerate(existing_groups):
-        n_ch = len(channel_ids)
         label = f"Group {grp_idx + 1}/{len(existing_groups)}"
         valid = [c for c in channel_ids if c < args.nchannels]
 

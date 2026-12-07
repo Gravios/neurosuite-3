@@ -1025,7 +1025,6 @@ class BOTMClusterModel:
         self.nChanGrp  = int(template.shape[1])
         self.n_clean   = int(n_clean)
 
-        dim = self.nSamples * self.nChanGrp
         tmpl_flat = template.ravel().astype(np.float64)
         # Matched filter f = C^(-1) · ξ
         self.f         = C_inv @ tmpl_flat

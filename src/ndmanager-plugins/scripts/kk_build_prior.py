@@ -422,7 +422,6 @@ def cluster_type_taxonomy(clusters, n_types=3):
                 centres[k] = Xn[mask].mean(axis=0)
 
     # Build per-type statistics
-    type_names = ["unknown"] * n_types
     types = []
     for k in range(n_types):
         mask = labels == k

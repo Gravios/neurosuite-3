@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-07 | [cleanup: dead variables, imports and functions in the ndmanager-plugins programs](#2026-12-07--cleanup-dead-variables-imports-and-functions-in-the-ndmanager-plugins-programs) |
 | 2026-12-07 | [process_resample: -v reports the frames and the samples held at the int16 range](#2026-12-07--process_resample--v-reports-the-frames-and-the-samples-held-at-the-int16-range) |
 | 2026-12-07 | [process_shadowcluster: the reference .fet must be of the reference .res](#2026-12-07--process_shadowcluster-the-reference-fet-must-be-of-the-reference-res) |
 | 2026-12-07 | [ndm_redetectspikes: each spike group is cut with its own window](#2026-12-07--ndm_redetectspikes-each-spike-group-is-cut-with-its-own-window) |
@@ -474,6 +475,31 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-07 — cleanup: dead variables, imports and functions in the ndmanager-plugins programs
+
+Dead code found by the 2026-12-07 audit is removed: values computed and never read, imports never used, two functions never called. No behaviour changes.
+
+<details>
+<summary>Details</summary>
+
+**What changed.**
+- bash: `ndm_start` (`explicit_list`, `GRAPH_SOURCE`, set and never read; each dispatch branch already logs its source), `ndm_subcluster_unmatched` (a channel list and count read for a log line that does not exist).
+- Python:
+  - `process_decomposecollisions.py`: `best_single_match` and `amplitude_in_range` (added in the April refinement, never called), with their section headers; the unused `dom_ptp`, `stride` and `typing.Optional`.
+  - `collision_viewer.py`: eleven unused imports (`math`, unused Qt widgets and classes, `matplotlib.pyplot`, `matplotlib.patches`; the canvas is `backend_qtagg`'s) and the unused `n_samp`; `load_fet` ended `return None` twice.
+  - Unused locals or imports in `adaptmodel.py`, `kk_build_prior.py`, `process_driftcorrect.py`, `process_localise.py`, `process_spikegrouper`, `process_subtractspikes`.
+- C++: `process_extractemg` (`using std::endl`, unused).
+- Kept: `NDM_RES_DETECT` is set by `ndm_shared_res` and read by nothing in the repository, but commands/ndm_functions.md lists it as part of the helper's interface. The clang-analyzer dead stores in `process_extractspikes` (`maxEndSpike = -1`) and `process_spikegrouper` (`merged`, `bestSz`) are state resets and loop idioms, left as they are.
+
+**Checked.**
+- ruff (F401, F841, F811, F821) is clean on the changed Python files.
+- Each changed Python program prints its `--help`; `adaptmodel.py selftest` passes.
+- The 20 ndm tests of these steps (`test_start_clean_yaml`, the `extractemg`, drift, redetect and resample tests, `test_template_parameters`, `test_pipeline_designer_defs`, …) pass.
+
+</details>
 
 ---
 

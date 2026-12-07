@@ -29,7 +29,6 @@ SESSION.fet.N for feature-space diagnostics.
 
 from __future__ import annotations
 import argparse
-import math
 import os
 import csv
 import struct
@@ -41,20 +40,18 @@ import numpy as np
 import ndm_resolve_io  # shared chain-of-custody policy (mirror of custody.hpp)
 
 from PyQt6.QtWidgets import (
-    QApplication, QMainWindow, QWidget, QSplitter, QVBoxLayout, QHBoxLayout,
+    QApplication, QMainWindow, QWidget, QSplitter, QVBoxLayout,
     QTableWidget, QTableWidgetItem, QLabel, QComboBox, QCheckBox, QPushButton,
-    QSlider, QGroupBox, QHeaderView, QAbstractItemView, QStatusBar, QSizePolicy,
-    QToolBar, QDoubleSpinBox, QSpinBox, QFileDialog, QTabWidget,
+    QGroupBox, QHeaderView, QAbstractItemView, QStatusBar,
+    QToolBar, QSpinBox, QTabWidget,
 )
-from PyQt6.QtCore import Qt, QEvent, pyqtSignal, QObject, QTimer
-from PyQt6.QtGui import QColor, QBrush, QFont
+from PyQt6.QtCore import Qt, QEvent, pyqtSignal
+from PyQt6.QtGui import QColor, QBrush
 
 import matplotlib
 matplotlib.use("QtAgg")
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg as FigureCanvas
 from matplotlib.figure import Figure
-import matplotlib.pyplot as plt
-import matplotlib.patches as mpatches
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Binary .col.N reader
@@ -178,7 +175,6 @@ def load_fet(session: str, g: int, method: str = "standard") -> Optional[np.ndar
         raw = np.fromfile(p, dtype="<i8", offset=4)
         n   = raw.size // ndim
         return raw[:n * ndim].reshape(n, ndim).astype(np.float64)
-    return None
     return None
 
 
@@ -375,7 +371,6 @@ def allchan_corr(
     channels simultaneously (flatten to 1-D before computing).
     Returns the all-channel correlation coefficient in [-1, 1].
     """
-    n_samp = wf.shape[0]
     _, _, fit, _ = compute_residual(wf, tmpl1, a1, tau1, tmpl2, a2, tau2)
     a = wf.ravel().astype(np.float64)
     b = fit.ravel()

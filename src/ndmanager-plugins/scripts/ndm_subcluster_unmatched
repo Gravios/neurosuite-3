@@ -388,9 +388,7 @@ once()
     #
     # Parameter resolution mirrors ndm_klustakwik: read from the REAL
     # session yaml, pass values explicitly on the command line.
-    local electrodes nFeatures
-    electrodes=($(yaml_read $session "//spikeDetection/channelGroups/group[$group]/channels/channel"))
-    local nElectrodes=${#electrodes[*]}
+    local nFeatures
     nFeatures=$(yaml_read $session "//spikeDetection/channelGroups/group[$group]/nFeatures")
     check_mandatory_variable $nFeatures "missing nFeatures for group $group"
 
