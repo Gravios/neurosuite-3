@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-07 | [channel expressions: only the parser writes a program](#2026-12-07--channel-expressions-only-the-parser-writes-a-program) |
 | 2026-12-07 | [process_spikegrouper refuses a channel it cannot read; two YAML readers say what they skipped](#2026-12-07--process_spikegrouper-refuses-a-channel-it-cannot-read-two-yaml-readers-say-what-they-skipped) |
 | 2026-12-07 | [ndm_start stops at a directory it cannot enter; ndm_extractleds tests its check directly](#2026-12-07--ndm_start-stops-at-a-directory-it-cannot-enter-ndm_extractleds-tests-its-check-directly) |
 | 2026-12-07 | [ndm_functions: session names are read literally](#2026-12-07--ndm_functions-session-names-are-read-literally) |
@@ -478,6 +479,27 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-07 — channel expressions: only the parser writes a program
+
+An `sdiffPairs` expression's compiled program can be written only by its parser, and a parse that fails leaves no half-built program. `ChannelExpr::eval` does not check its stack per sample; it relies on the parser's check that every operator finds its operands within the 64-slot stack. Before, `code` and `depth` were public, so a program built by hand could read past the stack. Values are unchanged.
+
+<details>
+<summary>Details</summary>
+
+**Why.** Found by the 2026-12-07 audit: the clang analyzer finds paths where `eval` reads past its stack. They need a program the parser would never write, but nothing in the type stopped one being built. A failed parse also left whatever it had emitted in `out`.
+
+**What changed.** `ChannelExpr` is a class. `code` and `depth` are private, written by `detail::ChannelExprParser` (a friend) and read through `program()` and `stackDepth()`. A failed parse clears the program, and a default-built expression evaluates to 0. Nothing outside the header used the two fields.
+
+**Not changed.** The analyzer still reports the paths. It cannot see an invariant the parser establishes, and a per-sample stack check would cost every evaluation.
+
+**Checked.**
+- `core_test_sdiff_expr` gains 4 checks: a failed parse (`c0 - (c1 +`) leaves no program and evaluates to 0; a default-built expression has none and evaluates to 0. NEGATIVE CONTROL: a good element compiles with depth 3 and evaluates.
+- The expression, stderiv and pattern vector tests, the custody conformance runners and a full build (every user of the header) pass.
+
+</details>
 
 ---
 

@@ -129,6 +129,25 @@ int main(int argc, char** argv)
     check(spatialOrder(Method::StderivExpr) == SdiffOrder::Expr && hasTemporalDiff(Method::StderivExpr)
           && std::string(methodTag(Method::StderivExpr)) == "stderiv", "method 9 is the stderiv expression form");
 
+    // The program is the parser's: a failed parse leaves none, a default-built
+    // expression has none, and either evaluates to 0 (no stack is touched).
+    {
+        ChannelExpr bad;
+        std::string why;
+        const bool ok = parseChannelExpr("c0 - (c1 +", bad, &why);
+        check(!ok && bad.program().empty() && bad.stackDepth() == 0,
+              "a failed parse leaves no half-built program");
+        const double x[2] = {3.0, 5.0};
+        check(bad.eval([&](int i) { return x[i]; }) == 0.0, "... and it evaluates to 0");
+        const ChannelExpr none;
+        check(none.program().empty() && none.eval([&](int i) { return x[i]; }) == 0.0,
+              "a default-built expression has no program and evaluates to 0");
+        ChannelExpr good;
+        check(parseChannelExpr("c0 - (c1 + c0)/2", good, &why) && good.stackDepth() == 3
+              && good.eval([&](int i) { return x[i]; }) == -1.0,
+              "NEGATIVE CONTROL: a good element compiles (depth 3) and evaluates");
+    }
+
     if (fails) std::printf("\n%d FAILED\n", fails);
     else std::printf("sdiff_expr: all passed (%d eval, %d reject vectors)\n", evals, rejects);
     return fails ? 1 : 0;

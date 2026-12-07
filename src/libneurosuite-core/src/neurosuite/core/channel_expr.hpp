@@ -53,8 +53,19 @@
 namespace neurosuite {
 namespace core {
 
+namespace detail { class ChannelExprParser; }
+
 // One output channel's expression, compiled to postfix.
-struct ChannelExpr {
+//
+// The program (code, depth) is written only by the parser, which checks that
+// every operator finds its operands and that the stack stays within kMaxDepth;
+// eval() relies on that and does not check the stack again per sample.  Keeping
+// both private is what makes the reliance safe: a hand-built program could
+// underflow or overflow the evaluation stack (the clang analyzer finds such
+// paths when the two are public).  A default-constructed expression has an
+// empty program and evaluates to 0.
+class ChannelExpr {
+public:
     enum class Op : uint8_t { Num, Chan, Neg, Add, Sub, Mul, Div, Pow };
     struct Ins { Op op; int chan; double num; };
 
@@ -62,10 +73,11 @@ struct ChannelExpr {
     static constexpr int    kMaxNest  = 64;    // nesting of ( ) and signs while parsing
     static constexpr double kLimit    = 1e9;   // results are held within +-kLimit
 
-    std::vector<Ins> code;
     int maxChan = -1;          // highest channel position used
-    int depth   = 0;           // stack slots the program needs
     std::string text;          // the element as written, for messages
+
+    const std::vector<Ins>& program() const { return code; }
+    int stackDepth() const { return depth; }
 
     // Value for the channel values x(0), x(1), … (x(i) returns a double).
     template <class Get>
@@ -88,6 +100,11 @@ struct ChannelExpr {
         if (!std::isfinite(v)) return 0.0;
         return v > kLimit ? kLimit : (v < -kLimit ? -kLimit : v);
     }
+
+private:
+    friend class detail::ChannelExprParser;
+    std::vector<Ins> code;
+    int depth = 0;             // stack slots the program needs
 };
 
 // One spike group's pattern: output channel k = exprs[k].
@@ -191,6 +208,7 @@ public:
             else if (out_.depth > ChannelExpr::kMaxDepth)
                 ok = err("is nested too deeply", false);
         }
+        if (!ok) { out_.code.clear(); out_.depth = 0; }   // never leave a half-built program
         if (!ok && error) {
             // A long element is shown by its start: the column still locates the problem.
             const std::string shownText = s_.size() > 60 ? s_.substr(0, 57) + "..." : s_;
