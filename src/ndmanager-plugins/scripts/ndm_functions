@@ -258,7 +258,7 @@ print_header()
 	title=$1
 	N=80
 	n=${#title}
-	l=$((($N-$n)/2+1))
+	l=$(((N-n)/2+1))
 
 	char="="
 	if [ $# -gt 1 ]
@@ -273,9 +273,9 @@ print_header()
 	fi
 
 	echo -e "$style"
-	for (( i=1;i<$N;i++ ));do echo -n "$char";done;echo ""
-	for (( i=1;i<$l;i++ ));do echo -n " ";done;echo $title
-	for (( i=1;i<$N;i++ ));do echo -n "$char";done;
+	for (( i=1;i<N;i++ ));do echo -n "$char";done;echo ""
+	for (( i=1;i<l;i++ ));do echo -n " ";done;echo $title
+	for (( i=1;i<N;i++ ));do echo -n "$char";done;
 	echo -e "$PLAIN"
 }
 
@@ -1347,7 +1347,7 @@ extension_exists()
 	local files n suffix
 
 	n=$(get_n_suffixes ${suffixes[*]})
-	for (( i=0;i<$n;i++ ))
+	for (( i=0;i<n;i++ ))
 	do
 		suffix=$(get_suffix $i ${suffixes[*]})
 		files=$(ls ../$directory-$suffix/$session*.$extension 2>/dev/null)
@@ -1389,7 +1389,8 @@ prefix_has_date()
 # list_suffixes dir1 dir2...
 list_suffixes()
 {
-	local common=$(common_prefix $*)
+	local common
+	common=$(common_prefix $*)
 	echo $* | sed -s 's/^'$common'-//;s/ '$common'-/ /g'
 }
 
@@ -1429,7 +1430,7 @@ list_sessions()
 
 	# Generate a list of all files starting with prefix-date
 	n=$(get_n_suffixes ${suffixes[*]})
-	for (( i=0;i<$n;i++ ))
+	for (( i=0;i<n;i++ ))
 	do
 		suffix=$(get_suffix $i ${suffixes[*]})
 		file_list="$file_list $(ls ../$directory-$suffix|cut -d/ -f 3|sed -E 's/(.*)-'$suffix'.*/\1/g')"
@@ -2574,7 +2575,7 @@ ndm_process_spikes()
 				if [ "$mode" = detect ]; then
 					echo_info " Threshold factor           : $thresholdFactor"
 					echo_info " 1. Computing thresholds (process_medianthreshold)"
-					baseline=$(tail -c +$(($startInBytes+1)) "$session.$inputExtension" | head -c $durationInBytes | process_medianthreshold -s $durationInBytes -n $nChannels -c $bList)
+					baseline=$(tail -c +$((startInBytes+1)) "$session.$inputExtension" | head -c $durationInBytes | process_medianthreshold -s $durationInBytes -n $nChannels -c $bList)
 					check_command_status process_medianthreshold
 					baseline=$(unset LANG && echo $baseline | awk 'BEGIN{RS=":";FS=","};{for (i=1;i<=NF;i++){printf "%f,",$i*'$thresholdFactor'};printf ":"}' | sed 's/,:/:/g;s/:$//')
 					echo_info "    threshold $baseline"

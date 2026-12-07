@@ -88,7 +88,7 @@ do
 	echo_info "$session ... "
 
 	# Compare durations of wideband and video signals, and report large shift
-	wideband_duration=$(unset LANG && duration -F $samplingRate -n $n_channels -r $(($resolution/8)) $wideband_file | awk '{printf $2}')
+	wideband_duration=$(unset LANG && duration -F $samplingRate -n $n_channels -r $((resolution/8)) $wideband_file | awk '{printf $2}')
 	echo_info "Durations:"
 	echo_info "  wideband signals  $wideband_duration s"
 	if $check_durations || inputs_missing $spots_file

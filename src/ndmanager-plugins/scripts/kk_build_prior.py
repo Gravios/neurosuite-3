@@ -770,7 +770,7 @@ def main():
     print(f"  MaxClusters  <- {int(round(_pct(all_counts, 95))) + 1}")
     print(f"  MergeThresh  <- {merge_thresh_median:.1f}  (chi2 at median d_eff={d_eff_median:.1f})")
     print(f"  PenaltyMix   <- {penalty_mix:.3f}")
-    print(f"  AdaptiveMerge = 1  (per-pair d_eff threshold — no prior needed for this)")
+    print("  AdaptiveMerge = 1  (per-pair d_eff threshold — no prior needed for this)")
     print()
     print("The adaptive merge threshold is the most impactful change.")
     print("It requires no prior file: KlustaKwik computes d_eff from each")

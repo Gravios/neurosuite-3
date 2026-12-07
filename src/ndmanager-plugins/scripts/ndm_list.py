@@ -27,10 +27,10 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import probe_geometry  # noqa: E402
-from process_setupgroups import find_probe_file, probe_search_dirs  # noqa: E402
+import probe_geometry
+from process_setupgroups import find_probe_file, probe_search_dirs
 
-import yaml  # noqa: E402
+import yaml
 
 
 def die(msg: str, code: int = 2) -> None:
@@ -75,7 +75,7 @@ def ranges(chans: list[int]) -> str:
 
 def table(rows: list[list[str]], head: list[str]) -> str:
     w = [max(len(str(r[k])) for r in [head, *rows]) for k in range(len(head))]
-    fmt = lambda r: "  " + "  ".join(str(c).ljust(w[k]) for k, c in enumerate(r)).rstrip()  # noqa: E731
+    fmt = lambda r: "  " + "  ".join(str(c).ljust(w[k]) for k, c in enumerate(r)).rstrip()
     return "\n".join([fmt(head), fmt(["-" * x for x in w]), *map(fmt, rows)])
 
 

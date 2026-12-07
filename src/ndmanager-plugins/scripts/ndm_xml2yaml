@@ -24,7 +24,7 @@ import re
 from xml.etree import ElementTree as ET
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import ndm_resolve_io  # noqa: E402  (the databank layout)
+import ndm_resolve_io
 
 
 # ---------------------------------------------------------------------------
@@ -131,7 +131,6 @@ class YamlWriter:
         """Emit the list item marker — subsequent fields use indent+1 with
         the first one on the same line as '- '."""
         # Caller will use list_item_kv for the first field
-        pass
 
     def list_item_kv(self, indent, key, value, first=False):
         prefix = "- " if first else "  "
@@ -231,7 +230,7 @@ def convert_anatomical_description(root, w):
             ch_id   = intval(ch, 0)
             ch_skip = int(ch.get("skip", "0"))
             if first:
-                w.lines.append(f"    - channels:")
+                w.lines.append("    - channels:")
                 first = False
             w.lines.append(f"        - id: {ch_id}")
             w.lines.append(f"          skip: {ch_skip}")
@@ -257,7 +256,7 @@ def convert_spike_detection(root, w):
         if not ch_list:
             w.lines.append("    - channels: []")
         else:
-            w.lines.append(f"    - channels:")
+            w.lines.append("    - channels:")
         for ch in ch_list:
             w.lines.append(f"        - {intval(ch)}")
         w.lines.append(f"      nSamples: {n_samples}")
@@ -471,7 +470,7 @@ def convert_descriptor(root, source_name):
     (name, parameters, help) and the klusters: block -- src/klusters/docs/PLUGIN_API.md.  Every value
     is kept as the text it was (no number or boolean coercion: Klusters reads them as text)."""
     prog = descriptor_program(root)
-    lines = [f"# A Klusters plugin descriptor (src/klusters/docs/PLUGIN_API.md),",
+    lines = ["# A Klusters plugin descriptor (src/klusters/docs/PLUGIN_API.md),",
              f"# converted from {source_name} by ndm xml2yaml.",
              "program:"]
     name = text(prog.find("n") if prog.find("n") is not None else prog.find("name"))

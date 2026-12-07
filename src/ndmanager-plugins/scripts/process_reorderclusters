@@ -65,27 +65,27 @@ fi
 
 # Check ID list (it should range from 2 to N)
 sorted=($(echo ${clusterIDs[*]}|tr ' ' '\n'|sort -n))
-for ((i=0;i<$nClusters-2;i++))
+for ((i=0;i<nClusters-2;i++))
 do
-	if [ $(($i+2)) -ne "${sorted[$i]}" ]
+	if [ $((i+2)) -ne "${sorted[i]}" ]
 	then
-		echo "error: incorrect cluster IDs (stopped at cluster ID ${sorted[$i]}, cluster ID $(($i+2)) may be missing?)"
+		echo "error: incorrect cluster IDs (stopped at cluster ID ${sorted[i]}, cluster ID $((i+2)) may be missing?)"
 		rm -f $renamed $renumbered
 		exit 1
 	fi
 done
 
 # Show renumbered IDs
-for ((i=0;i<$nClusters;i++))
+for ((i=0;i<nClusters;i++))
 do
-	echo "${clusterIDs[$i]} -> $(($i+2))"
+	echo "${clusterIDs[i]} -> $((i+2))"
 done
 
 # Create sed strings
 string=$(
-for ((i=0;i<$nClusters;i++))
+for ((i=0;i<nClusters;i++))
 do
-	echo -n "s/^${clusterIDs[$i]}/x$(($i+2))/g;"
+	echo -n "s/^${clusterIDs[i]}/x$((i+2))/g;"
 done
 )
 

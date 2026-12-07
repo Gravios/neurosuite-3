@@ -73,8 +73,8 @@ import yaml
 
 # Shared channel → site binding (probe_geometry.py, next to this script).
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import probe_geometry  # noqa: E402
-import ndm_resolve_io  # noqa: E402  (the databank layout: which directory a group's files are in)
+import probe_geometry
+import ndm_resolve_io
 
 
 # ---------------------------------------------------------------------------

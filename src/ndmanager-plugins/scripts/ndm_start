@@ -280,8 +280,10 @@ do_wideband()
 	local i
 	for ((i=0; i<${#suffixes[@]}; i++))
 	do
-		local suffix=$(get_suffix $i ${suffixes[*]})
-		local session=$(basename `pwd`)-$suffix
+		local suffix
+		suffix=$(get_suffix $i ${suffixes[*]})
+		local session
+		session=$(basename "$(pwd)")-$suffix
 		[ ! -f "$session.dat" ] && continue
 		ndm_resample $session
 		step_completed ndm_resample || return
@@ -298,8 +300,10 @@ do_events()
 	local i
 	for ((i=0; i<${#suffixes[@]}; i++))
 	do
-		local suffix=$(get_suffix $i ${suffixes[*]})
-		local session=$(basename `pwd`)-$suffix
+		local suffix
+		suffix=$(get_suffix $i ${suffixes[*]})
+		local session
+		session=$(basename "$(pwd)")-$suffix
 		[ ! -f "$session.smr" ] && [ ! -f "$session.nev" ] && continue
 		if [ -f "$session.smr" ]; then
 			ndm_smr2evt $session

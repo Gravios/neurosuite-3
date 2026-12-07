@@ -88,7 +88,7 @@ def read_clu(path):
     """Return (nClusters_header, clu_ids_array) or (0, None) if file absent."""
     if not os.path.exists(path):
         return 0, None
-    with open(path, 'r') as fh:
+    with open(path) as fh:
         lines = [l.strip() for l in fh if l.strip()]
     if not lines:
         return 0, None

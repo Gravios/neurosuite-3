@@ -33,7 +33,6 @@ import os
 import csv
 import struct
 import sys
-from typing import Optional
 
 import numpy as np
 
@@ -74,7 +73,7 @@ TEMPLATE_DTYPE  = np.dtype([
 ])
 
 
-def load_col(path: str) -> Optional[dict]:
+def load_col(path: str) -> dict | None:
     """Load a binary .col.N file. Returns a dict or None on error."""
     try:
         with open(path, "rb") as f:
@@ -119,7 +118,7 @@ def load_col(path: str) -> Optional[dict]:
 # Data loaders (.res, .clu, .spk/.spkD, .fet)
 # ─────────────────────────────────────────────────────────────────────────────
 
-def _resolve_shared(session: str, type_: str, g: int, method: str) -> Optional[str]:
+def _resolve_shared(session: str, type_: str, g: int, method: str) -> str | None:
     """Shared per-group input (.res, raw .spk).  Delegates to the single
     chain-of-custody policy in ndm_resolve_io (the Python mirror of custody.hpp);
     returns the resolved path if it exists, else None."""
@@ -127,7 +126,7 @@ def _resolve_shared(session: str, type_: str, g: int, method: str) -> Optional[s
     return r.path if r.found else None
 
 
-def load_res(session: str, g: int, method: str = "standard") -> Optional[np.ndarray]:
+def load_res(session: str, g: int, method: str = "standard") -> np.ndarray | None:
     """Read the shared .res — binary little-endian int64, no header."""
     p = _resolve_shared(session, "res", g, method)
     if p is None:
@@ -135,7 +134,7 @@ def load_res(session: str, g: int, method: str = "standard") -> Optional[np.ndar
     return np.fromfile(p, dtype="<i8")
 
 
-def load_clu(session: str, g: int, method: str = "standard") -> Optional[np.ndarray]:
+def load_clu(session: str, g: int, method: str = "standard") -> np.ndarray | None:
     """Read .clu.<method>.N — binary: int32 nClusters header + int32[] ids."""
     p = f"{session}.clu.{method}.{g}"
     if not os.path.isfile(p):
@@ -147,7 +146,7 @@ def load_clu(session: str, g: int, method: str = "standard") -> Optional[np.ndar
 
 
 def load_spk(session: str, g: int, n_sites: int, n_samp: int,
-             method: str = "standard") -> tuple[Optional[np.ndarray], bool]:
+             method: str = "standard") -> tuple[np.ndarray | None, bool]:
     """Returns (waveforms float32 [n_spk, n_samp, n_sites], is_stderiv).
 
     The raw .spk is shared across methods; is_stderiv reflects the file actually
@@ -166,7 +165,7 @@ def load_spk(session: str, g: int, n_sites: int, n_samp: int,
     return None, False
 
 
-def load_fet(session: str, g: int, method: str = "standard") -> Optional[np.ndarray]:
+def load_fet(session: str, g: int, method: str = "standard") -> np.ndarray | None:
     """Load .fet.<method>.N  →  (n_spikes, n_dims) float64."""
     p = f"{session}.fet.{method}.{g}"
     if os.path.isfile(p):
@@ -313,29 +312,29 @@ class SessionData:
                 continue
             self._tmpl_cache[(g, int(uid))] = wf[idx].astype(np.float64).mean(axis=0)
 
-    def col(self, g: int) -> Optional[dict]:
+    def col(self, g: int) -> dict | None:
         return self._col_data.get(g)
 
-    def waveform(self, g: int, spike_idx: int) -> Optional[np.ndarray]:
+    def waveform(self, g: int, spike_idx: int) -> np.ndarray | None:
         wf = self._wf_cache.get(g)
         if wf is None or spike_idx >= len(wf):
             return None
         return wf[spike_idx].astype(np.float64)   # (n_samp, n_sites)
 
-    def template(self, g: int, uid: int) -> Optional[np.ndarray]:
+    def template(self, g: int, uid: int) -> np.ndarray | None:
         return self._tmpl_cache.get((g, uid))
 
-    def features(self, g: int) -> Optional[np.ndarray]:
+    def features(self, g: int) -> np.ndarray | None:
         return self._fet_cache.get(g)
 
-    def clu(self, g: int) -> Optional[np.ndarray]:
+    def clu(self, g: int) -> np.ndarray | None:
         return self._clu_cache.get(g)
 
     def group_ids(self) -> list[int]:
         return sorted(self.groups.keys())
 
     @classmethod
-    def discover(cls, session_path: str, method: str = "standard") -> "SessionData":
+    def discover(cls, session_path: str, method: str = "standard") -> SessionData:
         sd = cls(session_path, method)
         d  = os.path.dirname(session_path) or "."
         bn = os.path.basename(session_path)
@@ -392,7 +391,7 @@ class WaveformCanvas(FigureCanvas):
         self.ax = self.fig.add_subplot(111)
         self.fig.patch.set_facecolor("#111")
         self._scale_factor = 1.0   # multiplicative scale applied to all traces
-        self._last_args: Optional[tuple] = None  # for redraw on scale change
+        self._last_args: tuple | None = None  # for redraw on scale change
         self._setup_ax()
 
     def _setup_ax(self) -> None:
@@ -407,9 +406,9 @@ class WaveformCanvas(FigureCanvas):
     def plot_collision(
         self,
         wf:    np.ndarray,          # (n_samp, n_sites)
-        tmpl1: Optional[np.ndarray],
+        tmpl1: np.ndarray | None,
         a1:    float, tau1: int,
-        tmpl2: Optional[np.ndarray],
+        tmpl2: np.ndarray | None,
         a2:    float, tau2: int,
         unit1: int, unit2: int,
         channel_labels: list[int],
@@ -431,7 +430,7 @@ class WaveformCanvas(FigureCanvas):
         t = np.arange(n_samp)
 
         # All-channel correlation of raw vs fitted two-component model
-        fit_corr: Optional[float] = None
+        fit_corr: float | None = None
         if tmpl1 is not None and tmpl2 is not None:
             try:
                 fit_corr = allchan_corr(wf, tmpl1, a1, tau1, tmpl2, a2, tau2)
@@ -545,7 +544,7 @@ class ThresholdCanvas(FigureCanvas):
         all_accepted:  np.ndarray,   # bool
         current_idx:   int,          # index into the arrays for highlighted point
         unit1: int, unit2: int,
-        pair_feat_stats: Optional[dict],
+        pair_feat_stats: dict | None,
     ) -> None:
         ax = self.ax
         ax.clear()

@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-07 | [style: ndmanager-plugins programs (Python annotations, shell arithmetic and locals)](#2026-12-07--style-ndmanager-plugins-programs-python-annotations-shell-arithmetic-and-locals) |
 | 2026-12-07 | [ndm_applydrift and collision_viewer run on Python 3.10 / 3.11 again](#2026-12-07--ndm_applydrift-and-collision_viewer-run-on-python-310--311-again) |
 | 2026-12-07 | [process_nlxconvert: the restart window is half the threshold exactly; colours read as bits](#2026-12-07--process_nlxconvert-the-restart-window-is-half-the-threshold-exactly-colours-read-as-bits) |
 | 2026-12-07 | [engines: a failed seek or tell is an error; in-memory waveform sizes in size_t](#2026-12-07--engines-a-failed-seek-or-tell-is-an-error-in-memory-waveform-sizes-in-size_t) |
@@ -485,6 +486,40 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-07 — style: ndmanager-plugins programs (Python annotations, shell arithmetic and locals)
+
+Style pass over the ndmanager-plugins programs, from the 2026-12-07 audit. Mechanical; no behaviour changes.
+
+<details>
+<summary>Details</summary>
+
+**What changed.**
+- **Python** (ruff, target Python 3.10, safe fixes only): `Optional[X]` → `X | None`, `typing.List/Dict/Tuple` → builtins, f-strings without placeholders become plain strings, `noqa` comments that suppressed nothing are removed, unused `typing` imports, redundant `pass`. 16 programs.
+- **bash** (shellcheck):
+  - `$` dropped on variables inside `$(( ))` / `(( ))` (SC2004, 31 lines);
+  - `local x=$(cmd)` split so the command's status is not masked (SC2155, 18 lines; a back-tick `pwd` with them);
+  - `A && B || C` used as if/else in `ndm_mergedat` written as `if` (SC2015).
+- **C++**: braces around a nested `if`/`else` in `process_extractemg` (`-Wdangling-else`; it bound as indented).
+
+**Left as they are, deliberately.**
+- **Python:** %-format strings (UP031), `zip()` without `strict=` (B905: adding it changes behaviour), and the Unicode `×`, `σ`, `−` in docstrings (RUF001–003; they are meant). Also the `scipy` / `sklearn` imports in `process_spikegrouper`, which test availability.
+- **bash:**
+  - the quoting notes (SC2048, SC2068, SC2206, SC2207), since blanks in paths are refused (2026-12-07);
+  - `local a= b=` (SC1007, an intended empty value) and `sed` where an expansion would do (SC2001);
+  - the colour constants in `ndm_functions` (a palette for scripts);
+  - shellcheck's reports that cross files: `order` used as an array in `ndm_hipass` (it is a local of another function), and `program` / `alt_program` set by the caller.
+- **C++:** identical `switch` branches in `process_extractemg_gpu_cpu.cpp` (they differ by build configuration, `#ifdef`); repeated branch bodies in `process_merge` and `process_shadowcluster`, written that way to read with their comments.
+
+**Checked.**
+- The 83 ndm script, custody and databank tests pass.
+- All 25 Python programs parse under Python 3.11 (`test_python_syntax_compat`) and print their `--help` as before.
+- `adaptmodel.py selftest` passes.
+- shellcheck reports no SC2004 / SC2155 left.
+
+</details>
 
 ---
 

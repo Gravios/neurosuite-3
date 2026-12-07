@@ -54,7 +54,7 @@ check_mandatory_variable ${suffixes[0]} "missing suffixes"
 
 # Convert selected files (overwrite outputs if they exist)
 n=$(get_n_suffixes ${suffixes[*]})
-for (( i=0;i<$n;i++ ))
+for (( i=0;i<n;i++ ))
 do
 	suffix=$(get_suffix $i ${suffixes[*]})
 	echo_info "Converting '$session-$suffix.smr'"

@@ -68,7 +68,7 @@ check_optional_variable $ignore_events || ignore_events=false
 outputs_exist=false
 # Convert selected files
 n=$(get_n_suffixes ${suffixes[*]})
-for ((i=0;i<$n;i++))
+for ((i=0;i<n;i++))
 do
 	current_options=$options
 	# Make sure output file does not already exist

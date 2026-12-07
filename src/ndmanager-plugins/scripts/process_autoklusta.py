@@ -107,7 +107,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import ndm_resolve_io  # noqa: E402  (the databank layout: which directory a group's files are in)
+import ndm_resolve_io
 
 _GROUP_BASES = {}
 
@@ -206,7 +206,7 @@ def read_clu(path: str) -> np.ndarray:
     if 1 <= cand <= 65535:
         raw = np.fromfile(path, dtype="<i4")
         return raw[1:].astype(np.int64)
-    with open(path, "r") as f:
+    with open(path) as f:
         lines = [ln.strip() for ln in f if ln.strip()]
     return np.array(lines[1:], dtype=np.int64)
 
@@ -224,7 +224,7 @@ def read_fet(path: str):
         payload = np.fromfile(path, dtype=np.int64, offset=4)
         n = len(payload) // n_dims
         return payload[:n * n_dims].reshape(n, n_dims).astype(np.float64), n_dims
-    with open(path, "r") as f:
+    with open(path) as f:
         n_dims = int(f.readline().strip())
         rows = [list(map(float, ln.split())) for ln in f if ln.strip()]
     return np.array(rows, dtype=np.float64), n_dims
@@ -652,7 +652,7 @@ def _clog_sessions(path):
                 continue
             try:
                 o = json.loads(line)
-            except Exception:                       # noqa: BLE001
+            except Exception:
                 continue
             ev = o.get("event")
             if ev == "SESSION_OPEN":
@@ -763,7 +763,7 @@ def load_bundle(path):
     if path and os.path.isfile(path):
         try:
             return joblib.load(path)
-        except Exception as e:                   # noqa: BLE001
+        except Exception as e:
             sys.stderr.write(f"WARNING: could not load model {path}: {e}\n")
     return None
 
@@ -805,7 +805,7 @@ def fit_classifier(name, X, y, groups):
             print("    " + classification_report(
                 y, (proba >= 0.5).astype(int), zero_division=0
             ).replace("\n", "\n    "))
-        except Exception as e:                   # noqa: BLE001
+        except Exception as e:
             print(f"    CV skipped ({e})")
     else:
         print("    (CV needs >=2 folds and >=2 per class; fitting on all)")
@@ -821,7 +821,7 @@ def _proba_keep(clf, X):
     if hasattr(clf, "predict_proba"):
         try:
             return clf.predict_proba(X)[:, 1]
-        except Exception:                        # noqa: BLE001
+        except Exception:
             pass
     return clf.predict(X).astype(float)
 
@@ -1159,7 +1159,7 @@ def iter_groups(args, load_curated):
             yield Group(group_base(args.session, gi), gi, raw_path, cur_path, nc, ns,
                         args.sampling_rate, noise, load_curated,
                         use_wf, args.refractory_ms)
-        except Exception as e:                   # noqa: BLE001
+        except Exception as e:
             print(f"  group {gi}: load failed ({e}) — skipping")
 
 
@@ -1212,7 +1212,7 @@ def mode_train(args):
             if os.path.isfile(clog):
                 try:
                     parsed = parse_curation_log(clog)
-                except Exception as e:               # noqa: BLE001
+                except Exception as e:
                     print(f"    curation log {os.path.basename(clog)}: "
                           f"parse failed ({e}) — skipped")
                     parsed = None

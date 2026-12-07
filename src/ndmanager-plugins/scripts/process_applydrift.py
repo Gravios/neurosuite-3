@@ -63,9 +63,8 @@ import sys
 import yaml
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import ndm_resolve_io  # noqa: E402  (the databank layout: which directory a group's files are in)
+import ndm_resolve_io
 from pathlib import Path
-from typing import Optional
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -114,7 +113,7 @@ def load_drift(drift_path: str) -> dict:
         return yaml.safe_load(f)
 
 
-def find_shank_for_group(doc: dict, source_group: int) -> Optional[dict]:
+def find_shank_for_group(doc: dict, source_group: int) -> dict | None:
     """Return the shank sub-dict that contains data for *source_group*."""
     for probe in doc.get("drift", {}).get("probes", []):
         for shank in probe.get("shanks", []):
@@ -133,7 +132,7 @@ def is_tombstoned(shank: dict) -> bool:
     return bool(shank.get("skipReason"))
 
 
-def find_probe_for_group(doc: dict, source_group: int) -> Optional[dict]:
+def find_probe_for_group(doc: dict, source_group: int) -> dict | None:
     """Return the probe sub-dict that hosts *source_group*."""
     for probe in doc.get("drift", {}).get("probes", []):
         for shank in probe.get("shanks", []):
@@ -142,7 +141,7 @@ def find_probe_for_group(doc: dict, source_group: int) -> Optional[dict]:
     return None
 
 
-def choose_fallback_source(doc: dict, requested: int) -> Optional[dict]:
+def choose_fallback_source(doc: dict, requested: int) -> dict | None:
     """Pick the best replacement when *requested* is missing or tombstoned.
 
     Priority order:
@@ -222,7 +221,7 @@ def compute_chunk_boundaries(
         return [0.0]
 
     # Extract drift values; use None for windows with missing estimates.
-    drift_vals: list[Optional[float]] = [w.get("drift_um") for w in windows]
+    drift_vals: list[float | None] = [w.get("drift_um") for w in windows]
     t_starts:   list[float]           = [float(w.get("t_start", 0.0)) for w in windows]
     t_ends:     list[float]           = [float(w.get("t_end",   0.0)) for w in windows]
     session_end = t_ends[-1]
@@ -274,7 +273,7 @@ def write_chunks_file(
 ) -> None:
     n_chunks = max(1, len(boundaries) - 1)
     with open(path, "w") as f:
-        f.write(f"# KlustaKwik adaptive chunk boundaries\n")
+        f.write("# KlustaKwik adaptive chunk boundaries\n")
         f.write(f"# session:      {session}\n")
         f.write(f"# group:        {group}\n")
         f.write(f"# source_group: {source_group}  (drift reference shank)\n")
@@ -283,10 +282,10 @@ def write_chunks_file(
         f.write(f"# n_chunks:     {n_chunks}\n")
         if sampling_rate > 0:
             f.write(f"# sampling_rate: {sampling_rate}\n")
-        f.write(f"#\n")
+        f.write("#\n")
         f.write(f"# Pass to KlustaKwik via:  -ChunkFile {path}\n")
-        f.write(f"# (overrides -ChunkMinutes for this group)\n")
-        f.write(f"#\n")
+        f.write("# (overrides -ChunkMinutes for this group)\n")
+        f.write("#\n")
         for t in boundaries:
             f.write(f"{t:.6f}\n")
 
@@ -315,7 +314,7 @@ def main() -> int:
     # probe before giving up.  This matches operator intent: "I want chunks
     # for group N; find me drift data from somewhere reasonable on the same
     # probe."
-    fallback_used: Optional[int] = None
+    fallback_used: int | None = None
     requested_tombstoned = (shank is None or is_tombstoned(shank))
     if requested_tombstoned:
         why = ("not present in .drift" if shank is None

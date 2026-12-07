@@ -80,16 +80,15 @@ import datetime
 import math
 import os
 import sys
-from typing import Optional
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import probe_geometry  # noqa: E402
+import probe_geometry
 
-import numpy as np  # noqa: E402
-import yaml  # noqa: E402
-from scipy.optimize import minimize  # noqa: E402
-from scipy.signal import butter, find_peaks, sosfiltfilt  # noqa: E402
-from scipy.stats import spearmanr  # noqa: E402
+import numpy as np
+import yaml
+from scipy.optimize import minimize
+from scipy.signal import butter, find_peaks, sosfiltfilt
+from scipy.stats import spearmanr
 
 
 def log(msg: str) -> None:
@@ -114,7 +113,7 @@ def probe_library_paths(override: str = "", session_dir: str = "") -> list[str]:
     return paths
 
 
-def find_probe(probe_file: str, library_paths: list[str]) -> tuple[Optional[dict], Optional[str]]:
+def find_probe(probe_file: str, library_paths: list[str]) -> tuple[dict | None, str | None]:
     """(the file's probeFile mapping, its path), or (None, None)."""
     for lib in ["", *library_paths]:
         cand = os.path.join(lib, probe_file) if lib else probe_file
@@ -125,11 +124,11 @@ def find_probe(probe_file: str, library_paths: list[str]) -> tuple[Optional[dict
     return None, None
 
 
-def load_probe(probe_file: str, library_paths: list[str]) -> Optional[dict]:
+def load_probe(probe_file: str, library_paths: list[str]) -> dict | None:
     return find_probe(probe_file, library_paths)[0]
 
 
-def _nominal(probe: Optional[dict]) -> bool:
+def _nominal(probe: dict | None) -> bool:
     """A wire-bundle probe file not written by this step (the library's general/tetrode.probe,
     an octrode template): its layout was drawn, not measured."""
     probe = probe or {}
@@ -137,12 +136,12 @@ def _nominal(probe: Optional[dict]) -> bool:
             and str(probe.get("vendor") or "") != "estimated" and not probe.get("estimate"))
 
 
-def _estimated(probe: Optional[dict], shank: int) -> bool:
+def _estimated(probe: dict | None, shank: int) -> bool:
     est = (probe or {}).get("estimate") or {}
     return isinstance(est, dict) and (shank in est or str(shank) in est)
 
 
-def group_probe(params: dict, g: int, libs: list[str]) -> Optional[dict]:
+def group_probe(params: dict, g: int, libs: list[str]) -> dict | None:
     """The probe file bound to group g: dict(entry, probe, path, shank, offset), or None (no probeId),
     or dict(error=...) when the binding is broken."""
     groups = ((params.get("spikeDetection") or {}).get("channelGroups")) or []
@@ -160,7 +159,7 @@ def group_probe(params: dict, g: int, libs: list[str]) -> Optional[dict]:
                 offset=int(entry.get("channelOffset", 0) or 0))
 
 
-def known_positions(params: dict, g: int, libs: list[str]) -> tuple[Optional[np.ndarray], str, str]:
+def known_positions(params: dict, g: int, libs: list[str]) -> tuple[np.ndarray | None, str, str]:
     """Site positions of 1-based group g in the group's channel order, their source, and their kind:
     "given" (a layout from a probe file or sitePositions_um: measured, or a drawn placeholder -- the
     step cannot tell), "template" (a wire-bundle template, see _nominal) or "estimated" (written by
@@ -226,8 +225,8 @@ def _pow2(x: float) -> int:
     return int(2 ** max(4, int(round(math.log2(max(x, 16))))))
 
 
-def cross_spectra(X: np.ndarray, L: int, fsel: np.ndarray, ok: Optional[np.ndarray] = None,
-                  step: Optional[int] = None) -> tuple[np.ndarray, int]:
+def cross_spectra(X: np.ndarray, L: int, fsel: np.ndarray, ok: np.ndarray | None = None,
+                  step: int | None = None) -> tuple[np.ndarray, int]:
     """Sum over Hann windows of X_i(f) X_j(f)* for the selected rfft bins.  Windows that are
     not entirely `ok` (spike-free) are skipped.  Returns (S (n, n, F) complex, n_windows)."""
     T, n = X.shape
@@ -292,7 +291,7 @@ class GroupAccumulator:
         self.lo_bands, self.hi_bands = lo_bands, hi_bands
         self.segs: list[dict] = []
 
-    def add(self, D: Optional[np.ndarray], F: np.ndarray, sd: np.ndarray, thr: float, dead: int) -> None:
+    def add(self, D: np.ndarray | None, F: np.ndarray, sd: np.ndarray, thr: float, dead: int) -> None:
         n = self.n
         rec: dict = {}
         ev = detect_events(F, sd, thr, dead)
@@ -419,7 +418,7 @@ def combine(feats: dict[str, np.ndarray], weights: dict[str, float]) -> np.ndarr
 # Embedding
 # ─────────────────────────────────────────────────────────────────────────────
 
-def pava(y: np.ndarray, w: Optional[np.ndarray] = None) -> np.ndarray:
+def pava(y: np.ndarray, w: np.ndarray | None = None) -> np.ndarray:
     """Isotonic (non-decreasing) least-squares fit of y."""
     y = np.asarray(y, float); w = np.ones_like(y) if w is None else np.asarray(w, float)
     vals, wts, cnt = [], [], []
@@ -489,7 +488,7 @@ def classical_mds(D: np.ndarray) -> np.ndarray:
 
 
 def embed(diss: np.ndarray, n: int, wire: float, layout: str, rng, restarts: int = 30,
-          init: Optional[np.ndarray] = None, compact: float = 0.05) -> tuple[np.ndarray, float]:
+          init: np.ndarray | None = None, compact: float = 0.05) -> tuple[np.ndarray, float]:
     """Sites (n, 2) whose distances follow the order of `diss` (pair vector, small = close)."""
     order = np.argsort(diss, kind="stable")
     starts = []
@@ -817,7 +816,7 @@ def _dump(path: str, doc: dict, header: str = "") -> None:
         yaml.safe_dump(doc, fh, sort_keys=False, default_flow_style=None, width=140, allow_unicode=True)
 
 
-def unattached_estimate(session: str, chans: list[int]) -> Optional[str]:
+def unattached_estimate(session: str, chans: list[int]) -> str | None:
     """A SESSION.probe.<id>.probe written by this step for exactly these channels and not attached
     yet (a group without a probeId), so a rerun finds it instead of writing another."""
     import glob

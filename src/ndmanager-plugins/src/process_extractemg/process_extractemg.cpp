@@ -2552,7 +2552,7 @@ int main(int argc, char **argv)
     }
 
     prog.endStage();
-    if (args.verbose)
+    if (args.verbose) {
         if (args.methodIca)
             cout << "time: identification " << pass1Seconds << " s, streaming "
                  << pass2Seconds << " s, events and waveforms "
@@ -2560,6 +2560,7 @@ int main(int argc, char **argv)
         else
             cout << "time: the three passes " << pass2Seconds << " s, events and waveforms "
                  << secondsSince(pass3Start) << " s\n";
+    }
     progGuard.ok = true;
     prog.finish();
     return EXIT_SUCCESS;

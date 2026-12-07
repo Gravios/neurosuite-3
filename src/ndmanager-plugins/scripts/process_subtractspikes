@@ -119,7 +119,6 @@ import argparse
 import shutil
 import warnings
 from dataclasses import dataclass
-from typing import Dict, List, Optional, Tuple
 
 import numpy as np
 
@@ -321,7 +320,7 @@ def load_clu(clufile):
         return raw[1:].copy()            # skip nClusters header
 
     # Text fallback
-    with open(clufile, 'r') as fh:
+    with open(clufile) as fh:
         lines = [l.strip() for l in fh if l.strip()]
     if not lines:
         raise RuntimeError(f'{clufile!r}: empty file')
@@ -333,7 +332,7 @@ def load_clu(clufile):
 # ──────────────────────────────────────────────────────────────────────────────
 
 def load_drift_signal(drift_path: str,
-                      n_total_samples: int) -> Optional[np.ndarray]:
+                      n_total_samples: int) -> np.ndarray | None:
     """
     Load a binary int16 drift signal file (session.dat.drift.N).
 
@@ -467,7 +466,7 @@ def trimmed_mean_waveforms(spk_f: np.ndarray, frac: float = TRIMMED_MEAN_FRAC
 
 def robust_spk_subset(spk_c: np.ndarray, clean_mask: np.ndarray,
                       min_clean_frac: float, cid: int
-                      ) -> Tuple[np.ndarray, str]:
+                      ) -> tuple[np.ndarray, str]:
     """
     Return (subset_for_template, method_tag).
 
@@ -590,7 +589,7 @@ def _multi_asym_exp(t_ms: np.ndarray, *params) -> np.ndarray:
     return out
 
 
-def _auto_init_params(t_ms: np.ndarray, wf: np.ndarray, K: int) -> List:
+def _auto_init_params(t_ms: np.ndarray, wf: np.ndarray, K: int) -> list:
     extrema = np.where(np.diff(np.sign(np.diff(wf))))[0] + 1
     if len(extrema) == 0:
         extrema = np.array([np.argmax(np.abs(wf))])
@@ -607,7 +606,7 @@ def _auto_init_params(t_ms: np.ndarray, wf: np.ndarray, K: int) -> List:
 
 
 def _fit_exp_1ch(t_ms: np.ndarray, wf: np.ndarray, K: int
-                 ) -> Tuple[Optional[np.ndarray], np.ndarray]:
+                 ) -> tuple[np.ndarray | None, np.ndarray]:
     """Fit K asymmetric exponential terms to one channel.  Returns (params|None, fitted)."""
     peak_amp = float(np.abs(wf).max())
     if peak_amp < 1e-6 or not HAS_SCIPY:
@@ -736,7 +735,7 @@ class ExponentialWaveformModel:
         score = self.pc1_score(obs_wf)
         return (self._mean_eval + score * self._pc1_eval).astype(np.float32)
 
-    def project_and_template(self, obs_wf: np.ndarray) -> Tuple[float, np.ndarray]:
+    def project_and_template(self, obs_wf: np.ndarray) -> tuple[float, np.ndarray]:
         T     = self.get_template(obs_wf)
         tf    = T.ravel().astype(np.float64)
         denom = float(np.dot(tf, tf))
@@ -879,14 +878,14 @@ class ClusterModel:
 # ──────────────────────────────────────────────────────────────────────────────
 
 def estimate_noise_covariance(input_dat_path: str,
-                               channels: List[int],
+                               channels: list[int],
                                spike_times: np.ndarray,
                                nSamples: int,
                                peakSample: int,
                                nBits: int,
                                nChannels: int,
                                ridge: float = 1e-3
-                               ) -> Optional[np.ndarray]:
+                               ) -> np.ndarray | None:
     """
     Estimate the Tf·NC × Tf·NC noise covariance matrix for one electrode
     group, from between-spike periods of the input .dat file.
@@ -1055,14 +1054,14 @@ class BOTMClusterModel:
 class GroupData:
     spike_times     : np.ndarray
     spk             : np.ndarray
-    clu_ids         : Optional[np.ndarray]
-    channels        : List[int]
+    clu_ids         : np.ndarray | None
+    channels        : list[int]
     nSamples        : int
     peakSample      : int
     use_clusters    : bool
-    cluster_models  : Dict                 # cid → ClusterModel (Layer 1)
-    exp_models      : Dict                 # cid → ExponentialWaveformModel|None
-    botm_models     : Dict                 # cid → BOTMClusterModel|None
+    cluster_models  : dict                 # cid → ClusterModel (Layer 1)
+    exp_models      : dict                 # cid → ExponentialWaveformModel|None
+    botm_models     : dict                 # cid → BOTMClusterModel|None
     isi_per_spike   : np.ndarray
     sort_idx        : np.ndarray
     sorted_wstart   : np.ndarray
@@ -1072,7 +1071,7 @@ class GroupData:
     sorted_clu      : np.ndarray           # clu_ids[sort_idx]  or None
     sorted_sort_idx : np.ndarray           # == sort_idx  (alias, for clarity)
     # ── Drift correction ─────────────────────────────────────────────────
-    drift_signal    : Optional[np.ndarray] # (nTotalSamples,) int16 µm, or None
+    drift_signal    : np.ndarray | None # (nTotalSamples,) int16 µm, or None
     site_depths     : np.ndarray           # (nChanGrp,) electrode depths µm
     # ── Cluster-id filter ────────────────────────────────────────────────
     # strip_set : frozenset[int] of cluster ids whose spikes get subtracted,
@@ -1136,14 +1135,14 @@ def load_group(resfile, spkfile, clufile, channels, nSamples, peakSample,
     # no neighbour cleaning, no projection: all the diagnostics about
     # "which spike windows overlap" are irrelevant because the raw
     # .spk.N waveform byte-matches the .dat at that window regardless.
-    cluster_models : Dict = {}
-    exp_models     : Dict = {}
-    botm_models    : Dict = {}
+    cluster_models : dict = {}
+    exp_models     : dict = {}
+    botm_models    : dict = {}
     isi_per_spike  = np.full(nSpikes, np.inf, dtype=np.float64)
 
     if subtraction_mode == 'raw':
-        print(f'    raw-subtraction mode: skipping contamination check, '
-              f'ISI computation, and cluster model building',
+        print('    raw-subtraction mode: skipping contamination check, '
+              'ISI computation, and cluster model building',
               file=sys.stderr)
 
     elif subtraction_mode == 'botm':
@@ -1273,7 +1272,7 @@ def load_group(resfile, spkfile, clufile, channels, nSamples, peakSample,
                 cluster_models[cid] = m
 
                 # Layer 2
-                exp_m: Optional[ExponentialWaveformModel] = None
+                exp_m: ExponentialWaveformModel | None = None
                 if n_c >= min_exp_spikes:
                     exp_m = ExponentialWaveformModel(
                         cid, spk_c, cm, peakSample, samplingRate,
@@ -1303,7 +1302,7 @@ def load_group(resfile, spkfile, clufile, channels, nSamples, peakSample,
         site_depths_arr = np.array(site_depths, dtype=np.float32)
 
     # ── Load drift signal ─────────────────────────────────────────────────
-    drift_sig: Optional[np.ndarray] = None
+    drift_sig: np.ndarray | None = None
     if drift_path and n_total_samples > 0:
         drift_sig = load_drift_signal(drift_path, n_total_samples)
 
@@ -1337,8 +1336,8 @@ def load_group(resfile, spkfile, clufile, channels, nSamples, peakSample,
                   f'{n_ids} cluster(s): [{preview}]',
                   file=sys.stderr)
     else:
-        print(f'    strip-mode: no .clu → raw waveform subtraction '
-              f'(all spikes)', file=sys.stderr)
+        print('    strip-mode: no .clu → raw waveform subtraction '
+              '(all spikes)', file=sys.stderr)
 
     return GroupData(
         spike_times     = spike_times,
@@ -1369,7 +1368,7 @@ def load_group(resfile, spkfile, clufile, channels, nSamples, peakSample,
 # V-Cache-aware chunk size
 # ──────────────────────────────────────────────────────────────────────────────
 
-def compute_chunk_len(nChannels: int, override: Optional[int] = None) -> int:
+def compute_chunk_len(nChannels: int, override: int | None = None) -> int:
     if override is not None:
         return max(16384, override)
     target = int(VCACHE_BYTES * VCACHE_TARGET_FRAC)
@@ -1525,7 +1524,7 @@ def subtract_all_groups_chunked(out_mm, groups, nChannels, dtype,
                 n_clipped += 1
             out_mm[chunk_start:chunk_end, :] = clipped.astype(dtype)
 
-    print(f'  100%  (done)', file=sys.stderr)
+    print('  100%  (done)', file=sys.stderr)
     if n_clipped:
         print(f'process_subtractspikes: {n_clipped} chunk(s) clipped to int16',
               file=sys.stderr)

@@ -112,17 +112,21 @@ once()
 	# Method-tagged artifact paths (chain-of-custody).  .res holds method-
 	# independent spike times: the one ndm_detectspikes writes, named from the
 	# session file (ndm_shared_res); a missing one reaches inputs_missing by name.
-	local spkfile=$(ndm_method_path "$gb" spk "$electrodeGroup" "$method")
-	local pcafile=$(ndm_method_path "$gb" pca "$electrodeGroup" "$method")
+	local spkfile
+	spkfile=$(ndm_method_path "$gb" spk "$electrodeGroup" "$method")
+	local pcafile
+	pcafile=$(ndm_method_path "$gb" pca "$electrodeGroup" "$method")
 	local resfile
 	resfile=$(ndm_shared_res "$session" "$electrodeGroup" "$method") || \
 		echo_warning "$(ndm_shared_res_missing "$session" "$electrodeGroup" "$resfile")"
-	local fetout=$(ndm_method_path "$gb" fet "$electrodeGroup" "$method")
+	local fetout
+	fetout=$(ndm_method_path "$gb" fet "$electrodeGroup" "$method")
 
 	# Inputs: parameter file, the waveforms, the basis, and the spike times.
 	inputs_missing "$session.$param_ext" "$spkfile" "$pcafile" "$resfile" && exit $INPUTS_MISSING
 
-	local nElectrodeGroups=$(yaml_count $session "//spikeDetection/channelGroups/group")
+	local nElectrodeGroups
+	nElectrodeGroups=$(yaml_count $session "//spikeDetection/channelGroups/group")
 	check_mandatory_variable $nElectrodeGroups "missing electrode groups"
 	if [ $electrodeGroup -gt $nElectrodeGroups ]; then
 		echo_error "the spike group $electrodeGroup is undefined."
@@ -131,13 +135,15 @@ once()
 
 	local electrodes=($(yaml_read $session "//spikeDetection/channelGroups/group[$electrodeGroup]/channels/channel"))
 	local nElectrodes=${#electrodes[*]}
-	local waveformLength=$(yaml_read $session "//spikeDetection/channelGroups/group[$electrodeGroup]/nSamples")
+	local waveformLength
+	waveformLength=$(yaml_read $session "//spikeDetection/channelGroups/group[$electrodeGroup]/nSamples")
 	check_mandatory_variable $waveformLength "missing number of samples per waveform"
 
 	# Extra features (per-channel peak values appended) — must match whatever
 	# ndm_pca used when the basis was fit, or the column count will disagree.
 	local options=""
-	local extra=$(read_script_parameter $session extra)
+	local extra
+	extra=$(read_script_parameter $session extra)
 	check_optional_variable $extra || extra=false
 	$extra && options="$options -x"
 
@@ -187,7 +193,7 @@ if [ -z "$electrodeGroup" ]; then
 		echo_error "missing spike groups"
 		exit $GENERAL_ERROR
 	fi
-	for ((i=1;i<=$nGroups;i++)); do
+	for ((i=1;i<=nGroups;i++)); do
 		once $i
 	done
 	exit $NO_ERROR

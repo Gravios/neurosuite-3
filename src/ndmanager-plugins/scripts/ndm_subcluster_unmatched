@@ -291,8 +291,10 @@ once()
     # name, falling back to the canonical form for the standard pipeline).
     local gb
     gb=$(ndm_gbase "$session" "$group") || return $GENERAL_ERROR     # the group's files (databank layout)
-    local cluFile=$(ndm_method_path "$gb" clu "$group" "$method")
-    local fetFile=$(ndm_method_path "$gb" fet "$group" "$method")
+    local cluFile
+    cluFile=$(ndm_method_path "$gb" clu "$group" "$method")
+    local fetFile
+    fetFile=$(ndm_method_path "$gb" fet "$group" "$method")
     inputs_missing "$session.$param_ext" "$cluFile" \
         && return $INPUTS_MISSING
     if [ ! -f "$fetFile" ]; then

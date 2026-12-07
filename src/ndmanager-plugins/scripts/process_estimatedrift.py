@@ -77,12 +77,11 @@ from __future__ import annotations
 import argparse, math, os, sys, yaml
 import numpy as np
 from pathlib import Path
-from typing import Optional
 
 # Shared channel → site binding (probe_geometry.py, next to this script).
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import probe_geometry  # noqa: E402
-import ndm_resolve_io  # noqa: E402
+import probe_geometry
+import ndm_resolve_io
 
 _GROUP_BASES = {}
 
@@ -163,7 +162,7 @@ def find_probe_library(override: str = "") -> list[str]:
     return paths
 
 
-def load_probe_file(probe_file: str, library_paths: list[str]) -> Optional[dict]:
+def load_probe_file(probe_file: str, library_paths: list[str]) -> dict | None:
     for lib in ["", *library_paths]:
         cand = os.path.join(lib, probe_file) if lib else probe_file
         if os.path.isfile(cand):
@@ -429,7 +428,7 @@ def weighted_median(values: np.ndarray, weights: np.ndarray) -> float:
 def per_unit_xcorr_shift(ref_profile: np.ndarray,
                           win_profile: np.ndarray,
                           depths: np.ndarray
-                          ) -> Optional[tuple[float, float, int, int]]:
+                          ) -> tuple[float, float, int, int] | None:
     """
     Estimate the depth shift of a single unit by cross-correlating its
     amplitude-vs-depth profile between the reference and current window.
@@ -476,7 +475,7 @@ def method1_per_unit_xcorr(
         depths:       np.ndarray,
         threshold:    float,
         weight_mode:  str = "geometry",
-) -> tuple[Optional[float], int, list[dict]]:
+) -> tuple[float | None, int, list[dict]]:
     """
     Compute rigid-body drift as the weighted median of per-unit spatial-profile
     cross-correlation shifts.
@@ -617,7 +616,7 @@ def method1_per_unit_xcorr(
 # ─────────────────────────────────────────────────────────────────────────────
 
 def build_profile(spk_idx: np.ndarray,
-                  wf_all:  Optional[np.ndarray],
+                  wf_all:  np.ndarray | None,
                   clu:     np.ndarray,
                   noise:   set[int],
                   n_sites: int) -> np.ndarray:
@@ -633,7 +632,7 @@ def build_profile(spk_idx: np.ndarray,
 
 
 def xcorr_shift(ref: np.ndarray, win: np.ndarray, depths: np.ndarray
-                ) -> Optional[tuple[float, float]]:
+                ) -> tuple[float, float] | None:
     """
     Sub-sample depth shift (µm) via cross-correlation of amplitude profiles.
     Parabolic interpolation around the peak gives sub-site precision.
@@ -710,7 +709,7 @@ def estimate_shank_drift(
         exclude_noise: bool, outlier_threshold: float,
         n_samp: int = 32,
         weight_mode: str = "geometry",
-) -> Optional[dict]:
+) -> dict | None:
 
     gb = group_base(session, group_idx)
     res_path = f"{gb}.res.{group_idx}"
@@ -770,7 +769,7 @@ def estimate_shank_drift(
 
     # Load waveforms
     has_spk = os.path.isfile(spk_path)
-    wf_all: Optional[np.ndarray] = None
+    wf_all: np.ndarray | None = None
     if has_spk:
         try:
             wf_all = read_spk(spk_path, n_sites, n_samp, n)
@@ -803,11 +802,11 @@ def estimate_shank_drift(
     n_windows = max(1, math.ceil(int(res.max()) / win_samp))
 
     # Find reference window: first window where ≥ min_units fire ≥ min_spikes
-    ref_idx:      Optional[int]                = None
+    ref_idx:      int | None                = None
     ref_coms:     dict[int, float]             = {}
     ref_profiles: dict[int, np.ndarray]        = {}
     ref_cnts:     dict[int, int]               = {}
-    ref_pop_profile: Optional[np.ndarray]      = None
+    ref_pop_profile: np.ndarray | None      = None
 
     for w in range(n_windows):
         s0, s1  = w * win_samp, (w + 1) * win_samp
@@ -901,7 +900,7 @@ def estimate_shank_drift(
                 weight_mode = weight_mode)
 
         # Method 2: population xcorr
-        d_m2: Optional[float]      = None
+        d_m2: float | None      = None
         d_m2_curvature: float       = 0.0
         if has_spk and ref_pop_profile is not None:
             win_pop_profile = build_profile(win_idx, wf_all, clu, noise, n_sites)
@@ -964,7 +963,7 @@ from dataclasses import dataclass
 def average_drift_across_shanks(
         shank_results: list[dict],
         window_sec: float,
-) -> Optional[dict]:
+) -> dict | None:
     """Compute a probe-level drift trace by weighted-mean averaging across
     all healthy shanks on the probe.
 
@@ -1096,7 +1095,7 @@ class _ShankJob:
     shank_index:       int
 
 
-def _run_shank(job: _ShankJob) -> Optional[dict]:
+def _run_shank(job: _ShankJob) -> dict | None:
     """Worker entrypoint: thin wrapper around ``estimate_shank_drift``.
 
     Lives at module scope so ``multiprocessing.Pool`` (spawn context)
@@ -1266,7 +1265,7 @@ def main() -> int:
 
     g_probe_map   = build_group_probe_map(param)
     p_entry_map   = build_probe_entry_map(param)
-    probe_cache: dict[str, Optional[dict]] = {}
+    probe_cache: dict[str, dict | None] = {}
 
     def get_depths(g: int) -> np.ndarray:
         # Priority 1: sitePositions_um embedded directly in spikeDetection group
@@ -1299,7 +1298,7 @@ def main() -> int:
     all_results: list[tuple[int, int, int, dict]] = []
 
     source_group = args.source_group  # 0 = all groups
-    source_result: Optional[dict] = None
+    source_result: dict | None = None
 
     # Parse per-group nSamples (comma-separated list, 1-based groups)
     n_samp_list: list[int] = []
@@ -1308,8 +1307,8 @@ def main() -> int:
             n_samp_list = [int(x.strip()) for x in
                            args.n_samples_per_group.split(",")]
         except ValueError:
-            print(f"  [warn] --n-samples-per-group parse error; "
-                  f"using default 32 for all groups", file=sys.stderr)
+            print("  [warn] --n-samples-per-group parse error; "
+                  "using default 32 for all groups", file=sys.stderr)
 
     # Determine which shanks to process.
     if source_group:
@@ -1396,9 +1395,9 @@ def main() -> int:
             f"({source_result['skipReason']}); not propagating to siblings",
             file=sys.stderr)
         print(
-            f"  [warn]   re-run with --source-group <g> pointing at a group "
-            f"that has real units, or omit --source-group to estimate all "
-            f"groups independently",
+            "  [warn]   re-run with --source-group <g> pointing at a group "
+            "that has real units, or omit --source-group to estimate all "
+            "groups independently",
             file=sys.stderr)
     if (source_group
             and source_result is not None

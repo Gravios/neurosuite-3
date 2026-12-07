@@ -42,7 +42,7 @@ print_chars(){
 	[ $# -ne 2 ] && return
 	n=$1
 	char=$2
-	for ((i=1;i<=$n;i++))
+	for ((i=1;i<=n;i++))
 	do
 		echo -n $char
 	done
@@ -149,7 +149,7 @@ get_info(){
 			fi
 			t=$(unset LANG && echo $bytes $frequency $nChannels | awk '{printf "%8.8f",$1/$2/'$resolution'/$3}')
 			time=$(format_time $t)
-			samples=$(($bytes/$resolution/$nChannels))
+			samples=$((bytes/resolution/nChannels))
 			;;
 
 		dat|fil)
@@ -160,7 +160,7 @@ get_info(){
 			fi
 			t=$(unset LANG && echo $bytes $frequency $nChannels | awk '{printf "%8.8f",$1/$2/'$resolution'/$3}')
 			time=$(format_time $t)
-			samples=$(($bytes/$resolution/$nChannels))
+			samples=$((bytes/resolution/nChannels))
 			;;
 
 		lfp|eeg)
@@ -171,7 +171,7 @@ get_info(){
 			fi
 			t=$(unset LANG && echo $bytes $frequency $nChannels | awk '{printf "%8.8f",$1/$2/'$resolution'/$3}')
 			time=$(format_time $t)
-			samples=$(($bytes/$resolution/$nChannels))
+			samples=$((bytes/resolution/nChannels))
 			;;
 
 		led)
@@ -182,7 +182,7 @@ get_info(){
 			fi
 			t=$(unset LANG && echo $bytes $frequency | awk '{printf "%8.8f",$1/$2/'$resolution'}')
 			time=$(format_time $t)
-			samples=$(($bytes/$resolution))
+			samples=$((bytes/resolution))
 			;;
 
 		maz|evt|events)

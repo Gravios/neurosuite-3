@@ -84,11 +84,10 @@ import sys
 import yaml
 import numpy as np
 from pathlib import Path
-from typing import Optional
 
 # Shared channel → site binding (probe_geometry.py, next to this script).
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import probe_geometry  # noqa: E402
+import probe_geometry
 
 # Shared chain-of-custody policy (Python mirror of custody.hpp).  Importable
 # because this helper lives alongside ndm_resolve_io in the scripts dir.
@@ -162,7 +161,7 @@ def find_probe_library(override: str = "") -> list[str]:
     return paths
 
 
-def load_probe_file(probe_file: str, library_paths: list[str]) -> Optional[dict]:
+def load_probe_file(probe_file: str, library_paths: list[str]) -> dict | None:
     for lib in ["", *library_paths]:
         cand = os.path.join(lib, probe_file) if lib else probe_file
         if os.path.isfile(cand):
@@ -262,7 +261,7 @@ def get_group_depths(g: int,
                      g_probe_map: dict,
                      p_entry_map: dict,
                      probe_cache: dict,
-                     lib_paths: list[str]) -> Optional[np.ndarray]:
+                     lib_paths: list[str]) -> np.ndarray | None:
     """Resolve the per-site depth array for spike group g.
 
     Priority 1: inline ``sitePositions_um`` on the spike-detection group
@@ -301,7 +300,7 @@ def read_res(path: str) -> np.ndarray:
     return np.fromfile(path, dtype="<i8")
 
 
-def resolve_spk_path(session: str, group_idx: int) -> Optional[tuple[str, bool]]:
+def resolve_spk_path(session: str, group_idx: int) -> tuple[str, bool] | None:
     """Return (path, is_stderiv) or None when no .spk exists.
 
     Resolves the raw/stderiv .spk through the shared chain-of-custody policy.
@@ -633,7 +632,7 @@ def main() -> int:
     g_probe_map     = build_group_probe_map(param)
     p_entry_map     = build_probe_entry_map(param)
     probe_index_map = build_probe_index_map(param)
-    probe_cache: dict[str, Optional[dict]] = {}
+    probe_cache: dict[str, dict | None] = {}
 
     # Per-group nSamples list (1-based).
     n_samp_list: list[int] = []

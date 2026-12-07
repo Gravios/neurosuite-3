@@ -59,12 +59,11 @@ SPDX-License-Identifier: GPL-3.0-or-later
 from __future__ import annotations
 import argparse, math, os, sys, warnings
 from pathlib import Path
-from typing import Optional
 
 # Shared channel → site binding (probe_geometry.py, next to this script).
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import probe_geometry  # noqa: E402
-import ndm_resolve_io  # noqa: E402  (the databank layout: which directory a group's files are in)
+import probe_geometry
+import ndm_resolve_io
 
 import numpy as np
 import yaml
@@ -127,7 +126,7 @@ def probe_library_paths(override: str = "") -> list[str]:
     return paths
 
 
-def load_probe(probe_file: str, library_paths: list[str]) -> Optional[dict]:
+def load_probe(probe_file: str, library_paths: list[str]) -> dict | None:
     for lib in ["", *library_paths]:
         cand = os.path.join(lib, probe_file) if lib else probe_file
         if os.path.isfile(cand):
@@ -168,7 +167,7 @@ def site_positions_from_probe(probe: dict, n_sites: int,
     return np.column_stack([np.zeros(n_sites), np.arange(n_sites) * sp])
 
 
-def site_positions_from_yaml(params: dict, group_idx: int) -> Optional[np.ndarray]:
+def site_positions_from_yaml(params: dict, group_idx: int) -> np.ndarray | None:
     """
     Read site [x_um, y_um] positions for spike group group_idx (0-based).
 
@@ -233,7 +232,7 @@ def read_spk(path: str, n_sites: int, n_samp: int) -> np.ndarray:
     return raw.reshape(n_spk, n_samp, n_sites)
 
 
-def read_clu(path: str) -> Optional[np.ndarray]:
+def read_clu(path: str) -> np.ndarray | None:
     """
     Read .clu.N — binary format:
       int32   nClusters  header (discarded)

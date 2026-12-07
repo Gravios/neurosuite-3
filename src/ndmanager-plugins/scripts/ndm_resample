@@ -69,7 +69,7 @@ fi
 # ////////////////////////////////////////////////////////////////////////////////////////////////
 
 n=$(get_n_suffixes ${suffixes[*]})
-for (( i=0;i<$n;i++ ))
+for (( i=0;i<n;i++ ))
 do
 	suffix=$(get_suffix $i ${suffixes[*]})
 	c=${nChannels[$i]}

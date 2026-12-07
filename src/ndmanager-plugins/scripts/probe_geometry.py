@@ -27,7 +27,6 @@ copyright (C) 2026 neurosuite-3 contributors  GPL-3.0-or-later
 from __future__ import annotations
 
 import math
-from typing import Optional
 
 Position = tuple[float, float]
 
@@ -79,7 +78,7 @@ def shank_channels(probe: dict, channel_offset: int = 0) -> list[list[int]]:
     return out
 
 
-def shank_positions(probe: dict) -> list[list[Optional[Position]]]:
+def shank_positions(probe: dict) -> list[list[Position | None]]:
     """[x, y] of each shank's sites, in file order; None where geometry is absent."""
     geom = _geometry(probe)
     out, k = [], 0
@@ -103,7 +102,7 @@ def channel_positions(probe: dict, channel_offset: int = 0) -> dict[int, Positio
 
 
 def positions_for_channels(probe: dict, channel_offset: int,
-                           channels: list[int]) -> list[Optional[Position]]:
+                           channels: list[int]) -> list[Position | None]:
     """Position of each channel in `channels` (any order); None if unknown."""
     cp = channel_positions(probe, channel_offset)
     return [cp.get(int(c)) for c in channels]

@@ -227,7 +227,7 @@ def build_spike_groups(channel_groups, nsamples, peak_sample, nfeatures):
 
 
 def rewrite_yaml(yaml_path, new_spike_groups, nsamples, peak_sample, nfeatures):
-    with open(yaml_path, 'r') as f:
+    with open(yaml_path) as f:
         doc = yaml.safe_load(f)
     doc['spikeDetection']['channelGroups'] = build_spike_groups(
         new_spike_groups, nsamples, peak_sample, nfeatures
@@ -252,13 +252,13 @@ def main():
             sys.exit(11)
 
     try:
-        import scipy   # noqa: F401
+        import scipy
     except ImportError:
         print("[process_spikegrouper] ERROR: scipy is required.  "
               "Install with: pip install scipy", file=sys.stderr)
         sys.exit(1)
     try:
-        import sklearn  # noqa: F401
+        import sklearn
     except ImportError:
         print("[process_spikegrouper] ERROR: scikit-learn is required.  "
               "Install with: pip install scikit-learn", file=sys.stderr)
@@ -351,7 +351,7 @@ def main():
             continue
 
         if len(sub_groups) == 1:
-            print(f"  → Silhouette-optimal k=1, keeping as single group", flush=True)
+            print("  → Silhouette-optimal k=1, keeping as single group", flush=True)
         else:
             summary = "  ".join(
                 f"[{g[0]}–{g[-1]}]({len(g)}ch)" for g in sub_groups

@@ -202,14 +202,16 @@ once()
 
 	# Method-tagged artifact paths (chain-of-custody).  Waveforms and the ordinary
 	# basis are named by the waveform method; a _D lag feature space by the full token.
-	local spkfile=$(ndm_method_path "$gb" spk "$electrodeGroup" "$waveMethod")
+	local spkfile
+	spkfile=$(ndm_method_path "$gb" spk "$electrodeGroup" "$waveMethod")
 	# .res holds method-independent spike times -- the one ndm_detectspikes writes,
 	# named from the session file (ndm_shared_res), not .res.<method>.<group>, which
 	# need not exist.  When missing, the expected name reaches inputs_missing.
 	local resfile
 	resfile=$(ndm_shared_res "$session" "$electrodeGroup" "$waveMethod") || \
 		echo_warning "$(ndm_shared_res_missing "$session" "$electrodeGroup" "$resfile")"
-	local fetout=$(ndm_method_path "$gb" fet "$electrodeGroup" "$waveMethod")
+	local fetout
+	fetout=$(ndm_method_path "$gb" fet "$electrodeGroup" "$waveMethod")
 	local lagfet=
 	[ -n "$featLag" ] && lagfet=$(ndm_method_path "$gb" fet "$electrodeGroup" "$method")
 
@@ -256,7 +258,7 @@ once()
 
 	electrodes=($(yaml_read $session "//spikeDetection/channelGroups/group[$electrodeGroup]/channels/channel"))
 	nElectrodes=${#electrodes[*]}
-	electrodeList=$(for ((i=0;i<$nElectrodes;i++)); do echo -n ${electrodes[${i}]}","; done)
+	electrodeList=$(for ((i=0;i<nElectrodes;i++)); do echo -n ${electrodes[i]}","; done)
 	electrodeList=${electrodeList:0:${#electrodeList}-1}
 
 	waveformLength=$(yaml_read $session "//spikeDetection/channelGroups/group[$electrodeGroup]/nSamples")
@@ -370,7 +372,8 @@ once()
 		# The ordinary outputs were kept.  The lag basis is derived from THIS fit, so
 		# say whether it reproduces the stored ordinary basis (same settings) or not.
 		local pcaKept=${fetout%.fet.*}.pca.${fetout##*.fet.}
-		local pcaNew=$scratch/$(basename "$pcaKept")
+		local pcaNew
+		pcaNew=$scratch/$(basename "$pcaKept")
 		if [ -f "$pcaKept" ] && [ -f "$pcaNew" ] && ! cmp -s "$pcaKept" "$pcaNew"; then
 			echo_warning "Group $electrodeGroup: the refit basis differs from the kept $(basename $pcaKept) (settings changed since it was written); the lag space follows the current settings."
 		fi
@@ -427,7 +430,7 @@ then
 	# shared by two runs of one session (each printed and deleted the other's) and open to another user.
 	logdir=$(mktemp -d "${TMPDIR:-/tmp}/ndm_pca_${session##*/}_XXXXXX") || exit $GENERAL_ERROR
 	pids=()
-	for ((i=1;i<=$nGroups;i++))
+	for ((i=1;i<=nGroups;i++))
 	do
 		(once $i $PCA_THREAD_OPT "${extra_args[@]}") > "$logdir/$i.log" 2>&1 &
 		pids+=($!)
