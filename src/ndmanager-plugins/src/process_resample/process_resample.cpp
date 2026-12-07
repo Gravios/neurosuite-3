@@ -71,7 +71,8 @@ static void usage_exit(const char *progname)
            "  -r ratio       output/input frequency ratio\n"
            "  -c converter   libsamplerate converter (default 0 = sinc fastest)\n"
            "  -t nThreads    OpenMP thread count (default: all cores)\n"
-           "  -v             verbose\n", progname);
+           "  -v             also print the input frame count and how many output\n"
+           "                 samples were held at the int16 range\n", progname);
     puts("\nConverters:");
     for (int k = 0; src_get_name(k) != nullptr; k++)
         printf("  %d  %s\n", k, src_get_name(k));
@@ -83,7 +84,7 @@ int main(int argc, char *argv[])
     int    nChannels = -1;
     int    converter = SRC_SINC_FASTEST;
     double srcRate   = -1.0, dstRate = -1.0, ratio = -1.0;
-    bool   verbose   = false; (void)verbose; // reserved for future -v output
+    bool   verbose   = false;   // -v: the frame counts and the samples held at the int16 range
 
     int k;
     for (k = 1; k < argc; k++) {
@@ -193,7 +194,7 @@ int main(int argc, char *argv[])
     printf("]\rResampling     : [");
     fflush(stdout);
 
-    long long framesRead = 0, outputFramesTotal = 0;
+    long long framesRead = 0, outputFramesTotal = 0, clippedTotal = 0;
 
     while (true) {
         long long want = CHUNK_FRAMES;
@@ -251,19 +252,21 @@ int main(int argc, char *argv[])
         // Reinterleave: chanOut[ch][f] -> outBuf[f*nCh+ch]  (float -> int16)
         // Channel-outer: each thread reads contiguous chanOut[ch], writes
         // strided outBuf[f*nChannels+ch] — independent strides, no conflicts.
+        long long clippedHere = 0;
 #ifdef _OPENMP
-        #pragma omp parallel for schedule(static)
+        #pragma omp parallel for schedule(static) reduction(+:clippedHere)
 #endif
         for (int ch = 0; ch < nChannels; ch++) {
             const float *src = chanOut[ch].data();
             short       *dst = outBuf.data() + ch;
             for (long long f = 0; f < outFramesGen; f++, dst += nChannels) {
                 float v = src[f] * 32768.0f;
-                if      (v >  32767.0f) v =  32767.0f;
-                else if (v < -32768.0f) v = -32768.0f;
+                if      (v >  32767.0f) { v =  32767.0f; ++clippedHere; }
+                else if (v < -32768.0f) { v = -32768.0f; ++clippedHere; }
                 *dst = (short)v;
             }
         }
+        clippedTotal += clippedHere;
 
         fwrite(outBuf.data(), sizeof(short), (size_t)(outFramesGen * nChannels), fout);
         outputFramesTotal += outFramesGen;
@@ -296,6 +299,12 @@ int main(int argc, char *argv[])
     while (barFilled < barWidth) { putchar('#'); barFilled++; }
     printf("]\n");
     printf("Output frames  : %lld\n", outputFramesTotal);
+    if (verbose) {
+        printf("Input frames   : %lld (x ratio = %.0f)\n", totalFrames, (double)totalFrames * ratio);
+        printf("Held at range  : %lld of %lld samples (the int16 limits; an overshoot of the\n"
+               "                 interpolation filter on a signal near full scale)\n",
+               clippedTotal, outputFramesTotal * (long long)nChannels);
+    }
 
     for (int ch = 0; ch < nChannels; ch++) src_delete(states[ch]);
     fclose(fin);

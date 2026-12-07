@@ -95,7 +95,9 @@
 				<term><option>-v</option></term>
 				<listitem>
 					<para>
-						accepted; currently prints nothing extra
+						also print the input frame count (and the output it should give)
+						and how many output samples were held at the int16 range -- the
+						interpolation filter overshoots on a signal near full scale
 					</para>
 				</listitem>
 			</varlistentry>

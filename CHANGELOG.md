@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-07 | [process_resample: -v reports the frames and the samples held at the int16 range](#2026-12-07--process_resample--v-reports-the-frames-and-the-samples-held-at-the-int16-range) |
 | 2026-12-07 | [process_shadowcluster: the reference .fet must be of the reference .res](#2026-12-07--process_shadowcluster-the-reference-fet-must-be-of-the-reference-res) |
 | 2026-12-07 | [ndm_redetectspikes: each spike group is cut with its own window](#2026-12-07--ndm_redetectspikes-each-spike-group-is-cut-with-its-own-window) |
 | 2026-12-07 | [ndm_pca_multichannel: the session's PCA window reaches the engine](#2026-12-07--ndm_pca_multichannel-the-sessions-pca-window-reaches-the-engine) |
@@ -473,6 +474,23 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-07 — process_resample: -v reports the frames and the samples held at the int16 range
+
+`process_resample -v` prints the input frame count with the output it should give, and how many output samples were held at the int16 range. It parsed `-v` and printed nothing more. The output file is the same with and without `-v`.
+
+<details>
+<summary>Details</summary>
+
+**Why.** Found by the 2026-12-07 audit (clang-tidy: the value stored to `verbose` is never read; the source marked it "reserved for future -v output" and the man page said "currently prints nothing extra"). The count of held samples is the one thing a resampled LFP can lose without a trace: a signal near full scale overshoots in the interpolation filter and is clamped to ±32767.
+
+**What changed.** The reinterleave loop counts the samples it clamps (an OpenMP reduction); `-v` prints `Input frames` and `Held at range`. Usage text and man page.
+
+**Checked.** New `test_resample_verbose.sh` (5 checks): the input frame count and expected output; a full-scale square wave has samples held, a quiet sine none; NEGATIVE CONTROLS: the output is byte-identical with and without `-v`, and without it neither line is printed.
+
+</details>
 
 ---
 
