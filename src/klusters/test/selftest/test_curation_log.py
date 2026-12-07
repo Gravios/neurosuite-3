@@ -50,7 +50,12 @@ def check(ok, what, extra=""):
 
 
 def log_lines(d, name):
-    path = next((os.path.join(d, f) for f in os.listdir(d) if f.startswith(name + ".cur.")), None)
+    # The JSON-lines log, not its float32 companion <log>.mat (CurationLogger's
+    # matFile): both start <name>.cur., and the first one listed was read.
+    names = set(os.listdir(d))
+    logs = sorted(f for f in names if f.startswith(name + ".cur.")
+                  and not (f.endswith(".mat") and f[:-len(".mat")] in names))
+    path = os.path.join(d, logs[0]) if logs else None
     if not path:
         return []
     with open(path) as fh:
@@ -184,7 +189,9 @@ def main():
             R.run(klusters, f"{base}.clu.{METHOD}.1",
                   [{"select": [2]}, {"recluster": "", "opts": dict(exe=kkk, autoSelect=False)}, {"palette": True}, {"save": True}],
                   d, timeout=900)
-            rc = [o for o in last(log_lines(d, "rc")) if o["action"] == "RECLUSTER" and o.get("edit") == "recluster"]
+            # the summary record; the pair records (role recluster_pieces) carry edit "recluster" too
+            rc = [o for o in last(log_lines(d, "rc")) if o["action"] == "RECLUSTER" and o.get("edit") == "recluster"
+                  and "role" not in o]
             r0 = rc[0] if rc else {}
             check(len(rc) == 1 and r0.get("mode") == "plain" and r0.get("layer") == "parent" and r0.get("source_clusters") == [2]
                   and r0.get("n_result_clusters") == len(r0.get("result_sizes", [])) >= 2 and sum(r0["result_sizes"]) == 800

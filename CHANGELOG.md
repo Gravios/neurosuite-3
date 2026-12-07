@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-07 | [test: the Klusters self-tests read the curation log, not its matrix file](#2026-12-07--test-the-klusters-self-tests-read-the-curation-log-not-its-matrix-file) |
 | 2026-12-07 | [method aliases: cmstd (stderiv_S3 + the detection preset), stderiv = stderiv_C6, stderivex = stderiv_C6_D34](#2026-12-07--method-aliases-cmstd-stderiv_s3--the-detection-preset-stderiv--stderiv_c6-stderivex--stderiv_c6_d34) |
 | 2026-12-07 | [steps downstream of detection take a list of methods](#2026-12-07--steps-downstream-of-detection-take-a-list-of-methods) |
 | 2026-12-07 | [ndm_detectspikes: recenterTopChannels re-centres on each spike's strongest channels](#2026-12-07--ndm_detectspikes-recentertopchannels-re-centres-on-each-spikes-strongest-channels) |
@@ -468,6 +469,23 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-07 — test: the Klusters self-tests read the curation log, not its matrix file
+
+The Klusters self-tests read the curation log itself, not its matrix file, so `klusters_selftest_undo_pairing` passes again; the recluster check in `test_curation_log` counts the summary record only.
+
+<details>
+<summary>Details</summary>
+
+**Why.** `log_lines` opened the first `<name>.cur.*` file the directory listed. Since the curation log writes its float32 matrices to `<log>.mat`, that can be the binary file, and the test stopped with a `UnicodeDecodeError` depending on directory order. The recluster check counted every RECLUSTER record with `edit: recluster`; the pair records added on 2026-12-05 (`role: recluster_pieces`) carry that `edit` too, so a recluster with any pair failed the count.
+
+**What changed.** `test_curation_log.log_lines` skips a `<log>.mat` whose log is present and takes the first log in name order. The recluster check leaves out records with a `role`.
+
+**Checked.** `klusters_selftest_undo_pairing`, `klusters_selftest_curation_log` and `klusters_selftest_cancel_job` (the three users of `log_lines`) pass, each run twice.
+
+</details>
 
 ---
 
