@@ -376,10 +376,11 @@ def main() -> int:
             fallback_used = int(replacement.get("spikeGroup", -1))
             same_probe = (find_probe_for_group(doc, args.source_group)
                           is find_probe_for_group(doc, fallback_used))
+            probe_note = ('same probe' if same_probe
+                          else 'different probe — less reliable, but better than nothing')
             print(
                 f"[info]   falling back to group {fallback_used} "
-                f"({'same probe' if same_probe else 'different probe — '
-                    'less reliable, but better than nothing'}); "
+                f"({probe_note}); "
                 f"output files will still be named "
                 f"{args.session}.chunks.{args.source_group} etc.",
                 file=sys.stderr,

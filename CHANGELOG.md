@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-07 | [ndm_applydrift and collision_viewer run on Python 3.10 / 3.11 again](#2026-12-07--ndm_applydrift-and-collision_viewer-run-on-python-310--311-again) |
 | 2026-12-07 | [process_nlxconvert: the restart window is half the threshold exactly; colours read as bits](#2026-12-07--process_nlxconvert-the-restart-window-is-half-the-threshold-exactly-colours-read-as-bits) |
 | 2026-12-07 | [engines: a failed seek or tell is an error; in-memory waveform sizes in size_t](#2026-12-07--engines-a-failed-seek-or-tell-is-an-error-in-memory-waveform-sizes-in-size_t) |
 | 2026-12-07 | [ndm_custody: three unused older names are deprecated](#2026-12-07--ndm_custody-three-unused-older-names-are-deprecated) |
@@ -484,6 +485,28 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-07 — ndm_applydrift and collision_viewer run on Python 3.10 / 3.11 again
+
+`ndm_applydrift` (`process_applydrift.py`) and `collision_viewer.py` start under Python 3.10 and 3.11 again. Each used f-string syntax that only Python 3.12 accepts, so on Ubuntu 22.04's interpreter they stopped with a `SyntaxError` before doing anything.
+
+<details>
+<summary>Details</summary>
+
+**Why.** Found while checking the Python programs with ruff for Python 3.10 (the audit's style pass). `process_applydrift.py:381` broke a line inside a replacement field. `collision_viewer.py:1144` reused the outer quote inside one (`f"…{rec["idx"]}"`). The tests run on 3.13, which accepts both.
+
+**What changed.** The fallback note is built before the `print`; the dictionary key uses single quotes. The output is the same.
+
+**Checked.** New `test_python_syntax_compat.sh`, which parses every Python program in scripts/ under the oldest `python3.10` / `python3.11` on PATH (here 3.11; SKIPPED without one):
+- 25 programs parse;
+- NEGATIVE CONTROL: the interpreter refuses a 3.12-only f-string;
+- the previous versions of the two files fail.
+
+`test_applydrift_fallback` passes.
+
+</details>
 
 ---
 

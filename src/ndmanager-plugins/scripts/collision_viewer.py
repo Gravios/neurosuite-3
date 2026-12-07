@@ -1141,7 +1141,7 @@ class CollisionViewer(QMainWindow):
         resid = float(rec["resnorm"])
         verb  = "Accepted" if accepted else "Rejected"
         self._status.showMessage(
-            f"{verb}  group {self._cur_group}  spike #{int(rec["idx"])}"  
+            f"{verb}  group {self._cur_group}  spike #{int(rec['idx'])}"  
             f"  u{u1}+u{u2}  corr={bsc:.3f}  resid={resid:.3f}"  
             f"  ({len(self._decisions)} decisions stored)")
         self._refresh_table_row()
