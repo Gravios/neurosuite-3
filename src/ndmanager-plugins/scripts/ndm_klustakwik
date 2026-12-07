@@ -15,6 +15,7 @@
 
 # Source helper functions
 source ndm_functions
+NDM_ARGV=("$@")   # as called: a list of methods re-runs the step per method (ndm_for_each_method)
 
 # Parse command-line
 program=$(basename $0)
@@ -43,6 +44,7 @@ electrodeGroup=$2
 # .fet.<method>.N and writes .clu.<method>.N; the wrapper checks the same paths.
 method=$methodOverride
 [ -z "$method" ] && method=$(read_script_parameter $session method)
+ndm_for_each_method "$method" "$0" "${NDM_ARGV[@]}"; method=$NDM_ONE_METHOD
 method=${method:-standard}
 
 # Print a header to indicate current processing step

@@ -88,6 +88,29 @@ mismatch makes a step look for files that were never written. Steps that
 accept `--method` on the command line let it override the YAML. Details:
 [spike detection](commands/spike-detection.md#methods-method-methodorder).
 
+### A list of methods
+
+The steps downstream of detection take several methods and then run once per
+method, as if called with each `--method` in turn: `ndm_extractspikes`,
+`ndm_pca`, `ndm_refeaturize`, `ndm_reextractspikes`, `ndm_alignspikes`,
+`ndm_klustakwik`, `ndm_subcluster_unmatched`, `ndm_decomposecollisions` and
+`ndm_applydrift`.
+
+```yaml
+- name: ndm_pca
+  parameters:
+  - {name: method, value: [standard, stderiv_C5], status: Optional}   # or "standard, stderiv_C5"
+```
+
+```bash
+ndm_pca session.yaml --method standard,stderiv_C5
+```
+
+Every method runs, also after one fails; the step's exit status is the
+largest of theirs. A repeated token runs once. `ndm_detectspikes` takes one
+method (it writes the group's one shared `.res`), and `ndm_extractspikes`
+takes a list only without `--resFile`, `--stage` and `--res`.
+
 ## `inputExtension`
 
 `ndm_hipass`, `ndm_bandpass`, `ndm_lfp`, `ndm_slicebinary`,

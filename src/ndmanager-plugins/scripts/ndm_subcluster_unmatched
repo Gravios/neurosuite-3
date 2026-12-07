@@ -81,6 +81,7 @@
 #////////////////////////////////////////////////////////////////////////////
 
 source ndm_functions
+NDM_ARGV=("$@")   # as called: a list of methods re-runs the step per method (ndm_for_each_method)
 
 program=$(basename "$0")
 # Method selects the dotted artifact names (.clu.<method>.N / .fet.<method>.N /
@@ -107,6 +108,7 @@ electrodeGroup=${positionals[1]:-}
 
 method=$methodOverride
 [ -z "$method" ] && method=$(read_script_parameter $session method)
+ndm_for_each_method "$method" "$0" "${NDM_ARGV[@]}"; method=$NDM_ONE_METHOD
 method=${method:-standard}
 ndm_check_method_token "$method" || { echo_error "$NDM_M_ERROR"; exit $GENERAL_ERROR; }
 

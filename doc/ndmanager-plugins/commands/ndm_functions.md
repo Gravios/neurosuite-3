@@ -122,6 +122,8 @@ reads the same settings as the main sort.
 | `ndm_input_extension default [override]` | `$inputExtension` from `override`, else the `inputExtension` parameter, else `default`; leading dots removed. `$NDM_INPUT_EXPLICIT=1` when the value was given rather than defaulted |
 | `ndm_input_missing` | Like `inputs_missing "$session.$param_ext" "$session.$inputExtension"`, except that an explicitly given input that does not exist **exits 1** with an error instead of returning 0 for a skip |
 | `ndm_parse_method "$@"` | `$NDM_METHOD` from `--method M` / `--method=M`; the other arguments in `$NDM_ARGS` |
+| `ndm_method_list VALUE` | The method tokens of `VALUE` (`a`, `a,b`, `a, b`, `[a, b]` or the reader's `['a', 'b']`), one per line, in order, each once |
+| `ndm_for_each_method VALUE SCRIPT ARGS...` | One token: `$NDM_ONE_METHOD` = it, and returns. Several: runs `SCRIPT --method TOKEN ARGS...` per token (a `--method` in `ARGS` before `--` dropped), all of them, and exits with the largest status. A step saves its arguments as `NDM_ARGV=("$@")` right after `source ndm_functions` and calls it once it has its `method` |
 | `ndm_process_spikes detect\|extract [file] [--method M] [--methodOrder N] [--inputExtension EXT] [--force]` | The driver behind [`ndm_detectspikes` / `ndm_extractspikes`](spike-detection.md) |
 
 Directory and file-name helpers used by `ndm_start` (layout

@@ -1419,6 +1419,64 @@ list_sessions()
 }
 
 
+# ── Method lists ─────────────────────────────────────────────────────────────
+# A step downstream of detection may name several methods: a session-file value
+# "standard, stderiv_C5" or [standard, stderiv_C5], or --method standard,stderiv_C5.
+# It then runs once per method, as if called with each --method in turn.
+#
+# ndm_method_list VALUE: the tokens of VALUE, one per line, in order, each once
+# (brackets, quotes, commas and blanks separate them).
+ndm_method_list()
+{
+	local v="$1" t
+	v="${v//[\[\]\'\"]/ }"; v="${v//,/ }"
+	local -A seen=()
+	for t in $v; do
+		[ -n "${seen[$t]:-}" ] && continue
+		seen[$t]=1; echo "$t"
+	done
+}
+
+# ndm_for_each_method VALUE SCRIPT [ARGS...]
+#   VALUE: the step's method (--method, else the session file); SCRIPT: the step
+#   ($0); ARGS: the arguments it was called with.
+#   One token: sets NDM_ONE_METHOD to it and returns -- the caller goes on with it.
+#   Several: runs SCRIPT once per token with --method TOKEN in front of ARGS (any
+#   --method there, before a lone --, is dropped), every token even after a
+#   failure, and EXITS with the largest exit status.
+ndm_for_each_method()
+{
+	local value="$1" script="$2"; shift 2
+	local -a toks=()
+	mapfile -t toks < <(ndm_method_list "$value")
+	if [ ${#toks[@]} -le 1 ]; then
+		NDM_ONE_METHOD="${toks[0]:-}"
+		return 0
+	fi
+	local -a args=()
+	local after=0
+	while [ $# -gt 0 ]; do
+		if [ $after = 0 ]; then
+			case "$1" in
+				--method)   shift; [ $# -gt 0 ] && shift; continue ;;
+				--method=*) shift; continue ;;
+				--)         after=1 ;;
+			esac
+		fi
+		args+=("$1"); shift
+	done
+	echo_info "$(basename "$script"): methods ${toks[*]} -- one run each"
+	local t rc st=0
+	for t in "${toks[@]}"; do
+		"${BASH:-bash}" "$script" --method "$t" "${args[@]}"; rc=$?
+		if [ $rc -ne 0 ]; then
+			echo_error "$(basename "$script") --method $t: exit status $rc"
+			[ $rc -gt $st ] && st=$rc
+		fi
+	done
+	exit $st
+}
+
 # Extract a --method / --method=M flag from an argument list (chain-of-custody).
 # Sets NDM_METHOD to the flag value (empty if absent) and NDM_ARGS to the
 # remaining positional args.  Typical use in a consumer:
@@ -1673,6 +1731,7 @@ ndm_extract_preflight()
 ndm_process_spikes()
 {
 	local mode=$1; shift
+	local -a _argv=("$@")
 	case "$mode" in
 		detect|extract) : ;;
 		*) echo_error "ndm_process_spikes: bad mode '$mode'"; exit $GENERAL_ERROR ;;
@@ -1836,6 +1895,19 @@ ndm_process_spikes()
 	# ndm_detectspikes and ndm_extractspikes read independent configuration.
 	method=$methodOverride
 	[ -z "$method" ] && method=$(read_script_parameter $session method)
+	# A list of methods: extraction runs once per method; detection writes the
+	# one shared .res, so it takes one.
+	if [ $(ndm_method_list "$method" | wc -l) -gt 1 ]; then
+		if [ "$mode" = detect ]; then
+			echo_error "ndm_detectspikes takes one method (it writes the shared .res): got '$method'"
+			exit $GENERAL_ERROR
+		fi
+		if [ -n "$resFile$stageGiven$resOverride" ]; then
+			echo_error "a list of methods ('$method') is not taken with --resFile, --stage or --res: name one --method"
+			exit $GENERAL_ERROR
+		fi
+	fi
+	ndm_for_each_method "$method" "$0" "${_argv[@]}"; method=$NDM_ONE_METHOD
 	method=${method:-standard}
 	# A method token is <family>[_<kind><order>] (stderiv_C4): the family picks the
 	# engine, the kind says whether the session's custom sdiffPairs pattern is applied

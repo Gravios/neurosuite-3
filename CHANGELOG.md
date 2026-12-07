@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-07 | [steps downstream of detection take a list of methods](#2026-12-07--steps-downstream-of-detection-take-a-list-of-methods) |
 | 2026-12-07 | [ndm_detectspikes: recenterTopChannels re-centres on each spike's strongest channels](#2026-12-07--ndm_detectspikes-recentertopchannels-re-centres-on-each-spikes-strongest-channels) |
 | 2026-12-06 | [ndm_extractspikes: --resFile cuts at any .res as it is](#2026-12-06--ndm_extractspikes---resfile-cuts-at-any-res-as-it-is) |
 | 2026-12-06 | [ndm_extractspikes: --resMethod names the .res to cut at](#2026-12-06--ndm_extractspikes---resmethod-names-the-res-to-cut-at) |
@@ -466,6 +467,37 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-07 — steps downstream of detection take a list of methods
+
+`method` may name several methods: `[standard, stderiv_C5]` or `"standard, stderiv_C5"` in the session file, or `--method standard,stderiv_C5`. The step then runs once per method, as if called with each `--method` in turn. This applies to `ndm_extractspikes`, `ndm_pca`, `ndm_refeaturize`, `ndm_reextractspikes`, `ndm_alignspikes`, `ndm_klustakwik`, `ndm_subcluster_unmatched`, `ndm_decomposecollisions` and `ndm_applydrift`.
+
+<details>
+<summary>Details</summary>
+
+**Why.** A session clustered in a hybrid of two spaces needs the waveforms, features and per-group files of both. Each step took one method, so the session file named one and the other had to be run by hand with `--method`, or `--allMethods` for extraction only.
+
+**What changed.**
+- `ndm_functions`:
+  - `ndm_method_list VALUE` gives the tokens of any spelling (commas, blanks, brackets, the YAML reader's `['a', 'b']`), in order, each once.
+  - `ndm_for_each_method VALUE SCRIPT ARGS...` returns the one token in `NDM_ONE_METHOD`. For several, it re-runs `SCRIPT --method TOKEN ARGS...` per token, dropping a `--method` in `ARGS` before a lone `--` and keeping what follows it. Every token runs even after a failure, and it exits with the largest status.
+- Each listed step saves `NDM_ARGV=("$@")` right after `source ndm_functions` and calls the dispatcher where it resolves `method`, before validating the token.
+- `ndm_applydrift` gains `--method` (`ndm_parse_method`) and resolves its method before checking its inputs.
+- `ndm_process_spikes`: `ndm_extractspikes` splits a list. `ndm_detectspikes` refuses one, since it writes the one shared `.res`. A list with `--resFile`, `--stage` or `--res` is refused.
+- docs: parameters.md ("A list of methods"), commands/ndm_functions.md.
+
+**Checked.**
+- New `test_method_list.sh` (36 checks):
+  - every spelling of a list;
+  - the dispatcher: a single token is returned without a re-run; the argument handling; every token runs after a failure, with the largest exit status;
+  - `ndm_extractspikes` with stand-in engines writes one `.spk` per method from a session-file list and from `--method a,b`; `ndm_detectspikes` and `--resFile` refuse a list;
+  - all eight downstream steps split a session-file list and a `--method` list;
+  - NEGATIVE CONTROLS: one method runs every step once, and extraction writes one `.spk`.
+- The 15 other script tests that run these steps pass (`test_extract_*`, `test_pca_force`, `test_redetect_params`, `test_ndm_cli`, `test_yaml_write`, …).
+
+</details>
 
 ---
 

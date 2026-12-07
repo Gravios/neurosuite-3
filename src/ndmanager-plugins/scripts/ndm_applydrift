@@ -33,15 +33,24 @@
 #////////////////////////////////////////////////////////////////////////////
 
 source ndm_functions
+NDM_ARGV=("$@")   # as called: a list of methods re-runs the step per method (ndm_for_each_method)
 
 program=$(basename $0)
+ndm_parse_method "$@"; set -- "${NDM_ARGS[@]}"
 if [ $# -gt 10 ]; then
-    echo_error "usage: $program [parameter-file] [source-group] [target-groups...]"
+    echo_error "usage: $program [parameter-file] [source-group] [target-groups...] [--method M[,M...]]"
     exit $GENERAL_ERROR
 fi
 
 ndm_resolve_session "$@"
 [ "$NDM_SHIFTED" = 0 ] && set -- "$session" "$@"
+
+# Chain-of-custody method: the drift-adaptive re-clustering must read the same
+# feature space the session was sorted in.  Default standard.  A list of methods
+# runs the step once per method (before any input is checked).
+method=${NDM_METHOD:-$(read_script_parameter "$session" method)}
+check_optional_variable $method || method=
+ndm_for_each_method "$method" "$0" "${NDM_ARGV[@]}"; method=${NDM_ONE_METHOD:-standard}
 
 print_header "$session - Applying probe drift to sibling spike groups"
 
@@ -81,10 +90,6 @@ check_optional_variable $minChunkSec || minChunkSec=30.0
 runKlustaKwik=$(read_script_parameter "$session" runKlustaKwik)
 check_optional_variable $runKlustaKwik || runKlustaKwik=false
 
-# Chain-of-custody method: the drift-adaptive re-clustering must read the same
-# feature space the session was sorted in.  Default standard.
-method=$(read_script_parameter "$session" method)
-check_optional_variable $method || method=standard
 
 samplingRate=$(yaml_read "$session" "//acquisitionSystem/samplingRate")
 nSpikeGroups=$(yaml_count "$session" "//spikeDetection/channelGroups/group")
