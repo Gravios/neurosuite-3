@@ -40,7 +40,6 @@ set(_ndm_bin_test_write_errors
     PROCESS_MEDIANFILTER_BIN          process_medianfilter
     PROCESS_MERGEFEATURES_BIN         process_mergefeatures)
 set(_ndm_bin_test_butterworth PROCESS_BUTTERWORTH_BIN  process_butterworth)
-set(_ndm_bin_test_decomposecollisions_gpu PROCESS_DECOMPOSECOLLISIONS_BIN process_decomposecollisions_cpu)
 set(_ndm_bin_test_extract_alignment
     PROCESS_EXTRACTSPIKES_BIN         process_extractspikes
     PROCESS_EXTRACTSPIKES_SDIFF_BIN   process_extractspikes_sdiff
@@ -143,6 +142,18 @@ while(_ndm_sycl_host_twins)
     string(TOUPPER "${_twin}" _tv)
     list(APPEND _ndm_sycl_host_env "${_tv}_BIN=$<TARGET_FILE:${_twin}>")
 endwhile()
+# test_decomposecollisions_gpu.py: the GPU build when there is one (CUDA or
+# SYCL), else the CPU build (where --gpu 1 runs on the CPU too).
+if(TEST ndm_test_decomposecollisions_gpu)
+    if(TARGET process_decomposecollisions)
+        set(_pdc_bin process_decomposecollisions)
+    else()
+        set(_pdc_bin process_decomposecollisions_cpu)
+    endif()
+    set_property(TEST ndm_test_decomposecollisions_gpu APPEND PROPERTY
+        ENVIRONMENT "PROCESS_DECOMPOSECOLLISIONS_BIN=$<TARGET_FILE:${_pdc_bin}>")
+endif()
+
 # test_sycl_host_fallbacks.py: the twins with no GPU, and with no fp64.
 if(_ndm_sycl_host_env)
     set_property(TEST ndm_test_sycl_host_fallbacks APPEND PROPERTY ENVIRONMENT ${_ndm_sycl_host_env})

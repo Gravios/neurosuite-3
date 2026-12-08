@@ -31,7 +31,10 @@ struct MfSycl {
     size_t inCap = 0, outCap = 0, winCap = 0;
     bool tried = false;
 };
-MfSycl g;
+// Never destroyed (allocated, not a static object): a SYCL object destroyed during static
+// destruction, as after an exit() on an error, may outlive the SYCL runtime.  The normal
+// end of the program releases it explicitly.
+MfSycl& g = *new MfSycl();
 
 // Device buffer of at least n elements (replaced when too small).
 bool ensure(short*& p, size_t& cap, size_t n)

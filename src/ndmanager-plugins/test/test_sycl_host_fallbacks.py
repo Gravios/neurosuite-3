@@ -144,8 +144,9 @@ def main():
                 check("2. ... the GPU result equals it", gpu is not None and nogpu is not None
                       and np.array_equal(gpu, nogpu))
             else:
-                _, _, cpu = run(binary, tmp, {}, [FORCE_CPU.get(prog, "-c")])
-                check("2. ... identical to -c", nogpu is not None and cpu is not None
+                force = FORCE_CPU.get(prog, "-c")
+                _, _, cpu = run(binary, tmp, {}, [force])
+                check(f"2. ... identical to {force}", nogpu is not None and cpu is not None
                       and np.array_equal(nogpu, cpu))
             if double_args is not None:
                 rc, log, nofp64 = run(binary, tmp, {"NS_SYCL_HOST_NO_FP64": "1"}, double_args)

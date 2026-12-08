@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-08 | [Plugins' SYCL backends audit: the GPU build tested, adapters deployed, messages, exit](#2026-12-08--plugins-sycl-backends-audit-the-gpu-build-tested-adapters-deployed-messages-exit) |
 | 2026-12-08 | [KiloKlustaKwik audit: whole-file replaces, the .spk released before the shift commit, Windows errno](#2026-12-08--kiloklustakwik-audit-whole-file-replaces-the-spk-released-before-the-shift-commit-windows-errno) |
 | 2026-12-08 | [Plugins roadmap: a GPU kernel layer and AdaptiveCpp for future consideration](#2026-12-08--plugins-roadmap-a-gpu-kernel-layer-and-adaptivecpp-for-future-consideration) |
 | 2026-12-08 | [process_decomposecollisions screens on an Intel GPU (SYCL)](#2026-12-08--process_decomposecollisions-screens-on-an-intel-gpu-sycl) |
@@ -498,6 +499,33 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-08 — Plugins' SYCL backends audit: the GPU build tested, adapters deployed, messages, exit
+
+An audit of the plugins' SYCL backends:
+
+- **The real GPU path of `process_decomposecollisions` was never tested by ctest.** `ndm_test_decomposecollisions_gpu` ran `process_decomposecollisions_cpu` even in a CUDA or SYCL build, so `--gpu 1` ran on the CPU there. It now runs `process_decomposecollisions` when the build has it.
+- **A plugins-only SYCL build installed without the SYCL adapters.** The Windows install copies the Unified Runtime adapters (`ur_*.dll`) when Klusters or KiloKlustaKwik is a SYCL build; a build of the plugins alone with `icx` got none, and its GPU paths would find no device. The condition is now any SYCL build (`ns_gpu_sycl_enabled`).
+- **SYCL device messages went to standard output** in every program, also in `process_decomposecollisions`, which reports on standard error. `nsSyclOpenGpu` takes the stream; that program passes `stderr`.
+- **SYCL objects at exit.** The queues and buffers that `process_medianfilter`, `process_spikegrouper` and `process_decomposecollisions` keep for the run were static objects; after an `exit()` on an error they were destroyed during static destruction, possibly after the SYCL runtime. They are now allocated and never destroyed; the normal end still releases them.
+- `test_sycl_host_fallbacks.py` names the force-CPU option it used (`--cpu` for `process_spikegrouper`, not `-c`).
+
+<details>
+<summary>Left as they are (follow-ups)</summary>
+
+- The Metal and SYCL paths of `process_medianthreshold` and `process_spikegrouper` each read the medians off the histograms with their own copy of the same few lines, and the CUDA `process_butterworth` kernel maps units to (channel, block) itself instead of calling `bwUnit`. Sharing them means changing Metal and CUDA files, which cannot be compiled here; the kernel layer on the roadmap (`doc/dev/PLUGINS-ROADMAP.md`) is where they would meet.
+- `process_decomposecollisions` copies all of a group's waveforms to the GPU at once (as its CUDA path does); a group past the GPU's single-allocation limit (about 4 GB on Intel GPUs) falls back to the CPU screen, with a message. Chunking would remove the limit.
+- `build_invariants` 11(a) finds GCC-style flags by looking three lines up for a guard; a reformatted `CMakeLists.txt` may need it adjusted.
+
+</details>
+
+<details>
+<summary>Checked</summary>
+
+The ndmanager-plugins SYCL tests (`ndm_test_*_syclhost`, `ndm_test_sycl_host_fallbacks`, `ndm_test_medianthreshold_sycl`, `ndm_test_spikegrouper_sycl`, `ndm_test_decomposecollisions_gpu`) and `build_invariants` pass. Not compiled with DPC++ here.
+
+</details>
+
 
 ## 2026-12-08 — KiloKlustaKwik audit: whole-file replaces, the .spk released before the shift commit, Windows errno
 

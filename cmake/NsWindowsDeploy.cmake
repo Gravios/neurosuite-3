@@ -71,10 +71,8 @@ function(ns_windows_deploy)
         list(APPEND _dirs ${_oneapi_dirs})
     endif()
 
-    set(_sycl OFF)
-    if(USE_SYCL AND (TARGET klusters OR TARGET KiloKlustaKwik_sycl))
-        set(_sycl ON)
-    endif()
+    # Any SYCL build (Klusters, KiloKlustaKwik, the plugins) needs the adapters.
+    ns_gpu_sycl_enabled(_sycl)
 
     # Variables are baked into the install script; ${CMAKE_INSTALL_PREFIX} and
     # the configuration are resolved when `cmake --install` runs.

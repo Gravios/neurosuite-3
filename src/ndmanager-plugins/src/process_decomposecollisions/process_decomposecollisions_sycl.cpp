@@ -18,7 +18,10 @@
 #include <optional>
 
 namespace {
-std::optional<sycl::queue> g_q;
+// Never destroyed (allocated, not a static object): a SYCL object destroyed during static
+// destruction, as after an exit() on an error, may outlive the SYCL runtime.  The normal
+// end of the program releases it explicitly.
+std::optional<sycl::queue>& g_q = *new std::optional<sycl::queue>();
 bool g_tried = false;
 }  // namespace
 
@@ -26,7 +29,7 @@ bool pdcSyclAvailable(bool verbose)
 {
     if (!g_tried) {
         g_tried = true;
-        g_q = nsSyclOpenGpu(verbose, false);
+        g_q = nsSyclOpenGpu(verbose, false, stderr);   // this program reports on stderr
     }
     return g_q.has_value();
 }
