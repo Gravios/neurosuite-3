@@ -84,6 +84,13 @@ void MappedFile::adviseSequential() const
 #endif
 }
 
+void MappedFile::adviseRandom() const
+{
+#if !defined(_WIN32)
+    if (view) ::madvise(view, static_cast<size_t>(bytes), MADV_RANDOM);
+#endif
+}
+
 void MappedFile::close()
 {
 #if defined(_WIN32)

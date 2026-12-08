@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-08 | [libneurosuite-core: MappedFile can advise random access](#2026-12-08--libneurosuite-core-mappedfile-can-advise-random-access) |
 | 2026-12-07 | [Windows: a 32-bit configure stops at once and says to use the x64 prompt](#2026-12-07--windows-a-32-bit-configure-stops-at-once-and-says-to-use-the-x64-prompt) |
 | 2026-12-07 | [style: ndmanager-plugins programs (Python annotations, shell arithmetic and locals)](#2026-12-07--style-ndmanager-plugins-programs-python-annotations-shell-arithmetic-and-locals) |
 | 2026-12-07 | [ndm_applydrift and collision_viewer run on Python 3.10 / 3.11 again](#2026-12-07--ndm_applydrift-and-collision_viewer-run-on-python-310--311-again) |
@@ -489,6 +490,22 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-08 — libneurosuite-core: MappedFile can advise random access
+
+`neurosuite::core::MappedFile` had only the sequential read hint. A program that reads a mapped file in scattered pieces (KiloKlustaKwik's time-shift probe reads single spikes from the `.spk` in cluster order) wants the opposite hint, so the system reads the page it needs and not a read-ahead window around it.
+
+<details>
+<summary>Details</summary>
+
+**What changed.**
+- `mappedfile.hpp` / `mappedfile.cpp`: `MappedFile::adviseRandom()`, `madvise(MADV_RANDOM)` on POSIX; a no-op on Windows and on failure, as `adviseSequential()`.
+
+**Checked.**
+- `core_test_mappedfile`: the advice leaves the mapping's size and bytes as they were.
+
+</details>
+
 
 ## 2026-12-07 — Windows: a 32-bit configure stops at once and says to use the x64 prompt
 

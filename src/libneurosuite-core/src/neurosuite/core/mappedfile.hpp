@@ -10,6 +10,7 @@
 //   neurosuite::core::MappedFile m;
 //   if (!m.open(path, &err)) { ... err ... }
 //   m.adviseSequential();                       // a hint; no-op on Windows
+//                                               // (adviseRandom for scattered reads)
 //   const auto* p = static_cast<const int16_t*>(m.data());   m.size() bytes
 //
 // An empty file opens successfully with size() 0 and data() nullptr (neither
@@ -47,6 +48,11 @@ public:
     /** Tells the OS the mapping will be read front to back (madvise
      *  MADV_SEQUENTIAL).  Only a hint: a no-op on Windows and on failure. */
     void adviseSequential() const;
+
+    /** Tells the OS the mapping will be read in scattered pieces (madvise
+     *  MADV_RANDOM), so a page fault reads that page and not a whole
+     *  read-ahead window.  Only a hint: a no-op on Windows and on failure. */
+    void adviseRandom() const;
 
     const void*  data() const { return view; }
     std::int64_t size() const { return bytes; }

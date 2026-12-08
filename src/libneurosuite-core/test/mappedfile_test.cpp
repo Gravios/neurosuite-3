@@ -56,6 +56,8 @@ int main()
     check(m.data() && std::memcmp(m.data(), bytes.data(), bytes.size()) == 0,
           "its bytes are the file's bytes (CR, LF, 0x1A, NUL untouched)");
     m.adviseSequential();
+    m.adviseRandom();
+    check(m.size() == static_cast<std::int64_t>(bytes.size()), "advice leaves the mapping as it was");
     check(neurosuite::core::fileSize64(full) == static_cast<std::int64_t>(bytes.size()),
           "fileSize64 agrees");
 
