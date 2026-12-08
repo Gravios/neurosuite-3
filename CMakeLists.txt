@@ -295,6 +295,7 @@ if(NS_INSTALL_DEPS)
                 build-essential cmake ninja-build pkg-config git
                 qt6-base-dev qt6-tools-dev libqt6svg6-dev
                 libgl-dev libxkbcommon-dev libxcb-cursor0
+                qt6-wayland
                 libyaml-cpp-dev libgsl-dev
                 libsamplerate0-dev
                 libavcodec-dev libavformat-dev libavutil-dev libswscale-dev

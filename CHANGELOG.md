@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-08 | [The GUIs on Wayland and over ssh: qt6-wayland installed, INSTALL.md section](#2026-12-08--the-guis-on-wayland-and-over-ssh-qt6-wayland-installed-installmd-section) |
 | 2026-12-08 | [Klusters: the Preferences dialog opens twice as wide](#2026-12-08--klusters-the-preferences-dialog-opens-twice-as-wide) |
 | 2026-12-08 | [NDManager shows file dates in ISO 8601](#2026-12-08--ndmanager-shows-file-dates-in-iso-8601) |
 | 2026-12-08 | [The ndm steps use a decimal point whatever the locale](#2026-12-08--the-ndm-steps-use-a-decimal-point-whatever-the-locale) |
@@ -505,6 +506,21 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-08 — The GUIs on Wayland and over ssh: qt6-wayland installed, INSTALL.md section
+
+The GUIs on Wayland and from another machine: `-DNS_INSTALL_DEPS=ON` now installs Qt's Wayland platform plugin (`qt6-wayland`) on Linux, so Klusters, NeuroScope and NDManager run natively on a Wayland desktop instead of falling back to XWayland, and INSTALL.md has a section on running them over ssh.
+
+<details>
+<summary>Details</summary>
+
+- `CMakeLists.txt` (the apt list of `NS_INSTALL_DEPS`) and the prerequisites comment of `scripts/build-neurosuite.sh`: `qt6-wayland`.
+- `doc/INSTALL.md`, "Wayland, and the programs over ssh": native Wayland (window sizes are restored, positions are the desktop's); `waypipe ssh user@host klusters` (with `-c lz4` or `-c zstd` on a slow link, `qt6-wayland` on the remote machine); `ssh -X` with `QT_QPA_PLATFORM=xcb`; a remote desktop such as ThinLinc.
+
+**Not tested here:** this workspace has no display; neither Wayland nor the ssh routes are covered by the automated tests.
+
+</details>
+
 
 ## 2026-12-08 — Klusters: the Preferences dialog opens twice as wide
 

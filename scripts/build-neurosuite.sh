@@ -25,7 +25,7 @@
 #   # Core build tools and libraries
 #   sudo apt-get install -y \
 #       build-essential cmake ninja-build git pkg-config \
-#       qt6-base-dev libgl-dev libxkbcommon-dev libxcb-cursor0 \
+#       qt6-base-dev libgl-dev libxkbcommon-dev libxcb-cursor0 qt6-wayland \
 #       libyaml-cpp-dev libgsl-dev libsamplerate0-dev \
 #       libavcodec-dev libavformat-dev libavutil-dev libswscale-dev \
 #       ffmpeg python3

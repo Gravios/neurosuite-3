@@ -51,6 +51,26 @@ command -v ndm_hipass   # the pipeline steps are on PATH too
 For a system-wide install use `-DCMAKE_INSTALL_PREFIX=/usr/local` and
 `sudo cmake --install build`.
 
+### Wayland, and the programs over ssh
+
+Klusters, NeuroScope and NDManager run natively on a Wayland desktop when Qt's
+Wayland platform plugin is installed (`qt6-wayland`; `-DNS_INSTALL_DEPS=ON`
+installs it). Without it they run through XWayland, which works too. They draw
+with Qt's 2D painter, not OpenGL. Under Wayland the desktop places windows, so
+a window's saved size is restored but not its position.
+
+From another machine, three ways (none is covered by the automated tests):
+
+- **waypipe** (both machines on Wayland): install `waypipe` on both, then
+  `waypipe ssh user@host klusters`. It forwards the program's window over ssh;
+  on a slow link compress it, `waypipe -c lz4 ssh …` (or `-c zstd`). The remote
+  machine needs `qt6-wayland`.
+- **X11 forwarding** (works from any X11 or Wayland desktop): `ssh -X user@host`,
+  then `QT_QPA_PLATFORM=xcb klusters`. On a Wayland desktop the window is shown
+  through XWayland.
+- **A remote desktop** (ThinLinc, X2Go, VNC): the programs run in the remote
+  session as on a local one.
+
 ---
 
 ## Windows
