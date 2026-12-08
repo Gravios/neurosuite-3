@@ -23,7 +23,7 @@ standard error giving their run time by stage and the path they ran on, e.g.
 (`process_medianthreshold` with `-v` only); run once as is and once with the
 force-CPU option (`-c`, `--cpu` for `process_spikegrouper`, `--gpu 0` for
 `process_decomposecollisions`) to compare. A stage "on … GPU" includes its copies
-to and from the device.
+to and from the device. `ndm_start` logs each step's duration.
 
 **Checking a backend on your machine.** `ctest -R klusters_test_gpu_parity --output-on-failure`
 runs Klusters' core-cut and PCA-refine kernels on the backend the dispatcher picks and

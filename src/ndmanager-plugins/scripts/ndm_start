@@ -401,8 +401,12 @@ dispatch_graph_per_session()
 		# Skip plugins whose inputs aren't present rather than failing the
 		# whole pipeline; individual plugins also self-report via
 		# inputs_missing.
+		local t0 status
+		t0=$(ndm_now)
 		"$plugin" $session
-		step_completed "$plugin" || {
+		status=$?
+		echo_info "$plugin ($session): $(ndm_elapsed $t0)"
+		step_completed "$plugin" $status || {
 			echo_warning "'$plugin' failed for session '$session'; continuing"
 		}
 	done
@@ -424,8 +428,12 @@ dispatch_graph_per_directory()
 			echo_warning "plugin '$plugin' not found on PATH; skipping"
 			continue
 		fi
+		local t0 status
+		t0=$(ndm_now)
 		"$plugin" $directory
-		step_completed "$plugin" || {
+		status=$?
+		echo_info "$plugin ($directory): $(ndm_elapsed $t0)"
+		step_completed "$plugin" $status || {
 			echo_warning "'$plugin' failed for '$directory'; continuing"
 		}
 	done

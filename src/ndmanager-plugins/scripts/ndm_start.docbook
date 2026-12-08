@@ -53,6 +53,15 @@
 		</variablelist>
 
 		<para>
+			After each step, <command>ndm_start</command> logs how long it took (for example
+			<literal>ndm_hipass (session): 2 min 14.3 s</literal>).  The processing programs with a
+			GPU path (<command>process_butterworth</command>, <command>process_medianfilter</command>,
+			<command>process_spikegrouper</command>, <command>process_decomposecollisions</command>,
+			and <command>process_medianthreshold</command> with <option>-v</option>) end with a line
+			on standard error giving their own time by stage and the path they ran on (CPU, or which
+			GPU), so a GPU and a CPU run can be compared from the logs.
+		</para>
+		<para>
 			Refer to the Help tab for <command>ndm_start</command> in <command>NDManager</command> for more details.
 		</para>
 		<para>

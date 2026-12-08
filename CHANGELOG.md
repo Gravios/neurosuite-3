@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-08 | [ndm_start logs each step's duration](#2026-12-08--ndm_start-logs-each-steps-duration) |
 | 2026-12-08 | [The GPU programs log their time by stage and the path they ran on](#2026-12-08--the-gpu-programs-log-their-time-by-stage-and-the-path-they-ran-on) |
 | 2026-12-08 | [process_decomposecollisions screens large groups on the GPU in chunks](#2026-12-08--process_decomposecollisions-screens-large-groups-on-the-gpu-in-chunks) |
 | 2026-12-08 | [Plugins' SYCL backends audit: the GPU build tested, adapters deployed, messages, exit](#2026-12-08--plugins-sycl-backends-audit-the-gpu-build-tested-adapters-deployed-messages-exit) |
@@ -501,6 +502,21 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-08 — ndm_start logs each step's duration
+
+`ndm_start` logs how long each step took, after the step (`ndm_hipass (session): 2 min 14.3 s`), for the per-session and the per-directory steps alike.
+
+<details>
+<summary>Details</summary>
+
+- `ndm_functions`: `ndm_now` (seconds since the epoch, with microseconds from bash 5's `EPOCHREALTIME`, its decimal comma in a German locale turned into a point; whole seconds with an older bash, as macOS's 3.2) and `ndm_elapsed` ("12.3 s", or "2 min 05.5 s").
+- `ndm_start`: both dispatch loops time each step and pass its exit status on to `step_completed` as before. Man page; `doc/gpu/README.md` mentions it.
+
+**Checked.** `ndm_test_step_timing` (new): `ndm_now` is a number with a decimal point; 12.34 s and 125.5 s ago format as above; without `EPOCHREALTIME` it still works; both loops of `ndm_start` time their steps; NEGATIVE CONTROL: a start in the future gives 0.0 s, not a negative time. The `ndm_start` tests pass.
+
+</details>
+
 
 ## 2026-12-08 — The GPU programs log their time by stage and the path they ran on
 

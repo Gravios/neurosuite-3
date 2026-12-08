@@ -1157,6 +1157,30 @@ test_time_delta()
 	echo ""|awk "{if ($dt<$max&&$dt>-$max) exit $GENERAL_ERROR}"
 }
 
+# Wall-clock time for step timing: seconds since the epoch, with microseconds
+# where bash has EPOCHREALTIME (bash 5; its decimal mark follows the locale, a
+# comma in de_DE, so it is turned into a point), whole seconds otherwise.
+#  usage: t0=$(ndm_now); ...; echo "done in $(ndm_elapsed $t0)"
+ndm_now()
+{
+	if [ -n "${EPOCHREALTIME:-}" ]
+	then
+		echo "${EPOCHREALTIME/,/.}"
+	else
+		date +%s
+	fi
+}
+
+# Time since a ndm_now value: "12.3 s", or "2 min 03.4 s" past a minute.
+ndm_elapsed()
+{
+	LC_ALL=C awk -v a="$1" -v b="$(ndm_now)" 'BEGIN {
+		d = b - a; if (d < 0) d = 0
+		if (d < 60) printf "%.1f s", d
+		else printf "%d min %04.1f s", int(d / 60), d - 60 * int(d / 60)
+	}'
+}
+
 # Split directory name into meaningful parts: prefix-date[-description]-suffix
 # Possible parts include: prefix, date, description, suffix. See manpage for ndm_start for file naming
 # conventions.
