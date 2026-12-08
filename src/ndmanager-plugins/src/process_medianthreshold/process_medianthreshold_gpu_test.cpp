@@ -1,11 +1,25 @@
-// process_medianthreshold's Metal path (process_medianthreshold_metal.cpp)
+// process_medianthreshold's GPU median paths (Metal: process_medianthreshold_
+// metal.cpp; SYCL: process_medianthreshold_sycl.cpp, built with USE_SYCL)
 // against the CPU path's definition of the median (medianOf: middle value,
 // or the mean of the two middle values) on data put through the program's
 // in-place |x|.  Exact equality is required.  Covers odd and even frame
 // counts, -32768 and 32767, constant channels, a single frame, many
 // channels, and data split over many staging chunks.  Prints SKIPPED (exit
-// 0) with no Metal device; registered as ndm_test_medianthreshold_metal.
+// 0) with no GPU; registered as ndm_test_medianthreshold_metal, and as
+// ndm_test_medianthreshold_sycl (in a build without DPC++, against the host
+// stand-in for SYCL, test/sycl_host).
+#if defined(USE_SYCL)
+#include "process_medianthreshold_sycl.h"
+#define GPU_NAME "SYCL"
+#define gpuChannelMedians syclChannelMedians
+static bool gpuPresent() { return syclMedianThresholdGpuPresent(); }
+#else
 #include "process_medianthreshold_metal.h"
+#include <neurosuite/gpu/metalcontext.h>
+#define GPU_NAME "Metal"
+#define gpuChannelMedians metalChannelMedians
+static bool gpuPresent() { return neurosuite::gpu::MetalContext::instance() != nullptr; }
+#endif
 
 #include <algorithm>
 #include <chrono>
@@ -13,8 +27,6 @@
 #include <cstdlib>
 #include <random>
 #include <vector>
-
-#include <neurosuite/gpu/metalcontext.h>
 
 namespace {
 
@@ -60,9 +72,9 @@ void runCase(const char* name, long long frames, int nChannels, unsigned seed,
         }
 
     std::vector<long double> gpu;
-    const bool ran = metalChannelMedians(data.data(), frames, nChannels, gpu, false, chunkBytes);
+    const bool ran = gpuChannelMedians(data.data(), frames, nChannels, gpu, false, chunkBytes);
     char label[160];
-    std::snprintf(label, sizeof label, "%s: the Metal path runs", name);
+    std::snprintf(label, sizeof label, "%s: the " GPU_NAME " path runs", name);
     check(ran && gpu.size() == static_cast<std::size_t>(nChannels), label);
     if (!ran) return;
 
@@ -82,8 +94,8 @@ void runCase(const char* name, long long frames, int nChannels, unsigned seed,
 
 int main()
 {
-    if (!neurosuite::gpu::MetalContext::instance()) {
-        std::printf("SKIPPED: no Metal device on this machine\n");
+    if (!gpuPresent()) {
+        std::printf("SKIPPED: no " GPU_NAME " device on this machine\n");
         return 0;
     }
     const std::size_t big = std::size_t(64) << 20;
@@ -107,9 +119,9 @@ int main()
         for (short& v : data) v = programAbs(static_cast<short>(int(rng() % 2001) - 1000));
         std::vector<long double> med;
         const auto t0 = std::chrono::steady_clock::now();
-        metalChannelMedians(data.data(), frames, nch, med, false);
+        gpuChannelMedians(data.data(), frames, nch, med, false);
         const double s = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
-        std::printf("  ....  timing  Metal medians, %d ch x %lld samples: %.3f s\n", nch, frames, s);
+        std::printf("  ....  timing  " GPU_NAME " medians, %d ch x %lld samples: %.3f s\n", nch, frames, s);
     }
 
     std::printf("\n%s (%d failure%s)\n", failures ? "FAILED" : "ALL PASS",

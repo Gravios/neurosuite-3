@@ -1,5 +1,7 @@
 include(CheckLanguage)
 check_language(CUDA)
+ns_gpu_sycl_enabled(_mt_sycl)
+set(_mt_cpu_only FALSE)
 
 if(CMAKE_CUDA_COMPILER)
     enable_language(CUDA)
@@ -35,11 +37,23 @@ elseif(TARGET Neurosuite::metal)
     target_compile_definitions(process_medianthreshold PRIVATE USE_METAL)
     target_link_libraries(process_medianthreshold PRIVATE Neurosuite::metal)
     message(STATUS "process_medianthreshold: Metal build")
+elseif(_mt_sycl)
+    # Intel GPU (SYCL, icpx / icx): the kernel file alone is compiled with
+    # -fsycl; with no device the program uses its CPU path.
+    add_executable(process_medianthreshold process_medianthreshold.cpp)
+    ns_gpu_add_sycl(process_medianthreshold process_medianthreshold_sycl.cpp)
+    target_include_directories(process_medianthreshold PRIVATE "${NDM_SYCL_COMMON_DIR}")
+    message(STATUS "process_medianthreshold: SYCL build")
 else()
     add_executable(process_medianthreshold process_medianthreshold.cpp)
+    set(_mt_cpu_only TRUE)
     message(STATUS "process_medianthreshold: CPU build")
 endif()
 target_compile_features(process_medianthreshold PRIVATE cxx_std_20)
+if(_mt_cpu_only)
+    # The SYCL path against the host stand-in, for the tests (NdmSyclHost.cmake).
+    ndm_sycl_host_twin(process_medianthreshold process_medianthreshold_sycl.cpp)
+endif()
 install(TARGETS process_medianthreshold DESTINATION "${CMAKE_INSTALL_BINDIR}")
 add_manpage(process_medianthreshold)
 
@@ -47,12 +61,30 @@ add_manpage(process_medianthreshold)
 # Metal device).
 if(NS_BUILD_TESTS AND TARGET Neurosuite::metal AND NOT CMAKE_CUDA_COMPILER)
     add_executable(process_medianthreshold_metal_test
-        process_medianthreshold_metal_test.cpp
+        process_medianthreshold_gpu_test.cpp
         process_medianthreshold_metal.cpp)
     ns_metal_embed(process_medianthreshold_metal_test medianthreshold_kernels process_medianthreshold.metal)
     target_compile_features(process_medianthreshold_metal_test PRIVATE cxx_std_20)
     target_link_libraries(process_medianthreshold_metal_test PRIVATE Neurosuite::metal)
     add_test(NAME ndm_test_medianthreshold_metal COMMAND process_medianthreshold_metal_test)
     set_tests_properties(ndm_test_medianthreshold_metal PROPERTIES
+        SKIP_REGULAR_EXPRESSION "SKIPPED" LABELS "ndmanager-plugins")
+endif()
+
+# The SYCL path against the CPU path's median, exactly: built with DPC++ in a
+# SYCL build (SKIPPED without a GPU), else against the host stand-in.
+if(NS_BUILD_TESTS AND (_mt_sycl OR _mt_cpu_only))
+    add_executable(process_medianthreshold_sycl_test process_medianthreshold_gpu_test.cpp)
+    target_include_directories(process_medianthreshold_sycl_test PRIVATE "${NDM_SYCL_COMMON_DIR}")
+    if(_mt_sycl)
+        ns_gpu_add_sycl(process_medianthreshold_sycl_test process_medianthreshold_sycl.cpp)
+    else()
+        target_sources(process_medianthreshold_sycl_test PRIVATE process_medianthreshold_sycl.cpp)
+        target_include_directories(process_medianthreshold_sycl_test BEFORE PRIVATE "${NDM_SYCL_HOST_DIR}")
+        target_compile_definitions(process_medianthreshold_sycl_test PRIVATE USE_SYCL)
+    endif()
+    target_compile_features(process_medianthreshold_sycl_test PRIVATE cxx_std_20)
+    add_test(NAME ndm_test_medianthreshold_sycl COMMAND process_medianthreshold_sycl_test)
+    set_tests_properties(ndm_test_medianthreshold_sycl PROPERTIES
         SKIP_REGULAR_EXPRESSION "SKIPPED" LABELS "ndmanager-plugins")
 endif()

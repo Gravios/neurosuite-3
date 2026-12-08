@@ -14,7 +14,9 @@
 // What it cannot check: that the real SYCL headers accept the calls, and the
 // device-code rules (no exceptions, recursion or virtual calls in a kernel,
 // by-value captures); those need DPC++ (icpx / icx).  Keep the backends to the
-// calls this file declares, in the forms the SYCL 2020 specification gives.
+// calls this file declares, in the forms the SYCL 2020 specification gives
+// (queue, device aspects and info, malloc_device / free, memcpy / memset /
+// fill, parallel_for over range<1> and range<2>, atomic_ref::fetch_add).
 //
 // Environment, to exercise the fallbacks:
 //   NS_SYCL_HOST_NO_GPU=1    the gpu_selector finds no device (queue throws)
@@ -23,6 +25,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -154,6 +157,24 @@ public:
 
     void wait() {}
     void wait_and_throw() {}
+};
+
+enum class memory_order { relaxed, acquire, release, acq_rel, seq_cst };
+enum class memory_scope { work_item, sub_group, work_group, device, system };
+namespace access {
+enum class address_space { global_space, local_space, constant_space, private_space, generic_space };
+}  // namespace access
+
+// atomic_ref on host memory: std::atomic_ref (the kernels run on host threads).
+template <typename T, memory_order Order, memory_scope Scope,
+          access::address_space Space = access::address_space::generic_space>
+class atomic_ref {
+public:
+    explicit atomic_ref(T& ref) : r(ref) {}
+    T fetch_add(T v) const { return r.fetch_add(v, std::memory_order_relaxed); }
+    T load() const { return r.load(std::memory_order_relaxed); }
+private:
+    mutable std::atomic_ref<T> r;
 };
 
 template <typename T>

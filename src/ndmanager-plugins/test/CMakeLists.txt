@@ -115,7 +115,8 @@ endforeach()
 # in a build whose compiler is not the oneAPI one.  test name, variable, twin.
 set(_ndm_sycl_host_twins
     test_butterworth   PROCESS_BUTTERWORTH_BIN  process_butterworth_syclhost
-    test_medianfilter  PROCESS_MEDIANFILTER_BIN process_medianfilter_syclhost)
+    test_medianfilter  PROCESS_MEDIANFILTER_BIN process_medianfilter_syclhost
+    test_medianthreshold_input PROCESS_MEDIANTHRESHOLD_BIN process_medianthreshold_syclhost)
 set(_ndm_sycl_host_env "")
 while(_ndm_sycl_host_twins)
     list(POP_FRONT _ndm_sycl_host_twins _name _var _twin)

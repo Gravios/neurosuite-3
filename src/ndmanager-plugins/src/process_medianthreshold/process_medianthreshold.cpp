@@ -66,8 +66,11 @@ extern "C" void runCudaMedianThreshold(const short* hostData,
 #ifdef USE_METAL
 #include "process_medianthreshold_metal.h"
 #endif
+#ifdef USE_SYCL
+#include "process_medianthreshold_sycl.h"
+#endif
 // Medians of every channel computed up front by a GPU path that reproduces
-// medianOf() exactly (the Metal one); empty when the CPU computes them.
+// medianOf() exactly (Metal, SYCL); empty when the CPU computes them.
 static std::vector<long double> precomputedMedians;
 static bool verbose = false;
 const char *program_version = "process_medianthreshold 0.3b (21-12-2007)";
@@ -277,6 +280,12 @@ int main(int argc,char *argv[]) {
 	// GPU failure, leaves precomputedMedians empty: the CPU computes them.
 	metalChannelMedians(input, oneChannel_nbRecords, arguments.totalChannelNumber,
 	                    precomputedMedians, verbose);
+#endif
+#ifdef USE_SYCL
+	// --- SYCL path: as the Metal path (an Intel GPU); none, or a failure:
+	// precomputedMedians stays empty and the CPU computes them.
+	syclChannelMedians(input, oneChannel_nbRecords, arguments.totalChannelNumber,
+	                   precomputedMedians, verbose);
 #endif
 	while(currentGroup != NULL) {
 		// initialization

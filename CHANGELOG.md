@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-08 | [process_medianthreshold runs on an Intel GPU (SYCL)](#2026-12-08--process_medianthreshold-runs-on-an-intel-gpu-sycl) |
 | 2026-12-08 | [process_medianfilter runs on an Intel GPU (SYCL)](#2026-12-08--process_medianfilter-runs-on-an-intel-gpu-sycl) |
 | 2026-12-08 | [process_butterworth runs on an Intel GPU (SYCL), and the plugins' SYCL backends are tested without DPC++](#2026-12-08--process_butterworth-runs-on-an-intel-gpu-sycl-and-the-plugins-sycl-backends-are-tested-without-dpc) |
 | 2026-12-08 | [KiloKlustaKwik builds on Windows: CPU with MSVC, Intel GPU with icx](#2026-12-08--kiloklustakwik-builds-on-windows-cpu-with-msvc-intel-gpu-with-icx) |
@@ -493,6 +494,27 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-08 — process_medianthreshold runs on an Intel GPU (SYCL)
+
+`process_medianthreshold` (the per-channel noise thresholds of spike detection) gets a SYCL path by the Metal path's method: the GPU counts every sample into an exact per-channel histogram of |x| (an atomic add per sample), and the medians are read off the histograms on the CPU, so the thresholds equal the CPU path's exactly. With no SYCL GPU it says so (`-v`) and the CPU computes them.
+
+<details>
+<summary>Details</summary>
+
+**What changed.**
+- `medianthreshold_hist.h` (new): the bins (one per value |x| can take; -32768 first), `mtValueAtRank`, `mtMediansFromHistograms` (medianOf's middle value, or the mean of the two middle values).
+- `process_medianthreshold_sycl.cpp` / `.h` (new): `syclChannelMedians`, the Metal entry point's twin (frame-aligned chunks copied to the device, `sycl::atomic_ref` counts), and `syclMedianThresholdGpuPresent`. `process_medianthreshold.cpp`: fills `precomputedMedians` from it, as from Metal.
+- `process_medianthreshold_metal_test.cpp` became `process_medianthreshold_gpu_test.cpp`: the same exact-median cases for either GPU path (Metal by default, SYCL with `USE_SYCL`); the Metal test target builds it unchanged in behaviour.
+- The host stand-in for SYCL gains `atomic_ref` (`std::atomic_ref` on the host). CMake: the SYCL build, the `process_medianthreshold_syclhost` twin, and `process_medianthreshold_sycl_test`. Docs: `doc/gpu/README.md`, `doc/ndmanager-plugins/README.md`.
+
+**Checked.**
+- `ndm_test_medianthreshold_sycl` (new): odd and even frame counts, -32768 and 32767, constant channels, one and two frames, 384 channels, many small chunks and a chunk smaller than a frame; every channel's median equals the CPU's exactly. A bin off by one above 100 fails 10 checks; with no GPU it says SKIPPED.
+- `ndm_test_medianthreshold_input_syclhost` (new): the input checks on the twin. `ndm_test_sycl_host_fallbacks`: the twin's GPU thresholds equal its no-GPU (CPU) thresholds; with no GPU it says so.
+- The Metal variant of the test is not compiled here (no macOS). Not compiled with DPC++ here.
+
+</details>
+
 
 ## 2026-12-08 — process_medianfilter runs on an Intel GPU (SYCL)
 

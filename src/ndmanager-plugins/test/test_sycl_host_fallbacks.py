@@ -59,6 +59,24 @@ def medianfilter(binary, tmp, extra_env, args):
     return r.returncode, r.stdout, out
 
 
+def medianthreshold(binary, tmp, extra_env, args):
+    """The thresholds it prints, as the output (bytes of its last line)."""
+    rng = np.random.default_rng(9)
+    x = (rng.standard_normal((20001, 6)) * 150).astype(np.int16)
+    src = os.path.join(tmp, "in.dat")
+    x.tofile(src)
+    env = dict(os.environ, **extra_env)
+    r = subprocess.run([binary, "-f", src, "-n", "6", "-c", "0,1,2:3,4,5"] + args,
+                       stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                       env=env, timeout=300, check=False)
+    rv = subprocess.run([binary, "-f", src, "-n", "6", "-c", "0,1,2:3,4,5", "-v"] + args,
+                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                        env=env, timeout=300, check=False)
+    lines = r.stdout.strip().splitlines()
+    out = np.frombuffer(lines[-1].encode(), np.uint8) if r.returncode == 0 and lines else None
+    return r.returncode, rv.stdout, out
+
+
 # program -> (twin variable, runner, what -v prints on the GPU path,
 #             the double-precision arguments or None)
 PROGRAMS = {
@@ -66,7 +84,13 @@ PROGRAMS = {
                             ["-p", "double"]),
     "process_medianfilter": ("PROCESS_MEDIANFILTER_SYCLHOST_BIN", medianfilter,
                              "Using SYCL GPU path", None),
+    "process_medianthreshold": ("PROCESS_MEDIANTHRESHOLD_SYCLHOST_BIN", medianthreshold,
+                                "[SYCL medianthreshold]", None),
 }
+
+
+# Programs without a force-CPU option (-c means something else there).
+NO_FORCE_CPU = {"process_medianthreshold"}
 
 
 def main():
@@ -78,15 +102,21 @@ def main():
         found += 1
         print(f"{prog} (host stand-in)")
         with tempfile.TemporaryDirectory() as tmp:
-            rc, log, _ = run(binary, tmp, {}, [])
+            rc, log, gpu = run(binary, tmp, {}, [])
             check("1. a GPU: the SYCL path", rc == 0 and "SYCL device" in log and gpu_says in log,
                   log[-300:])
             rc, log, nogpu = run(binary, tmp, {"NS_SYCL_HOST_NO_GPU": "1"}, [])
-            _, _, cpu = run(binary, tmp, {}, ["-c"])
             check("2. no GPU: says so, runs on the CPU",
                   rc == 0 and "no usable SYCL GPU" in log, log[-300:])
-            check("2. ... identical to -c", nogpu is not None and cpu is not None
-                  and np.array_equal(nogpu, cpu))
+            if prog in NO_FORCE_CPU:
+                # No -c: the CPU result is the no-GPU run, and the GPU path is exact.
+                cpu = nogpu
+                check("2. ... the GPU result equals it", gpu is not None and nogpu is not None
+                      and np.array_equal(gpu, nogpu))
+            else:
+                _, _, cpu = run(binary, tmp, {}, ["-c"])
+                check("2. ... identical to -c", nogpu is not None and cpu is not None
+                      and np.array_equal(nogpu, cpu))
             if double_args is not None:
                 rc, log, nofp64 = run(binary, tmp, {"NS_SYCL_HOST_NO_FP64": "1"}, double_args)
                 _, _, cpu_d = run(binary, tmp, {}, ["-c"] + double_args)
