@@ -75,25 +75,37 @@ inline bool file_size_mtime(const char* path, std::uint64_t* size, std::uint64_t
     return true;
 }
 
+// errno for a std::filesystem error: its portable condition (a Windows error code is not
+// an errno value, and strerror() of one names the wrong error).
+inline int errno_of(const std::error_code& ec) {
+    const int e = ec.default_error_condition().value();
+    return (ec.default_error_condition().category() == std::generic_category() && e) ? e : EIO;
+}
+
 // rename() that replaces an existing destination on Windows too (MSVC's rename() refuses one;
 // std::filesystem::rename uses MoveFileEx with MOVEFILE_REPLACE_EXISTING).  0 on success, else
 // -1 with errno set, like rename().
 // Across file systems (a scratch directory in /tmp, a tmpfs) a rename cannot work; the file is
-// copied over the destination and the source removed.
+// copied beside the destination (<to>.kkpart) and that copy renamed over it, so the
+// destination is never left half-written: it is the old file or the new one.
 inline int replace_file(const char* from, const char* to) {
     std::error_code ec;
     std::filesystem::rename(from, to, ec);
     if (!ec) return 0;
     if (ec == std::errc::cross_device_link) {
+        const std::string part = std::string(to) + ".kkpart";
         std::error_code ec2;
-        std::filesystem::copy_file(from, to, std::filesystem::copy_options::overwrite_existing, ec2);
+        std::filesystem::copy_file(from, part, std::filesystem::copy_options::overwrite_existing, ec2);
+        if (!ec2) std::filesystem::rename(part, to, ec2);
         if (!ec2) {
             std::filesystem::remove(from, ec2);
             return 0;
         }
+        std::error_code ignored;
+        std::filesystem::remove(part, ignored);
         ec = ec2;
     }
-    errno = ec.value() ? ec.value() : EIO;
+    errno = errno_of(ec);
     return -1;
 }
 
@@ -107,7 +119,7 @@ inline std::string make_temp_dir(const std::string& prefix, const std::string& p
     std::error_code ec;
     std::filesystem::path base = parent.empty() ? std::filesystem::temp_directory_path(ec)
                                                 : std::filesystem::path(parent);
-    if (ec) return {};
+    if (ec) { errno = errno_of(ec); return {}; }
 #if defined(_WIN32)
     std::random_device rd;
     static const char kAlnum[] = "abcdefghijklmnopqrstuvwxyz0123456789";
@@ -116,7 +128,9 @@ inline std::string make_temp_dir(const std::string& prefix, const std::string& p
         for (int i = 0; i < 6; ++i) name += kAlnum[rd() % (sizeof(kAlnum) - 1)];
         const std::filesystem::path p = base / name;
         if (std::filesystem::create_directory(p, ec) && !ec) return p.string();
+        if (ec) break;                            // not a name clash: give up
     }
+    errno = ec ? errno_of(ec) : EEXIST;
     return {};
 #else
     std::string tmpl = (base / (prefix + "XXXXXX")).string();
@@ -135,7 +149,7 @@ inline int link_file(const std::string& target, const std::string& link) {
     std::error_code ec2;
     std::filesystem::create_hard_link(target, link, ec2);
     if (!ec2) return 0;
-    errno = ec.value() ? ec.value() : EIO;
+    errno = errno_of(ec2);
     return -1;
 }
 

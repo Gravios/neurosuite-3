@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-08 | [KiloKlustaKwik audit: whole-file replaces, the .spk released before the shift commit, Windows errno](#2026-12-08--kiloklustakwik-audit-whole-file-replaces-the-spk-released-before-the-shift-commit-windows-errno) |
 | 2026-12-08 | [Plugins roadmap: a GPU kernel layer and AdaptiveCpp for future consideration](#2026-12-08--plugins-roadmap-a-gpu-kernel-layer-and-adaptivecpp-for-future-consideration) |
 | 2026-12-08 | [process_decomposecollisions screens on an Intel GPU (SYCL)](#2026-12-08--process_decomposecollisions-screens-on-an-intel-gpu-sycl) |
 | 2026-12-08 | [process_spikegrouper runs on an Intel GPU (SYCL)](#2026-12-08--process_spikegrouper-runs-on-an-intel-gpu-sycl) |
@@ -498,6 +499,25 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 ---
 
+## 2026-12-08 — KiloKlustaKwik audit: whole-file replaces, the .spk released before the shift commit, Windows errno
+
+An audit of the KiloKlustaKwik Windows port found three ways it could lose or keep the wrong data, and one false premise:
+
+- **A move across file systems could leave the `.spk` half-written.** The re-extraction after the shift commit writes its `.spk` in the system's temporary directory and moves it over the session's; when those are on different file systems (a tmpfs `/tmp`), `kk::replace_file` copied straight over the destination, so a failed copy (a full disk) left it truncated. It now copies beside the destination (`<file>.kkpart`) and renames that over it: the destination is the old file or the new one.
+- **On Windows the shift commit could not replace the `.spk`.** The probe kept the `.spk` mapped (or open) until after `WritePhase15Checkpoint` and the re-extraction replace it, and Windows refuses to replace a mapped or open file. `TimeShiftFinalize` now closes the probe's `.spk` (`CloseTimeShiftSpk`) before those steps.
+- **An incomplete `.pending` replaced the original (an older fault).** `WritePhase15Checkpoint` renamed the `.spk.pending` / `.fet.pending` over the originals even after a short read or a failed write, and reported ".spk updated" either way. Now only a complete file (every row read and written, and closed without error) replaces the original; otherwise the `.pending` is removed, the original kept, and the log says so, as for a failed replace.
+- **Error messages on Windows.** `replace_file`, `link_file` and `make_temp_dir` set `errno` from a `std::filesystem` error code, which on Windows is a system code, not an errno value, so `strerror` named the wrong error. They now set the code's portable condition (`kk::errno_of`).
+- The time-shift mapping was held by `shared_ptr` "because KK is copied by value"; `KK` is not copyable. It is a `unique_ptr`, and the comment says what the field is.
+
+<details>
+<summary>Checked</summary>
+
+- `kk_test_platform`: a replace across file systems (`/dev/shm` to the build's disk) succeeds and leaves no `.kkpart`; a missing source gives `errno == ENOENT`.
+- `KiloKlustaKwik_cpu` builds without warnings; the KK tests and `build_invariants` pass. The Windows-only fault cannot be exercised here; the time-shift probe is off by default.
+
+</details>
+
+
 ## 2026-12-08 — Plugins roadmap: a GPU kernel layer and AdaptiveCpp for future consideration
 
 The plugins roadmap gains an entry under "Later / considered" for the GPU code's next step: a thin in-house kernel layer (each kernel body written once for CUDA/HIP, SYCL and the CPU; one CMake call per program instead of a backend chain) and, separately, AdaptiveCpp as a single portable backend (one binary for CPU, NVIDIA, AMD and Intel GPUs, a new Metal backend), with what each would cost, why Kokkos was set aside, and the decision still needed.
@@ -619,7 +639,7 @@ KiloKlustaKwik was the one program the Windows build skipped (`-DNS_SKIP_KILOKLU
 
 **What changed.**
 - `src/kiloklustakwik/src/kk_platform.h` / `kk_platform.cpp`: the operating-system calls KiloKlustaKwik makes, one name for POSIX and Windows. 64-bit offsets (`kk_fseeko` / `kk_ftello` / `kk_off_t`, through libneurosuite-core's `fileio64.hpp`: MSVC's `off_t` is 32 bits), `kk_popen`, `file_exists`, `file_size_mtime` (`_stat64` on Windows), `replace_file` (a rename onto an existing file, which MSVC's `rename` refuses; copies across file systems), `executable_path` (`GetModuleFileNameW` / `/proc/self/exe`), `make_temp_dir` (`mkdtemp`), `link_file` (a symbolic link, else a hard link: Windows needs a privilege for the first), `absolute_path`, `null_device` (`NUL` / `/dev/null`). Only `kk_platform.cpp` includes `<windows.h>`, so its macros reach no other source.
-- The time-shift probe maps the `.spk` with libneurosuite-core's `MappedFile` (mmap, or the Windows file mapping) and the new `adviseRandom()`, held by `shared_ptr` since `KK` is copied by value; the stdio fallback is as before. The POSIX includes in seven sources are gone (two never used them).
+- The time-shift probe maps the `.spk` with libneurosuite-core's `MappedFile` (mmap, or the Windows file mapping) and the new `adviseRandom()` (held by `shared_ptr`; `unique_ptr` since the audit of 2026-12-08: `KK` is not copyable); the stdio fallback is as before. The POSIX includes in seven sources are gone (two never used them).
 - The re-extraction after the shift commit (`AutoReextractAfterFinalize`) uses those calls; on Windows its scratch directory is beside the `.fil`, so the hard-link fallback and the final move stay on one volume. `KlustaKwik.cpp`: the drift-script lookup, its existence checks and `2>/dev/null` go through them; `omp_set_max_active_levels` is OpenMP 3 (MSVC has 2.0) and is skipped there. `fiber_stage_kk.cpp`: `long` (32 bits on Windows) became `int64_t` for spike times and offsets.
 - `src/kiloklustakwik/CMakeLists.txt`: GCC-style flags (`-O3 -Wall -Wextra`) only for a GCC-style driver (cl, clang-cl and icx on Windows take MSVC-style options, and their `-Wall` is `-Weverything`); `_USE_MATH_DEFINES NOMINMAX _CRT_SECURE_NO_WARNINGS` on Windows. SYCL takes the C++ compiler when it is the oneAPI one (CMake id IntelLLVM: icpx, or icx on Windows, where there is no icpx), before the icpx search; with cl on Windows the configure says to use the `windows-sycl` preset. On Windows the SYCL build is JIT (`spir64`, as Klusters) and links `sycl8.lib` from `%CMPLR_ROOT%`. `kk_platform.cpp` and `mappedfile.cpp` are compiled without `-fsycl`, like `param.c`. The copies installed as `KiloKlustaKwik` keep `.exe`. `KlustaKwikRefine` is installed on Windows as the `ndm_*` steps are (LF copy and a Git Bash `.bat` launcher, `NdmWindowsLaunchers.cmake`).
 - `cmake/NsWindowsDeploy*.cmake`: the install copies the DLLs `KiloKlustaKwik*.exe` need (yaml-cpp, OpenMP, the oneAPI runtime) and, for its SYCL build, the Unified Runtime adapters.

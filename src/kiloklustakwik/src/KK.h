@@ -711,6 +711,9 @@ public:
     // no-op when either fails (so a legacy run without .pca/.spk still works).
     bool InitTimeShift(int nChan, int nSamplesPerSpike, int N_halfWidth);
     void CloseTimeShift();
+    // Closes the probe's .spk (mapping or FILE*) and nothing else: Windows will not
+    // replace a file that is mapped or open, and TimeShiftFinalize replaces the .spk.
+    void CloseTimeShiftSpk();
 
     // Test shifts in {-maxShiftAbs … +maxShiftAbs} (currently only ±1 supported
     // via defaults) on every spike in cluster `cid`.  For each candidate TOTAL
@@ -1052,10 +1055,9 @@ private:
     // a mapping fails).
     //
     // The mapping is a neurosuite::core::MappedFile (mmap, or the Windows file
-    // mapping), held by shared_ptr because KK is copied by value: the copies
-    // share it, and it is unmapped when the last one lets go.
+    // mapping); m_timeShiftSpkMap is its base, kept for the readers.
     FILE*   m_timeShiftSpkFp  = nullptr;
-    std::shared_ptr<neurosuite::core::MappedFile> m_timeShiftSpkMapping;
+    std::unique_ptr<neurosuite::core::MappedFile> m_timeShiftSpkMapping;
     const void* m_timeShiftSpkMap = nullptr;  // the mapping's base (or nullptr)
     size_t  m_timeShiftSpkLen = 0;            // its length in bytes
 

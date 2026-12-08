@@ -3336,6 +3336,7 @@ void KK::WritePhase15Checkpoint(const std::vector<int>& spikeShifts,
     const float sessionSamples = timeRawMax - timeRawMin;
     const int   timeDimIdx     = nDims - 1;
     const int   waveSamples    = nChan * nSamplesPerSpike;
+    bool spkComplete = true, fetComplete = true;   // every row read and written
 
     // ── .spk: open original for read, pending for write ──────────────────
     FILE* spkR = fopen(spkOrig, "rb");
@@ -3367,6 +3368,7 @@ void KK::WritePhase15Checkpoint(const std::vector<int>& spikeShifts,
             if (fread(spkRow.data(), sizeof(int16_t), waveSamples, spkR)
                     != static_cast<size_t>(waveSamples)) {
                 Output("WritePhase15Checkpoint: .spk short read at spike %d\n", p);
+                spkComplete = false;
                 break;
             }
 
@@ -3418,14 +3420,25 @@ void KK::WritePhase15Checkpoint(const std::vector<int>& spikeShifts,
             if (fwrite(spkRow.data(), sizeof(int16_t), waveSamples, spkW)
                     != static_cast<size_t>(waveSamples)) {
                 Output("WritePhase15Checkpoint: .spk write failed at spike %d\n", p);
+                spkComplete = false;
                 break;
             }
         }
-        fclose(spkR); fclose(spkW);
+        fclose(spkR);
+        if (fclose(spkW) != 0) spkComplete = false;
         if (filF) fclose(filF);
     }
-    kk::replace_file(spkTmp, spkOrig);   // over the original: rename() refuses that on Windows
-    Output("  .spk updated\n");
+    // Only a complete .pending replaces the original (over it: rename() refuses that on
+    // Windows); a short one is dropped and the original kept.
+    if (!spkComplete) {
+        std::remove(spkTmp);
+        Output("  .spk NOT updated (incomplete); original kept\n");
+    } else if (kk::replace_file(spkTmp, spkOrig) != 0) {
+        Output("  .spk NOT updated: replacing %s failed (%s)\n", spkOrig, strerror(errno));
+        std::remove(spkTmp);
+    } else {
+        Output("  .spk updated\n");
+    }
     skip_spk:;
 
     // ── .fet: open original for read (header + all rows), pending for write ──
@@ -3454,6 +3467,7 @@ void KK::WritePhase15Checkpoint(const std::vector<int>& spikeShifts,
             if (fread(rowBuf.data(), sizeof(int64_t), nd, fetR)
                     != static_cast<size_t>(nd)) {
                 Output("WritePhase15Checkpoint: .fet short read at spike %d\n", p);
+                fetComplete = false;
                 break;
             }
             const int sh = (p < static_cast<int>(spikeShifts.size())) ? spikeShifts[p] : 0;
@@ -3485,12 +3499,21 @@ void KK::WritePhase15Checkpoint(const std::vector<int>& spikeShifts,
             if (fwrite(rowBuf.data(), sizeof(int64_t), nd, fetW)
                     != static_cast<size_t>(nd)) {
                 Output("WritePhase15Checkpoint: .fet write failed at spike %d\n", p);
+                fetComplete = false;
                 break;
             }
         }
-        fclose(fetR); fclose(fetW);
-        kk::replace_file(fetTmp, fetOrig);
-        Output("  .fet updated\n");
+        fclose(fetR);
+        if (fclose(fetW) != 0) fetComplete = false;
+        if (!fetComplete) {
+            std::remove(fetTmp);
+            Output("  .fet NOT updated (incomplete); original kept\n");
+        } else if (kk::replace_file(fetTmp, fetOrig) != 0) {
+            Output("  .fet NOT updated: replacing %s failed (%s)\n", fetOrig, strerror(errno));
+            std::remove(fetTmp);
+        } else {
+            Output("  .fet updated\n");
+        }
     }
     skip_fet:;
 

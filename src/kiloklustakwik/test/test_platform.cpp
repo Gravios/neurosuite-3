@@ -3,7 +3,8 @@
 // differ) and the Linux / macOS build share one code path.
 //
 //   1. replace_file moves a file onto an existing one (MSVC's rename() refuses that) and
-//      removes the source; NEGATIVE CONTROL: a missing source is an error with errno set.
+//      removes the source, also across file systems (/dev/shm, where there is one) without
+//      leaving its <to>.kkpart; NEGATIVE CONTROL: a missing source is an error with errno set.
 //   2. make_temp_dir gives a new, empty directory under the parent asked for, a different one
 //      each call.
 //   3. link_file: the link reads as the target.
@@ -14,6 +15,7 @@
 //   8. null_device opens for writing; kk_popen reads a command's output.
 #include "kk_platform.h"
 
+#include <cerrno>
 #include <cstdio>
 #include <cstring>
 #include <ctime>
@@ -54,9 +56,27 @@ int main(int, char** argv)
     check(kk::replace_file(from.string().c_str(), to.string().c_str()) == 0, "replace_file: onto an existing file succeeds");
     check(read_text(to) == "new" && !fs::exists(from), "replace_file: the destination has the source's bytes; the source is gone");
     errno = 0;
-    check(kk::replace_file((base / "missing").string().c_str(), to.string().c_str()) == -1 && errno != 0,
-          "NEGATIVE CONTROL: replace_file from a missing file fails with errno set");
+    check(kk::replace_file((base / "missing").string().c_str(), to.string().c_str()) == -1 && errno == ENOENT,
+          "NEGATIVE CONTROL: replace_file from a missing file fails with errno ENOENT (an errno, not a system code)");
     check(read_text(to) == "new", "NEGATIVE CONTROL: ... and leaves the destination alone");
+
+    // 1b. across file systems (a tmpfs, where there is one on another device): copied beside
+    // the destination and renamed over it, so no partial file is ever the destination.
+    {
+        std::error_code ec;
+        const fs::path shm = "/dev/shm";
+        if (fs::is_directory(shm, ec)) {
+            const fs::path xfrom = shm / ("kk_test_platform_" + fs::path(base).filename().string());
+            write_text(xfrom, "across");
+            const int rc = kk::replace_file(xfrom.string().c_str(), to.string().c_str());
+            check(rc == 0 && read_text(to) == "across" && !fs::exists(xfrom),
+                  "replace_file across file systems (/dev/shm): replaced, source gone");
+            check(!fs::exists(to.string() + ".kkpart"), "... no .kkpart left behind");
+            fs::remove(xfrom, ec);
+        } else {
+            std::printf("  ....  no /dev/shm: the cross-file-system replace is not exercised\n");
+        }
+    }
 
     // 2. make_temp_dir under a parent
     const std::string d1 = kk::make_temp_dir("rxn-", base.string());

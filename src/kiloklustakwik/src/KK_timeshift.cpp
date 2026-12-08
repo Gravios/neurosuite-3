@@ -231,7 +231,7 @@ bool KK::InitTimeShift(int nChan, int nSamplesPerSpike, int N_halfWidth)
         m_timeShiftBasis = TimeShiftBasis{};
         return false;
     }
-    auto mapping = std::make_shared<neurosuite::core::MappedFile>();
+    auto mapping = std::make_unique<neurosuite::core::MappedFile>();
     std::string mapWhy;
     if (!mapping->open(spkPath, &mapWhy)) {
         if (mapWhy.rfind("map:", 0) != 0) {           // "open: …" or "size: …"
@@ -295,14 +295,17 @@ bool KK::InitTimeShift(int nChan, int nSamplesPerSpike, int N_halfWidth)
 // ---------------------------------------------------------------------------
 // CloseTimeShift
 // ---------------------------------------------------------------------------
-void KK::CloseTimeShift()
+void KK::CloseTimeShiftSpk()
 {
     if (m_timeShiftSpkFp) { fclose(m_timeShiftSpkFp); m_timeShiftSpkFp = nullptr; }
-    if (m_timeShiftSpkMap) {
-        m_timeShiftSpkMapping.reset();   // unmapped when no copy of this KK holds it
-        m_timeShiftSpkMap = nullptr;
-        m_timeShiftSpkLen = 0;
-    }
+    m_timeShiftSpkMapping.reset();       // unmaps
+    m_timeShiftSpkMap = nullptr;
+    m_timeShiftSpkLen = 0;
+}
+
+void KK::CloseTimeShift()
+{
+    CloseTimeShiftSpk();
 #if defined(KK_HAS_GPU)
     if (m_timeShiftGpuCtx) {
         extern void gpu_timeshift_free(TimeShiftGpuCtx* ctx);
@@ -2754,6 +2757,9 @@ void KK::TimeShiftFinalize(int nChan, int nSamplesPerSpike)
         // with clean .fil-derived ones.  WritePhase15Checkpoint then writes
         // the corrected .spk / .fet / .res via the .*.pending mechanism.
         RefeaturizeFromShifts(m_cumShift, nChan, nSamplesPerSpike);
+        // The probe is done with the .spk, and the next steps replace it: on Windows a
+        // mapped or open file cannot be replaced, so let go of it first.
+        CloseTimeShiftSpk();
         WritePhase15Checkpoint(m_cumShift, nChan, nSamplesPerSpike);
 
         // patch87: after the .pending files are committed, invoke the
