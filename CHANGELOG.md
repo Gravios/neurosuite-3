@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-08 | [process_decomposecollisions screens large groups on the GPU in chunks](#2026-12-08--process_decomposecollisions-screens-large-groups-on-the-gpu-in-chunks) |
 | 2026-12-08 | [Plugins' SYCL backends audit: the GPU build tested, adapters deployed, messages, exit](#2026-12-08--plugins-sycl-backends-audit-the-gpu-build-tested-adapters-deployed-messages-exit) |
 | 2026-12-08 | [KiloKlustaKwik audit: whole-file replaces, the .spk released before the shift commit, Windows errno](#2026-12-08--kiloklustakwik-audit-whole-file-replaces-the-spk-released-before-the-shift-commit-windows-errno) |
 | 2026-12-08 | [Plugins roadmap: a GPU kernel layer and AdaptiveCpp for future consideration](#2026-12-08--plugins-roadmap-a-gpu-kernel-layer-and-adaptivecpp-for-future-consideration) |
@@ -499,6 +500,20 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-08 — process_decomposecollisions screens large groups on the GPU in chunks
+
+`process_decomposecollisions --gpu 1` on an Intel GPU copied all of a group's waveforms to the device in one allocation, so a group past the device's single-allocation limit (about 4 GB on Intel GPUs) fell back to the CPU screen (the follow-up the plugins' SYCL audit listed). The waveforms now go to the device in chunks of spikes that fit the limit, and at most 1 GiB, screened one chunk after another; the result is the same.
+
+<details>
+<summary>Details</summary>
+
+- `process_decomposecollisions_sycl.cpp`: the chunk size comes from the device's `max_mem_alloc_size`; the templates are copied once.
+- The host stand-in for SYCL reports a smaller limit with `NS_SYCL_HOST_MAX_ALLOC=<bytes>`.
+- `test_decomposecollisions_gpu.py`, check 4: with a 2048-byte limit (four spikes a chunk, 245 chunks) the twin writes the same `.col` as the CPU. Writing every chunk's result at the start of the output fails it.
+
+</details>
+
 
 ## 2026-12-08 — Plugins' SYCL backends audit: the GPU build tested, adapters deployed, messages, exit
 

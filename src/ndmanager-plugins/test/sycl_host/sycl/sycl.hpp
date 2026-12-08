@@ -21,6 +21,7 @@
 // Environment, to exercise the fallbacks:
 //   NS_SYCL_HOST_NO_GPU=1    the gpu_selector finds no device (queue throws)
 //   NS_SYCL_HOST_NO_FP64=1   the device lacks aspect::fp64
+//   NS_SYCL_HOST_MAX_ALLOC=n the device allows single allocations of n bytes at most
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
@@ -69,7 +70,13 @@ public:
 template <> inline auto device::get_info<info::device::name>() const { return std::string("host stand-in"); }
 template <> inline auto device::get_info<info::device::max_compute_units>() const { return std::uint32_t(1); }
 template <> inline auto device::get_info<info::device::global_mem_size>() const { return std::uint64_t(1) << 32; }
-template <> inline auto device::get_info<info::device::max_mem_alloc_size>() const { return std::uint64_t(1) << 31; }
+template <> inline auto device::get_info<info::device::max_mem_alloc_size>() const
+{
+    // NS_SYCL_HOST_MAX_ALLOC=<bytes> makes the stand-in report a small limit, to test
+    // that a backend splits its work by it.
+    const char* e = std::getenv("NS_SYCL_HOST_MAX_ALLOC");
+    return e ? std::uint64_t(std::strtoull(e, nullptr, 10)) : (std::uint64_t(1) << 31);
+}
 
 // gpu_selector_v: SYCL 2020 makes it a callable that scores a device.
 inline int gpu_selector_v(const device&) { return 1; }

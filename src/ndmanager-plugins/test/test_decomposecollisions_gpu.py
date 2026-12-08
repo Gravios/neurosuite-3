@@ -9,6 +9,8 @@ shifted unit 3, the collisions to find):
      path's function; a build without a GPU path runs the CPU twice);
   3. a SYCL build with no GPU (NS_SYCL_HOST_NO_GPU=1, the host stand-in) says
      so and writes the same files;
+  4. with a small single-allocation limit (NS_SYCL_HOST_MAX_ALLOC, the host
+     stand-in) the waveforms go to the device in many chunks: same .col;
   NEGATIVE CONTROL: a changed byte in the .col is caught.
 
 The binary is taken from $PROCESS_DECOMPOSECOLLISIONS_BIN, else PATH
@@ -103,6 +105,11 @@ def main():
             check("3. no SYCL GPU: says so and uses the CPU",
                   rcn == 0 and "no SYCL GPU found; using CPU" in logn, logn[-300:])
             check("3. ... the same .col", nogpu["s.col.standard.1"] == cpu["s.col.standard.1"])
+            # A waveform is 32 x 4 floats, 512 bytes: 2048 bytes is four spikes a chunk, 245 chunks.
+            rcc, logc, chunked = run(tmp, "chunked", "1", {"NS_SYCL_HOST_MAX_ALLOC": "2048"})
+            check("4. waveforms screened in chunks of the allocation limit: the same .col",
+                  rcc == 0 and "SYCL GPU path" in logc
+                  and chunked["s.col.standard.1"] == cpu["s.col.standard.1"], logc[-300:])
         if cpu["s.col.standard.1"]:
             bad = bytearray(cpu["s.col.standard.1"])
             bad[len(bad) // 2] ^= 1
