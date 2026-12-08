@@ -211,8 +211,8 @@
 				<term><option>--cpu</option></term>
 				<listitem>
 					<para>
-						Force the CPU code path even when a CUDA device is available.
-						Available only in CUDA builds.
+						Force the CPU code path even when a GPU is available.
+						Available only in GPU builds (CUDA, HIP, Metal or SYCL).
 					</para>
 				</listitem>
 			</varlistentry>
@@ -268,7 +268,9 @@
 		<para>
 			The computationally intensive threshold estimation and coincidence matrix
 			construction are accelerated by CUDA when built with <literal>USE_CUDA</literal>
-			and a device is available.  When CUDA is absent, OpenMP parallelises the
+			and a device is available; an Apple GPU (Metal) or an Intel GPU (SYCL)
+			computes the noise medians and the coincidence counts, with the CPU
+			path's results.  Without a GPU, OpenMP parallelises the
 			per-channel threshold/detection loop and the O(N²) coincidence matrix
 			construction.
 		</para>

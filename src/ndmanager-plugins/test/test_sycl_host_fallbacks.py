@@ -77,6 +77,32 @@ def medianthreshold(binary, tmp, extra_env, args):
     return r.returncode, rv.stdout, out
 
 
+def spikegrouper(binary, tmp, extra_env, args):
+    """The spikeDetection groups it writes back to the YAML, as the output."""
+    n, T = 12, 400000
+    rng = np.random.default_rng(10)
+    x = rng.standard_normal((T, n)) * 30
+    for start, chs in ((0, range(0, 6)), (7, range(6, 12))):   # two co-firing sets
+        for t in rng.integers(100, T - 100, 400) + start:
+            x[t, list(chs)] -= 400
+    src = os.path.join(tmp, "s.fil")
+    x.astype(np.int16).tofile(src)
+    yml = os.path.join(tmp, "s.yaml")
+    with open(yml, "w") as f:
+        f.write("anatomicalDescription:\n  channelGroups:\n    - channels:\n")
+        f.writelines(f"        - id: {c}\n" for c in range(n))
+        f.write("spikeDetection:\n  channelGroups:\n    - channels:\n")
+        f.writelines(f"        - {c}\n" for c in range(n))
+        f.write("      nSamples: 32\n      peakSampleIndex: 16\n")
+    env = dict(os.environ, **extra_env)
+    r = subprocess.run([binary, "--fil", src, "--yaml", yml, "--nchannels", str(n),
+                        "--sampling-rate", "20000", "--window-sec", "20", "-v"] + args,
+                       stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                       env=env, timeout=300, check=False)
+    out = np.frombuffer(open(yml, "rb").read(), np.uint8) if r.returncode == 0 else None
+    return r.returncode, r.stdout, out
+
+
 # program -> (twin variable, runner, what -v prints on the GPU path,
 #             the double-precision arguments or None)
 PROGRAMS = {
@@ -86,11 +112,15 @@ PROGRAMS = {
                              "Using SYCL GPU path", None),
     "process_medianthreshold": ("PROCESS_MEDIANTHRESHOLD_SYCLHOST_BIN", medianthreshold,
                                 "[SYCL medianthreshold]", None),
+    "process_spikegrouper": ("PROCESS_SPIKEGROUPER_SYCLHOST_BIN", spikegrouper,
+                             "SYCL GPU path", None),
 }
 
 
-# Programs without a force-CPU option (-c means something else there).
+# Programs without a force-CPU option (-c means something else there), and
+# the ones whose option has another name.
 NO_FORCE_CPU = {"process_medianthreshold"}
+FORCE_CPU = {"process_spikegrouper": "--cpu"}
 
 
 def main():
@@ -114,7 +144,7 @@ def main():
                 check("2. ... the GPU result equals it", gpu is not None and nogpu is not None
                       and np.array_equal(gpu, nogpu))
             else:
-                _, _, cpu = run(binary, tmp, {}, ["-c"])
+                _, _, cpu = run(binary, tmp, {}, [FORCE_CPU.get(prog, "-c")])
                 check("2. ... identical to -c", nogpu is not None and cpu is not None
                       and np.array_equal(nogpu, cpu))
             if double_args is not None:

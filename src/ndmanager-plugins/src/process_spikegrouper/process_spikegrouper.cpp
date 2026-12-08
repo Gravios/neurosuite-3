@@ -38,7 +38,8 @@
     USE_CUDA the GPU kernel (process_spikegrouper_cuda.cu) handles them.
     With USE_METAL (macOS) the Apple GPU computes the noise medians and the
     coincidence counts (process_spikegrouper_metal.cpp) and the CPU the rest,
-    with results identical to the CPU path's.
+    with results identical to the CPU path's; with USE_SYCL an Intel GPU does
+    the same (process_spikegrouper_sycl.cpp).
     Without CUDA, OpenMP parallelises the per-channel threshold+detection
     loop and the O(N²) coincidence matrix construction.
 
@@ -90,6 +91,9 @@
 #ifdef USE_METAL
 #include "process_spikegrouper_metal.h"
 #endif
+#ifdef USE_SYCL
+#include "process_spikegrouper_sycl.h"
+#endif
 
 using namespace std;
 
@@ -124,7 +128,7 @@ static void usage(const char* name)
          << "  --nsamples       S       nSamples for new groups (default 52)\n"
          << "  --peak-sample    P       peakSampleIndex for new groups (default 26)\n"
          << "  --nfeatures      F       nFeatures for new groups (default 3)\n"
-#if defined(USE_CUDA) || defined(USE_METAL)
+#if defined(USE_CUDA) || defined(USE_METAL) || defined(USE_SYCL)
          << "  --cpu                    force CPU path even when a GPU is available\n"
 #endif
          << "  -v                       verbose output\n"
@@ -870,6 +874,13 @@ int main(int argc, char* argv[])
     const bool useMetal = !args.forceCPU;
     if (args.verbose) printf(useMetal ? "  Metal GPU path (CPU if no device)\n" : "  CPU path (--cpu)\n");
 #endif
+#ifdef USE_SYCL
+    // Intel GPU: noise medians and coincidence counts, as with Metal; the
+    // results equal the CPU path's.  No device (said with -v): the CPU path.
+    const bool useSycl = !args.forceCPU && syclSpikeGrouperAvailable(args.verbose);
+    if (args.verbose)
+        printf(useSycl ? "  SYCL GPU path\n" : args.forceCPU ? "  CPU path (--cpu)\n" : "  CPU path\n");
+#endif
 
     // ----- Process each anatomical group ----------------------------------
     vector<ChannelGroup> outputGroups;
@@ -951,6 +962,11 @@ int main(int argc, char* argv[])
                 metalAbsMedians(filData.data(), nSamplesPerCh, args.nChannels,
                                 validChs.data(), nv, gpuMedians, args.verbose);
 #endif
+#ifdef USE_SYCL
+            if (useSycl && !syclAbsMedians(filData.data(), nSamplesPerCh, args.nChannels,
+                                           validChs.data(), nv, gpuMedians, args.verbose))
+                gpuMedians.clear();
+#endif
 
 #ifdef _OPENMP
             #pragma omp parallel for schedule(dynamic)
@@ -971,6 +987,10 @@ int main(int argc, char* argv[])
             vector<long> gpuCounts;
 #ifdef USE_METAL
             if (useMetal && !metalCoincidenceCounts(events, coincSamp, gpuCounts))
+                gpuCounts.clear();
+#endif
+#ifdef USE_SYCL
+            if (useSycl && !syclCoincidenceCounts(events, coincSamp, gpuCounts))
                 gpuCounts.clear();
 #endif
             coinc = buildCoincidenceMatrix(events, nv, coincSamp,
@@ -1072,6 +1092,9 @@ int main(int argc, char* argv[])
         printf("  Writing %d spikeDetection groups to %s\n",
                (int)outputGroups.size(), args.yamlPath.c_str());
 
+#ifdef USE_SYCL
+    syclSpikeGrouperRelease();       // before the SYCL runtime shuts down
+#endif
     writeYamlGroups(args.yamlPath, outputGroups);
 
     if (args.verbose) printf("  Done.\n");

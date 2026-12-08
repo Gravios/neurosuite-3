@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-08 | [process_spikegrouper runs on an Intel GPU (SYCL)](#2026-12-08--process_spikegrouper-runs-on-an-intel-gpu-sycl) |
 | 2026-12-08 | [process_medianthreshold runs on an Intel GPU (SYCL)](#2026-12-08--process_medianthreshold-runs-on-an-intel-gpu-sycl) |
 | 2026-12-08 | [process_medianfilter runs on an Intel GPU (SYCL)](#2026-12-08--process_medianfilter-runs-on-an-intel-gpu-sycl) |
 | 2026-12-08 | [process_butterworth runs on an Intel GPU (SYCL), and the plugins' SYCL backends are tested without DPC++](#2026-12-08--process_butterworth-runs-on-an-intel-gpu-sycl-and-the-plugins-sycl-backends-are-tested-without-dpc) |
@@ -494,6 +495,26 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-08 — process_spikegrouper runs on an Intel GPU (SYCL)
+
+`process_spikegrouper` gets a SYCL path for what its Metal path does on the GPU: the per-channel noise medians (exact histograms of |x|, read off on the CPU) and the channel-pair coincidence counts (one work-item per pair). Event detection stays on the CPU. The groups it writes equal the CPU path's. With no SYCL GPU it says so (`-v`) and runs on the CPU; `--cpu` forces that.
+
+<details>
+<summary>Details</summary>
+
+**What changed.**
+- `spikegrouper_core.h` (new): the median bins and `sgCoincidence`, the coincidence count of a channel pair as a plain function (the Metal kernel's binary search).
+- `process_spikegrouper_sycl.cpp` / `.h` (new): `syclSpikeGrouperAvailable`, `syclAbsMedians`, `syclCoincidenceCounts` (the Metal helpers' arguments and results; a failure returns false and the CPU computes the same), `syclSpikeGrouperRelease`. `process_spikegrouper.cpp`: uses them as it uses Metal; `--cpu` in the usage of a SYCL build. Man page.
+- `process_spikegrouper_metal_test.cpp` became `process_spikegrouper_gpu_test.cpp`, for Metal or SYCL. CMake: the SYCL build, the `process_spikegrouper_syclhost` twin, `process_spikegrouper_sycl_test`. `test/CMakeLists.txt`: a twin's test may be a `.sh`. Docs: `doc/gpu/README.md`, `doc/ndmanager-plugins/README.md`.
+
+**Checked.**
+- `ndm_test_spikegrouper_sycl` (new): the medians and coincidence counts equal the CPU rules exactly (interleaved data with more channels than the group, int16 extremes, empty event lists, several windows); a window bound taken as `<` instead of `<=` fails 3 checks.
+- `ndm_test_sycl_host_fallbacks`: on two co-firing sets of six channels, the twin's groups with the SYCL path equal those with `--cpu` and with no GPU, which it reports. `ndm_test_spikegrouper_bad_channel_syclhost` (new).
+- The Metal variant of the test is not compiled here (no macOS). Not compiled with DPC++ here.
+
+</details>
+
 
 ## 2026-12-08 — process_medianthreshold runs on an Intel GPU (SYCL)
 

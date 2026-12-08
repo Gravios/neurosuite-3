@@ -1,14 +1,26 @@
-// process_spikegrouper's Metal helpers (process_spikegrouper_metal.cpp)
-// against the CPU path's rules, exactly: the noise median is the element of
+// process_spikegrouper's GPU helpers (Metal: process_spikegrouper_metal.cpp;
+// SYCL: process_spikegrouper_sycl.cpp, built with USE_SYCL) against the CPU path's rules, exactly: the noise median is the element of
 // rank n/2 of abs((int)x) (medianSigma), and a coincidence count is the
 // number of events of channel i with an event of channel j within +-window
 // (buildCoincidenceMatrix).  Interleaved data with more channels than the
 // group, int16 extremes, empty event lists, several window sizes.  Prints
-// SKIPPED (exit 0) with no Metal device; registered as
-// ndm_test_spikegrouper_metal.
+// SKIPPED (exit 0) with no GPU; registered as ndm_test_spikegrouper_metal,
+// and as ndm_test_spikegrouper_sycl (in a build without DPC++, against the
+// host stand-in for SYCL, test/sycl_host).
+#if defined(USE_SYCL)
+#include "process_spikegrouper_sycl.h"
+#define GPU_NAME "SYCL"
+#define gpuAbsMedians syclAbsMedians
+#define gpuCoincidenceCounts syclCoincidenceCounts
+static bool gpuPresent() { return syclSpikeGrouperAvailable(false); }
+#else
 #include "process_spikegrouper_metal.h"
-
 #include <neurosuite/gpu/metalcontext.h>
+#define GPU_NAME "Metal"
+#define gpuAbsMedians metalAbsMedians
+#define gpuCoincidenceCounts metalCoincidenceCounts
+static bool gpuPresent() { return neurosuite::gpu::MetalContext::instance() != nullptr; }
+#endif
 
 #include <algorithm>
 #include <cstdio>
@@ -27,8 +39,8 @@ void check(bool ok, const char* name, long got = 0, long want = 0)
 
 int main()
 {
-    if (!neurosuite::gpu::MetalContext::instance()) {
-        std::printf("SKIPPED: no Metal device on this machine\n");
+    if (!gpuPresent()) {
+        std::printf("SKIPPED: no " GPU_NAME " device on this machine\n");
         return 0;
     }
     std::mt19937 rng(17);
@@ -44,7 +56,7 @@ int main()
             v = mode ? ((rng() % 3) ? short(-32768) : short(32767))
                      : static_cast<short>(std::clamp(g(rng), -32768.0, 32767.0));
         std::vector<int> gpu;
-        const bool ran = metalAbsMedians(data.data(), n, nChannels, chs.data(),
+        const bool ran = gpuAbsMedians(data.data(), n, nChannels, chs.data(),
                                          static_cast<int>(chs.size()), gpu, false);
         check(ran, mode ? "medians run (int16 extremes)" : "medians run (200000 samples)");
         if (!ran) continue;
@@ -69,7 +81,7 @@ int main()
             for (int k = 0; k < 500 + 300 * c; ++k) { t += 1 + rng() % 60; events[c].push_back(t); }
         }
         std::vector<long> gpu;
-        const bool ran = metalCoincidenceCounts(events, window, gpu);
+        const bool ran = gpuCoincidenceCounts(events, window, gpu);
         char name[96];
         std::snprintf(name, sizeof name, "coincidence counts run (window %d)", window);
         check(ran, name);

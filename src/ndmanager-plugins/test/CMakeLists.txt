@@ -116,7 +116,8 @@ endforeach()
 set(_ndm_sycl_host_twins
     test_butterworth   PROCESS_BUTTERWORTH_BIN  process_butterworth_syclhost
     test_medianfilter  PROCESS_MEDIANFILTER_BIN process_medianfilter_syclhost
-    test_medianthreshold_input PROCESS_MEDIANTHRESHOLD_BIN process_medianthreshold_syclhost)
+    test_medianthreshold_input PROCESS_MEDIANTHRESHOLD_BIN process_medianthreshold_syclhost
+    test_spikegrouper_bad_channel PROCESS_SPIKEGROUPER_BIN process_spikegrouper_syclhost)
 set(_ndm_sycl_host_env "")
 while(_ndm_sycl_host_twins)
     list(POP_FRONT _ndm_sycl_host_twins _name _var _twin)
@@ -124,8 +125,14 @@ while(_ndm_sycl_host_twins)
         continue()
     endif()
     string(REGEX REPLACE "^test_" "" _short "${_name}")
-    add_test(NAME ndm_test_${_short}_syclhost
-             COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/${_name}.py"
+    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${_name}.py")
+        set(_cmd ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/${_name}.py")
+    elseif(NDM_TEST_BASH)
+        set(_cmd ${NDM_TEST_BASH} "${CMAKE_CURRENT_SOURCE_DIR}/${_name}.sh")
+    else()
+        continue()
+    endif()
+    add_test(NAME ndm_test_${_short}_syclhost COMMAND ${_cmd}
              WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
     set_tests_properties(ndm_test_${_short}_syclhost PROPERTIES
         ENVIRONMENT "${_var}=$<TARGET_FILE:${_twin}>"
