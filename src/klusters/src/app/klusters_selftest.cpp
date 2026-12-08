@@ -30,7 +30,9 @@
  *        {"prefPage": "<class>"}         the Preferences dialog is built and filled from the
  *                                        configuration, without being shown: whether it has a
  *                                        page of that class, the titles of the page's group
- *                                        boxes; "saveTo": a path the page's image is written to;
+ *                                        boxes, the dialog's opening width, its pages' own
+ *                                        width and the screen's ("dialogWidthHint",
+ *                                        "naturalWidth", "screenWidth"); "saveTo": a path the page's image is written to;
  *                                        "apply": true writes the dialog's values back (a round
  *                                        trip through every page); "dialogSize": [w, h] with
  *                                        "dialogSaveTo": the whole dialog at that size, this page
@@ -134,6 +136,7 @@
 #include "serialjobqueue.h"
 #include "configuration.h"
 #include "prefdialog.h"
+#include <QScreen>
 #include "actionid.h"
 #include <pagekeynavigator.h>
 #include <QAbstractItemView>
@@ -2009,6 +2012,11 @@ bool KlustersApp::selfTestRunStep(const QJsonObject& step, QJsonObject& result)
         result.insert(QStringLiteral("scrolls"), scrolls);
         result.insert(QStringLiteral("pageHeight"), page->sizeHint().height());
         result.insert(QStringLiteral("dialogMinHeight"), dialog.minimumSizeHint().height());
+        // The width it opens at, the width its pages need, and the screen's room.
+        result.insert(QStringLiteral("dialogWidthHint"), dialog.sizeHint().width());
+        result.insert(QStringLiteral("naturalWidth"), dialog.naturalWidth());
+        if (const QScreen* scr = dialog.screen())
+            result.insert(QStringLiteral("screenWidth"), scr->availableGeometry().width());
         const QJsonArray size = step.value(QStringLiteral("dialogSize")).toArray();
         const QString dialogTo = step.value(QStringLiteral("dialogSaveTo")).toString();
         if (size.size() == 2 && !dialogTo.isEmpty()) {

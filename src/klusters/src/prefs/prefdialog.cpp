@@ -40,7 +40,11 @@
 #include <qhelpviewer.h>
 #include <pagekeynavigator.h>
 #include "prefbinder.h"
+#include <QGuiApplication>
+#include <QScreen>
 #include <QScrollArea>
+
+#include <algorithm>
 
 #include <klustersshared/theme.h>
 
@@ -262,6 +266,14 @@ PrefDialog::PrefDialog(QWidget *parent, int nbChannels, const PluginRegistry* pl
 
     // The dialog from the keyboard: Enter into a page, Tab round its settings, Esc back.
     new PageKeyNavigator(this);
+
+    // Twice the width the pages need, so their text and tables have room, as far as the
+    // screen allows (the dialog is never made wider than the screen's available width).
+    mNaturalWidth = sizeHint().width();
+    int extra = mNaturalWidth;
+    if (QScreen* screen = parent ? parent->screen() : QGuiApplication::primaryScreen())
+        extra = std::min(extra, screen->availableGeometry().width() - mNaturalWidth);
+    incrementInitialSize(QSize(std::max(0, extra), 0));
 }
 
 void PrefDialog::slotHelp()

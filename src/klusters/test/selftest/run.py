@@ -24,7 +24,7 @@ def binary():
     return b if b and os.path.isfile(b) and os.access(b, os.X_OK) else ""
 
 
-def run(klusters, clu, steps, workdir, timeout=1800, **prefs):
+def run(klusters, clu, steps, workdir, timeout=1800, qpa="offscreen", **prefs):
     spec = {"clu": clu, "report": os.path.join(workdir, "report.json"), "steps": steps}
     spec.update(prefs)
     spec_path = os.path.join(workdir, "spec.json")
@@ -32,7 +32,7 @@ def run(klusters, clu, steps, workdir, timeout=1800, **prefs):
         json.dump(spec, fh)
     env = dict(os.environ)
     env["QT_PLUGIN_PATH"] = env.get("QT_PLUGIN_PATH", "")
-    env["QT_QPA_PLATFORM"] = "offscreen"
+    env["QT_QPA_PLATFORM"] = qpa                      # "offscreen", or with options (a screen size)
     env["NS3_KLUSTERS_SELFTEST"] = spec_path
     env["XDG_RUNTIME_DIR"] = workdir
     env.setdefault("HOME", workdir)                    # a private QSettings, never the user's

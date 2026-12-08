@@ -59,6 +59,9 @@ class PrefDialog : public QPageDialog {
     bool isApplyEnable() const { return applyEnable; }
 
     void resetChannelList(int nbChannels);
+
+    /** The width the pages need; the dialog opens at twice that (as far as the screen allows). */
+    int naturalWidth() const { return mNaturalWidth; }
     void enableChannelSettings(bool state);
 
     /** Syncs the N-features spinbox from the toolbar without triggering applyPreferences. */
@@ -78,6 +81,7 @@ class PrefDialog : public QPageDialog {
     void settingsChanged();
 
   private:
+    int               mNaturalWidth = 0;       ///< the width the pages need (naturalWidth())
     PrefBinder*       prefBinder = nullptr;   ///< the settings bound to rows of the preference table
     // General
     PrefSession*      prefSession;

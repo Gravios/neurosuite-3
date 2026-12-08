@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-08 | [Klusters: the Preferences dialog opens twice as wide](#2026-12-08--klusters-the-preferences-dialog-opens-twice-as-wide) |
 | 2026-12-08 | [NDManager shows file dates in ISO 8601](#2026-12-08--ndmanager-shows-file-dates-in-iso-8601) |
 | 2026-12-08 | [The ndm steps use a decimal point whatever the locale](#2026-12-08--the-ndm-steps-use-a-decimal-point-whatever-the-locale) |
 | 2026-12-08 | [ndm_start logs each step's duration](#2026-12-08--ndm_start-logs-each-steps-duration) |
@@ -504,6 +505,21 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-08 — Klusters: the Preferences dialog opens twice as wide
+
+Klusters' Preferences dialog opened at the narrowest width its pages fit, about 500 px. It now opens at twice that, so the pages' text and tables have room, and never wider than the screen's available width.
+
+<details>
+<summary>Details</summary>
+
+- `prefdialog.cpp`: at the end of the constructor the dialog's own width (`naturalWidth()`) is measured and the same again added to its opening size (`incrementInitialSize`), less what would pass the screen's available width.
+- Self-test harness: the `prefPage` step reports `dialogWidthHint`, `naturalWidth` and `screenWidth`; `run.py`'s `run()` takes `qpa=` for an offscreen screen of another size (`offscreen:configfile=…`).
+
+**Checked.** `klusters_selftest_pref_dialog_width` (new): on a 2560 px offscreen screen the dialog opens at 1011 px for pages of 505 px; on the 800 px default screen at the screen's width; NEGATIVE CONTROL: on the wide screen it is well past the pages' own width, which the old dialog opened at. `klusters_selftest_pref_pages` and `_pref_keyboard` pass.
+
+</details>
+
 
 ## 2026-12-08 — NDManager shows file dates in ISO 8601
 
