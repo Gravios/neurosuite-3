@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-08 | [The ndm steps use a decimal point whatever the locale](#2026-12-08--the-ndm-steps-use-a-decimal-point-whatever-the-locale) |
 | 2026-12-08 | [ndm_start logs each step's duration](#2026-12-08--ndm_start-logs-each-steps-duration) |
 | 2026-12-08 | [The GPU programs log their time by stage and the path they ran on](#2026-12-08--the-gpu-programs-log-their-time-by-stage-and-the-path-they-ran-on) |
 | 2026-12-08 | [process_decomposecollisions screens large groups on the GPU in chunks](#2026-12-08--process_decomposecollisions-screens-large-groups-on-the-gpu-in-chunks) |
@@ -503,6 +504,21 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 ---
 
+## 2026-12-08 — The ndm steps use a decimal point whatever the locale
+
+Every `ndm_*` step now writes and reads numbers with a decimal point, whatever locale the user's environment sets: `ndm_functions`, which every step sources, sets `LC_NUMERIC=C` (and moves a set `LC_ALL`, which would override it, to `LANG`, so the text encoding is unchanged). Until now this depended on the environment: `awk`, `printf` and bash's `EPOCHREALTIME` format numbers by `LC_NUMERIC`, and a few places worked around it with `unset LANG`.
+
+<details>
+<summary>Details</summary>
+
+- `ndm_functions`: the setting, right after the bash version check; `ndm_now` no longer converts a decimal comma, `ndm_elapsed` no longer sets its own locale. The comment on bash versions is corrected (the steps need bash 4; `EPOCHREALTIME` is bash 5).
+- `CHANGELOG.md`: the entry "ndm_start logs each step's duration" no longer describes a locale-specific conversion.
+
+**Checked.** `ndm_test_step_timing`, new check 0: after sourcing `ndm_functions` with `LC_ALL` set, `LC_NUMERIC` is `C`, `LC_ALL` is unset and its value is in `LANG`, and `printf "%.1f" 2.5` writes `2.5`. (No locale with a decimal comma is installed here, so a comma locale itself is not exercised.)
+
+</details>
+
+
 ## 2026-12-08 — ndm_start logs each step's duration
 
 `ndm_start` logs how long each step took, after the step (`ndm_hipass (session): 2 min 14.3 s`), for the per-session and the per-directory steps alike.
@@ -510,7 +526,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 <details>
 <summary>Details</summary>
 
-- `ndm_functions`: `ndm_now` (seconds since the epoch, with microseconds from bash 5's `EPOCHREALTIME`, its decimal comma in a German locale turned into a point; whole seconds with an older bash, as macOS's 3.2) and `ndm_elapsed` ("12.3 s", or "2 min 05.5 s").
+- `ndm_functions`: `ndm_now` (seconds since the epoch, with microseconds from bash 5's `EPOCHREALTIME`, whole seconds with bash 4) and `ndm_elapsed` ("12.3 s", or "2 min 05.5 s"). The decimal point is set for every step since the next entry (LC_NUMERIC=C).
 - `ndm_start`: both dispatch loops time each step and pass its exit status on to `step_completed` as before. Man page; `doc/gpu/README.md` mentions it.
 
 **Checked.** `ndm_test_step_timing` (new): `ndm_now` is a number with a decimal point; 12.34 s and 125.5 s ago format as above; without `EPOCHREALTIME` it still works; both loops of `ndm_start` time their steps; NEGATIVE CONTROL: a start in the future gives 0.0 s, not a negative time. The `ndm_start` tests pass.

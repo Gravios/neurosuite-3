@@ -26,6 +26,16 @@ if [ -z "${BASH_VERSINFO:-}" ] || [ "${BASH_VERSINFO[0]}" -lt 4 ]; then
 	exit 2
 fi
 
+# Numbers are written and read with a decimal point, whatever the user's
+# locale: the steps' awk, printf and bash's EPOCHREALTIME format numbers by
+# LC_NUMERIC, and some locales make that a comma.  LC_ALL would override
+# LC_NUMERIC, so its value moves to LANG (the text encoding is unchanged).
+if [ -n "${LC_ALL:-}" ]; then
+	export LANG="$LC_ALL"
+	unset LC_ALL
+fi
+export LC_NUMERIC=C
+
 # -h / --help, and NDManager's plugin handshake, before a step reads its
 # arguments.  Every ndm_* step sources this file first, so a step that does not
 # know these flags would otherwise take them for a session name, or ignore them
@@ -1158,14 +1168,14 @@ test_time_delta()
 }
 
 # Wall-clock time for step timing: seconds since the epoch, with microseconds
-# where bash has EPOCHREALTIME (bash 5; its decimal mark follows the locale, a
-# comma in de_DE, so it is turned into a point), whole seconds otherwise.
+# where bash has EPOCHREALTIME (bash 5; a decimal point, as LC_NUMERIC=C is set
+# above), whole seconds with bash 4.
 #  usage: t0=$(ndm_now); ...; echo "done in $(ndm_elapsed $t0)"
 ndm_now()
 {
 	if [ -n "${EPOCHREALTIME:-}" ]
 	then
-		echo "${EPOCHREALTIME/,/.}"
+		echo "$EPOCHREALTIME"
 	else
 		date +%s
 	fi
@@ -1174,7 +1184,7 @@ ndm_now()
 # Time since a ndm_now value: "12.3 s", or "2 min 03.4 s" past a minute.
 ndm_elapsed()
 {
-	LC_ALL=C awk -v a="$1" -v b="$(ndm_now)" 'BEGIN {
+	awk -v a="$1" -v b="$(ndm_now)" 'BEGIN {
 		d = b - a; if (d < 0) d = 0
 		if (d < 60) printf "%.1f s", d
 		else printf "%d min %04.1f s", int(d / 60), d - 60 * int(d / 60)

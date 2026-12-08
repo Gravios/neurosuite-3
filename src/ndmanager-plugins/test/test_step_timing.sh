@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # Step timing (ndm_functions: ndm_now / ndm_elapsed, used by ndm_start to log
 # how long each step took):
-#   1. ndm_now is a number of seconds (with a decimal point, never a comma,
-#      whatever the locale's decimal mark);
+#   0. ndm_functions sets LC_NUMERIC=C (a decimal point whatever the locale)
+#      and moves a set LC_ALL, which would override it, to LANG;
+#   1. ndm_now is a number of seconds with a decimal point;
 #   2. ndm_elapsed: "N.N s" under a minute, "M min SS.S s" past one;
-#   3. without EPOCHREALTIME (bash < 5, macOS's bash 3.2) whole seconds still work;
+#   3. without EPOCHREALTIME (bash 4) whole seconds still work;
 #   4. ndm_start times each step it runs (its two dispatch loops do);
 #   NEGATIVE CONTROL: a start in the future is 0.0 s, not negative.
 set -u
@@ -14,6 +15,8 @@ fails=0
 check() { if eval "$1"; then echo "  ok:   $2"; else echo "  FAIL: $2 (got: $3)"; fails=$((fails + 1)); fi; }
 fn() { ( cd "$SCRIPTS" && bash -c 'source ./ndm_functions >/dev/null 2>&1; eval "$1"' _ "$1" ); }
 
+env=$(cd "$SCRIPTS" && LC_ALL=C.utf8 LC_NUMERIC=POSIX bash -c 'source ./ndm_functions >/dev/null 2>&1; echo "${LC_NUMERIC}|${LC_ALL-unset}|${LANG}|$(printf "%.1f" 2.5)"')
+check '[ "$env" = "C|unset|C.utf8|2.5" ]' "0. LC_NUMERIC=C; LC_ALL moved to LANG; printf writes 2.5" "$env"
 now=$(fn 'ndm_now')
 check '[[ "$now" =~ ^[0-9]+(\.[0-9]+)?$ ]]' "1. ndm_now is seconds with a decimal point" "$now"
 short=$(fn 'ndm_elapsed $(awk -v n="$(ndm_now)" "BEGIN { printf \"%.6f\", n - 12.34 }")')
