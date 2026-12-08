@@ -70,6 +70,7 @@ extern KlustaSave kSv;  // global in KlustaKwik.cpp
 #endif
 #include <functional>
 #include <memory>
+#include <neurosuite/core/mappedfile.hpp>
 #include <numeric>
 #include <unordered_map>
 #include <map>
@@ -574,7 +575,7 @@ public:
     // chunk-cluster mean via integer circular cross-correlation, and writes
     // it back at the GLOBAL SPIKE INDEX p as the file offset:
     //
-    //   offset = (off_t)p * nChan * nSamplesPerSpike * bytesPerSample
+    //   offset = (kk_off_t)p * nChan * nSamplesPerSpike * bytesPerSample
     //
     // This is the only correct seek formula.  Using a sequential slot counter
     // (slot++) causes overlap-duplicated spikes to be written past nPoints,
@@ -1048,10 +1049,15 @@ private:
     // across subsequent cluster probes without re-reading the file, and
     // cluster-scatter random access avoids fseeko/fread overhead.  The
     // FILE* path is retained as a fallback (e.g. for NFS mounts where
-    // MAP_PRIVATE semantics differ).
+    // a mapping fails).
+    //
+    // The mapping is a neurosuite::core::MappedFile (mmap, or the Windows file
+    // mapping), held by shared_ptr because KK is copied by value: the copies
+    // share it, and it is unmapped when the last one lets go.
     FILE*   m_timeShiftSpkFp  = nullptr;
-    void*   m_timeShiftSpkMap = nullptr;  // mmap base pointer (or nullptr)
-    size_t  m_timeShiftSpkLen = 0;        // mmap length in bytes
+    std::shared_ptr<neurosuite::core::MappedFile> m_timeShiftSpkMapping;
+    const void* m_timeShiftSpkMap = nullptr;  // the mapping's base (or nullptr)
+    size_t  m_timeShiftSpkLen = 0;            // its length in bytes
 
     // Reusable per-cluster scratch buffers.  Resized on demand; cleared between
     // clusters so high-water-mark is retained.

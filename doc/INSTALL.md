@@ -10,7 +10,7 @@ developer details.
 | Platform | Status |
 |---|---|
 | **Linux** (Ubuntu 24.04 / Debian 12 and newer) | Reference platform. CI builds and tests Ubuntu 24.04, 25.10, 26.04 and 26.10. |
-| **Windows 10 / 11** | Klusters, NeuroScope, NDManager and the processing programs build natively with Visual Studio 2022 (or Intel `icx` for the Intel GPU). The `ndm_*` steps run through Git Bash. KiloKlustaKwik is not yet part of the Windows build; use WSL2 for it (below). |
+| **Windows 10 / 11** | Klusters, NeuroScope, NDManager and the processing programs build natively with Visual Studio 2022 (or Intel `icx` for the Intel GPU). The `ndm_*` steps run through Git Bash. KiloKlustaKwik builds too (CPU with MSVC, Intel GPU with `icx`), new in 2026-12; WSL2 remains an alternative (below). |
 | **macOS** (Homebrew) | Built in CI on macOS 15 (Apple silicon); its tests are not yet required to pass, and the `ndm_*` steps need bash 4 (below). |
 
 GPU acceleration (CUDA, ROCm, Intel SYCL) is optional; a CPU build always
@@ -145,9 +145,15 @@ cross-correlation does with `set KLUSTERS_USE_SYCL=1`.
 
 ### KiloKlustaKwik and the full pipeline: WSL2
 
-KiloKlustaKwik (`ndm_klustakwik`) is not built on Windows yet. To run the
-whole pipeline, including clustering, install WSL2 and follow the
-[Linux](#linux) steps inside it; your Windows files are under `/mnt/c/...`:
+KiloKlustaKwik (`ndm_klustakwik`) is part of the Windows build: the `windows`
+preset installs `KiloKlustaKwik.exe` (the CPU build), and the `windows-sycl`
+preset `KiloKlustaKwik_sycl.exe` as well, installed again as
+`KiloKlustaKwik.exe` (the CEM steps on the Intel GPU; `KiloKlustaKwik_cpu.exe`
+beside it stays on the CPU). `KlustaKwikRefine` runs through Git Bash like the
+`ndm_*` steps. The Windows port is new (2026-12) and has had less use than the
+Linux build; if it misbehaves, the whole pipeline also runs under WSL2: install
+it and follow the [Linux](#linux) steps inside it; your Windows files are under
+`/mnt/c/...`:
 
 ```bat
 wsl --install -d Ubuntu-24.04

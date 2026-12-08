@@ -18,10 +18,7 @@
 #include <cstring>
 #include <vector>
 
-#include <sys/mman.h>
-#include <sys/stat.h>
-#include <fcntl.h>
-#include <unistd.h>
+#include "kk_platform.h"   // kk_fseeko / kk_ftello / kk_off_t: 64-bit offsets on Windows too
 
 #include <omp.h>
 
@@ -89,7 +86,7 @@ void KK::LoadData() {
     // ── Format detection ──────────────────────────────────────────────────
     unsigned char firstByte = 0;
     if (fread(&firstByte, 1, 1, fp) != 1) Error("Empty .fet file");
-    fseeko(fp, 0, SEEK_SET);
+    kk_fseeko(fp, 0, SEEK_SET);
     const bool isBinary = neurofileio::isBinaryCountHeader(fname);
 
     int nFeatures = 0;
@@ -110,12 +107,12 @@ void KK::LoadData() {
                   nFeatures, fname);
 
         // Derive spike count from remaining file size
-        fseeko(fp, 0, SEEK_END);
-        off_t dataBytes = ftello(fp) - (off_t)sizeof(int32_t);
-        fseeko(fp, (off_t)sizeof(int32_t), SEEK_SET);
-        if (dataBytes <= 0 || dataBytes % ((off_t)sizeof(int64_t) * nFeatures) != 0)
+        kk_fseeko(fp, 0, SEEK_END);
+        kk_off_t dataBytes = kk_ftello(fp) - (kk_off_t)sizeof(int32_t);
+        kk_fseeko(fp, (kk_off_t)sizeof(int32_t), SEEK_SET);
+        if (dataBytes <= 0 || dataBytes % ((kk_off_t)sizeof(int64_t) * nFeatures) != 0)
             Error("Binary .fet file size inconsistent with nFeatures");
-        nPoints = (int)(dataBytes / ((off_t)sizeof(int64_t) * nFeatures));
+        nPoints = (int)(dataBytes / ((kk_off_t)sizeof(int64_t) * nFeatures));
 
         // Handle "all" keyword — also the default when -UseFeatures is not passed
         if (strcmp(UseFeatures, "all") == 0) {
@@ -176,7 +173,7 @@ void KK::LoadData() {
                     break;
                 }
             } while (ch != EOF);
-            fseeko(fp, 0, SEEK_SET);
+            kk_fseeko(fp, 0, SEEK_SET);
         }
 
         if (fscanf(fp, "%d", &nFeatures) != 1) Error("Failed to read nFeatures (text .fet)");
@@ -377,7 +374,7 @@ void KK::LoadClu(const char *CluFile) {
 
     unsigned char firstByte = 0;
     if (fread(&firstByte, 1, 1, fp) != 1) Error("Empty .clu file");
-    fseeko(fp, 0, SEEK_SET);
+    kk_fseeko(fp, 0, SEEK_SET);
     const bool isBinary = neurofileio::isBinaryCountHeader(CluFile);
 
     if (isBinary) {

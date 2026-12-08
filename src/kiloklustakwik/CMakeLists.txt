@@ -44,6 +44,26 @@ endif()
 # ---------------------------------------------------------------------------
 include(GNUInstallDirs)
 
+# ---------------------------------------------------------------------------
+# Compiler flag style.  GCC-style flags (-O3, -Wall) go only to a GCC-style
+# driver: cl, clang-cl and the oneAPI icx on Windows take MSVC-style options,
+# and there -Wall means every warning clang has (-Weverything).  The Release
+# configuration's /O2 comes from CMake for those.
+# ---------------------------------------------------------------------------
+if(CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC" OR MSVC)
+    set(_kk_gnu_flags FALSE)
+else()
+    set(_kk_gnu_flags TRUE)
+endif()
+
+# Windows: M_PI and friends are behind _USE_MATH_DEFINES in the MSVC <cmath>;
+# NOMINMAX keeps <windows.h> (kk_platform.cpp, mappedfile.cpp) from defining
+# min / max macros; the CRT's "use fopen_s" deprecation warnings are noise for
+# portable C stdio.
+if(WIN32)
+    add_compile_definitions(_USE_MATH_DEFINES NOMINMAX _CRT_SECURE_NO_WARNINGS)
+endif()
+
 # =============================================================================
 # GPU backend options
 #
@@ -111,7 +131,22 @@ endif()
 # SYCL probe (skipped when CUDA or HIP already selected)
 # =============================================================================
 set(_SYCL_ACTIVE FALSE)
-if(USE_SYCL AND NOT _CUDA_ACTIVE AND NOT _HIP_ACTIVE)
+if(USE_SYCL AND NOT _CUDA_ACTIVE AND NOT _HIP_ACTIVE
+   AND CMAKE_CXX_COMPILER_ID STREQUAL "IntelLLVM")
+    # The oneAPI compiler is already the C++ compiler: icpx (GNU-style, Linux),
+    # or icx (MSVC-style, Windows, where there is no icpx).  -fsycl goes to it.
+    set(_ICPX "${CMAKE_CXX_COMPILER}")
+    set(_SYCL_ACTIVE TRUE)
+    message(STATUS "KiloKlustaKwik: SYCL available — ${_ICPX}")
+elseif(USE_SYCL AND NOT _CUDA_ACTIVE AND NOT _HIP_ACTIVE AND WIN32)
+    # icpx is the GNU-style driver; an MSVC build cannot take it.  The SYCL
+    # build needs icx as THE compiler (the windows-sycl preset, from the
+    # oneAPI command prompt); with cl the CPU build is all there is.
+    message(STATUS
+        "KiloKlustaKwik: SYCL needs the oneAPI compiler as the C++ compiler "
+        "(icx: the windows-sycl preset, in the oneAPI command prompt) — "
+        "the C++ compiler is ${CMAKE_CXX_COMPILER_ID}, so CPU build only")
+elseif(USE_SYCL AND NOT _CUDA_ACTIVE AND NOT _HIP_ACTIVE)
     find_program(_ICPX icpx
         HINTS ${NS_GPU_SYCL_HINTS}
         NO_DEFAULT_PATH)
@@ -191,9 +226,11 @@ set(_cpu_srcs src/KlustaKwik.cpp src/KK.cpp src/KK_templatematch.cpp src/KK_qual
     ${_xcorr_dir}/realign_xcorr_omp.cpp
     ${_xcorr_dir}/realign_xcorr_dispatch.cpp
     ${_xcorr_dir}/realign_center.cpp
-    ${_neurofileio_dir}/neurofileio.cpp)
+    ${_neurofileio_dir}/neurofileio.cpp
+    ${_neurofileio_dir}/mappedfile.cpp
+    src/kk_platform.cpp)
 set(_headers  src/KlustaKwik.h src/KK.h src/KK_internal.h src/KK_cuda.h src/KK_sycl.h src/KK_hip.h src/KK_metal.h
-              src/Array.h src/KlustaSave.h src/KlustaKwikYaml.h src/param.h
+              src/Array.h src/kk_platform.h src/KlustaSave.h src/KlustaKwikYaml.h src/param.h
               src/proxy_isi.h
               src/wave_knn_split.h
               src/fiber_stage.h
@@ -210,8 +247,10 @@ find_package(yaml-cpp REQUIRED)
 # Generator-expression compile flags applied per-target via INTERFACE library
 # so they don't accidentally bleed onto CUDA or SYCL compilation units.
 add_library(_kk_exp_cxx_flags INTERFACE)
-target_compile_options(_kk_exp_cxx_flags INTERFACE
-    $<$<CXX_COMPILER_ID:GNU,Clang,AppleClang>:-O3 -Wall -Wextra>)
+if(_kk_gnu_flags)
+    target_compile_options(_kk_exp_cxx_flags INTERFACE
+        $<$<CXX_COMPILER_ID:GNU,Clang,AppleClang>:-O3 -Wall -Wextra>)
+endif()
 target_compile_definitions(_kk_exp_cxx_flags INTERFACE
     $<$<CONFIG:Release,RelWithDebInfo>:NDEBUG>)
 # Shared xcorr header propagates to CPU, HIP, SYCL targets that link _kk_exp_cxx_flags.
@@ -331,11 +370,17 @@ endif()
 if(_SYCL_ACTIVE)
     # ocloc enables ahead-of-time (AOT) GPU ISA compilation.
     # Without it we fall back to JIT (spir64): portable but ~1-2 s first-run cost.
-    find_program(_OCLOC ocloc
-        HINTS
-            $ENV{ONEAPI_ROOT}/compiler/latest/bin
-            /opt/intel/oneapi/compiler/latest/bin
-            /usr/bin)
+    # Windows: JIT only, as klusters (the -Xs device option is untested with
+    # the MSVC-style icx); the driver compiles for the GPU at first run.
+    if(WIN32)
+        set(_OCLOC "")
+    else()
+        find_program(_OCLOC ocloc
+            HINTS
+                $ENV{ONEAPI_ROOT}/compiler/latest/bin
+                /opt/intel/oneapi/compiler/latest/bin
+                /usr/bin)
+    endif()
 
     if(_OCLOC)
         # AOT device codes — override with -DKK_SYCL_DEVICES="mtl-m,acm-g10"
@@ -351,21 +396,36 @@ if(_SYCL_ACTIVE)
         set(_sycl_target_flag "-fsycl-targets=spir64")
         set(_sycl_device_flag "")
         message(STATUS "  ocloc not found — JIT-only SYCL build (spir64)")
-        message(STATUS "  For AOT: sudo apt install intel-ocloc")
+        if(NOT WIN32)
+            message(STATUS "  For AOT: sudo apt install intel-ocloc")
+        endif()
     endif()
 
     # src/param.c is plain C and must not receive -fsycl.  Build it separately.
     add_library(param_obj_exp OBJECT src/param.c)
-    target_compile_options(param_obj_exp PRIVATE -O3)
+    if(_kk_gnu_flags)
+        target_compile_options(param_obj_exp PRIVATE -O3)
+    endif()
     target_compile_definitions(param_obj_exp PRIVATE
         $<$<CONFIG:Release,RelWithDebInfo>:NDEBUG>)
 
     # src/KlustaKwikYaml.cpp is plain C++ (yaml-cpp, no SYCL kernels).
     # Must NOT be compiled with -fsycl — build as a separate OBJECT library.
     add_library(yaml_obj_exp OBJECT src/KlustaKwikYaml.cpp)
-    target_compile_options(yaml_obj_exp PRIVATE -O3 -Wall -Wextra)
+    if(_kk_gnu_flags)
+        target_compile_options(yaml_obj_exp PRIVATE -O3 -Wall -Wextra)
+    endif()
     target_compile_definitions(yaml_obj_exp PRIVATE
         $<$<CONFIG:Release,RelWithDebInfo>:NDEBUG>)
+
+    # The operating-system layer (kk_platform.cpp; mappedfile.cpp from
+    # libneurosuite-core) has no kernels and includes <windows.h> on Windows,
+    # which the -fsycl device pass need not read: built without -fsycl too.
+    add_library(platform_obj_exp OBJECT src/kk_platform.cpp
+        ${_neurofileio_dir}/mappedfile.cpp)
+    if(_kk_gnu_flags)
+        target_compile_options(platform_obj_exp PRIVATE -O3)
+    endif()
 
     # src/KlustaKwikYaml.cpp is intentionally NOT listed here — it is supplied
     # via $<TARGET_OBJECTS:yaml_obj_exp> below.  Listing it in both places
@@ -391,6 +451,7 @@ if(_SYCL_ACTIVE)
         ${_xcorr_dir}/realign_center.cpp
         ${_neurofileio_dir}/neurofileio.cpp
         $<TARGET_OBJECTS:param_obj_exp>
+        $<TARGET_OBJECTS:platform_obj_exp>
         $<TARGET_OBJECTS:yaml_obj_exp>
         ${_headers})
 
@@ -403,12 +464,34 @@ if(_SYCL_ACTIVE)
         target_link_options(KiloKlustaKwik_sycl PRIVATE
             -fsycl ${_sycl_target_flag}
             "SHELL:${_sycl_device_flag}")
-    else()
+    elseif(_kk_gnu_flags)
         target_compile_options(KiloKlustaKwik_sycl PRIVATE
             -O3 -fsycl ${_sycl_target_flag}
             -Wall -Wextra)
         target_link_options(KiloKlustaKwik_sycl PRIVATE
             -fsycl ${_sycl_target_flag})
+    else()
+        # icx on Windows: -fsycl is spelled the same; optimisation comes from
+        # the Release configuration (/O2).
+        target_compile_options(KiloKlustaKwik_sycl PRIVATE
+            -fsycl ${_sycl_target_flag})
+        target_link_options(KiloKlustaKwik_sycl PRIVATE
+            -fsycl ${_sycl_target_flag})
+    endif()
+    if(WIN32)
+        # Intel's CMake packages are not used on Windows (see klusters), and
+        # the link may not go through the icx driver, so name the SYCL runtime
+        # import library: sycl8.lib in oneAPI 2025, sycl7.lib in 2024.
+        get_filename_component(_kk_oneapi_bin "${CMAKE_CXX_COMPILER}" DIRECTORY)
+        find_library(KK_SYCL_RUNTIME_LIB NAMES sycl8 sycl7 sycl
+            HINTS "$ENV{CMPLR_ROOT}/lib" "${_kk_oneapi_bin}/../lib")
+        if(KK_SYCL_RUNTIME_LIB)
+            target_link_libraries(KiloKlustaKwik_sycl PRIVATE "${KK_SYCL_RUNTIME_LIB}")
+            message(STATUS "  SYCL runtime       : ${KK_SYCL_RUNTIME_LIB}")
+        else()
+            message(WARNING "KiloKlustaKwik: the SYCL runtime library (sycl8.lib) was not "
+                            "found; configure in the oneAPI command prompt so CMPLR_ROOT is set")
+        endif()
     endif()
 
     target_include_directories(KiloKlustaKwik_sycl PRIVATE "${_xcorr_dir}")
@@ -426,7 +509,7 @@ if(_SYCL_ACTIVE)
     # Also install under the canonical name so callers need not know the backend
     install(PROGRAMS "$<TARGET_FILE:KiloKlustaKwik_sycl>"
         DESTINATION "${CMAKE_INSTALL_BINDIR}"
-        RENAME KiloKlustaKwik)
+        RENAME KiloKlustaKwik${CMAKE_EXECUTABLE_SUFFIX})
 
     message(STATUS "  SYCL compiler      : ${_ICPX}")
 endif()
@@ -461,14 +544,21 @@ endif()
 if(NOT _CUDA_ACTIVE AND NOT _HIP_ACTIVE AND NOT _SYCL_ACTIVE AND NOT _METAL_ACTIVE)
     install(PROGRAMS "$<TARGET_FILE:KiloKlustaKwik_cpu>"
         DESTINATION "${CMAKE_INSTALL_BINDIR}"
-        RENAME KiloKlustaKwik)
+        RENAME KiloKlustaKwik${CMAKE_EXECUTABLE_SUFFIX})
 endif()
 
 # Ergonomic wrapper for the -RefineExisting workflow (KK::RefineExistingClustering).
 # Auto-detects <session>.clu.<g> as the seed and <session>.chunks.<g> as the
 # drift-chunk file; forwards remaining flags to the binary.
-install(PROGRAMS "${CMAKE_CURRENT_SOURCE_DIR}/KlustaKwikRefine"
-    DESTINATION "${CMAKE_INSTALL_BINDIR}")
+# On Windows it is a bash script like the ndm_* steps, installed the same way:
+# an LF copy plus KlustaKwikRefine.bat, which runs it with Git Bash.
+if(WIN32 AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../ndmanager-plugins/cmake/NdmWindowsLaunchers.cmake")
+    include("${CMAKE_CURRENT_SOURCE_DIR}/../ndmanager-plugins/cmake/NdmWindowsLaunchers.cmake")
+    ndm_windows_launchers(KlustaKwikRefine)
+else()
+    install(PROGRAMS "${CMAKE_CURRENT_SOURCE_DIR}/KlustaKwikRefine"
+        DESTINATION "${CMAKE_INSTALL_BINDIR}")
+endif()
 
 # ---------------------------------------------------------------------------
 # Regression unit tests (opt-in; built only when NS_BUILD_TESTS=ON).

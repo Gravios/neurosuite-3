@@ -28,7 +28,7 @@ The authoritative source for all of this is the top-level
 The reference CI toolchain is **Ubuntu 24.04 with the distribution Qt6**; CI
 also builds and tests on Ubuntu 25.10, 26.04 LTS and 26.10, which cover Qt 6.9,
 6.10 and 6.11, GCC 15, CMake 4 and Python 3.13/3.14 (see §8). Windows builds natively with MSVC (vcpkg + Qt for MSVC; see below),
-everything except KiloKlustaKwik; macOS (Homebrew `qt@6`) configures and builds
+KiloKlustaKwik included (CPU with MSVC, SYCL with `icx`); macOS (Homebrew `qt@6`) configures and builds
 but is not checked in CI. The step-by-step installation for every platform is
 [INSTALL.md](INSTALL.md).
 
@@ -378,8 +378,8 @@ badge. `ci-linux.yml`, `ci-windows.yml` and `ci-macos.yml` run on pushes to
   `windows-2022`, against Qt 6.8 and vcpkg's yaml-cpp and GSL. HDF5
   and FFmpeg are not installed, so `process_aomconvert` and
   `process_extractleds` are skipped; libsamplerate is not installed, so
-  `process_resample` compiles its bundled copy. KiloKlustaKwik is skipped
-  (`-DNS_SKIP_KILOKLUSTAKWIK=ON`); on Windows it still needs WSL2. The `ndm_*`
+  `process_resample` compiles its bundled copy. KiloKlustaKwik is built (its CPU
+  binary, with MSVC's OpenMP 2.0). The `ndm_*`
   steps run on Windows through their `.bat` launchers and Git Bash. It builds
   without tests.
 - **`ci-macos.yml`** builds everything on `macos-15` (Apple silicon) with

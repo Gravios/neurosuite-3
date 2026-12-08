@@ -262,7 +262,6 @@ if (-not $DepsOnly -and -not $NoPresets) {
             CMAKE_PREFIX_PATH       = $qtPrefix
             USE_CUDA                = 'OFF'
             USE_HIP                 = 'OFF'
-            NS_SKIP_KILOKLUSTAKWIK  = 'ON'
         }
         $msvc = [ordered]@{}; foreach ($k in $common.Keys) { $msvc[$k] = $common[$k] }
         $msvc['USE_SYCL'] = 'OFF'

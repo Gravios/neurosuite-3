@@ -1,10 +1,11 @@
 # KiloKlustaKwik — Windows Installation, Intel Arc / SYCL
 
-> **Status (2026-10):** KiloKlustaKwik is not part of the tested Windows build:
-> the Windows CI job and the `windows` presets skip it
-> (`-DNS_SKIP_KILOKLUSTAKWIK=ON`), and it has not been ported the way the
-> plugins were. The steps below are untested. To cluster on a Windows machine
-> today, run it under WSL2 —
+> **Status (2026-12):** KiloKlustaKwik is part of the Windows build. The
+> monorepo's `windows-sycl` preset (`icx` as the compiler, from the oneAPI
+> command prompt) builds `KiloKlustaKwik_sycl.exe` beside the CPU
+> `KiloKlustaKwik_cpu.exe`; the `windows` preset (MSVC) builds the CPU one.
+> The Windows port is new and less used than the Linux build; WSL2 remains an
+> alternative —
 > see [Installing neurosuite-3 → WSL2](../../INSTALL.md#kiloklustakwik-and-the-full-pipeline-wsl2).
 
 ## Prerequisites
@@ -46,7 +47,7 @@ cmd.exe /K '"C:\Program Files (x86)\Intel\oneAPI\setvars.bat" && powershell'
 Inside the oneAPI prompt:
 
 ```bat
-icpx --version
+icx --version
 sycl-ls
 ```
 
@@ -54,33 +55,36 @@ sycl-ls
 
 ## Build
 
-Inside the oneAPI command prompt, from the KiloKlustaKwik source directory:
+The usual way is the monorepo's `windows-sycl` preset (it builds Klusters and
+the plugins too; [INSTALL.md → Intel GPU (SYCL)](../../INSTALL.md#intel-gpu-sycl)):
+
+```bat
+cmake --preset windows-sycl
+cmake --build --preset windows-sycl
+cmake --install build-sycl
+```
+
+KiloKlustaKwik alone, inside the oneAPI command prompt, from its source
+directory:
 
 ```bat
 cd path\to\neurosuite-3\src\kiloklustakwik
 rmdir /s /q build
 mkdir build && cd build
 cmake .. -G "Ninja" -DUSE_CUDA=OFF -DUSE_HIP=OFF -DCMAKE_BUILD_TYPE=Release ^
+         -DCMAKE_C_COMPILER=icx -DCMAKE_CXX_COMPILER=icx ^
          -DCMAKE_TOOLCHAIN_FILE=C:/vcpkg/scripts/buildsystems/vcpkg.cmake
 ninja
 ```
 
-In this standalone build CMake does not take `icpx` from `PATH`: it searches the
-oneAPI locations in `NS_GPU_SYCL_HINTS` (`%CMPLR_ROOT%\bin`,
-`%ONEAPI_ROOT%\compiler\latest\bin`, …), which the oneAPI prompt sets, and
-selects it as the compiler unless `-DCMAKE_CXX_COMPILER` or `CXX` is set. The
-top-level `windows-sycl` preset builds Klusters with SYCL but skips
-KiloKlustaKwik ([INSTALL.md → Intel GPU (SYCL)](../../INSTALL.md#intel-gpu-sycl)).
+`icx` must be the compiler: on Windows it is the MSVC-style driver that takes
+`-fsycl` (there is no `icpx`), and with `cl` the configure says so and builds
+the CPU binary only. The SYCL runtime import library (`sycl8.lib`) is found
+through `%CMPLR_ROOT%`, which the oneAPI prompt sets.
 
-To add AOT targets (avoids JIT compilation delay at first run):
-
-```bat
-cmake .. -G "Ninja" -DUSE_CUDA=OFF -DUSE_HIP=OFF ^
-         -DCMAKE_TOOLCHAIN_FILE=C:/vcpkg/scripts/buildsystems/vcpkg.cmake ^
-         -DKK_EXP_SYCL_DEVICES="mtl-m,acm-g10,bmg-g21"
-```
-
-When `ocloc` is found, the default build includes AOT targets for `mtl-m` (Meteor Lake), `acm-g10/g11` (Arc Alchemist), `dg2`, and `pvc` (`KK_EXP_SYCL_DEVICES`). Other devices fall back to JIT at first run.
+The Windows build compiles the device code at first run (JIT, `spir64`), as
+Klusters does; that costs a second or two once per run. Ahead-of-time device
+targets (`KK_EXP_SYCL_DEVICES`, through `ocloc`) are used on Linux only.
 
 ## Verify
 

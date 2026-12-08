@@ -120,11 +120,11 @@ sudo modprobe nvidia
 
 ### Windows
 
-> **Status (2026-10):** the Windows presets and CI build with `USE_CUDA=OFF`,
-> `USE_HIP=OFF` and skip KiloKlustaKwik; the only GPU path in the documented
-> Windows build is Klusters with SYCL through the `windows-sycl` preset
-> ([INSTALL.md → Intel GPU (SYCL)](../INSTALL.md#intel-gpu-sycl)). CUDA and HIP on
-> Windows are untested. For KiloKlustaKwik use WSL2.
+> **Status (2026-12):** the Windows presets and CI build with `USE_CUDA=OFF` and
+> `USE_HIP=OFF`; the GPU paths in the documented Windows build are SYCL, through
+> the `windows-sycl` preset ([INSTALL.md → Intel GPU (SYCL)](../INSTALL.md#intel-gpu-sycl)):
+> Klusters and KiloKlustaKwik. CUDA and HIP on Windows are untested; for those,
+> use WSL2.
 
 Install the [CUDA Toolkit](https://developer.nvidia.com/cuda-downloads) 12.8 or later from NVIDIA's download page. Choose the local installer and add `C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\v12.8\bin` to `PATH`. Visual Studio 2022 integration is included automatically.
 
@@ -209,10 +209,10 @@ cmake -B build -DCMAKE_CXX_COMPILER=icpx -DCMAKE_C_COMPILER=icx
 ```
 
 On Windows use the `windows-sycl` preset from the oneAPI prompt (it builds
-Klusters with SYCL; KiloKlustaKwik is skipped). Only a standalone
-`src/kiloklustakwik` configure picks `icpx` automatically. A SYCL build of
-kiloklustakwik installs `KiloKlustaKwik_sycl` and a copy named
-`KiloKlustaKwik`.
+Klusters and KiloKlustaKwik with SYCL, `icx` being the compiler; there is no
+`icpx` on Windows). Only a standalone `src/kiloklustakwik` configure on Linux
+picks `icpx` automatically. A SYCL build of kiloklustakwik installs
+`KiloKlustaKwik_sycl` and a copy named `KiloKlustaKwik` (`.exe` on Windows).
 
 ### Ubuntu 22.04 / 24.04 (bare metal Intel Arc)
 

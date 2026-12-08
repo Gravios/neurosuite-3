@@ -25,8 +25,7 @@
 #include <iostream>
 #include <stdexcept>
 #include <sstream>
-#include <sys/stat.h>   // stat() for file-exists check
-#include <unistd.h>     // readlink()
+#include "kk_platform.h" // file_exists, executable_path, popen (POSIX / Windows)
 #ifdef _OPENMP
 #include <omp.h>
 #endif
@@ -1562,7 +1561,7 @@ void SaveOutput(const Array<int> &OutputClass) {
 // nSpatialDims is nDims-1 (the time dimension is excluded from the drift
 // estimate; the script uses waveform PTP amplitudes, not PCA features).
 // ---------------------------------------------------------------------------
-static void __attribute__((unused)) _RunInlineDriftEstimation(const char* fileBase,
+[[maybe_unused]] static void _RunInlineDriftEstimation(const char* fileBase,
                                        int         elecNo,
                                        int         /*nSpatialDims*/)
 {
@@ -1570,8 +1569,7 @@ static void __attribute__((unused)) _RunInlineDriftEstimation(const char* fileBa
     {
         char driftPath[STRLEN + 16];
         snprintf(driftPath, sizeof(driftPath), "%s.drift", fileBase);
-        struct stat st;
-        if (stat(driftPath, &st) == 0) {
+        if (kk::file_exists(driftPath)) {
             fprintf(stderr,
                     "KlustaKwik: %s already exists — skipping inline drift estimation.\n"
                     "  Delete it and re-run to refresh.\n", driftPath);
@@ -1580,7 +1578,7 @@ static void __attribute__((unused)) _RunInlineDriftEstimation(const char* fileBa
     }
 
     // ── Guard: python3 available ─────────────────────────────────────────
-    if (system("python3 --version > /dev/null 2>&1") != 0) {
+    if (system((std::string("python3 --version > ") + kk::null_device() + " 2>&1").c_str()) != 0) {
         fprintf(stderr,
                 "KlustaKwik: python3 not found — skipping inline drift estimation.\n"
                 "  Install python3 + pyyaml + numpy to enable automatic drift correction.\n");
@@ -1603,10 +1601,9 @@ static void __attribute__((unused)) _RunInlineDriftEstimation(const char* fileBa
     char yamlPath[STRLEN + 8];
     snprintf(yamlPath, sizeof(yamlPath), "%s.yaml", fileBase);
     {
-        struct stat st;
-        if (stat(yamlPath, &st) != 0) {
+        if (!kk::file_exists(yamlPath)) {
             snprintf(yamlPath, sizeof(yamlPath), "%s.yml", fileBase);
-            if (stat(yamlPath, &st) != 0) {
+            if (!kk::file_exists(yamlPath)) {
                 fprintf(stderr,
                         "KlustaKwik: YAML file not found for session %s — "
                         "skipping drift estimation.\n", fileBase);
@@ -1618,19 +1615,11 @@ static void __attribute__((unused)) _RunInlineDriftEstimation(const char* fileBa
     // ── Locate process_estimatedrift.py and process_applydrift.py ─────────
     // Search order: same directory as this binary, then PATH.
     auto findScript = [](const char* name) -> std::string {
-        // Try alongside the running binary (readlink /proc/self/exe)
-        char exePath[4096] = {};
-        ssize_t len = readlink("/proc/self/exe", exePath, sizeof(exePath) - 1);
-        if (len > 0) {
-            exePath[len] = '\0';
-            // Replace binary name with script name
-            char* slash = strrchr(exePath, '/');
-            if (slash) {
-                snprintf(slash + 1, sizeof(exePath) - (slash - exePath) - 1,
-                         "%s", name);
-                struct stat st;
-                if (stat(exePath, &st) == 0) return std::string(exePath);
-            }
+        // Try alongside the running binary
+        const std::string exe = kk::executable_path();
+        if (!exe.empty()) {
+            const std::string beside = (std::filesystem::path(exe).parent_path() / name).string();
+            if (kk::file_exists(beside.c_str())) return beside;
         }
         // Fall back to PATH lookup
         return std::string(name);
@@ -1648,13 +1637,13 @@ static void __attribute__((unused)) _RunInlineDriftEstimation(const char* fileBa
         snprintf(cmd, sizeof(cmd),
                  "python3 -c \"import yaml; d=yaml.safe_load(open('%s')); "
                  "print(len(d.get('spikeDetection',{}).get('channelGroups',[])))\" "
-                 "2>/dev/null",
-                 yamlPath);
-        FILE* fp = popen(cmd, "r");
+                 "2>%s",
+                 yamlPath, kk::null_device());
+        FILE* fp = kk_popen(cmd, "r");
         if (fp) {
             int ng = 0;
             if (fscanf(fp, "%d", &ng) == 1 && ng > 0) nSpikeGroups = ng;
-            pclose(fp);
+            kk_pclose(fp);
         }
     }
 
@@ -2210,7 +2199,9 @@ int main(int argc, char **argv) {
 
 #ifdef _OPENMP
         omp_set_nested(1);
+#  if _OPENMP >= 200805                 // OpenMP 3.0; MSVC's /openmp is 2.0 (omp_set_nested only)
         omp_set_max_active_levels(2);
+#  endif
         #pragma omp parallel for schedule(dynamic) num_threads(nWorkers)
 #endif
         for (int j = 0; j < nJobs; j++) {
@@ -2243,7 +2234,9 @@ int main(int argc, char **argv) {
 
 #ifdef _OPENMP
         omp_set_nested(0);
+#  if _OPENMP >= 200805
         omp_set_max_active_levels(1);
+#  endif
 #endif
 
         // ── Reduction: find overall best, update K1 and global kSv ─────────

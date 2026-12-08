@@ -28,10 +28,7 @@
 #include <set>
 #include <vector>
 
-#include <sys/mman.h>
-#include <sys/stat.h>
-#include <fcntl.h>
-#include <unistd.h>
+#include "kk_platform.h"   // kk_fseeko / kk_ftello / kk_off_t: 64-bit offsets on Windows too
 
 #include <omp.h>
 
@@ -536,7 +533,7 @@ void KK::RefeaturizeFromShifts(const std::vector<int>& spikeShifts,
         // Read exact int64 timestamp from .res; fall back to float if unavailable
         int64_t rawTsInt = 0;
         if (resRFS) {
-            fseeko(resRFS, static_cast<off_t>(p) * sizeof(int64_t), SEEK_SET);
+            kk_fseeko(resRFS, static_cast<kk_off_t>(p) * sizeof(int64_t), SEEK_SET);
             { size_t _r = fread(&rawTsInt, sizeof(int64_t), 1, resRFS); (void)_r; }
         }
         const float normTs = Data.m_Data[p * nDims + timeDimIdx];
@@ -553,7 +550,7 @@ void KK::RefeaturizeFromShifts(const std::vector<int>& spikeShifts,
             if (off < 0 || off + nSamplesPerSpike >
                     static_cast<int64_t>(sessionSamples) + 1) { ++nSkipped; continue; }
 
-            fseeko(filFp, off * NbTotalChannels * 2, SEEK_SET);
+            kk_fseeko(filFp, off * NbTotalChannels * 2, SEEK_SET);
             bool ok = true;
             for (int s = 0; s < nSamplesPerSpike && ok; s++) {
                 if (fread(filRow.data(), 2, NbTotalChannels, filFp) !=
@@ -576,8 +573,8 @@ void KK::RefeaturizeFromShifts(const std::vector<int>& spikeShifts,
             }
         } else {
             // ── .spk fallback: circular shift ─────────────────────────────
-            off_t offset = static_cast<off_t>(p) * waveSamples * sizeof(int16_t);
-            if (fseeko(spkFp, offset, SEEK_SET) != 0) { ++nSkipped; continue; }
+            kk_off_t offset = static_cast<kk_off_t>(p) * waveSamples * sizeof(int16_t);
+            if (kk_fseeko(spkFp, offset, SEEK_SET) != 0) { ++nSkipped; continue; }
             std::vector<int16_t> raw(static_cast<size_t>(waveSamples));
             if (fread(raw.data(), sizeof(int16_t), waveSamples, spkFp)
                     != static_cast<size_t>(waveSamples)) { ++nSkipped; continue; }
@@ -655,8 +652,8 @@ bool KK::EnsureFilGroupCache(int nChan)
         return false;
     }
 
-    if (fseeko(fp, 0, SEEK_END) != 0) { fclose(fp); return false; }
-    const int64_t filBytes = static_cast<int64_t>(ftello(fp));
+    if (kk_fseeko(fp, 0, SEEK_END) != 0) { fclose(fp); return false; }
+    const int64_t filBytes = static_cast<int64_t>(kk_ftello(fp));
     if (filBytes <= 0) { fclose(fp); return false; }
     const int64_t bytesPerSample = static_cast<int64_t>(NbTotalChannels) * 2;
     if (bytesPerSample <= 0 || filBytes % bytesPerSample != 0) {
@@ -681,7 +678,7 @@ bool KK::EnsureFilGroupCache(int nChan)
         return false;
     }
 
-    if (fseeko(fp, 0, SEEK_SET) != 0) {
+    if (kk_fseeko(fp, 0, SEEK_SET) != 0) {
         m_filGroupCache.clear(); m_filGroupCache.shrink_to_fit();
         fclose(fp); return false;
     }
@@ -817,7 +814,7 @@ void KK::RefeaturizeChangedSpikes(
 
         int64_t rawTsInt = 0;
         if (resFp) {
-            fseeko(resFp, static_cast<off_t>(p) * sizeof(int64_t), SEEK_SET);
+            kk_fseeko(resFp, static_cast<kk_off_t>(p) * sizeof(int64_t), SEEK_SET);
             { size_t _r = fread(&rawTsInt, sizeof(int64_t), 1, resFp); (void)_r; }
         }
         const float normTs = Data.m_Data[p * nDims + timeDimIdx];

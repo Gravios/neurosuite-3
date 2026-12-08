@@ -81,10 +81,7 @@ double p9_pearson(const std::vector<float>& a, const std::vector<float>& b) {
 #include <unordered_set>
 #include <vector>
 
-#include <sys/mman.h>
-#include <sys/stat.h>
-#include <fcntl.h>
-#include <unistd.h>
+#include "kk_platform.h"   // 64-bit offsets, file_size_mtime, replace_file (POSIX / Windows)
 
 #include <omp.h>
 
@@ -148,11 +145,7 @@ bool StatFetFile(uint64_t* outMtimeSec, uint64_t* outSize) {
         // Neither .fet.<n> nor .fetD.<n> exists — caller error path.
         return false;
     }
-    struct stat st{};
-    if (stat(path, &st) != 0) return false;
-    *outMtimeSec = static_cast<uint64_t>(st.st_mtime);
-    *outSize     = static_cast<uint64_t>(st.st_size);
-    return true;
+    return kk::file_size_mtime(path, outSize, outMtimeSec);
 }
 
 // Try to load cached preseed centres.  Returns empty vector on any
@@ -938,8 +931,8 @@ float KK::RunChunkedCEM(const std::vector<float>& chunkBoundsSec,
                     if (lc == 0) continue;  // skip noise
                     if (!lcToModel.count(lc)) continue;
                     const int p2 = pts[i];
-                    fseeko(spkTM,
-                           static_cast<off_t>(p2) * wElems * sizeof(int16_t),
+                    kk_fseeko(spkTM,
+                           static_cast<kk_off_t>(p2) * wElems * sizeof(int16_t),
                            SEEK_SET);
                     if (fread(row.data(), sizeof(int16_t), wElems, spkTM)
                             != static_cast<size_t>(wElems)) continue;
@@ -1183,8 +1176,8 @@ float KK::RunChunkedCEM(const std::vector<float>& chunkBoundsSec,
                         for (int i = 0; i < nPts2; i++) {
                             const int lc2 = cls2[i];
                             if (lc2 == 0 || !lcToModel2.count(lc2)) continue;
-                            fseeko(spkTM2,
-                                   static_cast<off_t>(pts2[i]) * wElems * sizeof(int16_t),
+                            kk_fseeko(spkTM2,
+                                   static_cast<kk_off_t>(pts2[i]) * wElems * sizeof(int16_t),
                                    SEEK_SET);
                             if (fread(row2.data(), sizeof(int16_t), wElems, spkTM2)
                                     != static_cast<size_t>(wElems)) continue;
@@ -2448,8 +2441,8 @@ float KK::RunChunkedCEM(float chunkMinutes,
                     if (lc == 0) continue;  // skip noise
                     if (!lcToModel.count(lc)) continue;
                     const int p2 = pts[i];
-                    fseeko(spkTM,
-                           static_cast<off_t>(p2) * wElems * sizeof(int16_t),
+                    kk_fseeko(spkTM,
+                           static_cast<kk_off_t>(p2) * wElems * sizeof(int16_t),
                            SEEK_SET);
                     if (fread(row.data(), sizeof(int16_t), wElems, spkTM)
                             != static_cast<size_t>(wElems)) continue;
@@ -2740,8 +2733,8 @@ float KK::RunChunkedCEM(float chunkMinutes,
                         for (int i = 0; i < nPts2; i++) {
                             const int lc2 = cls2[i];
                             if (lc2 == 0 || !lcToModel2.count(lc2)) continue;
-                            fseeko(spkTM2,
-                                   static_cast<off_t>(pts2[i]) * wElems * sizeof(int16_t),
+                            kk_fseeko(spkTM2,
+                                   static_cast<kk_off_t>(pts2[i]) * wElems * sizeof(int16_t),
                                    SEEK_SET);
                             if (fread(row2.data(), sizeof(int16_t), wElems, spkTM2)
                                     != static_cast<size_t>(wElems)) continue;
@@ -3383,7 +3376,7 @@ void KK::WritePhase15Checkpoint(const std::vector<int>& spikeShifts,
                     // Re-extract from .fil at extTs - PeakSampleIndex
                     int64_t rawTsWPC = 0;
                     if (resWPC) {
-                        fseeko(resWPC, static_cast<off_t>(p) * sizeof(int64_t), SEEK_SET);
+                        kk_fseeko(resWPC, static_cast<kk_off_t>(p) * sizeof(int64_t), SEEK_SET);
                         { size_t _r = fread(&rawTsWPC, sizeof(int64_t), 1, resWPC); (void)_r; }
                     }
                     if (rawTsWPC == 0 && sessionSamples > 0.0f) {
@@ -3393,7 +3386,7 @@ void KK::WritePhase15Checkpoint(const std::vector<int>& spikeShifts,
                     const int64_t off  = rawTsWPC + sh - PeakSampleIndex;
                     bool ok = (off >= 0);
                     if (ok) {
-                        fseeko(filF, off * NbTotalChannels * 2, SEEK_SET);
+                        kk_fseeko(filF, off * NbTotalChannels * 2, SEEK_SET);
                         for (int s = 0; s < nSamplesPerSpike && ok; s++) {
                             if (fread(filRow.data(), 2, NbTotalChannels, filF)
                                     != static_cast<size_t>(NbTotalChannels)) { ok=false; break; }
@@ -3431,7 +3424,7 @@ void KK::WritePhase15Checkpoint(const std::vector<int>& spikeShifts,
         fclose(spkR); fclose(spkW);
         if (filF) fclose(filF);
     }
-    rename(spkTmp, spkOrig);
+    kk::replace_file(spkTmp, spkOrig);   // over the original: rename() refuses that on Windows
     Output("  .spk updated\n");
     skip_spk:;
 
@@ -3479,7 +3472,7 @@ void KK::WritePhase15Checkpoint(const std::vector<int>& spikeShifts,
                 if (nd > 1) {
                     int64_t rawTsF = 0;
                     if (resWPC) {
-                        fseeko(resWPC, static_cast<off_t>(p) * sizeof(int64_t), SEEK_SET);
+                        kk_fseeko(resWPC, static_cast<kk_off_t>(p) * sizeof(int64_t), SEEK_SET);
                         { size_t _r = fread(&rawTsF, sizeof(int64_t), 1, resWPC); (void)_r; }
                     }
                     if (rawTsF == 0 && sessionSamples > 0.0f) {
@@ -3496,7 +3489,7 @@ void KK::WritePhase15Checkpoint(const std::vector<int>& spikeShifts,
             }
         }
         fclose(fetR); fclose(fetW);
-        rename(fetTmp, fetOrig);
+        kk::replace_file(fetTmp, fetOrig);
         Output("  .fet updated\n");
     }
     skip_fet:;
@@ -3542,7 +3535,7 @@ void KK::WritePhase15Checkpoint(const std::vector<int>& spikeShifts,
             Output("WritePhase15Checkpoint: cannot create %s — .res preserved\n",
                    resTmpP85);
         } else {
-            fseeko(resWPC, 0, SEEK_SET);
+            kk_fseeko(resWPC, 0, SEEK_SET);
             int nResWritten = 0;
             bool resOk = true;
             int  nResShifted = 0;
@@ -3574,7 +3567,7 @@ void KK::WritePhase15Checkpoint(const std::vector<int>& spikeShifts,
 
             if (resOk && nResWritten == nPoints) {
                 // Atomic rename — same discipline as .spk / .fet above.
-                if (rename(resTmpP85, resOrigP85) == 0) {
+                if (kk::replace_file(resTmpP85, resOrigP85) == 0) {
                     Output("  .res updated (%d spikes, %d shifted)\n",
                            nResWritten, nResShifted);
                 } else {

@@ -9,6 +9,7 @@
 #   _ns_wdq_mode     --release or --debug
 #   _ns_sycl         ON for a SYCL build
 #   _ns_plugins      ON when ndmanager-plugins is built (process_*.exe in bin)
+#   _ns_kk           ON when kiloklustakwik is built (KiloKlustaKwik*.exe in bin)
 #
 # Nothing here fails the install: problems are warnings that name the fix.
 #
@@ -22,10 +23,15 @@ foreach(_ns_e IN LISTS _ns_exes)
         list(APPEND _ns_paths "${_ns_bin}/${_ns_e}.exe")
     endif()
 endforeach()
-# The plugins: no Qt, so no windeployqt; their other DLLs are scanned below.
+# The plugins and KiloKlustaKwik: no Qt, so no windeployqt; their other DLLs
+# are scanned below.
 set(_ns_plugin_paths "")
 if(_ns_plugins)
     file(GLOB _ns_plugin_paths "${_ns_bin}/process_*.exe")
+endif()
+if(_ns_kk)
+    file(GLOB _ns_kk_paths "${_ns_bin}/KiloKlustaKwik*.exe")
+    list(APPEND _ns_plugin_paths ${_ns_kk_paths})
 endif()
 if(NOT _ns_paths AND NOT _ns_plugin_paths)
     message(WARNING "neurosuite-3 deploy: no installed program found in ${_ns_bin}")
@@ -34,7 +40,7 @@ endif()
 
 # ── 1. Qt: DLLs and plugins ───────────────────────────────────────────────────
 if(NOT _ns_paths)
-    # Only the plugins are installed: nothing for windeployqt.
+    # Only the Qt-free programs are installed: nothing for windeployqt.
 elseif(_ns_windeployqt AND EXISTS "${_ns_windeployqt}")
     foreach(_ns_p IN LISTS _ns_paths)
         message(STATUS "neurosuite-3 deploy: windeployqt ${_ns_p}")

@@ -21,6 +21,7 @@
 #include "KK.h"
 #include "KlustaKwik.h"
 #include "fiber_stage.h"
+#include "kk_platform.h"   // kk_fseeko / kk_off_t: 64-bit offsets on Windows too
 #include <cstdio>
 #include <cstring>
 #include <cstdint>
@@ -41,21 +42,21 @@
 // builds the Ledoit-Wolf whitener.  Returns false if inputs are unavailable.
 static bool fiberChunkWhitener(const char* filPath, int nTotalCh,
                                const std::vector<int>& groupChannels,
-                               long s0, long s1,
-                               const std::vector<long>& spikeAbsSample,
+                               int64_t s0, int64_t s1,
+                               const std::vector<int64_t>& spikeAbsSample,
                                int nsamp, int masklo, int maskhi,
                                std::vector<double>& W, std::vector<double>& nmean,
                                int& p, int nBase = 6000, int guard = 24)
 {
     const int nch = (int)groupChannels.size();
     if (nch <= 0 || nTotalCh <= 0) return false;
-    long T = s1 - s0; if (T < nsamp + 2) return false;
+    int64_t T = s1 - s0; if (T < nsamp + 2) return false;
     FILE* f = std::fopen(filPath, "rb"); if (!f) return false;
     std::vector<double> buf((size_t)T * nch);
     std::vector<int16_t> row(nTotalCh);
-    fseeko(f, (off_t)s0 * nTotalCh * (off_t)sizeof(int16_t), SEEK_SET);
-    long got_t = 0;
-    for (long t = 0; t < T; ++t) {
+    kk_fseeko(f, (kk_off_t)s0 * nTotalCh * (kk_off_t)sizeof(int16_t), SEEK_SET);
+    int64_t got_t = 0;
+    for (int64_t t = 0; t < T; ++t) {
         if (std::fread(row.data(), sizeof(int16_t), nTotalCh, f) != (size_t)nTotalCh) break;  // short read → truncate span
         for (int c = 0; c < nch; ++c) { int gc = groupChannels[c];
             buf[(size_t)t * nch + c] = (gc >= 0 && gc < nTotalCh) ? (double)row[gc] : 0.0; }
@@ -64,25 +65,25 @@ static bool fiberChunkWhitener(const char* filPath, int nTotalCh,
     std::fclose(f);
     T = got_t; if (T < nsamp + 2) return false;
     // ALLPAIRS in place:  T1[t,c] = nch*x[t,c] - Σ_c x[t,c]
-    for (long t = 0; t < T; ++t) { double s = 0; double* r = &buf[(size_t)t * nch];
+    for (int64_t t = 0; t < T; ++t) { double s = 0; double* r = &buf[(size_t)t * nch];
         for (int c = 0; c < nch; ++c) s += r[c];
         for (int c = 0; c < nch; ++c) r[c] = nch * r[c] - s; }
     // temporal first-difference in place (backwards), T2[0]=0
-    for (long t = T - 1; t >= 1; --t) { double* r = &buf[(size_t)t * nch]; const double* pr = &buf[(size_t)(t-1) * nch];
+    for (int64_t t = T - 1; t >= 1; --t) { double* r = &buf[(size_t)t * nch]; const double* pr = &buf[(size_t)(t-1) * nch];
         for (int c = 0; c < nch; ++c) r[c] -= pr[c]; }
     for (int c = 0; c < nch; ++c) buf[c] = 0.0;
     // forbidden mask over [s0,s0+T)
     std::vector<char> forb(T, 0);
-    for (long r : spikeAbsSample) { long c = r - s0;
-        for (long t = std::max(0L, c - guard); t < std::min(T, c + guard); ++t) forb[t] = 1; }
+    for (int64_t r : spikeAbsSample) { int64_t c = r - s0;
+        for (int64_t t = std::max<int64_t>(0, c - guard); t < std::min(T, c + guard); ++t) forb[t] = 1; }
     // sample clean masked windows → baseline matrix bm (got × p)
     p = (maskhi - masklo) * nch;
     std::vector<double> bm; bm.reserve((size_t)nBase * p);
     unsigned long long rng = 0x9E3779B97F4A7C15ULL;          // deterministic LCG (RNG-independent of numpy)
-    auto nextR = [&](long mod) { rng = rng * 6364136223846793005ULL + 1442695040888963407ULL; return (long)((rng >> 33) % mod); };
-    int got = 0; long tries = 0;
-    while (got < nBase && tries < 50L * nBase) {
-        long s = nextR(T - nsamp); ++tries; bool bad = false;
+    auto nextR = [&](int64_t mod) { rng = rng * 6364136223846793005ULL + 1442695040888963407ULL; return (int64_t)((rng >> 33) % mod); };
+    int got = 0; int64_t tries = 0;
+    while (got < nBase && tries < int64_t{50} * nBase) {
+        int64_t s = nextR(T - nsamp); ++tries; bool bad = false;
         for (int t = 0; t < nsamp && !bad; ++t) if (forb[s + t]) bad = true;
         if (bad) continue;
         for (int t = masklo; t < maskhi; ++t) for (int c = 0; c < nch; ++c)
@@ -152,20 +153,20 @@ void KK::FiberStagePerChunk(
         if (N < 50) continue;
 
         // 1) absolute spike samples for this chunk (from .res, by global id) + span
-        std::vector<long> abs(N); long s0 = (1L<<62), s1 = 0;
+        std::vector<int64_t> abs(N); int64_t s0 = (int64_t{1}<<62), s1 = 0;
         for (int i = 0; i < N; ++i) {
-            int64_t ts = 0; fseeko(resF, (off_t)pts[i] * (off_t)sizeof(int64_t), SEEK_SET);
+            int64_t ts = 0; kk_fseeko(resF, (kk_off_t)pts[i] * (kk_off_t)sizeof(int64_t), SEEK_SET);
             if (std::fread(&ts, sizeof(int64_t), 1, resF) != 1) ts = 0;
-            abs[i] = (long)ts; if (abs[i] < s0) s0 = abs[i]; if (abs[i] > s1) s1 = abs[i];
+            abs[i] = (int64_t)ts; if (abs[i] < s0) s0 = abs[i]; if (abs[i] > s1) s1 = abs[i];
         }
-        s0 = std::max(0L, s0 - nsamp); s1 = s1 + nsamp + 1;
+        s0 = std::max<int64_t>(0, s0 - nsamp); s1 = s1 + nsamp + 1;
 
         // 2) read this chunk's .spkD waveforms verbatim (sample-major == fiber core layout)
         std::vector<double> waves((size_t)N * wElems);
         { FILE* sp = std::fopen(spkPath, "rb"); if (!sp) continue;
           std::vector<int16_t> r(wElems);
           for (int i = 0; i < N; ++i) {
-              fseeko(sp, (off_t)pts[i] * wElems * (off_t)sizeof(int16_t), SEEK_SET);
+              kk_fseeko(sp, (kk_off_t)pts[i] * wElems * (kk_off_t)sizeof(int16_t), SEEK_SET);
               if (std::fread(r.data(), sizeof(int16_t), wElems, sp) != (size_t)wElems) for (int e=0;e<wElems;++e) r[e]=0;
               for (int e = 0; e < wElems; ++e) waves[(size_t)i * wElems + e] = (double)r[e];
           }
@@ -291,7 +292,7 @@ static int fiberAssignGPU(const double* X,int N,int p,const double* grids,const 
 // whiteness assignment inside consolidate(); a CUDA backend replaces those,
 // dispatched by FiberGPUEnable, per the realign_xcorr / groupingassistant pattern.
 static ChunkFiberResult clusterChunkFibers(
-        const std::vector<int>& extId, const std::vector<long>& absS,
+        const std::vector<int>& extId, const std::vector<int64_t>& absS,
         const std::string& spkPath, const std::string& filPath,
         int nTotalCh, const std::vector<int>& gch,
         int nsamp, int nch, int masklo, int maskhi, int p, int nKnots)
@@ -302,12 +303,12 @@ static ChunkFiberResult clusterChunkFibers(
     const int wElems = nsamp * nch;
     std::vector<double> waves((size_t)N * wElems);
     { FILE* sp = std::fopen(spkPath.c_str(), "rb"); if(!sp) return R; std::vector<int16_t> row(wElems);
-      for(int i=0;i<N;i++){ fseeko(sp,(off_t)extId[i]*wElems*2,SEEK_SET);
+      for(int i=0;i<N;i++){ kk_fseeko(sp,(kk_off_t)extId[i]*wElems*2,SEEK_SET);
           if(std::fread(row.data(),2,wElems,sp)!=(size_t)wElems) for(int e=0;e<wElems;++e) row[e]=0;
           for(int e=0;e<wElems;++e) waves[(size_t)i*wElems+e]=(double)row[e]; } std::fclose(sp); }
-    long s0=(1L<<62),s1=0; std::vector<long> a2(N);
+    int64_t s0=(int64_t{1}<<62),s1=0; std::vector<int64_t> a2(N);
     for(int i=0;i<N;i++){ a2[i]=absS[extId[i]]; s0=std::min(s0,a2[i]); s1=std::max(s1,a2[i]); }
-    s0=std::max(0L,s0-nsamp); s1=s1+nsamp+1;
+    s0=std::max<int64_t>(0,s0-nsamp); s1=s1+nsamp+1;
     std::vector<double> W,nm; int pp=0;
     if(!fiberChunkWhitener(filPath.c_str(),nTotalCh,gch,s0,s1,a2,nsamp,masklo,maskhi,W,nm,pp)) return R;
     std::vector<double> wg(waves); fiberstage::realign(wg,N,nsamp,nch);
@@ -322,8 +323,8 @@ static ChunkFiberResult clusterChunkFibers(
     double dr=FiberMSDrFrac*(rsort[(int)(0.99*(N-1))]-rsort[(int)(0.01*(N-1))]);
     int nsup=std::min(N,20000), S=std::min(N,(int)FiberMSSeeds);
     std::vector<double> dsup((size_t)nsup*p),rsup(nsup),ds((size_t)S*p),rs(S);
-    for(int j=0;j<nsup;j++){ int idx=(int)((long)j*N/nsup); rsup[j]=rad[idx]; for(int k=0;k<p;k++) dsup[(size_t)j*p+k]=dir[(size_t)idx*p+k]; }
-    for(int s=0;s<S;s++){ int idx=(int)((long)s*N/S); rs[s]=rad[idx]; for(int k=0;k<p;k++) ds[(size_t)s*p+k]=dir[(size_t)idx*p+k]; }
+    for(int j=0;j<nsup;j++){ int idx=(int)((int64_t)j*N/nsup); rsup[j]=rad[idx]; for(int k=0;k<p;k++) dsup[(size_t)j*p+k]=dir[(size_t)idx*p+k]; }
+    for(int s=0;s<S;s++){ int idx=(int)((int64_t)s*N/S); rs[s]=rad[idx]; for(int k=0;k<p;k++) ds[(size_t)s*p+k]=dir[(size_t)idx*p+k]; }
     bool gpuDone=false;
 #ifdef FIBER_GPU_BUILT
     if(FiberGPUEnable && p<=FIBER_GPU_MAXP && S>=256 && fiber_gpu_available())
@@ -429,8 +430,8 @@ float KK::RunFiberStandalone(const std::vector<float>& chunkBoundsSec, float sam
     char rp[STRLEN+16];  resolveAnyC(rp, sizeof(rp), FileBase, "res", ElecNo);
     std::string spkPath=spk, filPath=fil;
     FILE* rf=std::fopen(rp,"rb"); if(!rf){ Output("[FiberStandalone] %s unavailable\n",rp); return 0.0f; }
-    std::vector<long> absS(nPoints);
-    for(int i=0;i<nPoints;i++){ int64_t ts=0; fseeko(rf,(off_t)i*8,SEEK_SET); if(std::fread(&ts,8,1,rf)!=1) ts=0; absS[i]=(long)ts; }
+    std::vector<int64_t> absS(nPoints);
+    for(int i=0;i<nPoints;i++){ int64_t ts=0; kk_fseeko(rf,(kk_off_t)i*8,SEEK_SET); if(std::fread(&ts,8,1,rf)!=1) ts=0; absS[i]=(int64_t)ts; }
     std::fclose(rf);
     const double sess=(double)timeRawMax-(double)timeRawMin;
     std::vector<float> bnd;

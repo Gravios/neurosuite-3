@@ -21,11 +21,13 @@ add_executable(kk_test_per_channel_split  test_per_channel_split.cpp  ${_src}/pe
 add_executable(kk_test_klusters_realign   test_klusters_realign.cpp   ${_src}/klusters_realign.cpp
     ${_xcorr}/realign_xcorr_omp.cpp ${_xcorr}/realign_xcorr_dispatch.cpp ${_xcorr}/realign_center.cpp)
 add_executable(kk_test_param              test_param.cpp              ${_src}/param.c)
+add_executable(kk_test_platform           test_platform.cpp           ${_src}/kk_platform.cpp)
+target_include_directories(kk_test_platform PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../../libneurosuite-core/src")
 
 set(_kk_tests
     kk_test_adapt_model kk_test_cluster_hull_split kk_test_proxy_isi
     kk_test_wave_knn_split kk_test_xcorr_match kk_test_refine_logic
-    kk_test_per_channel_split kk_test_klusters_realign kk_test_param)
+    kk_test_per_channel_split kk_test_klusters_realign kk_test_param kk_test_platform)
 
 foreach(_t IN LISTS _kk_tests)
     target_compile_features(${_t} PRIVATE cxx_std_20)

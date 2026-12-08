@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-08 | [KiloKlustaKwik builds on Windows: CPU with MSVC, Intel GPU with icx](#2026-12-08--kiloklustakwik-builds-on-windows-cpu-with-msvc-intel-gpu-with-icx) |
 | 2026-12-08 | [libneurosuite-core: MappedFile can advise random access](#2026-12-08--libneurosuite-core-mappedfile-can-advise-random-access) |
 | 2026-12-07 | [Windows: a 32-bit configure stops at once and says to use the x64 prompt](#2026-12-07--windows-a-32-bit-configure-stops-at-once-and-says-to-use-the-x64-prompt) |
 | 2026-12-07 | [style: ndmanager-plugins programs (Python annotations, shell arithmetic and locals)](#2026-12-07--style-ndmanager-plugins-programs-python-annotations-shell-arithmetic-and-locals) |
@@ -490,6 +491,31 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-08 — KiloKlustaKwik builds on Windows: CPU with MSVC, Intel GPU with icx
+
+KiloKlustaKwik was the one program the Windows build skipped (`-DNS_SKIP_KILOKLUSTAKWIK=ON` in CI and in the presets `install-deps-windows.ps1` writes): its sources called POSIX directly. It now builds with MSVC (the CPU binary) and with Intel `icx` (the `windows-sycl` preset: `KiloKlustaKwik_sycl.exe`, the CEM steps on an Intel GPU, beside `KiloKlustaKwik_cpu.exe`), and `cmake --install` puts it, its DLLs and a `KlustaKwikRefine.bat` launcher in the same `bin` as the other programs.
+
+<details>
+<summary>Details</summary>
+
+**What changed.**
+- `src/kiloklustakwik/src/kk_platform.h` / `kk_platform.cpp`: the operating-system calls KiloKlustaKwik makes, one name for POSIX and Windows. 64-bit offsets (`kk_fseeko` / `kk_ftello` / `kk_off_t`, through libneurosuite-core's `fileio64.hpp`: MSVC's `off_t` is 32 bits), `kk_popen`, `file_exists`, `file_size_mtime` (`_stat64` on Windows), `replace_file` (a rename onto an existing file, which MSVC's `rename` refuses; copies across file systems), `executable_path` (`GetModuleFileNameW` / `/proc/self/exe`), `make_temp_dir` (`mkdtemp`), `link_file` (a symbolic link, else a hard link: Windows needs a privilege for the first), `absolute_path`, `null_device` (`NUL` / `/dev/null`). Only `kk_platform.cpp` includes `<windows.h>`, so its macros reach no other source.
+- The time-shift probe maps the `.spk` with libneurosuite-core's `MappedFile` (mmap, or the Windows file mapping) and the new `adviseRandom()`, held by `shared_ptr` since `KK` is copied by value; the stdio fallback is as before. The POSIX includes in seven sources are gone (two never used them).
+- The re-extraction after the shift commit (`AutoReextractAfterFinalize`) uses those calls; on Windows its scratch directory is beside the `.fil`, so the hard-link fallback and the final move stay on one volume. `KlustaKwik.cpp`: the drift-script lookup, its existence checks and `2>/dev/null` go through them; `omp_set_max_active_levels` is OpenMP 3 (MSVC has 2.0) and is skipped there. `fiber_stage_kk.cpp`: `long` (32 bits on Windows) became `int64_t` for spike times and offsets.
+- `src/kiloklustakwik/CMakeLists.txt`: GCC-style flags (`-O3 -Wall -Wextra`) only for a GCC-style driver (cl, clang-cl and icx on Windows take MSVC-style options, and their `-Wall` is `-Weverything`); `_USE_MATH_DEFINES NOMINMAX _CRT_SECURE_NO_WARNINGS` on Windows. SYCL takes the C++ compiler when it is the oneAPI one (CMake id IntelLLVM: icpx, or icx on Windows, where there is no icpx), before the icpx search; with cl on Windows the configure says to use the `windows-sycl` preset. On Windows the SYCL build is JIT (`spir64`, as Klusters) and links `sycl8.lib` from `%CMPLR_ROOT%`. `kk_platform.cpp` and `mappedfile.cpp` are compiled without `-fsycl`, like `param.c`. The copies installed as `KiloKlustaKwik` keep `.exe`. `KlustaKwikRefine` is installed on Windows as the `ndm_*` steps are (LF copy and a Git Bash `.bat` launcher, `NdmWindowsLaunchers.cmake`).
+- `cmake/NsWindowsDeploy*.cmake`: the install copies the DLLs `KiloKlustaKwik*.exe` need (yaml-cpp, OpenMP, the oneAPI runtime) and, for its SYCL build, the Unified Runtime adapters.
+- `.github/workflows/ci-windows.yml`, `scripts/install-deps-windows.ps1`: no longer skip KiloKlustaKwik.
+- Docs: `INSTALL.md`, `BUILD.md`, `doc/gpu/README.md` (the Windows status, the SYCL section), `doc/kiloklustakwik/install/windows-sycl.md` (the preset, `icx` as the compiler, JIT), and the status notes of `windows-cuda.md` / `windows-hip.md` (CUDA and HIP on Windows remain untested).
+
+**Checked.**
+- `kk_test_platform` (new): `replace_file` onto an existing file, `make_temp_dir`, `link_file`, `file_size_mtime`, `absolute_path`, `executable_path`, an offset past 4 GiB through `kk_fseeko` / `kk_ftello`, `null_device`, `kk_popen`; NEGATIVE CONTROLS: a missing source is an error that leaves the destination alone, a missing file has no size.
+- `build_invariants`, section 11: no unguarded `-O3` / `-Wall` outside the CUDA / HIP sections, no ocloc branch on Windows, every `RENAME KiloKlustaKwik` keeps the suffix, SYCL accepts IntelLLVM before the icpx search, no POSIX-only header outside `kk_platform`, CI / presets build it and the deploy covers it; NEGATIVE CONTROLS: an unguarded `-O3` and `#include <sys/mman.h>` are caught, and removing a guard or a suffix from the real file fails the test.
+- Linux: `KiloKlustaKwik_cpu` before and after on the g8 session, same arguments: with one thread (8000 spikes) the `.clu` is byte-identical; with four threads (64,173 spikes, chunked, preseed cache written and then read back) the runs differ from each other as much as two runs of the same binary do (ARI 0.91–0.93 old against new, 0.91 new against new: the chunk scheduling is not deterministic). The time-shift probe is off by default and needs a `.pca` basis the g8 session lacks, so its `MappedFile` path is checked by `core_test_mappedfile` and by compiling, not by a run.
+- The SYCL CMake branch configures (a stand-in icpx), and its no-`-fsycl` object libraries compile. Not compiled on Windows or with DPC++ here: the Windows CI job compiles the CPU binary with MSVC; the `windows-sycl` build needs a oneAPI machine.
+
+</details>
+
 
 ## 2026-12-08 — libneurosuite-core: MappedFile can advise random access
 

@@ -9,9 +9,10 @@
 #     compiler its runtime (libmmd, svml_dispmd, libiomp5md, sycl8, ...);
 #   - for a SYCL build, the Unified Runtime adapters (ur_*.dll), which the SYCL
 #     runtime loads by name at run time, so no dependency scan sees them.
-# The ndmanager-plugins programs (process_*.exe) are installed to the same bin
-# directory and need no Qt, but do link vcpkg's GSL and yaml-cpp; their DLLs
-# are copied the same way.
+# The ndmanager-plugins programs (process_*.exe) and KiloKlustaKwik
+# (KiloKlustaKwik*.exe) are installed to the same bin directory and need no Qt,
+# but do link vcpkg's GSL and yaml-cpp (and OpenMP, and with icx the oneAPI
+# runtime); their DLLs are copied the same way.
 #
 # ns_windows_deploy() adds one install step that does all of this.  It is a
 # no-op on other platforms and with -DNS_DEPLOY_RUNTIME=OFF.  A missing tool or
@@ -40,7 +41,11 @@ function(ns_windows_deploy)
     if(TARGET process_butterworth)
         set(_plugins ON)
     endif()
-    if(NOT _exes AND NOT _plugins)
+    set(_kk OFF)
+    if(TARGET KiloKlustaKwik_cpu)
+        set(_kk ON)
+    endif()
+    if(NOT _exes AND NOT _plugins AND NOT _kk)
         return()
     endif()
 
@@ -67,7 +72,7 @@ function(ns_windows_deploy)
     endif()
 
     set(_sycl OFF)
-    if(USE_SYCL AND TARGET klusters)
+    if(USE_SYCL AND (TARGET klusters OR TARGET KiloKlustaKwik_sycl))
         set(_sycl ON)
     endif()
 
@@ -82,10 +87,14 @@ function(ns_windows_deploy)
         set(_ns_wdq_mode    \"$<IF:$<CONFIG:Debug>,--debug,--release>\")
         set(_ns_sycl        ${_sycl})
         set(_ns_plugins     ${_plugins})
+        set(_ns_kk          ${_kk})
         include(\"${CMAKE_CURRENT_FUNCTION_LIST_DIR}/NsWindowsDeployInstall.cmake\")
     ")
     if(_plugins)
         list(APPEND _exes "ndmanager-plugins")
+    endif()
+    if(_kk)
+        list(APPEND _exes "kiloklustakwik")
     endif()
     message(STATUS "neurosuite-3: install also deploys the runtime DLLs "
                    "(${_exes}; -DNS_DEPLOY_RUNTIME=OFF to skip)")

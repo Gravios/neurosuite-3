@@ -12,6 +12,7 @@
 #include <cstring>
 #include <cstdint>
 #include <vector>
+#include "kk_platform.h"   // kk_fseeko / kk_off_t: 64-bit offsets on Windows too
 
 #define SP_HIP_CHECK(x)  do {                                                \
     hipError_t _e = (x);                                                     \
@@ -291,8 +292,8 @@ bool gpu_timeshift_project_batch(
     for (int mi = 0; mi < nMem; ++mi) {
         const int p = globalSpikeIndices[mi];
         if (p < 0 || p >= ctx->nPoints) { ++nSkipped; continue; }
-        if (fseeko(ctx->spkFp,
-                   static_cast<off_t>(p) * waveSamples * sizeof(int16_t),
+        if (kk_fseeko(ctx->spkFp,
+                   static_cast<kk_off_t>(p) * waveSamples * sizeof(int16_t),
                    SEEK_SET) != 0) { ++nSkipped; continue; }
         int16_t* dst = ctx->h_waveBatchPinned + static_cast<size_t>(mi)*waveSamples;
         if (fread(dst, sizeof(int16_t), waveSamples, ctx->spkFp)

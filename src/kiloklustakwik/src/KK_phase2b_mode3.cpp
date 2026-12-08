@@ -34,10 +34,7 @@
 #include <unordered_set>
 #include <vector>
 
-#include <sys/mman.h>
-#include <sys/stat.h>
-#include <fcntl.h>
-#include <unistd.h>
+#include "kk_platform.h"   // kk_fseeko / kk_off_t: 64-bit offsets on Windows too
 
 #include <omp.h>
 
@@ -764,9 +761,9 @@ void KK::RunPhase2bMode3Chunk(KK& Ks, const std::vector<int>& pts,
                 for (int i = 0; i < nPts; ++i) {
                     const int gp = pts[static_cast<size_t>(i)];
                     if (gp < 0) continue;
-                    if (fseeko(resFpP71,
-                               static_cast<off_t>(gp)
-                                 * static_cast<off_t>(sizeof(int64_t)),
+                    if (kk_fseeko(resFpP71,
+                               static_cast<kk_off_t>(gp)
+                                 * static_cast<kk_off_t>(sizeof(int64_t)),
                                SEEK_SET) != 0) continue;
                     int64_t ts = 0;
                     if (fread(&ts, sizeof(int64_t), 1, resFpP71) == 1
@@ -821,9 +818,9 @@ void KK::RunPhase2bMode3Chunk(KK& Ks, const std::vector<int>& pts,
                 const int64_t startV = tsV - PeakSampleIndex;
                 if (startV < 0 ||
                     startV + nSamplesPerSpike > sessionSamplesP71 + 1) continue;
-                if (fseeko(filFpP71,
-                           startV * static_cast<off_t>(NbTotalChannels)
-                                  * static_cast<off_t>(sizeof(int16_t)),
+                if (kk_fseeko(filFpP71,
+                           startV * static_cast<kk_off_t>(NbTotalChannels)
+                                  * static_cast<kk_off_t>(sizeof(int16_t)),
                            SEEK_SET) != 0) continue;
 
                 bool readVOk = true;
@@ -951,9 +948,9 @@ void KK::RunPhase2bMode3Chunk(KK& Ks, const std::vector<int>& pts,
                 if (offP < 0 ||
                     offP + nSamplesPerSpike > sessionSamplesP71 + 1)
                     continue;
-                if (fseeko(filFpP71,
-                           offP * static_cast<off_t>(NbTotalChannels)
-                                * static_cast<off_t>(sizeof(int16_t)),
+                if (kk_fseeko(filFpP71,
+                           offP * static_cast<kk_off_t>(NbTotalChannels)
+                                * static_cast<kk_off_t>(sizeof(int16_t)),
                            SEEK_SET) != 0) continue;
                 bool okR = true;
                 for (int s = 0; s < nSamplesPerSpike && okR; ++s) {
@@ -1108,9 +1105,9 @@ void KK::RunPhase2bMode3Chunk(KK& Ks, const std::vector<int>& pts,
 
                 // Read sample-major waveform from .fil.
                 bool readOk = true;
-                if (fseeko(filFpP71,
-                           off * static_cast<off_t>(NbTotalChannels)
-                               * static_cast<off_t>(sizeof(int16_t)),
+                if (kk_fseeko(filFpP71,
+                           off * static_cast<kk_off_t>(NbTotalChannels)
+                               * static_cast<kk_off_t>(sizeof(int16_t)),
                            SEEK_SET) != 0) {
                     readOk = false;
                 }
@@ -1287,9 +1284,9 @@ void KK::RunPhase2bMode3Chunk(KK& Ks, const std::vector<int>& pts,
                             off + nSamplesPerSpike > sessionSamplesP71 + 1)
                             continue;
 
-                        if (fseeko(filFpP71,
-                                   off * static_cast<off_t>(NbTotalChannels)
-                                       * static_cast<off_t>(sizeof(int16_t)),
+                        if (kk_fseeko(filFpP71,
+                                   off * static_cast<kk_off_t>(NbTotalChannels)
+                                       * static_cast<kk_off_t>(sizeof(int16_t)),
                                    SEEK_SET) != 0) continue;
 
                         bool readOk = true;

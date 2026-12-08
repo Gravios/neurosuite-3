@@ -48,13 +48,12 @@ jobs:
       # cl.exe and the Windows SDK on PATH, so CMake's Ninja generator finds them.
       - uses: ilammy/msvc-dev-cmd@v1
 
-      - name: Configure (GUIs, libraries and plugins; GPU backends off)
+      - name: Configure (GUIs, libraries, plugins and KiloKlustaKwik; GPU backends off)
         shell: pwsh
         run: >-
           cmake -B build -G Ninja
           -DCMAKE_BUILD_TYPE=Release
           -DUSE_CUDA=OFF -DUSE_HIP=OFF -DUSE_SYCL=OFF
-          -DNS_SKIP_KILOKLUSTAKWIK=ON
           "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake"
 
       # -k 0: keep going, so one run lists every compile error.

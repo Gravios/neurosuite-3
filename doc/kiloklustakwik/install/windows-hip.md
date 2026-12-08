@@ -1,10 +1,9 @@
 # KiloKlustaKwik — Windows Installation, AMD HIP
 
-> **Status (2026-10):** KiloKlustaKwik is not part of the tested Windows build:
-> the Windows CI job and the `windows` presets skip it
-> (`-DNS_SKIP_KILOKLUSTAKWIK=ON`), and it has not been ported the way the
-> plugins were. The steps below are untested. To cluster on a Windows machine
-> today, run it under WSL2 —
+> **Status (2026-12):** KiloKlustaKwik's CPU build and its Intel GPU (SYCL)
+> build are part of the Windows build ([windows-sycl.md](windows-sycl.md)); the
+> HIP build on Windows is not, and the steps below are untested. To use an
+> AMD GPU for clustering, run KiloKlustaKwik under WSL2 —
 > see [Installing neurosuite-3 → WSL2](../../INSTALL.md#kiloklustakwik-and-the-full-pipeline-wsl2).
 
 AMD ships a standalone **HIP SDK** for Windows separate from the full Linux ROCm stack. It provides `hipcc`, the HIP headers, and runtime DLLs without requiring any Linux tooling.

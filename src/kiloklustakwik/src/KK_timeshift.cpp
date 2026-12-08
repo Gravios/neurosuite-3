@@ -30,10 +30,7 @@
 #include <unordered_set>
 #include <vector>
 
-#include <sys/mman.h>
-#include <sys/stat.h>
-#include <fcntl.h>
-#include <unistd.h>
+#include "kk_platform.h"   // popen, temp directory, links, replace_file (POSIX / Windows)
 
 #include <omp.h>
 
@@ -216,55 +213,54 @@ bool KK::InitTimeShift(int nChan, int nSamplesPerSpike, int N_halfWidth)
     // the .pcaD basis.  Otherwise canonical .spk.
     //
     // Mapping strategy:
-    //   Preferred: mmap(MAP_PRIVATE) — gives random-access shared-memory
-    //   semantics via the kernel page cache, amortising cluster-scattered
-    //   reads across the whole session without per-spike fseeko/fread.
-    //   Fallback: fopen — used when mmap fails (e.g. exotic filesystems,
-    //   NFS with wonky MAP_PRIVATE support).
+    //   Preferred: a read-only mapping (neurosuite::core::MappedFile: mmap,
+    //   or the Windows file mapping) — random-access shared-memory semantics
+    //   via the page cache, amortising cluster-scattered reads across the
+    //   whole session without per-spike fseeko/fread.
+    //   Fallback: fopen — used when the mapping fails (e.g. exotic file
+    //   systems, NFS).
     // The .spk file holds waveforms in the method's domain (stderiv-transformed
     // for method=stderiv, raw otherwise); pickInputPath resolves the
     // method-tagged .spk.<Method>.N.
     char spkPath[STRLEN + 16];
     pickInputPath(spkPath, sizeof(spkPath), FileBase, "spk", ElecNo);
 
-    const int spkFd = open(spkPath, O_RDONLY);
-    if (spkFd < 0) {
-        Output("InitTimeShift: cannot open %s — probe disabled\n", spkPath);
-        m_timeShiftBasis = TimeShiftBasis{};
-        return false;
-    }
-    struct stat st;
-    if (fstat(spkFd, &st) != 0 || st.st_size <= 0) {
+    // An empty .spk opens and maps to nothing; it is no input either way.
+    if (neurosuite::core::fileSize64(spkPath) <= 0) {
         Output("InitTimeShift: cannot stat %s — probe disabled\n", spkPath);
-        close(spkFd);
         m_timeShiftBasis = TimeShiftBasis{};
         return false;
     }
-    const size_t spkBytes = static_cast<size_t>(st.st_size);
-    void* spkMap = mmap(nullptr, spkBytes, PROT_READ, MAP_PRIVATE, spkFd, 0);
-    close(spkFd);   // mmap holds its own reference
-
-    if (spkMap == MAP_FAILED) {
+    auto mapping = std::make_shared<neurosuite::core::MappedFile>();
+    std::string mapWhy;
+    if (!mapping->open(spkPath, &mapWhy)) {
+        if (mapWhy.rfind("map:", 0) != 0) {           // "open: …" or "size: …"
+            Output("InitTimeShift: cannot open %s (%s) — probe disabled\n", spkPath, mapWhy.c_str());
+            m_timeShiftBasis = TimeShiftBasis{};
+            return false;
+        }
         // Fallback to stdio.
-        Output("InitTimeShift: mmap(%s) failed (%s) — falling back to stdio\n",
-               spkPath, std::strerror(errno));
+        Output("InitTimeShift: mapping %s failed (%s) — falling back to stdio\n",
+               spkPath, mapWhy.c_str());
         m_timeShiftSpkFp = fopen(spkPath, "rb");
         if (!m_timeShiftSpkFp) {
             Output("InitTimeShift: cannot open %s — probe disabled\n", spkPath);
             m_timeShiftBasis = TimeShiftBasis{};
             return false;
         }
+        m_timeShiftSpkMapping.reset();
         m_timeShiftSpkMap = nullptr;
         m_timeShiftSpkLen = 0;
     } else {
-        // Advise the kernel that random access is coming so it uses the
-        // page cache aggressively without prefetching whole-file sequences.
-        madvise(spkMap, spkBytes, MADV_RANDOM);
-        m_timeShiftSpkMap = spkMap;
-        m_timeShiftSpkLen = spkBytes;
+        // Random access is coming (madvise MADV_RANDOM; a no-op on Windows), so the page
+        // cache is used without whole-file read-ahead.
+        mapping->adviseRandom();
+        m_timeShiftSpkMap = mapping->data();
+        m_timeShiftSpkLen = static_cast<size_t>(mapping->size());
+        m_timeShiftSpkMapping = std::move(mapping);
         m_timeShiftSpkFp  = nullptr;
         Output("InitTimeShift: mmap(%s) %.2f MB — random-access page cache active\n",
-               spkPath, spkBytes / (1024.0 * 1024.0));
+               spkPath, m_timeShiftSpkLen / (1024.0 * 1024.0));
     }
 
 #if defined(KK_HAS_GPU)
@@ -303,7 +299,7 @@ void KK::CloseTimeShift()
 {
     if (m_timeShiftSpkFp) { fclose(m_timeShiftSpkFp); m_timeShiftSpkFp = nullptr; }
     if (m_timeShiftSpkMap) {
-        munmap(m_timeShiftSpkMap, m_timeShiftSpkLen);
+        m_timeShiftSpkMapping.reset();   // unmapped when no copy of this KK holds it
         m_timeShiftSpkMap = nullptr;
         m_timeShiftSpkLen = 0;
     }
@@ -322,7 +318,7 @@ void KK::CloseTimeShift()
 // TimeShiftReadSpikeWave — read one spike's waveform from .spk / .spkD.
 //
 // Transparently branches on whichever backing store InitTimeShift chose:
-//   • m_timeShiftSpkMap (preferred): const-cast pointer arithmetic + memcpy
+//   • m_timeShiftSpkMap (preferred): pointer arithmetic + memcpy
 //   • m_timeShiftSpkFp  (fallback):  fseeko + fread
 //
 // Both paths return `waveSamples` int16_t values starting at byte offset
@@ -344,7 +340,7 @@ bool KK::TimeShiftReadSpikeWave(int p, int waveSamples, int16_t* dst)
         return true;
     }
     if (m_timeShiftSpkFp) {
-        if (fseeko(m_timeShiftSpkFp, static_cast<off_t>(byteOff), SEEK_SET) != 0)
+        if (kk_fseeko(m_timeShiftSpkFp, static_cast<kk_off_t>(byteOff), SEEK_SET) != 0)
             return false;
         return fread(dst, sizeof(int16_t),
                      static_cast<size_t>(waveSamples), m_timeShiftSpkFp)
@@ -2290,8 +2286,8 @@ int KK::FinalMeanSubtractionMerge(int nChan, int nSamplesPerSpike)
                 // we know about.  m_cumShift may still be populated even
                 // if m_timeShiftReady is false (probe deinitialised
                 // post-Phase-7), so ShiftWaveformRowInPlace is correct.
-                if (fseeko(spkFallback,
-                           static_cast<off_t>(p) * wElems * sizeof(int16_t),
+                if (kk_fseeko(spkFallback,
+                           static_cast<kk_off_t>(p) * wElems * sizeof(int16_t),
                            SEEK_SET) == 0 &&
                     fread(row.data(), sizeof(int16_t),
                           static_cast<size_t>(wElems), spkFallback)
@@ -2564,15 +2560,16 @@ int KK::TimeShiftSplitCluster(int clusterId, int nChan, int nSamplesPerSpike)
 //   override:  KKEXP_REEXTRACT_TOOL=...   (e.g. for sdiff pipeline)
 //
 // Strategy:
-//   1. mkdtemp /tmp/kkexp-rxn-XXXXXX
-//   2. symlink <tmp>/x.fil  → <FileBase>.fil
-//   3. symlink <tmp>/x.res.1 → <FileBase>.res.<ElecNo>
+//   1. a scratch directory kkexp-rxn-XXXXXX (kk::make_temp_dir): in the system's
+//      temporary directory, on Windows beside the .fil (see step 5 of the code)
+//   2. link <tmp>/x.fil  → <FileBase>.fil   (symbolic, else hard: kk::link_file)
+//   3. link <tmp>/x.res.1 → <FileBase>.res.<ElecNo>
 //   4. popen("<tool> -n N -c chans -w W -p P [-d ord] -R <tmp>/x")
-//   5. rename <tmp>/x.spk(D).1 → <FileBase>.spk(D).<ElecNo>
-//   6. clean up symlinks + tmpdir
+//   5. move <tmp>/x.spk(D).1 → <FileBase>.spk(D).<ElecNo> (kk::replace_file)
+//   6. remove the scratch directory
 //
 // Failures along the way are logged; the original files are preserved
-// (the rename in step 5 is the only write to the canonical paths).
+// (the move in step 5 is the only write to the canonical paths).
 static void AutoReextractAfterFinalize(int nChan,
                                        int nSamplesPerSpike,
                                        bool isStderiv,
@@ -2623,63 +2620,56 @@ static void AutoReextractAfterFinalize(int nChan,
         chans += std::to_string(GroupChannelIds[i]);
     }
 
-    // ── 5. temp dir + symlinks ───────────────────────────────────────────
-    char tmpDirTemplate[] = "/tmp/kkexp-rxn-XXXXXX";
-    if (!mkdtemp(tmpDirTemplate)) {
-        Output("[Stage 3.5 reextract] auto-reextract: mkdtemp failed (%s) — skipping\n",
-               strerror(errno));
-        return;
-    }
-    const std::string tmpDir   = tmpDirTemplate;
-    const std::string tmpStem  = tmpDir + "/x";
-    const std::string filLink  = tmpStem + ".fil";
-    const std::string resLink  = tmpStem + ".res.1";
-
+    // ── 5. temp dir + links ──────────────────────────────────────────────
     char filReal[1024], resReal[1024], spkReal[1024];
     snprintf(filReal, sizeof(filReal), "%s.fil",            SessionBase);
     resolveAnyC(resReal, sizeof(resReal), FileBase, "res", ElecNo);
     methodPathC(spkReal, sizeof(spkReal), FileBase, "spk", ElecNo);
 
-    // Resolve to absolute paths for the symlinks (in case FileBase is
-    // relative — symlinks resolve relative to the symlink's *directory*,
-    // not the cwd).
-    //
-    // Pass NULL as the destination so realpath() malloc's a buffer of
-    // up to PATH_MAX bytes itself.  Using a fixed-size stack buffer
-    // (e.g. char[1024]) triggers glibc's __realpath_chk FORTIFY abort
-    // ("*** buffer overflow detected ***: terminated") even when the
-    // actual resolved path would have fit, because the check refuses
-    // any destination smaller than PATH_MAX at compile time.  Caller
-    // must free() the returned pointer.
-    char* filAbs = realpath(filReal, nullptr);
-    if (!filAbs) {
+    // Absolute paths for the links (FileBase may be relative; a symbolic link resolves
+    // relative to its own directory, not the cwd).
+    const std::string filAbs = kk::absolute_path(filReal);
+    if (filAbs.empty()) {
         Output("[Stage 3.5 reextract] auto-reextract: cannot resolve %s (%s) — skipping\n",
                filReal, strerror(errno));
-        rmdir(tmpDir.c_str());
         return;
     }
-    char* resAbs = realpath(resReal, nullptr);
-    if (!resAbs) {
+    const std::string resAbs = kk::absolute_path(resReal);
+    if (resAbs.empty()) {
         Output("[Stage 3.5 reextract] auto-reextract: cannot resolve %s (%s) — skipping\n",
                resReal, strerror(errno));
-        free(filAbs);
-        rmdir(tmpDir.c_str());
         return;
     }
 
-    if (symlink(filAbs, filLink.c_str()) != 0) {
-        Output("[Stage 3.5 reextract] auto-reextract: symlink %s → %s failed (%s) — "
-               "skipping\n", filLink.c_str(), filAbs, strerror(errno));
-        free(filAbs); free(resAbs);
-        rmdir(tmpDir.c_str());
+    // The scratch directory: the system's temporary directory on POSIX (symbolic links reach
+    // anywhere).  On Windows a symbolic link needs a privilege or developer mode, and the
+    // fall-back hard link needs the same volume, so the directory sits beside the .fil.
+#if defined(_WIN32)
+    const std::string tmpParent = std::filesystem::path(filAbs).parent_path().string();
+#else
+    const std::string tmpParent;
+#endif
+    const std::string tmpDir = kk::make_temp_dir("kkexp-rxn-", tmpParent);
+    if (tmpDir.empty()) {
+        Output("[Stage 3.5 reextract] auto-reextract: cannot create a temporary directory "
+               "(%s) — skipping\n", strerror(errno));
         return;
     }
-    if (symlink(resAbs, resLink.c_str()) != 0) {
-        Output("[Stage 3.5 reextract] auto-reextract: symlink %s → %s failed (%s) — "
-               "skipping\n", resLink.c_str(), resAbs, strerror(errno));
-        free(filAbs); free(resAbs);
-        unlink(filLink.c_str());
-        rmdir(tmpDir.c_str());
+    const std::string tmpStem  = (std::filesystem::path(tmpDir) / "x").string();
+    const std::string filLink  = tmpStem + ".fil";
+    const std::string resLink  = tmpStem + ".res.1";
+    auto dropTmp = [&]() { std::error_code ec; std::filesystem::remove_all(tmpDir, ec); };
+
+    if (kk::link_file(filAbs, filLink) != 0) {
+        Output("[Stage 3.5 reextract] auto-reextract: link %s → %s failed (%s) — "
+               "skipping\n", filLink.c_str(), filAbs.c_str(), strerror(errno));
+        dropTmp();
+        return;
+    }
+    if (kk::link_file(resAbs, resLink) != 0) {
+        Output("[Stage 3.5 reextract] auto-reextract: link %s → %s failed (%s) — "
+               "skipping\n", resLink.c_str(), resAbs.c_str(), strerror(errno));
+        dropTmp();
         return;
     }
 
@@ -2708,47 +2698,38 @@ static void AutoReextractAfterFinalize(int nChan,
     Output("[Stage 3.5 reextract] auto-reextract: %s\n", cmd.str().c_str());
 
     // ── 7. popen + stream output ─────────────────────────────────────────
-    FILE *pipe = popen(cmd.str().c_str(), "r");
+    FILE *pipe = kk_popen(cmd.str().c_str(), "r");
     if (!pipe) {
         Output("[Stage 3.5 reextract] auto-reextract: popen failed (%s) — skipping\n",
                strerror(errno));
-        free(filAbs); free(resAbs);
-        unlink(filLink.c_str());
-        unlink(resLink.c_str());
-        rmdir(tmpDir.c_str());
+        dropTmp();
         return;
     }
     char buf[1024];
     while (fgets(buf, sizeof(buf), pipe)) {
         Output("[Stage 3.5 reextract]   %s", buf);  // tool output already has '\n'
     }
-    const int rc = pclose(pipe);
+    const int rc = kk_pclose(pipe);
 
-    // ── 8. rename output to canonical location, only on success ──────────
+    // ── 8. move the output to the canonical location, only on success ────
     const std::string spkOut = tmpStem + "." + spkExt + ".1";
     if (rc == 0) {
-        if (rename(spkOut.c_str(), spkReal) == 0) {
+        if (kk::replace_file(spkOut.c_str(), spkReal) == 0) {
             Output("[Stage 3.5 reextract] auto-reextract: refreshed %s from %s\n",
-                   spkReal, filAbs);
+                   spkReal, filAbs.c_str());
         } else {
             Output("[Stage 3.5 reextract] auto-reextract: rename %s → %s failed (%s) — "
                    "ORIGINAL .%s PRESERVED, tmp output discarded\n",
                    spkOut.c_str(), spkReal, strerror(errno), spkExt);
-            unlink(spkOut.c_str());
         }
     } else {
         Output("[Stage 3.5 reextract] auto-reextract: tool exited with status %d — "
                "ORIGINAL .%s PRESERVED, tmp output discarded\n",
                rc, spkExt);
-        unlink(spkOut.c_str());  // tool may have created a partial file
     }
 
-    // ── 9. cleanup symlinks + tmpdir ─────────────────────────────────────
-    unlink(filLink.c_str());
-    unlink(resLink.c_str());
-    rmdir(tmpDir.c_str());
-    free(filAbs);
-    free(resAbs);
+    // ── 9. cleanup: the links, any tool output left behind, the directory ──
+    dropTmp();
 }
 
 
