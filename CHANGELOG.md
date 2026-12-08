@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-08 | [process_butterworth runs on an Intel GPU (SYCL), and the plugins' SYCL backends are tested without DPC++](#2026-12-08--process_butterworth-runs-on-an-intel-gpu-sycl-and-the-plugins-sycl-backends-are-tested-without-dpc) |
 | 2026-12-08 | [KiloKlustaKwik builds on Windows: CPU with MSVC, Intel GPU with icx](#2026-12-08--kiloklustakwik-builds-on-windows-cpu-with-msvc-intel-gpu-with-icx) |
 | 2026-12-08 | [libneurosuite-core: MappedFile can advise random access](#2026-12-08--libneurosuite-core-mappedfile-can-advise-random-access) |
 | 2026-12-07 | [Windows: a 32-bit configure stops at once and says to use the x64 prompt](#2026-12-07--windows-a-32-bit-configure-stops-at-once-and-says-to-use-the-x64-prompt) |
@@ -491,6 +492,32 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-08 — process_butterworth runs on an Intel GPU (SYCL), and the plugins' SYCL backends are tested without DPC++
+
+`process_butterworth` had GPU paths for CUDA, HIP and Metal; on an Intel GPU it ran on the CPU. It now has a SYCL path, built when the C++ compiler is Intel oneAPI's (`icpx` on Linux, `icx` on Windows, the `windows-sycl` preset): one work-item per (channel, block) unit, the same `bwFilterBlock` as the CPU and CUDA paths. Single precision by default on the GPU, as on the others; `-p double` needs a GPU with double precision (Intel Arc A-series has none), and without one the program says so (`-v`) and runs on the CPU.
+
+This is the first of the plugins' SYCL backends, and it brings what they share, including a way to test them on a build without a SYCL compiler.
+
+<details>
+<summary>Details</summary>
+
+**What changed.**
+- `process_butterworth_sycl.cpp` (new): `bwSyclOpen` (the GPU, or none), `bwSyclAlloc`, `bwSyclChunk`, `bwSyclFree`; a SYCL error returns false and the program continues on the CPU, as with Metal. `butterworth_core.h`: `bwUnit`, the GPU paths' unit-to-(channel, block) mapping and element-major scratch. `process_butterworth.cpp`: the SYCL branch; with no SYCL GPU, `-p auto` is double, as on any CPU run. Usage text, man page.
+- `cmake/GpuBackends.cmake`: `ns_gpu_sycl_enabled(<out>)` (USE_SYCL and the oneAPI compiler) and `ns_gpu_add_sycl(<target> <sources>)`: only those sources get `-fsycl -fsycl-targets=spir64` (JIT), the link gets `-fsycl`, and on Windows `sycl8.lib`, as Klusters links it.
+- `src/ndmanager-plugins/src/sycl_common/ns_sycl.h` (new): `nsSyclOpenGpu` (the first GPU, `ONEAPI_DEVICE_SELECTOR` choosing; none, or no fp64 when double is needed, says why) and `nsSyclTry` (a SYCL error becomes false and a message).
+- `src/ndmanager-plugins/test/sycl_host/sycl/sycl.hpp` (new): a host stand-in for the SYCL 2020 calls the backends use (queue, device aspects and info, `malloc_device`, `memcpy`, `parallel_for` over `range<1|2>`); kernels run as loops. `NS_SYCL_HOST_NO_GPU` / `NS_SYCL_HOST_NO_FP64` exercise the fallbacks.
+- `src/ndmanager-plugins/cmake/NdmSyclHost.cmake` (new): `ndm_sycl_host_twin(<target> <sycl sources>)` builds, in a test build without the oneAPI compiler, `<target>_syclhost`: the program with its SYCL file compiled against the stand-in.
+- Docs: `doc/gpu/README.md` (the table, the plugins' SYCL backends and how they are tested), `doc/ndmanager-plugins/README.md`, `doc/INSTALL.md`.
+
+**Checked.**
+- `ndm_test_butterworth_syclhost` (new): `test_butterworth.py` on the twin, so its GPU path (the SYCL source, on the stand-in) against the CPU path: single and double within 1 LSB on fewer than 0.5% of samples, high-pass and band-pass. A block-end off by one in `bwUnit` fails it (max 496 LSB).
+- `ndm_test_sycl_host_fallbacks` (new): the twin takes the SYCL path with a GPU; with no GPU, and for `-p double` with no fp64, it says so and its output is identical to `-c`; NEGATIVE CONTROL: a one-sample difference is caught.
+- `build_invariants` section 12: every plugin `*_sycl.cpp` (but `process_extractemg`'s, which needs oneMKL) has a twin and its test; removing butterworth's twin fails it.
+- `ndm_test_butterworth` (CPU build), `ndm_test_docs`, `ndm_test_manpages` pass. Not compiled with DPC++ here: that the real SYCL headers accept the source, and the device-code rules, are checked by a oneAPI build (`windows-sycl`, or `icpx` on Linux).
+
+</details>
+
 
 ## 2026-12-08 — KiloKlustaKwik builds on Windows: CPU with MSVC, Intel GPU with icx
 

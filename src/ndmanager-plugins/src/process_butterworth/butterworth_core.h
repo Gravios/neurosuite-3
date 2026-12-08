@@ -216,4 +216,21 @@ inline BwCoefs<T> bwToCoefs(const std::vector<BwSection>& sos)
 }
 #endif  // !__CUDACC__ && !__HIP__
 
+
+// One (channel, block) unit of a chunk's output rows [c0, c1), as the GPU paths
+// launch them: unit u is channel u % nCh of block u / nCh (consecutive units
+// read consecutive channels of a row), and its forward-pass scratch is element-
+// major (element i of unit u at scratch[i * nUnits + u]).  nUnits =
+// ceil((c1 - c0) / B) * nCh; scratch holds (B + 2M) * nUnits elements.
+template <typename T>
+BW_HD inline void bwUnit(long long u, const short* chunk, long long row0, long long nRows,
+                         int nCh, long long c0, long long c1, int M, long long B,
+                         const BwCoefs<T>& c, T* scratch, long long nUnits, short* out)
+{
+    const int ch = (int)(u % nCh);
+    const long long s = c0 + (u / nCh) * B;
+    const long long e = (s + B < c1) ? s + B : c1;
+    bwFilterBlock<T>(chunk, row0, nRows, nCh, ch, s, e, M, c, scratch + u, nUnits, out, c0);
+}
+
 #endif  // BUTTERWORTH_CORE_H

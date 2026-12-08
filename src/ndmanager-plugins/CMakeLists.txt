@@ -31,6 +31,10 @@ include(GNUInstallDirs)
 # ---------------------------------------------------------------------------
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 include(NdmManPage)
+include(NdmSyclHost)          # NDM_SYCL_COMMON_DIR, ndm_sycl_host_twin
+# ns_gpu_sycl_enabled / ns_gpu_add_sycl (and the CUDA / HIP helpers): included by
+# the top level already; again here for a standalone configure (include_guard).
+include("${CMAKE_CURRENT_SOURCE_DIR}/../../cmake/GpuBackends.cmake")
 
 # ---------------------------------------------------------------------------
 # CPack

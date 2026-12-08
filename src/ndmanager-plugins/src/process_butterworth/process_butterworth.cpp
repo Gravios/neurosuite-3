@@ -9,8 +9,9 @@
     speed; on the reference data single changes 0.04% of samples by 1 LSB).  The
     computation is split into independent (channel, block) units with a settling
     margin (see butterworth_core.h), run with OpenMP on the CPU or one thread per
-    unit on a CUDA or Apple (Metal, single precision only) GPU when one is
-    available (-c forces the CPU).
+    unit on a CUDA / HIP, Apple (Metal, single precision only) or Intel (SYCL;
+    double only on a GPU with fp64) GPU when one is available (-c forces the
+    CPU).
 
     copyright  (C) 2026 neurosuite-3 contributors
     This program is free software; you can redistribute it and/or modify
@@ -69,6 +70,15 @@ bool  bwMetalChunk(void* handle, const short* chunk, long long row0, long long r
                    long long nRows, long long c0, long long c1, short* out);
 void  bwMetalFree(void* handle);
 #endif
+#ifdef USE_SYCL
+// process_butterworth_sycl.cpp: an Intel GPU (SYCL); double needs a GPU with fp64
+void* bwSyclOpen(bool verbose, bool useDouble);
+bool  bwSyclAlloc(void* handle, const BwCoefs<double>& cd, const BwCoefs<float>& cf, int nCh,
+                  long long maxChunkRows, long long maxOutRows, int M, long long B);
+bool  bwSyclChunk(void* handle, const short* chunk, long long row0, long long rows,
+                  long long nRows, long long c0, long long c1, short* out);
+void  bwSyclFree(void* handle);
+#endif
 
 static void usage(const char* name)
 {
@@ -82,12 +92,13 @@ static void usage(const char* name)
          << " sections in total (default 3;\n"
          << "                zero phase doubles the effective order; -6 dB at each corner)\n"
          << " -p auto|double|single  arithmetic precision (default auto: double on the\n"
-         << "                CPU, single on a GPU; an Apple GPU does single only, so\n"
-         << "                double runs on the CPU there)\n"
+         << "                CPU, single on a GPU; an Apple GPU does single only, and\n"
+         << "                an Intel GPU may (Arc A-series), so double runs on the CPU\n"
+         << "                there)\n"
          << " -b bytes       input bytes per chunk (default 256 MiB)\n"
          << " -B samples     samples per parallel block (default: CPU 65536, GPU 8192)\n"
          << " -t nThreads    CPU threads (default: all cores)\n"
-#if defined(USE_CUDA) || defined(USE_METAL)
+#if defined(USE_CUDA) || defined(USE_METAL) || defined(USE_SYCL)
          << " -c             force the CPU path\n"
 #endif
          << " -v             verbose\n";
@@ -233,10 +244,25 @@ int main(int argc, char* argv[])
 #elif defined(USE_METAL)
     if (!forceCPU) gpu = bwMetalAvailable(verbose);
     gpuName = "Metal GPU";
+#elif defined(USE_SYCL)
+    if (!forceCPU) gpu = true;               // the device is opened below, for the precision
+    gpuName = "SYCL GPU";
 #else
     (void)forceCPU;
 #endif
+#ifdef USE_SYCL
+    bool useDouble = precision < 0 ? !gpu : precision == 1;
+    void* syclDev = nullptr;
+    if (gpu) {
+        syclDev = bwSyclOpen(verbose, useDouble);  // none, or no fp64 for double: the CPU
+        if (!syclDev) {
+            gpu = false;
+            if (precision < 0) useDouble = true;     // auto: double on the CPU
+        }
+    }
+#else
     const bool useDouble = precision < 0 ? !gpu : precision == 1;
+#endif
 #ifdef USE_METAL
     if (gpu && useDouble) {
         if (verbose) cout << "  -p double: Apple GPUs have no double precision; using the CPU path\n";
@@ -287,6 +313,14 @@ int main(int argc, char* argv[])
         if (!metalDev) gpu = false;
     }
 #endif
+#ifdef USE_SYCL
+    if (gpu && !bwSyclAlloc(syclDev, cd, cf, nCh, C + 2LL * M, C, M, B)) {
+        cerr << "process_butterworth: continuing on the CPU" << endl;
+        bwSyclFree(syclDev);
+        syclDev = nullptr;
+        gpu = false;
+    }
+#endif
     // Stage progress on the terminal (drawn to /dev/tty, so it shows under the
     // wrapper's output capture), by output samples; a red cross on failure.
     std::string label = outPath;
@@ -316,6 +350,12 @@ int main(int argc, char* argv[])
             if (!done) { cerr << "process_butterworth: continuing on the CPU" << endl; gpu = false; }
         }
 #endif
+#ifdef USE_SYCL
+        if (gpu) {
+            done = bwSyclChunk(syclDev, in.data(), r0, r1 - r0, nRows, c0, c1, out.data());
+            if (!done) { cerr << "process_butterworth: continuing on the CPU" << endl; gpu = false; }
+        }
+#endif
         if (!done) {
             if (useDouble) cpuChunk<double>(cd, in.data(), r0, nRows, nCh, c0, c1, M, B, out.data(), &prog);
             else           cpuChunk<float>(cf, in.data(), r0, nRows, nCh, c0, c1, M, B, out.data(), &prog);
@@ -329,6 +369,9 @@ int main(int argc, char* argv[])
 #endif
 #ifdef USE_METAL
     if (metalDev) bwMetalFree(metalDev);
+#endif
+#ifdef USE_SYCL
+    if (syclDev) bwSyclFree(syclDev);
 #endif
     std::fclose(inF);
     if (std::fclose(outF) != 0) { cerr << "error: closing output failed" << endl; return 1; }

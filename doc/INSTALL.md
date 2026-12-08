@@ -141,7 +141,9 @@ cmake --install build-sycl
 It installs to `C:\ns3-sycl`, with the oneAPI runtime and SYCL adapters, and
 moves the PATH entry from `C:\ns3\bin` to `C:\ns3-sycl\bin`. In
 Klusters the grouping assistant then runs on the GPU; realignment's
-cross-correlation does with `set KLUSTERS_USE_SYCL=1`.
+cross-correlation does with `set KLUSTERS_USE_SYCL=1`. The processing programs
+with a SYCL path (`process_butterworth`, ...; [doc/gpu](gpu/README.md)) use the
+GPU too, and `-v` says which path they took.
 
 ### KiloKlustaKwik and the full pipeline: WSL2
 

@@ -1,0 +1,90 @@
+#!/usr/bin/env python3
+"""The SYCL backends' fallbacks, on the <program>_syclhost twins (the real
+SYCL source compiled against the host stand-in, test/sycl_host):
+
+  1. with a GPU the program says it runs on the SYCL device (the GPU path is
+     taken, so the GPU-against-CPU tests that also run on the twins compare
+     the two paths and not the CPU path with itself);
+  2. with no GPU (NS_SYCL_HOST_NO_GPU=1) it says so and runs on the CPU, with
+     output identical to -c (forced CPU);
+  3. a double-precision run on a GPU without fp64 (NS_SYCL_HOST_NO_FP64=1)
+     says so and runs on the CPU, identical to -c;
+  NEGATIVE CONTROL: the comparison catches a one-sample difference.
+
+The twins come from $<TWIN>_BIN (set by ctest); a program whose twin is not
+built is skipped, and with none the test says SKIPPED.  Exits nonzero on
+failure.
+"""
+import os
+import subprocess
+import sys
+import tempfile
+
+import numpy as np
+
+fails = 0
+
+
+def check(name, ok, detail=""):
+    global fails
+    print(f"  [{'PASS' if ok else 'FAIL'}] {name}{'' if ok else ': ' + detail}")
+    if not ok:
+        fails += 1
+
+
+def butterworth(binary, tmp, extra_env, args):
+    rng = np.random.default_rng(7)
+    x = (rng.standard_normal((40000, 5)) * 400).astype(np.int16)
+    src, dst = os.path.join(tmp, "in.dat"), os.path.join(tmp, "out.fil")
+    x.tofile(src)
+    env = dict(os.environ, **extra_env)
+    r = subprocess.run([binary, "-n", "5", "-s", "20000", "-v"] + args + [src, dst],
+                       stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                       env=env, timeout=300, check=False)
+    out = np.fromfile(dst, np.int16) if r.returncode == 0 else None
+    return r.returncode, r.stdout, out
+
+
+# program -> (twin variable, runner, the double-precision arguments)
+PROGRAMS = {
+    "process_butterworth": ("PROCESS_BUTTERWORTH_SYCLHOST_BIN", butterworth, ["-p", "double"]),
+}
+
+
+def main():
+    found = 0
+    for prog, (var, run, double_args) in PROGRAMS.items():
+        binary = os.environ.get(var)
+        if not binary or not os.path.exists(binary):
+            continue
+        found += 1
+        print(f"{prog} (host stand-in)")
+        with tempfile.TemporaryDirectory() as tmp:
+            rc, log, _ = run(binary, tmp, {}, [])
+            check("1. a GPU: the SYCL path", rc == 0 and "SYCL device" in log and "path: SYCL GPU" in log,
+                  log[-300:])
+            rc, log, nogpu = run(binary, tmp, {"NS_SYCL_HOST_NO_GPU": "1"}, [])
+            _, _, cpu = run(binary, tmp, {}, ["-c"])
+            check("2. no GPU: says so, runs on the CPU",
+                  rc == 0 and "no usable SYCL GPU" in log, log[-300:])
+            check("2. ... identical to -c", nogpu is not None and cpu is not None
+                  and np.array_equal(nogpu, cpu))
+            rc, log, nofp64 = run(binary, tmp, {"NS_SYCL_HOST_NO_FP64": "1"}, double_args)
+            _, _, cpu_d = run(binary, tmp, {}, ["-c"] + double_args)
+            check("3. double on a GPU without fp64: says so, runs on the CPU",
+                  rc == 0 and "no double precision" in log, log[-300:])
+            check("3. ... identical to -c", nofp64 is not None and cpu_d is not None
+                  and np.array_equal(nofp64, cpu_d))
+            if cpu is not None:
+                bad = cpu.copy()
+                bad[len(bad) // 2] += 1
+                check("NEGATIVE CONTROL: a one-sample difference is caught", not np.array_equal(bad, cpu))
+    if not found:
+        print("SKIPPED: no <program>_syclhost twin built (a SYCL or GPU build tests the real path)")
+        return 0
+    print("FAILED" if fails else "all passed")
+    return 1 if fails else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

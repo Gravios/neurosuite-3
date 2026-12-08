@@ -91,6 +91,7 @@ carries on.
 | libhdf5 | `process_aomconvert` (`ndm_aom2dat`); skipped at configure time without it | optional |
 | ruamel.yaml | keeps comments when `ndm_plx2dat` or `ndm_edf2lfp` edits the YAML | optional |
 | CUDA ≥ 12.8 | GPU paths of `process_butterworth`, `process_medianfilter`, `process_medianthreshold`, `process_spikegrouper`, `process_decomposecollisions` and `process_extractemg` (which also has HIP and SYCL paths); CPU path otherwise. See [install/linux-cuda.md](install/linux-cuda.md) | optional |
+| Intel oneAPI (`icpx`; `icx` on Windows) | SYCL (Intel GPU) paths of `process_butterworth` and `process_extractemg` (Linux); the oneAPI compiler must be the C++ compiler ([doc/gpu](../gpu/README.md#intel-sycl--oneapi-intel-arc)); CPU path otherwise | optional |
 | FFmpeg libraries (libavcodec, libavformat, libavutil, libswscale) | `process_extractleds` (`ndm_extractleds`); skipped at configure time without them | optional |
 | `avconv`, `avprobe` (libav programs) | `ndm_transcodevideo` (always installed; checks for them at run time) | optional |
 

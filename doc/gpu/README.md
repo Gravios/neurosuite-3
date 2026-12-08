@@ -6,7 +6,7 @@ Several neurosuite-3 components optionally use GPU acceleration:
 |---|---|---|
 | `kiloklustakwik` | CUDA / HIP / SYCL · Metal (macOS: CEM steps, xcorr) | CEM E-step distance computations + waveform cross-correlation (xcorr); the fiber stage's mean shift and assignment (CUDA / HIP) |
 | `klusters` | CUDA / HIP / SYCL · Metal (macOS: realignment xcorr, FP32 error matrix) | Grouping Assistant posterior probability matrix + interactive spike realignment (xcorr); the realignment's PCA refine and the core cut's ordering loop (CUDA / HIP / SYCL; the core cut on SYCL needs a GPU with double precision) |
-| `process_butterworth` | CUDA / HIP · Metal (macOS, single precision) | Butterworth filtering |
+| `process_butterworth` | CUDA / HIP / SYCL · Metal (macOS, single precision) | Butterworth filtering (double on SYCL needs a GPU with double precision) |
 | `process_medianfilter` | CUDA / HIP · Metal (macOS) | Median-subtraction high-pass filter |
 | `process_medianthreshold` | CUDA / HIP · Metal (macOS) | Per-channel noise threshold estimation |
 | `process_spikegrouper` | CUDA / HIP / OpenMP · Metal (macOS: noise medians + coincidence counts) | Coincidence matrix construction |
@@ -198,7 +198,21 @@ Install [ROCm for Windows](https://rocm.docs.amd.com/en/latest/deploy/windows/in
 
 ## Intel SYCL / oneAPI (Intel Arc)
 
-Supported by kiloklustakwik, klusters and process\_extractemg (Linux). Requires Intel oneAPI Base Toolkit ≥ 2023.1 and the `icpx` compiler.
+Supported by kiloklustakwik, klusters, process\_butterworth and process\_extractemg (Linux). Requires Intel oneAPI Base Toolkit ≥ 2023.1 and its compiler: `icpx` on Linux, `icx` on Windows.
+
+**The plugins' SYCL backends** (`process_<x>_sycl.cpp`) are built when the C++
+compiler is the oneAPI one (`ns_gpu_sycl_enabled`, `cmake/GpuBackends.cmake`):
+only that file is compiled with `-fsycl` (`ns_gpu_add_sycl`; JIT, so the driver
+compiles for the GPU found at run time), on Linux and Windows alike. With no
+GPU, or for double precision on a GPU without it, a program says so with `-v`
+and runs on the CPU. A build without the oneAPI compiler still tests them: with
+`NS_BUILD_TESTS=ON` it also builds `<program>_syclhost`, the same program with
+its SYCL file compiled against a host stand-in for SYCL
+(`src/ndmanager-plugins/test/sycl_host`, where the "device" is the CPU), and runs
+the program's GPU-against-CPU test on it (`ndm_test_<x>_syclhost`) and the
+fallbacks (`ndm_test_sycl_host_fallbacks`). That checks the host code and the
+kernel bodies; that the real SYCL headers accept the code is checked only by a
+oneAPI build.
 
 The top-level build does **not** select the oneAPI compiler by itself. On
 Linux, configure with it explicitly (see [BUILD.md §4](../BUILD.md#4-gpu-backends)):

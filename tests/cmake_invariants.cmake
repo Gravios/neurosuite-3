@@ -380,6 +380,31 @@ else()
     _no("Windows: KiloKlustaKwik skipped by CI / presets, or not in the runtime deploy")
 endif()
 
+# --- 12. every plugin SYCL backend is tested on its host-stand-in twin --------
+# A process_<x>_sycl.cpp needs ndm_sycl_host_twin in its CMakeLists and a line
+# in test/CMakeLists.txt's _ndm_sycl_host_twins, or a build without DPC++ never
+# runs it.  process_extractemg's uses oneMKL, which the stand-in does not have.
+file(GLOB _plug_sycl "${REPO}/src/ndmanager-plugins/src/*/process_*_sycl.cpp")
+_slurp(_ptests "${REPO}/src/ndmanager-plugins/test/CMakeLists.txt")
+set(_untwinned "")
+foreach(_f IN LISTS _plug_sycl)
+    get_filename_component(_d "${_f}" DIRECTORY)
+    get_filename_component(_prog "${_d}" NAME)
+    if(_prog STREQUAL "process_extractemg")
+        continue()
+    endif()
+    _slurp(_pc "${_d}/CMakeLists.txt")
+    if(NOT _pc MATCHES "ndm_sycl_host_twin\\(${_prog} " OR NOT _ptests MATCHES " ${_prog}_syclhost")
+        list(APPEND _untwinned "${_prog}")
+    endif()
+endforeach()
+list(LENGTH _plug_sycl _n_sycl)
+if(_untwinned STREQUAL "" AND _n_sycl GREATER 0)
+    _ok("plugin SYCL backends all have a host-stand-in twin and its test (${_n_sycl} files)")
+else()
+    _no("plugin SYCL backends without a tested host-stand-in twin: ${_untwinned}")
+endif()
+
 # --- result -----------------------------------------------------------------
 list(LENGTH _failed _n)
 if(_n GREATER 0)

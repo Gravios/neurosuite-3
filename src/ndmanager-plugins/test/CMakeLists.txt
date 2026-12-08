@@ -109,3 +109,30 @@ foreach(_t IN LISTS _ndm_tests)
         endwhile()
     endif()
 endforeach()
+
+# The SYCL backends against the host stand-in (cmake/NdmSyclHost.cmake): the
+# GPU-against-CPU tests run again on the <program>_syclhost twins, which exist
+# in a build whose compiler is not the oneAPI one.  test name, variable, twin.
+set(_ndm_sycl_host_twins
+    test_butterworth PROCESS_BUTTERWORTH_BIN process_butterworth_syclhost)
+set(_ndm_sycl_host_env "")
+while(_ndm_sycl_host_twins)
+    list(POP_FRONT _ndm_sycl_host_twins _name _var _twin)
+    if(NOT TARGET ${_twin} OR NOT Python3_Interpreter_FOUND)
+        continue()
+    endif()
+    string(REGEX REPLACE "^test_" "" _short "${_name}")
+    add_test(NAME ndm_test_${_short}_syclhost
+             COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/${_name}.py"
+             WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+    set_tests_properties(ndm_test_${_short}_syclhost PROPERTIES
+        ENVIRONMENT "${_var}=$<TARGET_FILE:${_twin}>"
+        SKIP_REGULAR_EXPRESSION "SKIPPED"
+        LABELS "ndmanager-plugins")
+    string(TOUPPER "${_twin}" _tv)
+    list(APPEND _ndm_sycl_host_env "${_tv}_BIN=$<TARGET_FILE:${_twin}>")
+endwhile()
+# test_sycl_host_fallbacks.py: the twins with no GPU, and with no fp64.
+if(_ndm_sycl_host_env)
+    set_property(TEST ndm_test_sycl_host_fallbacks APPEND PROPERTY ENVIRONMENT ${_ndm_sycl_host_env})
+endif()

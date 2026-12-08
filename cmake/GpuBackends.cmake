@@ -310,3 +310,49 @@ function(ns_gpu_add_cuda_as_hip _target)
     # device code need only the HIP runtime.
     set_target_properties(${_target} PROPERTIES LINKER_LANGUAGE CXX)
 endfunction()
+
+# -----------------------------------------------------------------------------
+# ns_gpu_sycl_enabled(<out>)
+#   TRUE when USE_SYCL is on and the C++ compiler is Intel oneAPI's (CMake id
+#   IntelLLVM: icpx on Linux, icx on Windows -- the windows-sycl preset).  The
+#   SYCL sources need that compiler; with any other the programs build their
+#   CPU (or other GPU) path.
+#
+# ns_gpu_add_sycl(<target> <source>...)
+#   Adds the SYCL sources to <target>: those files alone are compiled with
+#   -fsycl (JIT, spir64: the driver compiles for the GPU found at run time),
+#   the link takes -fsycl, and <target> gets USE_SYCL.  On Windows the SYCL
+#   runtime's import library (sycl8.lib in oneAPI 2025, sycl7.lib in 2024) is
+#   named too: Intel's CMake packages are not used there (see klusters) and the
+#   link need not go through the icx driver.  The other sources of <target> are
+#   compiled as before, so a device pass never reads their headers.
+# -----------------------------------------------------------------------------
+function(ns_gpu_sycl_enabled _out)
+    if(USE_SYCL AND CMAKE_CXX_COMPILER_ID STREQUAL "IntelLLVM")
+        set(${_out} TRUE PARENT_SCOPE)
+    else()
+        set(${_out} FALSE PARENT_SCOPE)
+    endif()
+endfunction()
+
+function(ns_gpu_add_sycl _target)
+    set(_flags -fsycl -fsycl-targets=spir64)
+    target_sources(${_target} PRIVATE ${ARGN})
+    set_source_files_properties(${ARGN} TARGET_DIRECTORY ${_target}
+        PROPERTIES COMPILE_OPTIONS "${_flags}")
+    target_link_options(${_target} PRIVATE ${_flags})
+    target_compile_definitions(${_target} PRIVATE USE_SYCL)
+    if(WIN32)
+        if(NOT NS_SYCL_RUNTIME_LIB)
+            get_filename_component(_bin "${CMAKE_CXX_COMPILER}" DIRECTORY)
+            find_library(NS_SYCL_RUNTIME_LIB NAMES sycl8 sycl7 sycl
+                HINTS "$ENV{CMPLR_ROOT}/lib" "${_bin}/../lib")
+        endif()
+        if(NS_SYCL_RUNTIME_LIB)
+            target_link_libraries(${_target} PRIVATE "${NS_SYCL_RUNTIME_LIB}")
+        else()
+            message(WARNING "${_target}: the SYCL runtime library (sycl8.lib) was not found; "
+                            "configure in the oneAPI command prompt so CMPLR_ROOT is set")
+        endif()
+    endif()
+endfunction()
