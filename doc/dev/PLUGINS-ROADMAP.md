@@ -258,6 +258,44 @@ plugin programs already have optional CUDA paths (`process_medianfilter`,
 `process_extractemg`), so the deployment cost is known.  Decision needed: is the speedup
 worth the deployment complexity?
 
+**One GPU kernel layer, and a single portable backend (AdaptiveCpp).**
+*(Added 2026-12-08.)* The GPU programs now carry up to four backends each:
+CUDA (`*_cuda.cu`, also compiled as HIP through `cuda_on_hip`), Metal
+(`*.metal` + `*_metal.cpp`), SYCL (`*_sycl.cpp`, 2026-12: `process_butterworth`,
+`process_medianfilter`, `process_medianthreshold`, `process_spikegrouper`,
+`process_decomposecollisions`; `process_extractemg` before) and the OpenMP CPU
+path, plus a CMake if/elseif chain per program. The SYCL work already moved the
+kernel bodies into plain functions (`bwUnit`, `mfTile`, `sgCoincidence`,
+`pdcScreen`, the median histograms) and added a host stand-in for SYCL that
+tests them without DPC++ (`test/sycl_host`, `ndm_sycl_host_twin`). Two steps
+are open, and either can come without the other:
+
+1. *A thin in-house layer* (no new dependency): `neurosuite/gpu/parallel.h`
+   with a host/device marker and a `launch(n, f)` per backend, so a kernel body
+   is written once for CUDA/HIP, SYCL and the CPU (Metal may `#include` the same
+   header if the bodies stay C-like); and one CMake call per program,
+   `ns_gpu_program(<target> KERNELS … CUDA … SYCL … METAL …)`, that picks the
+   backend and adds the `_syclhost` twin and its test, replacing the chains.
+   Keeps MSVC + Qt on Windows and the current presets.
+2. *AdaptiveCpp as the backend* (the former hipSYCL): one SYCL source compiled
+   once runs on CPUs (OpenMP), NVIDIA (CUDA), AMD (HIP) and Intel (Level Zero /
+   OpenCL) GPUs, choosing at run time, so one binary per platform instead of
+   one per vendor; its "portable CUDA" mode compiles existing CUDA/HIP code for
+   all of them, and a Metal backend was announced in 2026
+   ([IWOCL 2026 talk](https://www.iwocl.org/wp-content/uploads/IWOCL-2026-Alpay-AdaptiveCpp.pdf),
+   [PCUDA](https://adaptivecpp.github.io/AdaptiveCpp/pcuda)). Costs: its own
+   LLVM-based toolchain on every build machine (and in CI), a young Metal
+   backend, and Windows support whose maturity must be checked before relying
+   on it; the Qt programs would keep their current compiler, with only the
+   kernel files built by `acpp`.
+   Kokkos was looked at and set aside: it allows one GPU backend per build and
+   has no Metal backend, so it would replace the CUDA/HIP/SYCL copies but not
+   the per-vendor builds or the Metal files.
+
+Decision needed: do step 1 when the next GPU program (or kernel change) comes
+along; evaluate step 2 on the Windows/Arc and Linux/NVIDIA machines (does one
+`acpp` binary match the native backends' output and speed?) before adopting it.
+
 **`process_localise.py` → spatial localization as first-class.**
 Spike localization (estimating x/y/z spike origin from amplitude
 across channels) is currently Python-only and standalone.  If

@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-08 | [Plugins roadmap: a GPU kernel layer and AdaptiveCpp for future consideration](#2026-12-08--plugins-roadmap-a-gpu-kernel-layer-and-adaptivecpp-for-future-consideration) |
 | 2026-12-08 | [process_decomposecollisions screens on an Intel GPU (SYCL)](#2026-12-08--process_decomposecollisions-screens-on-an-intel-gpu-sycl) |
 | 2026-12-08 | [process_spikegrouper runs on an Intel GPU (SYCL)](#2026-12-08--process_spikegrouper-runs-on-an-intel-gpu-sycl) |
 | 2026-12-08 | [process_medianthreshold runs on an Intel GPU (SYCL)](#2026-12-08--process_medianthreshold-runs-on-an-intel-gpu-sycl) |
@@ -496,6 +497,11 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-08 — Plugins roadmap: a GPU kernel layer and AdaptiveCpp for future consideration
+
+The plugins roadmap gains an entry under "Later / considered" for the GPU code's next step: a thin in-house kernel layer (each kernel body written once for CUDA/HIP, SYCL and the CPU; one CMake call per program instead of a backend chain) and, separately, AdaptiveCpp as a single portable backend (one binary for CPU, NVIDIA, AMD and Intel GPUs, a new Metal backend), with what each would cost, why Kokkos was set aside, and the decision still needed.
+
 
 ## 2026-12-08 — process_decomposecollisions screens on an Intel GPU (SYCL)
 
