@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-08 | [NDManager shows file dates in ISO 8601](#2026-12-08--ndmanager-shows-file-dates-in-iso-8601) |
 | 2026-12-08 | [The ndm steps use a decimal point whatever the locale](#2026-12-08--the-ndm-steps-use-a-decimal-point-whatever-the-locale) |
 | 2026-12-08 | [ndm_start logs each step's duration](#2026-12-08--ndm_start-logs-each-steps-duration) |
 | 2026-12-08 | [The GPU programs log their time by stage and the path they ran on](#2026-12-08--the-gpu-programs-log-their-time-by-stage-and-the-path-they-ran-on) |
@@ -503,6 +504,13 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-08 — NDManager shows file dates in ISO 8601
+
+NDManager's dialog for choosing the finished clustering of each group showed each file's save date in the C locale's short format (`12/8/26 9:44 AM`). It now shows ISO 8601 (`2026-12-08 09:44`), as the rest of the suite writes dates.
+
+**Checked.** NDManager builds without warnings; the dialog has no automated test.
+
 
 ## 2026-12-08 — The ndm steps use a decimal point whatever the locale
 

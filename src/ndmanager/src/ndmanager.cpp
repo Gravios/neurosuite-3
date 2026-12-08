@@ -65,7 +65,6 @@
 #include <QVBoxLayout>
 #include <QLabel>
 #include <QDateTime>
-#include <QLocale>
 #include <algorithm>
 #include <QSet>
 #include <fstream>
@@ -1297,7 +1296,7 @@ void ndManager::slotRecordCuratedUnits(){
     for (const Found& f : found) {
         QString text = f.error.isEmpty()
             ? tr("%1 — group %2, %n unit(s), saved %3", "", int(f.rows.size()))
-                  .arg(f.name).arg(f.group).arg(QLocale().toString(f.when, QLocale::ShortFormat))
+                  .arg(f.name).arg(f.group).arg(f.when.toString(QStringLiteral("yyyy-MM-dd HH:mm")))   // ISO 8601
             : tr("%1 — unreadable (%2)").arg(f.name, f.error);
         auto* item = new QListWidgetItem(text, list);
         const bool usable = f.error.isEmpty() && f.group >= 0;
