@@ -87,7 +87,7 @@
 				<term><option>-c</option></term>
 				<listitem>
 					<para>
-						force the CPU path in a CUDA build (no effect otherwise)
+						force the CPU path in a GPU build (CUDA, HIP, Metal or SYCL; no effect otherwise)
 					</para>
 				</listitem>
 			</varlistentry>

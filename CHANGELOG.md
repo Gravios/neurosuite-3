@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-08 | [process_medianfilter runs on an Intel GPU (SYCL)](#2026-12-08--process_medianfilter-runs-on-an-intel-gpu-sycl) |
 | 2026-12-08 | [process_butterworth runs on an Intel GPU (SYCL), and the plugins' SYCL backends are tested without DPC++](#2026-12-08--process_butterworth-runs-on-an-intel-gpu-sycl-and-the-plugins-sycl-backends-are-tested-without-dpc) |
 | 2026-12-08 | [KiloKlustaKwik builds on Windows: CPU with MSVC, Intel GPU with icx](#2026-12-08--kiloklustakwik-builds-on-windows-cpu-with-msvc-intel-gpu-with-icx) |
 | 2026-12-08 | [libneurosuite-core: MappedFile can advise random access](#2026-12-08--libneurosuite-core-mappedfile-can-advise-random-access) |
@@ -492,6 +493,26 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-08 — process_medianfilter runs on an Intel GPU (SYCL)
+
+`process_medianfilter` (the median-subtraction high-pass of `ndm_hipass`) gets a SYCL path, as `process_butterworth` did: one work-item per (channel, tile of 512 frames), each sorting its window once and sliding it, as the CUDA and Metal kernels do. Its output equals the CPU path's byte for byte. With no SYCL GPU it says so (`-v`) and runs on the CPU.
+
+<details>
+<summary>Details</summary>
+
+**What changed.**
+- `medianfilter_core.h` (new): `mfTile`, the work-item as a plain function (the Metal kernel's algorithm), its sorted window in a device scratch buffer laid out so that neighbouring work-items touch neighbouring shorts.
+- `process_medianfilter_sycl.cpp` (new): `syclMedianFilterAvailable` (opens the queue once), `syclMedianFilterChunk` (buffers grow with the largest chunk; a SYCL error returns false and the program continues on the CPU, as before), `syclMedianFilterRelease` (frees them before the SYCL runtime shuts down).
+- `process_medianfilter.cpp`: the SYCL branch; `-v` says which path; `-c` in the usage of a SYCL build. CMake: `ns_gpu_add_sycl` when the compiler is oneAPI's; otherwise, in a test build, the `process_medianfilter_syclhost` twin. Man page, `doc/gpu/README.md`, `doc/ndmanager-plugins/README.md`.
+
+**Checked.**
+- `ndm_test_medianfilter_syclhost` (new): `test_medianfilter.py` on the twin, so the SYCL path (on the host stand-in) equals the CPU path byte for byte, one chunk and several; a tile that stops one frame short fails it.
+- `ndm_test_sycl_host_fallbacks`: the twin takes the SYCL path with a GPU; with none it says so and equals `-c`.
+- `ndm_test_medianfilter` (CPU build) and `build_invariants` (section 12) pass. Not compiled with DPC++ here.
+
+</details>
+
 
 ## 2026-12-08 — process_butterworth runs on an Intel GPU (SYCL), and the plugins' SYCL backends are tested without DPC++
 

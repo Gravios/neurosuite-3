@@ -1,6 +1,7 @@
 /***************************************************************************
     process_medianfilter.cpp  (CUDA-aware entry point)
-    Dispatches to CUDA GPU path when compiled with USE_CUDA,
+    Dispatches to the GPU path when compiled with USE_CUDA (or HIP), USE_METAL
+    or USE_SYCL (Intel GPU),
     falls back to OpenMP CPU path otherwise.
     The filter is defined (and tested, test/test_medianfilter.py) above
     slideWindow() below.
@@ -122,6 +123,13 @@ extern "C" bool cudaMedianFilterChunk(const short* data, short* filtered, long l
 bool metalMedianFilterChunk(const short* data, short* filtered, long long nFrames,
                             int nChannels, int windowHalfLength, bool verbose);
 #endif
+#ifdef USE_SYCL
+// process_medianfilter_sycl.cpp
+bool syclMedianFilterAvailable(bool verbose);
+bool syclMedianFilterChunk(const short* data, short* filtered, long long nFrames,
+                           int nChannels, int windowHalfLength, bool verbose);
+void syclMedianFilterRelease();
+#endif
 
 static bool gpuFilterChunk([[maybe_unused]] const short* data, [[maybe_unused]] short* filtered,
                            [[maybe_unused]] long long nFrames, [[maybe_unused]] int nChannels,
@@ -131,6 +139,8 @@ static bool gpuFilterChunk([[maybe_unused]] const short* data, [[maybe_unused]] 
     return cudaMedianFilterChunk(data, filtered, nFrames, nChannels, windowHalfLength, verbose);
 #elif defined(USE_METAL)
     return metalMedianFilterChunk(data, filtered, nFrames, nChannels, windowHalfLength, verbose);
+#elif defined(USE_SYCL)
+    return syclMedianFilterChunk(data, filtered, nFrames, nChannels, windowHalfLength, verbose);
 #else
     return false;
 #endif
@@ -153,7 +163,7 @@ static void help(char* name)
          << " -w nSamples    window half length\n"
          << " -b buffer      chunk size in bytes (default 512MB)\n"
          << " -t nThreads    CPU OpenMP threads (default: all cores)\n"
-#if defined(USE_CUDA) || defined(USE_METAL)
+#if defined(USE_CUDA) || defined(USE_METAL) || defined(USE_SYCL)
          << " -c             force CPU path\n"
 #endif
          << " -v             verbose mode\n";
@@ -200,7 +210,11 @@ int main(int argc, char *argv[])
     const char* inputPath  = argv[argc - 2];
     const char* outputPath = argv[argc - 1];
 
-#if defined(USE_CUDA) || defined(USE_METAL)
+#if defined(USE_SYCL)
+    // No SYCL GPU (nsSyclOpenGpu says why with -v): the CPU path, as without one.
+    bool useGpu = !forceCPU && syclMedianFilterAvailable(verbose);
+    if (verbose) cout << (useGpu ? "Using SYCL GPU path\n" : forceCPU ? "Using CPU path (-c)\n" : "Using CPU path\n");
+#elif defined(USE_CUDA) || defined(USE_METAL)
     bool useGpu = !forceCPU;
 #if defined(USE_CUDA)
     if (verbose) cout << (useGpu ? "Using " NS_GPU_API_NAME " GPU path\n" : "Using CPU path (-c)\n");
@@ -292,6 +306,9 @@ int main(int argc, char *argv[])
             fwrite(tail.data(), 1, tail.size(), outputFile);
     }
 
+#ifdef USE_SYCL
+    syclMedianFilterRelease();
+#endif
     fclose(inputFile);
     neurosuite::core::closeOutputOrExit(outputFile, outputPath);
     prog.endStage();

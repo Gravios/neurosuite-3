@@ -8,7 +8,8 @@ SYCL source compiled against the host stand-in, test/sycl_host):
   2. with no GPU (NS_SYCL_HOST_NO_GPU=1) it says so and runs on the CPU, with
      output identical to -c (forced CPU);
   3. a double-precision run on a GPU without fp64 (NS_SYCL_HOST_NO_FP64=1)
-     says so and runs on the CPU, identical to -c;
+     says so and runs on the CPU, identical to -c (programs with a double
+     precision option);
   NEGATIVE CONTROL: the comparison catches a one-sample difference.
 
 The twins come from $<TWIN>_BIN (set by ctest); a program whose twin is not
@@ -45,15 +46,32 @@ def butterworth(binary, tmp, extra_env, args):
     return r.returncode, r.stdout, out
 
 
-# program -> (twin variable, runner, the double-precision arguments)
+def medianfilter(binary, tmp, extra_env, args):
+    rng = np.random.default_rng(8)
+    x = (rng.standard_normal((30000, 6)) * 300).astype(np.int16)
+    src, dst = os.path.join(tmp, "in.dat"), os.path.join(tmp, "out.fil")
+    x.tofile(src)
+    env = dict(os.environ, **extra_env)
+    r = subprocess.run([binary, "-n", "6", "-w", "10", "-v"] + args + [src, dst],
+                       stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                       env=env, timeout=300, check=False)
+    out = np.fromfile(dst, np.int16) if r.returncode == 0 else None
+    return r.returncode, r.stdout, out
+
+
+# program -> (twin variable, runner, what -v prints on the GPU path,
+#             the double-precision arguments or None)
 PROGRAMS = {
-    "process_butterworth": ("PROCESS_BUTTERWORTH_SYCLHOST_BIN", butterworth, ["-p", "double"]),
+    "process_butterworth": ("PROCESS_BUTTERWORTH_SYCLHOST_BIN", butterworth, "path: SYCL GPU",
+                            ["-p", "double"]),
+    "process_medianfilter": ("PROCESS_MEDIANFILTER_SYCLHOST_BIN", medianfilter,
+                             "Using SYCL GPU path", None),
 }
 
 
 def main():
     found = 0
-    for prog, (var, run, double_args) in PROGRAMS.items():
+    for prog, (var, run, gpu_says, double_args) in PROGRAMS.items():
         binary = os.environ.get(var)
         if not binary or not os.path.exists(binary):
             continue
@@ -61,7 +79,7 @@ def main():
         print(f"{prog} (host stand-in)")
         with tempfile.TemporaryDirectory() as tmp:
             rc, log, _ = run(binary, tmp, {}, [])
-            check("1. a GPU: the SYCL path", rc == 0 and "SYCL device" in log and "path: SYCL GPU" in log,
+            check("1. a GPU: the SYCL path", rc == 0 and "SYCL device" in log and gpu_says in log,
                   log[-300:])
             rc, log, nogpu = run(binary, tmp, {"NS_SYCL_HOST_NO_GPU": "1"}, [])
             _, _, cpu = run(binary, tmp, {}, ["-c"])
@@ -69,12 +87,13 @@ def main():
                   rc == 0 and "no usable SYCL GPU" in log, log[-300:])
             check("2. ... identical to -c", nogpu is not None and cpu is not None
                   and np.array_equal(nogpu, cpu))
-            rc, log, nofp64 = run(binary, tmp, {"NS_SYCL_HOST_NO_FP64": "1"}, double_args)
-            _, _, cpu_d = run(binary, tmp, {}, ["-c"] + double_args)
-            check("3. double on a GPU without fp64: says so, runs on the CPU",
-                  rc == 0 and "no double precision" in log, log[-300:])
-            check("3. ... identical to -c", nofp64 is not None and cpu_d is not None
-                  and np.array_equal(nofp64, cpu_d))
+            if double_args is not None:
+                rc, log, nofp64 = run(binary, tmp, {"NS_SYCL_HOST_NO_FP64": "1"}, double_args)
+                _, _, cpu_d = run(binary, tmp, {}, ["-c"] + double_args)
+                check("3. double on a GPU without fp64: says so, runs on the CPU",
+                      rc == 0 and "no double precision" in log, log[-300:])
+                check("3. ... identical to -c", nofp64 is not None and cpu_d is not None
+                      and np.array_equal(nofp64, cpu_d))
             if cpu is not None:
                 bad = cpu.copy()
                 bad[len(bad) // 2] += 1
