@@ -66,8 +66,11 @@
 
 #include "process_spikegrouper.h"
 #include <utility>
+#include <chrono>
+
 #include <neurosuite/core/fileio64.hpp>
 #include <neurosuite/core/fileops.hpp>
+#include <neurosuite/core/stagetimer.hpp>
 
 #include <algorithm>
 #include <cassert>
@@ -801,6 +804,12 @@ static vector<short> loadFilWindow(const string& path, int nChannels,
 
 int main(int argc, char* argv[])
 {
+    // The run's time, by stage, for the log (one line on stderr at the end).
+    neurosuite::core::StageTimer timer;
+    using TimerClock = neurosuite::core::StageTimer::Clock;
+    auto since = [](TimerClock::time_point t) {
+        return std::chrono::duration<double>(TimerClock::now() - t).count();
+    };
     SpikeGrouperArgs args = parseArgs(argc, argv);
 
     if (args.verbose) {
@@ -850,9 +859,11 @@ int main(int argc, char* argv[])
 
     // ----- Load .fil window -----------------------------------------------
     long int nSamplesPerCh = 0;
+    const auto readStart = TimerClock::now();
     vector<short> filData = loadFilWindow(args.filPath, args.nChannels,
                                            args.nBits, args.windowSec,
                                            args.samplingRate, nSamplesPerCh);
+    timer.add("read .fil", since(readStart));
     if (args.verbose)
         printf("  loaded %ld samples × %d channels\n", nSamplesPerCh, args.nChannels);
 
@@ -937,6 +948,7 @@ int main(int argc, char* argv[])
 
 #ifdef USE_CUDA
         if (useCUDA) {
+            auto t = timer.scope("noise, detection and coincidences on " NS_GPU_API_NAME " GPU");
             runCudaSpikeGrouper(
                 filData.data(),
                 (long int)nSamplesPerCh * args.nChannels,
@@ -958,15 +970,25 @@ int main(int argc, char* argv[])
             vector<vector<long int>> events(nv);
             vector<int> gpuMedians;                 // median(|x|) per channel, from the GPU
 #ifdef USE_METAL
-            if (useMetal)
+            if (useMetal) {
+                const auto t0 = TimerClock::now();
                 metalAbsMedians(filData.data(), nSamplesPerCh, args.nChannels,
                                 validChs.data(), nv, gpuMedians, args.verbose);
+                timer.add(gpuMedians.empty() ? "no Metal GPU (or it failed)" : "noise medians on Metal GPU",
+                          since(t0));
+            }
 #endif
 #ifdef USE_SYCL
-            if (useSycl && !syclAbsMedians(filData.data(), nSamplesPerCh, args.nChannels,
-                                           validChs.data(), nv, gpuMedians, args.verbose))
-                gpuMedians.clear();
+            if (useSycl) {
+                const auto t0 = TimerClock::now();
+                if (!syclAbsMedians(filData.data(), nSamplesPerCh, args.nChannels,
+                                    validChs.data(), nv, gpuMedians, args.verbose))
+                    gpuMedians.clear();
+                timer.add(gpuMedians.empty() ? "SYCL GPU failed" : "noise medians on SYCL GPU", since(t0));
+            }
 #endif
+            // Noise (its medians too, when no GPU gave them) and event detection, on the CPU.
+            const auto detectStart = TimerClock::now();
 
 #ifdef _OPENMP
             #pragma omp parallel for schedule(dynamic)
@@ -983,20 +1005,34 @@ int main(int argc, char* argv[])
                     printf("    ch %4d: sigma_n=%.1f  threshold=%.1f  events=%zu\n",
                            ch, sigmas[i], thr, events[i].size());
             }
+            timer.add(gpuMedians.empty() ? "noise and detection on CPU" : "detection on CPU",
+                      since(detectStart));
 
             vector<long> gpuCounts;
 #ifdef USE_METAL
-            if (useMetal && !metalCoincidenceCounts(events, coincSamp, gpuCounts))
-                gpuCounts.clear();
+            if (useMetal) {
+                const auto t0 = TimerClock::now();
+                if (!metalCoincidenceCounts(events, coincSamp, gpuCounts)) gpuCounts.clear();
+                timer.add(gpuCounts.empty() ? "no Metal GPU (or it failed)" : "coincidences on Metal GPU",
+                          since(t0));
+            }
 #endif
 #ifdef USE_SYCL
-            if (useSycl && !syclCoincidenceCounts(events, coincSamp, gpuCounts))
-                gpuCounts.clear();
+            if (useSycl) {
+                const auto t0 = TimerClock::now();
+                if (!syclCoincidenceCounts(events, coincSamp, gpuCounts)) gpuCounts.clear();
+                timer.add(gpuCounts.empty() ? "SYCL GPU failed" : "coincidences on SYCL GPU", since(t0));
+            }
 #endif
+            const auto matrixStart = TimerClock::now();
             coinc = buildCoincidenceMatrix(events, nv, coincSamp,
                                            gpuCounts.empty() ? nullptr : &gpuCounts);
+            // Without GPU counts this is the coincidence counting itself.
+            timer.add(gpuCounts.empty() ? "coincidences on CPU" : "coincidence matrix",
+                      since(matrixStart));
         }
 
+        const auto groupStart = TimerClock::now();
         vector<long int> dummy;
         vector<vector<int>> subGroupIdxs;
         vector<vector<int>> subGroups = groupChannels(
@@ -1015,6 +1051,7 @@ int main(int argc, char* argv[])
                 subGroups, subGroupIdxs, coinc, nv,
                 args.minChannels, args.maxMergedSize, args.verbose);
         }
+        timer.add("grouping", since(groupStart));
 
         if (args.verbose) {
             printf("    → %d sub-group(s) after merge\n", (int)subGroups.size());
@@ -1095,9 +1132,25 @@ int main(int argc, char* argv[])
 #ifdef USE_SYCL
     syclSpikeGrouperRelease();       // before the SYCL runtime shuts down
 #endif
-    writeYamlGroups(args.yamlPath, outputGroups);
+    {
+        auto t = timer.scope("write YAML");
+        writeYamlGroups(args.yamlPath, outputGroups);
+    }
 
     if (args.verbose) printf("  Done.\n");
+    // One line on stderr for the log: where the time went, and on which path.
+    const char* path = "CPU";
+#ifdef USE_CUDA
+    if (useCUDA) path = NS_GPU_API_NAME " GPU";
+#endif
+#ifdef USE_METAL
+    if (useMetal) path = "Metal GPU, or the CPU without a device";
+#endif
+#ifdef USE_SYCL
+    if (useSycl) path = "SYCL GPU";
+#endif
+    fflush(stdout);
+    fprintf(stderr, "%s\n", timer.summary("process_spikegrouper", path).c_str());
     return 0;
 }
 

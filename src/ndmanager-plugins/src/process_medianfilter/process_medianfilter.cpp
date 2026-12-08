@@ -23,6 +23,7 @@
 #include <neurosuite/core/fileops.hpp>
 #include <iostream>
 #include <neurosuite/core/fileio64.hpp>
+#include <neurosuite/core/stagetimer.hpp>
 #include <cstdint>
 #include <cstring>
 #include <cstdlib>
@@ -34,6 +35,7 @@
 #ifdef __linux__
 #  include <fcntl.h>   // posix_fallocate
 #endif
+#include <chrono>
 #include <string>
 #include "progressbar.h"   // BlockProgress — stage progress on the terminal
 
@@ -131,6 +133,17 @@ bool syclMedianFilterChunk(const short* data, short* filtered, long long nFrames
 void syclMedianFilterRelease();
 #endif
 
+// The GPU path's name in the timing line.
+#if defined(USE_SYCL)
+static const char* const kGpuName = "SYCL GPU";
+#elif defined(USE_CUDA)
+static const char* const kGpuName = NS_GPU_API_NAME " GPU";
+#elif defined(USE_METAL)
+static const char* const kGpuName = "Metal GPU";
+#else
+static const char* const kGpuName = "GPU";
+#endif
+
 static bool gpuFilterChunk([[maybe_unused]] const short* data, [[maybe_unused]] short* filtered,
                            [[maybe_unused]] long long nFrames, [[maybe_unused]] int nChannels,
                            [[maybe_unused]] int windowHalfLength)
@@ -172,6 +185,7 @@ static void help(char* name)
 
 int main(int argc, char *argv[])
 {
+    neurosuite::core::StageTimer timer;   // the run's time, by stage, for the log
     short    sampleSize       = sizeof(short);
     short    windowHalfLength = 10;
     short    nChannels        = 1;
@@ -279,15 +293,19 @@ int main(int argc, char *argv[])
         // Frames f0 - w .. f0 + nf + w - 1, zero outside the recording.
         const long long first = std::max(0LL, f0 - w);
         const long long last = std::min(nFrames, f0 + nf + w);     // exclusive
-        std::fill(input.begin(), input.end(), short(0));
-        short* dst = input.data() + (first - (f0 - w)) * nChannels;
-        neurosuite::core::fseek64(inputFile, first * frameBytes, SEEK_SET);
-        const std::size_t want = static_cast<std::size_t>((last - first) * nChannels);
-        if (fread(dst, sizeof(short), want, inputFile) != want) {
-            cerr << "error: cannot read '" << inputPath << "'\n";
-            exit(1);
+        {
+            auto t = timer.scope("read");
+            std::fill(input.begin(), input.end(), short(0));
+            short* dst = input.data() + (first - (f0 - w)) * nChannels;
+            neurosuite::core::fseek64(inputFile, first * frameBytes, SEEK_SET);
+            const std::size_t want = static_cast<std::size_t>((last - first) * nChannels);
+            if (fread(dst, sizeof(short), want, inputFile) != want) {
+                cerr << "error: cannot read '" << inputPath << "'\n";
+                exit(1);
+            }
         }
         const short* frame0 = input.data() + w * nChannels;
+        const auto filterStart = neurosuite::core::StageTimer::Clock::now();
         if (useGpu && !gpuFilterChunk(frame0, output.data(), nf, nChannels, windowHalfLength)) {
             cerr << "process_medianfilter: GPU path failed; continuing on the CPU\n";
             useGpu = false;
@@ -297,7 +315,13 @@ int main(int argc, char *argv[])
         else
             filterCPU(windowHalfLength, frame0, output.data(), nf,
                       nChannels, prog, f0 * frameBytes, nf * frameBytes);
-        fwrite(output.data(), sizeof(short), static_cast<std::size_t>(nf * nChannels), outputFile);
+        // A chunk the GPU failed on counts as the CPU's (the CPU redid it).
+        timer.add(useGpu ? std::string("filter on ") + kGpuName : std::string("filter on CPU"),
+                  std::chrono::duration<double>(neurosuite::core::StageTimer::Clock::now() - filterStart).count());
+        {
+            auto t = timer.scope("write");
+            fwrite(output.data(), sizeof(short), static_cast<std::size_t>(nf * nChannels), outputFile);
+        }
     }
     if (tailBytes > 0) {
         std::vector<char> tail(static_cast<std::size_t>(tailBytes));
@@ -313,5 +337,7 @@ int main(int argc, char *argv[])
     neurosuite::core::closeOutputOrExit(outputFile, outputPath);
     prog.endStage();
     prog.finish();
+    // One line on stderr for the log: where the time went, and on which path.
+    cerr << timer.summary("process_medianfilter", useGpu ? kGpuName : "CPU") << endl;
     return 0;
 }

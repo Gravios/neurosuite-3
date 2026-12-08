@@ -48,10 +48,13 @@
 #include <fstream>
 #include <neurosuite/core/fileio64.hpp>
 #include <neurosuite/core/fileops.hpp>
+#include <neurosuite/core/stagetimer.hpp>
 #include <algorithm>
 #include <vector>
 #include <cstring>
 #include <neurosuite/core/strsep.hpp>
+#include <chrono>
+#include <memory>
 #include <string>
 #include <cstdlib>
 
@@ -112,6 +115,7 @@ void help(const char* name) {
 
 // Start here
 int main(int argc,char *argv[]) {
+	neurosuite::core::StageTimer timer;   // the run's time, by stage (with -v, on stderr)
 	struct arguments arguments;
 	arguments.inputSize = 0;
 	arguments.totalChannelNumber = 0;
@@ -199,6 +203,7 @@ int main(int argc,char *argv[]) {
 	// the rest of the buffer held.
 	const size_t wantBytes = static_cast<size_t>(allChannels_nbRecords) * RECORD_BYTE_SIZE;
 	size_t gotBytes;
+	auto readTime = std::make_unique<neurosuite::core::StageTimer::Scope>(timer, "read");
 	if(arguments.isInputFileProvided) {
 		if (neurosuite::core::fseek64(inputFile, 0, SEEK_SET) != 0) {   // rewind() would not report it
 			cerr << "error: cannot seek to the start of the input file" << endl;
@@ -209,6 +214,7 @@ int main(int argc,char *argv[]) {
 	} else {
 		gotBytes = fread(input, 1, wantBytes, stdin);
 	} // else
+	readTime.reset();
 	if(gotBytes != wantBytes) {
 		cerr << "error: read " << gotBytes << " of " << wantBytes << " bytes of input" << endl;
 		exit(1);
@@ -223,9 +229,12 @@ int main(int argc,char *argv[]) {
 	}
 
 	if ( verbose ) cout << "Converting datas into absolute values ..." << endl;
-	for (long long i = 0; i < allChannels_nbRecords; i++) {
-		input[i] = abs(input[i]);
-	} // for i
+	{
+		auto t = timer.scope("abs");
+		for (long long i = 0; i < allChannels_nbRecords; i++) {
+			input[i] = abs(input[i]);
+		} // for i
+	}
 
 	/** Computes threshold for each channel groups */
 	std::string channelListCopy(arguments.channelList); // was strdupa: lives until return
@@ -237,8 +246,11 @@ int main(int argc,char *argv[]) {
     // --- CUDA path: compute all sigmas at once, then print thresholds ---
     {
         double* sigmas = new double[arguments.totalChannelNumber]();
-        runCudaMedianThreshold(input, oneChannel_nbRecords,
-                               arguments.totalChannelNumber, sigmas, verbose);
+        {
+            auto t = timer.scope("sigmas on " NS_GPU_API_NAME " GPU");
+            runCudaMedianThreshold(input, oneChannel_nbRecords,
+                                   arguments.totalChannelNumber, sigmas, verbose);
+        }
 
         // Re-parse groups to print output in expected format
         std::string channelListCopy2(arguments.channelList);  // was strdupa
@@ -271,6 +283,7 @@ int main(int argc,char *argv[]) {
         delete[] sigmas;
         delete[] input; delete[] groupChannelId; delete[] thresholds;
         if (verbose) cout << endl;
+        if (verbose) cerr << timer.summary("process_medianthreshold", NS_GPU_API_NAME " GPU") << endl;
         return 0;
     }
 #endif
@@ -278,15 +291,33 @@ int main(int argc,char *argv[]) {
 	// --- Metal path: the same medians as medianOf(), for all channels at
 	// once on the GPU; the group loop below is unchanged.  No device, or a
 	// GPU failure, leaves precomputedMedians empty: the CPU computes them.
-	metalChannelMedians(input, oneChannel_nbRecords, arguments.totalChannelNumber,
-	                    precomputedMedians, verbose);
+	{
+		const auto t0 = neurosuite::core::StageTimer::Clock::now();
+		metalChannelMedians(input, oneChannel_nbRecords, arguments.totalChannelNumber,
+		                    precomputedMedians, verbose);
+		timer.add(precomputedMedians.empty() ? "no Metal GPU (or it failed)" : "medians on Metal GPU",
+		          std::chrono::duration<double>(neurosuite::core::StageTimer::Clock::now() - t0).count());
+	}
+	const char* gpuName = "Metal GPU";
 #endif
 #ifdef USE_SYCL
 	// --- SYCL path: as the Metal path (an Intel GPU); none, or a failure:
 	// precomputedMedians stays empty and the CPU computes them.
-	syclChannelMedians(input, oneChannel_nbRecords, arguments.totalChannelNumber,
-	                   precomputedMedians, verbose);
+	{
+		const auto t0 = neurosuite::core::StageTimer::Clock::now();
+		syclChannelMedians(input, oneChannel_nbRecords, arguments.totalChannelNumber,
+		                   precomputedMedians, verbose);
+		timer.add(precomputedMedians.empty() ? "no SYCL GPU (or it failed)" : "medians on SYCL GPU",
+		          std::chrono::duration<double>(neurosuite::core::StageTimer::Clock::now() - t0).count());
+	}
+	const char* gpuName = "SYCL GPU";
 #endif
+#if !defined(USE_METAL) && !defined(USE_SYCL)
+	const char* gpuName = "CPU";
+#endif
+	// The group loop: the thresholds, and the medians themselves when no GPU computed them.
+	auto thresholdTime = std::make_unique<neurosuite::core::StageTimer::Scope>(
+		timer, precomputedMedians.empty() ? "thresholds (medians on CPU)" : "thresholds");
 	while(currentGroup != NULL) {
 		// initialization
 		delete[] groupChannelId; // free memory
@@ -339,6 +370,7 @@ int main(int argc,char *argv[]) {
 			break;
 		}
 	} // while (currentGroup)
+	thresholdTime.reset();
 	cout << endl;
 
 	if ( verbose ) {
@@ -355,6 +387,9 @@ int main(int argc,char *argv[]) {
 	delete[] thresholds;
 
 	if ( verbose ) cout << endl;
+	// With -v, one line on stderr for the log (standard output is the thresholds).
+	if ( verbose )
+		cerr << timer.summary("process_medianthreshold", precomputedMedians.empty() ? "CPU" : gpuName) << endl;
 
 	return 0;
 } // main

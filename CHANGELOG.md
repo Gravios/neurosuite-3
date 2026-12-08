@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-08 | [The GPU programs log their time by stage and the path they ran on](#2026-12-08--the-gpu-programs-log-their-time-by-stage-and-the-path-they-ran-on) |
 | 2026-12-08 | [process_decomposecollisions screens large groups on the GPU in chunks](#2026-12-08--process_decomposecollisions-screens-large-groups-on-the-gpu-in-chunks) |
 | 2026-12-08 | [Plugins' SYCL backends audit: the GPU build tested, adapters deployed, messages, exit](#2026-12-08--plugins-sycl-backends-audit-the-gpu-build-tested-adapters-deployed-messages-exit) |
 | 2026-12-08 | [KiloKlustaKwik audit: whole-file replaces, the .spk released before the shift commit, Windows errno](#2026-12-08--kiloklustakwik-audit-whole-file-replaces-the-spk-released-before-the-shift-commit-windows-errno) |
@@ -500,6 +501,31 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-08 — The GPU programs log their time by stage and the path they ran on
+
+The processing programs with a GPU path now end with one line on standard error saying how long they took, by stage, and which path they ran on, so a GPU run and a CPU run can be compared from the logs:
+
+    process_medianfilter: time 41.2 s (path: SYCL GPU): read 6.10 s, filter on SYCL GPU 30.4 s, write 4.70 s
+
+<details>
+<summary>Details</summary>
+
+- `neurosuite/core/stagetimer.hpp` (new, header-only): `StageTimer` adds up wall-clock time per stage (`scope("read")`, or `add`), in the order first seen, and writes the line: the total, the path, each stage, and the time outside the stages as "other". Milliseconds below a second, minutes past one.
+- `process_butterworth`: read, filter on the GPU or the CPU (a chunk the GPU failed on counts as the CPU's), write; the path names the precision too.
+- `process_medianfilter`: read, filter (GPU or CPU), write.
+- `process_medianthreshold` (with `-v` only: it runs once per group inside `ndm_detectspikes`, and its standard output is the thresholds): read, abs, the medians on the GPU (or "no … GPU" when none answered), thresholds (with "medians on CPU" when the CPU computed them).
+- `process_spikegrouper`: read .fil, noise medians and coincidences on the GPU (Metal or SYCL; or "SYCL GPU failed"), detection (and noise) on the CPU, the coincidence matrix (or the counting itself on the CPU), grouping, write YAML. The CUDA path's one call is one stage.
+- `process_decomposecollisions`: read, templates, noise, the screen (on the SYCL GPU or the CPU), the decomposition, write; the CUDA path's screen and decomposition are one stage.
+- `doc/gpu/README.md`: "Timing", how to compare a GPU and a CPU run.
+
+**Checked.**
+- `core_test_stagetimer` (new): the sums, the order, the "other" rest, minutes, no path when empty, a scope's own lifetime; NEGATIVE CONTROL: another total gives another line.
+- `ndm_test_sycl_host_fallbacks`: with a GPU each twin's line names the SYCL path and a stage "on SYCL GPU"; with none, the CPU and no GPU stage. `ndm_test_decomposecollisions_gpu`, check 5: the line in both runs, with the screen where it ran.
+- All 84 ndmanager-plugins tests pass (none read these programs' standard error as data). The CUDA and Metal branches are not compiled here.
+
+</details>
+
 
 ## 2026-12-08 — process_decomposecollisions screens large groups on the GPU in chunks
 

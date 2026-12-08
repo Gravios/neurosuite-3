@@ -17,6 +17,14 @@ Several neurosuite-3 components optionally use GPU acceleration:
 The waveform realignment cross-correlation kernel (`realign_xcorr`) is compiled into both
 `kiloklustakwik` and `klusters` — it is not a separate binary.
 
+**Timing.** The processing programs with a GPU path end with one line on
+standard error giving their run time by stage and the path they ran on, e.g.
+`process_medianfilter: time 41.2 s (path: SYCL GPU): read 6.10 s, filter on SYCL GPU 30.4 s, write 4.70 s`
+(`process_medianthreshold` with `-v` only); run once as is and once with the
+force-CPU option (`-c`, `--cpu` for `process_spikegrouper`, `--gpu 0` for
+`process_decomposecollisions`) to compare. A stage "on … GPU" includes its copies
+to and from the device.
+
 **Checking a backend on your machine.** `ctest -R klusters_test_gpu_parity --output-on-failure`
 runs Klusters' core-cut and PCA-refine kernels on the backend the dispatcher picks and
 compares them with the CPU; without a usable GPU it says so and passes.

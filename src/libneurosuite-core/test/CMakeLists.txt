@@ -401,6 +401,12 @@ target_include_directories(core_test_mappedfile PRIVATE "${CMAKE_CURRENT_SOURCE_
 target_link_libraries(core_test_mappedfile PRIVATE Neurosuite::core)
 add_test(NAME core_test_mappedfile COMMAND core_test_mappedfile)
 
+# stagetimer.hpp: the processing programs' timing line.  Header-only.
+add_executable(core_test_stagetimer stagetimer_test.cpp)
+target_compile_features(core_test_stagetimer PRIVATE cxx_std_20)
+target_include_directories(core_test_stagetimer PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../src")
+add_test(NAME core_test_stagetimer COMMAND core_test_stagetimer)
+
 # fileops.hpp: replacing a file (also over an existing one, which std::rename
 # refuses on Windows), flushing to disk, the process id.  Header-only.
 add_executable(core_test_fileops fileops_test.cpp)

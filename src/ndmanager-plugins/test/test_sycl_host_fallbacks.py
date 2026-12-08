@@ -12,11 +12,16 @@ SYCL source compiled against the host stand-in, test/sycl_host):
      precision option);
   NEGATIVE CONTROL: the comparison catches a one-sample difference.
 
+Each run also ends with the program's timing line on stderr (StageTimer,
+neurosuite/core/stagetimer.hpp; process_medianthreshold only with -v): with
+the GPU it names the SYCL path and a stage "on SYCL GPU", without one the CPU.
+
 The twins come from $<TWIN>_BIN (set by ctest); a program whose twin is not
 built is skipped, and with none the test says SKIPPED.  Exits nonzero on
 failure.
 """
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -135,9 +140,15 @@ def main():
             rc, log, gpu = run(binary, tmp, {}, [])
             check("1. a GPU: the SYCL path", rc == 0 and "SYCL device" in log and gpu_says in log,
                   log[-300:])
+            timing = re.search(rf"^{prog}: time [0-9.]+ s \(path: SYCL GPU[^)]*\): .*on SYCL GPU [0-9.]+ s",
+                               log, re.M)
+            check("1. ... its timing line names the path and the GPU stage", timing is not None, log[-300:])
             rc, log, nogpu = run(binary, tmp, {"NS_SYCL_HOST_NO_GPU": "1"}, [])
             check("2. no GPU: says so, runs on the CPU",
                   rc == 0 and "no usable SYCL GPU" in log, log[-300:])
+            check("2. ... its timing line says CPU and no GPU stage",
+                  re.search(rf"^{prog}: time .*\(path: CPU[^)]*\)", log, re.M) is not None
+                  and "on SYCL GPU" not in log.split(f"{prog}: time")[-1], log[-300:])
             if prog in NO_FORCE_CPU:
                 # No -c: the CPU result is the no-GPU run, and the GPU path is exact.
                 cpu = nogpu

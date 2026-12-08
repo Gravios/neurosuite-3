@@ -30,7 +30,10 @@
 #endif
 
 #include <cerrno>
+#include <chrono>
+
 #include <neurosuite/core/fileio64.hpp>
+#include <neurosuite/core/stagetimer.hpp>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -157,6 +160,7 @@ static void cpuChunk(const BwCoefs<T>& c, const short* chunk, long long row0,
 
 int main(int argc, char* argv[])
 {
+    neurosuite::core::StageTimer timer;   // the run's time, by stage, for the log
     int nCh = 0, order = 3;
     double fs = 0.0, fLow = 800.0, fHigh = 0.0;
     int precision = -1;                       // -1 auto, 0 single, 1 double
@@ -339,8 +343,12 @@ int main(int argc, char* argv[])
         const long long c0 = k * C, c1 = (c0 + C < nRows) ? c0 + C : nRows;
         const long long r0 = (c0 - M > 0) ? c0 - M : 0;
         const long long r1 = (c1 + M < nRows) ? c1 + M : nRows;
-        if (!readRows(inF, in.data(), r0, r1 - r0, nCh)) { cerr << "error: read failed" << endl; return 1; }
+        {
+            auto t = timer.scope("read");
+            if (!readRows(inF, in.data(), r0, r1 - r0, nCh)) { cerr << "error: read failed" << endl; return 1; }
+        }
         bool done = false;
+        const auto filterStart = neurosuite::core::StageTimer::Clock::now();
 #ifdef USE_CUDA
         if (gpu) { bwCudaChunk(dev, in.data(), r0, r1 - r0, nRows, c0, c1, out.data()); done = true; }
 #endif
@@ -360,7 +368,13 @@ int main(int argc, char* argv[])
             if (useDouble) cpuChunk<double>(cd, in.data(), r0, nRows, nCh, c0, c1, M, B, out.data(), &prog);
             else           cpuChunk<float>(cf, in.data(), r0, nRows, nCh, c0, c1, M, B, out.data(), &prog);
         }
-        if (!writeRows(outF, out.data(), c0, c1 - c0, nCh)) { cerr << "error: write failed" << endl; return 1; }
+        // A chunk the GPU failed on counts as the CPU's (the CPU redid it).
+        timer.add(done ? std::string("filter on ") + gpuName : std::string("filter on CPU"),
+                  std::chrono::duration<double>(neurosuite::core::StageTimer::Clock::now() - filterStart).count());
+        {
+            auto t = timer.scope("write");
+            if (!writeRows(outF, out.data(), c0, c1 - c0, nCh)) { cerr << "error: write failed" << endl; return 1; }
+        }
         prog.setPosition(c1);
     }
     prog.endStage();
@@ -377,5 +391,8 @@ int main(int argc, char* argv[])
     if (std::fclose(outF) != 0) { cerr << "error: closing output failed" << endl; return 1; }
     progGuard.ok = true;
     prog.finish();
+    // One line on stderr for the log: where the time went, and on which path.
+    cerr << timer.summary("process_butterworth", std::string(gpu ? gpuName : "CPU") +
+                          (useDouble ? ", double" : ", single")) << endl;
     return 0;
 }

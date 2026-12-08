@@ -11,6 +11,7 @@ shifted unit 3, the collisions to find):
      so and writes the same files;
   4. with a small single-allocation limit (NS_SYCL_HOST_MAX_ALLOC, the host
      stand-in) the waveforms go to the device in many chunks: same .col;
+  5. each run ends with a timing line (total, path, stages) on stderr;
   NEGATIVE CONTROL: a changed byte in the .col is caught.
 
 The binary is taken from $PROCESS_DECOMPOSECOLLISIONS_BIN, else PATH
@@ -100,6 +101,12 @@ def main():
         for ext in ("s.col.standard.1", "s.eap.1"):
             check(f"2. {ext}: --gpu 1 equals --gpu 0",
                   gpu[ext] is not None and gpu[ext] == cpu[ext])
+        stage = "screen on SYCL GPU" if "SYCL GPU path" in log1 else "screen on CPU"
+        check("5. the timing line: total, path and stages (the screen where it ran)",
+              re.search(r"^process_decomposecollisions: time [0-9.]+ s \(path: [^)]+\): read ", log1, re.M)
+              is not None and stage in log1
+              and re.search(r"^process_decomposecollisions: time .*\(path: CPU\).*screen on CPU", log0, re.M)
+              is not None, log1[-300:])
         if "SYCL GPU path" in log1:
             rcn, logn, nogpu = run(tmp, "nogpu", "1", {"NS_SYCL_HOST_NO_GPU": "1"})
             check("3. no SYCL GPU: says so and uses the CPU",

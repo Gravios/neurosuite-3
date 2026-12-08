@@ -49,10 +49,13 @@
 #define _LARGEFILE_SOURCE
 #define _FILE_OFFSET_BITS 64
 
+#include <chrono>
+#include <memory>
 #include "process_decomposecollisions.h"
 #include "decomposecollisions_core.h"
 
 #include <neurosuite/core/fileops.hpp>
+#include <neurosuite/core/stagetimer.hpp>
 #include <algorithm>
 #include <neurosuite/core/fileio64.hpp>
 #include <cassert>
@@ -526,8 +529,16 @@ static std::vector<SpikeRecord> process_group_cpu(
     int n_samp, int n_sites, size_t n_spk,
     int max_shift, int corr_window, int peak_idx,
     float corr_thresh, float resid_thresh,
-    float min_amp_abs, int n_workers, bool gpu_screen = false)
+    float min_amp_abs, int n_workers, bool gpu_screen = false,
+    neurosuite::core::StageTimer* timer = nullptr)
 {
+    using TimerClock = neurosuite::core::StageTimer::Clock;
+    auto lap = [&](const char* stage, TimerClock::time_point& t) {   // time since t, then t = now
+        const auto now = TimerClock::now();
+        if (timer) timer->add(stage, std::chrono::duration<double>(now - t).count());
+        t = now;
+    };
+    auto t = TimerClock::now();
     int stride = n_samp * n_sites;
     (void)n_workers;  // suppress unused-parameter warning when OpenMP absent
     (void)gpu_screen; // read by the SYCL build
@@ -543,6 +554,7 @@ static std::vector<SpikeRecord> process_group_cpu(
     float min_amp = rms * snr_mult;
     fprintf(stderr, "  RMS noise ≈ %.1f  min_amp ≈ %.1f  (SNR gate = %.2f × RMS)\n",
             rms, min_amp, snr_mult);
+    lap("noise", t);
 
     // Phase 1: screen — check each spike vs its assigned cluster at τ=0
     std::vector<int>   candidates;
@@ -597,6 +609,7 @@ static std::vector<SpikeRecord> process_group_cpu(
         if (bsc_all[i] < corr_thresh && uid >= 0) candidates.push_back(i);
     }
 
+    lap(screened ? "screen on SYCL GPU" : "screen on CPU", t);
     fprintf(stderr, "  %zu collision candidates (%.1f %%)\n",
             candidates.size(), 100.f * candidates.size() / (float)n_spk);
 
@@ -611,6 +624,7 @@ static std::vector<SpikeRecord> process_group_cpu(
             tmpls, n_samp, n_sites, max_shift,
             corr_window, peak_idx, resid_thresh);
     }
+    lap("decompose on CPU", t);
     return records;
 }
 
@@ -1093,6 +1107,7 @@ static bool write_eap_membership(const std::string &session, int g,
 
 int main(int argc, char **argv)
 {
+    neurosuite::core::StageTimer timer;   // the run's time, by stage, for the log
     Args args = parse_args(argc, argv);
     if (args.session.empty() || (args.n_groups < 1 && args.single_group < 1)) {
         fprintf(stderr,
@@ -1201,10 +1216,13 @@ int main(int argc, char **argv)
         fprintf(stderr, "  group %d: %s  n_samp=%d n_sites=%d peak=%d\n",
                 g, active_spk.c_str(), n_samp, n_sites, gp.peak_sample);
 
+        const auto readStart = neurosuite::core::StageTimer::Clock::now();
         auto res_ts = read_res(res_path);
         auto clu_ids= read_clu(clu_path);
         size_t n_spk;
         auto wf_all = read_spk(active_spk, n_sites, n_samp, n_spk);
+        timer.add("read", std::chrono::duration<double>(
+            neurosuite::core::StageTimer::Clock::now() - readStart).count());
 
         if (wf_all.empty() || res_ts.empty()) {
             fprintf(stderr, "  group %d: empty data, skipping\n", g); continue;
@@ -1212,8 +1230,11 @@ int main(int argc, char **argv)
         size_t n = std::min({n_spk, res_ts.size(), clu_ids.size()});
         res_ts.resize(n); clu_ids.resize(n); wf_all.resize(n * n_samp * n_sites);
 
+        const auto tmplStart = neurosuite::core::StageTimer::Clock::now();
         auto tmpls = build_templates(wf_all, clu_ids, n_samp, n_sites,
                                      noise_clusters, args.min_spk_tmpl);
+        timer.add("templates", std::chrono::duration<double>(
+            neurosuite::core::StageTimer::Clock::now() - tmplStart).count());
         if ((int)tmpls.size() < 2) {
             fprintf(stderr, "  group %d: fewer than 2 templates, skipping\n", g);
             continue;
@@ -1223,19 +1244,20 @@ int main(int argc, char **argv)
 
         std::vector<SpikeRecord> records;
 #ifdef USE_CUDA
-        if (use_gpu)
+        if (use_gpu) {
+            auto t = timer.scope("screen and decompose on CUDA GPU");
             records = process_group_gpu(wf_all, res_ts, clu_ids, tmpls,
                 n_samp, n_sites, n, args.max_shift,
                 args.corr_window, gp.peak_sample,
                 args.corr_threshold, args.resid_threshold,
                 args.min_snr_rms, args.n_workers);
-        else
+        } else
 #endif
             records = process_group_cpu(wf_all, res_ts, clu_ids, tmpls,
                 n_samp, n_sites, n, args.max_shift,
                 args.corr_window, gp.peak_sample,
                 args.corr_threshold, args.resid_threshold,
-                args.min_snr_rms, args.n_workers, use_gpu);
+                args.min_snr_rms, args.n_workers, use_gpu, &timer);
 
         // Sort by original spike index (GPU imap may reorder)
         std::sort(records.begin(), records.end(),
@@ -1247,6 +1269,7 @@ int main(int argc, char **argv)
         fprintf(stderr, "  group %d: %d accepted / %zu candidates\n",
                 g, n_accepted, records.size());
 
+        auto writeTime = std::make_unique<neurosuite::core::StageTimer::Scope>(timer, "write .col / .eap");
         write_col(out_path, g, n, is_stderiv, args.exclude_noise,
                   tmpls, records, args);
         fprintf(stderr, "  Wrote %s\n", out_path.c_str());
@@ -1255,8 +1278,19 @@ int main(int argc, char **argv)
         // representation of the same decompositions (presence + integer offset);
         // amplitudes/fractional shifts remain in the .col just written.
         write_eap_membership(groupBase, g, args.clu_tag, n, gp.n_cells, records);
+        writeTime.reset();
         ++n_written;
     }
+
+    // One line on stderr for the log: where the time went, and on which path.
+#if defined(USE_CUDA)
+    const char* path = use_gpu ? "CUDA GPU" : "CPU";
+#elif defined(USE_SYCL)
+    const char* path = use_gpu ? "SYCL GPU, the screen" : "CPU";
+#else
+    const char* path = "CPU";
+#endif
+    fprintf(stderr, "%s\n", timer.summary("process_decomposecollisions", path).c_str());
 
     if (n_written == 0) {
         fprintf(stderr, "  No output files written.\n"); return 1;
