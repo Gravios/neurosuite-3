@@ -26,6 +26,9 @@
  *   Phase 2 pass-1:      one cuBLAS SGEMM over all candidates.
  *   Phase 2 pass-2:      small per-candidate loop (CPU), different unit only.
  *
+ * With SYCL (an Intel GPU, --gpu): phase 1 (screening) on the GPU, one
+ *   work-item per spike running the CPU path's pdcScreen; the rest as on the CPU.
+ *
  * CPU fallback: OpenMP over spikes; automatic if CUDA unavailable.
  *
  * Usage
@@ -47,6 +50,7 @@
 #define _FILE_OFFSET_BITS 64
 
 #include "process_decomposecollisions.h"
+#include "decomposecollisions_core.h"
 
 #include <neurosuite/core/fileops.hpp>
 #include <algorithm>
@@ -68,6 +72,14 @@
 #  include <omp.h>
 #endif
 
+#ifdef USE_SYCL
+// process_decomposecollisions_sycl.cpp: the screening (phase 1) on an Intel GPU.
+bool pdcSyclAvailable(bool verbose);
+void pdcSyclRelease();
+bool pdcSyclScreen(const float* wfAll, std::size_t nSpk, int stride, const int* tmplOfSpike,
+                   const float* tmplNorm, int nTmpl, int cLo, int winLen, int nSites,
+                   float minAmp, float* bsc);
+#endif
 #ifdef USE_CUDA
 #  include <cuda_runtime.h>
 #  include <cublas_v2.h>
@@ -312,19 +324,7 @@ static std::vector<Template> build_templates(
 }
 
 // ── Math helpers ──────────────────────────────────────────────────────────
-static float pearson_r(const float *a, const float *b, int L)
-{
-    float ma = 0.f, mb = 0.f;
-    for (int i = 0; i < L; ++i) { ma += a[i]; mb += b[i]; }
-    ma /= L; mb /= L;
-    float num = 0.f, da2 = 0.f, db2 = 0.f;
-    for (int i = 0; i < L; ++i) {
-        float ac = a[i] - ma, bc = b[i] - mb;
-        num += ac * bc; da2 += ac * ac; db2 += bc * bc;
-    }
-    float denom = std::sqrt(da2 * db2);
-    return (denom > 1e-12f) ? num / denom : 0.f;
-}
+// pearson_r: pdcPearson, decomposecollisions_core.h (shared with the SYCL path).
 
 static float parabolic_peak(const std::vector<float> &scores, int pk)
 {
@@ -416,14 +416,9 @@ static float corr_vs_assigned(
     }
     int win_len = c_hi - c_lo;
     int L = win_len * n_sites;
-
-    std::vector<float> a(L), b(L);
-    for (int s = 0; s < win_len; ++s)
-        for (int c = 0; c < n_sites; ++c) {
-            a[s*n_sites+c] = wf[(c_lo+s)*n_sites+c];
-            b[s*n_sites+c] = td->mean_wf_norm[(c_lo+s)*n_sites+c];  // τ=0: no roll
-        }
-    return pearson_r(a.data(), b.data(), L);
+    // The window is rows c_lo .. c_hi of both, contiguous; τ=0: no roll.
+    const std::size_t off = static_cast<std::size_t>(c_lo) * n_sites;
+    return pdcPearson(wf + off, td->mean_wf_norm.data() + off, L);
 }
 
 // ── CPU two-component pursuit (assigned-first) ────────────────────────────
@@ -531,10 +526,11 @@ static std::vector<SpikeRecord> process_group_cpu(
     int n_samp, int n_sites, size_t n_spk,
     int max_shift, int corr_window, int peak_idx,
     float corr_thresh, float resid_thresh,
-    float min_amp_abs, int n_workers)
+    float min_amp_abs, int n_workers, bool gpu_screen = false)
 {
     int stride = n_samp * n_sites;
     (void)n_workers;  // suppress unused-parameter warning when OpenMP absent
+    (void)gpu_screen; // read by the SYCL build
     // Compute RMS noise (Quiroga MAD)
     std::vector<float> absvals(n_spk * stride);
     for (size_t i = 0; i < n_spk * stride; ++i) absvals[i] = std::fabs(wf_all[i]);
@@ -557,6 +553,34 @@ static std::vector<SpikeRecord> process_group_cpu(
     omp_set_num_threads(nw);
 #endif
 
+    bool screened = false;
+#ifdef USE_SYCL
+    if (gpu_screen) {
+        // The same screen (pdcScreen) on the GPU: each spike's template index
+        // and the templates' normalised waveforms, then one work-item per spike.
+        int c_lo = 0, c_hi = n_samp;
+        if (corr_window > 0) {
+            int pk = (peak_idx >= 0) ? peak_idx : n_samp / 2;
+            c_lo = std::max(0, pk - corr_window);
+            c_hi = std::min(n_samp, pk + corr_window + 1);
+        }
+        std::vector<float> tmplNorm(tmpls.size() * (size_t)stride);
+        for (size_t t = 0; t < tmpls.size(); ++t)
+            std::copy(tmpls[t].mean_wf_norm.begin(), tmpls[t].mean_wf_norm.begin() + stride,
+                      tmplNorm.begin() + t * stride);
+        std::vector<int> tmplOf(n_spk, -1);
+        for (size_t i = 0; i < n_spk; ++i) {
+            const int uid = (i < clu.size()) ? (int)clu[i] : -1;
+            for (size_t t = 0; t < tmpls.size(); ++t)
+                if (tmpls[t].uid == uid) { tmplOf[i] = (int)t; break; }
+        }
+        screened = pdcSyclScreen(wf_all.data(), n_spk, stride, tmplOf.data(), tmplNorm.data(),
+                                 (int)tmpls.size(), c_lo, c_hi - c_lo, n_sites, min_amp,
+                                 bsc_all.data());
+        if (!screened) fprintf(stderr, "  SYCL screening failed; screening on the CPU\n");
+    }
+#endif
+    if (!screened) {
 #pragma omp parallel for schedule(dynamic, 64)
     for (int i = 0; i < (int)n_spk; ++i) {
         const float *wf = wf_all.data() + i * stride;
@@ -566,6 +590,7 @@ static std::vector<SpikeRecord> process_group_cpu(
         float r = corr_vs_assigned(wf, tmpls, uid, n_samp, n_sites,
                                     corr_window, peak_idx);
         bsc_all[i] = r;
+    }
     }
     for (int i = 0; i < (int)n_spk; ++i) {
         int uid = (i < (int)clu.size()) ? (int)clu[i] : -1;
@@ -1101,6 +1126,12 @@ int main(int argc, char **argv)
             fprintf(stderr, "  --gpu requested but no CUDA device found; using CPU\n");
         }
     }
+#elif defined(USE_SYCL)
+    if (args.use_gpu) {
+        use_gpu = pdcSyclAvailable(true);   // says which GPU, or why none
+        if (use_gpu) fprintf(stderr, "  SYCL GPU path (screening)\n");
+        else         fprintf(stderr, "  --gpu requested but no SYCL GPU found; using CPU\n");
+    }
 #else
     if (args.use_gpu)
         fprintf(stderr, "  --gpu requested but binary built without CUDA; using CPU\n");
@@ -1204,7 +1235,7 @@ int main(int argc, char **argv)
                 n_samp, n_sites, n, args.max_shift,
                 args.corr_window, gp.peak_sample,
                 args.corr_threshold, args.resid_threshold,
-                args.min_snr_rms, args.n_workers);
+                args.min_snr_rms, args.n_workers, use_gpu);
 
         // Sort by original spike index (GPU imap may reorder)
         std::sort(records.begin(), records.end(),
@@ -1230,5 +1261,8 @@ int main(int argc, char **argv)
     if (n_written == 0) {
         fprintf(stderr, "  No output files written.\n"); return 1;
     }
+#ifdef USE_SYCL
+    pdcSyclRelease();   // before the SYCL runtime shuts down
+#endif
     return 0;
 }

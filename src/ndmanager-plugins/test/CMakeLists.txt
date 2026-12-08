@@ -40,6 +40,7 @@ set(_ndm_bin_test_write_errors
     PROCESS_MEDIANFILTER_BIN          process_medianfilter
     PROCESS_MERGEFEATURES_BIN         process_mergefeatures)
 set(_ndm_bin_test_butterworth PROCESS_BUTTERWORTH_BIN  process_butterworth)
+set(_ndm_bin_test_decomposecollisions_gpu PROCESS_DECOMPOSECOLLISIONS_BIN process_decomposecollisions_cpu)
 set(_ndm_bin_test_extract_alignment
     PROCESS_EXTRACTSPIKES_BIN         process_extractspikes
     PROCESS_EXTRACTSPIKES_SDIFF_BIN   process_extractspikes_sdiff
@@ -117,7 +118,8 @@ set(_ndm_sycl_host_twins
     test_butterworth   PROCESS_BUTTERWORTH_BIN  process_butterworth_syclhost
     test_medianfilter  PROCESS_MEDIANFILTER_BIN process_medianfilter_syclhost
     test_medianthreshold_input PROCESS_MEDIANTHRESHOLD_BIN process_medianthreshold_syclhost
-    test_spikegrouper_bad_channel PROCESS_SPIKEGROUPER_BIN process_spikegrouper_syclhost)
+    test_spikegrouper_bad_channel PROCESS_SPIKEGROUPER_BIN process_spikegrouper_syclhost
+    test_decomposecollisions_gpu PROCESS_DECOMPOSECOLLISIONS_BIN process_decomposecollisions_cpu_syclhost)
 set(_ndm_sycl_host_env "")
 while(_ndm_sycl_host_twins)
     list(POP_FRONT _ndm_sycl_host_twins _name _var _twin)

@@ -1,7 +1,8 @@
 # process_decomposecollisions — CMakeLists.txt
 # Collision decomposition plugin with optional CUDA GPU acceleration.
 # CPU-only binary:  process_decomposecollisions_cpu   (always built)
-# GPU binary:       process_decomposecollisions        (when CUDA available)
+# GPU binary:       process_decomposecollisions        (when CUDA, or SYCL with
+#                                                     the oneAPI compiler, is available)
 #
 # To disable CUDA:  cmake -DPDC_USE_CUDA=OFF ...
 # To set archs:     cmake -DPDC_CUDA_ARCHS="86;89" ...
@@ -49,6 +50,7 @@ if(PDC_USE_CUDA)
     endif()
 endif()
 
+ns_gpu_sycl_enabled(_pdc_sycl)
 if(_CUDA_ACTIVE)
     find_package(CUDAToolkit REQUIRED)
 
@@ -77,7 +79,21 @@ if(_CUDA_ACTIVE)
 
     message(STATUS "  CUDA architectures : ${PDC_CUDA_ARCHS}")
     message(STATUS "  CUDA toolkit       : ${CUDAToolkit_VERSION}")
+elseif(_pdc_sycl)
+    # Intel GPU (SYCL, icpx / icx): the screening on the GPU (--gpu); the
+    # kernel file alone is compiled with -fsycl.
+    add_executable(process_decomposecollisions ${_srcs} ${_hdr})
+    ns_gpu_add_sycl(process_decomposecollisions process_decomposecollisions_sycl.cpp)
+    target_include_directories(process_decomposecollisions PRIVATE "${NDM_SYCL_COMMON_DIR}")
+    target_link_libraries(process_decomposecollisions PRIVATE _pdc_flags)
+    if(OpenMP_CXX_FOUND)
+        target_link_libraries(process_decomposecollisions PRIVATE OpenMP::OpenMP_CXX)
+    endif()
+    install(TARGETS process_decomposecollisions DESTINATION "${CMAKE_INSTALL_BINDIR}")
+    message(STATUS "process_decomposecollisions: SYCL build")
 else()
+    # The SYCL path against the host stand-in, for the tests (NdmSyclHost.cmake).
+    ndm_sycl_host_twin(process_decomposecollisions_cpu process_decomposecollisions_sycl.cpp)
     # Symlink/alias so the shell script can call "process_decomposecollisions"
     # and get the CPU build on machines without CUDA.  Windows: a copy, since
     # a symbolic link needs Developer Mode or administrator rights there, and

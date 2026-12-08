@@ -10,7 +10,7 @@ Several neurosuite-3 components optionally use GPU acceleration:
 | `process_medianfilter` | CUDA / HIP / SYCL · Metal (macOS) | Median-subtraction high-pass filter |
 | `process_medianthreshold` | CUDA / HIP / SYCL · Metal (macOS) | Per-channel noise threshold estimation |
 | `process_spikegrouper` | CUDA / HIP / OpenMP · Metal and SYCL (noise medians + coincidence counts) | Coincidence matrix construction |
-| `process_decomposecollisions` | CUDA | Collision decomposition fit (opt-in with `--gpu true`) |
+| `process_decomposecollisions` | CUDA · SYCL (the screening) | Collision decomposition fit (opt-in with `--gpu true`) |
 | `process_extractemg` | CUDA / HIP / SYCL | EMG extraction (SYCL not on Windows) |
 | `libneurosuite-core` spectral (NeuroScope spectrogram) | CUDA (cuFFT) / HIP (hipFFT) | FFTs |
 
@@ -198,7 +198,7 @@ Install [ROCm for Windows](https://rocm.docs.amd.com/en/latest/deploy/windows/in
 
 ## Intel SYCL / oneAPI (Intel Arc)
 
-Supported by kiloklustakwik, klusters, process\_butterworth, process\_medianfilter, process\_medianthreshold, process\_spikegrouper and process\_extractemg (Linux). Requires Intel oneAPI Base Toolkit ≥ 2023.1 and its compiler: `icpx` on Linux, `icx` on Windows.
+Supported by kiloklustakwik, klusters, process\_butterworth, process\_medianfilter, process\_medianthreshold, process\_spikegrouper, process\_decomposecollisions and process\_extractemg (Linux). Requires Intel oneAPI Base Toolkit ≥ 2023.1 and its compiler: `icpx` on Linux, `icx` on Windows.
 
 **The plugins' SYCL backends** (`process_<x>_sycl.cpp`) are built when the C++
 compiler is the oneAPI one (`ns_gpu_sycl_enabled`, `cmake/GpuBackends.cmake`):

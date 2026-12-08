@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-08 | [process_decomposecollisions screens on an Intel GPU (SYCL)](#2026-12-08--process_decomposecollisions-screens-on-an-intel-gpu-sycl) |
 | 2026-12-08 | [process_spikegrouper runs on an Intel GPU (SYCL)](#2026-12-08--process_spikegrouper-runs-on-an-intel-gpu-sycl) |
 | 2026-12-08 | [process_medianthreshold runs on an Intel GPU (SYCL)](#2026-12-08--process_medianthreshold-runs-on-an-intel-gpu-sycl) |
 | 2026-12-08 | [process_medianfilter runs on an Intel GPU (SYCL)](#2026-12-08--process_medianfilter-runs-on-an-intel-gpu-sycl) |
@@ -495,6 +496,26 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-08 — process_decomposecollisions screens on an Intel GPU (SYCL)
+
+`process_decomposecollisions --gpu 1` used a CUDA GPU only. With SYCL (an Intel GPU) it now screens the spikes on the GPU: one work-item per spike computes its correlation with its unit's template, with the function the CPU path uses, so the candidates, and the `.col` and `.eap` it writes, are the CPU path's. The decomposition of the candidates stays on the CPU. With no SYCL GPU it says so and screens on the CPU.
+
+<details>
+<summary>Details</summary>
+
+**What changed.**
+- `decomposecollisions_core.h` (new): `pdcPearson` (was the file's `pearson_r`) and `pdcScreen`, the screen of one spike (the peak-to-peak gate, no template: -2, else the windowed correlation).
+- `process_decomposecollisions.cpp`: `corr_vs_assigned` correlates the window in place (it is contiguous) instead of copying it into two vectors, same arithmetic; `process_group_cpu` screens through `pdcSyclScreen` in a SYCL build with `--gpu 1`, the CPU loop otherwise or when that fails.
+- `process_decomposecollisions_sycl.cpp` (new): `pdcSyclAvailable`, `pdcSyclScreen`, `pdcSyclRelease`.
+- CMake: with the oneAPI compiler, `process_decomposecollisions` is the SYCL build (as with CUDA, beside `process_decomposecollisions_cpu`); otherwise, in a test build, the `process_decomposecollisions_cpu_syclhost` twin. `build_invariants` section 12 accepts a twin of a variant target. Docs: `doc/gpu/README.md`, `doc/ndmanager-plugins/README.md`.
+
+**Checked.**
+- `ndm_test_decomposecollisions_gpu` (new, on the CPU build and on the twin): a synthetic session of three units and 80 overlapped spikes; both runs find 78 candidates and accept 77; `--gpu 1` and `--gpu 0` write identical `.col` and `.eap`; on the twin with no GPU it says so and writes the same `.col`; NEGATIVE CONTROL: a changed byte is caught. A window offset by one sample in `pdcScreen` fails it.
+- Not compiled with DPC++ here; the CUDA path is unchanged.
+
+</details>
+
 
 ## 2026-12-08 — process_spikegrouper runs on an Intel GPU (SYCL)
 
