@@ -2109,6 +2109,9 @@ programs:
       - name: inPlace
         value: auto
         status: Optional
+      - name: retireFil
+        value: 'yes'
+        status: Optional
       - name: method
         value: ''
         status: Optional
@@ -2259,6 +2262,12 @@ programs:
       output, so only the raw and the newest cleaned recording are on disk;
       the raw recording is always copied.  yes / no force it (yes is refused
       on the raw recording).
+
+      # retireFil
+
+      yes (default): after an in-place run, the input's high-passed .fil is
+      removed (recorded in the lineage); the next round filters its own base.
+      no keeps it.
 
       # method
 

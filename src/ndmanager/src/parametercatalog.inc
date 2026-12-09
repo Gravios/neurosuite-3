@@ -662,6 +662,8 @@
   "The round r of the output's s<r>. Default: 1 + the highest round already in the base (or NDM_ROUND, set by ndm_start in a loop)." },
 { "ndm_stripdat", "inPlace", "auto", "Optional", true,
   "auto (default): a cleaned input is subtracted in place and becomes the output, so only the raw and the newest cleaned recording are on disk; the raw recording is always copied. yes / no force it (yes is refused on the raw recording)." },
+{ "ndm_stripdat", "retireFil", "yes", "Optional", true,
+  "yes (default): after an in-place run, the input's high-passed .fil is removed (recorded in the lineage); the next round filters its own base. no keeps it." },
 { "ndm_stripdat", "method", "", "Optional", true,
   "The sort's method token: its .res.<m>.N, .spk.<m>.N and .clu.<m>.N are subtracted (custody resolution). Empty (default): the untagged .res.N, .spk.N, .clu.N." },
 { "ndm_stripdat", "autoStrip", "true", "Optional", true,

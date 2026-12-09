@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-09 | [ndm_stripdat: an in-place round removes its .fil (retireFil)](#2026-12-09--ndm_stripdat-an-in-place-round-removes-its-fil-retirefil) |
 | 2026-12-09 | [Pipelines: a row's values only through ${name}; keys without inherited row paths](#2026-12-09--pipelines-a-rows-values-only-through-name-keys-without-inherited-row-paths) |
 | 2026-12-09 | [ndm_start exits 1 on failed steps; ndm_stripdat and ndm_lineage clean-up](#2026-12-09--ndm_start-exits-1-on-failed-steps-ndm_stripdat-and-ndm_lineage-clean-up) |
 | 2026-12-09 | [Pipelines: bad rounds and rows named, not a traceback; the Pipeline tab checks them](#2026-12-09--pipelines-bad-rounds-and-rows-named-not-a-traceback-the-pipeline-tab-checks-them) |
@@ -535,6 +536,30 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-09 — ndm_stripdat: an in-place round removes its .fil (retireFil)
+
+`ndm_stripdat` now removes the round's high-passed `.fil` after an in-place run (`retireFil`, default `yes`). When `rat01-e.dat` becomes `rat01-es1.dat`, `rat01-e.fil` goes too. The next round filters its own base. The lineage records it (`retiredFil: rat01-e.fil`).
+
+Before, every round left its `.fil` on disk (a full-size int16 copy of the recording each): the two-recordings limit held for the `.dat` but not for the disk.
+
+<details>
+<summary>Details</summary>
+
+- `ndm_stripdat`: `retireFil` yes|no. It applies only in place: a copy keeps its input and its `.fil`.
+- `templates/template.yaml`: the parameter and its help; `pipelinescriptdefs.inc` and `parametercatalog.inc` regenerated.
+- Docs:
+  - `ndm_stripdat.md`;
+  - `workflows/two-round-cleaning.md`;
+  - `ndm_clean.md`: names the signal bases among what `wideband` deletes; `hipass` does not match a base's `.fil`.
+- From the code audit `claude/rounds-pipeline-audit-2026-12-09`: E9 (A7 without a separate step).
+
+**Checked.** `test_lineage.py`:
+- round 1 in place removes `s-e.fil` and records it;
+- on the raw recording (a copy), `s.fil` is kept (negative control).
+
+</details>
+
 
 ## 2026-12-09 — Pipelines: a row's values only through ${name}; keys without inherited row paths
 

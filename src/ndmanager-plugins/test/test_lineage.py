@@ -136,12 +136,17 @@ def main():
                              capture_output=True, text=True)
         ref1 = open(f"{d}/ref.x", "rb").read()
         os.remove(f"{d}/ref.x")
+        open(f"{d}/s-e.fil", "w").write("round 1's filtered signal")
         r = stripdat(d, "s-e")
         out1_ok = os.path.exists(f"{d}/s-es1.dat") and open(f"{d}/s-es1.dat", "rb").read() == ref1
         check(r.returncode == 0 and ref.returncode == 0 and out1_ok and not os.path.exists(f"{d}/s-e.dat"),
               "round 1: s-e.dat became s-es1.dat in place, byte for byte the copying output",
               r.stdout[-800:] + r.stderr[-800:])
         check(dats(d) == ["s-es1.dat", "s.dat"], f"two recordings on disk: {dats(d)}")
+        import yaml
+        e1 = [e for e in yaml.safe_load(open(f"{d}/s.lineage")) if e["base"] == "s-es1"][-1]
+        check(not os.path.exists(f"{d}/s-e.fil") and e1["params"].get("retiredFil") == "s-e.fil",
+              "in place: s-e.fil removed (retireFil) and recorded", str(e1["params"]))
         r = stripdat(d, "s-e")
         check(r.returncode != 0 and "subtracted in place" in r.stdout + r.stderr
               and "overwrite=true" not in r.stdout + r.stderr,
@@ -188,7 +193,9 @@ def main():
         open(f"{d}/s.yaml", "w").write(YAML)
         x.tofile(f"{d}/s.dat")
         write_sort(d, "s", x, times, lab)
+        open(f"{d}/s.fil", "w").write("raw filtered")
         r = stripdat(d, "s")
+        check(os.path.exists(f"{d}/s.fil"), "NEGATIVE CONTROL: not in place: s.fil kept")
         check(r.returncode == 0 and dats(d) == ["s-s1.dat", "s.dat"]
               and open(f"{d}/s.dat", "rb").read() == x.tobytes(),
               "on s: s-s1.dat written, s.dat unchanged (the raw recording is never subtracted in place)",

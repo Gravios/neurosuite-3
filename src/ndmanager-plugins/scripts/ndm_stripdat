@@ -102,6 +102,11 @@
 #//                       default 1 + the highest round already in the base.
 #//     inPlace         : "auto" (default: yes for a cleaned input, no for the
 #//                       raw recording), "yes" or "no".  Never on the raw.
+#//     retireFil       : "yes" (default): after an in-place run, remove the
+#//                       input's high-passed $session.fil (made by ndm_hipass
+#//                       for the round just subtracted; recorded in the
+#//                       lineage).  The next round filters its own base.
+#//                       "no" keeps it.  Not used when the input is kept.
 #//     method          : the sort's method token: its .res.<m>.N,
 #//                       .spk.<m>.N and .clu.<m>.N are read (custody
 #//                       resolution).  Default "": the untagged .res.N,
@@ -332,6 +337,10 @@ inPlace=$(read_script_parameter $session inPlace)
 check_optional_variable $inPlace || inPlace="auto"
 method=$(read_script_parameter $session method)
 check_optional_variable $method || method=""
+retireFil=$(read_script_parameter $session retireFil)
+check_optional_variable $retireFil || retireFil="yes"
+case "$retireFil" in yes|no) ;; *)
+	echo_error "retireFil must be 'yes' or 'no', got '$retireFil'"; exit $GENERAL_ERROR ;; esac
 case "$naming" in lineage|legacy) ;; *)
 	echo_error "naming must be 'lineage' or 'legacy', got '$naming'"; exit $GENERAL_ERROR ;; esac
 case "$inPlace" in auto|yes|no) ;; *)
@@ -628,10 +637,18 @@ subtractCmd=(process_subtractspikes
 check_command_status process_subtractspikes
 if [ "$naming" = "lineage" ]
 then
+	# in place the input recording is gone: so is the use of its .fil
+	retiredFil=""
+	if [ -n "$inPlaceArg" ] && [ "$retireFil" = "yes" ] && [ -f "$session.fil" ]
+	then
+		rm -f "$session.fil" && retiredFil="$(basename "$session").fil"
+		echo_info "Removed $retiredFil: $(basename "$session").dat is $(basename "$outBase").dat now (retireFil: no keeps it)"
+	fi
 	outCode=$(ndm_lineage parse "$outBase" | awk '{ print $NF }')
 	ndm_lineage record "$outBase" --parent "$session" --step ndm_stripdat --code "$outCode" \
 		--node "${NDM_NODE:-}" $( [ -n "$inPlaceArg" ] && echo --in-place ) $lineageInputs \
 		--param subtractionMode=$subtractionMode --param method=$method \
+		${retiredFil:+--param retiredFil=$retiredFil} \
 		-- "${subtractCmd[@]}" || echo_warning "could not record $outBase in $lineageRoot.lineage"
 	ndm_lineage ensure-yaml "$outBase" >/dev/null || echo_warning "could not link $outBase.$param_ext"
 fi

@@ -321,6 +321,7 @@
      { "naming", "lineage", "Optional" },
      { "round", "", "Optional" },
      { "inPlace", "auto", "Optional" },
+     { "retireFil", "yes", "Optional" },
      { "method", "", "Optional" },
      { "autoStrip", "true", "Optional" },
      { "qualityTags", "good,great,excellent", "Optional" }} },

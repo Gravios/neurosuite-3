@@ -25,8 +25,10 @@ takes its base, so the rounds never collide:
 | 2 | `rat01-es1.dat` | `rat01-es1.fil`, `rat01-es1.res.standard.N`, …, `rat01-es1.clu.<fiber-kit method>.N` |
 | LFP | `rat01-es1s2.dat` | `rat01-es1s2.lfp` |
 
-`ndm_stripdat` subtracts **in place**: `rat01-e.dat` becomes `rat01-es1.dat`.
-Only the raw and the newest cleaned recording are on disk.
+`ndm_stripdat` subtracts **in place**: `rat01-e.dat` becomes `rat01-es1.dat`,
+and the round's `rat01-e.fil` is removed (`retireFil: no` keeps it). Only the
+raw and the newest cleaned recording are on disk, with at most the current
+round's `.fil`.
 `rat01.lineage` records every step. `ndm_lineage show rat01-es1s2` prints
 the chain. `ndm_lineage replay rat01-es1` rebuilds a retired recording
 from the raw one, for instance to look at round 1's traces again.

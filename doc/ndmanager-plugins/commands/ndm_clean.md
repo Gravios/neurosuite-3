@@ -24,13 +24,14 @@ name:
 |---|---|---|
 | `wideband` | every file ending in `dat` whose name does not contain `SESSION.dat` | `SESSION.dat` |
 | `parameterFiles` | every `*.yaml`, `*.yml` (a legacy `*.xml` is left alone) | `SESSION.yaml`, `SESSION.yml` |
-| `hipass` | `SESSION.fil` | — |
+| `hipass` | `SESSION.fil` | — (a signal base's `.fil`, `SESSION-e.fil`, is not matched; `ndm_stripdat` removes it after its round, `retireFil`) |
 | `spots` | every `*spots` file | — |
 | `pos` | every file ending in `pos` whose name does not contain `SESSION.pos` | `SESSION.pos` |
 
 The patterns are broad. With the defaults, `wideband` also deletes
-`SESSION-spkclean.dat` ([`ndm_stripdat`](ndm_stripdat.md)) and
-`SESSION-emgclean.dat` (`ndm_extractemg`), and `parameterFiles` also deletes YAML outputs
+the cleaned recordings: the signal bases `SESSION-e.dat`, `SESSION-es1.dat`, …
+([`ndm_lineage`](ndm_lineage.md); `SESSION-spkclean.dat` and
+`SESSION-emgclean.dat` with `naming: legacy`), and `parameterFiles` also deletes YAML outputs
 such as `SESSION.plexon.yaml` ([`ndm_plx2dat`](ndm_plx2dat.md)). Set those
 flags to `false` when you need such files, and run `ndm_clean` only after the
 `.fil` is no longer needed (it is the input of spike detection and
