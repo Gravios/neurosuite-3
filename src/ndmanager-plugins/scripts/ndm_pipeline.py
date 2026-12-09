@@ -40,9 +40,12 @@ designer refuses cycles); a loop is the only repetition.
   ndm_pipeline.py emit FILE DIR      for ndm_start: each step's parameters to
       DIR/<n>.params ("program: <type>", then "<name><TAB><value>" per line;
       NDM_NODE_PARAMS), and one tab-separated line per step on stdout:
-      key, type, round, base, params file, deps (comma-separated), loop
+      key, type, round, base, params file, deps (comma-separated), loop,
+      digest (step_digest: what the step does; ndm_start re-runs a step done
+      before when it changed)
 """
 import json
+import os
 import re
 import sys
 
@@ -334,8 +337,15 @@ def plan(nodes, edges, loops):
     return assign_bases(steps)
 
 
+def step_digest(st):
+    """12 hex digits naming what a step does: its type, base and parameters.  A
+    step recorded as done under another digest has changed since it ran."""
+    import hashlib
+    text = json.dumps([st["type"], st["base"], st["params"]], ensure_ascii=True)
+    return hashlib.sha1(text.encode()).hexdigest()[:12]
+
+
 def emit(steps, outdir, out=sys.stdout):
-    import os
     os.makedirs(outdir, exist_ok=True)
     for k, st in enumerate(steps, 1):
         pf = os.path.join(outdir, f"{k}.params")
@@ -344,7 +354,7 @@ def emit(steps, outdir, out=sys.stdout):
             for name, val in st["params"]:
                 fh.write(f"{name}\t{val.replace(chr(10), ' ').replace(chr(9), ' ')}\n")
         out.write("\t".join([st["key"], st["type"], str(st["round"]), st["base"] or "-", pf,
-                              ",".join(st["deps"]) or "-", st["loop"] or "-"]) + "\n")
+                              ",".join(st["deps"]) or "-", st["loop"] or "-", step_digest(st)]) + "\n")
 
 
 def main(argv):

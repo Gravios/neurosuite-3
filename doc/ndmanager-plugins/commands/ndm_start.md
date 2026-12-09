@@ -118,10 +118,13 @@ file; nodes are sorted with Kahn's algorithm, ties in file order):
 - **Gates.** An [`ndm_gate`](ndm_gate.md) node pauses the run (exit 12)
   until it is released or what it waits for is saved.
 - **Run state.** `B.ndm.<name>.state` records each step as done, failed,
-  missing or paused. The next run skips the steps done before
-  (`NDM_RERUN=1` runs them all again) and goes on after a released gate. A
-  step that fails or lacks its inputs stops the steps that depend on it; the
-  others still run.
+  missing or paused, with a digest of its type, signal base and parameters.
+  The next run skips the steps done before with the same digest and goes on
+  after a released gate. A step whose node's parameters changed since runs
+  again; the steps after it do not (`NDM_RERUN=1` runs them all again, and
+  moves the state and `B.ndm.<name>.gates` to `*.prev`, so the gates pause
+  again). A step that fails or lacks its inputs stops the steps that depend
+  on it; the others still run.
 
 ```yaml
 nodes:
@@ -240,8 +243,8 @@ Set in the template's `ndm_start` program block (see
 
 **Environment:** `NDM_PIPELINE` selects the pipeline file
 `<template>.ndm.$NDM_PIPELINE.pipeline` (default `default`); `NDM_RERUN=1`
-ignores the run state. Set for each step in mode 1: `NDM_NODE`,
-`NDM_NODE_PARAMS`, `NDM_ROUND`, `NDM_BASE`.
+starts the run state and the gates over. Set for each step in mode 1:
+`NDM_NODE`, `NDM_NODE_PARAMS`, `NDM_ROUND`, `NDM_BASE`, `NDM_GATES`.
 
 ## See also
 

@@ -460,13 +460,23 @@ step_base()
 # run_plan SESSION — runs the steps of PIPELINE_FILE for the session (in the
 # session's directory), the per-directory ones.  Run state in
 # SESSION.ndm.<pipeline>.state ("<key><TAB>done|failed|missing|paused<TAB>
-# <time>", the last line of a key holding): a step done before is not run
-# again (NDM_RERUN=1 runs everything); a step whose dependency failed or
-# lacked its inputs is not run; a paused step (a gate) ends the run.
+# <time><TAB><digest>", the last line of a key holding): a step done before,
+# with the same digest (type, base, parameters), is not run again; one whose
+# parameters changed since is (only it: the steps after it are run again
+# with NDM_RERUN=1).  A step whose dependency failed or lacked its
+# inputs is not run; a paused step (a gate) ends the run.  The pipeline's
+# gates are in SESSION.ndm.<pipeline>.gates (NDM_GATES for ndm_gate).
+# NDM_RERUN=1 starts over: the state and the gates are moved to *.prev.
 run_plan()
 {
-	local s=$1 tmp state key type rnd basef pfile deps loop base t0 status d fail
+	local s=$1 tmp state gates key type rnd basef pfile deps loop dig base t0 status d fail
 	state="$s.ndm.${NDM_PIPELINE:-default}.state"
+	gates="$s.ndm.${NDM_PIPELINE:-default}.gates"
+	if [ "${NDM_RERUN:-0}" = 1 ]
+	then
+		[ -f "$state" ] && mv -f "$state" "$state.prev"
+		[ -f "$gates" ] && mv -f "$gates" "$gates.prev"
+	fi
 	tmp=$(mktemp -d "${TMPDIR:-/tmp}/ndm_start.XXXXXX") || return $GENERAL_ERROR
 	if ! python3 "$(command -v ndm_pipeline.py || echo "$(dirname "$0")/ndm_pipeline.py")" \
 	        emit "$PIPELINE_FILE" "$tmp" > "$tmp/steps"
@@ -485,13 +495,14 @@ run_plan()
 		rm -rf "$tmp"; return $GENERAL_ERROR
 	fi
 	declare -A failed=() done_=()
-	if [ -f "$state" ] && [ "${NDM_RERUN:-0}" != 1 ]
+	local _t
+	if [ -f "$state" ]
 	then
-		while IFS=$'\t' read -r key status _; do
-			[ "$status" = done ] && done_[$key]=1 || unset "done_[$key]"
+		while IFS=$'\t' read -r key status _t dig; do
+			[ "$status" = done ] && done_[$key]=${dig:-?} || unset "done_[$key]"
 		done < "$state"
 	fi
-	while IFS=$'\t' read -r key type rnd basef pfile deps loop
+	while IFS=$'\t' read -r key type rnd basef pfile deps loop dig
 	do
 		is_per_session_plugin "$type" && continue
 		fail=""
@@ -506,36 +517,40 @@ run_plan()
 		fi
 		if [ -n "${done_[$key]-}" ]
 		then
-			echo_info "$key ($type): done in an earlier run"
-			continue
+			if [ "${done_[$key]}" = "$dig" ] || [ "${done_[$key]}" = "?" ]   # ? : recorded without one
+			then
+				echo_info "$key ($type): done in an earlier run"
+				continue
+			fi
+			echo_info "$key ($type): its parameters or base changed since it ran; running it again (the steps after it are not: NDM_RERUN=1 runs all)"
 		fi
 		if ! command -v "$type" >/dev/null 2>&1
 		then
 			echo_warning "$key: plugin '$type' not found on PATH; not run"
 			failed[$key]=1
-			printf '%s\tfailed\t%s\n' "$key" "$(date -Is)" >> "$state"
+			printf '%s\tfailed\t%s\t%s\n' "$key" "$(date -Is)" "$dig" >> "$state"
 			continue
 		fi
 		base=$(step_base "$s" "$basef") || { failed[$key]=1; continue; }
 		[ "$base" != "$s" ] && { ndm_lineage ensure-yaml "$base" >/dev/null || { failed[$key]=1; continue; }; }
 		t0=$(ndm_now)
 		NDM_NODE=$key NDM_ROUND=$([ "$rnd" = 0 ] || echo "$rnd") NDM_NODE_PARAMS=$pfile NDM_BASE=$base \
-			"$type" "$base"
+			NDM_GATES=$gates "$type" "$base"
 		status=$?
 		echo_info "$key: $type $(basename "$base")${loop:+ }$([ "$loop" != - ] && echo "($loop round $rnd)") $(ndm_elapsed $t0)"
 		case $status in
 			$NO_ERROR|$OUTPUTS_EXIST)
-				printf '%s\tdone\t%s\n' "$key" "$(date -Is)" >> "$state" ;;
+				printf '%s\tdone\t%s\t%s\n' "$key" "$(date -Is)" "$dig" >> "$state" ;;
 			$PAUSED)
-				printf '%s\tpaused\t%s\n' "$key" "$(date -Is)" >> "$state"
+				printf '%s\tpaused\t%s\t%s\n' "$key" "$(date -Is)" "$dig" >> "$state"
 				echo_warning "Run paused at $key; run ndm_start again to go on"
 				rm -rf "$tmp"; return $PAUSED ;;
 			$INPUTS_MISSING)
-				printf '%s\tmissing\t%s\n' "$key" "$(date -Is)" >> "$state"
+				printf '%s\tmissing\t%s\t%s\n' "$key" "$(date -Is)" "$dig" >> "$state"
 				echo_warning "$key ($type): inputs missing; the steps after it are not run"
 				failed[$key]=1 ;;
 			*)
-				printf '%s\tfailed\t%s\n' "$key" "$(date -Is)" >> "$state"
+				printf '%s\tfailed\t%s\t%s\n' "$key" "$(date -Is)" "$dig" >> "$state"
 				echo_warning "$key ($type) failed (exit $status); the steps after it are not run"
 				failed[$key]=1 ;;
 		esac

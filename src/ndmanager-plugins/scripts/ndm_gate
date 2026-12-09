@@ -10,6 +10,7 @@
 #//                                  NDM_NODE, set by ndm_start; else the
 #//                                  parameter id)
 #//   ndm_gate --release KEY [session]   let the run go past gate KEY
+#//   ndm_gate --release --force KEY [session]   also before it is reached
 #//   ndm_gate --list [session]          the gates and their state
 #//
 #//   Parameters (ndm_gate block, or the pipeline node's own):
@@ -24,10 +25,13 @@
 #//     note    : what to do, printed when the gate pauses.
 #//     id      : the gate's key when run outside ndm_start (default "gate").
 #//
-#//   Exit 0 when the gate is open, 12 (PAUSED) when it waits.  The gates of
-#//   a session are recorded in <session>.ndm.gates: "<key><TAB>arrived|
-#//   released<TAB><ISO time><TAB><epoch seconds>" per line, the last line
-#//   of a key holding.
+#//   Exit 0 when the gate is open, 12 (PAUSED) when it waits.  A pipeline's
+#//   gates are recorded in <session>.ndm.<pipeline>.gates (NDM_GATES, set by
+#//   ndm_start; outside it NDM_PIPELINE names the pipeline, default
+#//   "default"): "<key><TAB>arrived|released<TAB><ISO time><TAB><epoch
+#//   seconds>" per line, the last line of a key holding.  ndm_start
+#//   NDM_RERUN=1 starts them over.  --release refuses a key that has not
+#//   reached its gate (a mistyped key would release nothing).
 #//
 #//   copyright       (C) 2026 neurosuite-3 contributors
 #//
@@ -51,22 +55,43 @@ gate_time()      # file key -> the time of its first arrival (epoch seconds), or
 	[ -f "$1" ] && awk -F'\t' -v k="$2" '$1 == k && $2 == "arrived" { print $4; exit }' "$1"
 }
 
+# gates_file SESSION -> the pipeline's gates file
+gates_file()
+{
+	if [ -n "${NDM_GATES:-}" ]; then echo "$NDM_GATES"; return; fi
+	local root
+	root=$(ndm_lineage parse "$1" | awk '{ print $1 }')
+	echo "$root.ndm.${NDM_PIPELINE:-default}.gates"
+}
+
 case "${1:-}" in
 	--release)
-		[ $# -ge 2 ] || { echo_error "usage: $program --release KEY [session]"; exit $GENERAL_ERROR; }
+		force=0
+		[ "${2:-}" = "--force" ] && { force=1; shift; }
+		[ $# -ge 2 ] || { echo_error "usage: $program --release [--force] KEY [session]"; exit $GENERAL_ERROR; }
 		key=$2; shift 2
 		ndm_resolve_session "$@"
-		root=$(ndm_lineage parse "$session" | awk '{ print $1 }')
-		printf '%s\treleased\t%s\t%s\n' "$key" "$(date -Is)" "$(date +%s)" >> "$root.ndm.gates"
+		gates=$(gates_file "$session")
+		state=$(gate_state "$gates" "$key")
+		[ $force = 1 ] && [ -z "$state" ] && state=arrived
+		case "$state" in
+			arrived) ;;
+			released) echo_info "Gate $key is released already"; exit $NO_ERROR ;;
+			*)	echo_error "no run waits at gate '$key' in $(basename "$gates")"
+				echo_info "Waiting: $(awk -F'\t' '{ s[$1] = $2 } END { for (k in s) if (s[k] == "arrived") printf "%s ", k }' \
+				          "$gates" 2>/dev/null)"
+				exit $GENERAL_ERROR ;;
+		esac
+		printf '%s\treleased\t%s\t%s\n' "$key" "$(date -Is)" "$(date +%s)" >> "$gates"
 		echo_info "Gate $key released: the next ndm_start goes on after it"
 		exit $NO_ERROR ;;
 	--list)
 		shift
 		ndm_resolve_session "$@"
-		root=$(ndm_lineage parse "$session" | awk '{ print $1 }')
-		[ -f "$root.ndm.gates" ] || { echo "no gates reached yet"; exit $NO_ERROR; }
+		gates=$(gates_file "$session")
+		[ -f "$gates" ] || { echo "no gates reached yet"; exit $NO_ERROR; }
 		awk -F'\t' '{ s[$1] = $2; t[$1] = $3; if (!($1 in o)) o[$1] = ++n }
-		            END { for (k in o) printf "%d\t%s\t%s\t%s\n", o[k], k, s[k], t[k] }' "$root.ndm.gates" \
+		            END { for (k in o) printf "%d\t%s\t%s\t%s\n", o[k], k, s[k], t[k] }' "$gates" \
 			| sort -n | cut -f2-
 		exit $NO_ERROR ;;
 esac
@@ -86,8 +111,7 @@ id=$(read_script_parameter $session id)
 check_optional_variable $id || id="gate"
 key=${NDM_NODE:-$id}
 
-root=$(ndm_lineage parse "$session" | awk '{ print $1 }')
-gates="$root.ndm.gates"
+gates=$(gates_file "$session")
 
 [ "$(gate_state "$gates" "$key")" = "released" ] && { echo_info "Gate $key: released"; exit $NO_ERROR; }
 
@@ -122,7 +146,7 @@ esac
 
 echo_warning "Paused at gate $key${note:+: $note}"
 case "$waitFor" in
-	manual) echo_info "Go on with: ndm_gate --release $key $(basename "$root"); then run ndm_start again" ;;
-	*)      echo_info "Goes on once a file matching ${waitFor#newer:} is saved (or: ndm_gate --release $key $(basename "$root"))" ;;
+	manual) echo_info "Go on with: ndm_gate --release '$key' $(basename "$session"); then run ndm_start again" ;;
+	*)      echo_info "Goes on once a file matching ${waitFor#newer:} is saved (or: ndm_gate --release '$key' $(basename "$session"))" ;;
 esac
 exit $PAUSED

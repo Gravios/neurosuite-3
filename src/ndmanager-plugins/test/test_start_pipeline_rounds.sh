@@ -129,7 +129,13 @@ out=$(start); rc=$?
 check $? "not released: the next run pauses at the same gate and runs nothing again" "$out
 $(cat "$LOG")"
 
-(cd s && PATH="$SCRIPTS:$PATH" bash "$SCRIPTS/ndm_gate" --release 'n11@r1#2' s >/dev/null 2>&1)
+# a mistyped key is refused: it would release nothing and the run would pause again
+gout=$(cd s && PATH="$SCRIPTS:$PATH" bash "$SCRIPTS/ndm_gate" --release 'n11@r1' s 2>&1); grc=$?
+[ $grc != 0 ] && ! grep -q "released" s/s.ndm.default.gates && echo "$gout" | grep -q "Waiting: n11@r1#2"
+check $? "ndm_gate --release with a key no run waits at: refused, the waiting key named" "$gout"
+gout=$(cd s && PATH="$SCRIPTS:$PATH" bash "$SCRIPTS/ndm_gate" --release 'n11@r1#2' s 2>&1); grc=$?
+[ $grc = 0 ] && grep -q "^n11@r1#2	released" s/s.ndm.default.gates
+check $? "NEGATIVE CONTROL: the key the run waits at is released" "$gout"
 out=$(start); rc=$?
 expect2="n3@r2 ndm_hipass s-es1 method= thr= round=2
 n4@r2 ndm_detectspikes s-es1 method= thr=3.5 round=2
@@ -164,13 +170,30 @@ $(cat "$LOG")"
 [ "$(cd s && ls *.dat | tr '\n' ' ')" = "s-es1s2.dat s.dat " ]
 check $? "two recordings on disk: s.dat and s-es1s2.dat ($(cd s && ls *.dat | tr '\n' ' '))" ""
 
+# a resumed run checks each done step's parameters: a changed node runs again
+: > "$LOG"
+out=$(start); rc=$?
+[ $rc = 0 ] && [ ! -s "$LOG" ]
+check $? "NEGATIVE CONTROL: nothing changed, nothing runs again" "$out
+$(cat "$LOG")"
+python3 - tpl.ndm.default.pipeline <<'PY'
+import sys
+p = sys.argv[1]; s = open(p).read()
+open(p, "w").write(s.replace("{id: n13, type: ndm_lfp}", "{id: n13, type: ndm_lfp, params: {method: x}}"))
+PY
+: > "$LOG"
+out=$(start); rc=$?
+[ $rc = 0 ] && [ "$(cut -d' ' -f1 "$LOG")" = "n13#2" ] && echo "$out" | grep -q "n13#2.*parameters or base changed"
+check $? "a node's parameters changed after it ran: that step (and only it) runs again" "$out
+$(cat "$LOG")"
+
 # a re-run of everything (NDM_RERUN=1) after both strips: each round still on
 # its own recording (from the plan), not on the newest one on disk
 : > "$LOG"
-out=$(NDM_RERUN=1 start)
+out=$(NDM_RERUN=1 start); rc=$?
 grep -q "^n3@r1 ndm_hipass s-e " "$LOG" && grep -q "^n4@r1 ndm_detectspikes s-e " "$LOG" \
-	&& ! grep -q "@r1.* s-es1 " "$LOG"
-check $? "NDM_RERUN=1 after round 2: round 1's steps run on s-e again, not on s-es1s2" "$out
+	&& ! grep -q "@r1.* s-es1 " "$LOG" && [ $rc = 12 ] && ! grep -q "ndm_stripdat" "$LOG"
+check $? "NDM_RERUN=1 after round 2: round 1's steps run on s-e again, not on s-es1s2; its gates start over (paused, no strip)" "$out
 $(cat "$LOG")"
 
 # an interrupted in-place strip: its .partial stops the run before any step

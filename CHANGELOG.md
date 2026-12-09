@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-09 | [ndm_start: resume checks each step's parameters; gates per pipeline, reset with NDM_RERUN](#2026-12-09--ndm_start-resume-checks-each-steps-parameters-gates-per-pipeline-reset-with-ndm_rerun) |
 | 2026-12-09 | [ndm_start: each step's signal base comes from the plan; a .partial stops the run](#2026-12-09--ndm_start-each-steps-signal-base-comes-from-the-plan-a-partial-stops-the-run) |
 | 2026-12-09 | [Workflow: two cleaning rounds from one pipeline file](#2026-12-09--workflow-two-cleaning-rounds-from-one-pipeline-file) |
 | 2026-12-09 | [Plugin protocol 2: node parameters, rounds, signal bases and pauses (contract 7)](#2026-12-09--plugin-protocol-2-node-parameters-rounds-signal-bases-and-pauses-contract-7) |
@@ -530,6 +531,28 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-09 — ndm_start: resume checks each step's parameters; gates per pipeline, reset with NDM_RERUN
+
+A resumed `ndm_start` run now checks each done step against what it ran with. The run state records a digest of the step's type, signal base and parameters; a step whose node changed since runs again, with a message (the steps after it do not; `NDM_RERUN=1` runs all). Before, a changed threshold was silently ignored until `NDM_RERUN=1`.
+
+Gates are now kept per pipeline, in `<session>.ndm.<pipeline>.gates`, and `NDM_RERUN=1` starts them over with the run state: the gates of a run started over pause again. Before, a released gate stayed released for every later run and every pipeline. `ndm_gate --release` refuses a key that no run waits at and lists the waiting ones; `--force` releases a key in advance.
+
+<details>
+<summary>Details</summary>
+
+- `ndm_pipeline.py`: `step_digest` (sha1 of type, base, parameters); `emit` writes it as an 8th column.
+- `ndm_start`: state lines carry the digest (a line without one, from before, counts as the same); `NDM_RERUN=1` moves the state and the gates to `*.prev`; `NDM_GATES` is set for each step.
+- `ndm_gate`: the gates file comes from `NDM_GATES`, else `<root>.ndm.${NDM_PIPELINE:-default}.gates`, for the step, `--release` and `--list`. Gates released in the old `<session>.ndm.gates` are not carried over.
+- From the code audit `claude/rounds-pipeline-audit-2026-12-09`: E4, E5 and E8.
+
+**Checked.** `test_start_pipeline_rounds.sh`:
+- a mistyped release key is refused, with the waiting key named; the right key is released (negative control);
+- after a finished run, nothing runs again (negative control); with `ndm_lfp`'s parameters changed, only that step runs;
+- `NDM_RERUN=1` after both rounds pauses again at gate 1 and strips nothing.
+
+</details>
+
 
 ## 2026-12-09 — ndm_start: each step's signal base comes from the plan; a .partial stops the run
 

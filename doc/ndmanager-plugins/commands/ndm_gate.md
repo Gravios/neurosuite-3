@@ -5,6 +5,7 @@
 ```bash
 ndm_gate [session.yaml]                 # as a pipeline step (ndm_start)
 ndm_gate --release KEY [session.yaml]   # let the run go past gate KEY
+ndm_gate --release --force KEY [session.yaml]   # also before the run reaches it
 ndm_gate --list [session.yaml]          # the gates and their state
 ```
 
@@ -18,16 +19,21 @@ lets the run go on once:
 
 - **`waitFor: manual`** (default): the gate was released with
   `ndm_gate --release KEY`. `KEY` is printed when it pauses, e.g.
-  `n11@r1#2` (node, loop round, row).
+  `n11@r1#2` (node, loop round, row). A key that no run waits at is
+  refused, with the keys that wait listed (a mistyped key would release
+  nothing); `--force` releases it in advance.
 - **`waitFor: newer:<pattern>`**: a file matching the pattern, in the
   session's directory, is newer than the gate's first arrival.
   `${base}` is the [signal base](ndm_lineage.md) the gate runs on and
   `${round}` its loop round, so `newer:${base}.clu.*` waits for a curated
   `.clu` of that round. It can also be released by hand.
 
-The gates are recorded in `<session>.ndm.gates`, one line per event:
-`<key>`, `arrived` or `released`, the ISO time, the epoch time. The last
-line of a key holds.
+A pipeline's gates are recorded in `<session>.ndm.<pipeline>.gates`, one
+line per event: `<key>`, `arrived` or `released`, the ISO time, the epoch
+time. The last line of a key holds. `ndm_start` passes the file in
+`NDM_GATES`; outside it, `NDM_PIPELINE` names the pipeline (default
+`default`), as for `ndm_start`. `ndm_start` with `NDM_RERUN=1` moves the
+file to `*.prev`: the gates of a run started over pause again.
 
 ## Parameters
 
