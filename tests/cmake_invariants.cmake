@@ -406,6 +406,34 @@ else()
     _no("plugin SYCL backends without a tested host-stand-in twin: ${_untwinned}")
 endif()
 
+# --- 13. OpenMP clauses MSVC accepts --------------------------------------------
+# MSVC's OpenMP 2.0 refuses stderr / stdout in a data-sharing clause (they are
+# function calls there, not variables: C2059) and a class data member (C3028).
+# The first is checked here; for the second, copy members to locals before the
+# pragma (KK_chunked.cpp's Stage 2.1 loops).
+file(GLOB_RECURSE _omp_srcs "${REPO}/src/kiloklustakwik/src/*.cpp" "${REPO}/src/libklustersshared/src/xcorr/*.cpp"
+                            "${REPO}/src/libneurosuite-core/src/*.cpp" "${REPO}/src/ndmanager-plugins/src/*.cpp")
+set(_omp_clause_re "(shared|private|firstprivate|lastprivate)\\([^)]*[(, \t](stderr|stdout)[), \t]")
+set(_omp_bad "")
+foreach(_f IN LISTS _omp_srcs)
+    file(READ "${_f}" _c)
+    string(REPLACE "\\\n" " " _c "${_c}")                # pragma continuation lines
+    if(_c MATCHES "#[ \t]*pragma[ \t]+omp[^\n]*${_omp_clause_re}")
+        get_filename_component(_n "${_f}" NAME)
+        list(APPEND _omp_bad "${_n}")
+    endif()
+endforeach()
+if(_omp_bad STREQUAL "")
+    _ok("OpenMP: no stderr / stdout in a data-sharing clause (MSVC)")
+else()
+    _no("OpenMP: stderr / stdout in a data-sharing clause, which MSVC rejects: ${_omp_bad}")
+endif()
+if("#pragma omp parallel for default(none) shared(a, stderr)\n" MATCHES "#[ \t]*pragma[ \t]+omp[^\n]*${_omp_clause_re}")
+    _ok("NEGATIVE CONTROL: shared(a, stderr) is caught")
+else()
+    _no("the OpenMP clause check misses shared(a, stderr)")
+endif()
+
 # --- result -----------------------------------------------------------------
 list(LENGTH _failed _n)
 if(_n GREATER 0)

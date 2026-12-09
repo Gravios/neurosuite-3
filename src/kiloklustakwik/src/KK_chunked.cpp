@@ -539,10 +539,15 @@ float KK::RunChunkedCEM(const std::vector<float>& chunkBoundsSec,
 
     LockedStderr( "[Stage 2.1] Chunk CEM (%d threads, %d chunks × %d runs = %d units)\n",
             nThreads, nActive, runsPerChunk, nFlatPhase1);
+    // Locals for the parallel loop: MSVC (OpenMP 2.0) takes no data member in a
+    // data-sharing clause, and its stderr is a function call, not a variable.
+    const float mix = penaltyMix;
+    const int startClusters = nStartingClusters;
+    FILE* const errOut = stderr;
         #pragma omp parallel for schedule(dynamic) default(none) \
         num_threads(nThreads) \
-        shared(flatResults, chunkPoints, nActive, nFullDims, timeMergeIter, threadKc, stderr) \
-        firstprivate(MaxPossibleClusters, nStartingClusters, penaltyMix, \
+        shared(flatResults, chunkPoints, nActive, nFullDims, timeMergeIter, threadKc, errOut) \
+        firstprivate(MaxPossibleClusters, startClusters, mix, \
                      runsPerChunk, nFlatPhase1, HugeScore, RandomSeed)
     for (int fi = 0; fi < nFlatPhase1; fi++) {
         const int k   = fi / runsPerChunk;
@@ -560,8 +565,8 @@ float KK::RunChunkedCEM(const std::vector<float>& chunkBoundsSec,
         kk_seed_rng(kk_mix_seed(kk_mix_seed(static_cast<uint64_t>(RandomSeed),
                                             static_cast<uint64_t>(k)),
                                 static_cast<uint64_t>(run)));
-        Kc.ReinitForSplit(nPts, nFullDims, penaltyMix);
-        Kc.nStartingClusters = nStartingClusters;
+        Kc.ReinitForSplit(nPts, nFullDims, mix);
+        Kc.nStartingClusters = startClusters;
         Kc.NoisePoint        = 1;
         for (int i2 = 0; i2 < nPts; i2++) {
             const int p2 = pts[static_cast<size_t>(i2)];
@@ -577,7 +582,7 @@ float KK::RunChunkedCEM(const std::vector<float>& chunkBoundsSec,
             cr.cls[static_cast<size_t>(i2)] = Kc.Class[i2];
 
         #pragma omp critical
-        { fprintf(stderr, "  [chunk %d/%d  run %d/%d] score=%.4g  nclusters=%d\n",
+        { fprintf(errOut, "  [chunk %d/%d  run %d/%d] score=%.4g  nclusters=%d\n",
                   k + 1, nActive, run + 1, runsPerChunk,
                   runScore, Kc.nClustersAlive); }
     }
@@ -2030,10 +2035,14 @@ float KK::RunChunkedCEM(float chunkMinutes,
 
     LockedStderr( "[Stage 2.1] Chunk CEM (%d threads, %d chunks × %d runs = %d units)\n",
             nThreads, nActive, runsPerChunk, nFlatPhase1);
+    // Locals for the parallel loop: MSVC (OpenMP 2.0) takes no data member in a
+    // data-sharing clause, and its stderr is a function call, not a variable.
+    const float mix = penaltyMix;
+    FILE* const errOut = stderr;
         #pragma omp parallel for schedule(dynamic) default(none) \
         num_threads(nThreads) \
-        shared(flatResults, chunkPoints, nActive, nFullDims, timeMergeIter, threadKc, stderr) \
-        firstprivate(MaxPossibleClusters, chunkStartK, penaltyMix, \
+        shared(flatResults, chunkPoints, nActive, nFullDims, timeMergeIter, threadKc, errOut) \
+        firstprivate(MaxPossibleClusters, chunkStartK, mix, \
                      runsPerChunk, nFlatPhase1, HugeScore, RandomSeed)
     for (int fi = 0; fi < nFlatPhase1; fi++) {
         const int k   = fi / runsPerChunk;
@@ -2051,7 +2060,7 @@ float KK::RunChunkedCEM(float chunkMinutes,
         kk_seed_rng(kk_mix_seed(kk_mix_seed(static_cast<uint64_t>(RandomSeed),
                                             static_cast<uint64_t>(k)),
                                 static_cast<uint64_t>(run)));
-        Kc.ReinitForSplit(nPts, nFullDims, penaltyMix);
+        Kc.ReinitForSplit(nPts, nFullDims, mix);
         Kc.nStartingClusters = chunkStartK;
         Kc.NoisePoint        = 1;
         for (int i2 = 0; i2 < nPts; i2++) {
@@ -2068,7 +2077,7 @@ float KK::RunChunkedCEM(float chunkMinutes,
             cr.cls[static_cast<size_t>(i2)] = Kc.Class[i2];
 
         #pragma omp critical
-        { fprintf(stderr, "  [chunk %d/%d  run %d/%d] score=%.4g  nclusters=%d\n",
+        { fprintf(errOut, "  [chunk %d/%d  run %d/%d] score=%.4g  nclusters=%d\n",
                   k + 1, nActive, run + 1, runsPerChunk,
                   runScore, Kc.nClustersAlive); }
     }

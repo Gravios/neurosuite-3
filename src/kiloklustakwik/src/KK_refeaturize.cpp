@@ -792,8 +792,9 @@ void KK::RefeaturizeChangedSpikes(
     std::vector<std::vector<float>> pcaMean(pcaNChan);
     std::vector<std::vector<float>> pcaEv  (pcaNChan);
     for (int ch = 0; ch < pcaNChan; ++ch) {
-        pcaMean[ch].assign(pcaBasis.means[ch].begin(), pcaBasis.means[ch].end());
-        pcaEv[ch].assign(pcaBasis.evec[ch].begin(),  pcaBasis.evec[ch].end());
+        // The basis is double; the projection runs in float (MSVC warns on an implicit narrowing).
+        for (double v : pcaBasis.means[ch]) pcaMean[ch].push_back(static_cast<float>(v));
+        for (double v : pcaBasis.evec[ch])  pcaEv[ch].push_back(static_cast<float>(v));
     }
 
     // ── Read int64 timestamps once (for affected spikes). ──

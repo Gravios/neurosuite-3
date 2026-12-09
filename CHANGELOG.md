@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-09 | [KiloKlustaKwik compiles with MSVC: no stderr or class member in an OpenMP clause](#2026-12-09--kiloklustakwik-compiles-with-msvc-no-stderr-or-class-member-in-an-openmp-clause) |
 | 2026-12-08 | [The GUIs on Wayland and over ssh: qt6-wayland installed, INSTALL.md section](#2026-12-08--the-guis-on-wayland-and-over-ssh-qt6-wayland-installed-installmd-section) |
 | 2026-12-08 | [Klusters: the Preferences dialog opens twice as wide](#2026-12-08--klusters-the-preferences-dialog-opens-twice-as-wide) |
 | 2026-12-08 | [NDManager shows file dates in ISO 8601](#2026-12-08--ndmanager-shows-file-dates-in-iso-8601) |
@@ -506,6 +507,25 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-09 — KiloKlustaKwik compiles with MSVC: no stderr or class member in an OpenMP clause
+
+The Windows CI failed to compile KiloKlustaKwik (`KK_chunked.cpp`): MSVC's OpenMP 2.0 refuses `stderr` in a data-sharing clause (in MSVC's C library it expands to a function call, C2059) and a class data member there (C3028). The two Stage 2.1 chunk-CEM loops named both: `shared(…, stderr)` and `firstprivate(…, nStartingClusters, penaltyMix, …)`.
+
+<details>
+<summary>Details</summary>
+
+- `KK_chunked.cpp`: before each loop the members are copied to locals (`mix`, `startClusters`) and `stderr` to `errOut`, which the clauses and the loop bodies use; `default(none)` stays.
+- `KK_refeaturize.cpp`: the PCA basis (double) is copied into the float projection with an explicit conversion, instead of `vector<float>::assign` from double iterators, which MSVC warned about (C4244).
+- `build_invariants` section 13: no `stderr` / `stdout` in an OpenMP data-sharing clause in KiloKlustaKwik, the xcorr sources, libneurosuite-core or the plugins. A class member in a clause cannot be found this way; the section's comment says how to avoid it.
+
+**Checked.**
+- Linux: `KiloKlustaKwik_cpu` builds without warnings; on 8000 g8 spikes with one thread (Stage 2.1 runs 12 times) the `.clu` is byte-identical to the build before.
+- `build_invariants`: the new check passes; on the previous `KK_chunked.cpp` it fails; NEGATIVE CONTROL: `shared(a, stderr)` is caught.
+- Not compiled with MSVC here: the Windows CI job is the check.
+
+</details>
+
 
 ## 2026-12-08 — The GUIs on Wayland and over ssh: qt6-wayland installed, INSTALL.md section
 
