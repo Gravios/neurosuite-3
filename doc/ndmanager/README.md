@@ -426,6 +426,27 @@ flags reset to their defaults) and counts as an unsaved edit.
         ROOT
 ```
 
+### Run flow: multi-nodes, loops, gates
+
+The inspector's **Run flow** section, under a node's parameters, says how `ndm_start` runs the
+node ([mode 1](../ndmanager-plugins/commands/ndm_start.md#modes)). Each node's own parameters
+reach its plugin, so two nodes of one plugin can differ (two *PCA* nodes, `stderiv` and
+`stderivex`); the node shows its `method` under its name.
+
+| Field | Meaning |
+|---|---|
+| **Rows** | One parameter set per line, `name=value; name=value`. The node becomes a multi-node: it runs once per row, and each row gets an output port. An edge dragged from a row's port hangs its child on that row; from the main port, the child runs once per row. A child takes the row's values as its context (`${method}`, or an empty parameter of that name). |
+| **Rounds** | In a loop: the rounds the node runs in (`2`, `1,3`); empty = every round. |
+| **Base** | The [signal base](../ndmanager-plugins/commands/ndm_lineage.md) it runs on: `root`, `current` or a lineage (`e`, `es1`); empty = the step's default. |
+| **Loop** | The id of the loop the node is in. Nodes with the same id form one loop, drawn as a dashed frame; its **rounds** and its per-round values (`n4.thresholdFactor = 4.5 \| 3.5`, one per line) are edited from any of its nodes. |
+
+A **Gate** node (*Control* in the palette, [`ndm_gate`](../ndmanager-plugins/commands/ndm_gate.md))
+pauses the run until curation is done; its **Release gate** button releases every key of that
+gate that is waiting, in the session's directory.
+
+`ndmanager --pipeline-check IN OUT [PNG]` reads a pipeline file, draws it (to PNG) and writes it
+to OUT, without a window (`QT_QPA_PLATFORM=offscreen`); the load warnings go to stderr.
+
 ### Sticky-root semantics
 
 `ndm_start` is the orchestrator entry point. The Pipeline page enforces these invariants:
@@ -463,8 +484,8 @@ independent of the session schema and lets you keep multiple named variants per 
 both saves need a session file of their own: on a document made with **New** or from a
 template that has not been saved yet, they refuse with "Save the session file first".
 
-Pipeline files are minimal YAML — `nodes` (id, type, pos, enabled, params) and `edges`
-(from, to). Parameter values are written so they read back exactly (quotes, spaces, tabs and
+Pipeline files are minimal YAML — `nodes` (id, type, pos, enabled, params, and when set rows,
+rounds, base), `edges` (from, to, row) and `loops` (id, rounds, nodes, table). Parameter values are written so they read back exactly (quotes, spaces, tabs and
 newlines included); in a hand-edited file a non-string value such as `0.50` or `yes` is read
 as its YAML text. Names are sanitised to `[a-z0-9_-]` (lowercased, whitespace → underscore,
 other characters dropped). The `.ndm.` infix namespaces our pipeline files so they don't

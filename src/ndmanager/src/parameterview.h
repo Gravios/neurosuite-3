@@ -241,6 +241,9 @@ public:
      *  filesystem-friendly form.  Bound to File → Save Pipeline As… and
      *  Ctrl+Alt+Shift+P. */
     void savePipelineAs();
+    /** Pipeline tab "Release gate": ndm_gate --release for each waiting key
+     *  of gate node @p nodeId, in the session's directory. */
+    void releaseGate(const QString& nodeId);
 
     /** Open a file dialog filtered to *.pipeline beside the session
      *  directory and load the selected file into the graph.  Bound to

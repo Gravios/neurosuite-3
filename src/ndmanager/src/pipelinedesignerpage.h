@@ -47,6 +47,8 @@ class QLineEdit;
 class QComboBox;
 class QPushButton;
 class QSplitter;
+class QPlainTextEdit;
+class QImage;
 
 // ── Script metadata ──────────────────────────────────────────────────────────
 
@@ -102,6 +104,23 @@ struct PipelineNode {
      *  Apply.  Apply pushes only these onto a plugin that is already in
      *  the Plugins tab.  Not saved in pipeline files. */
     QSet<QString> editedParams;
+    /** Multi-node rows: the node runs once per row, each row's values
+     *  overriding its parameters; empty = an ordinary node. */
+    QVector<QVector<QPair<QString,QString>>> rows;
+    /** In a loop: the rounds the node runs in ("2", "1,3"); empty = all. */
+    QString rounds;
+    /** The signal base it runs on: "" (the step's default), root, current
+     *  or a lineage (e, es1). */
+    QString base;
+};
+
+/** A loop frame: its nodes run round after round (ndm_start unrolls it). */
+struct PipelineLoop {
+    QString     id;
+    int         rounds = 2;
+    QStringList nodes;
+    /** "<node>.<param>" -> one value per round. */
+    QVector<QPair<QString, QStringList>> table;
 };
 
 /** Per plugin type, the (name, value) parameters edited in the inspector
@@ -111,6 +130,7 @@ using PipelineParamEdits = QHash<QString, QVector<QPair<QString,QString>>>;
 struct PipelineEdge {
     QString from;  ///< source node id
     QString to;    ///< destination node id
+    int     row = 0;  ///< from that row of a multi-node (1-based); 0 = the node's main port
 };
 
 // ── PipelineCanvas ────────────────────────────────────────────────────────────
@@ -142,8 +162,9 @@ public:
     explicit PipelineCanvas(QWidget* parent = nullptr);
 
     // ── Data binding ──────────────────────────────────────────────────────────
-    /** Bind to the page's node/edge lists (non-owning). */
-    void bind(QList<PipelineNode>* nodes, QList<PipelineEdge>* edges);
+    /** Bind to the page's node/edge/loop lists (non-owning). */
+    void bind(QList<PipelineNode>* nodes, QList<PipelineEdge>* edges,
+              QList<PipelineLoop>* loops = nullptr);
 
     /** Clear and lay out @p types as a horizontal chain. */
     void loadPreset(const QVector<QString>& types);
@@ -162,6 +183,8 @@ public:
     void reserveIds();
 
     QString selectedNodeId()  const { return selNodeId; }
+    /** Height of a node: its header plus one line per row. */
+    static float nodeHeight(const PipelineNode& n) { return NH + ROWH * float(n.rows.size()); }
     QString selectedEdgeKey() const { return selEdgeKey; }
 
 signals:
@@ -188,6 +211,8 @@ public:
     static constexpr float PR    = 6.f;
     static constexpr float CR    = 8.f;   // corner radius
     static constexpr float HBAR  = 4.f;   // header stripe height
+    static constexpr float ROWH  = 16.f;  // one multi-node row
+    static constexpr float LOOPPAD = 22.f; // loop frame margin around its nodes
 
     /** Allocate the next unique node id (e.g. "n42").  Never returns an
      *  id already present in the bound node list. */
@@ -205,6 +230,7 @@ private:
 
     QList<PipelineNode>* nodes = nullptr;
     QList<PipelineEdge>* edges = nullptr;
+    QList<PipelineLoop>* loops = nullptr;
 
     QString selNodeId;
     QString selEdgeKey;   // "fromId→toId"
@@ -220,6 +246,7 @@ private:
     // connection state
     bool    connecting = false;
     QString connectFrom;
+    int     connectRow = 0;   ///< the row port dragged from (0 = main)
     QPointF connectCursor;
 
     int idSeq = 0;
@@ -237,15 +264,23 @@ private:
     QRectF  nodeRect(const PipelineNode& n) const;
     QPointF outPort(const PipelineNode& n)  const;
     QPointF inPort(const PipelineNode& n)   const;
+    /** The output port of row @p row (1-based); the main port for 0. */
+    QPointF rowPort(const PipelineNode& n, int row) const;
+    const PipelineNode* findNode(const QString& id) const;
+    /** A loop's frame in world coordinates (its nodes' rects, padded). */
+    QRectF  loopRect(const PipelineLoop& l) const;
 
     // hit testing
     PipelineNode* nodeAt(const QPointF& world);
+    /** The output port under @p w: 0 the main one, k row k, -1 none. */
+    int           hitOutPort(const PipelineNode& n, const QPointF& w) const;
     bool          hitOut(const PipelineNode& n, const QPointF& w) const;
     bool          hitIn(const PipelineNode& n,  const QPointF& w) const;
     QString       edgeAt(const QPointF& screen) const;   // returns "from→to" or ""
 
     // drawing
     void drawGrid(QPainter& p);
+    void drawLoops(QPainter& p);
     void drawEdge(QPainter& p, const PipelineEdge& e, bool selected);
     void drawNode(QPainter& p, const PipelineNode& n);
     void drawPending(QPainter& p);
@@ -322,10 +357,19 @@ public:
      *  does not clear it — Apply does not write the file ndm_start reads. */
     bool isModified() const { return unsaved; }
 
+    /** Render the canvas at @p size into an image (headless checks). */
+    QImage renderCanvas(const QSize& size);
+
+    /** The loops of the graph (pipeline-file `loops:`). */
+    const QList<PipelineLoop>& pipelineLoops() const { return loops; }
+
     /** Show @p text in the notice bar under the toolbar (red when
      *  @p isError).  Empty text hides the bar.  With @p timeoutMs > 0 the
      *  notice hides itself after that long unless replaced meanwhile. */
     void showNotice(const QString& text, bool isError = false, int timeoutMs = 0);
+
+protected:
+    bool eventFilter(QObject* watched, QEvent* event) override;
 
 signals:
     /** Emitted when "Apply Pipeline" is clicked.
@@ -352,12 +396,18 @@ signals:
      *  <session>.ndm.<n>.pipeline. */
     void saveAsPipelineRequested();
 
+    /** "Release gate" on an ndm_gate node: ParameterView runs
+     *  ndm_gate --release for every waiting key of node @p nodeId. */
+    void releaseGateRequested(const QString& nodeId);
+
 private slots:
     void onNodeSelected(const QString& id);
     void onSelectionCleared();
     void onGraphModified();
     void onParamEdited();
     void onEnabledToggled(bool);
+    /** Rows, rounds, base or loop fields edited in the inspector. */
+    void onFlowEdited();
     void onApply();
     void onClear();
     void onEdgeRejected(const QString& reason);
@@ -377,6 +427,7 @@ private:
     // data
     QList<PipelineNode> nodes;
     QList<PipelineEdge> edges;
+    QList<PipelineLoop> loops;
     /** Graph edited since the last Apply (drives the Apply button). */
     bool                applyPending = false;
     /** Graph edited since the last pipeline-file load / save. */
@@ -398,6 +449,17 @@ private:
     QFormLayout* inspForm;
     /** Parallel to the selected node's params: one QLineEdit per row. */
     QVector<QLineEdit*> paramEdits;
+    // run-flow fields of the selected node
+    QWidget*        inspFlowArea = nullptr;
+    QPlainTextEdit* rowsEdit = nullptr;       ///< "name=value; name=value" per row
+    QLineEdit*      roundsEdit = nullptr;
+    QLineEdit*      baseEdit = nullptr;
+    QLineEdit*      loopEdit = nullptr;       ///< the loop id the node is in
+    QLineEdit*      loopRoundsEdit = nullptr;
+    QPlainTextEdit* loopTableEdit = nullptr;  ///< "node.param = v1 | v2" per line
+    QPushButton*    releaseBtn = nullptr;
+    void populateFlow(const PipelineNode& n);
+    void removeNodeFromLoops(const QString& id);
 
     // toolbar
     QComboBox*   presetCombo;

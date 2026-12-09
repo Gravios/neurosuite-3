@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-09 | [ndmanager: the Pipeline tab edits multi-nodes, loops and gates](#2026-12-09--ndmanager-the-pipeline-tab-edits-multi-nodes-loops-and-gates) |
 | 2026-12-09 | [ndm_start: pipeline files run node by node, with multi-nodes, loops and gates](#2026-12-09--ndm_start-pipeline-files-run-node-by-node-with-multi-nodes-loops-and-gates) |
 | 2026-12-09 | [Signal bases: a cleaned recording named by its history, at most two on disk](#2026-12-09--signal-bases-a-cleaned-recording-named-by-its-history-at-most-two-on-disk) |
 | 2026-12-09 | [process_subtractspikes: --in-place, no second copy of the recording](#2026-12-09--process_subtractspikes---in-place-no-second-copy-of-the-recording) |
@@ -526,6 +527,45 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-09 — ndmanager: the Pipeline tab edits multi-nodes, loops and gates
+
+ndmanager's Pipeline tab edits the new run flow of a pipeline file. The inspector has a **Run flow** section with four fields:
+- **Rows**: one parameter set per line. The node becomes a multi-node with one output port per row, and an edge dragged from a row's port hangs its child on that row.
+- **Rounds**: the loop rounds the node runs in.
+- **Base**: the signal base it runs on.
+- **Loop**: nodes with the same loop id form one loop, drawn as a dashed frame, with its rounds and per-round values.
+
+A gate node has a **Release gate** button. A node shows its `method` under its name, so two *PCA* nodes can be told apart. The files are written and read with `rows`, `rounds`, `base`, edge `row` and `loops`, which `ndm_start` runs.
+
+<details>
+<summary>Details</summary>
+
+- `PipelineNode` gains rows, rounds and base; `PipelineEdge` gains row; there is a new `PipelineLoop`.
+- The canvas draws:
+  - rows, with their ports;
+  - edges from a row port;
+  - loop frames behind the graph;
+  - the rounds and base in the node's subtitle.
+
+  Deleting a node also takes it out of its loop and its loop's table; an empty loop goes.
+- Loading names its repairs:
+  - a loop member that is the root, is not loaded, or is already in another loop is dropped;
+  - an edge from a row the node does not have goes to its main port.
+- The rows and table fields are taken when the focus leaves them. A row being retyped therefore does not move the edges of the row it replaces.
+- *Release gate*: `ParameterView::releaseGate` runs `ndm_gate --list`, then `--release` for each waiting key of the node, in the session's directory.
+- `ndmanager --pipeline-check IN OUT [PNG]`: load, draw (to PNG) and save without a window. The load warnings go to stderr.
+- Docs: ndmanager README, "Run flow: multi-nodes, loops, gates".
+
+**Checked.** `test_pipeline_designer_roundtrip.py` (registered with `NDMANAGER_BIN`):
+- A file with rows, row edges, rounds, base, a loop with a table and a gate comes back so that `ndm_pipeline.py plan` gives the same 24 steps. Saving it again changes nothing, and the drawing is written.
+- The repairs are made and named.
+- NEGATIVE CONTROL: a changed table value plans differently.
+
+The built canvas was checked by eye (rows with ports, loop frame, round badges). `test_pipeline_designer_defs.py`, `test_template_parameters.py` and `test_docs.py` pass.
+
+</details>
+
 
 ## 2026-12-09 — ndm_start: pipeline files run node by node, with multi-nodes, loops and gates
 

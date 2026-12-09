@@ -31,6 +31,8 @@
 #include <QDebug>
 //Application specific include files
 #include "ndmanager.h"
+#include "pipelinedesignerpage.h"
+#include <QImage>
 
 #include <klustersshared/appicon.h>
 #include <klustersshared/appsettings.h>
@@ -102,12 +104,40 @@ int main(int argc, char **argv)
                        << "  file                    parameter file or session directory to open\n"
                        << "  --new                   start with a new, untitled parameter file\n"
                        << "  --model file            start a new parameter file from the template file\n"
+                       << "  --pipeline-check in out [png]  read the pipeline file in, draw it (to png),\n"
+                       << "                          write it to out\n"
+                       << "                          (no window; the load warnings on stderr)\n"
                        << "  -h, --help              print this help\n";
             return 1;
         }
         if (arg == QLatin1String("--new")) {
             newDocument = true;
             continue;
+        }
+        if (arg == QLatin1String("--pipeline-check")) {
+            // Headless check of the Pipeline tab's file handling: load,
+            // draw (rows, loop frames), save.  Exit 1 when the load fails.
+            if (i + 2 >= n) {
+                qWarning() << "ndmanager: --pipeline-check needs an input and an output file";
+                return 1;
+            }
+            PipelineDesignerPage page;
+            QString message;
+            if (!page.loadPipelineFile(args.at(i + 1), &message)) {
+                qWarning().noquote() << "ndmanager: " + message;
+                return 1;
+            }
+            if (!message.isEmpty()) qWarning().noquote() << message;
+            const QImage img = page.renderCanvas(QSize(1600, 900));
+            if (img.isNull()) return 1;
+            // an optional third file: the drawing, as PNG
+            if (i + 3 < n && args.at(i + 3).endsWith(QLatin1String(".png"), Qt::CaseInsensitive))
+                img.save(args.at(i + 3));
+            if (!page.savePipelineFile(args.at(i + 2), &message)) {
+                qWarning().noquote() << "ndmanager: " + message;
+                return 1;
+            }
+            return 0;
         }
         if (arg == QLatin1String("--model")) {
             if (i + 1 >= n) {

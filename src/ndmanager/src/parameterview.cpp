@@ -206,6 +206,8 @@ ParameterView::ParameterView(ndManager*,ndManagerDoc& doc_,QWidget* parent, cons
             this,             &ParameterView::savePipelineDefault);
     connect(pipelineDesigner, &PipelineDesignerPage::saveAsPipelineRequested,
             this,             &ParameterView::savePipelineAs);
+    connect(pipelineDesigner, &PipelineDesignerPage::releaseGateRequested,
+            this,             &ParameterView::releaseGate);
 
     //set connections
     connect(acquisitionSystem, &AcquisitionSystemPage::nbChannelsModified, this, &ParameterView::nbChannelsModified);
@@ -1304,6 +1306,38 @@ bool ParameterView::savePipelineDefault()
         }
     }
     return true;
+}
+
+void ParameterView::releaseGate(const QString& nodeId)
+{
+    if (!pipelineDesigner || !checkSessionSavedForPipeline(tr("Release Gate"))) return;
+    const QString base = sessionBasePath();
+    const QString dir  = QFileInfo(base).absolutePath();
+    const QString name = QFileInfo(base).fileName();
+    // The gate's keys are <node>[@r<round>][#<rows>]: release each of this
+    // node's that is waiting (arrived, not released).
+    QProcess list;
+    list.setWorkingDirectory(dir);
+    list.start(QStringLiteral("ndm_gate"), { QStringLiteral("--list"), name });
+    if (!list.waitForFinished(15000) || list.exitCode() != 0) {
+        pipelineDesigner->showNotice(tr("Could not run ndm_gate --list (is ndm_gate on PATH?)"), true);
+        return;
+    }
+    static const QRegularExpression keyRe(QStringLiteral("^(%1(?:[@#]\\S*)?)\\tarrived\\b")
+                                          .arg(QRegularExpression::escape(nodeId)));
+    QStringList released;
+    for (const QString& line : QString::fromUtf8(list.readAllStandardOutput()).split(QLatin1Char('\n'))) {
+        const QRegularExpressionMatch m = keyRe.match(line);
+        if (!m.hasMatch()) continue;
+        QProcess rel;
+        rel.setWorkingDirectory(dir);
+        rel.start(QStringLiteral("ndm_gate"), { QStringLiteral("--release"), m.captured(1), name });
+        if (rel.waitForFinished(15000) && rel.exitCode() == 0) released << m.captured(1);
+    }
+    pipelineDesigner->showNotice(released.isEmpty()
+        ? tr("Gate %1: no waiting run to release.").arg(nodeId)
+        : tr("Released %1: the next ndm_start goes on after it.").arg(released.join(QStringLiteral(", "))),
+        false, 8000);
 }
 
 void ParameterView::savePipelineAs()

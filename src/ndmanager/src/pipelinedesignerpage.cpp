@@ -18,6 +18,8 @@
 #include <QKeyEvent>
 #include <QLabel>
 #include <QLineEdit>
+#include <QImage>
+#include <QPlainTextEdit>
 #include <QShortcut>
 #include <QTreeWidget>
 #include <QMap>
@@ -142,11 +144,30 @@ PipelineCanvas::PipelineCanvas(QWidget* parent) : QWidget(parent)
     setAutoFillBackground(true);
 }
 
-void PipelineCanvas::bind(QList<PipelineNode>* nodes_, QList<PipelineEdge>* edges_)
+void PipelineCanvas::bind(QList<PipelineNode>* nodes_, QList<PipelineEdge>* edges_,
+                          QList<PipelineLoop>* loops_)
 {
     this->nodes = nodes_;
     this->edges = edges_;
+    this->loops = loops_;
     update();
+}
+
+const PipelineNode* PipelineCanvas::findNode(const QString& id) const
+{
+    if (!nodes) return nullptr;
+    for (const PipelineNode& n : *nodes)
+        if (n.id == id) return &n;
+    return nullptr;
+}
+
+QRectF PipelineCanvas::loopRect(const PipelineLoop& l) const
+{
+    QRectF r;
+    for (const QString& id : l.nodes)
+        if (const PipelineNode* n = findNode(id))
+            r = r.isNull() ? nodeRect(*n) : r.united(nodeRect(*n));
+    return r.isNull() ? r : r.adjusted(-LOOPPAD, -LOOPPAD - 14.0, LOOPPAD, LOOPPAD);
 }
 
 bool PipelineCanvas::hasNodeId(const QString& id) const
@@ -273,6 +294,18 @@ void PipelineCanvas::deleteSelected()
             return e.from == selNodeId || e.to == selNodeId;
         });
         nodes->removeIf([&](const PipelineNode& n) { return n.id == selNodeId; });
+        // and the node from its loop (its table entries with it; an empty
+        // loop goes)
+        if (loops) {
+            for (PipelineLoop& l : *loops) {
+                l.nodes.removeAll(selNodeId);
+                const QString prefix = selNodeId + QLatin1Char('.');
+                l.table.removeIf([&](const QPair<QString, QStringList>& t) {
+                    return t.first.startsWith(prefix);
+                });
+            }
+            loops->removeIf([](const PipelineLoop& l) { return l.nodes.isEmpty(); });
+        }
         selNodeId.clear();
         emit selectionCleared();
         emit graphModified();
@@ -296,7 +329,21 @@ void PipelineCanvas::deleteSelected()
 
 QRectF PipelineCanvas::nodeRect(const PipelineNode& n) const
 {
-    return QRectF(n.pos.x(), n.pos.y(), NW, NH);
+    return QRectF(n.pos.x(), n.pos.y(), NW, nodeHeight(n));
+}
+
+QPointF PipelineCanvas::rowPort(const PipelineNode& n, int row) const
+{
+    if (row <= 0 || row > n.rows.size()) return outPort(n);
+    return QPointF(n.pos.x() + NW, n.pos.y() + NH + ROWH * (float(row) - 0.5f));
+}
+
+int PipelineCanvas::hitOutPort(const PipelineNode& n, const QPointF& w) const
+{
+    if (hitOut(n, w)) return 0;
+    for (int k = 1; k <= n.rows.size(); ++k)
+        if ((rowPort(n, k) - w).manhattanLength() <= PR * 2.0f) return k;
+    return -1;
 }
 
 QPointF PipelineCanvas::outPort(const PipelineNode& n) const
@@ -352,7 +399,7 @@ QString PipelineCanvas::edgeAt(const QPointF& screen) const
             if (n.id == e.to)   tn = &n;
         }
         if (!fn || !tn) continue;
-        const QPointF p1 = w2s(outPort(*fn));
+        const QPointF p1 = w2s(rowPort(*fn, e.row));
         const QPointF p2 = w2s(inPort(*tn));
         QPainterPath stroke = stroker.createStroke(edgePath(p1, p2));
         if (stroke.contains(screen))
@@ -374,6 +421,26 @@ void PipelineCanvas::drawGrid(QPainter& p)
     for (float y = oy; y < height(); y += step) p.drawLine(QPointF(0,y), QPointF(width(),y));
 }
 
+void PipelineCanvas::drawLoops(QPainter& p)
+{
+    if (!loops) return;
+    for (const PipelineLoop& l : *loops) {
+        const QRectF wr = loopRect(l);
+        if (wr.isNull()) continue;
+        const QRectF r(w2s(wr.topLeft()), wr.size());
+        p.setBrush(QColor(0x22, 0x2c, 0x3c, 70));
+        p.setPen(QPen(QColor(0x94, 0xa3, 0xb8), 1.2, Qt::DashLine));
+        p.drawRoundedRect(r, 10.0, 10.0);
+        QFont f = p.font();
+        f.setPointSizeF(7.5);
+        f.setWeight(QFont::Bold);
+        p.setFont(f);
+        p.setPen(QColor(0xcb, 0xd5, 0xe1));
+        p.drawText(QRectF(r.x() + 10, r.y() + 3, r.width() - 20, 14), Qt::AlignLeft | Qt::AlignVCenter,
+                   tr("⟳ loop %1 · %n round(s)", nullptr, l.rounds).arg(l.id));
+    }
+}
+
 void PipelineCanvas::drawEdge(QPainter& p, const PipelineEdge& e, bool selected)
 {
     if (!nodes) return;
@@ -385,7 +452,7 @@ void PipelineCanvas::drawEdge(QPainter& p, const PipelineEdge& e, bool selected)
     }
     if (!fn || !tn) return;
 
-    const QPointF p1 = w2s(outPort(*fn));
+    const QPointF p1 = w2s(rowPort(*fn, e.row));
     const QPointF p2 = w2s(inPort(*tn));
     const QPainterPath path = edgePath(p1, p2);
 
@@ -420,7 +487,7 @@ void PipelineCanvas::drawNode(QPainter& p, const PipelineNode& n)
     const CategoryStyle cs  = catStyle(ndmScriptDef(n.type) ?
                                        ndmScriptDef(n.type)->category : "output");
     const bool    isSel     = (n.id == selNodeId);
-    const QRectF  r         = QRectF(w2s(n.pos), QSizeF(NW, NH));
+    const QRectF  r         = QRectF(w2s(n.pos), QSizeF(NW, nodeHeight(n)));
 
     // Shadow
     p.setPen(Qt::NoPen);
@@ -463,9 +530,30 @@ void PipelineCanvas::drawNode(QPainter& p, const PipelineNode& n)
     subFont.setPointSizeF(7.0);
     subFont.setWeight(QFont::Normal);
     p.setFont(subFont);
+    // the type, then what the run flow says about the node
+    QString sub = n.type;
+    // two nodes of one step usually differ by method: show it
+    for (const auto& pv : n.params)
+        if (pv.first == QLatin1String("method") && !pv.second.isEmpty())
+            sub += QStringLiteral("  · ") + pv.second;
+    if (!n.rounds.isEmpty()) sub += QStringLiteral("  · round %1").arg(n.rounds);
+    if (!n.base.isEmpty())   sub += QStringLiteral("  · base %1").arg(n.base);
     p.drawText(QRectF(r.x() + 12, r.y() + HBAR + 22, NW - 24, 14),
                Qt::AlignLeft | Qt::AlignVCenter,
-               p.fontMetrics().elidedText(n.type, Qt::ElideRight, int(NW - 24)));
+               p.fontMetrics().elidedText(sub, Qt::ElideRight, int(NW - 24)));
+
+    // Multi-node rows: "k  name=value; ..." and a port each
+    for (int k = 1; k <= n.rows.size(); ++k) {
+        QStringList kv;
+        for (const auto& pv : n.rows[k - 1]) kv << pv.first + QLatin1Char('=') + pv.second;
+        const QRectF rr(r.x() + 8, r.y() + NH + ROWH * float(k - 1), NW - 22, ROWH);
+        p.setPen(QColor(0x2a, 0x35, 0x45));
+        p.drawLine(QPointF(rr.left(), rr.top()), QPointF(rr.right() + 6, rr.top()));
+        p.setPen(n.enabled ? cs.accent.lighter(110) : QColor(0x55, 0x66, 0x78));
+        p.drawText(rr, Qt::AlignLeft | Qt::AlignVCenter,
+                   p.fontMetrics().elidedText(QStringLiteral("%1  %2").arg(k).arg(kv.join(QStringLiteral("; "))),
+                                              Qt::ElideRight, int(rr.width())));
+    }
 
     // Ports
     const QColor portFill   = isSel ? cs.accent : cs.accent.darker(200);
@@ -481,10 +569,14 @@ void PipelineCanvas::drawNode(QPainter& p, const PipelineNode& n)
         p.drawEllipse(w2s(inPort(n)), PR, PR);
     }
 
-    // Output (right)
+    // Output (right), and one per row
     p.setPen(QPen(portBorder, 1.5));
-    p.setBrush(connecting && connectFrom == n.id ? cs.accent : portFill);
+    p.setBrush(connecting && connectFrom == n.id && connectRow == 0 ? cs.accent : portFill);
     p.drawEllipse(w2s(outPort(n)), PR, PR);
+    for (int k = 1; k <= n.rows.size(); ++k) {
+        p.setBrush(connecting && connectFrom == n.id && connectRow == k ? cs.accent : portFill);
+        p.drawEllipse(w2s(rowPort(n, k)), PR * 0.75, PR * 0.75);
+    }
 
     // Root badge — small "ROOT" pill in the top-right corner of the
     // header stripe, drawn in the orchestrator accent on a dark backing.
@@ -519,7 +611,7 @@ void PipelineCanvas::drawPending(QPainter& p)
     if (!connecting || connectFrom.isEmpty() || !nodes) return;
     for (const PipelineNode& n : *nodes) {
         if (n.id != connectFrom) continue;
-        const QPointF p1 = w2s(outPort(n));
+        const QPointF p1 = w2s(rowPort(n, connectRow));
         p.setPen(QPen(QColor(0x4a, 0x9e, 0xff, 180), 2, Qt::DashLine));
         p.setBrush(Qt::NoBrush);
         p.drawPath(edgePath(p1, connectCursor));
@@ -536,6 +628,9 @@ void PipelineCanvas::paintEvent(QPaintEvent*)
     drawGrid(p);
 
     if (!nodes || !edges) return;
+
+    // Loop frames (behind everything)
+    drawLoops(p);
 
     // Edges (behind nodes)
     for (const PipelineEdge& e : *edges) {
@@ -579,9 +674,11 @@ void PipelineCanvas::mousePressEvent(QMouseEvent* ev)
     if (ev->button() == Qt::LeftButton) {
         // Check output ports first
         for (PipelineNode& n : *nodes) {
-            if (hitOut(n, world)) {
+            const int port = hitOutPort(n, world);
+            if (port >= 0) {
                 connecting   = true;
                 connectFrom  = n.id;
+                connectRow   = port;
                 connectCursor = ev->position();
                 selNodeId.clear();
                 selEdgeKey.clear();
@@ -691,13 +788,14 @@ void PipelineCanvas::mouseReleaseEvent(QMouseEvent* ev)
                                       .arg(n.type));
                     break;
                 }
-                edges->append({ connectFrom, n.id });
+                edges->append({ connectFrom, n.id, connectRow });
                 emit graphModified();
                 break;
             }
         }
         connecting  = false;
         connectFrom.clear();
+        connectRow  = 0;
         update();
     }
 }
@@ -942,7 +1040,7 @@ PipelineDesignerPage::PipelineDesignerPage(QWidget* parent) : QWidget(parent)
 
     // ── Canvas ────────────────────────────────────────────────────────────
     canvas = new PipelineCanvas;
-    canvas->bind(&nodes, &edges);
+    canvas->bind(&nodes, &edges, &loops);
     connect(canvas, &PipelineCanvas::nodeSelected,   this, &PipelineDesignerPage::onNodeSelected);
     connect(canvas, &PipelineCanvas::selectionCleared, this, &PipelineDesignerPage::onSelectionCleared);
     connect(canvas, &PipelineCanvas::graphModified,  this, &PipelineDesignerPage::onGraphModified);
@@ -1119,7 +1217,224 @@ void PipelineDesignerPage::buildInspector()
     inspForm->setLabelAlignment(Qt::AlignLeft);
     paramVbox->addWidget(formWidget);
     ivbox->addWidget(inspParamArea);
+
+    // Run flow: rows of a multi-node, the rounds and base, the loop
+    inspFlowArea = new QWidget;
+    inspFlowArea->setVisible(false);
+    auto* flow = new QVBoxLayout(inspFlowArea);
+    flow->setContentsMargins(0, 6, 0, 0);
+    flow->setSpacing(3);
+    const QString hdrStyle =
+        "color:#4a5568;font-size:9px;font-weight:bold;letter-spacing:2px;"
+        "padding:6px 0 4px;border-top:1px solid #1e2736;";
+    const QString hintStyle = "color:#4a6080;font-size:9px;";
+    const QString fieldStyle =
+        "QLineEdit,QPlainTextEdit{background:#0a0f18;border:1px solid #1e2736;color:#8fa8c8;"
+        "padding:3px 6px;font-size:11px;font-family:monospace;border-radius:3px;}"
+        "QLineEdit:focus,QPlainTextEdit:focus{border-color:#4a9eff;}";
+    auto addHint = [&](const QString& t) {
+        auto* l = new QLabel(t);
+        l->setWordWrap(true);
+        l->setStyleSheet(hintStyle);
+        flow->addWidget(l);
+    };
+    auto* flowHdr = new QLabel(tr("RUN FLOW"));
+    flowHdr->setStyleSheet(hdrStyle);
+    flow->addWidget(flowHdr);
+    addHint(tr("Rows (multi-node): one per line, name=value; name=value.  "
+               "The node runs once per row; each row gets its own output port."));
+    rowsEdit = new QPlainTextEdit;
+    rowsEdit->setFixedHeight(58);
+    rowsEdit->setStyleSheet(fieldStyle);
+    flow->addWidget(rowsEdit);
+    addHint(tr("Rounds (in a loop): e.g. 2 or 1,3; empty = every round."));
+    roundsEdit = new QLineEdit;
+    roundsEdit->setStyleSheet(fieldStyle);
+    flow->addWidget(roundsEdit);
+    addHint(tr("Base: root, current or a lineage (e, es1); empty = the step's default."));
+    baseEdit = new QLineEdit;
+    baseEdit->setStyleSheet(fieldStyle);
+    flow->addWidget(baseEdit);
+    addHint(tr("Loop: the id of the loop the node is in (empty = none).  "
+               "Nodes with the same id form one loop."));
+    loopEdit = new QLineEdit;
+    loopEdit->setStyleSheet(fieldStyle);
+    flow->addWidget(loopEdit);
+    addHint(tr("The loop's rounds, and its per-round values: node.param = v1 | v2"));
+    loopRoundsEdit = new QLineEdit;
+    loopRoundsEdit->setStyleSheet(fieldStyle);
+    flow->addWidget(loopRoundsEdit);
+    loopTableEdit = new QPlainTextEdit;
+    loopTableEdit->setFixedHeight(58);
+    loopTableEdit->setStyleSheet(fieldStyle);
+    flow->addWidget(loopTableEdit);
+    for (QLineEdit* e : { roundsEdit, baseEdit, loopEdit, loopRoundsEdit })
+        connect(e, &QLineEdit::editingFinished, this, &PipelineDesignerPage::onFlowEdited);
+    // QPlainTextEdit has no editingFinished: its text is taken when the
+    // focus leaves it (eventFilter), not on every keystroke, so a row being
+    // retyped does not move the edges of the row it replaces.
+    rowsEdit->installEventFilter(this);
+    loopTableEdit->installEventFilter(this);
+    releaseBtn = new QPushButton(tr("Release gate"));
+    releaseBtn->setToolTip(tr("Let the next ndm_start run go past this gate "
+                              "(ndm_gate --release for each of its waiting keys)"));
+    releaseBtn->setStyleSheet(
+        "QPushButton{background:#0d2240;border:1px solid #4a9eff;color:#4a9eff;"
+        "font-size:11px;padding:4px 10px;border-radius:3px;}"
+        "QPushButton:hover{background:#143060;}");
+    connect(releaseBtn, &QPushButton::clicked, this, [this]() {
+        if (!inspectedId.isEmpty()) emit releaseGateRequested(inspectedId);
+    });
+    flow->addWidget(releaseBtn);
+    ivbox->addWidget(inspFlowArea);
     ivbox->addStretch();
+}
+
+namespace {
+
+QString rowsToText(const QVector<QVector<QPair<QString,QString>>>& rows)
+{
+    QStringList lines;
+    for (const auto& row : rows) {
+        QStringList kv;
+        for (const auto& pv : row) kv << pv.first + QLatin1Char('=') + pv.second;
+        lines << kv.join(QStringLiteral("; "));
+    }
+    return lines.join(QLatin1Char('\n'));
+}
+
+QVector<QVector<QPair<QString,QString>>> rowsFromText(const QString& text)
+{
+    QVector<QVector<QPair<QString,QString>>> rows;
+    for (const QString& line : text.split(QLatin1Char('\n'))) {
+        if (line.trimmed().isEmpty()) continue;
+        QVector<QPair<QString,QString>> row;
+        for (const QString& part : line.split(QLatin1Char(';'))) {
+            const int eq = part.indexOf(QLatin1Char('='));
+            if (eq <= 0) continue;
+            row.append({ part.left(eq).trimmed(), part.mid(eq + 1).trimmed() });
+        }
+        if (!row.isEmpty()) rows.append(row);
+    }
+    return rows;
+}
+
+QString tableToText(const QVector<QPair<QString, QStringList>>& table)
+{
+    QStringList lines;
+    for (const auto& t : table) lines << t.first + QStringLiteral(" = ") + t.second.join(QStringLiteral(" | "));
+    return lines.join(QLatin1Char('\n'));
+}
+
+QVector<QPair<QString, QStringList>> tableFromText(const QString& text)
+{
+    QVector<QPair<QString, QStringList>> table;
+    for (const QString& line : text.split(QLatin1Char('\n'))) {
+        const int eq = line.indexOf(QLatin1Char('='));
+        if (eq <= 0) continue;
+        QStringList vals;
+        for (const QString& v : line.mid(eq + 1).split(QLatin1Char('|'))) vals << v.trimmed();
+        table.append({ line.left(eq).trimmed(), vals });
+    }
+    return table;
+}
+
+}  // namespace
+
+void PipelineDesignerPage::populateFlow(const PipelineNode& n)
+{
+    const bool isRoot = (n.type == kRootType);
+    inspFlowArea->setVisible(!isRoot);
+    if (isRoot) return;
+    const PipelineLoop* lp = nullptr;
+    for (const PipelineLoop& l : loops)
+        if (l.nodes.contains(n.id)) { lp = &l; break; }
+    const QList<QWidget*> fields{ rowsEdit, roundsEdit, baseEdit, loopEdit, loopRoundsEdit, loopTableEdit };
+    for (QWidget* w : fields) w->blockSignals(true);
+    rowsEdit->setPlainText(rowsToText(n.rows));
+    roundsEdit->setText(n.rounds);
+    baseEdit->setText(n.base);
+    loopEdit->setText(lp ? lp->id : QString());
+    loopRoundsEdit->setText(lp ? QString::number(lp->rounds) : QString());
+    loopRoundsEdit->setEnabled(lp != nullptr);
+    loopTableEdit->setPlainText(lp ? tableToText(lp->table) : QString());
+    loopTableEdit->setEnabled(lp != nullptr);
+    for (QWidget* w : fields) w->blockSignals(false);
+    releaseBtn->setVisible(n.type == QLatin1String("ndm_gate"));
+}
+
+void PipelineDesignerPage::removeNodeFromLoops(const QString& id)
+{
+    for (PipelineLoop& l : loops) l.nodes.removeAll(id);
+    loops.removeIf([](const PipelineLoop& l) { return l.nodes.isEmpty(); });
+}
+
+void PipelineDesignerPage::onFlowEdited()
+{
+    if (inspectedId.isEmpty()) return;
+    PipelineNode* node = nullptr;
+    for (PipelineNode& n : nodes)
+        if (n.id == inspectedId) { node = &n; break; }
+    if (!node || node->type == kRootType) return;
+    bool changed = false;
+
+    const auto rows = rowsFromText(rowsEdit->toPlainText());
+    if (rows != node->rows) {
+        node->rows = rows;
+        // an edge from a row that no longer exists hangs on the main port
+        for (PipelineEdge& e : edges)
+            if (e.from == node->id && e.row > rows.size()) e.row = 0;
+        changed = true;
+    }
+    if (roundsEdit->text().trimmed() != node->rounds) { node->rounds = roundsEdit->text().trimmed(); changed = true; }
+    if (baseEdit->text().trimmed() != node->base)     { node->base = baseEdit->text().trimmed(); changed = true; }
+
+    const QString loopId = loopEdit->text().trimmed();
+    PipelineLoop* cur = nullptr;
+    for (PipelineLoop& l : loops)
+        if (l.nodes.contains(node->id)) { cur = &l; break; }
+    if ((cur ? cur->id : QString()) != loopId) {
+        removeNodeFromLoops(node->id);
+        cur = nullptr;
+        if (!loopId.isEmpty()) {
+            for (PipelineLoop& l : loops)
+                if (l.id == loopId) { cur = &l; break; }
+            if (!cur) { loops.append(PipelineLoop{ loopId, 2, {}, {} }); cur = &loops.last(); }
+            cur->nodes.append(node->id);
+        }
+        changed = true;
+        populateFlow(*node);   // the loop's rounds and table
+    } else if (cur) {
+        bool ok = false;
+        const int r = loopRoundsEdit->text().trimmed().toInt(&ok);
+        if (ok && r >= 1 && r != cur->rounds) { cur->rounds = r; changed = true; }
+        const auto table = tableFromText(loopTableEdit->toPlainText());
+        if (table != cur->table) { cur->table = table; changed = true; }
+    }
+    if (changed) {
+        if (canvas) canvas->update();
+        onGraphModified();
+    }
+}
+
+bool PipelineDesignerPage::eventFilter(QObject* watched, QEvent* event)
+{
+    if (event->type() == QEvent::FocusOut && (watched == rowsEdit || watched == loopTableEdit))
+        onFlowEdited();
+    return QWidget::eventFilter(watched, event);
+}
+
+QImage PipelineDesignerPage::renderCanvas(const QSize& size)
+{
+    // A canvas of its own on the same graph: the page's sits in a splitter
+    // that is not laid out until the page is shown.
+    PipelineCanvas view;
+    view.bind(&nodes, &edges, &loops);
+    view.resize(size);
+    QImage img(size, QImage::Format_ARGB32);
+    img.fill(Qt::transparent);
+    view.render(&img);
+    return img;
 }
 
 // ── Public API ────────────────────────────────────────────────────────────────
@@ -1128,6 +1443,7 @@ void PipelineDesignerPage::setPrograms(const QList<ProgramInformation>& programs
 {
     nodes.clear();
     edges.clear();
+    loops.clear();
     if (canvas) canvas->resetInteraction();
     inspectedId.clear();
     clearInspector();
@@ -1236,6 +1552,7 @@ void PipelineDesignerPage::clearGraphToRoot()
 {
     nodes.clear();
     edges.clear();
+    loops.clear();
     if (canvas) canvas->resetInteraction();
     inspectedId.clear();
     clearInspector();
@@ -1541,6 +1858,7 @@ void PipelineDesignerPage::populateInspector(const QString& id)
     }
 
     inspParamArea->setVisible(true);
+    populateFlow(*node);
 }
 
 void PipelineDesignerPage::clearInspector()
@@ -1549,6 +1867,7 @@ void PipelineDesignerPage::clearInspector()
     inspTitle->setStyleSheet("color:#6b7280;font-size:11px;padding:8px 0;");
     inspEnabled->setVisible(false);
     inspParamArea->setVisible(false);
+    if (inspFlowArea) inspFlowArea->setVisible(false);
     while (inspForm->rowCount() > 0) inspForm->removeRow(0);
     paramEdits.clear();
 }
@@ -1749,17 +2068,51 @@ def main(path):
             if isinstance(pm, yaml.MappingNode):
                 for k, v in pm.value:
                     params.append([text(k), text(v)])
+            rows = []
+            rn = get(n, 'rows')
+            for r in (rn.value if isinstance(rn, yaml.SequenceNode) else []):
+                if isinstance(r, yaml.MappingNode):
+                    rows.append([[text(k), text(v)] for k, v in r.value])
             out['nodes'].append({
                 'id': name(get(n, 'id')),
                 'type': name(get(n, 'type')),
                 'pos': pos,
                 'enabled': True if en is None else bool(obj(en)),
                 'params': params,
+                'rows': rows,
+                'rounds': text(get(n, 'rounds')) if get(n, 'rounds') is not None else '',
+                'base': text(get(n, 'base')) if get(n, 'base') is not None else '',
             })
         seq = get(root, 'edges')
         for e in (seq.value if isinstance(seq, yaml.SequenceNode) else []):
             if isinstance(e, yaml.MappingNode):
-                out['edges'].append([name(get(e, 'from')), name(get(e, 'to'))])
+                row = 0
+                try:
+                    row = int(obj(get(e, 'row'))) if get(e, 'row') is not None else 0
+                except Exception:
+                    row = 0
+                out['edges'].append([name(get(e, 'from')), name(get(e, 'to')), max(row, 0)])
+        out['loops'] = []
+        seq = get(root, 'loops')
+        for lp in (seq.value if isinstance(seq, yaml.SequenceNode) else []):
+            if not isinstance(lp, yaml.MappingNode):
+                continue
+            try:
+                rounds = int(obj(get(lp, 'rounds'))) if get(lp, 'rounds') is not None else 1
+            except Exception:
+                rounds = 1
+            nn = get(lp, 'nodes')
+            table = []
+            tn = get(lp, 'table')
+            for k, v in (tn.value if isinstance(tn, yaml.MappingNode) else []):
+                vals = v.value if isinstance(v, yaml.SequenceNode) else [v]
+                table.append([text(k), [text(x) for x in vals]])
+            out['loops'].append({
+                'id': name(get(lp, 'id')),
+                'rounds': rounds,
+                'nodes': [name(x) for x in (nn.value if isinstance(nn, yaml.SequenceNode) else [])],
+                'table': table,
+            })
     finally:
         loader.dispose()
     json.dump(out, sys.stdout, ensure_ascii=True)
@@ -1788,7 +2141,8 @@ bool PipelineDesignerPage::savePipelineFile(const QString& path, QString* error,
     out << "# neurosuite-3 pipeline file — generated by ndmanager\n";
     out << "# Loadable via File → Load Pipeline.\n";
     out << "#\n";
-    out << "# Schema: nodes[id, type, pos, enabled, params{...}] + edges[from,to]\n";
+    out << "# Schema: nodes[id, type, pos, enabled, params{...}, rows, rounds, base]\n";
+    out << "#         + edges[from, to, row] + loops[id, rounds, nodes, table]\n";
     out << "\n";
 
     // Nodes ──────────────────────────────────────────────────────────────
@@ -1807,6 +2161,16 @@ bool PipelineDesignerPage::savePipelineFile(const QString& path, QString* error,
                 out << "      " << yamlName(pv.first) << ": " << yamlQuote(pv.second) << "\n";
             }
         }
+        if (!n.rows.isEmpty()) {
+            out << "    rows:\n";
+            for (const auto& row : n.rows) {
+                QStringList kv;
+                for (const auto& pv : row) kv << yamlName(pv.first) + QStringLiteral(": ") + yamlQuote(pv.second);
+                out << "      - {" << kv.join(QStringLiteral(", ")) << "}\n";
+            }
+        }
+        if (!n.rounds.isEmpty()) out << "    rounds: " << yamlQuote(n.rounds) << "\n";
+        if (!n.base.isEmpty())   out << "    base: " << yamlQuote(n.base) << "\n";
     }
 
     // Edges ──────────────────────────────────────────────────────────────
@@ -1815,7 +2179,31 @@ bool PipelineDesignerPage::savePipelineFile(const QString& path, QString* error,
     } else {
         out << "edges:\n";
         for (const PipelineEdge& e : edges) {
-            out << "  - {from: " << yamlName(e.from) << ", to: " << yamlName(e.to) << "}\n";
+            out << "  - {from: " << yamlName(e.from) << ", to: " << yamlName(e.to);
+            if (e.row > 0) out << ", row: " << e.row;
+            out << "}\n";
+        }
+    }
+
+    // Loops ──────────────────────────────────────────────────────────────
+    if (!loops.isEmpty()) {
+        out << "loops:\n";
+        for (const PipelineLoop& l : loops) {
+            QStringList ids;
+            for (const QString& id : l.nodes) ids << yamlName(id);
+            out << "  - id: " << yamlName(l.id) << "\n";
+            out << "    rounds: " << l.rounds << "\n";
+            out << "    nodes: [" << ids.join(QStringLiteral(", ")) << "]\n";
+            if (l.table.isEmpty()) {
+                out << "    table: {}\n";
+            } else {
+                out << "    table:\n";
+                for (const auto& t : l.table) {
+                    QStringList vals;
+                    for (const QString& v : t.second) vals << yamlQuote(v);
+                    out << "      " << yamlName(t.first) << ": [" << vals.join(QStringLiteral(", ")) << "]\n";
+                }
+            }
         }
     }
 
@@ -1969,13 +2357,24 @@ bool PipelineDesignerPage::readPipelineFile(const QString& path, QString* error)
             if (kv.size() == 2)
                 n.params.append({ kv.at(0).toString(), kv.at(1).toString() });
         }
+        for (const QJsonValue& rv : o.value(QLatin1String("rows")).toArray()) {
+            QVector<QPair<QString,QString>> row;
+            for (const QJsonValue& pv : rv.toArray()) {
+                const QJsonArray kv = pv.toArray();
+                if (kv.size() == 2) row.append({ kv.at(0).toString(), kv.at(1).toString() });
+            }
+            if (!row.isEmpty()) n.rows.append(row);
+        }
+        n.rounds = o.value(QLatin1String("rounds")).toString();
+        n.base   = o.value(QLatin1String("base")).toString();
         nodeIdx.insert(n.id, newNodes.size());
         newNodes.append(n);
     }
     for (const QJsonValue& v : jedges) {
         const QJsonArray e = v.toArray();
-        if (e.size() != 2) continue;
+        if (e.size() < 2) continue;
         const QString from = e.at(0).toString(), to = e.at(1).toString();
+        const int row = e.size() > 2 ? e.at(2).toInt() : 0;
         // Skip edges that reference a dropped (unknown-type) node.
         if (!nodeIdx.contains(from) || !nodeIdx.contains(to)) continue;
         // The root has indegree 0 (the canvas refuses such edges).
@@ -1983,7 +2382,9 @@ bool PipelineDesignerPage::readPipelineFile(const QString& path, QString* error)
             rootInEdges.append(from + QStringLiteral("→") + to);
             continue;
         }
-        newEdges.append({ from, to });
+        // a row the node does not have: the main port
+        const int rows = int(newNodes.at(nodeIdx.value(from)).rows.size());
+        newEdges.append({ from, to, row <= rows ? row : 0 });
     }
 
     // Drop edges that close a cycle (hand-edited files; the canvas refuses
@@ -2038,9 +2439,42 @@ bool PipelineDesignerPage::readPipelineFile(const QString& path, QString* error)
         newNodes.prepend(root);
     }
 
+    // Loops: their nodes that were loaded (a node in two loops stays in
+    // the first); a loop left without nodes is dropped.
+    QList<PipelineLoop> newLoops;
+    QStringList loopRepairs;
+    {
+        QSet<QString> placed;
+        for (const QJsonValue& v : jdoc.object().value(QLatin1String("loops")).toArray()) {
+            const QJsonObject o = v.toObject();
+            PipelineLoop l;
+            l.id = o.value(QLatin1String("id")).toString();
+            if (l.id.isEmpty()) l.id = QStringLiteral("L%1").arg(newLoops.size() + 1);
+            l.rounds = qMax(1, o.value(QLatin1String("rounds")).toInt(1));
+            for (const QJsonValue& idv : o.value(QLatin1String("nodes")).toArray()) {
+                const QString id = idv.toString();
+                if (!nodeIdx.contains(id) || placed.contains(id)
+                    || newNodes.at(nodeIdx.value(id)).type == kRootType) {
+                    loopRepairs << QStringLiteral("%1 (loop %2)").arg(id, l.id);
+                    continue;
+                }
+                placed.insert(id);
+                l.nodes << id;
+            }
+            for (const QJsonValue& tv : o.value(QLatin1String("table")).toArray()) {
+                const QJsonArray kv = tv.toArray();
+                QStringList vals;
+                for (const QJsonValue& x : kv.at(1).toArray()) vals << x.toString();
+                l.table.append({ kv.at(0).toString(), vals });
+            }
+            if (!l.nodes.isEmpty()) newLoops.append(l);
+        }
+    }
+
     // Apply.
     nodes = newNodes;
     edges = newEdges;
+    loops = newLoops;
     if (canvas) {
         canvas->resetInteraction();
         canvas->reserveIds();   // new nodes must not reuse the file's ids
@@ -2074,6 +2508,10 @@ bool PipelineDesignerPage::readPipelineFile(const QString& path, QString* error)
     if (!rootInEdges.isEmpty()) {
         warnings << QStringLiteral("Edge(s) into the ndm_start root dropped: %1")
                     .arg(rootInEdges.join(QStringLiteral(", ")));
+    }
+    if (!loopRepairs.isEmpty()) {
+        warnings << QStringLiteral("Loop member(s) dropped (not loaded, the root, or already "
+                                   "in another loop): %1").arg(loopRepairs.join(QStringLiteral(", ")));
     }
     if (!cycleEdges.isEmpty()) {
         warnings << QStringLiteral("Edge(s) closing a cycle dropped: %1.  Until the pipeline "
