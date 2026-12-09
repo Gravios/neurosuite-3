@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-09 | [ndm_stripdat: the pair fit runs at a maximum lag of 1](#2026-12-09--ndm_stripdat-the-pair-fit-runs-at-a-maximum-lag-of-1) |
 | 2026-12-09 | [ndm_stripdat: near-synchronous partners fitted jointly (pairFit)](#2026-12-09--ndm_stripdat-near-synchronous-partners-fitted-jointly-pairfit) |
 | 2026-12-09 | [ndm_stripdat: collision-cleaned windows, and every spike fitted once](#2026-12-09--ndm_stripdat-collision-cleaned-windows-and-every-spike-fitted-once) |
 | 2026-12-09 | [ndm_stripdat: model mode no longer aborts on a cluster that mostly collides](#2026-12-09--ndm_stripdat-model-mode-no-longer-aborts-on-a-cluster-that-mostly-collides) |
@@ -515,6 +516,18 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-09 — ndm_stripdat: the pair fit runs at a maximum lag of 1
+
+`ndm_stripdat` with `pairFit: yes` and `pairMaxLag: 1` no longer stops with "need at least one array to stack". The self control (the spike's own template 2 or more samples away) has no lag at a maximum of 1 sample; the sign-flipped control then stands alone.
+
+<details>
+<summary>Details</summary>
+
+**Checked.** `test_subtractspikes_options.py`: with 90 partners added at lags −1 to 1, 41 are claimed, all within 1 sample (the previous code stopped). NEGATIVE CONTROL: with no partners added, 0 claims of 1,800 unit spikes.
+
+</details>
+
 
 ## 2026-12-09 — ndm_stripdat: near-synchronous partners fitted jointly (pairFit)
 

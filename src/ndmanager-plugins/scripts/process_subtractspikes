@@ -1622,11 +1622,14 @@ def plan_model_fits(grp, subsample_shift=True, pair_fit=False,
             # close, so what that fit gains is the spike's own shape
             # variability -- exactly what a similar-footprint partner
             # template can be fitted to when no partner is there.
-            selfB = np.stack([_shift_time(T, L).ravel() for L in range(-pair_max_lag, pair_max_lag + 1)
-                              if abs(L) >= 2])
-            Js, _, _, _, cs = joint(x, t, d, selfB, (selfB * selfB).sum(1), np.zeros(len(selfB), bool))
-            if PAIR_GAIN_MIN <= cs <= PAIR_GAIN_MAX:
-                dctrl = max(dctrl, (J1 - Js) / max(s2, 1e-9))
+            # (none at a maximum lag of 1: the sign-flipped control stands alone)
+            self_lags = [L for L in range(-pair_max_lag, pair_max_lag + 1) if abs(L) >= 2]
+            if self_lags:
+                selfB = np.stack([_shift_time(T, L).ravel() for L in self_lags])
+                Js, _, _, _, cs = joint(x, t, d, selfB, (selfB * selfB).sum(1),
+                                        np.zeros(len(selfB), bool))
+                if PAIR_GAIN_MIN <= cs <= PAIR_GAIN_MAX:
+                    dctrl = max(dctrl, (J1 - Js) / max(s2, 1e-9))
             pending.append((i, cid, (J1 - J2) / max(s2, 1e-9), m, a2, b2, c2, dctrl, T, D))
     if pair_fit and pending:
         # One threshold per host unit, from its own control fits: units differ
