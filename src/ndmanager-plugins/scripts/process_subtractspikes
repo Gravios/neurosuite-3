@@ -96,7 +96,7 @@
 #//  Usage
 #//  -----
 #//  process_subtractspikes -n nChannels [-b nBits] [-s samplingRate]
-#//      [--no-burst-correction] [--no-subsample-shift] [--cleaned-spk]
+#//      [--no-burst-correction] [--no-subsample-shift] [--in-place] [--cleaned-spk]
 #//      [--pair-fit [--pair-max-lag L] [--pair-fpr F]] [--min-template-spikes N]
 #//      [--burst-isi-threshold-ms T] [--min-exp-spikes N]
 #//      [--exp-terms K] [--min-clean-frac F] [--chunk-frames N]
@@ -200,6 +200,11 @@ def build_parser():
     p.add_argument('--pair-fpr', type=float, default=1e-3, metavar='F',
                    help='share of the control (sign-flipped partners) '
                         'above the acceptance threshold (default 1e-3)')
+    p.add_argument('--in-place', action='store_true',
+                   help='subtract into the input file itself and rename it to '
+                        'OUTPUT (no copy: one recording on disk instead of two). '
+                        'While it runs the file is OUTPUT.partial; if the run '
+                        'fails, that file is neither the input nor the output.')
     p.add_argument('--cleaned-spk', action='store_true',
                    help='model mode: also write each group\'s collision-'
                         'cleaned windows, X.spk.<method>_dc.N (every other '
@@ -1937,6 +1942,12 @@ def check_args(args) -> str | None:
         return f'--pair-max-lag must be at least 1, got {args.pair_max_lag}'
     if not 0.0 < args.pair_fpr < 1.0:
         return f'--pair-fpr must lie between 0 and 1, got {args.pair_fpr}'
+    if os.path.abspath(args.input_dat) == os.path.abspath(args.output_dat):
+        return 'input and output are the same file (use --in-place with a new output name)'
+    if args.in_place and os.path.exists(args.output_dat):
+        return f'--in-place: {args.output_dat} exists already'
+    if args.in_place and os.path.exists(args.output_dat + '.partial'):
+        return f'--in-place: {args.output_dat}.partial exists (an interrupted run); remove it first'
     return None
 
 
@@ -2013,14 +2024,6 @@ def main():
                       f'[0, {nChannels-1}]', file=sys.stderr)
                 sys.exit(1)
 
-    print(f'process_subtractspikes: copying '
-          f'{os.path.basename(args.input_dat)} → '
-          f'{os.path.basename(args.output_dat)} …', file=sys.stderr)
-    shutil.copy2(args.input_dat, args.output_dat)
-
-    out_mm = np.memmap(args.output_dat, dtype=dtype, mode='r+',
-                       shape=(nTotalSamples, nChannels))
-
     groups = []
     for g_idx, (resfile, spkfile, clufile, channels, nSamples, peakSample,
                 drift_path, strip_set, strip_mode) in \
@@ -2055,8 +2058,6 @@ def main():
             groups.append(grp)
         except RuntimeError as exc:
             print(f'process_subtractspikes: {exc}', file=sys.stderr)
-            del out_mm
-            os.remove(args.output_dat)
             sys.exit(1)
 
     if args.subtraction_mode == 'model':
@@ -2073,6 +2074,22 @@ def main():
                     pair_max_lag=args.pair_max_lag, pair_fpr=args.pair_fpr,
                     min_template_spikes=args.min_template_spikes)
 
+    # ── the output: a copy of the input, or the input itself (--in-place) ──
+    # Made only now, after every model is built and every fit planned, so a
+    # failure before this point leaves the input untouched and no output.
+    work = args.output_dat + '.partial' if args.in_place else args.output_dat
+    if args.in_place:
+        print(f'process_subtractspikes: in place: '
+              f'{os.path.basename(args.input_dat)} → {os.path.basename(work)} …',
+              file=sys.stderr)
+        os.replace(args.input_dat, work)
+    else:
+        print(f'process_subtractspikes: copying '
+              f'{os.path.basename(args.input_dat)} → '
+              f'{os.path.basename(args.output_dat)} …', file=sys.stderr)
+        shutil.copy2(args.input_dat, work)
+    out_mm = np.memmap(work, dtype=dtype, mode='r+', shape=(nTotalSamples, nChannels))
+
     try:
         subtract_all_groups_chunked(out_mm, groups, nChannels, dtype,
                                      args.chunk_frames,
@@ -2081,11 +2098,19 @@ def main():
         print(f'process_subtractspikes: {exc}', file=sys.stderr)
         out_mm.flush()
         del out_mm
-        os.remove(args.output_dat)
+        if args.in_place:
+            # The input is partly subtracted: neither it nor the output.
+            print(f'process_subtractspikes: {work} is partly subtracted and '
+                  f'{os.path.basename(args.input_dat)} is gone; rebuild it from the '
+                  f'raw recording (ndm_lineage replay)', file=sys.stderr)
+        else:
+            os.remove(work)
         sys.exit(1)
 
     out_mm.flush()
     del out_mm
+    if args.in_place:
+        os.replace(work, args.output_dat)
     if args.subtraction_mode == 'model' and args.cleaned_spk:
         for spec, grp in zip(group_specs, groups):
             if grp.plan is None:

@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-09 | [process_subtractspikes: --in-place, no second copy of the recording](#2026-12-09--process_subtractspikes---in-place-no-second-copy-of-the-recording) |
 | 2026-12-09 | [process_subtractspikes: clean-up from the code audit](#2026-12-09--process_subtractspikes-clean-up-from-the-code-audit) |
 | 2026-12-09 | [ndm_stripdat: a fully clean cluster's template is its plain mean](#2026-12-09--ndm_stripdat-a-fully-clean-clusters-template-is-its-plain-mean) |
 | 2026-12-09 | [process_subtractspikes: a named stand-in for clusters too small to model](#2026-12-09--process_subtractspikes-a-named-stand-in-for-clusters-too-small-to-model) |
@@ -523,6 +524,28 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-09 — process_subtractspikes: --in-place, no second copy of the recording
+
+`process_subtractspikes --in-place` subtracts into the input recording itself and renames it to the output name. There is no copy, so one recording is on disk instead of two. While the run lasts the file is `OUTPUT.partial`. If the run fails, that file is neither the input nor the output, and the message says to rebuild it from the raw recording. This is the base of the two-`.dat` limit for multi-round cleaning (next commits). The output is now made only after every model is built and every fit planned. A failure before that point therefore leaves the input untouched and no output, in both forms.
+
+<details>
+<summary>Details</summary>
+
+- Refused before any file is touched:
+  - the same file as input and output;
+  - `--in-place` with an existing output;
+  - `--in-place` with a leftover `OUTPUT.partial`.
+
+**Checked.** `test_subtractspikes_options.py`:
+- `--in-place` turns `w.dat` into `w2.dat`, byte for byte the output of the copying run, with no `.partial` left.
+- It refuses an existing output and leaves the input.
+- NEGATIVE CONTROL: without the option the input is unchanged.
+
+The other subtraction tests pass.
+
+</details>
+
 
 ## 2026-12-09 — process_subtractspikes: clean-up from the code audit
 

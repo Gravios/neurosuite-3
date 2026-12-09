@@ -17,6 +17,9 @@ process_subtractspikes: option edge cases (model mode).
     NEGATIVE CONTROL: a cluster below --min-clean-frac gets the trimmed mean.
   - impossible option combinations stop before the output is written;
     NEGATIVE CONTROL: the edge values that can run (lag 1, fpr just under 1) run.
+  - --in-place writes the same output as a copy, from the input itself (no
+    second recording on disk), and refuses an existing output;
+    NEGATIVE CONTROL: without it the input is left as it was.
   - .pairs names each partner's electrode group by its number, also when a
     group without a .clu comes first; NEGATIVE CONTROL: that group has none.
 """
@@ -163,6 +166,26 @@ def main():
                   f"{' '.join(flags)}: refused before copying ({err.strip().splitlines()[-1]})")
         rc, _ = run(d, "ok.dat", [spec], "--pair-fit", "--pair-max-lag", "1", "--pair-fpr", "0.999")
         check(rc == 0, "NEGATIVE CONTROL: --pair-max-lag 1 --pair-fpr 0.999 runs")
+
+    print("--in-place")
+    with tempfile.TemporaryDirectory() as d:
+        x, times, lab, *_ = PF.recording(5)
+        x.tofile(f"{d}/s.dat")
+        spec = write_group(d, x, times, lab)
+        rc, _ = run(d, "copy.dat", [spec])
+        same = open(f"{d}/s.dat", "rb").read() == x.tobytes()
+        check(rc == 0 and same, "NEGATIVE CONTROL: without --in-place the input is unchanged")
+        x.tofile(f"{d}/w.dat")
+        p = subprocess.run([sys.executable, SCRIPT, "-n", str(PF.NCH), "-s", str(PF.SR), "--in-place",
+                            f"{d}/w.dat", f"{d}/w2.dat", spec], capture_output=True, text=True)
+        ok = (p.returncode == 0 and not os.path.exists(f"{d}/w.dat") and not os.path.exists(f"{d}/w2.dat.partial")
+              and open(f"{d}/w2.dat", "rb").read() == open(f"{d}/copy.dat", "rb").read())
+        check(ok, "--in-place: w.dat became w2.dat, byte for byte the copy's output, no .partial left")
+        x.tofile(f"{d}/w.dat")
+        p = subprocess.run([sys.executable, SCRIPT, "-n", str(PF.NCH), "--in-place",
+                            f"{d}/w.dat", f"{d}/w2.dat", spec], capture_output=True, text=True)
+        check(p.returncode == 1 and os.path.exists(f"{d}/w.dat") and "exists already" in p.stderr,
+              "--in-place refuses an existing output and leaves the input")
 
     print(".pairs group numbers")
     with tempfile.TemporaryDirectory() as d:
