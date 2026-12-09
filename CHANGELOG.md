@@ -537,6 +537,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 <summary>Details</summary>
 
 - Updated: the headers of `process_subtractspikes` and `ndm_stripdat`, the `--subtraction-mode` help, the `subtractionMode` comment in `ndm_stripdat`, `doc/ndmanager-plugins/commands/ndm_stripdat.md`, and `doc/workflows/iterative-refinement.md`.
+- The `ndm_stripdat` help in `templates/template.yaml` (the step's help in NDManager) is corrected in the commit after the next one.
 
 **Checked.**
 - 0316 group 7, minutes 30–45: undetected troughs > 1,200 ADU 4–40 samples from a row, after stripping the units:

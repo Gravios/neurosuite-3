@@ -2067,9 +2067,11 @@ programs:
 
         raw     (default)  Subtract the raw .spk.N waveform directly.
                            Near-exact cancellation at spike windows; skips
-                           all template modelling; fast.  Best for the
-                           iterative strip → re-detect workflow because
-                           residuals fall far below detection threshold.
+                           all template modelling; fast.  It also removes
+                           any spike the detector missed inside a stripped
+                           window (a collision partner), so a re-detection
+                           after it finds only spikes away from the stripped
+                           ones; use model when it should find those.
 
         model              Layer 1 (mean template + ISI burst compensation)
                            or Layer 2 (exponential PC1 shape model) with
