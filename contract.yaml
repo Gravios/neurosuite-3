@@ -15,9 +15,9 @@
 # fiber-kit checkout, against fiber-kit's contract.yaml).  Kept flat, in this
 # layout, so both are read without a YAML library.  Changing it is a recipe in
 # doc/dev/RECIPES.md §2.5.
-contract: 6
+contract: 7
 repository: neurosuite-3
-plugin_protocol: 1
+plugin_protocol: 2
 session_schema: '1.1'
 formats:
   pca: {read: 2, write: 2}

@@ -35,11 +35,17 @@ namespace contract {
 
 // Bumped whenever a value below changes, so two contract.yaml files can be
 // compared by one number first.
-inline constexpr int kContractVersion = 6;   // 5: the .pct (pcatree.hpp); 6: the .rsf (neurofileio)
+inline constexpr int kContractVersion = 7;   // 5: the .pct (pcatree.hpp); 6: the .rsf (neurofileio);
+                                             // 7: plugin protocol 2
 
 // The ndm-plugin-protocol this build speaks; ndmanager skips a plugin that
-// declares a newer one.
-inline constexpr int kNdmPluginProtocol = 1;
+// declares a newer one.  2: ndm_start runs pipeline nodes, so a plugin may be
+// given NDM_NODE_PARAMS (its node's own parameters, read before its
+// programs: entry), NDM_NODE, NDM_ROUND and NDM_BASE, may be run on a
+// signal base (<session>-<lineage>.yaml, a link to the session's file), and
+// may exit 12 (paused: ndm_start stops and resumes there later).  A
+// protocol-1 plugin still runs: it just reads its programs: entry.
+inline constexpr int kNdmPluginProtocol = 2;
 
 // parameters.version written into a session YAML.  1.1: the databank key
 // (databank.hpp) names the directory layout of the session's files.

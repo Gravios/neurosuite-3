@@ -167,6 +167,18 @@ does not match is still added, with the details on the console. The `ndm_*` step
 neurosuite-3 decline `--ndm-version` (they exit with an error and run nothing), so Discover
 does not list them; NDManager describes them from its own files.
 
+**Protocol 2** (this build) adds what [`ndm_start`](../ndmanager-plugins/commands/ndm_start.md#modes)
+gives a plugin when it runs a pipeline file node by node. A protocol-1 plugin still runs; it
+reads its `programs:` entry as before.
+
+| | |
+|---|---|
+| `NDM_NODE_PARAMS` | a file: `program: <name>`, then `<parameter><TAB><value>` per line — the node's own parameters, to be read before the plugin's `programs:` entry (an empty value does not count); only when the name matches the plugin |
+| `NDM_NODE` | the step's key, `<node>[@r<round>][#<rows>]` |
+| `NDM_ROUND` | the loop round, empty outside a loop |
+| `NDM_BASE` | the [signal base](../ndmanager-plugins/commands/ndm_lineage.md) it runs on; the plugin is called with `<base>.yaml`, a link to the session's parameter file |
+| exit 12 | paused: `ndm_start` stops the run and resumes it at this step later (exit 10 = outputs exist and 11 = inputs missing as before; any other non-zero exit stops the steps that depend on it) |
+
 ### Editing a plugin's parameters
 
 The parameter table edits like a spreadsheet: double-click a cell, press F2, or just start

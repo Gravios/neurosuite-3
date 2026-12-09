@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-09 | [Plugin protocol 2: node parameters, rounds, signal bases and pauses (contract 7)](#2026-12-09--plugin-protocol-2-node-parameters-rounds-signal-bases-and-pauses-contract-7) |
 | 2026-12-09 | [ndmanager: the Pipeline tab edits multi-nodes, loops and gates](#2026-12-09--ndmanager-the-pipeline-tab-edits-multi-nodes-loops-and-gates) |
 | 2026-12-09 | [ndm_start: pipeline files run node by node, with multi-nodes, loops and gates](#2026-12-09--ndm_start-pipeline-files-run-node-by-node-with-multi-nodes-loops-and-gates) |
 | 2026-12-09 | [Signal bases: a cleaned recording named by its history, at most two on disk](#2026-12-09--signal-bases-a-cleaned-recording-named-by-its-history-at-most-two-on-disk) |
@@ -527,6 +528,27 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-09 — Plugin protocol 2: node parameters, rounds, signal bases and pauses (contract 7)
+
+The ndm plugin protocol is now **2** (contract 7). What protocol 2 adds is what `ndm_start` gives a plugin when it runs a pipeline file node by node:
+- `NDM_NODE_PARAMS`, the node's own parameters, to be read before the plugin's `programs:` entry;
+- `NDM_NODE`, `NDM_ROUND` and `NDM_BASE`;
+- the plugin may be run on a signal base (`<session>-<lineage>.yaml`);
+- exit 12 means paused.
+
+ndmanager accepts protocol-2 plugins (fiber-kit's `ndm_fiber-kit` declares it in the matching fiber-kit release); protocol-1 plugins still run.
+
+<details>
+<summary>Details</summary>
+
+- `kNdmPluginProtocol` 1 → 2 and `kContractVersion` 6 → 7 in `core/version_contract.hpp`, and `contract.yaml` `plugin_protocol: 2`, `contract: 7`.
+- Docs: ndmanager README, *Discover Plugins*, "Protocol 2".
+
+**Checked.** `ctest -R 'core_test_contract|core_shared_contract'` passes. With a fiber-kit checkout, `core_shared_contract` agrees once fiber-kit's contract 7 is in (the fiber-kit patch of the same day).
+
+</details>
+
 
 ## 2026-12-09 — ndmanager: the Pipeline tab edits multi-nodes, loops and gates
 
