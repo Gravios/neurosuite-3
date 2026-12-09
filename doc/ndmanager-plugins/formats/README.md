@@ -8,9 +8,9 @@ naming scheme, `SESSION.<type>.<method>.N` — start with
 
 | File | Description |
 |---|---|
-| [`.dat` / `.fil` / `.lfp`](dat.md) | Interleaved int16 signals (wide-band, filtered, LFP; also `-spkclean.dat`, `.emgclean`, slices) |
+| [`.dat` / `.fil` / `.lfp`](dat.md) | Interleaved int16 signals (wide-band, filtered, LFP; also the cleaned signal bases `-e.dat`, `-es1.dat` ([`ndm_lineage`](../commands/ndm_lineage.md)), `.emgclean`, slices) |
 | [`.px<stream>`](pxstream.md) | Extra Plexon continuous streams (`.pxai`, `.pxfp`, …) |
-| [EMG files](emg.md) | `-emgclean.dat`, `.emg.<probe>`, the flat component, envelope, bursts, events and metadata from `ndm_extractemg` |
+| [EMG files](emg.md) | `-e.dat` (`-emgclean.dat` with `naming: legacy`), `.emg.<probe>`, the flat component, envelope, bursts, events and metadata from `ndm_extractemg` |
 
 ## Spikes and clusters
 

@@ -128,6 +128,12 @@ file; nodes are sorted with Kahn's algorithm, ties in file order):
   moves the state and `B.ndm.<name>.gates` to `*.prev`, so the gates pause
   again). A step that fails or lacks its inputs stops the steps that depend
   on it; the others still run, and `ndm_start` exits 1 (before a pause's 12).
+- **Limits.**
+  - The per-session plugins (below) still run once per type, with the
+    `programs:` values: their nodes' own parameters, rows and loops do not
+    apply.
+  - ndmanager's Plugins tab (and **Apply**) shows one entry per plugin, with
+    the first node's values; the run uses each node's own.
 
 ```yaml
 nodes:

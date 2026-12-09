@@ -18,7 +18,7 @@ the session's `SESSION.yaml`; the command pages have the details and
         ▼
  SESSION.dat ─────────────────────────────┐
         │  2  ndm_setupgroups  (probes: → channel groups)      ndm_lfp → SESSION.lfp
-        │     [ndm_extractemg → SESSION.emgclean]               ndm_slicebinary → excerpts
+        │     [ndm_extractemg → SESSION-e.dat]                  ndm_slicebinary → excerpts
         │  3  ndm_hipass  or  ndm_bandpass
         ▼
  SESSION.fil
@@ -74,8 +74,9 @@ one sort uses the same one. See [file naming](formats/naming.md).
   `SESSION.lfp`; [`ndm_slicebinary`](commands/signal-processing.md) cuts
   channel subsets out of any binary.
 - Optional: [`ndm_extractemg`](commands/ndm_extractemg.md) removes the EMG
-  component (`SESSION.emgclean`) and writes EMG events; filter the cleaned
-  signal with `inputExtension: emgclean`.
+  component into the [signal base](commands/ndm_lineage.md) `SESSION-e`
+  (`SESSION-e.dat`) and writes EMG events; the next steps run on it as
+  `SESSION-e` (or read it with `inputExtension: emgclean`).
 
 ## 3. Filter
 
@@ -108,7 +109,7 @@ alignment before PCA: [`ndm_alignspikes`](commands/alignment.md).
 | Goal | Steps |
 |---|---|
 | find spikes missed by detection | [`ndm_reextractspikes`](commands/ndm_reextractspikes.md) (masked second pass, shadow clusters) → [`ndm_subcluster_unmatched`](commands/ndm_subcluster_unmatched.md) |
-| subtract sorted units and detect again | [`ndm_stripdat`](commands/ndm_stripdat.md) → `SESSION-spkclean.dat` → [`ndm_redetectspikes`](commands/ndm_redetectspikes.md) → re-run 5 |
+| subtract sorted units and detect again | [`ndm_stripdat`](commands/ndm_stripdat.md) → `SESSION-s1.dat` (`SESSION-es1.dat` after the EMG step, in place) → [`ndm_redetectspikes`](commands/ndm_redetectspikes.md), or steps 3–5 on the new base; two rounds from one pipeline file: [two-round cleaning](../workflows/two-round-cleaning.md) |
 | separate overlapping spikes | [`ndm_decomposecollisions`](commands/ndm_decomposecollisions.md) → `.col`, `.eap`, `.tcl` ([`process_initeap`](commands/process_initeap.md) seeds the template classes) |
 | spike positions on the shank | [`ndm_localise`](commands/ndm_localise.md) → `.loc` |
 | realign spikes within clusters | Klusters ▸ Realign Spikes, or fiber-kit `fiber-realign`; then [`ndm_refeaturize`](commands/pca.md) if the features were not rewritten |

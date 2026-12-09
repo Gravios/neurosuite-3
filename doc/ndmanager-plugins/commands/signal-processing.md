@@ -15,7 +15,8 @@ directory's name) as its only argument, and reads `nChannels`, `nBits` and
 one stops the step with an error (exit 1). Only when the parameter is unset and
 the default input is missing does the step print "skipping this step" and exit
 11. `emgclean` reads the EMG-cleaned recording: `ndm_extractemg` links
-`SESSION.emgclean` to the `SESSION-emgclean.dat` it writes. See
+`SESSION.emgclean` to the `SESSION-e.dat` it writes (`SESSION-emgclean.dat`
+with `naming: legacy`). See
 [parameters](../parameters.md) for how `inputExtension` is resolved.
 
 ---
@@ -165,7 +166,7 @@ and the second one skips with exit 10. For a linear band-pass, use
 ndm_lfp [session.yaml]
 ```
 
-**Input:** `SESSION.dat`, `SESSION-spkclean.dat`, or `SESSION.<inputExtension>`
+**Input:** `SESSION.dat`, the newest spike-cleaned signal base (`SESSION-es1s2.dat`, …), `SESSION-spkclean.dat`, or `SESSION.<inputExtension>`
 
 **Output:** `SESSION.lfp`
 
@@ -310,7 +311,8 @@ dot-component, so opening `SESSION.lfp.slice.shank0` looks for
 
 - [`.dat` / `.lfp` / `.fil`](../formats/dat.md)
 - [Spike detection](spike-detection.md) — reads the `.fil`
-- [`ndm_stripdat`](ndm_stripdat.md) — writes `SESSION-spkclean.dat`
+- [`ndm_stripdat`](ndm_stripdat.md) — writes the spike-cleaned signal base (`SESSION-s1.dat`, `SESSION-es1.dat`; `SESSION-spkclean.dat` with `naming: legacy`)
+- [`ndm_lineage`](ndm_lineage.md) — signal bases and their history
 - [Channel manipulation](channel-manipulation.md) — `ndm_extractchannels`, `ndm_resample`
 
 ---

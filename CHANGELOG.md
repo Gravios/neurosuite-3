@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-09 | [Docs: cleaned recordings by signal base; the limits of pipeline files](#2026-12-09--docs-cleaned-recordings-by-signal-base-the-limits-of-pipeline-files) |
 | 2026-12-09 | [ndm_stripdat: an in-place round removes its .fil (retireFil)](#2026-12-09--ndm_stripdat-an-in-place-round-removes-its-fil-retirefil) |
 | 2026-12-09 | [Pipelines: a row's values only through ${name}; keys without inherited row paths](#2026-12-09--pipelines-a-rows-values-only-through-name-keys-without-inherited-row-paths) |
 | 2026-12-09 | [ndm_start exits 1 on failed steps; ndm_stripdat and ndm_lineage clean-up](#2026-12-09--ndm_start-exits-1-on-failed-steps-ndm_stripdat-and-ndm_lineage-clean-up) |
@@ -536,6 +537,30 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-09 — Docs: cleaned recordings by signal base; the limits of pipeline files
+
+The docs now name the cleaned recordings by their signal bases (`SESSION-e.dat`, `SESSION-es1.dat`). Before, `pipeline.md`, the formats index, the databank table, the `ndm_lfp` input line and `ndm_redetectspikes` still said `-spkclean.dat` and `-emgclean.dat`, the names that only `naming: legacy` writes now.
+
+Two limits of pipeline files are now written down, in `ndm_start.md` (*Limits*) and the ndmanager README:
+- per-session plugins still run once per type with the `programs:` values;
+- the Plugins tab (Apply) shows the first node's values, while the run uses each node's own.
+
+<details>
+<summary>Details</summary>
+
+- `pipeline.md`:
+  - the overview drawing and step 2: `SESSION-e.dat`;
+  - §6: `SESSION-s1.dat` / `-es1.dat`, and a link to the two-round workflow.
+- `formats/README.md`, `formats/databank.md`.
+- `commands/signal-processing.md`: `emgclean`, the `ndm_lfp` input line, See also.
+- `commands/ndm_redetectspikes.md`: title, steps, workflow.
+- From the code audit `claude/rounds-pipeline-audit-2026-12-09`: I3, I4 (documented), I9.
+
+**Checked.** `test_docs.py` (links), `test_manpages.py`, `scripts/lint.sh`.
+
+</details>
+
 
 ## 2026-12-09 — ndm_stripdat: an in-place round removes its .fil (retireFil)
 

@@ -456,6 +456,11 @@ A **Gate** node (*Control* in the palette, [`ndm_gate`](../ndmanager-plugins/com
 pauses the run until curation is done; its **Release gate** button releases every key of that
 gate that is waiting, in the gates of the pipeline on screen (`<session>.ndm.<name>.gates`, `<name>` from the file last loaded or saved; `default` before).
 
+Each node's own parameters reach its plugin when `ndm_start` runs a pipeline file. The
+Plugins tab (and **Apply**) still shows one entry per plugin, with the first node's values,
+and the per-session plugins (`ndm_ncs2dat`, …) run once per plugin with those
+([`ndm_start`](../ndmanager-plugins/commands/ndm_start.md), *Limits*).
+
 `ndmanager --pipeline-check IN OUT [PNG]` reads a pipeline file, draws it (to PNG) and writes it
 to OUT, without a window (`QT_QPA_PLATFORM=offscreen`); the load warnings go to stderr.
 

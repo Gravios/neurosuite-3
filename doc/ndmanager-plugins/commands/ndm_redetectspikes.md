@@ -1,4 +1,4 @@
-# `ndm_redetectspikes` — second-round detection on the spike-stripped recording (`-spkclean.dat` → `.res`/`.spk`/`.clu`)
+# `ndm_redetectspikes` — second-round detection on the spike-stripped recording (`-es1.dat` → `.res`/`.spk`/`.clu`)
 
 ## Synopsis
 
@@ -19,9 +19,9 @@ the new spikes merged in; `session.fet.N` deleted
 Finds spikes that were hidden under larger, already-sorted spikes and adds
 them to the existing sort:
 
-1. High-pass filters `session-spkclean.dat` with the median filter
-   (`process_medianfilter`, half-window `windowHalfLength`) into a temporary
-   `session-spkclean.fil`. This is always the median filter, whatever
+1. High-pass filters the cleaned recording (here `session-es1.dat`) with the
+   median filter (`process_medianfilter`, half-window `windowHalfLength`) into
+   a temporary `session-es1.fil`. This is always the median filter, whatever
    `filter` the `ndm_hipass` block selects.
 2. Computes per-channel thresholds with `process_medianthreshold` over
    `[start, start+duration)` of that file, multiplied by `thresholdFactor`,
@@ -35,7 +35,7 @@ them to the existing sort:
    deleted, since spike count and order have changed.
 
 The temporary `.fil` and per-group detection files are removed;
-`session-spkclean.dat` is kept. If no group gains a spike, the script reports
+the cleaned recording is kept. If no group gains a spike, the script reports
 it and exits 0.
 
 All per-group files use the **untagged** names (`session.res.N`,
@@ -76,7 +76,7 @@ A missing mandatory value stops the script with an error (exit 1).
 ```bash
 ndm_klustakwik session.yaml      # initial sort
 # (Klusters — curate)
-ndm_stripdat session.yaml        # subtract trusted clusters → session-spkclean.dat
+ndm_stripdat session.yaml        # subtract trusted clusters → session-s1.dat
 ndm_redetectspikes session.yaml  # detect missed spikes, merge as cluster 0
 ndm_pca session.yaml             # rebuild features
 ndm_klustakwik session.yaml      # re-sort the merged set
