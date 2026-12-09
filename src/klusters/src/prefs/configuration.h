@@ -115,6 +115,11 @@ public:
     void setRealignVerbose(bool b)        {realignVerbose = b;}
     void setReextractSpikesOnSave(bool b) {reextractSpikesOnSave = b;}
     void setRealignFromAnySpace(bool b)   {realignFromAnySpace = b;}
+    /** Realign Spikes and Clusters > Realign also align the noise (0) and artifact (1)
+     *  clusters, each spike on its own peak on its own largest channels (--align-peak). */
+    void setRealignNoiseArtifact(bool b)  {realignNoiseArtifact = b;}
+    /** Those channels: how many per spike, 0 = all. */
+    void setRealignNoiseTopChannels(int n) {realignNoiseTopChannels = qBound(0, n, 256);}
     void setSupersampleMode(int m)        {supersampleMode = (m == 2 || m == 4) ? m : 0;}
     void setSupersampleInterp(int i)      {supersampleInterp = (i >= 0 && i <= 2) ? i : 2;}
     void setMatrixFollowSelection(bool b) {matrixFollowSelection = b;}
@@ -282,6 +287,8 @@ public:
     bool   getReextractSpikesOnSave() const {return reextractSpikesOnSave;}
     bool   getSyncFeatureSpaceOnSwitch() const {return syncFeatureSpaceOnSwitch;}
     bool   getRealignFromAnySpace() const {return realignFromAnySpace;}
+    bool   getRealignNoiseArtifact() const {return realignNoiseArtifact;}
+    int    getRealignNoiseTopChannels() const {return realignNoiseTopChannels;}
     int    getSupersampleMode() const     {return supersampleMode;}      // 0 off, 2, 4: the space built and shown when a session opens
     bool   getSupersampleEnabled() const  {return supersampleMode > 0;}
     bool   getSupersampleAdopt() const    {return supersampleAdopt;}
@@ -585,6 +592,8 @@ private:
     bool    reextractSpikesOnSave;  // re-extract .spk from .fil at save (off)
     bool    syncFeatureSpaceOnSwitch = false;  // re-extract + re-project a feature space when switching to it (off)
     bool    realignFromAnySpace = true;        // realign/nudge from any space; other spaces follow moved spikes (on)
+    bool    realignNoiseArtifact = false;      // realign the noise / artifact clusters too, spike by spike (off)
+    int     realignNoiseTopChannels = 2;       // ... on each spike's this many largest channels (0: all)
     int     supersampleMode = 0;               // 0 off, 2, 4: super-sampled waveform spaces (built on open; Spikes > Super-sample); high-end machines only
     bool    supersampleAdopt = false;          // on open in super-sample mode: Save As under the _U token so realign / nudge run there
     int     supersampleInterp = 2;             // 0 cubic spline, 1 Lanczos-3, 2 smoothing spline (default)

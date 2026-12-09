@@ -2306,7 +2306,9 @@ cluster (ID above 1) of the active display at once, with the settings in
 Realign** (`Shift+P`; **Spikes → Align All Clusters** before 2026-12-03) runs
 the same alignment, with the same
 settings (including the Parameters toolbar's top-channels box and the
-post-alignment mode), over every cluster except 0 and 1 of the layer shown:
+post-alignment mode), over every cluster except 0 and 1 of the layer shown
+(those too, spike by spike, with the preference described in
+[The noise and artifact clusters](#the-noise-and-artifact-clusters)):
 the parents in the parent view, and in the child view every child of every
 parent, each aligned to its own template (the view stays on the children). Before 2026-10-21 it
 always added the PCA refine pass whatever the mode, so its results differed
@@ -2334,6 +2336,34 @@ changes anything:
   and this realign are one undo step, as before.
 - **Spikes → Realign Spikes** and **Clusters → Realign** are not limited: they
   realign whole clusters of any size.
+
+### The noise and artifact clusters
+
+The noise (0) and artifact (1) clusters hold many units' spikes, so their mean
+waveform is no template to align to, and by default the realign leaves them
+alone. With **Edit → Preferences → Curation → Realignment → Also align the
+noise and artifact clusters, spike by spike, on each spike's largest
+channels** on (off by default), they are aligned **each spike on its own
+peak**:
+
+1. The spike's channels are ranked by their largest |amplitude| and the
+   **N** largest kept (the box beside the check box; 2 by default, *all* =
+   every channel of the group). Each spike has its own N channels.
+2. Its peak is the sample where the sum of |amplitude| over those channels
+   is largest, searched within ±*Max shift* of the peak sample (*Max shift*
+   0: half the peak position, as for the other clusters), so a larger spike
+   near the window's edge does not take it.
+3. The spike is moved so that peak lands on the peak sample, and re-cut and
+   re-projected like any realigned spike.
+
+**Spikes → Realign Spikes** aligns cluster 0 or 1 this way when no other
+cluster is shown; **Clusters → Realign** aligns them first, then the other
+clusters with their usual settings (its question says so). The threshold,
+passes, correlation window, post-alignment mode and the toolbar's
+top-channels box do not apply to them. The automatic realign after an edit
+never touches them. Argument form: `--align-peak --topchannels N`. With the
+preference off, Realign Spikes on cluster 0 or 1 does nothing and says so in
+the status bar.
 
 ### How it works
 
@@ -2418,7 +2448,8 @@ low-scoring spikes of a cluster stay behind while the rest move), *Iterations*,
 Template energy, with its half-width; the collision guard described above) and
 an optional post-alignment pass (PCA projection refine, RMS circular recenter,
 per-spike centroid). The same page can realign a cluster automatically after
-each merge.
+each merge, and align the noise and artifact clusters spike by spike (see
+[above](#the-noise-and-artifact-clusters)).
 
 </details>
 
@@ -2521,7 +2552,7 @@ described by its tooltip.
 | | Cluster view | Time lines, t-SNE, template projection scope, density heatmap |
 | | Waveform view | Default gain, channel positions |
 | | Matrices | Showing and updating the matrix displays, error-matrix compute, template matrix metric and slider, drift-slider limit |
-| Curation | Realignment | Threshold, iterations, maximum shift, post-alignment, realigning after a merge and from any feature space |
+| Curation | Realignment | Threshold, iterations, maximum shift, post-alignment, realigning after a merge and from any feature space, the noise and artifact clusters spike by spike |
 | | Splitting | DipSplit and the KNN voting split |
 | | Merging | The recommended-merges panel and Auto-Merge |
 | | Cluster order | Reorder by similarity, median or mean waveforms for the waveform sorts, renumbering after cluster edits |

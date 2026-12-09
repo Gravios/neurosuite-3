@@ -7894,6 +7894,13 @@ QString KlustersApp::buildRealignArgs(){
     return a;
 }
 
+QString KlustersApp::buildRealignNoiseArgs() const {
+    QString a = QStringLiteral("--align-peak --topchannels %1").arg(configuration().getRealignNoiseTopChannels());
+    if (configuration().getRealignMaxShift() > 0)
+        a += QString(" --maxshift %1").arg(configuration().getRealignMaxShift());
+    return a;
+}
+
 void KlustersApp::slotUpdateDimensionY(int dimensionYValue){
     if(!isInit)updateDimensions(dimensionX->value(),dimensionYValue);
 }

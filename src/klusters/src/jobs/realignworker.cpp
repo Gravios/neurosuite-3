@@ -78,7 +78,8 @@ void RealignWorker::run()
             int nsh = 0;
             bool ok = false;
             try {
-                ok = doc->realignSpikes(id, logOut, nsh, liveLog, args,
+                const QString& idArgs = (id <= 1 && !noiseArgs.isEmpty()) ? noiseArgs : args;
+                ok = doc->realignSpikes(id, logOut, nsh, liveLog, idArgs,
                                           nullptr, nullptr, nullptr);
             } catch (const std::bad_alloc& e) {
                 std::fprintf(stderr, "ERROR: out of memory — %s\n",

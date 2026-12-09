@@ -108,6 +108,9 @@ const QList<PrefSpec>& Configuration::prefTable()
         t << pref("General", "reextractSpikesOnSave", &Configuration::reextractSpikesOnSave, false).on("reextractSpikesOnSaveCheckBox");
         t << pref("General", "syncFeatureSpaceOnSwitch", &Configuration::syncFeatureSpaceOnSwitch, false).on("syncFeatureSpaceOnSwitchCheckBox");
         t << pref("General", "realignFromAnySpace", &Configuration::realignFromAnySpace, true).on("realignFromAnySpaceCheckBox");
+        t << pref("General", "realignNoiseArtifact", &Configuration::realignNoiseArtifact, false).on("realignNoiseArtifactCheckBox");
+        t << prefVia("General", "realignNoiseTopChannels", &Configuration::realignNoiseTopChannels, 2,
+                     &Configuration::setRealignNoiseTopChannels).on("realignNoiseTopChannelsSpinBox");   // 0 .. 256, in the setter
         t << prefVia("General", "supersampleMode", &Configuration::supersampleMode, 0, &Configuration::setSupersampleMode).on("supersampleModeCombo", { 0, 2, 4 });
         t << pref("General", "supersampleAdopt", &Configuration::supersampleAdopt, false).on("supersampleAdoptCheckBox");
         t << prefVia("General", "supersampleInterp", &Configuration::supersampleInterp, 2, &Configuration::setSupersampleInterp).on("supersampleInterpCombo");

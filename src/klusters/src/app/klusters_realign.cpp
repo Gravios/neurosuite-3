@@ -144,15 +144,23 @@ void KlustersApp::slotRealignSpikes()
         return;
     }
 
-    // Use the first cluster currently shown in the active view.
+    // Use the first cluster currently shown in the active view; the noise (0) or
+    // artifact (1) cluster when no other is shown and the preference aligns them.
     const QList<int>& shown = activeView()->clusters();
     int clusterId = -1;
     for (int c : shown) {
         if (c > 1) { clusterId = c; break; }
     }
+    if (clusterId < 0 && configuration().getRealignNoiseArtifact())
+        for (int c : shown)
+            if ((c == 0 || c == 1) && doc->clusterHasMembers(c)) { clusterId = c; break; }
     if (clusterId < 0) {
         QMessageBox::information(this, tr("Realign Spikes"),
-            tr("Please select a cluster (cluster > 1) in the active display first."));
+            configuration().getRealignNoiseArtifact()
+                ? tr("Please select a cluster in the active display first.")
+                : tr("Please select a cluster (cluster > 1) in the active display first.  "
+                     "The noise and artifact clusters are aligned only with Preferences > Realignment > "
+                     "\"Also align the noise and artifact clusters\" on."));
         return;
     }
 
@@ -176,6 +184,12 @@ void KlustersApp::slotRealignSpikes()
 // from a child-layer edit to a parent-view flip.
 void KlustersApp::startRealignForCluster(int clusterId, std::vector<int64_t> partRows)
 {
+    // The noise (0) and artifact (1) clusters only with the preference on.
+    if (clusterId <= 1 && !configuration().getRealignNoiseArtifact()) {
+        statusBar()->showMessage(tr("The noise and artifact clusters are aligned only with Preferences > Realignment > "
+                                    "\"Also align the noise and artifact clusters\" on."), 6000);
+        return;
+    }
     // The shown space's working copies in place, right before the job starts
     // (after any confirmation): realign runs IN the shown space; every other
     // space follows when it is done (returnFromRealignSpace).
@@ -188,6 +202,8 @@ void KlustersApp::startRealignForCluster(int clusterId, std::vector<int64_t> par
         doc->setRealignParts(std::move(parts));
     }
     realignArgs = buildRealignArgs();   // saved mode + top-ch gate
+    // The noise (0) and artifact (1) clusters: each spike on its own peak.
+    const QString jobArgs = clusterId <= 1 ? buildRealignNoiseArgs() : realignArgs;
     // A child (the child view is showing it): remember so the completion lands
     // in the child palette and the extrema pass takes its PARENT (the doc's
     // refeaturize is parent-keyed).  The doc side resolves the id in the active
@@ -215,7 +231,7 @@ void KlustersApp::startRealignForCluster(int clusterId, std::vector<int64_t> par
         realignWorker = nullptr;
     }
 
-    enqueueRealignJob(clusterId, realignArgs);
+    enqueueRealignJob(clusterId, jobArgs);
 }
 
 // ---------------------------------------------------------------------------
@@ -277,7 +293,8 @@ void KlustersApp::enqueueRealignJob(int clusterId, const QString& args)
 }
 
 void KlustersApp::startRealignBatchWorker(const QList<int>& clusterIds,
-                                          const QString& launchArgs)
+                                          const QString& launchArgs,
+                                          const QString& noiseArgs)
 {
     // One worker, batch mode: it loops realignSpikes over the whole list in
     // this single thread (see RealignWorker::setBatch / run).  The clusterId
@@ -285,6 +302,7 @@ void KlustersApp::startRealignBatchWorker(const QList<int>& clusterIds,
     auto* worker = new RealignWorker(doc, /*clusterId*/-1, launchArgs);
     worker->setVerbose(configuration().getRealignVerbose());
     worker->setBatch(clusterIds);
+    worker->setNoiseArgs(noiseArgs);
     auto* thread = new QThread(this);
     worker->moveToThread(thread);
 
@@ -597,7 +615,8 @@ void KlustersApp::flushRealignBatchRefresh()
 // ---------------------------------------------------------------------------
 // slotPcaAlignAllClusters
 //
-// Iterates every cluster ID > 1 (skipping noise=0 and artifact=1) and runs
+// Iterates every cluster ID > 1 (noise=0 and artifact=1 only with the preference
+// "Also align the noise and artifact clusters", each spike on its own peak) and runs
 // PCA-centered spike realignment on each, sequentially, using the channel count
 // from the Top-Channels spin box (--topchannels N; 0 = all channels).
 // A single batch worker loops over the list (startRealignBatchWorker); here we
@@ -628,7 +647,8 @@ void KlustersApp::slotPcaAlignAllClusters()
         return;
     }
 
-    // Build the cluster list — skip 0 (noise) and 1 (artifact), and the reserved
+    // Build the cluster list — skip 0 (noise) and 1 (artifact) (added below, aligned per
+    // spike, when the preference says so), and the reserved
     // chunk clusters of a fiber-kit chunk run: each holds every spike of a chunk the
     // run left unsorted, so there is no unit to align them to.  clusterIds()
     // returns a QMap key list, so it's already sorted ascending; we iterate in
@@ -640,6 +660,13 @@ void KlustersApp::slotPcaAlignAllClusters()
             if (id > 1 && !isReservedClusterId(id)) clusters.append(static_cast<int>(id));
         }
     }
+    // The noise and artifact clusters, first, with the preference on: each spike on its own peak.
+    const bool withNoise = configuration().getRealignNoiseArtifact();
+    const QString noiseArgs = withNoise ? buildRealignNoiseArgs() : QString();
+    int nNoise = 0;
+    if (withNoise)
+        for (int id : { 1, 0 })
+            if (doc->clusterHasMembers(id)) { clusters.prepend(id); ++nNoise; }
     if (clusters.isEmpty()) {
         QMessageBox::information(this, tr("Realign"),
             tr("No clusters with id > 1 found in the current document."));
@@ -664,7 +691,10 @@ void KlustersApp::slotPcaAlignAllClusters()
         "Save the document to commit or close without saving to discard "
         "the batch.  Edit > Cancel Running Job (Ctrl+.) stops it after the cluster in progress.")
         .arg(clusters.size())
-        .arg(realignBatchArgs);
+        .arg(realignBatchArgs)
+        + (nNoise > 0 ? tr("\n\nThe noise and artifact clusters (%1 of them) are aligned spike by spike "
+                           "on each spike's largest channels (%2).").arg(nNoise).arg(noiseArgs)
+                      : QString());
     if (QMessageBox::question(this, tr("Realign"),
                               question,
                               QMessageBox::Yes | QMessageBox::No,
@@ -726,7 +756,7 @@ void KlustersApp::slotPcaAlignAllClusters()
     realignRunning = true;
     slotStateChanged(QStringLiteral("realignState"));
     slotStatusMsg(tr("Realign: 0 / %1 clusters …").arg(clusters.size()));
-    startRealignBatchWorker(clusters, realignBatchArgs);
+    startRealignBatchWorker(clusters, realignBatchArgs, noiseArgs);
 }
 
 void KlustersApp::applyRealignResult(bool ok, int /*nShifted*/,

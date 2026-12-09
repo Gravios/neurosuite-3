@@ -2112,6 +2112,10 @@ private:
        suppressed (default plain xcorr), since neither post-pass honours the
        top-channel mask.*/
     QString buildRealignArgs();
+    /**The realign args of the noise (0) and artifact (1) clusters, with the preference
+       "Also align the noise and artifact clusters" on: each spike on its own peak on its
+       own largest channels (--align-peak --topchannels N), within the saved maximum shift.*/
+    QString buildRealignNoiseArgs() const;
 
     /**Scatter plot marker size in pixels — kept in sync with configuration.*/
     int markerSize;
@@ -2344,7 +2348,8 @@ private:
      * Replaces the per-cluster startRealignWorker loop for Clusters > Realign
      * so the ~450ms/cluster orchestration round-trip is paid once.*/
     void startRealignBatchWorker(const QList<int>& clusterIds,
-                                 const QString& launchArgs);
+                                 const QString& launchArgs,
+                                 const QString& noiseArgs = QString());
 
     /**Launch a batch realign of the parent parents an edit just created/modified
      * (drained from KlustersDoc::takeModifiedParents), locking the change-initiating

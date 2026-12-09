@@ -381,6 +381,52 @@
             </property>
            </widget>
           </item>
+          <item row="9" column="0">
+           <layout class="QHBoxLayout" name="realignNoiseArtifactLayout">
+            <item>
+             <widget class="QCheckBox" name="realignNoiseArtifactCheckBox">
+              <property name="text">
+               <string>Also align the noise and artifact clusters, spike by spike, on each spike's largest channels:</string>
+              </property>
+              <property name="toolTip">
+               <string>Realign Spikes (with cluster 0 or 1 shown) and Clusters &gt; Realign also align the noise (0) and artifact (1) clusters.  Such a cluster holds many units' spikes, so its mean is no template: each spike is moved on its own, so that the largest summed |amplitude| of its own N largest channels lands on the peak sample, searched within the maximum shift above (--align-peak).  The other settings above do not apply to them.  The automatic realign after an edit never touches them.  Off by default: the noise and artifact clusters are left where they are.</string>
+              </property>
+              <property name="checked">
+               <bool>false</bool>
+              </property>
+             </widget>
+            </item>
+            <item>
+             <widget class="QSpinBox" name="realignNoiseTopChannelsSpinBox">
+              <property name="toolTip">
+               <string>The number of channels each noise or artifact spike is aligned on: its own largest ones, by peak |amplitude|.  all: every channel of the group.</string>
+              </property>
+              <property name="specialValueText">
+               <string>all</string>
+              </property>
+              <property name="minimum">
+               <number>0</number>
+              </property>
+              <property name="maximum">
+               <number>256</number>
+              </property>
+              <property name="value">
+               <number>2</number>
+              </property>
+             </widget>
+            </item>
+            <item>
+             <spacer name="realignNoiseArtifactSpacer">
+              <property name="orientation">
+               <enum>Qt::Horizontal</enum>
+              </property>
+              <property name="sizeHint" stdset="0">
+               <size><width>20</width><height>20</height></size>
+              </property>
+             </spacer>
+            </item>
+           </layout>
+          </item>
        </layout>
       </widget>
    </item>

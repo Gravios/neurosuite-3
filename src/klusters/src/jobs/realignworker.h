@@ -30,6 +30,10 @@ public:
      *  otherwise dominates a Clusters > Realign. */
     void setBatch(const QList<int>& ids) { clusterIds = ids; }
 
+    /** Batch mode: the args the noise (0) and artifact (1) clusters of the list are aligned
+     *  with (KlustersApp::buildRealignNoiseArgs); empty = the batch's own args. */
+    void setNoiseArgs(const QString& a) { noiseArgs = a; }
+
     /** When true, the per-spike realignment detail is streamed to stderr.  When
      *  false (default) only errors/warnings are surfaced.  Mirrors the
      *  "Verbose alignment logging" preference. */
@@ -72,4 +76,5 @@ private:
     std::atomic<bool> cancelRequested;   ///< set on the GUI thread, read between clusters on the worker's
     bool         verbose{false};   // stream per-spike detail to stderr
     QList<int>   clusterIds;   // non-empty → batch mode (see setBatch)
+    QString      noiseArgs;    // batch mode: the args of clusters 0 and 1 (see setNoiseArgs)
 };

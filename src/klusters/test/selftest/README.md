@@ -50,6 +50,10 @@ from steering the lag: more collided spikes on their true time than with the who
 `test_realign_center_window.py` (the post-alignment centering under that window -- `realignMode`
 in the spec: 1 PCA refine, 2 RMS recenter -- the whole-window RMS recenter carries the collided
 cluster into the collision tail, the windowed one leaves it on its true time),
+`test_realign_noise_artifact.py` (Preferences > Realignment > "Also align the noise and
+artifact clusters" -- `realignNoiseArtifact` / `realignNoiseTopChannels` in the spec: clusters 0
+and 1, each mixing two units, are aligned spike by spike by Realign Spikes and Clusters > Realign;
+off, neither touches them),
 `test_residual_strip_chunks.py` (Strip Residual Outliers per time chunk -- the `residualScan`
 step, `chunkSeconds` -- on a unit that drifts across the probe: the chunked scan finds the
 contaminants a session-wide template hides; small chunks borrow their neighbours; a seed is

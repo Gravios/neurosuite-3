@@ -264,7 +264,7 @@ using RealignKernel = realign_pass::Kernel;   // the weights: realign_pass::kern
 static void parseRealignArgs(const QString& args,
                              int& maxShift, float& minScore, int& nIter,
                              int& nTopChan, bool& pcaRefine, bool& rmsRecenter,
-                             float& rMin, bool& alignCentroid,
+                             float& rMin, bool& alignCentroid, bool& alignPeak,
                              RealignKernel& kernel, int& kernelWidth)
 {
     const QStringList tokens = args.split(QLatin1Char(' '), Qt::SkipEmptyParts);
@@ -296,6 +296,9 @@ static void parseRealignArgs(const QString& args,
         } else if (tok == QStringLiteral("--align-centroid")) {
             // Per-spike reference-free centroid alignment — no value, boolean flag.
             alignCentroid = true;
+        } else if (tok == QStringLiteral("--align-peak")) {
+            // Per-spike peak on the spike's own top channels (--topchannels), no template.
+            alignPeak = true;
         } else if (tok == QStringLiteral("--rmin")
                 && ti + 1 < tokens.size()) {
             bool ok2; float v = tokens[++ti].toFloat(&ok2);
@@ -2079,7 +2082,7 @@ bool KlustersDoc::realignSpikes(int clusterId, QString& logOut, int& nShifted,
     // -----------------------------------------------------------------------
     // Parse configurable parameters from args string.
     // Supported: --threshold F  --iterations N  --maxshift N  --topchannels N
-    //            --pca-refine  --recenter-rms  --rmin F
+    //            --pca-refine  --recenter-rms  --rmin F  --align-centroid  --align-peak
     // Defaults:  threshold=0.10  iterations=2  maxshift=peakSamp/2  rmin=0.40
     // -----------------------------------------------------------------------
     int   maxShift  = std::max(1, peakSamp0 / 2);
@@ -2090,12 +2093,13 @@ bool KlustersDoc::realignSpikes(int clusterId, QString& logOut, int& nShifted,
     bool  rmsRecenter = false; // post-alignment RMS circular group-recenter
     float rMin        = 0.4f;  // min mean-resultant-length to trust the centroid
     bool  alignCentroid = false; // realignMode 3: per-spike reference-free centroid de-jitter (no xcorr)
+    bool  alignPeak = false;     // --align-peak: each spike on its own peak, on its own top channels (no xcorr)
     RealignKernel kernel = RealignKernel::None;   // --kernel: the correlation window (collision guard)
     int   kernelWidth = std::max(2, peakSamp0 / 2);   // --kernel-width, samples each side of the target
     const int autoShift = maxShift;
     const int autoKernelWidth = kernelWidth;
     parseRealignArgs(args, maxShift, minScore, nIter, nTopChan,
-                     pcaRefine, rmsRecenter, rMin, alignCentroid, kernel, kernelWidth);
+                     pcaRefine, rmsRecenter, rMin, alignCentroid, alignPeak, kernel, kernelWidth);
     // The preference's cap is in SAMPLES; in a super-sampled space the search
     // runs in ticks, so the same cap is factor x as many ticks (the automatic
     // cap, peak/2, is already in the space's own ticks).  The kernel width the
@@ -2444,6 +2448,17 @@ bool KlustersDoc::realignSpikes(int clusterId, QString& logOut, int& nShifted,
         nIter = 0;
         log << "  centroid: per-spike reference-free centroid de-jitter (no template)\n";
     }
+    // --align-peak (the noise and artifact clusters): each spike rolled so the peak of its own
+    // summed |amplitude| on its own top channels lands on the alignment sample.  No template:
+    // such a cluster holds many units' spikes, so its mean is nothing to align to.
+    if (alignPeak && !alignCentroid) {
+        realign_pass::peakShifts(wavBuf.data(), N, nChan, nSamp, peakSamp0, maxShift, nTopChan, cumShift);
+        nIter = 0;
+        log << "  peak: each spike on its own peak, on its "
+            << (nTopChan > 0 && nTopChan < nChan ? QString::number(nTopChan) + QStringLiteral(" largest channel(s)")
+                                                 : QStringLiteral("channels (all)"))
+            << ", within +-" << maxShift << " (no template)\n";
+    }
 
     // The xcorr passes themselves are the library's (realign_pass.h): template, pre-roll,
     // top-K mask, correlation window, per-spike lag, roll -- on wavBuf, in place.
@@ -2603,12 +2618,17 @@ bool KlustersDoc::realignSpikes(int clusterId, QString& logOut, int& nShifted,
         const int   nBelow = stats.below, shiftMin = stats.shiftMin, shiftMax = stats.shiftMax;
 
         log << "\n--- Alignment statistics (" << N << " spikes) ---\n";
-        log << "  xcorr score  min=" << QString::number(static_cast<double>(scoreMin), 'f', 3)
-            << "  max="              << QString::number(static_cast<double>(scoreMax), 'f', 3)
-            << "  mean="             << QString::number(static_cast<double>(scoreMean), 'f', 3)
-            << "  (threshold="       << QString::number(static_cast<double>(minScore),  'f', 2) << ")\n";
-        log << "  below threshold: " << nBelow << " / " << N
-            << " (" << QString::number(100.0 * nBelow / N, 'f', 1) << "%) — left unshifted\n";
+        if (alignCentroid || alignPeak) {
+            // No xcorr ran: no score decided whether a spike moved.
+            log << "  no template: every spike aligned on its own waveform\n";
+        } else {
+            log << "  xcorr score  min=" << QString::number(static_cast<double>(scoreMin), 'f', 3)
+                << "  max="              << QString::number(static_cast<double>(scoreMax), 'f', 3)
+                << "  mean="             << QString::number(static_cast<double>(scoreMean), 'f', 3)
+                << "  (threshold="       << QString::number(static_cast<double>(minScore),  'f', 2) << ")\n";
+            log << "  below threshold: " << nBelow << " / " << N
+                << " (" << QString::number(100.0 * nBelow / N, 'f', 1) << "%) — left unshifted\n";
+        }
         if (nShifted > 0) {
             log << "  shift (samples) min=" << shiftMin
                 << "  max=" << shiftMax
@@ -2903,7 +2923,7 @@ bool KlustersDoc::applyRealignBatch(const PendingRealign& batch, bool forward, Q
     // What the application does when a realign job ends (applyRealignResult).
     const int id = batch.clusterId;
     const int parent_ = batch.onChildLayer ? parentOfChild(id) : id;
-    if (parent_ > 0) refeaturizeRealignedClusters(QList<int>{ parent_ });
+    if (parent_ >= 0) refeaturizeRealignedClusters(QList<int>{ parent_ });   // 0: the noise cluster (realigned per spike)
     invalidateWaveformCache(id);
     invalidateCorrelogramCache(id);
     refreshCollisionRows();

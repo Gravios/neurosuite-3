@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-09 | [Klusters: the noise and artifact clusters can be realigned, spike by spike, on each spike's largest channels](#2026-12-09--klusters-the-noise-and-artifact-clusters-can-be-realigned-spike-by-spike-on-each-spikes-largest-channels) |
 | 2026-12-09 | [KiloKlustaKwik links with MSVC: the help text has C linkage](#2026-12-09--kiloklustakwik-links-with-msvc-the-help-text-has-c-linkage) |
 | 2026-12-09 | [KiloKlustaKwik compiles with MSVC: no stderr or class member in an OpenMP clause](#2026-12-09--kiloklustakwik-compiles-with-msvc-no-stderr-or-class-member-in-an-openmp-clause) |
 | 2026-12-08 | [The GUIs on Wayland and over ssh: qt6-wayland installed, INSTALL.md section](#2026-12-08--the-guis-on-wayland-and-over-ssh-qt6-wayland-installed-installmd-section) |
@@ -508,6 +509,28 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-09 — Klusters: the noise and artifact clusters can be realigned, spike by spike, on each spike's largest channels
+
+Realign Spikes and Clusters > Realign left the noise (0) and artifact (1) clusters alone: they hold many units' spikes, so the mean waveform the realign correlates with is no template. A new preference, **Preferences > Realignment > Also align the noise and artifact clusters, spike by spike, on each spike's largest channels** (off by default; N = 2 by default, 0 = all), aligns them **each spike on its own peak**: the sample of the largest summed |amplitude| over that spike's own N largest channels, searched within the maximum shift of the peak sample, is moved onto the peak sample.
+
+<details>
+<summary>Details</summary>
+
+- `realign_pass::peakShifts` (libklustersshared): the per-spike peak alignment, with no template. Klusters' realign takes it as `--align-peak` (with `--topchannels N` and `--maxshift`). The threshold, passes, correlation window, post-alignment mode and the toolbar's top-channels box do not apply to it.
+- **Spikes > Realign Spikes** aligns cluster 0 or 1 this way when no other cluster is shown. **Clusters > Realign** aligns them first, then the other clusters with their usual settings; its question says so. The batch worker takes separate args for clusters 0 and 1 (`RealignWorker::setNoiseArgs`).
+- With the preference off, a realign of cluster 0 or 1 starts nothing and says so in the status bar. The automatic realign after an edit never touches them, either way.
+- The realign log of the two template-free modes (`--align-peak`, and the per-spike centroid `--align-centroid`) no longer reports xcorr scores and "below threshold … left unshifted", which no score had decided; it says each spike was aligned on its own waveform.
+- The undo of a realign of cluster 0 now updates the feature extrema as for any other cluster (`refeaturizeRealignedClusters` was skipped for id 0).
+- Settings keys `realignNoiseArtifact`, `realignNoiseTopChannels` (0 .. 256); `settings.golden.json` updated (additions only). Klusters README: "The noise and artifact clusters" under Spike realignment.
+
+**Checked.**
+- `test_realign_noise_artifact.py`: on the synthetic session with clusters 0 and 1 each mixing both units' spikes (.res jittered by -2..+2 samples), Realign Spikes on cluster 0 brings 99 % of its spikes within a sample of their true time (61 % before) and moves no other cluster's spike; Clusters > Realign aligns clusters 0 and 1 (99 %, 99 %). NEGATIVE CONTROL: with the preference off, Realign Spikes on cluster 0 starts nothing and Clusters > Realign leaves 0 and 1 where they were (and still aligns cluster 2).
+- `klustersshared_realign_pass_test` (see the commit before); the settings, preference-page and realign self-tests (kernel, centering window, undo, shown space, failure log, size limit, child scope) pass.
+- A Python model on the same data: per-spike peak on 1, 2 or all 4 channels 99–100 % within a sample; template xcorr on the mixed cluster 92.5 %.
+
+</details>
+
 
 ## 2026-12-09 — KiloKlustaKwik links with MSVC: the help text has C linkage
 

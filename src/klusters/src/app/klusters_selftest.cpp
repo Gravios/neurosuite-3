@@ -226,6 +226,10 @@ void KlustersApp::startSelfTest(const QString& specPath)
         configuration().setAutoRenumberAfterMerge(spec.value(QStringLiteral("autoRenumber")).toBool());
     if (spec.contains(QStringLiteral("autoMatrices")))
         configuration().setAutoUpdateMatricesAfterMerge(spec.value(QStringLiteral("autoMatrices")).toBool());
+    if (spec.contains(QStringLiteral("realignNoiseArtifact")))     // align clusters 0 and 1 too, spike by spike
+        configuration().setRealignNoiseArtifact(spec.value(QStringLiteral("realignNoiseArtifact")).toBool());
+    if (spec.contains(QStringLiteral("realignNoiseTopChannels")))  // ... on each spike's N largest channels (0: all)
+        configuration().setRealignNoiseTopChannels(spec.value(QStringLiteral("realignNoiseTopChannels")).toInt());
     if (spec.contains(QStringLiteral("realignVerbose")))
         configuration().setRealignVerbose(spec.value(QStringLiteral("realignVerbose")).toBool());
     selfTestAnswerNo_ = spec.value(QStringLiteral("answerNo")).toArray();
