@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-09 | [process_subtractspikes: a named stand-in for clusters too small to model](#2026-12-09--process_subtractspikes-a-named-stand-in-for-clusters-too-small-to-model) |
 | 2026-12-09 | [process_subtractspikes: options checked before any file is touched](#2026-12-09--process_subtractspikes-options-checked-before-any-file-is-touched) |
 | 2026-12-09 | [ndm_stripdat: the pair-fit thresholds in a function of their own](#2026-12-09--ndm_stripdat-the-pair-fit-thresholds-in-a-function-of-their-own) |
 | 2026-12-09 | [ndm_stripdat: .pairs names the electrode group by its number](#2026-12-09--ndm_stripdat-pairs-names-the-electrode-group-by-its-number) |
@@ -520,6 +521,19 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-09 — process_subtractspikes: a named stand-in for clusters too small to model
+
+Internal: `process_subtractspikes` builds the stand-in model of a cluster too small to model with `ClusterModel.unmodelled`. It no longer assembles it field by field with `__new__`. Its log line now says what model mode does with such a cluster since the first fit-once commit (subtracts its stored windows), where it said "global template". The output is unchanged.
+
+<details>
+<summary>Details</summary>
+
+- The group's average spike still stands in for such a cluster when a neighbour's window is cleaned. The audit flagged this as inconsistent, but leaving the cluster's spikes in the neighbour's window instead measured no better on a synthetic case: fit error 27.6 against 27.2 for a unit spike 16 samples from one, noise 12. The docstring records this.
+- `ClusterModel.modelled` tells the two kinds apart.
+
+</details>
+
 
 ## 2026-12-09 — process_subtractspikes: options checked before any file is touched
 

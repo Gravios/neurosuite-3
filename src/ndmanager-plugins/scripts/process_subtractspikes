@@ -826,10 +826,26 @@ def fit_recovery_model(isi_ms, weights):
 class ClusterModel:
     """Layer 1: single or ISI-interpolated dual template, built from clean spikes."""
 
+    @classmethod
+    def unmodelled(cls, cid, template):
+        """A cluster too small to model.  Model mode subtracts its stored
+        windows; `template` (the group's average spike) only stands in for it
+        when a neighbour's window is cleaned.  (Leaving its spikes in that
+        window instead measured no better: fit error 27.6 vs 27.2 on a unit
+        spike 16 samples from one, noise 12.  The mean of its own few windows
+        would carry parts of their neighbours.)"""
+        m = cls.__new__(cls)
+        m.cid, m.modelled = cid, False
+        m.has_burst_model, m.burst_params = False, None
+        m.tmpl_burst = m.tmpl_full = None
+        m.template = template
+        return m
+
     def __init__(self, cid, spk_c, times_c, samplingRate,
                  use_burst_correction, min_spikes, burst_isi_ms_thresh,
                  clean_mask, min_clean_frac=DEFAULT_MIN_CLEAN_FRAC):
         self.cid             = cid
+        self.modelled        = True
         self.has_burst_model = False
         self.burst_params    = None
         self.tmpl_burst      = None
@@ -1318,18 +1334,11 @@ def load_group(resfile, spkfile, clufile, channels, nSamples, peakSample,
                 cm     = contam_mask[mask[t_ord]]   # clean mask in time order
 
                 if n_c < min_template_spikes:
-                    m             = ClusterModel.__new__(ClusterModel)
-                    m.cid             = cid
-                    m.has_burst_model = False
-                    m.burst_params    = None
-                    m.tmpl_burst      = None
-                    m.tmpl_full       = None
-                    m.template        = global_fallback
-                    cluster_models[cid] = m
+                    cluster_models[cid] = ClusterModel.unmodelled(cid, global_fallback)
                     exp_models[cid]     = None
                     print(f'    cluster {cid:4d}: {n_c:5d} spikes '
-                          f'(< {min_template_spikes}) → global template',
-                          file=sys.stderr)
+                          f'(< {min_template_spikes}) → not modelled: subtracted '
+                          f'with its stored windows', file=sys.stderr)
                     continue
 
                 # Layer 1
