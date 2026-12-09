@@ -1507,7 +1507,10 @@ def subtract_all_groups_chunked(out_mm, groups, nChannels, dtype,
                         tmpl   = model.get_template(isi_ms)
                         tmpl_s = shift_template_fast(tmpl, delta_um,
                                                      grp.site_depths)
-                        wf_f   = obs_wf_clean[wf_s:wf_e, :].ravel()
+                        # The whole window: a spike that straddles a chunk
+                        # boundary would otherwise project a partial window on
+                        # the full template (a shape error that aborted the run).
+                        wf_f   = obs_wf_clean.ravel()
                         scale  = model.project(wf_f, isi_ms)
                         to_sub = scale * tmpl_s[wf_s:wf_e, :]
                 else:

@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-09 | [ndm_stripdat: model mode no longer aborts on a spike that straddles a chunk boundary](#2026-12-09--ndm_stripdat-model-mode-no-longer-aborts-on-a-spike-that-straddles-a-chunk-boundary) |
 | 2026-12-09 | [Klusters: the noise and artifact clusters can be realigned, spike by spike, on each spike's largest channels](#2026-12-09--klusters-the-noise-and-artifact-clusters-can-be-realigned-spike-by-spike-on-each-spikes-largest-channels) |
 | 2026-12-09 | [KiloKlustaKwik links with MSVC: the help text has C linkage](#2026-12-09--kiloklustakwik-links-with-msvc-the-help-text-has-c-linkage) |
 | 2026-12-09 | [KiloKlustaKwik compiles with MSVC: no stderr or class member in an OpenMP clause](#2026-12-09--kiloklustakwik-compiles-with-msvc-no-stderr-or-class-member-in-an-openmp-clause) |
@@ -509,6 +510,21 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-09 — ndm_stripdat: model mode no longer aborts on a spike that straddles a chunk boundary
+
+`process_subtractspikes` (`ndm_stripdat`), `model` mode, Layer 1 (the per-cluster mean / ISI template, used for clusters too small for the PC1 model): a spike whose window straddles a chunk boundary projected the part of its window inside the chunk on the full template. The shapes do not match, and the run aborted (`shapes (16,) and (168,) not aligned`). It now projects the whole window, as Layer 2 already did.
+
+<details>
+<summary>Details</summary>
+
+- Whether a run met it depended on luck: on a 15-minute slice of 0316 group 7 (38 clusters, chunks of 1,468,006 frames) the default run passed and the same run with every cluster in Layer 1 aborted at 40 %.
+
+**Checked.**
+- `test_subtractspikes_chunk_boundary.py`: one unit, Layer 1 forced, 997-frame chunks (11 windows straddle a boundary): the run succeeds and its output equals the one-chunk output exactly. On the previous code the small-chunk run aborts with the shape error.
+
+</details>
+
 
 ## 2026-12-09 — Klusters: the noise and artifact clusters can be realigned, spike by spike, on each spike's largest channels
 
