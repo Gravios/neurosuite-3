@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-09 | [process_subtractspikes: options checked before any file is touched](#2026-12-09--process_subtractspikes-options-checked-before-any-file-is-touched) |
 | 2026-12-09 | [ndm_stripdat: the pair-fit thresholds in a function of their own](#2026-12-09--ndm_stripdat-the-pair-fit-thresholds-in-a-function-of-their-own) |
 | 2026-12-09 | [ndm_stripdat: .pairs names the electrode group by its number](#2026-12-09--ndm_stripdat-pairs-names-the-electrode-group-by-its-number) |
 | 2026-12-09 | [ndm_stripdat: a row listed twice is subtracted once](#2026-12-09--ndm_stripdat-a-row-listed-twice-is-subtracted-once) |
@@ -519,6 +520,23 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-09 — process_subtractspikes: options checked before any file is touched
+
+`process_subtractspikes` checks its options before it reads or writes a file:
+- `--pair-fit` or `--cleaned-spk` without model mode;
+- `--pair-max-lag` below 1;
+- `--pair-fpr` outside (0, 1).
+
+Before, the mode check came only after the whole `.dat` had been copied and every model built, and the two values were not checked at all. A `--pair-fpr` of 2 ran with a negative quantile.
+
+<details>
+<summary>Details</summary>
+
+**Checked.** `test_subtractspikes_options.py`: five such combinations stop with exit 1, with no output file and before the copy. NEGATIVE CONTROL: `--pair-max-lag 1 --pair-fpr 0.999` runs.
+
+</details>
+
 
 ## 2026-12-09 — ndm_stripdat: the pair-fit thresholds in a function of their own
 

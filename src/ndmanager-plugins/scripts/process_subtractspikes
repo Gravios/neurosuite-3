@@ -1941,9 +1941,25 @@ def subtract_all_groups_chunked(out_mm, groups, nChannels, dtype,
 # Main
 # ──────────────────────────────────────────────────────────────────────────────
 
+def check_args(args) -> str | None:
+    """The reason the option combination cannot run, or None.  Checked before
+    any file is read or written."""
+    if args.subtraction_mode != 'model' and (args.pair_fit or args.cleaned_spk):
+        return '--pair-fit and --cleaned-spk need --subtraction-mode model'
+    if args.pair_max_lag < 1:
+        return f'--pair-max-lag must be at least 1, got {args.pair_max_lag}'
+    if not 0.0 < args.pair_fpr < 1.0:
+        return f'--pair-fpr must lie between 0 and 1, got {args.pair_fpr}'
+    return None
+
+
 def main():
     parser = build_parser()
     args   = parser.parse_args()
+    problem = check_args(args)
+    if problem:
+        print(f'process_subtractspikes: {problem}', file=sys.stderr)
+        sys.exit(1)
 
     # ── scipy presence check ─────────────────────────────────────────────
     # Layer 1 ISI burst fitting and Layer 2 exponential PC1 fitting both
@@ -2069,12 +2085,6 @@ def main():
                     pair_fit=args.pair_fit,
                     pair_max_lag=args.pair_max_lag, pair_fpr=args.pair_fpr,
                     min_template_spikes=args.min_template_spikes)
-    elif args.pair_fit or args.cleaned_spk:
-        print('process_subtractspikes: --pair-fit and --cleaned-spk need '
-              '--subtraction-mode model', file=sys.stderr)
-        del out_mm
-        os.remove(args.output_dat)
-        sys.exit(1)
 
     try:
         subtract_all_groups_chunked(out_mm, groups, nChannels, dtype,

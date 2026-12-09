@@ -12,6 +12,8 @@ process_subtractspikes: option edge cases (model mode).
     rules gets 0 (their false-positive rate is 0 at any threshold); a unit
     with controls gets their (1 - fpr) quantile, or their maximum when it has
     fewer than 1 / fpr spikes.
+  - impossible option combinations stop before the output is written;
+    NEGATIVE CONTROL: the edge values that can run (lag 1, fpr just under 1) run.
   - .pairs names each partner's electrode group by its number, also when a
     group without a .clu comes first; NEGATIVE CONTROL: that group has none.
 """
@@ -127,6 +129,20 @@ def main():
           f"unit with 2,000 controls: their 0.999 quantile ({thr[3]:.2f})")
     thr = m.pair_thresholds(np.array([4] * 20), np.r_[np.full(10, -np.inf), np.arange(10.0)], 1e-3)
     check(thr[4] == 9.0, f"unit with 20 spikes: its largest control ({thr[4]})")
+
+    print("option checks")
+    with tempfile.TemporaryDirectory() as d:
+        x, times, lab, *_ = PF.recording(2, partners=False)
+        x.tofile(f"{d}/s.dat")
+        spec = write_group(d, x, times, lab)
+        for flags in (["--subtraction-mode", "raw", "--pair-fit"], ["--subtraction-mode", "botm", "--cleaned-spk"],
+                      ["--pair-fit", "--pair-max-lag", "0"], ["--pair-fit", "--pair-fpr", "2"],
+                      ["--pair-fit", "--pair-fpr", "0"]):
+            rc, err = run(d, "bad.dat", [spec], *flags)
+            check(rc == 1 and not os.path.exists(f"{d}/bad.dat") and "copying" not in err,
+                  f"{' '.join(flags)}: refused before copying ({err.strip().splitlines()[-1]})")
+        rc, _ = run(d, "ok.dat", [spec], "--pair-fit", "--pair-max-lag", "1", "--pair-fpr", "0.999")
+        check(rc == 0, "NEGATIVE CONTROL: --pair-max-lag 1 --pair-fpr 0.999 runs")
 
     print(".pairs group numbers")
     with tempfile.TemporaryDirectory() as d:
