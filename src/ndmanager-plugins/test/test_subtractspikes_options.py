@@ -5,6 +5,9 @@ process_subtractspikes: option edge cases (model mode).
   - --pair-fit with --pair-max-lag 1 runs (its self control has no lag of 2
     or more) and claims partners within 1 sample; NEGATIVE CONTROL: with no
     partners added it claims (almost) none.
+  - a row listed twice (same time, same cluster) is subtracted once, in model
+    and raw mode; NEGATIVE CONTROL: two clusters at the same time are both
+    subtracted.
 """
 import os
 import subprocess
@@ -71,6 +74,33 @@ def main():
         nu = int(np.sum(lab >= 2))
         check(rc == 0 and len(n1) <= 0.01 * nu,
               f"NEGATIVE CONTROL: no partners added -> {len(n1)} claims of {nu} unit spikes")
+
+    print("duplicate rows")
+    with tempfile.TemporaryDirectory() as d:
+        x, times, lab, *_ = PF.recording(9, partners=False)
+        x.tofile(f"{d}/s.dat")
+        k = int(np.flatnonzero(lab == 2)[100])
+        t2, l2 = np.insert(times, k + 1, times[k]), np.insert(lab, k + 1, 2)
+        spec = write_group(d, x, t2, l2)
+        w = slice(int(times[k]) - 15, int(times[k]) + 15)
+        xs = x.astype(np.float64)
+        for mode in ("model", "raw"):
+            rc, err = run(d, f"dup_{mode}.dat", [spec], "--subtraction-mode", mode)
+            y = np.fromfile(f"{d}/dup_{mode}.dat", np.int16).reshape(-1, PF.NCH).astype(np.float64)
+            r = np.abs(y[w, 0]).max()
+            check(rc == 0 and r < 0.15 * np.abs(xs[w, 0]).max() and "1 duplicate row" in err,
+                  f"{mode}: the duplicated spike leaves {r:.0f} (spike {np.abs(xs[w, 0]).max():.0f}), logged")
+        # NEGATIVE CONTROL: the second row at the same time belongs to another cluster
+        x3 = x.copy()
+        idx = np.arange(int(times[k]) - 40, int(times[k]) + 50)
+        x3[idx] = np.round(x3[idx] + PF.wave(idx - times[k], PF.G[3])).astype(np.int16)
+        x3.tofile(f"{d}/s.dat")
+        spec = write_group(d, x3, t2, np.insert(lab, k + 1, 3))
+        rc, err = run(d, "two.dat", [spec], "--subtraction-mode", "model")
+        y = np.fromfile(f"{d}/two.dat", np.int16).reshape(-1, PF.NCH).astype(np.float64)
+        r = np.abs(y[w]).max()
+        check(rc == 0 and r < 0.15 * np.abs(x3[w].astype(np.float64)).max() and "duplicate" not in err,
+              f"NEGATIVE CONTROL: units 2 and 3 on one sample are both subtracted (left {r:.0f})")
 
     print("test_subtractspikes_options: " + ("PASS" if fails == 0 else f"FAIL ({fails})"))
     return 1 if fails else 0

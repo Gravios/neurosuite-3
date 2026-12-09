@@ -565,6 +565,8 @@ def clean_obs_waveform(obs_wf_full: np.ndarray,
         cid_j = int(grp.sorted_clu[jj])
         if cid_j == cid_i:
             continue                # same cluster — skip
+        if grp.duplicate is not None and grp.duplicate[j]:
+            continue                # a second copy of a spike already removed
 
         model_j = grp.cluster_models.get(cid_j)
         if model_j is None:
@@ -1111,6 +1113,8 @@ class GroupData:
     strip_mode      : str = ''
     # ── Model mode: the per-spike fits (plan_model_fits) ──────────────────
     plan            : object = None
+    # ── (nSpikes,) bool: a later row of an already listed (time, cluster) ─
+    duplicate       : np.ndarray | None = None
 
 
 # ──────────────────────────────────────────────────────────────────────────────
@@ -1161,6 +1165,22 @@ def load_group(resfile, spkfile, clufile, channels, nSamples, peakSample,
     sorted_wstart = sorted_times - peakSample
     sorted_wend   = sorted_wstart + nSamples
     sorted_clu    = clu_ids[sort_idx] if use_clusters else np.zeros(nSpikes, np.int32)
+
+    # ── duplicate rows: the same time and cluster as an earlier row ──────
+    # One spike written twice (a merge of two sorts, an added-rows stage)
+    # would be subtracted twice and leave its inverted copy behind.  The
+    # first row of each (time, cluster) is the spike; the others are skipped.
+    # (Rows of different clusters at the same time are kept: two units can
+    # fire on one sample.)
+    order_tc      = np.lexsort((sort_idx, sorted_clu, sorted_times))
+    tc_t, tc_c    = sorted_times[order_tc], sorted_clu[order_tc]
+    dup_sorted    = np.zeros(nSpikes, bool)
+    dup_sorted[order_tc[1:]] = (tc_t[1:] == tc_t[:-1]) & (tc_c[1:] == tc_c[:-1])
+    duplicate     = np.zeros(nSpikes, bool)
+    duplicate[sort_idx] = dup_sorted
+    if duplicate.any():
+        print(f'    {int(duplicate.sum())} duplicate row(s) (same time and cluster as '
+              f'another row) are not subtracted again', file=sys.stderr)
 
     # ── contamination mask (used for ALL clusters) ────────────────────────
     # Skipped entirely in raw-subtraction mode — no template modelling,
@@ -1393,6 +1413,7 @@ def load_group(resfile, spkfile, clufile, channels, nSamples, peakSample,
         site_depths     = site_depths_arr,
         strip_set       = strip_set,
         strip_mode      = strip_mode,
+        duplicate       = duplicate,
     )
 
 
@@ -1596,10 +1617,11 @@ def plan_model_fits(grp, subsample_shift=True, pair_fit=False,
         m = int(np.argmin(J))
         return J[m], m, a[m], b[m], c[m]
 
-    pending = []                 # (i, cid, J1, delta, m, a, b, c, delta_ctrl)
+    pending = []                 # (i, cid, delta, m, a, b, c, delta_ctrl, T, D)
+    dup = grp.duplicate if grp.duplicate is not None else np.zeros(N, bool)
     for i in range(N):
         cid = int(grp.clu_ids[i])
-        if cid not in stats:
+        if cid not in stats or dup[i]:
             continue
         obs = clean_obs_waveform(grp.spk[i].astype(np.float32), i, grp).astype(np.float64)
         T = _own_template(grp, i, obs.astype(np.float32))
@@ -1680,6 +1702,8 @@ def plan_model_fits(grp, subsample_shift=True, pair_fit=False,
     n_small = 0
     for i in range(N):
         cid = int(grp.clu_ids[i])
+        if dup[i]:
+            continue
         if cid not in stats and _is_stripped(grp, cid):
             own[i] = grp.spk[i].astype(np.float32)
             n_small += 1
@@ -1815,6 +1839,8 @@ def subtract_all_groups_chunked(out_mm, groups, nChannels, dtype,
                 buf_e        = buf_s + (dat_end - dat_start)
 
                 if buf_e <= buf_s:
+                    continue
+                if grp.duplicate is not None and grp.duplicate[i]:
                     continue
 
                 obs_wf_full = grp.spk[i].astype(np.float32)   # (nSamples, nChanGrp)

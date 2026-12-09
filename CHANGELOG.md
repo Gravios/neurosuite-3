@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-09 | [ndm_stripdat: a row listed twice is subtracted once](#2026-12-09--ndm_stripdat-a-row-listed-twice-is-subtracted-once) |
 | 2026-12-09 | [ndm_stripdat: the pair fit runs at a maximum lag of 1](#2026-12-09--ndm_stripdat-the-pair-fit-runs-at-a-maximum-lag-of-1) |
 | 2026-12-09 | [ndm_stripdat: near-synchronous partners fitted jointly (pairFit)](#2026-12-09--ndm_stripdat-near-synchronous-partners-fitted-jointly-pairfit) |
 | 2026-12-09 | [ndm_stripdat: collision-cleaned windows, and every spike fitted once](#2026-12-09--ndm_stripdat-collision-cleaned-windows-and-every-spike-fitted-once) |
@@ -516,6 +517,23 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-09 — ndm_stripdat: a row listed twice is subtracted once
+
+`ndm_stripdat` subtracts a row listed twice (the same time and cluster as another row) only once, in every mode. Before, both copies were subtracted and the spike's inverted copy was left in the output. The 0316 group 7 ground truth has 52 such rows. Rows of different clusters at the same time are still both subtracted.
+
+<details>
+<summary>Details</summary>
+
+- `load_group` marks the later rows of each (time, cluster) pair (`GroupData.duplicate`) and logs their count. The plan, the chunk loop (raw and BOTM modes) and the neighbour cleaning skip them.
+
+**Checked.** `test_subtractspikes_options.py`, one unit-2 spike of 1,332 ADU listed twice:
+- Model mode leaves 123 ADU (1,427 before).
+- Raw mode leaves 0 (1,332 before).
+- NEGATIVE CONTROL: units 2 and 3 on the same sample are both subtracted (129 left).
+
+</details>
+
 
 ## 2026-12-09 — ndm_stripdat: the pair fit runs at a maximum lag of 1
 
