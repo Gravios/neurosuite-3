@@ -32,7 +32,7 @@
 | `sprintf` with `STRLEN`-sized buffers | Replaced with `snprintf(..., STRLEN, ...)` |
 | `Error()` had no `[[noreturn]]` attribute | Added — enables better compiler analysis |
 | Raw C-style loops | Range-based for, `std::min/max`, `std::fill` where idiomatic |
-| `static char HelpString[]` hidden from `param.c` | Made non-static (extern linkage) |
+| `static char HelpString[]` hidden from `param.c` | Made non-static; declared in `param.h` inside `extern "C"` so the C file links with MSVC too |
 
 ### No algorithmic changes
 The output of `KiloKlustaKwik test 1 -MinClusters 2` is **bit-identical** to v1.7 with the same random seed.

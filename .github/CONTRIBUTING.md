@@ -160,9 +160,14 @@ operating system plus the docs, each with its own badge in the README:
   with ctest. Reproduce a failure locally with the exact configure line in
   `BUILD.md` §8. klusters and libklustersshared are shadow-clean; keep
   them that way.
-- **`ci-windows.yml`** builds the GUI programs and the processing programs
-  with MSVC, without KiloKlustaKwik (no tests yet): keep POSIX calls behind
-  `_WIN32` / `Q_OS_UNIX` and use `std::numbers::pi`, not `M_PI`.
+- **`ci-windows.yml`** builds the GUI programs, the processing programs and
+  KiloKlustaKwik (CPU) with MSVC (no tests yet): keep POSIX calls behind
+  `_WIN32` / `Q_OS_UNIX` (in KiloKlustaKwik, inside `kk_platform`) and use
+  `std::numbers::pi`, not `M_PI`. MSVC's OpenMP 2.0 takes neither `stderr`
+  nor a class member in a data-sharing clause: copy them to locals before
+  the pragma. A global shared between a C and a C++ file is declared in a
+  header inside `extern "C"`, since MSVC mangles C++ globals. The
+  `build_invariants` sections 11–14 check these.
 - **`ci-macos.yml`** builds everything with Apple clang and Homebrew (tests
   informational for now): no Linux-only APIs unguarded (`st_mtim`,
   `<sys/sysinfo.h>`, `/proc`), and no floating-point `std::from_chars`

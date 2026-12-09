@@ -126,6 +126,17 @@ asserts the following:
    (an external package) and the vendored libsamplerate.
 9. Every subproject keeps its tests in `test/`, and no C/C++ source sits at a
    subproject root.
+10. On Windows, a 32-bit configure stops right after `project()`, before Qt is
+    looked up, with a message naming the compiler and the cache to delete.
+11. KiloKlustaKwik builds on Windows: GCC-style flags only for a GCC-style
+    driver, no ocloc AOT branch, the canonical-name copies keep `.exe`, SYCL
+    takes `icx`, POSIX-only headers only in `kk_platform`, and the Windows CI,
+    presets and install include it.
+12. Every plugin SYCL backend has a host-stand-in twin and its test.
+13. No `stderr` / `stdout` in an OpenMP data-sharing clause (MSVC rejects it).
+14. No KiloKlustaKwik C file declares a global `extern` itself; a global shared
+    with C++ is declared in a header inside `extern "C"` (MSVC mangles C++
+    globals, so the C file would not link).
 
 When a convention in [STANDARDIZATION.md](../doc/dev/STANDARDIZATION.md) can be
 checked by reading files, add the check here, so the convention is enforced
