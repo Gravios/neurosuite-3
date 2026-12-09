@@ -434,6 +434,37 @@ else()
     _no("the OpenMP clause check misses shared(a, stderr)")
 endif()
 
+# --- 14. a C file reaches a C++ global only through an extern "C" header ------
+# MSVC mangles a C++ global's name (char HelpString[] -> ?HelpString@@3PADA);
+# GCC does not, so Linux links either way. A C file that declares the global
+# itself ("extern char HelpString[];" in param.c) links on Linux and fails on
+# Windows (LNK2019). Such a declaration goes in a header, inside extern "C",
+# that the C++ definition includes too.
+file(GLOB _kk_c_srcs "${REPO}/src/kiloklustakwik/src/*.c")
+set(_c_extern_re "(^|\n)[ \t]*extern[ \t]+[A-Za-z_][^(\n]*;")   # extern, no '(': a variable
+set(_c_extern_bad "")
+foreach(_f IN LISTS _kk_c_srcs)
+    file(READ "${_f}" _c)
+    if(_c MATCHES "${_c_extern_re}")
+        get_filename_component(_n "${_f}" NAME)
+        list(APPEND _c_extern_bad "${_n}")
+    endif()
+endforeach()
+_slurp(_param_h "${REPO}/src/kiloklustakwik/src/param.h")
+string(FIND "${_param_h}" "extern \"C\" {" _ec)
+string(FIND "${_param_h}" "extern char HelpString[];" _hs)
+if(_c_extern_bad STREQUAL "" AND _ec GREATER -1 AND _hs GREATER _ec)
+    _ok("KiloKlustaKwik C files declare no global themselves; HelpString is in param.h's extern \"C\" block")
+else()
+    _no("a C++ global declared outside an extern \"C\" header (MSVC LNK2019): ${_c_extern_bad} param.h:${_ec}/${_hs}")
+endif()
+if("int argc;\nextern char HelpString[];\n" MATCHES "${_c_extern_re}"
+   AND NOT "extern int foo(int x);\n" MATCHES "${_c_extern_re}")
+    _ok("NEGATIVE CONTROL: a variable declared extern in a C file is caught; a function is not")
+else()
+    _no("the C-file extern-variable check is wrong")
+endif()
+
 # --- result -----------------------------------------------------------------
 list(LENGTH _failed _n)
 if(_n GREATER 0)

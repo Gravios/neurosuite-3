@@ -32,6 +32,7 @@
 
 const double PI = 3.14159265358979323846;
 
+// C linkage from its declaration in param.h (param.c prints it).
 char HelpString[] =
     "\nKlustaKwik\n\n"
     "Uses the CEM algorithm to do automatic clustering.\n\n";

@@ -26,6 +26,11 @@ void print_params(FILE *fp);
 // The command-line flags no add_param() names, each reported on fp; returns how many.
 int  report_unknown_params(FILE *fp);
 
+// The -help text, defined by the program (KlustaKwik.cpp) and printed by print_params. Declared
+// here, inside extern "C", so the C++ definition gets C linkage: MSVC mangles a C++ global
+// (?HelpString@@3PADA) and param.c, compiled as C, would not find it (LNK2019).
+extern char HelpString[];
+
 #ifdef __cplusplus
 }
 #endif

@@ -14,9 +14,7 @@
 #include <string>
 #include <vector>
 
-extern "C" {
-char HelpString[] = "test";
-}
+char HelpString[] = "test";              // C linkage from param.h
 
 static int fails = 0;
 static void check(bool ok, const char* what)

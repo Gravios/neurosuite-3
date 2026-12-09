@@ -11,7 +11,6 @@ typedef struct entry_t {
 entry *top, *bottom;
 int argc;
 char **argv;
-extern char HelpString[];
 
 char help = 0;
 

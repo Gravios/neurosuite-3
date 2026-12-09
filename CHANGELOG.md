@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-09 | [KiloKlustaKwik links with MSVC: the help text has C linkage](#2026-12-09--kiloklustakwik-links-with-msvc-the-help-text-has-c-linkage) |
 | 2026-12-09 | [KiloKlustaKwik compiles with MSVC: no stderr or class member in an OpenMP clause](#2026-12-09--kiloklustakwik-compiles-with-msvc-no-stderr-or-class-member-in-an-openmp-clause) |
 | 2026-12-08 | [The GUIs on Wayland and over ssh: qt6-wayland installed, INSTALL.md section](#2026-12-08--the-guis-on-wayland-and-over-ssh-qt6-wayland-installed-installmd-section) |
 | 2026-12-08 | [Klusters: the Preferences dialog opens twice as wide](#2026-12-08--klusters-the-preferences-dialog-opens-twice-as-wide) |
@@ -507,6 +508,24 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-09 — KiloKlustaKwik links with MSVC: the help text has C linkage
+
+The Windows CI failed to link KiloKlustaKwik: `param.obj : error LNK2019: unresolved external symbol HelpString referenced in function print_params`. `param.c` (compiled as C) declared `extern char HelpString[];` itself, and `KlustaKwik.cpp` defined it with C++ linkage. GCC does not mangle a global's name, so Linux linked; MSVC does (`?HelpString@@3PADA`), so the C reference found nothing.
+
+<details>
+<summary>Details</summary>
+
+- `param.h`: `extern char HelpString[];` inside its existing `extern "C"` block, so the definition in `KlustaKwik.cpp` (which includes it) gets C linkage. `param.c` no longer declares it itself; `test_param.cpp` drops its own `extern "C"` wrapper.
+- `build_invariants` section 14: no KiloKlustaKwik C file declares a global `extern` itself, and `HelpString` is declared inside `param.h`'s `extern "C"` block.
+
+**Checked.**
+- Linux: `KiloKlustaKwik_cpu` and the KiloKlustaKwik tests build; 11 of 11 pass; `-help` prints the text.
+- `build_invariants`: the new check passes; on the previous `param.c` / `param.h` it fails; NEGATIVE CONTROL: `extern char HelpString[];` in a C file is caught, `extern int foo(int x);` is not.
+- Not linked with MSVC here: the Windows CI job is the check.
+
+</details>
+
 
 ## 2026-12-09 — KiloKlustaKwik compiles with MSVC: no stderr or class member in an OpenMP clause
 
