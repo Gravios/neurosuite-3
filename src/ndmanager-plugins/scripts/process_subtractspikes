@@ -96,7 +96,8 @@
 #//  Usage
 #//  -----
 #//  process_subtractspikes -n nChannels [-b nBits] [-s samplingRate]
-#//      [--no-burst-correction] [--no-subsample-shift] [--min-template-spikes N]
+#//      [--no-burst-correction] [--no-subsample-shift] [--cleaned-spk]
+#//      [--min-template-spikes N]
 #//      [--burst-isi-threshold-ms T] [--min-exp-spikes N]
 #//      [--exp-terms K] [--min-clean-frac F] [--chunk-frames N]
 #//      input.dat output.dat spec1 [spec2 ...]
@@ -191,6 +192,10 @@ def build_parser():
     p.add_argument('--no-subsample-shift', action='store_true',
                    help='model mode: fit amplitude only, not the sub-sample '
                         'shift (a first-order Taylor term on the template)')
+    p.add_argument('--cleaned-spk', action='store_true',
+                   help='model mode: also write each group\'s collision-'
+                        'cleaned windows, X.spk.<method>_dc.N (every other '
+                        'subtracted spike removed, the own spike kept)')
     p.add_argument('--min-template-spikes', type=int, default=DEFAULT_MIN_TPL_SPIKES)
     p.add_argument('--burst-isi-threshold-ms', type=float, default=DEFAULT_BURST_ISI_MS)
     p.add_argument('--min-exp-spikes', type=int, default=DEFAULT_MIN_EXP_SPIKES)
@@ -1096,6 +1101,8 @@ class GroupData:
     #             or None = strip every cluster present.
     strip_set       : object = None
     strip_mode      : str = ''
+    # ── Model mode: the per-spike fits (plan_model_fits) ──────────────────
+    plan            : object = None
 
 
 # ──────────────────────────────────────────────────────────────────────────────
@@ -1396,48 +1403,188 @@ def compute_chunk_len(nChannels: int, override: int | None = None) -> int:
 # Single-pass chunk subtraction
 # ──────────────────────────────────────────────────────────────────────────────
 
-def fit_scale_and_shift(obs: np.ndarray, tmpl: np.ndarray) -> np.ndarray:
-    """
-    Model-mode subtraction template with a sub-sample shift.
+# ──────────────────────────────────────────────────────────────────────────────
+# Model mode: one fit per spike, made before the chunk loop
+# ──────────────────────────────────────────────────────────────────────────────
+#
+# Every spike of the group is fitted once (plan_model_fits), with
+#   - its cluster's template (Layer 2 PC1 model or Layer 1 mean / ISI
+#     template), after neighbour cleaning and the drift shift;
+#   - a sub-sample shift: the template is fitted as a*T + b*dT/dt, the
+#     slope term moving it by up to SUBSAMPLE_SHIFT_MAX samples (b = -a*delta
+#     to first order: the Taylor form of continuous basis pursuit, Ekanadham
+#     et al. 2011).  Spikes sit on the sample grid; without the shift a spike
+#     half a sample off leaves about half the template's slope behind.
+# The chunk loop then only subtracts the stored windows, and the collision-
+# cleaned windows (--cleaned-spk) are made from the same fits.
 
-    Fits obs ~ a*T + b*dT/dt by least squares over the whole window, where
-    dT/dt is the template's slope (central differences).  To first order
-    a*T(t - delta) = a*T(t) - a*delta*dT/dt, so b = -a*delta: the slope term
-    moves the template by a fraction of a sample (the first-order Taylor
-    form of continuous basis pursuit, Ekanadham et al. 2011).  A spike
-    detected half a sample off its template's grid otherwise leaves a
-    residual of about half the template's slope, which on large units is
-    spike-sized.
+STATS_SPIKES_MAX = 2000      # uncontaminated spikes per cluster for its residual variance
 
-    a is clamped to [SCALE_MIN, SCALE_MAX] (as the projection without the
-    shift) and the shift to +-SUBSAMPLE_SHIFT_MAX samples: a larger
-    'shift' is not a timing error the first-order term can represent.
-    Returns the full-window template to subtract, (nSamples, nChanGrp).
-    """
-    T  = tmpl.astype(np.float64)
-    dT = np.gradient(T, axis=0)
-    x  = obs.astype(np.float64).ravel()
-    t, d = T.ravel(), dT.ravel()
-    g11, g12, g22 = t @ t, t @ d, d @ d
-    det = g11 * g22 - g12 * g12
-    if g11 < 1e-6:
-        return T.astype(np.float32)
-    if det <= 1e-9 * g11 * max(g22, 1e-12):
-        a, b = (t @ x) / g11, 0.0
+
+@dataclass
+class ModelPlan:
+    sub      : np.ndarray     # (N, nSamples, nChanGrp) float32: what to subtract in spike i's window
+    has_sub  : np.ndarray     # (N,) bool
+    own      : np.ndarray     # (N, nSamples, nChanGrp) float32: spike i's own fitted template (0 if unfitted)
+    stats    : dict           # cid -> sigma2: residual variance per sample of its fits
+
+
+def _is_stripped(grp, cid: int) -> bool:
+    if not grp.use_clusters or grp.strip_set is None:
+        return True
+    return int(cid) in grp.strip_set
+
+
+def _own_template(grp, i: int, obs: np.ndarray) -> np.ndarray | None:
+    """Spike i's cluster template (Layer 2 PC1-conditioned or Layer 1), drift-shifted."""
+    cid = int(grp.clu_ids[i])
+    exp_m = grp.exp_models.get(cid)
+    model = grp.cluster_models.get(cid)
+    if exp_m is not None:
+        T = exp_m.get_template(obs)
+    elif model is not None:
+        T = model.get_template(float(grp.isi_per_spike[i]))
     else:
-        y1, y2 = t @ x, d @ x
+        return None
+    t = int(grp.spike_times[i])
+    delta_um = float(grp.drift_signal[t]) if grp.drift_signal is not None else 0.0
+    return shift_template_fast(T, delta_um, grp.site_depths).astype(np.float64)
+
+
+def _fit_own(x, t, d):
+    """
+    Least squares x ~ a*t + b*d (d: the template's slope, or zeros for no
+    shift); a clamped to [SCALE_MIN, SCALE_MAX], b to +-SUBSAMPLE_SHIFT_MAX * a.
+    Returns a, b and the residual energy.
+    """
+    g11, g12, g22 = t @ t, t @ d, d @ d
+    y1, y2 = t @ x, d @ x
+    det = g11 * g22 - g12 * g12
+    if g22 <= 0 or det <= 1e-12 * max(g11 * g22, 1e-30):
+        a, b = y1 / max(g11, 1e-30), 0.0
+    else:
         a = (y1 * g22 - y2 * g12) / det
         b = (y2 * g11 - y1 * g12) / det
     a = float(np.clip(a, SCALE_MIN, SCALE_MAX))
     lim = SUBSAMPLE_SHIFT_MAX * abs(a)
     b = float(np.clip(b, -lim, lim))
-    return (a * T + b * dT).astype(np.float32)
+    res = x - a * t - b * d
+    return a, b, float(res @ res)
+
+
+def _cluster_stats(grp, clean_mask, subsample_shift, min_template_spikes):
+    """Per cluster with a model: the residual variance per sample of its uncontaminated spikes' fits."""
+    stats = {}
+    nS, nC = grp.nSamples, len(grp.channels)
+    for cid in np.unique(grp.clu_ids):
+        idx = np.flatnonzero(grp.clu_ids == cid)
+        if idx.size < min_template_spikes or cid not in grp.cluster_models:
+            continue
+        sel = idx[clean_mask[idx]]
+        if sel.size < min_template_spikes:
+            sel = idx
+        sel = sel[:: max(1, sel.size // STATS_SPIKES_MAX)][:STATS_SPIKES_MAX]
+        errs = []
+        for i in sel:
+            obs = grp.spk[i].astype(np.float32)
+            T = _own_template(grp, int(i), obs)
+            if T is None:
+                continue
+            D = np.gradient(T, axis=0) if subsample_shift else np.zeros_like(T)
+            errs.append(_fit_own(obs.astype(np.float64).ravel(), T.ravel(), D.ravel())[2] / (nS * nC))
+        if len(errs) >= 3:
+            stats[int(cid)] = float(np.median(errs))
+    return stats
+
+
+def plan_model_fits(grp, subsample_shift=True, min_template_spikes=DEFAULT_MIN_TPL_SPIKES,
+                    log=sys.stderr) -> ModelPlan:
+    N, nS, nC = len(grp.spike_times), grp.nSamples, len(grp.channels)
+    sub = np.zeros((N, nS, nC), np.float32)
+    own = np.zeros((N, nS, nC), np.float32)
+    has_sub = np.zeros(N, bool)
+    plan = ModelPlan(sub, has_sub, own, {})
+    if not grp.use_clusters:
+        return plan
+    clean_mask = find_clean_mask(grp.spike_times, nS)
+    stats = _cluster_stats(grp, clean_mask, subsample_shift, min_template_spikes)
+    plan.stats = stats
+
+    for i in range(N):
+        cid = int(grp.clu_ids[i])
+        if cid not in stats:
+            continue
+        obs = clean_obs_waveform(grp.spk[i].astype(np.float32), i, grp).astype(np.float64)
+        T = _own_template(grp, i, obs.astype(np.float32))
+        if T is None:
+            continue
+        D = np.gradient(T, axis=0) if subsample_shift else np.zeros_like(T)
+        x, t, d = obs.ravel(), T.ravel(), D.ravel()
+        a, b, _ = _fit_own(x, t, d)
+        own[i] = (a * T + b * D).astype(np.float32)
+
+    # ── what each window subtracts ────────────────────────────────────────
+    # A cluster too small to model (fewer than --min-template-spikes spikes)
+    # is subtracted with its stored windows, as raw mode does: the group's
+    # average spike, which the loop used before, is not its shape.
+    n_small = 0
+    for i in range(N):
+        cid = int(grp.clu_ids[i])
+        if cid not in stats and _is_stripped(grp, cid):
+            own[i] = grp.spk[i].astype(np.float32)
+            n_small += 1
+        if _is_stripped(grp, cid):
+            sub[i] += own[i]; has_sub[i] = True
+    if n_small:
+        print(f'    {n_small} spike(s) of clusters too small to model subtracted '
+              f'with their stored windows', file=log)
+    return plan
+
+
+def cleaned_windows(grp, plan: ModelPlan) -> np.ndarray:
+    """
+    Collision-cleaned windows: each spike's .spk window with every other
+    spike's subtracted contribution removed (its neighbours' fits), its own
+    spike left in.  The same
+    record as DARTsort's collision-cleaned waveform (residual + own template),
+    in the .spk's layout and row order, int16.
+    """
+    N, nS = len(grp.spike_times), grp.nSamples
+    out = grp.spk.astype(np.float32).copy()
+    st, order = grp.sorted_times, grp.sort_idx
+    for i in range(N):
+        t_i = int(grp.spike_times[i])
+        lo = int(np.searchsorted(st, t_i - nS + 1, 'left'))
+        hi = int(np.searchsorted(st, t_i + nS, 'right'))
+        for jj in range(lo, hi):
+            j = int(order[jj])
+            # (a spike of a cluster too small to model is subtracted with its
+            # stored window, which holds part of spike i too: it is not
+            # taken out of i's record)
+            if j == i or not plan.has_sub[j] or int(grp.clu_ids[j]) not in plan.stats:
+                continue
+            o = int(st[jj]) - t_i
+            a0, a1 = max(0, o), min(nS, nS + o)
+            out[i, a0:a1] -= plan.sub[j, a0 - o:a1 - o]
+    return np.clip(np.round(out), -32768, 32767).astype(np.int16)
+
+
+def cleaned_spk_path(spkfile: str) -> str:
+    """X.spk.<method>.N -> X.spk.<method>_dc.N;  X.spk.N -> X.spk.dc.N."""
+    d, base = os.path.split(spkfile)
+    parts = base.split('.')
+    k = len(parts) - 1 - parts[::-1].index('spk')
+    rest = parts[k + 1:]
+    if len(rest) >= 2 and not rest[0].isdigit():
+        rest = [rest[0] + '_dc'] + rest[1:]
+    else:
+        rest = ['dc'] + rest
+    return os.path.join(d, '.'.join(parts[:k + 1] + rest))
 
 
 def subtract_all_groups_chunked(out_mm, groups, nChannels, dtype,
                                  chunk_len_override=None,
-                                 subtraction_mode='model',
-                                 subsample_shift=True):
+                                 subtraction_mode='model'):
     nTotalSamples = out_mm.shape[0]
     chunk_len     = compute_chunk_len(nChannels, chunk_len_override)
     n_chunks      = math.ceil(nTotalSamples / chunk_len)
@@ -1446,10 +1593,6 @@ def subtract_all_groups_chunked(out_mm, groups, nChannels, dtype,
           file=sys.stderr)
     print(f'process_subtractspikes: subtraction_mode={subtraction_mode}',
           file=sys.stderr)
-    if subtraction_mode == 'model':
-        print(f'process_subtractspikes: sub-sample shift '
-              f'{"on" if subsample_shift else "off"}', file=sys.stderr)
-
     n_clipped = 0
 
     for c_idx in range(n_chunks):
@@ -1478,14 +1621,15 @@ def subtract_all_groups_chunked(out_mm, groups, nChannels, dtype,
             for si in range(lo, hi):
                 i          = int(grp.sort_idx[si])
                 t          = int(grp.spike_times[i])
-                isi_ms     = float(grp.isi_per_spike[i])
 
                 # ── Strip-cluster filter ─────────────────────────────────
                 # When strip_set is populated, only spikes whose cluster id
                 # is in the set actually get subtracted.  Other clusters'
                 # models are still available to clean_obs_waveform for
                 # overlap correction of the stripped spikes.
-                if grp.use_clusters and grp.strip_set is not None:
+                # (Model mode with a plan decides per window.)
+                plan = grp.plan if subtraction_mode == 'model' else None
+                if plan is None and grp.use_clusters and grp.strip_set is not None:
                     cid_i = int(grp.clu_ids[i])
                     if cid_i not in grp.strip_set:
                         continue
@@ -1537,50 +1681,13 @@ def subtract_all_groups_chunked(out_mm, groups, nChannels, dtype,
                         buf[buf_s:buf_e, channels[ci]] -= to_sub[:, ci]
                     continue
 
-                # ── Drift: rigid-body spatial shift of the template ───────
-                # drift_signal[t] is the probe displacement (µm) at this
-                # spike's time relative to the template reference window.
-                # A positive value means the probe drifted deeper; the
-                # neuron therefore appears on shallower channels, so we
-                # shift the template toward channel 0 by that amount.
-                delta_um = (float(grp.drift_signal[t])
-                            if grp.drift_signal is not None else 0.0)
-
-                if grp.use_clusters:
-                    cid   = int(grp.clu_ids[i])
-                    exp_m = grp.exp_models.get(cid)
-
-                    # ── (b) clean the observation before projecting ───────
-                    obs_wf_clean = clean_obs_waveform(obs_wf_full, i, grp)
-
-                    if exp_m is not None:
-                        # Layer 2: exponential PC1 model
-                        k, T  = exp_m.project_and_template(obs_wf_clean)
-                        T_shifted = shift_template_fast(T, delta_um,
-                                                        grp.site_depths)
-                        if subsample_shift:
-                            full = fit_scale_and_shift(obs_wf_clean, T_shifted)
-                        else:
-                            full = k * T_shifted
-                    else:
-                        # Layer 1: ISI dual-template
-                        model  = grp.cluster_models[cid]
-                        tmpl   = model.get_template(isi_ms)
-                        tmpl_s = shift_template_fast(tmpl, delta_um,
-                                                     grp.site_depths)
-                        if subsample_shift:
-                            full = fit_scale_and_shift(obs_wf_clean, tmpl_s)
-                        else:
-                            # The whole window: a spike that straddles a chunk
-                            # boundary would otherwise project a partial window
-                            # on the full template (a shape error that aborted
-                            # the run).
-                            wf_f  = obs_wf_clean.ravel()
-                            scale = model.project(wf_f, isi_ms)
-                            full  = scale * tmpl_s
-                    to_sub = full[wf_s:wf_e, :]
+                # ── Model mode: the window planned for this spike ─────────
+                if plan is not None:
+                    if not plan.has_sub[i]:
+                        continue
+                    to_sub = plan.sub[i, wf_s:wf_e, :]
                 else:
-                    # Layer 0: raw waveform (no template to shift)
+                    # Layer 0: raw waveform (no clusters, no model)
                     to_sub = obs_wf_full[wf_s:wf_e, :]
 
                 for ci in range(nChanGrp):
@@ -1717,11 +1824,27 @@ def main():
             os.remove(args.output_dat)
             sys.exit(1)
 
+    if args.subtraction_mode == 'model':
+        print(f'process_subtractspikes: model fits: sub-sample shift '
+              f'{"off" if args.no_subsample_shift else "on"}', file=sys.stderr)
+        for g_idx, grp in enumerate(groups):
+            if grp.use_clusters:
+                print(f'process_subtractspikes: planning group {g_idx+1}/{len(groups)} …',
+                      file=sys.stderr)
+                grp.plan = plan_model_fits(
+                    grp, subsample_shift=not args.no_subsample_shift,
+                    min_template_spikes=args.min_template_spikes)
+    elif args.cleaned_spk:
+        print('process_subtractspikes: --cleaned-spk needs '
+              '--subtraction-mode model', file=sys.stderr)
+        del out_mm
+        os.remove(args.output_dat)
+        sys.exit(1)
+
     try:
         subtract_all_groups_chunked(out_mm, groups, nChannels, dtype,
                                      args.chunk_frames,
-                                     subtraction_mode=args.subtraction_mode,
-                                     subsample_shift=not args.no_subsample_shift)
+                                     subtraction_mode=args.subtraction_mode)
     except Exception as exc:
         print(f'process_subtractspikes: {exc}', file=sys.stderr)
         out_mm.flush()
@@ -1731,6 +1854,14 @@ def main():
 
     out_mm.flush()
     del out_mm
+    if args.subtraction_mode == 'model' and args.cleaned_spk:
+        for spec, grp in zip(group_specs, groups):
+            if grp.plan is None:
+                continue
+            path = cleaned_spk_path(spec[1])
+            cleaned_windows(grp, grp.plan).tofile(path)
+            print(f'process_subtractspikes: collision-cleaned windows → {path}',
+                  file=sys.stderr)
     print('process_subtractspikes: done.', file=sys.stderr)
 
 

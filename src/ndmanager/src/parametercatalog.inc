@@ -632,6 +632,8 @@
   "raw | model | botm — see SUBTRACTION MODE above. Default is raw." },
 { "ndm_stripdat", "botmRidge", "1e-3", "Optional", true,
   "Covariance-matrix ridge regularisation used in BOTM mode. Fraction of trace(C)/dim added to the diagonal before inversion. Only read when subtractionMode = botm. Default 1e-3; raise if inversion fails on short recordings or if BOTM residuals look unstable." },
+{ "ndm_stripdat", "cleanedSpk", "no", "Optional", true,
+  "model mode only. yes: also write each group's collision-cleaned windows, <group base>.spk.dc.<g> beside its .spk: every spike's window with every other subtracted spike's fitted template removed and its own spike left in (DARTsort's collision-cleaned waveform). Same layout and row order as the .spk, so ndm_pca and Klusters can use it as a waveform space. Most useful after ndm_redetectspikes has made rows of the spikes the first detection missed: cleaning removes only spikes that are rows. Default no." },
 { "ndm_stripdat", "autoStrip", "true", "Optional", true,
   "Master switch for auto-generation of the per-group <session>.autostrip.<g> sidecar from the session YAML's top-level units: block. When true (default), ndm_stripdat reads every unit's quality: field and emits the cluster IDs whose labels match qualityTags. Auto-generated files are regenerated every run so they stay in sync with the current YAML curation. When false, only explicit <session>.strip.<g> sidecars and the global stripClusters parameter are consulted." },
 { "ndm_stripdat", "qualityTags", "good,great,excellent", "Optional", true,

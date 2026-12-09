@@ -65,6 +65,10 @@
 #//                       "1e-3" — raise if you see "covariance inversion
 #//                       failed" errors (short recordings, few noise
 #//                       samples).
+#//     cleanedSpk      : "yes" (model mode) to also write each group's
+#//                       collision-cleaned windows, <group base>.spk.dc.<g>:
+#//                       every other subtracted spike's fit removed, the
+#//                       own spike kept.  Default "no".
 #//     autoStrip       : "true" (default) to auto-generate a strip list
 #//                       from the top-level YAML 'units:' block when no
 #//                       per-group sidecar is present.  Any unit whose
@@ -215,6 +219,23 @@ fi
 # (e.g. very short recordings, few noise samples).
 botmRidge=$(read_script_parameter $session botmRidge)
 check_optional_variable $botmRidge || botmRidge="1e-3"
+
+# cleanedSpk: "yes" writes each group's collision-cleaned windows
+# (<group base>.spk.dc.<g>) beside its .spk; model mode only.  Default "no".
+cleanedSpk=$(read_script_parameter $session cleanedSpk)
+check_optional_variable $cleanedSpk || cleanedSpk="no"
+if [ "$cleanedSpk" != "yes" ] && [ "$cleanedSpk" != "no" ]
+then
+	echo_error "cleanedSpk must be 'yes' or 'no', got '$cleanedSpk'"
+	exit $GENERAL_ERROR
+fi
+if [ "$cleanedSpk" = "yes" ] && [ "$subtractionMode" != "model" ]
+then
+	echo_error "cleanedSpk=yes needs subtractionMode=model (got '$subtractionMode')"
+	exit $GENERAL_ERROR
+fi
+modelArgs=""
+[ "$cleanedSpk" = "yes" ] && modelArgs="$modelArgs --cleaned-spk"
 
 # autoStrip: when "true" (default), missing $session.strip.$g sidecars are
 # auto-generated from the YAML's top-level 'units:' block.  A unit is
@@ -472,6 +493,7 @@ echo_info "Subtracting spike waveforms from $nElectrodeGroups electrode group(s)
 echo_info "Strip mode:       $stripClusters  (per-group sidecar files take priority)"
 echo_info "Subtraction mode: $subtractionMode"
 [ "$subtractionMode" = "botm" ] && echo_info "BOTM ridge:       $botmRidge"
+[ "$cleanedSpk" = "yes" ] && echo_info "Cleaned windows:  <group base>.spk.dc.<g>"
 echo_info "Output:           $outputDat"
 
 process_subtractspikes \
@@ -479,6 +501,7 @@ process_subtractspikes \
 	-s $samplingRate \
 	--subtraction-mode $subtractionMode \
 	--botm-ridge $botmRidge \
+	$modelArgs \
 	$session.dat $outputDat \
 	$groupSpecs
 check_command_status process_subtractspikes

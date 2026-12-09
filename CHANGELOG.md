@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-09 | [ndm_stripdat: collision-cleaned windows, and every spike fitted once](#2026-12-09--ndm_stripdat-collision-cleaned-windows-and-every-spike-fitted-once) |
 | 2026-12-09 | [ndm_stripdat: model mode no longer aborts on a cluster that mostly collides](#2026-12-09--ndm_stripdat-model-mode-no-longer-aborts-on-a-cluster-that-mostly-collides) |
 | 2026-12-09 | [ndm_stripdat: raw mode documented as removing the undetected spikes in its windows](#2026-12-09--ndm_stripdat-raw-mode-documented-as-removing-the-undetected-spikes-in-its-windows) |
 | 2026-12-09 | [ndm_stripdat: model mode fits each spike's sub-sample shift](#2026-12-09--ndm_stripdat-model-mode-fits-each-spikes-sub-sample-shift) |
@@ -513,6 +514,35 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-09 — ndm_stripdat: collision-cleaned windows, and every spike fitted once
+
+`process_subtractspikes` (`ndm_stripdat`), `model` mode, now fits every spike once, before the recording is read, and can also write each group's **collision-cleaned windows**. `ndm_stripdat` has a new parameter for that, `cleanedSpk: yes`, which writes `<group base>.spk.dc.<g>` (`X.spk.<method>_dc.N` for a method-named `.spk`). Each record is a spike's window with every other subtracted spike's fitted template removed and its own spike left in; this is DARTsort's collision-cleaned waveform (the residual plus the spike's own fit). The file has the `.spk`'s layout and row order, so `ndm_pca` and Klusters can use it as a waveform space.
+
+<details>
+<summary>Details</summary>
+
+- `plan_model_fits`: one fit per spike (its cluster's template after neighbour cleaning and the drift shift, amplitude and sub-sample shift). The chunk loop subtracts the stored windows, and `cleaned_windows` reuses the same fits. The output is the same as before except for one deliberate change, below.
+- A cluster with fewer than `--min-template-spikes` spikes, too few to model, is now subtracted with its stored windows, as `raw` mode does. Before, it was subtracted with the group's average spike, which is not its shape. Its windows are not taken out of a neighbour's cleaned record, because they hold part of that neighbour's spike.
+- `--cleaned-spk` (model mode only; any other mode refuses it). `ndm_stripdat` checks the same: `cleanedSpk: yes` needs `subtractionMode: model`.
+- Template, generated designer and parameter tables, `ndm_stripdat.md` (section "Collision-cleaned windows").
+- An amplitude prior was tried and is not in the patch. A per-cluster N(μ, λ²) prior, fitted from the cluster's own spikes, changed nothing measurable: 254 vs 255 troughs at 1,200 ADU on g7, and identical outputs on a synthetic partner-absorption case. A spike's own data pins its amplitude to about ±1 %, while the cluster's spread, and with it the prior, is about ±10 %.
+
+**Checked.**
+- 0316 group 7, minutes 30–45 (42,833 rows), default model run against the previous code: identical except for the 7 spikes of the clusters with 3 and 4 spikes.
+- Cleaned windows on that slice:
+  - As detected, they change 3.6 % of windows. The unit spikes whose window leaves more than 1,028 ADU against their unit's median template fall from 3,069 to 2,956.
+  - With the 1,270 hidden spikes over 1,200 ADU added as rows, as a re-detection would add them, 6.2 % change. That count falls from 3,069 to 2,517 (1,943 → 1,386 at 1,158 ADU). On the windows it changed, 15-nearest-neighbour unit identity (PCA-12, 5-fold) goes from 0.807 to 0.832 (n = 2,268).
+- `test_subtractspikes_cleaned.py`:
+  - file names;
+  - with a detected unit-3 spike 12–30 samples away, the cleaned record's error against the spike alone goes from 87.3 to 20.9 (noise 12);
+  - a 3-spike cluster is subtracted with its stored windows;
+  - NEGATIVE CONTROLS: the 841 windows with no other spike are written unchanged; without `--cleaned-spk` there is no file.
+- The earlier subtraction tests (sub-sample shift, chunk boundary, dense cluster), `test_template_parameters.py`, `test_pipeline_designer_defs.py` and `test_docs.py` pass.
+- `test_steps_units_layout.py` (with local engines): its `ndm_stripdat` check passes. Its `ndm_drifttracker` check fails the same way on the previous commit.
+
+</details>
+
 
 ## 2026-12-09 — ndm_stripdat: model mode no longer aborts on a cluster that mostly collides
 

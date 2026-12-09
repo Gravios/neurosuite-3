@@ -2043,6 +2043,9 @@ programs:
       - name: botmRidge
         value: '1e-3'
         status: Optional
+      - name: cleanedSpk
+        value: 'no'
+        status: Optional
       - name: autoStrip
         value: 'true'
         status: Optional
@@ -2139,6 +2142,17 @@ programs:
       of trace(C)/dim added to the diagonal before inversion.  Only read
       when subtractionMode = botm.  Default 1e-3; raise if inversion fails
       on short recordings or if BOTM residuals look unstable.
+
+      # cleanedSpk
+
+      model mode only.  yes: also write each group's collision-cleaned
+      windows, <group base>.spk.dc.<g> beside its .spk: every spike's window
+      with every other subtracted spike's fitted template removed and its
+      own spike left in (DARTsort's collision-cleaned waveform).  Same
+      layout and row order as the .spk, so ndm_pca and Klusters can use it
+      as a waveform space.  Most useful after ndm_redetectspikes has made
+      rows of the spikes the first detection missed: cleaning removes only
+      spikes that are rows.  Default no.
 
       # autoStrip
 

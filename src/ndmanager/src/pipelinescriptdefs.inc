@@ -304,6 +304,7 @@
      { "overwrite", "false", "Optional" },
      { "subtractionMode", "raw", "Optional" },
      { "botmRidge", "1e-3", "Optional" },
+     { "cleanedSpk", "no", "Optional" },
      { "autoStrip", "true", "Optional" },
      { "qualityTags", "good,great,excellent", "Optional" }} },
 { "ndm_redetectspikes", "Redetect Spikes", "2nd-round detection on the stripped .dat", "postprocess", "spikes", {} },
