@@ -12,6 +12,9 @@ process_subtractspikes: option edge cases (model mode).
     rules gets 0 (their false-positive rate is 0 at any threshold); a unit
     with controls gets their (1 - fpr) quantile, or their maximum when it has
     fewer than 1 / fpr spikes.
+  - a cluster whose spikes are all collision-free gets their plain mean as
+    its template (it was trimmed as if it had too few clean spikes);
+    NEGATIVE CONTROL: a cluster below --min-clean-frac gets the trimmed mean.
   - impossible option combinations stop before the output is written;
     NEGATIVE CONTROL: the edge values that can run (lag 1, fpr just under 1) run.
   - .pairs names each partner's electrode group by its number, also when a
@@ -129,6 +132,23 @@ def main():
           f"unit with 2,000 controls: their 0.999 quantile ({thr[3]:.2f})")
     thr = m.pair_thresholds(np.array([4] * 20), np.r_[np.full(10, -np.inf), np.arange(10.0)], 1e-3)
     check(thr[4] == 9.0, f"unit with 20 spikes: its largest control ({thr[4]})")
+
+    print("template of a fully clean cluster")
+    rng = np.random.default_rng(4)
+    spk = (PF.wave(np.arange(PF.NS) - PF.PEAK, PF.G[2])[None] * rng.uniform(0.6, 1.4, (200, 1, 1))
+           + rng.normal(0, 12, (200, PF.NS, PF.NCH))).astype(np.float32)
+    tms = np.arange(200, dtype=np.int64) * 1000
+    allclean = np.ones(200, bool)
+    cmod = m.ClusterModel(2, spk, tms, PF.SR, False, 5, 50.0, allclean)
+    check(np.allclose(cmod.template, spk.mean(0), atol=1e-3),
+          f"all 200 spikes clean: template = their mean (max diff {np.abs(cmod.template - spk.mean(0)).max():.2f})")
+    emod = m.ExponentialWaveformModel(2, spk, allclean, PF.PEAK, PF.SR)
+    check(np.allclose(emod._mean_wf_flat, spk.mean(0).ravel(), atol=1e-3), "Layer 2: the same mean")
+    few = np.zeros(200, bool); few[:20] = True
+    cfew = m.ClusterModel(2, spk, tms, PF.SR, False, 5, 50.0, few)
+    check(np.allclose(cfew.template, m.trimmed_mean_waveforms(spk), atol=1e-3)
+          and not np.allclose(cfew.template, spk.mean(0), atol=1e-3),
+          "NEGATIVE CONTROL: 20 of 200 clean (< 30 %): the trimmed mean of all")
 
     print("option checks")
     with tempfile.TemporaryDirectory() as d:

@@ -102,7 +102,8 @@ def main():
             return np.sqrt(np.mean([(z[times[h] - PEAK:times[h] - PEAK + NS] ** 2).mean() for h in host]))
         r1, r0 = host_rms(y), host_rms(y0)
         print(f"    residual RMS in the windows with a partner: pair fit {r1:.1f}, plain {r0:.1f} (noise 12)")
-        check(r1 < 0.6 * r0, "the partners are subtracted too (residual of those windows < 60 % of plain)")
+        # 56.8 vs 96.0 when written; 56.2 vs 93.6 once fully clean clusters lost their trimming
+        check(r1 < 0.65 * r0, "the partners are subtracted too (residual of those windows < 65 % of plain)")
         check(pairs0 is None, "NEGATIVE CONTROL: no --pair-fit, no .pairs")
 
         xn, tn, ln_, _, _, _ = recording(11, partners=False)

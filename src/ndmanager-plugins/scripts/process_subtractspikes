@@ -507,10 +507,11 @@ def trimmed_mean_waveforms(spk_f: np.ndarray, frac: float = TRIMMED_MEAN_FRAC
 
 
 def robust_spk_subset(spk_c: np.ndarray, clean_mask: np.ndarray,
-                      min_clean_frac: float, cid: int
-                      ) -> tuple[np.ndarray, str]:
+                      min_clean_frac: float
+                      ) -> tuple[np.ndarray, str, bool]:
     """
-    Return (subset_for_template, method_tag).
+    Return (subset_for_template, method_tag, trimmed): trimmed is True when
+    the subset is every spike and its mean is to be the trimmed mean.
 
     Priority:
       1. uncontaminated spikes  (clean_mask True) — if >= min_clean_frac
@@ -521,14 +522,10 @@ def robust_spk_subset(spk_c: np.ndarray, clean_mask: np.ndarray,
     clean_frac = n_clean / max(n_total, 1)
 
     if clean_frac >= min_clean_frac:
-        subset = spk_c[clean_mask]
-        tag    = f'excl-contam ({n_clean}/{n_total} clean spikes)'
-    else:
-        subset = spk_c           # trimmed mean is applied later
-        tag    = (f'trimmed-mean fallback '
-                  f'(only {n_clean}/{n_total} clean = '
-                  f'{clean_frac:.0%} < {min_clean_frac:.0%})')
-    return subset, tag
+        return spk_c[clean_mask], f'excl-contam ({n_clean}/{n_total} clean spikes)', False
+    # every spike; the trimmed mean is applied by the caller
+    return spk_c, (f'trimmed-mean fallback (only {n_clean}/{n_total} clean = '
+                   f'{clean_frac:.0%} < {min_clean_frac:.0%})'), True
 
 
 # ──────────────────────────────────────────────────────────────────────────────
@@ -706,13 +703,12 @@ class ExponentialWaveformModel:
         self.t_ms = (np.arange(nSamples) - peakSample) * dt_ms
 
         # ── Select clean subset for PCA & template fitting ────────────────
-        clean_subset, self.clean_tag = robust_spk_subset(
-            spk_c, clean_mask, min_clean_frac, cid)
+        clean_subset, self.clean_tag, using_trimmed = robust_spk_subset(
+            spk_c, clean_mask, min_clean_frac)
         n_clean = len(clean_subset)
         self.n_clean = n_clean
 
         # For trimmed-mean fallback: apply trimming during mean computation
-        using_trimmed = (n_clean == n_c)   # True when we couldn't exclude
         if using_trimmed:
             mean_wf_2d = trimmed_mean_waveforms(clean_subset)
         else:
@@ -852,11 +848,9 @@ class ClusterModel:
         self.tmpl_full       = None
 
         # Select clean subset (or trimmed mean fallback)
-        clean_subset, _ = robust_spk_subset(
-            spk_c.astype(np.float32), clean_mask, min_clean_frac, cid)
+        clean_subset, _, using_trimmed = robust_spk_subset(
+            spk_c.astype(np.float32), clean_mask, min_clean_frac)
         n_clean = len(clean_subset)
-
-        using_trimmed = (n_clean == len(spk_c))
         if using_trimmed:
             self.template = trimmed_mean_waveforms(clean_subset)
         else:
@@ -1291,9 +1285,9 @@ def load_group(resfile, spkfile, clufile, channels, nSamples, peakSample,
                           f'(< {min_template_spikes}) → global template',
                           file=sys.stderr)
                 else:
-                    subset, _ = robust_spk_subset(
-                        spk_c, cm, min_clean_frac, cid)
-                    if len(subset) == n_c:  # trimmed-mean fallback
+                    subset, _, trimmed = robust_spk_subset(
+                        spk_c, cm, min_clean_frac)
+                    if trimmed:             # trimmed-mean fallback
                         tmpl = trimmed_mean_waveforms(subset)
                     else:
                         tmpl = subset.mean(axis=0)
