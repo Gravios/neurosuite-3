@@ -631,6 +631,48 @@ void edges()
     CHECK(h.size() == 16 && h[8] == 1.0f && h[3] == 0.0f && h[13] == 0.0f && h[6] == h[10], "hann window is wrong");
 }
 
+// peakShifts: each spike on its own peak, on its own top channels, with no template.
+void peakShiftsAlignEachSpike()
+{
+    const int nChan = 4, nSamp = 32, peak = 15;
+    // Two "units" on different channels (as in a noise cluster): spike 0 peaks on channel 0
+    // at sample 18, spike 1 on channel 3 at sample 11; spike 2 is already on the peak.
+    std::vector<int16_t> w(3 * nChan * nSamp, 0);
+    auto at = [&](int i, int ch, int t) -> int16_t& { return w[static_cast<size_t>((i * nChan + ch) * nSamp + t)]; };
+    at(0, 0, 18) = -400; at(0, 0, 19) = -200; at(0, 1, 18) = -100;
+    at(1, 3, 11) = -300; at(1, 2, 11) = -150;
+    at(2, 1, 15) = 250;
+    std::vector<int> sh;
+    std::vector<int16_t> v = w;
+    realign_pass::peakShifts(v.data(), 3, nChan, nSamp, peak, 8, 2, sh);
+    CHECK((sh == std::vector<int>{ 3, -4, 0 }), "peakShifts: %d %d %d, expected 3 -4 0", sh[0], sh[1], sh[2]);
+    CHECK(v[static_cast<size_t>((0 * nChan + 0) * nSamp + peak)] == -400
+          && v[static_cast<size_t>((1 * nChan + 3) * nSamp + peak)] == -300, "peakShifts: the spikes were not rolled onto the peak");
+
+    // The top channels decide: a spike whose largest channel peaks at 18 and whose two small
+    // channels peak together at 12 (summing to more) goes to 18 with one channel, to 12 with all.
+    std::vector<int16_t> x(nChan * nSamp, 0);
+    x[0 * nSamp + 18] = 300; x[1 * nSamp + 12] = 200; x[2 * nSamp + 12] = 200;
+    std::vector<int16_t> x1 = x, xa = x;
+    realign_pass::peakShifts(x1.data(), 1, nChan, nSamp, peak, 8, 1, sh);
+    CHECK(sh[0] == 3, "peakShifts, top channel 1: shift %d, expected 3", sh[0]);
+    realign_pass::peakShifts(xa.data(), 1, nChan, nSamp, peak, 8, 0, sh);
+    CHECK(sh[0] == -3, "peakShifts, all channels: shift %d, expected -3", sh[0]);
+
+    // NEGATIVE CONTROL: a larger spike outside +-maxShift does not take the peak.
+    std::vector<int16_t> y(nChan * nSamp, 0);
+    y[0 * nSamp + 16] = 200; y[0 * nSamp + 29] = 900;
+    realign_pass::peakShifts(y.data(), 1, nChan, nSamp, peak, 4, 0, sh);
+    CHECK(sh[0] == 1, "peakShifts: a spike beyond maxShift took the peak (shift %d, expected 1)", sh[0]);
+
+    // A zero spike, and no spikes, move nothing.
+    std::vector<int16_t> z(nChan * nSamp, 0);
+    realign_pass::peakShifts(z.data(), 1, nChan, nSamp, peak, 8, 2, sh);
+    CHECK(sh.size() == 1 && sh[0] == 0, "peakShifts: a zero spike moved");
+    realign_pass::peakShifts(nullptr, 0, nChan, nSamp, peak, 8, 2, sh);
+    CHECK(sh.empty(), "peakShifts of no spikes: not empty");
+}
+
 } // namespace
 
 int main()
@@ -640,6 +682,7 @@ int main()
     alignsWhatItShould();
     alignsToAReference();
     edges();
+    peakShiftsAlignEachSpike();
     if (failures) { std::printf("%d failure(s)\n", failures); return 1; }
     std::printf("ok\n");
     return 0;

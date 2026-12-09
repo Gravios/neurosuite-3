@@ -126,6 +126,44 @@ void rollSpike(int16_t* spike, int nChan, int nSamp, int shift)
     std::copy(tmp.begin(), tmp.end(), spike);
 }
 
+void peakShifts(int16_t* waveforms, int64_t N, int nChan, int nSamp,
+                int peakSample, int maxShift, int topChannels, std::vector<int>& shifts)
+{
+    shifts.assign(static_cast<size_t>(std::max<int64_t>(N, 0)), 0);
+    if (N <= 0 || nChan <= 0 || nSamp <= 0 || peakSample < 0 || peakSample >= nSamp) return;
+    const int keep = (topChannels > 0 && topChannels < nChan) ? topChannels : nChan;
+    const int lo = std::max(0, peakSample - std::max(0, maxShift));
+    const int hi = std::min(nSamp - 1, peakSample + std::max(0, maxShift));
+    const size_t spkElems = static_cast<size_t>(nChan) * static_cast<size_t>(nSamp);
+    std::vector<std::pair<int, int>> chanAmp(static_cast<size_t>(nChan));   // (-peak, channel)
+    std::vector<int64_t> sum(static_cast<size_t>(nSamp));
+    for (int64_t i = 0; i < N; ++i) {
+        int16_t* w = waveforms + static_cast<ptrdiff_t>(i) * static_cast<ptrdiff_t>(spkElems);
+        for (int ch = 0; ch < nChan; ++ch) {
+            int pk = 0;
+            for (int t = 0; t < nSamp; ++t)
+                pk = std::max(pk, std::abs(static_cast<int>(w[static_cast<size_t>(ch * nSamp + t)])));
+            chanAmp[static_cast<size_t>(ch)] = { -pk, ch };   // ascending = largest first, lower channel on a tie
+        }
+        std::sort(chanAmp.begin(), chanAmp.end());
+        std::fill(sum.begin(), sum.end(), 0);
+        for (int k = 0; k < keep; ++k) {
+            const int ch = chanAmp[static_cast<size_t>(k)].second;
+            for (int t = lo; t <= hi; ++t)
+                sum[static_cast<size_t>(t)] += std::abs(static_cast<int>(w[static_cast<size_t>(ch * nSamp + t)]));
+        }
+        int best = peakSample;
+        for (int t = lo; t <= hi; ++t) {
+            const int64_t v = sum[static_cast<size_t>(t)], b = sum[static_cast<size_t>(best)];
+            if (v > b || (v == b && std::abs(t - peakSample) < std::abs(best - peakSample))) best = t;
+        }
+        const int s = best - peakSample;
+        if (s == 0 || sum[static_cast<size_t>(best)] == 0) continue;
+        shifts[static_cast<size_t>(i)] = s;
+        rollSpike(w, nChan, nSamp, s);
+    }
+}
+
 bool clusterShifts(int16_t* waveforms, int64_t N, int nChan, int nSamp,
                    const Options& o, Result& result)
 {

@@ -97,6 +97,21 @@ Summary summarize(const std::vector<float>& scores, const std::vector<int>& shif
 std::vector<float> kernelWeights(Kernel kernel, int kernelWidth, int peakSample,
                                  int nSamp, int nChan, const int16_t* tmpl);
 
+/** Each spike aligned on ITS OWN peak, with no template: for a cluster that is no unit (the
+ *  noise and artifact clusters), whose spikes come from many units on different channels, so
+ *  their mean is nothing to correlate with.  For each spike:
+ *    - its channels are ranked by their largest |amplitude| (ties: the lower channel first) and
+ *      the first @p topChannels kept (<= 0 or >= nChan: all);
+ *    - its peak is the sample where the sum of |amplitude| over those channels is largest,
+ *      searched in [peakSample - maxShift, peakSample + maxShift] (clipped to the window), so a
+ *      larger spike at the window's edge does not take it (ties: the sample nearest peakSample);
+ *    - its shift is peak - peakSample, and the spike is rolled by it (rollSpike), so its peak
+ *      lands on peakSample.
+ *  A spike that is zero on the kept channels over the whole search range is not moved.
+ *  @p shifts gets one shift per spike, in the convention of clusterShifts. */
+void peakShifts(int16_t* waveforms, int64_t nSpikes, int nChan, int nSamp,
+                int peakSample, int maxShift, int topChannels, std::vector<int>& shifts);
+
 /// Roll one spike circularly: new[t] = old[(t + shift) mod nSamp], on every channel.
 void rollSpike(int16_t* spike, int nChan, int nSamp, int shift);
 
