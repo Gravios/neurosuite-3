@@ -116,6 +116,12 @@ def load(path):
     def s(v):
         return "" if v is None else str(v)
 
+    def whole(v, where):
+        try:
+            return int(str(v).strip())
+        except ValueError:
+            raise PipelineError(f"{where}: {v!r} is not a whole number") from None
+
     nodes = []
     for n in doc.get("nodes") or []:
         if not isinstance(n, dict) or not n.get("id"):
@@ -126,7 +132,7 @@ def load(path):
         if rounds in (None, ""):
             rset = None
         else:
-            rset = {int(x) for x in re.split(r"[ ,]+", str(rounds).strip()) if x}
+            rset = {whole(x, f"node {s(n['id'])}: rounds") for x in re.split(r"[ ,]+", str(rounds).strip()) if x}
         nodes.append({
             "id": s(n["id"]), "type": s(n.get("type")),
             "enabled": bool(n.get("enabled", True)),
@@ -141,7 +147,8 @@ def load(path):
         if isinstance(e, dict) and e.get("from") in ids and e.get("to") in ids:
             row = e.get("row")
             edges.append({"from": s(e["from"]), "to": s(e["to"]),
-                          "row": int(row) if row not in (None, "") else None})
+                          "row": whole(row, f"edge {s(e['from'])} -> {s(e['to'])}: row")
+                          if row not in (None, "") else None})
     loops = []
     for lp in doc.get("loops") or []:
         if not isinstance(lp, dict):
@@ -151,8 +158,9 @@ def load(path):
         for k, v in (lp.get("table") or {}).items():
             vals = v if isinstance(v, list) else [v]
             table[s(k)] = [s(x) for x in vals]
-        loops.append({"id": s(lp.get("id") or f"L{len(loops) + 1}"),
-                      "rounds": int(lp.get("rounds") or 1), "nodes": members, "table": table})
+        lid = s(lp.get("id") or f"L{len(loops) + 1}")
+        loops.append({"id": lid, "rounds": whole(lp.get("rounds") or 1, f"loop {lid}: rounds"),
+                      "nodes": members, "table": table})
     return nodes, edges, loops
 
 
@@ -361,6 +369,7 @@ def main(argv):
     if len(argv) < 2 or argv[0] not in ("plan", "check", "emit"):
         sys.stdout.write(__doc__)
         return 2
+    import yaml
     try:
         nodes, edges, loops = load(argv[1])
         if argv[0] == "check":
@@ -374,7 +383,7 @@ def main(argv):
             return 0
         for s in steps:
             print(json.dumps(s))
-    except (PipelineError, OSError) as exc:
+    except (PipelineError, OSError, yaml.YAMLError) as exc:
         sys.stderr.write(f"ndm_pipeline.py: {exc}\n")
         return 1
     return 0

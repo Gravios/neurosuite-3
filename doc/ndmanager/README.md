@@ -447,14 +447,14 @@ reach its plugin, so two nodes of one plugin can differ (two *PCA* nodes, `stder
 
 | Field | Meaning |
 |---|---|
-| **Rows** | One parameter set per line, `name=value; name=value`. The node becomes a multi-node: it runs once per row, and each row gets an output port. An edge dragged from a row's port hangs its child on that row; from the main port, the child runs once per row. A child takes the row's values as its context (`${method}`, or an empty parameter of that name). |
-| **Rounds** | In a loop: the rounds the node runs in (`2`, `1,3`); empty = every round. |
+| **Rows** | One parameter set per line, `name=value; name=value`. The node becomes a multi-node: it runs once per row, and each row gets an output port. An edge dragged from a row's port hangs its child on that row; from the main port, the child runs once per row. Removing a row moves the edges from its port to the main port, with a notice. A child takes the row's values as its context (`${method}`, or an empty parameter of that name). |
+| **Rounds** | In a loop: the rounds the node runs in (`2`, `1,3`); empty = every round. Anything else (and a loop's rounds below 1) is marked red and not taken. |
 | **Base** | The [signal base](../ndmanager-plugins/commands/ndm_lineage.md) it runs on: `root`, `current` or a lineage (`e`, `es1`); empty = the step's default. |
 | **Loop** | The id of the loop the node is in. Nodes with the same id form one loop, drawn as a dashed frame; its **rounds** and its per-round values (`n4.thresholdFactor = 4.5 \| 3.5`, one per line) are edited from any of its nodes. |
 
 A **Gate** node (*Control* in the palette, [`ndm_gate`](../ndmanager-plugins/commands/ndm_gate.md))
 pauses the run until curation is done; its **Release gate** button releases every key of that
-gate that is waiting, in the session's directory.
+gate that is waiting, in the gates of the pipeline on screen (`<session>.ndm.<name>.gates`, `<name>` from the file last loaded or saved; `default` before).
 
 `ndmanager --pipeline-check IN OUT [PNG]` reads a pipeline file, draws it (to PNG) and writes it
 to OUT, without a window (`QT_QPA_PLATFORM=offscreen`); the load warnings go to stderr.

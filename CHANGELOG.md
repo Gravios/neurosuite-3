@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-09 | [Pipelines: bad rounds and rows named, not a traceback; the Pipeline tab checks them](#2026-12-09--pipelines-bad-rounds-and-rows-named-not-a-traceback-the-pipeline-tab-checks-them) |
 | 2026-12-09 | [ndm_lineage replay: rebuilds past an EMG cleaning that was carried on](#2026-12-09--ndm_lineage-replay-rebuilds-past-an-emg-cleaning-that-was-carried-on) |
 | 2026-12-09 | [ndm_start: resume checks each step's parameters; gates per pipeline, reset with NDM_RERUN](#2026-12-09--ndm_start-resume-checks-each-steps-parameters-gates-per-pipeline-reset-with-ndm_rerun) |
 | 2026-12-09 | [ndm_start: each step's signal base comes from the plan; a .partial stops the run](#2026-12-09--ndm_start-each-steps-signal-base-comes-from-the-plan-a-partial-stops-the-run) |
@@ -532,6 +533,33 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-09 — Pipelines: bad rounds and rows named, not a traceback; the Pipeline tab checks them
+
+A malformed number in a pipeline file now gets a message that names its place, e.g. `node n9: rounds: 'x' is not a whole number`, and a YAML syntax error gets the parser's message. Before, `ndm_pipeline.py` (and so `ndm_start`) stopped with a Python traceback.
+
+In ndmanager's Pipeline tab, a node's **Rounds** and a loop's rounds are checked when edited. A bad entry is marked red, named in the notice bar and not taken; before, it was saved and broke the run. Removing a row of a multi-node now says which edges moved from that row's port to the main port, where they follow every row.
+
+**Release gate** now releases the gates of the pipeline on screen. It passes `NDM_PIPELINE`, taken from the file last loaded or saved (see the gates kept per pipeline, earlier today).
+
+<details>
+<summary>Details</summary>
+
+- `ndm_pipeline.py`: `load` reads node rounds, edge rows and loop rounds through `whole()`, which raises `PipelineError` naming the place. `main` catches `yaml.YAMLError`.
+- `PipelineDesignerPage`:
+  - `onFlowEdited` checks the fields, with `markField` for the red border;
+  - the row-edge notice;
+  - `pipelineFile()`, the path last loaded or saved.
+- `ParameterView::releaseGate`: `NDM_PIPELINE` from `pipelineFile()`; `NDM_GATES` removed from the environment.
+- From the code audit `claude/rounds-pipeline-audit-2026-12-09`: E6, A4 and I5.
+
+**Checked.**
+- `test_start_pipeline_rounds.sh`: `rounds: x`, `row: two` and an unclosed `[` each exit 1 with the place named and no traceback; the unchanged file plans (negative control).
+- `test_pipeline_designer_roundtrip.py` passes with the rebuilt ndmanager.
+- The GUI checks were built, not run in a window.
+
+</details>
+
 
 ## 2026-12-09 — ndm_lineage replay: rebuilds past an EMG cleaning that was carried on
 

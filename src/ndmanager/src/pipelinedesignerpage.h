@@ -336,6 +336,11 @@ public:
      *  overwriting it: the graph on screen is not what that file holds. */
     QString failedLoadPath() const { return lastFailedLoad; }
 
+    /** Absolute path of the pipeline file the graph was last loaded from or
+     *  saved to (markSaved), or empty.  Its <name> in
+     *  <session>.ndm.<name>.pipeline is the run's NDM_PIPELINE. */
+    QString pipelineFile() const { return currentFile; }
+
     /** Read current graph back as an ordered ProgramInformation list.
      *  Emits nothing — purely a data accessor. */
     QList<ProgramInformation> getPrograms() const;
@@ -433,6 +438,7 @@ private:
     /** Graph edited since the last pipeline-file load / save. */
     bool                unsaved = false;
     QString             lastFailedLoad;
+    QString             currentFile;
 
     // canvas
     PipelineCanvas* canvas;

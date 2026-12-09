@@ -215,6 +215,27 @@ out=$(FAIL_KK=1 start)
 check $? "ndm_klustakwik fails: the gate, the strip, round 2 and ndm_lfp are not run; the other pca are" "$out
 $(cat "$LOG")"
 
+# a malformed pipeline file: the planner names the node, no traceback
+for bad in "rounds: x|node n9: rounds: 'x'" "row: two|edge n5 -> n7: row: 'two'" "loops: [|while parsing"; do
+	pat=${bad%%|*}; want=${bad#*|}
+	case "$pat" in
+		"rounds: x") sed_from="rounds: '1'"; sed_to="rounds: x" ;;
+		"row: two")  sed_from="row: 2}"; sed_to="row: two}" ;;
+		*)           sed_from="loops:"; sed_to="loops: [" ;;
+	esac
+	python3 - tpl.ndm.default.pipeline bad.pipeline "$sed_from" "$sed_to" <<'PY'
+import sys
+s = open(sys.argv[1]).read()
+open(sys.argv[2], "w").write(s.replace(sys.argv[3], sys.argv[4], 1))
+PY
+	perr=$(python3 "$SCRIPTS/ndm_pipeline.py" plan bad.pipeline 2>&1); prc=$?
+	[ $prc = 1 ] && echo "$perr" | grep -qF "$want" && ! echo "$perr" | grep -q Traceback
+	check $? "a bad '$pat' in the pipeline file: exit 1, '$want' named, no traceback" "$perr"
+done
+python3 "$SCRIPTS/ndm_pipeline.py" plan tpl.ndm.default.pipeline >/dev/null 2>&1
+check $? "NEGATIVE CONTROL: the file itself plans" ""
+rm -f bad.pipeline
+
 # NEGATIVE CONTROL: no pipeline file, the in-YAML graph: programs: values
 rm -rf s && mkdir s && : > s/s.dat && rm tpl.ndm.default.pipeline
 : > "$LOG"

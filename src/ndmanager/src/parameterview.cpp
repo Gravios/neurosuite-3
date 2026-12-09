@@ -1315,8 +1315,18 @@ void ParameterView::releaseGate(const QString& nodeId)
     const QString dir  = QFileInfo(base).absolutePath();
     const QString name = QFileInfo(base).fileName();
     // The gate's keys are <node>[@r<round>][#<rows>]: release each of this
-    // node's that is waiting (arrived, not released).
+    // node's that is waiting (arrived, not released), in the gates of the
+    // pipeline on screen (<session>.ndm.<name>.gates, NDM_PIPELINE=<name>).
+    QString pipeline = QString::fromLatin1(kDefaultPipelineName);
+    const QString file = QFileInfo(pipelineDesigner->pipelineFile()).fileName();
+    const QString stem = name + QLatin1String(kPipelineInfix);
+    if (file.startsWith(stem) && file.endsWith(QLatin1String(kPipelineSuffix)))
+        pipeline = file.mid(stem.size(), file.size() - stem.size() - int(qstrlen(kPipelineSuffix)));
+    QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+    env.insert(QStringLiteral("NDM_PIPELINE"), pipeline);
+    env.remove(QStringLiteral("NDM_GATES"));
     QProcess list;
+    list.setProcessEnvironment(env);
     list.setWorkingDirectory(dir);
     list.start(QStringLiteral("ndm_gate"), { QStringLiteral("--list"), name });
     if (!list.waitForFinished(15000) || list.exitCode() != 0) {
@@ -1330,6 +1340,7 @@ void ParameterView::releaseGate(const QString& nodeId)
         const QRegularExpressionMatch m = keyRe.match(line);
         if (!m.hasMatch()) continue;
         QProcess rel;
+        rel.setProcessEnvironment(env);
         rel.setWorkingDirectory(dir);
         rel.start(QStringLiteral("ndm_gate"), { QStringLiteral("--release"), m.captured(1), name });
         if (rel.waitForFinished(15000) && rel.exitCode() == 0) released << m.captured(1);

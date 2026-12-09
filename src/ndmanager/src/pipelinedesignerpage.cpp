@@ -1369,6 +1369,15 @@ void PipelineDesignerPage::removeNodeFromLoops(const QString& id)
     loops.removeIf([](const PipelineLoop& l) { return l.nodes.isEmpty(); });
 }
 
+// markField: a red border on a flow field whose entry was not taken (the
+// field's own style sheet is kept in a property and put back once it is)
+static void markField(QLineEdit* e, bool ok)
+{
+    if (!e->property("ndmStyle").isValid()) e->setProperty("ndmStyle", e->styleSheet());
+    const QString base = e->property("ndmStyle").toString();
+    e->setStyleSheet(ok ? base : base + QStringLiteral("QLineEdit{border-color:#e05252;}"));
+}
+
 void PipelineDesignerPage::onFlowEdited()
 {
     if (inspectedId.isEmpty()) return;
@@ -1381,12 +1390,30 @@ void PipelineDesignerPage::onFlowEdited()
     const auto rows = rowsFromText(rowsEdit->toPlainText());
     if (rows != node->rows) {
         node->rows = rows;
-        // an edge from a row that no longer exists hangs on the main port
+        // an edge from a row that no longer exists hangs on the main port:
+        // say so, as it now runs after every row instead of one
+        QStringList moved;
         for (PipelineEdge& e : edges)
-            if (e.from == node->id && e.row > rows.size()) e.row = 0;
+            if (e.from == node->id && e.row > rows.size()) {
+                moved << QStringLiteral("%1 (row %2)").arg(e.to).arg(e.row);
+                e.row = 0;
+            }
+        if (!moved.isEmpty())
+            showNotice(tr("%1 has %n row(s) now: the edges to %2 moved to its main port "
+                          "(they follow every row).", nullptr, int(rows.size()))
+                           .arg(node->id, moved.join(QStringLiteral(", "))), false, 10000);
         changed = true;
     }
-    if (roundsEdit->text().trimmed() != node->rounds) { node->rounds = roundsEdit->text().trimmed(); changed = true; }
+    // rounds: whole numbers >= 1, by blanks or commas (ndm_pipeline.py
+    // refuses anything else); a bad entry is shown, not taken
+    static const QRegularExpression roundsRe(QStringLiteral("^\\s*([1-9]\\d*([\\s,]+[1-9]\\d*)*)?\\s*$"));
+    const QString roundsText = roundsEdit->text().trimmed();
+    const bool roundsOk = roundsRe.match(roundsText).hasMatch();
+    markField(roundsEdit, roundsOk);
+    if (!roundsOk)
+        showNotice(tr("Rounds of %1: '%2' is not a list of rounds (e.g. 2 or 1,3); not taken.")
+                       .arg(node->id, roundsText), true, 8000);
+    else if (roundsText != node->rounds) { node->rounds = roundsText; changed = true; }
     if (baseEdit->text().trimmed() != node->base)     { node->base = baseEdit->text().trimmed(); changed = true; }
 
     const QString loopId = loopEdit->text().trimmed();
@@ -1407,7 +1434,11 @@ void PipelineDesignerPage::onFlowEdited()
     } else if (cur) {
         bool ok = false;
         const int r = loopRoundsEdit->text().trimmed().toInt(&ok);
-        if (ok && r >= 1 && r != cur->rounds) { cur->rounds = r; changed = true; }
+        markField(loopRoundsEdit, ok && r >= 1);
+        if (!(ok && r >= 1))
+            showNotice(tr("Loop %1: rounds '%2' is not a whole number of at least 1; not taken.")
+                           .arg(cur->id, loopRoundsEdit->text().trimmed()), true, 8000);
+        else if (r != cur->rounds) { cur->rounds = r; changed = true; }
         const auto table = tableFromText(loopTableEdit->toPlainText());
         if (table != cur->table) { cur->table = table; changed = true; }
     }
@@ -2218,7 +2249,7 @@ bool PipelineDesignerPage::savePipelineFile(const QString& path, QString* error,
         lastFailedLoad.clear();
         showNotice(QString());
     }
-    if (markSaved) unsaved = false;
+    if (markSaved) { unsaved = false; currentFile = QFileInfo(path).absoluteFilePath(); }
     return true;
 }
 
@@ -2226,7 +2257,7 @@ bool PipelineDesignerPage::loadPipelineFile(const QString& path, QString* error)
 {
     QString message;
     const bool ok = readPipelineFile(path, &message);
-    if (ok) lastFailedLoad.clear();
+    if (ok) { lastFailedLoad.clear(); currentFile = QFileInfo(path).absoluteFilePath(); }
     else    lastFailedLoad = QFileInfo(path).absoluteFilePath();
     if (error) *error = message;
     return ok;
