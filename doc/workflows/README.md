@@ -11,6 +11,7 @@ for the details of each step.
 | [Cluster curation](cluster-curation.md) | Working through a `.clu.<method>.N` in Klusters: split / merge / realign / nudge / dipsplit |
 | [Re-extract with a lower threshold](re-extract-lower-threshold.md) | Recover weak units missed by the first detection pass |
 | [Iterative refinement](iterative-refinement.md) | Strip → redetect → re-sort loop for cleaner separation |
+| [Two cleaning rounds](two-round-cleaning.md) | EMG → sort → subtract → detect lower → sort → subtract → LFP, from one pipeline file with gates for curation |
 | [Empirical priors](empirical-priors.md) | Train per-probe KiloKlustaKwik defaults from accumulated curation logs |
 | [Drift correction](drift-correction.md) | Estimate probe drift from one curated shank, propagate to siblings |
 | [Collision decomposition](collision-decomposition.md) | Resolve overlapping spikes after curation |

@@ -1,0 +1,49 @@
+# Two cleaning rounds (doc/workflows/two-round-cleaning.md).  Copy it beside the
+# session as <session>.ndm.default.pipeline (or <session>.ndm.<name>.pipeline and
+# NDM_PIPELINE=<name>), open it in ndmanager's Pipeline tab, adjust, save, then run
+# ndm_start <session> from the session's parent directory.
+#
+#   dat -> e (EMG removed) -> [round r: hipass, detect, extract standard + stderiv,
+#   pca (standard; stderiv and stderivex on the stderiv row), sort (KiloKlustaKwik in
+#   round 1, fiber-kit in round 2), gate (curate in Klusters), strip (-> s<r>)] x 2
+#   -> ndm_lfp on <session>-es1s2
+nodes:
+  - {id: n1, type: ndm_start, pos: [40, 60], params: {}}
+  - {id: n2, type: ndm_extractemg, pos: [280, 60], params: {naming: lineage}}
+  - {id: n3, type: ndm_hipass, pos: [40, 260], params: {}}
+  - {id: n4, type: ndm_detectspikes, pos: [280, 260], params: {thresholdFactor: '', method: standard}}
+  - id: n5
+    type: ndm_extractspikes
+    pos: [520, 260]
+    params: {method: ''}
+    rows:
+      - {method: standard}
+      - {method: stderiv}
+  - {id: n6, type: ndm_pca, pos: [800, 200], params: {method: ''}}
+  - {id: n7, type: ndm_pca, pos: [800, 320], params: {method: stderiv}}
+  - {id: n8, type: ndm_pca, pos: [800, 420], params: {method: stderivex}}
+  - {id: n9, type: ndm_klustakwik, pos: [1060, 280], rounds: '1', params: {method: stderiv}}
+  - {id: n10, type: ndm_fiber-kit, pos: [1060, 380], rounds: '2', params: {profile: best, profileFile: fiber-kit-r2.yaml}}
+  - {id: n11, type: ndm_gate, pos: [1300, 320], params: {waitFor: manual, note: 'curate round ${round} in Klusters, then ndm_gate --release <key>'}}
+  - {id: n12, type: ndm_stripdat, pos: [1300, 440], params: {subtractionMode: model, method: stderiv, round: '${round}'}}
+  - {id: n13, type: ndm_lfp, pos: [1300, 620], params: {}}
+edges:
+  - {from: n1, to: n2}
+  - {from: n2, to: n3}
+  - {from: n3, to: n4}
+  - {from: n4, to: n5}
+  - {from: n5, to: n6, row: 1}
+  - {from: n5, to: n7, row: 2}
+  - {from: n5, to: n8, row: 2}
+  - {from: n7, to: n9}
+  - {from: n7, to: n10}
+  - {from: n9, to: n11}
+  - {from: n10, to: n11}
+  - {from: n11, to: n12}
+  - {from: n12, to: n13}
+loops:
+  - id: L1
+    rounds: 2
+    nodes: [n3, n4, n5, n6, n7, n8, n9, n10, n11, n12]
+    table:
+      n4.thresholdFactor: ['4.5', '3.5']

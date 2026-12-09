@@ -4156,11 +4156,24 @@ programs:
 
       Delete single-session pos files (default = false).
 
-  # == fiber-kit pipeline (external ndmanager plugin; ndm plugin protocol v1) ==================
-  # Discovered at runtime via `ndm_fiber-kit --ndm-describe`.  Knobs flatten as <stage>.<knob>;
+  # == fiber-kit pipeline (external ndmanager plugin; ndm plugin protocol v2) ==================
+  # Discovered at runtime via `ndm_fiber-kit --ndm-describe`.  profile* write the session's
+  # fiber-kit.yaml from a fiber-kit profile (fiber-kit 0.105.0); knobs flatten as <stage>.<knob>;
   # values are the recommended tuned baseline.  Edit here or in the Programs tab.
   - name: ndm_fiber-kit
     parameters:
+      - name: profile
+        value: ''
+        status: Optional
+      - name: profileOverrides
+        value: ''
+        status: Optional
+      - name: profileFile
+        value: fiber-kit.yaml
+        status: Optional
+      - name: profileUpdate
+        value: auto
+        status: Optional
       - name: intrachunk.gate
         value: cfiber
         status: Optional

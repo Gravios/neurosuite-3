@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-09 | [Workflow: two cleaning rounds from one pipeline file](#2026-12-09--workflow-two-cleaning-rounds-from-one-pipeline-file) |
 | 2026-12-09 | [Plugin protocol 2: node parameters, rounds, signal bases and pauses (contract 7)](#2026-12-09--plugin-protocol-2-node-parameters-rounds-signal-bases-and-pauses-contract-7) |
 | 2026-12-09 | [ndmanager: the Pipeline tab edits multi-nodes, loops and gates](#2026-12-09--ndmanager-the-pipeline-tab-edits-multi-nodes-loops-and-gates) |
 | 2026-12-09 | [ndm_start: pipeline files run node by node, with multi-nodes, loops and gates](#2026-12-09--ndm_start-pipeline-files-run-node-by-node-with-multi-nodes-loops-and-gates) |
@@ -528,6 +529,23 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-09 — Workflow: two cleaning rounds from one pipeline file
+
+New workflow: **two cleaning rounds**, run from one pipeline file. The chain is EMG removed, then round 1 (sort, curate, subtract), detection again at lower thresholds, round 2 (sort with fiber-kit, curate, subtract), then the LFP. The pipeline ships as `templates/pipelines/two-round-cleaning.pipeline`; copy it beside the session.
+
+The template's `ndm_fiber-kit` block gains the plugin's profile parameters (`profile`, `profileOverrides`, `profileFile`, `profileUpdate`; fiber-kit 0.105.0).
+
+<details>
+<summary>Details</summary>
+
+- `doc/workflows/two-round-cleaning.md`: the names round by round, the pipeline (multi-node extraction, the two pca on the stderiv row, the loop's thresholds 4.5 / 3.5, KiloKlustaKwik in round 1, fiber-kit in round 2 with its own profile file, the gates), the commands, resuming. Under "Merging the rounds (planned)" it describes the next step: fiber-cnn trained on the curated round-1 units assigns the round-2 spikes, written as an added-rows stage of round 1's sort.
+- Template and generated parameter table.
+
+**Checked.** `test_pipeline_designer_roundtrip.py` now also loads the shipped pipeline: no repairs, and the 22 steps plan the same after the round trip. `test_template_parameters.py`, `test_pipeline_designer_defs.py` and `test_docs.py` pass.
+
+</details>
+
 
 ## 2026-12-09 — Plugin protocol 2: node parameters, rounds, signal bases and pauses (contract 7)
 

@@ -12,6 +12,8 @@ no window).
   - repairs, each named in the warning: a loop member that is the root, or
     already in another loop, is dropped; an edge from a row the node does not
     have hangs on its main port;
+  - the shipped templates/pipelines/two-round-cleaning.pipeline loads without repairs and plans the
+    same steps after the round trip;
   - NEGATIVE CONTROL: the comparison sees a difference -- the original with
     one round-table value changed plans differently.
 
@@ -132,6 +134,15 @@ def main():
               and "id: L2" not in o and "{from: n7, to: n9}" in o,
               "root and twice-placed loop members dropped and named; a row edge to a missing row on the main port",
               r.stderr)
+
+        # the shipped two-round pipeline (templates/pipelines/two-round-cleaning.pipeline)
+        tpl = os.path.join(HERE, "..", "..", "..", "templates", "pipelines", "two-round-cleaning.pipeline")
+        r = run(tpl, out)
+        rct, pt, et = plan(tpl)
+        _, po, _ = plan(out)
+        check(r.returncode == 0 and rct == 0 and pt == po and len(pt) == 22 and not r.stderr.strip().count("dropped"),
+              f"templates/pipelines/two-round-cleaning.pipeline loads without repairs and plans its {len(pt)} steps",
+              (r.stderr, et))
 
         # NEGATIVE CONTROL
         open(src, "w").write(GRAPH.replace("['4.5', '3.5']", "['4.5', '3.0']"))
