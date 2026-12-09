@@ -1580,6 +1580,31 @@ def _cluster_stats(grp, clean_mask, subsample_shift, min_template_spikes):
     return stats
 
 
+def pair_thresholds(hosts: np.ndarray, dctrl: np.ndarray, pair_fpr: float) -> dict:
+    """
+    Acceptance threshold per host unit: the (1 - pair_fpr) quantile of its
+    spikes' control improvements (-inf where a control broke the acceptance
+    rules), or the largest one when the unit has fewer than 1 / pair_fpr
+    spikes.  A control at -inf failed the lag or gain rule, so it would not
+    have been accepted at any threshold: a unit whose controls all did so has
+    a control false-positive rate of 0 at any threshold, and gets 0 (a partner
+    must improve the fit at all).  That is the usual case for a unit whose
+    spikes vary little.
+    """
+    q = 1.0 - pair_fpr
+    thr_of = {}
+    for u in np.unique(hosts):
+        dc = dctrl[hosts == u]
+        fin = dc[np.isfinite(dc)]
+        if fin.size == 0:
+            thr_of[int(u)] = 0.0
+        elif dc.size * pair_fpr >= 1 and np.isfinite(np.quantile(dc, q)):
+            thr_of[int(u)] = float(np.quantile(dc, q))
+        else:
+            thr_of[int(u)] = float(fin.max())
+    return thr_of
+
+
 def plan_model_fits(grp, subsample_shift=True, pair_fit=False,
                     pair_max_lag=3, pair_fpr=1e-3, min_template_spikes=DEFAULT_MIN_TPL_SPIKES,
                     log=sys.stderr) -> ModelPlan:
@@ -1678,16 +1703,7 @@ def plan_model_fits(grp, subsample_shift=True, pair_fit=False,
         q = 1.0 - pair_fpr
         hosts = np.array([p[1] for p in pending])
         dctrl = np.array([p[7] for p in pending])
-        thr_of = {}
-        for u in np.unique(hosts):
-            dc = dctrl[hosts == u]
-            fin = dc[np.isfinite(dc)]
-            if fin.size == 0:
-                thr_of[int(u)] = 0.0
-            elif dc.size * pair_fpr >= 1 and np.isfinite(np.quantile(dc, q)):
-                thr_of[int(u)] = float(np.quantile(dc, q))
-            else:
-                thr_of[int(u)] = float(fin.max())
+        thr_of = pair_thresholds(hosts, dctrl, pair_fpr)
         plan.pair_threshold = float(np.median(list(thr_of.values())))
         n_ctrl = int(sum(np.sum(dctrl[hosts == u] > t) for u, t in thr_of.items()))
         n_edge = n_gain = 0

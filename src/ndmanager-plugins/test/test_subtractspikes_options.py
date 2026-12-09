@@ -8,6 +8,10 @@ process_subtractspikes: option edge cases (model mode).
   - a row listed twice (same time, same cluster) is subtracted once, in model
     and raw mode; NEGATIVE CONTROL: two clusters at the same time are both
     subtracted.
+  - pair_thresholds: a host unit whose controls all failed the acceptance
+    rules gets 0 (their false-positive rate is 0 at any threshold); a unit
+    with controls gets their (1 - fpr) quantile, or their maximum when it has
+    fewer than 1 / fpr spikes.
   - .pairs names each partner's electrode group by its number, also when a
     group without a .clu comes first; NEGATIVE CONTROL: that group has none.
 """
@@ -49,6 +53,15 @@ def pairs_rows(path):
     if not os.path.exists(path):
         return None
     return [ln.rstrip("\n").split("\t") for ln in open(path) if not ln.startswith(("#", "group"))]
+
+
+def load_script():
+    from importlib.machinery import SourceFileLoader
+    from importlib.util import module_from_spec, spec_from_loader
+    loader = SourceFileLoader("process_subtractspikes", SCRIPT)
+    mod = module_from_spec(spec_from_loader("process_subtractspikes", loader))
+    loader.exec_module(mod)
+    return mod
 
 
 def main():
@@ -103,6 +116,17 @@ def main():
         r = np.abs(y[w]).max()
         check(rc == 0 and r < 0.15 * np.abs(x3[w].astype(np.float64)).max() and "duplicate" not in err,
               f"NEGATIVE CONTROL: units 2 and 3 on one sample are both subtracted (left {r:.0f})")
+
+    print("pair thresholds")
+    m = load_script()
+    hosts = np.array([2] * 50 + [3] * 2000)
+    dctrl = np.concatenate([np.full(50, -np.inf), np.linspace(0.0, 100.0, 2000)])
+    thr = m.pair_thresholds(hosts, dctrl, 1e-3)
+    check(thr[2] == 0.0, f"unit whose controls all failed the rules: threshold {thr[2]}")
+    check(abs(thr[3] - np.quantile(dctrl[50:], 0.999)) < 1e-9,
+          f"unit with 2,000 controls: their 0.999 quantile ({thr[3]:.2f})")
+    thr = m.pair_thresholds(np.array([4] * 20), np.r_[np.full(10, -np.inf), np.arange(10.0)], 1e-3)
+    check(thr[4] == 9.0, f"unit with 20 spikes: its largest control ({thr[4]})")
 
     print(".pairs group numbers")
     with tempfile.TemporaryDirectory() as d:

@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-09 | [ndm_stripdat: the pair-fit thresholds in a function of their own](#2026-12-09--ndm_stripdat-the-pair-fit-thresholds-in-a-function-of-their-own) |
 | 2026-12-09 | [ndm_stripdat: .pairs names the electrode group by its number](#2026-12-09--ndm_stripdat-pairs-names-the-electrode-group-by-its-number) |
 | 2026-12-09 | [ndm_stripdat: a row listed twice is subtracted once](#2026-12-09--ndm_stripdat-a-row-listed-twice-is-subtracted-once) |
 | 2026-12-09 | [ndm_stripdat: the pair fit runs at a maximum lag of 1](#2026-12-09--ndm_stripdat-the-pair-fit-runs-at-a-maximum-lag-of-1) |
@@ -518,6 +519,23 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-09 — ndm_stripdat: the pair-fit thresholds in a function of their own
+
+Internal: the pair fit's per-unit thresholds are computed by a function of their own, `pair_thresholds`, with what a control at −inf means written down. The output is unchanged. A unit whose controls all failed the lag or gain rule gets threshold 0, because those controls would not have been accepted at any threshold. That is the usual case for a unit whose spikes vary little (all three units of the synthetic test).
+
+<details>
+<summary>Details</summary>
+
+**Checked.** `test_subtractspikes_options.py` calls it directly:
+- controls all −inf → 0;
+- 2,000 controls → their 0.999 quantile;
+- 20 spikes → their largest control.
+
+`test_subtractspikes_pairfit.py` passes unchanged. Setting the threshold to +inf instead (accepting nothing) found 0 of its 90 partners.
+
+</details>
+
 
 ## 2026-12-09 — ndm_stripdat: .pairs names the electrode group by its number
 
