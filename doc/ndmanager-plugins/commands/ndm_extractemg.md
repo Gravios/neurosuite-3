@@ -287,7 +287,7 @@ iteration for every probe and the time of each pass (`FastICA time`,
 | `minFlatness` | 0.9 | Both methods: a group is cleaned only when cos(loading, uniform) is at least this; else it is copied unchanged. 0 cleans every group. |
 | `backend` | `auto` | ica: `auto`, `cpu`, `cuda`, `hip` or `sycl`. |
 | `emgClean` | `yes` | Write the cleaned recording (and the links). |
-| `naming` | `lineage` | `lineage`: the cleaned recording is the signal base `SESSION-e` (`SESSION-e.dat`), recorded in `SESSION.lineage`; the next steps run on it as `ndm_hipass SESSION-e`. Once a later step has carried it on in place (`SESSION-es1.dat`), the cleaning counts as done. `legacy`: `SESSION-emgclean.dat`. |
+| `naming` | `lineage` | `lineage`: the cleaned recording is the signal base `SESSION-e` (`SESSION-e.dat`), recorded in `SESSION.lineage`; the next steps run on it as `ndm_hipass SESSION-e`. Once a later step has carried it on in place (`SESSION-es1.dat`), the cleaning counts as done (except under `ndm_lineage replay`, which makes it again). `legacy`: `SESSION-emgclean.dat`. |
 | `emgTrace` | `yes` | Write `SESSION.emg.<probe>` (and with bands `.flat.emg.<probe>`, `.env.emg.<probe>`). |
 | `emgWaveforms` | `yes` | Write `SESSION.spk.emg.<probe>`. |
 

@@ -188,6 +188,11 @@ def record(base, parent, step, code, rnd=None, node=None, in_place=False, inputs
         "params": dict(p.split("=", 1) for p in params),
         "command": list(command),
     }
+    if os.environ.get("NDM_REPLAY") == "1":
+        # a replayed step makes a base again: its record (inputs, command) stands
+        for e in read(root):
+            if e.get("base") == entry["base"]:
+                return e
     import yaml
     with open(lineage_file(root), "a") as fh:
         if fh.tell() == 0:
@@ -245,7 +250,9 @@ def replay(base, dry_run=False, out=sys.stdout):
             raise LineageError(f"{e['base']}: no command recorded; make it again with its step")
         out.write(f"{e['base']}: {' '.join(cmd)}\n")
         if not dry_run:
-            r = subprocess.call(cmd, cwd=d)
+            # NDM_REPLAY=1: the step makes its base even where the lineage says
+            # it was carried on (ndm_extractemg), and records nothing new
+            r = subprocess.call(cmd, cwd=d, env=dict(os.environ, NDM_REPLAY="1"))
             if r != 0:
                 raise LineageError(f"{e['base']}: the command failed (exit {r})")
     return 0

@@ -81,7 +81,7 @@ The last entry of a base wins.
 | `ensure-yaml BASE` | makes `BASE.yaml` (`.yml`, `.xml`) a link to the root's |
 | `record ...` | appends an entry; checks that `BASE` is `CODE` applied to `--parent` |
 | `show BASE` | the chain from the raw recording, each signal on disk or retired |
-| `replay BASE` | rebuilds `BASE.dat`: from the newest ancestor on disk, runs each recorded command in the session directory; warns when an input's digest changed. `--dry-run` only lists them |
+| `replay BASE` | rebuilds `BASE.dat`: from the newest ancestor on disk, runs each recorded command in the session directory, with `NDM_REPLAY=1` (the step makes its base even where the lineage says it was carried on, and `record` keeps the base's first record); warns when an input's digest changed. `--dry-run` only lists them |
 
 Exit 1 on an error, with the reason on stderr.
 

@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-09 | [ndm_lineage replay: rebuilds past an EMG cleaning that was carried on](#2026-12-09--ndm_lineage-replay-rebuilds-past-an-emg-cleaning-that-was-carried-on) |
 | 2026-12-09 | [ndm_start: resume checks each step's parameters; gates per pipeline, reset with NDM_RERUN](#2026-12-09--ndm_start-resume-checks-each-steps-parameters-gates-per-pipeline-reset-with-ndm_rerun) |
 | 2026-12-09 | [ndm_start: each step's signal base comes from the plan; a .partial stops the run](#2026-12-09--ndm_start-each-steps-signal-base-comes-from-the-plan-a-partial-stops-the-run) |
 | 2026-12-09 | [Workflow: two cleaning rounds from one pipeline file](#2026-12-09--workflow-two-cleaning-rounds-from-one-pipeline-file) |
@@ -531,6 +532,26 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-09 — ndm_lineage replay: rebuilds past an EMG cleaning that was carried on
+
+`ndm_lineage replay` now rebuilds a base whose EMG-cleaned ancestor was carried on in place. Before, the replayed `ndm_extractemg` found `rat01-es1` in the lineage, counted the cleaning as done and made nothing, so the replay of any base past `-e` stopped there.
+
+The replayed steps run with `NDM_REPLAY=1`. Under it `ndm_extractemg` cleans again whatever the lineage says, and `ndm_lineage record` keeps a base's first record instead of appending a second one (with new input digests).
+
+<details>
+<summary>Details</summary>
+
+- `ndm_lineage`: `replay` sets `NDM_REPLAY=1` for each command; `record` returns the existing entry under it.
+- `ndm_extractemg`: `cleanDone` is the file check alone under `NDM_REPLAY=1`.
+- From the code audit `claude/rounds-pipeline-audit-2026-12-09`: E2.
+
+**Checked.**
+- `test_extractemg_link.sh`: once `s-e.dat` became `s-es1.dat`, a run does nothing (negative control); with `NDM_REPLAY=1` it makes `s-e.dat` and leaves `s.lineage` unchanged.
+- `test_lineage.py`: the replay of `s-es1s2` leaves `s.lineage` unchanged.
+
+</details>
+
 
 ## 2026-12-09 — ndm_start: resume checks each step's parameters; gates per pipeline, reset with NDM_RERUN
 

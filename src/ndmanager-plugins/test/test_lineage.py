@@ -156,10 +156,13 @@ def main():
 
         # replay from the raw recording
         os.remove(f"{d}/s-es1s2.dat")
+        recorded = open(f"{d}/s.lineage").read()
         rc, out, err = lin("replay", "s-es1s2", cwd=d)
         check(rc == 0 and os.path.exists(f"{d}/s-es1s2.dat") and open(f"{d}/s-es1s2.dat", "rb").read() == final
               and dats(d) == ["s-es1s2.dat", "s.dat"],
               "replay rebuilt s-es1s2.dat byte for byte (cp, then both rounds in place)", out[-800:] + err[-800:])
+        check(open(f"{d}/s.lineage").read() == recorded,
+              "replay records nothing new (each base keeps its first record)")
 
     print("NEGATIVE CONTROL: the raw session")
     with tempfile.TemporaryDirectory() as d:

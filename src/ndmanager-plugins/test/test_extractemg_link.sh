@@ -64,6 +64,11 @@ PATH="$SCRIPTS:$PATH" ndm_lineage record s-es1 --parent s-e --step ndm_stripdat 
 run >/dev/null
 check "not re-run once s-e.dat became s-es1.dat" "absent" "$([ -e s-e.dat ] && echo present || echo absent)"
 grep -q "nothing to do" run.log; check "says so" 0 $?
+# ndm_lineage replay (NDM_REPLAY=1) makes it again, and records nothing new
+before=$(cat s.lineage)
+NDM_REPLAY=1 run >/dev/null
+check "under replay: s-e.dat made again" "present" "$([ -e s-e.dat ] && echo present || echo absent)"
+check "under replay: s.lineage unchanged" "same" "$([ "$(cat s.lineage)" = "$before" ] && echo same || echo changed)"
 # naming: legacy keeps the old name
 rm -f s-*.dat s.lineage s-e.yaml s-es1.yaml s.emgclean
 python3 - s.yaml <<'PY'
