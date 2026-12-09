@@ -73,6 +73,40 @@ against their unit's template fell from 3,069 to 2,517. On the windows it
 changed, 15-nearest-neighbour unit identity rose from 0.807 to 0.832. Without
 the added rows it changed 3.6 % of windows and 4 % of those spikes.
 
+### Near-synchronous partners
+
+A spike of another unit within about 3 samples of a detected spike sits on
+its trough, so neither the first detection nor a re-detection after
+subtraction finds it. With `pairFit: yes` (`model` mode), each unit spike is
+also fitted jointly with one partner: every other unit's mean template at
+every lag up to `pairMaxLag`, the best one kept. The fit is joint because
+fitting one template and then the next fails at such lags (Hall, Herzfeld &
+Lisberger 2021). The partner is accepted when:
+
+- its lag is within `pairMaxLag` (lags 2 further are searched, so a partner
+  further out is not fitted at the edge with the wrong time);
+- its gain on the mean template is between 0.5 and 2;
+- the fit improves by more than the controls do, per host unit, at their
+  (1 − `pairFpr`) quantile. The controls are the same fit with the partner
+  templates sign-flipped, and with the spike's own template as its partner
+  2 or more samples away (a neuron cannot fire twice that close). Both
+  measure how much of a spike's own shape variability a partner template
+  absorbs.
+
+An accepted partner is subtracted when its unit is stripped, and it is taken
+out of the cleaned windows. Every accepted partner is listed in
+`<outputDat>.pairs`, a tab-separated file with the columns `group`, `row`,
+`time`, `unit`, `partner_unit`, `lag`, `partner_time`, `partner_gain`,
+`delta` (the improvement, in units of the cluster's residual variance per
+sample) and `threshold`.
+
+On 0316 group 7 (minutes 30–45) it accepted 251 partners. The controls
+predict about 34 of them to be false, and the units' cross-correlograms
+expect at most 169 real ones, so an estimated 65 to 86 % are real. Most of
+the false ones are partners of the largest unit, whose spikes vary most. The
+troughs over 1,200 ADU left at unit spikes fell from 254 to 131. Treat the
+list as one to review, not as spikes to add.
+
 ### Which clusters are stripped
 
 For each group the first match wins:
@@ -110,6 +144,9 @@ Set in the `ndm_stripdat` block (see [parameters](../parameters.md)):
 | `subtractionMode` | `raw` | `raw`, `model` or `botm`; anything else is an error. |
 | `botmRidge` | `1e-3` | `botm` only: fraction of trace(*C*)/dim added to the covariance diagonal before inversion. Raise it if inversion fails on short recordings. |
 | `cleanedSpk` | `no` | `model` only. `yes`: also write the [collision-cleaned windows](#collision-cleaned-windows). |
+| `pairFit` | `no` | `model` only. `yes`: fit [near-synchronous partners](#near-synchronous-partners) and list them in `<outputDat>.pairs`. |
+| `pairMaxLag` | `3` | Largest partner lag in samples. |
+| `pairFpr` | `1e-3` | Share of the control fits above the acceptance threshold, per host unit. |
 | `autoStrip` | `true` | Generate `session.autostrip.N` from the YAML `units:` block. Not done when the session has no YAML. |
 | `qualityTags` | `good,great,excellent` | Comma-separated `quality` labels that count as strip-worthy for `autoStrip`. |
 

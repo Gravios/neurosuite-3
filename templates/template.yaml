@@ -2046,6 +2046,15 @@ programs:
       - name: cleanedSpk
         value: 'no'
         status: Optional
+      - name: pairFit
+        value: 'no'
+        status: Optional
+      - name: pairMaxLag
+        value: '3'
+        status: Optional
+      - name: pairFpr
+        value: '1e-3'
+        status: Optional
       - name: autoStrip
         value: 'true'
         status: Optional
@@ -2153,6 +2162,27 @@ programs:
       as a waveform space.  Most useful after ndm_redetectspikes has made
       rows of the spikes the first detection missed: cleaning removes only
       spikes that are rows.  Default no.
+
+      # pairFit
+
+      model mode only.  yes: fit, with each unit spike, one partner unit at
+      most pairMaxLag samples away, jointly (a partner that close sits on the
+      spike's own trough, so no detection finds it).  A partner is accepted
+      when the joint fit improves on the spike alone by more than the
+      control fits do (the partner templates sign-flipped, and the spike's
+      own template 2 or more samples away); it is subtracted when its unit is
+      stripped and listed in <outputDat>.pairs.  The list is for review: on
+      0316 group 7 an estimated 65 to 86 % of the accepted partners are real.
+      Default no.
+
+      # pairMaxLag
+
+      Largest partner lag in samples for pairFit.  Default 3.
+
+      # pairFpr
+
+      Share of the control fits allowed above the acceptance threshold for
+      pairFit, per host unit.  Default 1e-3.
 
       # autoStrip
 

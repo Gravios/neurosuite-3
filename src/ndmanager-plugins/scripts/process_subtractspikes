@@ -97,7 +97,7 @@
 #//  -----
 #//  process_subtractspikes -n nChannels [-b nBits] [-s samplingRate]
 #//      [--no-burst-correction] [--no-subsample-shift] [--cleaned-spk]
-#//      [--min-template-spikes N]
+#//      [--pair-fit [--pair-max-lag L] [--pair-fpr F]] [--min-template-spikes N]
 #//      [--burst-isi-threshold-ms T] [--min-exp-spikes N]
 #//      [--exp-terms K] [--min-clean-frac F] [--chunk-frames N]
 #//      input.dat output.dat spec1 [spec2 ...]
@@ -192,6 +192,14 @@ def build_parser():
     p.add_argument('--no-subsample-shift', action='store_true',
                    help='model mode: fit amplitude only, not the sub-sample '
                         'shift (a first-order Taylor term on the template)')
+    p.add_argument('--pair-fit', action='store_true',
+                   help='model mode: fit one partner unit within --pair-max-lag '
+                        'samples of each unit spike jointly with it; accepted '
+                        'partners are subtracted too and listed in OUTPUT.pairs')
+    p.add_argument('--pair-max-lag', type=int, default=3, metavar='L')
+    p.add_argument('--pair-fpr', type=float, default=1e-3, metavar='F',
+                   help='share of the control (sign-flipped partners) '
+                        'above the acceptance threshold (default 1e-3)')
     p.add_argument('--cleaned-spk', action='store_true',
                    help='model mode: also write each group\'s collision-'
                         'cleaned windows, X.spk.<method>_dc.N (every other '
@@ -1414,11 +1422,35 @@ def compute_chunk_len(nChannels: int, override: int | None = None) -> int:
 #     slope term moving it by up to SUBSAMPLE_SHIFT_MAX samples (b = -a*delta
 #     to first order: the Taylor form of continuous basis pursuit, Ekanadham
 #     et al. 2011).  Spikes sit on the sample grid; without the shift a spike
-#     half a sample off leaves about half the template's slope behind.
+#     half a sample off leaves about half the template's slope behind;
+#   - optionally (--pair-fit) one partner unit's mean template at a lag of
+#     at most --pair-max-lag samples, fitted jointly.  Subtract-then-detect
+#     cannot see a partner that close: its trough sits on the detected
+#     spike's own.  A greedy one-template-then-the-next fit fails at such
+#     lags (Hall, Herzfeld & Lisberger 2021), so both are fitted together.
+#     Lags up to --pair-max-lag + PAIR_LAG_MARGIN are searched and the best
+#     must lie within --pair-max-lag: a partner further out is fitted at the
+#     edge of a narrow search with the wrong time, and it is a visible
+#     trough that re-detection finds.  Its gain must lie in [PAIR_GAIN_MIN,
+#     PAIR_GAIN_MAX].  The partner is accepted when the fit improves by more
+#     than the (1 - --pair-fpr) quantile of the same fit with every partner
+#     template's sign flipped (with its gain held non-negative it fits only
+#     a positive-going spike, which no partner is), or with the spike's own
+#     template as the partner 2 to --pair-max-lag samples away (a neuron
+#     cannot fire twice that close): both measure how much of the spike's own
+#     shape variability a partner template fits when no partner is there.
+#     The threshold is per host unit (each unit's spikes vary differently);
+#     a unit with fewer than 1 / --pair-fpr spikes gets its largest control
+#     improvement.  (A channel-reversed control fails: a reversed unit can
+#     look like another unit and fit the real partners.)  Improvements are
+#     in units of the cluster's residual variance per sample.
 # The chunk loop then only subtracts the stored windows, and the collision-
 # cleaned windows (--cleaned-spk) are made from the same fits.
 
 STATS_SPIKES_MAX = 2000      # uncontaminated spikes per cluster for its residual variance
+PAIR_LAG_MARGIN  = 2         # lags searched beyond --pair-max-lag (see above)
+PAIR_GAIN_MIN    = 0.5       # accepted partner gain range (on its mean template)
+PAIR_GAIN_MAX    = 2.0
 
 
 @dataclass
@@ -1426,13 +1458,27 @@ class ModelPlan:
     sub      : np.ndarray     # (N, nSamples, nChanGrp) float32: what to subtract in spike i's window
     has_sub  : np.ndarray     # (N,) bool
     own      : np.ndarray     # (N, nSamples, nChanGrp) float32: spike i's own fitted template (0 if unfitted)
+    partner  : dict           # i -> (partner cid, lag, gain, delta, (nSamples, nChanGrp) float32 in i's window, threshold)
     stats    : dict           # cid -> sigma2: residual variance per sample of its fits
+    pair_threshold : float = float('nan')   # median of the per-unit thresholds (log only)
 
 
 def _is_stripped(grp, cid: int) -> bool:
     if not grp.use_clusters or grp.strip_set is None:
         return True
     return int(cid) in grp.strip_set
+
+
+def _shift_time(T: np.ndarray, lag: int) -> np.ndarray:
+    """T moved lag samples later in its window, zero-filled."""
+    out = np.zeros_like(T)
+    if lag > 0:
+        out[lag:] = T[:-lag]
+    elif lag < 0:
+        out[:lag] = T[-lag:]
+    else:
+        out[:] = T
+    return out
 
 
 def _own_template(grp, i: int, obs: np.ndarray) -> np.ndarray | None:
@@ -1497,19 +1543,60 @@ def _cluster_stats(grp, clean_mask, subsample_shift, min_template_spikes):
     return stats
 
 
-def plan_model_fits(grp, subsample_shift=True, min_template_spikes=DEFAULT_MIN_TPL_SPIKES,
+def plan_model_fits(grp, subsample_shift=True, pair_fit=False,
+                    pair_max_lag=3, pair_fpr=1e-3, min_template_spikes=DEFAULT_MIN_TPL_SPIKES,
                     log=sys.stderr) -> ModelPlan:
     N, nS, nC = len(grp.spike_times), grp.nSamples, len(grp.channels)
     sub = np.zeros((N, nS, nC), np.float32)
     own = np.zeros((N, nS, nC), np.float32)
     has_sub = np.zeros(N, bool)
-    plan = ModelPlan(sub, has_sub, own, {})
+    plan = ModelPlan(sub, has_sub, own, {}, {})
     if not grp.use_clusters:
         return plan
     clean_mask = find_clean_mask(grp.spike_times, nS)
     stats = _cluster_stats(grp, clean_mask, subsample_shift, min_template_spikes)
     plan.stats = stats
 
+    # ── partner bank: unit mean templates at every lag, and the control ───
+    bank_cid, bank_lag, bank, bank_ctrl = [], [], [], []
+    if pair_fit:
+        span = pair_max_lag + PAIR_LAG_MARGIN
+        for cid in stats:
+            if cid < 2:
+                continue
+            M = grp.cluster_models[cid].template.astype(np.float64)
+            for L in range(-span, span + 1):
+                P = _shift_time(M, L)
+                bank_cid.append(cid); bank_lag.append(L)
+                bank.append(P.ravel()); bank_ctrl.append(-P.ravel())
+        bank = np.asarray(bank); bank_ctrl = np.asarray(bank_ctrl)
+        bank_cid = np.asarray(bank_cid); bank_lag = np.asarray(bank_lag)
+        bank_g33 = (bank * bank).sum(1); ctrl_g33 = (bank_ctrl * bank_ctrl).sum(1)
+
+    def joint(x, t, d, B, g33, exclude):
+        """Best partner of bank B fitted jointly with the own template: (J, m, a, b, c)."""
+        g11, g12, g22 = t @ t, t @ d, d @ d
+        if g22 <= 0:
+            d = np.zeros_like(t); g22 = 1.0
+        g13, g23, y3 = B @ t, B @ d, B @ x
+        y1, y2 = t @ x, d @ x
+        M = B.shape[0]
+        A = np.zeros((M, 3, 3))
+        A[:, 0, 0] = g11; A[:, 0, 1] = A[:, 1, 0] = g12; A[:, 1, 1] = g22
+        A[:, 0, 2] = A[:, 2, 0] = g13; A[:, 1, 2] = A[:, 2, 1] = g23; A[:, 2, 2] = g33
+        rhs = np.stack([np.full(M, y1), np.full(M, y2), y3], 1)
+        A[:, [0, 1, 2], [0, 1, 2]] += 1e-9 * np.maximum(A[:, [0, 1, 2], [0, 1, 2]], 1.0)
+        sol = np.linalg.solve(A, rhs[..., None])[..., 0]
+        a = np.clip(sol[:, 0], SCALE_MIN, SCALE_MAX)
+        b = np.clip(sol[:, 1], -SUBSAMPLE_SHIFT_MAX * np.abs(a), SUBSAMPLE_SHIFT_MAX * np.abs(a))
+        c = np.clip(sol[:, 2], 0.0, SCALE_MAX)
+        J = (x @ x - 2 * (a * y1 + b * y2 + c * y3) + a * a * g11 + b * b * g22 + c * c * g33
+             + 2 * (a * b * g12 + a * c * g13 + b * c * g23))
+        J[exclude] = np.inf
+        m = int(np.argmin(J))
+        return J[m], m, a[m], b[m], c[m]
+
+    pending = []                 # (i, cid, J1, delta, m, a, b, c, delta_ctrl)
     for i in range(N):
         cid = int(grp.clu_ids[i])
         if cid not in stats:
@@ -1519,10 +1606,70 @@ def plan_model_fits(grp, subsample_shift=True, min_template_spikes=DEFAULT_MIN_T
         if T is None:
             continue
         D = np.gradient(T, axis=0) if subsample_shift else np.zeros_like(T)
+        s2 = stats[cid]
         x, t, d = obs.ravel(), T.ravel(), D.ravel()
-        a, b, _ = _fit_own(x, t, d)
+        a, b, J1 = _fit_own(x, t, d)
         own[i] = (a * T + b * D).astype(np.float32)
-
+        if pair_fit and cid >= 2 and len(bank):
+            excl = bank_cid == cid
+            J2, m, a2, b2, c2 = joint(x, t, d, bank, bank_g33, excl)
+            Jc, mc, _, _, cc = joint(x, t, d, bank_ctrl, ctrl_g33, excl)
+            # the controls obey the acceptance rules too (lag, gain)
+            ctrl_ok = abs(int(bank_lag[mc])) <= pair_max_lag and PAIR_GAIN_MIN <= cc <= PAIR_GAIN_MAX
+            dctrl = (J1 - Jc) / max(s2, 1e-9) if ctrl_ok else -np.inf
+            # Self control: the spike's own template as its partner, 2 to
+            # pair_max_lag samples away.  A neuron cannot fire twice that
+            # close, so what that fit gains is the spike's own shape
+            # variability -- exactly what a similar-footprint partner
+            # template can be fitted to when no partner is there.
+            selfB = np.stack([_shift_time(T, L).ravel() for L in range(-pair_max_lag, pair_max_lag + 1)
+                              if abs(L) >= 2])
+            Js, _, _, _, cs = joint(x, t, d, selfB, (selfB * selfB).sum(1), np.zeros(len(selfB), bool))
+            if PAIR_GAIN_MIN <= cs <= PAIR_GAIN_MAX:
+                dctrl = max(dctrl, (J1 - Js) / max(s2, 1e-9))
+            pending.append((i, cid, (J1 - J2) / max(s2, 1e-9), m, a2, b2, c2, dctrl, T, D))
+    if pair_fit and pending:
+        # One threshold per host unit, from its own control fits: units differ
+        # in how much shape variability a partner template can explain (a
+        # large unit's spikes vary more), and one group-wide threshold lets
+        # the most variable unit's spurious partners through.  A unit with
+        # fewer than 1 / pair_fpr spikes gets the largest of its control fits.
+        q = 1.0 - pair_fpr
+        hosts = np.array([p[1] for p in pending])
+        dctrl = np.array([p[7] for p in pending])
+        thr_of = {}
+        for u in np.unique(hosts):
+            dc = dctrl[hosts == u]
+            fin = dc[np.isfinite(dc)]
+            if fin.size == 0:
+                thr_of[int(u)] = 0.0
+            elif dc.size * pair_fpr >= 1 and np.isfinite(np.quantile(dc, q)):
+                thr_of[int(u)] = float(np.quantile(dc, q))
+            else:
+                thr_of[int(u)] = float(fin.max())
+        plan.pair_threshold = float(np.median(list(thr_of.values())))
+        n_ctrl = int(sum(np.sum(dctrl[hosts == u] > t) for u, t in thr_of.items()))
+        n_edge = n_gain = 0
+        for (i, cid, delta, m, a2, b2, c2, _, T, D) in pending:
+            if delta > thr_of[cid]:
+                if abs(int(bank_lag[m])) > pair_max_lag:
+                    n_edge += 1
+                    continue
+                if not (PAIR_GAIN_MIN <= c2 <= PAIR_GAIN_MAX):
+                    n_gain += 1
+                    continue
+                own[i] = (a2 * T + b2 * D).astype(np.float32)
+                P = (c2 * bank[m]).reshape(nS, nC).astype(np.float32)
+                plan.partner[i] = (int(bank_cid[m]), int(bank_lag[m]), float(c2), float(delta), P, thr_of[cid])
+        pairs = {}
+        for i, (k, L, c, dl, _, _) in plan.partner.items():
+            key = (int(grp.clu_ids[i]), k); pairs[key] = pairs.get(key, 0) + 1
+        top = sorted(pairs.items(), key=lambda kv: -kv[1])[:8]
+        print(f'    pair fit: {len(pending)} unit spikes, thresholds per unit (control {q:.4f} '
+              f'quantile) median {plan.pair_threshold:.1f}, {len(plan.partner)} partners accepted '
+              f'(control above it: {n_ctrl}; refused: {n_edge} beyond +-{pair_max_lag} samples, '
+              f'{n_gain} gain outside [{PAIR_GAIN_MIN}, {PAIR_GAIN_MAX}]); top pairs '
+              + ', '.join(f'{u}+{k}:{n}' for (u, k), n in top), file=log)
     # ── what each window subtracts ────────────────────────────────────────
     # A cluster too small to model (fewer than --min-template-spikes spikes)
     # is subtracted with its stored windows, as raw mode does: the group's
@@ -1535,6 +1682,8 @@ def plan_model_fits(grp, subsample_shift=True, min_template_spikes=DEFAULT_MIN_T
             n_small += 1
         if _is_stripped(grp, cid):
             sub[i] += own[i]; has_sub[i] = True
+        if i in plan.partner and _is_stripped(grp, plan.partner[i][0]):
+            sub[i] += plan.partner[i][4]; has_sub[i] = True
     if n_small:
         print(f'    {n_small} spike(s) of clusters too small to model subtracted '
               f'with their stored windows', file=log)
@@ -1544,8 +1693,8 @@ def plan_model_fits(grp, subsample_shift=True, min_template_spikes=DEFAULT_MIN_T
 def cleaned_windows(grp, plan: ModelPlan) -> np.ndarray:
     """
     Collision-cleaned windows: each spike's .spk window with every other
-    spike's subtracted contribution removed (its neighbours' fits), its own
-    spike left in.  The same
+    spike's subtracted contribution removed (its neighbours' fits, and its own
+    accepted near-synchronous partner), its own spike left in.  The same
     record as DARTsort's collision-cleaned waveform (residual + own template),
     in the .spk's layout and row order, int16.
     """
@@ -1566,6 +1715,8 @@ def cleaned_windows(grp, plan: ModelPlan) -> np.ndarray:
             o = int(st[jj]) - t_i
             a0, a1 = max(0, o), min(nS, nS + o)
             out[i, a0:a1] -= plan.sub[j, a0 - o:a1 - o]
+        if i in plan.partner and _is_stripped(grp, plan.partner[i][0]):
+            out[i] -= plan.partner[i][4]
     return np.clip(np.round(out), -32768, 32767).astype(np.int16)
 
 
@@ -1580,6 +1731,22 @@ def cleaned_spk_path(spkfile: str) -> str:
     else:
         rest = ['dc'] + rest
     return os.path.join(d, '.'.join(parts[:k + 1] + rest))
+
+
+def write_pairs(path: str, groups_plans) -> int:
+    """The accepted near-synchronous partners, one TSV line each."""
+    n = 0
+    with open(path, 'w') as fh:
+        fh.write('# process_subtractspikes --pair-fit: near-synchronous partners fitted jointly\n'
+                 'group\trow\ttime\tunit\tpartner_unit\tlag\tpartner_time\tpartner_gain\tdelta\tthreshold\n')
+        for g, (grp, plan) in enumerate(groups_plans, 1):
+            for i in sorted(plan.partner):
+                k, L, c, dl, _, thr = plan.partner[i]
+                t = int(grp.spike_times[i])
+                fh.write(f'{g}\t{i}\t{t}\t{int(grp.clu_ids[i])}\t{k}\t{L}\t{t + L}\t{c:.3f}\t{dl:.1f}\t'
+                         f'{thr:.1f}\n')
+                n += 1
+    return n
 
 
 def subtract_all_groups_chunked(out_mm, groups, nChannels, dtype,
@@ -1627,7 +1794,8 @@ def subtract_all_groups_chunked(out_mm, groups, nChannels, dtype,
                 # is in the set actually get subtracted.  Other clusters'
                 # models are still available to clean_obs_waveform for
                 # overlap correction of the stripped spikes.
-                # (Model mode with a plan decides per window.)
+                # (Model mode with a plan decides per window: a spike outside
+                # the set can still carry a stripped near-synchronous partner.)
                 plan = grp.plan if subtraction_mode == 'model' else None
                 if plan is None and grp.use_clusters and grp.strip_set is not None:
                     cid_i = int(grp.clu_ids[i])
@@ -1826,16 +1994,19 @@ def main():
 
     if args.subtraction_mode == 'model':
         print(f'process_subtractspikes: model fits: sub-sample shift '
-              f'{"off" if args.no_subsample_shift else "on"}', file=sys.stderr)
+              f'{"off" if args.no_subsample_shift else "on"}, pair fit '
+              f'{"on" if args.pair_fit else "off"}', file=sys.stderr)
         for g_idx, grp in enumerate(groups):
             if grp.use_clusters:
                 print(f'process_subtractspikes: planning group {g_idx+1}/{len(groups)} …',
                       file=sys.stderr)
                 grp.plan = plan_model_fits(
                     grp, subsample_shift=not args.no_subsample_shift,
+                    pair_fit=args.pair_fit,
+                    pair_max_lag=args.pair_max_lag, pair_fpr=args.pair_fpr,
                     min_template_spikes=args.min_template_spikes)
-    elif args.cleaned_spk:
-        print('process_subtractspikes: --cleaned-spk needs '
+    elif args.pair_fit or args.cleaned_spk:
+        print('process_subtractspikes: --pair-fit and --cleaned-spk need '
               '--subtraction-mode model', file=sys.stderr)
         del out_mm
         os.remove(args.output_dat)
@@ -1862,6 +2033,11 @@ def main():
             cleaned_windows(grp, grp.plan).tofile(path)
             print(f'process_subtractspikes: collision-cleaned windows → {path}',
                   file=sys.stderr)
+    if args.subtraction_mode == 'model' and args.pair_fit:
+        n = write_pairs(args.output_dat + '.pairs',
+                        [(g, g.plan) for g in groups if g.plan is not None])
+        print(f'process_subtractspikes: {n} near-synchronous partner(s) → '
+              f'{args.output_dat}.pairs', file=sys.stderr)
     print('process_subtractspikes: done.', file=sys.stderr)
 
 

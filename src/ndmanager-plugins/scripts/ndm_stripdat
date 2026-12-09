@@ -69,6 +69,14 @@
 #//                       collision-cleaned windows, <group base>.spk.dc.<g>:
 #//                       every other subtracted spike's fit removed, the
 #//                       own spike kept.  Default "no".
+#//     pairFit         : "yes" (model mode) to fit, with each unit spike,
+#//                       one partner unit at most pairMaxLag samples away,
+#//                       jointly.  Accepted partners are subtracted when
+#//                       stripped and listed in <outputDat>.pairs.
+#//                       Default "no".
+#//     pairMaxLag      : largest partner lag in samples.  Default 3.
+#//     pairFpr         : share of the control fits above the acceptance
+#//                       threshold.  Default 1e-3.
 #//     autoStrip       : "true" (default) to auto-generate a strip list
 #//                       from the top-level YAML 'units:' block when no
 #//                       per-group sidecar is present.  Any unit whose
@@ -236,6 +244,34 @@ then
 fi
 modelArgs=""
 [ "$cleanedSpk" = "yes" ] && modelArgs="$modelArgs --cleaned-spk"
+
+# pairFit: "yes" fits a near-synchronous partner (|lag| <= pairMaxLag)
+# jointly with each unit spike; model mode only.  Default "no".
+pairFit=$(read_script_parameter $session pairFit)
+check_optional_variable $pairFit || pairFit="no"
+if [ "$pairFit" != "yes" ] && [ "$pairFit" != "no" ]
+then
+	echo_error "pairFit must be 'yes' or 'no', got '$pairFit'"
+	exit $GENERAL_ERROR
+fi
+if [ "$pairFit" = "yes" ] && [ "$subtractionMode" != "model" ]
+then
+	echo_error "pairFit=yes needs subtractionMode=model (got '$subtractionMode')"
+	exit $GENERAL_ERROR
+fi
+pairMaxLag=$(read_script_parameter $session pairMaxLag)
+check_optional_variable $pairMaxLag || pairMaxLag="3"
+if ! [[ "$pairMaxLag" =~ ^[1-9][0-9]*$ ]]
+then
+	echo_error "pairMaxLag must be a positive integer, got '$pairMaxLag'"
+	exit $GENERAL_ERROR
+fi
+pairFpr=$(read_script_parameter $session pairFpr)
+check_optional_variable $pairFpr || pairFpr="1e-3"
+if [ "$pairFit" = "yes" ]
+then
+	modelArgs="$modelArgs --pair-fit --pair-max-lag $pairMaxLag --pair-fpr $pairFpr"
+fi
 
 # autoStrip: when "true" (default), missing $session.strip.$g sidecars are
 # auto-generated from the YAML's top-level 'units:' block.  A unit is
@@ -494,6 +530,7 @@ echo_info "Strip mode:       $stripClusters  (per-group sidecar files take prior
 echo_info "Subtraction mode: $subtractionMode"
 [ "$subtractionMode" = "botm" ] && echo_info "BOTM ridge:       $botmRidge"
 [ "$cleanedSpk" = "yes" ] && echo_info "Cleaned windows:  <group base>.spk.dc.<g>"
+[ "$pairFit" = "yes" ] && echo_info "Pair fit:         lag <= $pairMaxLag samples, control quantile $pairFpr; list in $outputDat.pairs"
 echo_info "Output:           $outputDat"
 
 process_subtractspikes \

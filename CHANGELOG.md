@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-09 | [ndm_stripdat: near-synchronous partners fitted jointly (pairFit)](#2026-12-09--ndm_stripdat-near-synchronous-partners-fitted-jointly-pairfit) |
 | 2026-12-09 | [ndm_stripdat: collision-cleaned windows, and every spike fitted once](#2026-12-09--ndm_stripdat-collision-cleaned-windows-and-every-spike-fitted-once) |
 | 2026-12-09 | [ndm_stripdat: model mode no longer aborts on a cluster that mostly collides](#2026-12-09--ndm_stripdat-model-mode-no-longer-aborts-on-a-cluster-that-mostly-collides) |
 | 2026-12-09 | [ndm_stripdat: raw mode documented as removing the undetected spikes in its windows](#2026-12-09--ndm_stripdat-raw-mode-documented-as-removing-the-undetected-spikes-in-its-windows) |
@@ -514,6 +515,30 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-09 — ndm_stripdat: near-synchronous partners fitted jointly (pairFit)
+
+`ndm_stripdat` (`model` mode) can now fit, with each unit spike, one partner unit at most `pairMaxLag` samples away, fitting both together. This is `pairFit: yes`, default `no`. A partner that close sits on the spike's own trough, so neither detection nor re-detection finds it. An accepted partner is subtracted when its unit is stripped and is taken out of the cleaned windows. Every accepted partner is listed in `<outputDat>.pairs`. The list is for review: on 0316 group 7 an estimated 65–86 % of the accepted partners are real.
+
+<details>
+<summary>Details</summary>
+
+- Partner bank: every other unit's mean template at lags up to `pairMaxLag` + 2. The best partner is fitted jointly with the own template, its amplitude and its sub-sample term (Hall, Herzfeld & Lisberger 2021: fitting one template and then the next fails at such lags).
+- Acceptance: the lag must be within `pairMaxLag` and the gain within [0.5, 2]. The improvement must also exceed the host unit's (1 − `pairFpr`) quantile of two controls: the partner templates sign-flipped, and the spike's own template 2 or more samples away.
+  - A channel-reversed control was tried and fails: a reversed unit can look like another unit and fits the real partners (7 of 90 found).
+- `process_subtractspikes --pair-fit [--pair-max-lag L] [--pair-fpr F]`. `ndm_stripdat`: `pairFit`, `pairMaxLag` (3), `pairFpr` (1e-3), checked and passed on. Template, generated tables, `ndm_stripdat.md` (section "Near-synchronous partners").
+
+**Checked.**
+- 0316 group 7, minutes 30–45: 251 partners accepted.
+  - The controls predict about 34 false ones, and the cross-correlograms expect at most 169 real ones. Most false ones are partners of the largest unit.
+  - On the pairs with the highest expectation, 165 accepted against 237 expected.
+  - The troughs over 1,200 ADU left at unit spikes fell from 254 to 131.
+- `test_subtractspikes_pairfit.py` (90 partners added at lags of 3 samples or fewer): 72 found, none false. The host windows' RMS goes from 96.0 to 56.8, and the `.pairs` format is checked.
+  - NEGATIVE CONTROLS: no `.pairs` without the option; 0 claims when no partners are added; 0 claims at the edge lag for partners 5 samples away.
+- The other subtraction tests, `test_template_parameters.py`, `test_pipeline_designer_defs.py` and `test_docs.py` pass.
+
+</details>
+
 
 ## 2026-12-09 — ndm_stripdat: collision-cleaned windows, and every spike fitted once
 
