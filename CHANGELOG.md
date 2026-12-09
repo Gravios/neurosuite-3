@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-09 | [ndm_stripdat: model mode fits each spike's sub-sample shift](#2026-12-09--ndm_stripdat-model-mode-fits-each-spikes-sub-sample-shift) |
 | 2026-12-09 | [ndm_stripdat: model mode no longer aborts on a spike that straddles a chunk boundary](#2026-12-09--ndm_stripdat-model-mode-no-longer-aborts-on-a-spike-that-straddles-a-chunk-boundary) |
 | 2026-12-09 | [Klusters: the noise and artifact clusters can be realigned, spike by spike, on each spike's largest channels](#2026-12-09--klusters-the-noise-and-artifact-clusters-can-be-realigned-spike-by-spike-on-each-spikes-largest-channels) |
 | 2026-12-09 | [KiloKlustaKwik links with MSVC: the help text has C linkage](#2026-12-09--kiloklustakwik-links-with-msvc-the-help-text-has-c-linkage) |
@@ -510,6 +511,28 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-09 — ndm_stripdat: model mode fits each spike's sub-sample shift
+
+`process_subtractspikes` (`ndm_stripdat`), `model` mode: each spike's template is now fitted in amplitude **and in a sub-sample shift**, as `a·T + b·dT/dt` over the window, the slope term moving the template by up to half a sample. This is the first-order Taylor form of continuous basis pursuit (Ekanadham et al. 2011). Spikes sit on the sample grid; without the shift, a spike half a sample off its template leaves about half the template's slope behind, which on large units is spike-sized. `--no-subsample-shift` restores the amplitude-only fit.
+
+<details>
+<summary>Details</summary>
+
+- `fit_scale_and_shift`: joint least squares of `a` and `b`. `a` is clamped to `[SCALE_MIN, SCALE_MAX]`, as the projection was, and the shift to ±0.5 samples. Used in Layer 1 (mean / ISI template) and Layer 2 (PC1 model), after the drift shift and neighbour cleaning.
+- The run logs `sub-sample shift on|off`.
+
+**Checked.**
+- 0316 group 7, minutes 30–45 of the group `.fil` (39,835 unit rows, the default strip set), troughs of the median-referenced output:
+  - **Default (Layer 2):** troughs left at subtracted unit spikes go from 3,113 to 1,581 at 789 ADU, and from 297 to 254 at 1,200 ADU. The window RMS goes from 1.11 to 1.09 × noise (burst spikes 1.18 → 1.15). The hidden spikes 4–40 samples from a row are unchanged (1,689 → 1,690 at 1,200 ADU).
+  - **Every cluster in Layer 1:** 1,019 troughs at 789 ADU. The remaining difference to Layer 2 comes from its exponential template fit, which is not changed here.
+- `test_subtractspikes_subsample.py` (synthetic; one unit up to half a sample off its grid, 30 hidden spikes of a second unit 12 samples later):
+  - Layer 1 forced: the window residual goes from 34.5 to 13.5 (noise 12). NEGATIVE CONTROL: `--no-subsample-shift` stays at 34.5.
+  - Layer 2: no worse with the shift.
+  - The hidden spikes keep their peak in model mode (491 of 490). NEGATIVE CONTROL: `raw` mode removes them (0).
+
+</details>
+
 
 ## 2026-12-09 — ndm_stripdat: model mode no longer aborts on a spike that straddles a chunk boundary
 

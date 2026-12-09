@@ -32,6 +32,14 @@
 #//       where pc1_score is measured directly from the observed waveform.
 #//     Preserves noise baseline — good for LFP extraction.
 #//
+#//     Sub-sample shift (both layers; --no-subsample-shift turns it off):
+#//       the template is fitted to the observed window as a*T + b*dT/dt,
+#//       the slope term moving it by up to half a sample (first-order
+#//       Taylor form of continuous basis pursuit, Ekanadham et al. 2011).
+#//       Spikes are detected on the sample grid; without the shift a spike
+#//       half a sample off leaves about half the template's slope behind,
+#//       which on large units is spike-sized.
+#//
 #//   botm — Bayes-Optimal Template Matching  (--subtraction-mode botm)
 #//     Proepper 2015, §3.4.  Generative model x = Σ_i Σ_τ s^i_{t-τ}·ξ^i_τ
 #//     + η with η ~ N(0, C).  Noise covariance C is estimated from
@@ -85,7 +93,7 @@
 #//  Usage
 #//  -----
 #//  process_subtractspikes -n nChannels [-b nBits] [-s samplingRate]
-#//      [--no-burst-correction] [--min-template-spikes N]
+#//      [--no-burst-correction] [--no-subsample-shift] [--min-template-spikes N]
 #//      [--burst-isi-threshold-ms T] [--min-exp-spikes N]
 #//      [--exp-terms K] [--min-clean-frac F] [--chunk-frames N]
 #//      input.dat output.dat spec1 [spec2 ...]
@@ -144,6 +152,7 @@ SCALE_MIN                = 0.0
 SCALE_MAX                = 3.0
 EXP_FIT_MAX_RMS_FRAC     = 0.15   # quality gate for exponential fits
 PC1_SCORE_CLIP_PERCENTILE = 0.5   # clip to [0.5th, 99.5th] of training scores
+SUBSAMPLE_SHIFT_MAX       = 0.5   # |sub-sample shift| bound, samples (model mode)
 VCACHE_BYTES             = 96 * 1024 * 1024
 VCACHE_TARGET_FRAC       = 0.70
 
@@ -176,6 +185,9 @@ def build_parser():
                         'before inversion in BOTM mode (fraction of trace(C)/dim '
                         'added to the diagonal).  Default 1e-3.')
     p.add_argument('--no-burst-correction', action='store_true')
+    p.add_argument('--no-subsample-shift', action='store_true',
+                   help='model mode: fit amplitude only, not the sub-sample '
+                        'shift (a first-order Taylor term on the template)')
     p.add_argument('--min-template-spikes', type=int, default=DEFAULT_MIN_TPL_SPIKES)
     p.add_argument('--burst-isi-threshold-ms', type=float, default=DEFAULT_BURST_ISI_MS)
     p.add_argument('--min-exp-spikes', type=int, default=DEFAULT_MIN_EXP_SPIKES)
@@ -1379,9 +1391,48 @@ def compute_chunk_len(nChannels: int, override: int | None = None) -> int:
 # Single-pass chunk subtraction
 # ──────────────────────────────────────────────────────────────────────────────
 
+def fit_scale_and_shift(obs: np.ndarray, tmpl: np.ndarray) -> np.ndarray:
+    """
+    Model-mode subtraction template with a sub-sample shift.
+
+    Fits obs ~ a*T + b*dT/dt by least squares over the whole window, where
+    dT/dt is the template's slope (central differences).  To first order
+    a*T(t - delta) = a*T(t) - a*delta*dT/dt, so b = -a*delta: the slope term
+    moves the template by a fraction of a sample (the first-order Taylor
+    form of continuous basis pursuit, Ekanadham et al. 2011).  A spike
+    detected half a sample off its template's grid otherwise leaves a
+    residual of about half the template's slope, which on large units is
+    spike-sized.
+
+    a is clamped to [SCALE_MIN, SCALE_MAX] (as the projection without the
+    shift) and the shift to +-SUBSAMPLE_SHIFT_MAX samples: a larger
+    'shift' is not a timing error the first-order term can represent.
+    Returns the full-window template to subtract, (nSamples, nChanGrp).
+    """
+    T  = tmpl.astype(np.float64)
+    dT = np.gradient(T, axis=0)
+    x  = obs.astype(np.float64).ravel()
+    t, d = T.ravel(), dT.ravel()
+    g11, g12, g22 = t @ t, t @ d, d @ d
+    det = g11 * g22 - g12 * g12
+    if g11 < 1e-6:
+        return T.astype(np.float32)
+    if det <= 1e-9 * g11 * max(g22, 1e-12):
+        a, b = (t @ x) / g11, 0.0
+    else:
+        y1, y2 = t @ x, d @ x
+        a = (y1 * g22 - y2 * g12) / det
+        b = (y2 * g11 - y1 * g12) / det
+    a = float(np.clip(a, SCALE_MIN, SCALE_MAX))
+    lim = SUBSAMPLE_SHIFT_MAX * abs(a)
+    b = float(np.clip(b, -lim, lim))
+    return (a * T + b * dT).astype(np.float32)
+
+
 def subtract_all_groups_chunked(out_mm, groups, nChannels, dtype,
                                  chunk_len_override=None,
-                                 subtraction_mode='model'):
+                                 subtraction_mode='model',
+                                 subsample_shift=True):
     nTotalSamples = out_mm.shape[0]
     chunk_len     = compute_chunk_len(nChannels, chunk_len_override)
     n_chunks      = math.ceil(nTotalSamples / chunk_len)
@@ -1390,6 +1441,9 @@ def subtract_all_groups_chunked(out_mm, groups, nChannels, dtype,
           file=sys.stderr)
     print(f'process_subtractspikes: subtraction_mode={subtraction_mode}',
           file=sys.stderr)
+    if subtraction_mode == 'model':
+        print(f'process_subtractspikes: sub-sample shift '
+              f'{"on" if subsample_shift else "off"}', file=sys.stderr)
 
     n_clipped = 0
 
@@ -1500,19 +1554,27 @@ def subtract_all_groups_chunked(out_mm, groups, nChannels, dtype,
                         k, T  = exp_m.project_and_template(obs_wf_clean)
                         T_shifted = shift_template_fast(T, delta_um,
                                                         grp.site_depths)
-                        to_sub = k * T_shifted[wf_s:wf_e, :]
+                        if subsample_shift:
+                            full = fit_scale_and_shift(obs_wf_clean, T_shifted)
+                        else:
+                            full = k * T_shifted
                     else:
                         # Layer 1: ISI dual-template
                         model  = grp.cluster_models[cid]
                         tmpl   = model.get_template(isi_ms)
                         tmpl_s = shift_template_fast(tmpl, delta_um,
                                                      grp.site_depths)
-                        # The whole window: a spike that straddles a chunk
-                        # boundary would otherwise project a partial window on
-                        # the full template (a shape error that aborted the run).
-                        wf_f   = obs_wf_clean.ravel()
-                        scale  = model.project(wf_f, isi_ms)
-                        to_sub = scale * tmpl_s[wf_s:wf_e, :]
+                        if subsample_shift:
+                            full = fit_scale_and_shift(obs_wf_clean, tmpl_s)
+                        else:
+                            # The whole window: a spike that straddles a chunk
+                            # boundary would otherwise project a partial window
+                            # on the full template (a shape error that aborted
+                            # the run).
+                            wf_f  = obs_wf_clean.ravel()
+                            scale = model.project(wf_f, isi_ms)
+                            full  = scale * tmpl_s
+                    to_sub = full[wf_s:wf_e, :]
                 else:
                     # Layer 0: raw waveform (no template to shift)
                     to_sub = obs_wf_full[wf_s:wf_e, :]
@@ -1654,7 +1716,8 @@ def main():
     try:
         subtract_all_groups_chunked(out_mm, groups, nChannels, dtype,
                                      args.chunk_frames,
-                                     subtraction_mode=args.subtraction_mode)
+                                     subtraction_mode=args.subtraction_mode,
+                                     subsample_shift=not args.no_subsample_shift)
     except Exception as exc:
         print(f'process_subtractspikes: {exc}', file=sys.stderr)
         out_mm.flush()
