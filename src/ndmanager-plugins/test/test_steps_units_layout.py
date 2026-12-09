@@ -370,11 +370,11 @@ def main():
                 r = subprocess.run(["bash", os.path.join(SCRIPTS, script), "s"], cwd=d, capture_output=True, text=True,
                                    env=env, timeout=600)
                 logs[d] += f"== {script} rc={r.returncode}\n" + (r.stdout + r.stderr)[-1500:]
-        clean_f = os.path.join(flat, "s-spkclean.dat")
-        clean_u = os.path.join(units, "s-spkclean.dat")
+        clean_f = os.path.join(flat, "s-s1.dat")         # lineage naming: s with round 1 subtracted
+        clean_u = os.path.join(units, "s-s1.dat")
         check(os.path.isfile(clean_u) and open(clean_u, "rb").read() == open(clean_f, "rb").read()
               and "rc=0" in logs[units] and "rc=1" not in logs[units] and "rc=1" not in logs[flat],
-              "ndm_stripdat: the units session's s-spkclean.dat (at the top) is the flat one's -- the group's .res, .spk "
+              "ndm_stripdat: the units session's s-s1.dat (at the top) is the flat one's -- the group's .res, .spk "
               "and .clu read from its directory", logs[units][-2000:] + logs[flat][-800:])
         merged = legacy + [f"s.clu.{g}" for g in (1, 2)]
         check(same_legacy(merged) == merged,

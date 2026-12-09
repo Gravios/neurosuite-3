@@ -180,7 +180,8 @@ The source is chosen in this order:
    spike-cleaned dat is not used even when it exists, because `ndm_stripdat`
    cleans `SESSION.dat` only and cannot produce a spike-free version of
    another file. Combining it with `subtractSpikes: yes` is an error.
-2. **`SESSION-spkclean.dat`** (from [`ndm_stripdat`](ndm_stripdat.md)), if it
+2. **the newest spike-cleaned [signal base](ndm_lineage.md)** (`SESSION-…s<r>.dat`), else
+   **`SESSION-spkclean.dat`** (from [`ndm_stripdat`](ndm_stripdat.md)), if it
    exists.
 3. Otherwise `subtractSpikes` decides: `auto` (or unset) means `yes` when any
    `SESSION.spk.*` file exists and `no` otherwise; `yes` runs `ndm_stripdat`

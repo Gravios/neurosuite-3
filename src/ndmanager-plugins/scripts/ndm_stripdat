@@ -3,7 +3,8 @@
 #////////////////////////////////////////////////////////////////////////////
 #//
 #//   Remove spike waveforms from a .dat file to produce a spike-cleaned
-#//   recording: <session>-spkclean.dat
+#//   recording: <base>s<round>.dat (naming lineage, the default) or
+#//   <session>-spkclean.dat (naming legacy).
 #//
 #//   Uses process_subtractspikes to subtract each spike's contribution
 #//   from the raw voltage trace.  When .clu.N files are present, a
@@ -16,11 +17,17 @@
 #//   When no .clu.N exists for a group, the raw .spk.N waveforms are
 #//   subtracted directly.
 #//
-#//   The original .dat is never modified.
+#//   The raw .dat is never modified.
 #//
 #//   Output
 #//   ------
-#//   <session>-spkclean.dat
+#//   naming lineage: the signal base the step runs on, with the units of
+#//   round r subtracted: rat01.yaml -> rat01-s1.dat, rat01-e.yaml ->
+#//   rat01-es1.dat, rat01-es1.yaml -> rat01-es1s2.dat (ndm_lineage).  The
+#//   step is recorded in <session>.lineage.  A cleaned input (not the raw
+#//   recording) is subtracted in place by default: it becomes the output,
+#//   so only the raw and the newest cleaned recording are on disk.
+#//   naming legacy: <session>-spkclean.dat, from <session>.dat.
 #//
 #//   Parameters (read from ndm_stripdat block of the YAML)
 #//   -----------------------------------------------------
@@ -87,8 +94,18 @@
 #//     qualityTags     : Comma-separated quality labels that count as
 #//                       "strip-worthy" during auto-generation.
 #//                       Default: "good,great,excellent".
-#//     overwrite       : "true" to re-run even if <session>-spkclean.dat
-#//                       exists; default "false".
+#//     overwrite       : "true" to re-run even if the output exists;
+#//                       default "false".  (In place, the input is gone
+#//                       once the output exists: overwrite does not apply.)
+#//     naming          : "lineage" (default) or "legacy" (see Output).
+#//     round           : lineage round number r of the output's s<r>;
+#//                       default 1 + the highest round already in the base.
+#//     inPlace         : "auto" (default: yes for a cleaned input, no for the
+#//                       raw recording), "yes" or "no".  Never on the raw.
+#//     method          : the sort's method token: its .res.<m>.N,
+#//                       .spk.<m>.N and .clu.<m>.N are read (custody
+#//                       resolution).  Default "": the untagged .res.N,
+#//                       .spk.N, .clu.N.
 #//     redetectSpikes  : "yes" to chain ndm_redetectspikes afterwards.
 #//
 #//   Per-group sidecars and auto-generation
@@ -298,12 +315,52 @@ check_mandatory_variable $samplingRate "missing sampling rate"
 
 nBits=${nBits:-16}
 
+# naming: "lineage" (default): the output is a signal base, <base>s<round>
+# (ndm_lineage); "legacy": $session-spkclean.dat.
+naming=$(read_script_parameter $session naming)
+check_optional_variable $naming || naming="lineage"
+round=$(read_script_parameter $session round)
+check_optional_variable $round || round="${NDM_ROUND:-}"
+inPlace=$(read_script_parameter $session inPlace)
+check_optional_variable $inPlace || inPlace="auto"
+method=$(read_script_parameter $session method)
+check_optional_variable $method || method=""
+case "$naming" in lineage|legacy) ;; *)
+	echo_error "naming must be 'lineage' or 'legacy', got '$naming'"; exit $GENERAL_ERROR ;; esac
+case "$inPlace" in auto|yes|no) ;; *)
+	echo_error "inPlace must be 'auto', 'yes' or 'no', got '$inPlace'"; exit $GENERAL_ERROR ;; esac
+[ -n "$method" ] && { ndm_check_method_token "$method" || exit $GENERAL_ERROR; }
+
 # ── Output guard (before loading anything expensive) ─────────────────────
-outputDat="$session-spkclean.dat"
-if [ -f "$outputDat" ] && [ "$overwrite" != "true" ]
+inPlaceArg=""
+lineageCodes=""
+if [ "$naming" = "legacy" ]
+then
+	outputDat="$session-spkclean.dat"
+	[ "$inPlace" = "yes" ] && { echo_error "inPlace=yes needs naming=lineage"; exit $GENERAL_ERROR; }
+else
+	outBase=$(ndm_lineage strip-target "$session" $round) || exit $GENERAL_ERROR
+	outputDat="$outBase.dat"
+	read -r lineageRoot lineageCodes <<< "$(ndm_lineage parse "$session")"
+	if [ -z "$lineageCodes" ]
+	then
+		# the raw recording is never modified
+		[ "$inPlace" = "yes" ] && { echo_error "inPlace=yes: $session.dat is the raw recording"; exit $GENERAL_ERROR; }
+	elif [ "$inPlace" != "no" ]
+	then
+		inPlaceArg="--in-place"
+	fi
+fi
+if [ -f "$outputDat" ] && { [ "$overwrite" != "true" ] || [ -n "$inPlaceArg" ]; }
 then
 	echo_message "$outputDat already exists; set overwrite=true to re-run"
 	exit $OUTPUTS_EXIST
+fi
+if [ -e "$outputDat.partial" ]
+then
+	echo_error "$outputDat.partial is left from an interrupted in-place run: $session.dat is gone."
+	echo_error "Rebuild it with 'ndm_lineage replay $session', then remove $outputDat.partial."
+	exit $GENERAL_ERROR
 fi
 
 # ////////////////////////////////////////////////////////////////////////////////////////////////
@@ -427,11 +484,20 @@ PEOF
 }
 
 groupSpecs=""
+lineageInputs=""
 for group in $(seq 1 $nElectrodeGroups)
 do
 	gb=$(ndm_gbase "$session" "$group") || exit $GENERAL_ERROR     # the group's files (databank layout)
-	resFile=$gb.res.$group
-	spkFile=$gb.spk.$group
+	if [ -n "$method" ]
+	then
+		resFile=$(ndm_resolve_any "$gb" res "$group" "$method")
+		spkFile=$(ndm_resolve "$gb" spk "$group" "$method")
+		cluFile=$(ndm_method_path "$gb" clu "$group" "$method")
+	else
+		resFile=$gb.res.$group
+		spkFile=$gb.spk.$group
+		cluFile=$gb.clu.$group
+	fi
 
 	if [ ! -f "$resFile" ] || [ ! -f "$spkFile" ]
 	then
@@ -450,8 +516,9 @@ do
 	check_mandatory_variable $nSamples   "missing nSamples for spike group $group"
 	check_mandatory_variable $peakSample "missing peakSampleIndex for spike group $group"
 
-	cluFile=$gb.clu.$group
 	[ ! -f "$cluFile" ] && cluFile="-"
+	lineageInputs="$lineageInputs --input $resFile"
+	[ "$cluFile" != "-" ] && lineageInputs="$lineageInputs --input $cluFile"
 
 	# Attach the binary drift signal file for this probe (if it exists)
 	probeIdx=$(mapGroupToProbeIdx $group)
@@ -479,8 +546,9 @@ do
 	if [ -f "$sidecar" ]
 	then
 		stripSpec="@$sidecar"
+		lineageInputs="$lineageInputs --input $sidecar"
 		echo_info "  Group $group: using strip sidecar $sidecar"
-	elif [ "$autoStrip" = "true" ] \
+	elif [ "$autoStrip" = "true" ] && [ -z "$lineageCodes" ] \
 	     && autoStripFromQuality "$group" "$qualityTags" > "$autoSidecar" 2>/dev/null \
 	     && [ -s "$autoSidecar" ]
 	then
@@ -533,15 +601,25 @@ echo_info "Subtraction mode: $subtractionMode"
 [ "$pairFit" = "yes" ] && echo_info "Pair fit:         lag <= $pairMaxLag samples, control quantile $pairFpr; list in $outputDat.pairs"
 echo_info "Output:           $outputDat"
 
-process_subtractspikes \
-	-n $nChannels -b $nBits \
-	-s $samplingRate \
-	--subtraction-mode $subtractionMode \
-	--botm-ridge $botmRidge \
-	$modelArgs \
-	$session.dat $outputDat \
-	$groupSpecs
+[ -n "$inPlaceArg" ] && echo_info "In place:         $session.dat becomes $outputDat"
+subtractCmd=(process_subtractspikes
+	-n $nChannels -b $nBits
+	-s $samplingRate
+	--subtraction-mode $subtractionMode
+	--botm-ridge $botmRidge
+	$modelArgs $inPlaceArg
+	$session.dat $outputDat
+	$groupSpecs)
+"${subtractCmd[@]}"
 check_command_status process_subtractspikes
+if [ "$naming" = "lineage" ]
+then
+	ndm_lineage record "$outBase" --parent "$session" --step ndm_stripdat --code "s${outBase##*s}" \
+		--node "${NDM_NODE:-}" $( [ -n "$inPlaceArg" ] && echo --in-place ) $lineageInputs \
+		--param subtractionMode=$subtractionMode --param method=$method \
+		-- "${subtractCmd[@]}" || echo_warning "could not record $outBase in $lineageRoot.lineage"
+	ndm_lineage ensure-yaml "$outBase" >/dev/null || echo_warning "could not link $outBase.$param_ext"
+fi
 
 # ////////////////////////////////////////////////////////////////////////////////////////////////
 # // Optional: second-round spike detection
@@ -554,8 +632,8 @@ then
 	ndm_redetectspikes $session
 	check_command_status ndm_redetectspikes
 else
-	echo_info "Spike-cleaned dat written: $session-spkclean.dat"
+	echo_info "Spike-cleaned dat written: $outputDat"
 	echo_info "Next steps:"
-	echo_info "  ndm_lfp $session              — create LFP (auto-uses spkclean.dat)"
-	echo_info "  ndm_redetectspikes $session   — second-round spike detection"
+	echo_info "  ndm_lfp ${outputDat%.dat}      — create LFP from it"
+	echo_info "  ndm_hipass ${outputDat%.dat}   — filter it for the next round's detection"
 fi

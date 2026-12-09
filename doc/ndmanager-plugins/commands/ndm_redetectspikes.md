@@ -6,7 +6,9 @@
 ndm_redetectspikes [session.yaml]
 ```
 
-**Input:** `session-spkclean.dat` (from [`ndm_stripdat`](ndm_stripdat.md));
+**Input:** the newest spike-cleaned [signal base](ndm_lineage.md)
+(`session-s1.dat`, `session-es1.dat`, …), or `session-spkclean.dat` when it
+exists (from [`ndm_stripdat`](ndm_stripdat.md));
 per group `session.res.N`, `session.spk.N`, optionally `session.clu.N`
 
 **Output:** `session.res.N`, `session.spk.N`, `session.clu.N` rewritten with

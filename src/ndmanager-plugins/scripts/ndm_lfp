@@ -68,7 +68,21 @@ check_mandatory_variable $newSamplingRate "missing target sampling rate"
 # // Select input: explicit inputExtension > spike-cleaned dat > raw dat
 # ////////////////////////////////////////////////////////////////////////////////////////////////
 
-cleanDat=$session-spkclean.dat
+# the spike-cleaned recording: the newest signal base of this session that
+# has a spike round subtracted (ndm_lineage: <session>-...s<r>.dat), else the
+# legacy <session>-spkclean.dat
+spike_cleaned_dat()
+{
+	local cur
+	cur=$(ndm_lineage current "$session" 2>/dev/null)
+	if [ -n "$cur" ] && [ "$cur" != "$session" ] && [[ "${cur##*-}" == *s[0-9]* ]]
+	then
+		echo "$cur.dat"
+	else
+		echo "$session-spkclean.dat"
+	fi
+}
+cleanDat=$(spike_cleaned_dat)
 created_clean_dat=false
 
 if [ "$inputExtension" != dat ]
@@ -109,6 +123,7 @@ else
 		ndm_stripdat $session
 		check_command_status ndm_stripdat
 		created_clean_dat=true
+		cleanDat=$(spike_cleaned_dat)
 		dat_source=$cleanDat
 	else
 		dat_source=$session.$inputExtension

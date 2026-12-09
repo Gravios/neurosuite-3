@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# ndm_extractemg makes the EMG-cleaned recording reachable as
-# SESSION.emgclean (a relative symlink to SESSION-emgclean.dat), so a later
+# ndm_extractemg names the EMG-cleaned recording SESSION-e.dat (signal base,
+# recorded in SESSION.lineage; naming: legacy keeps SESSION-emgclean.dat) and
+# makes it reachable as SESSION.emgclean (a relative symlink), so a later
 # step can read it with inputExtension: emgclean — after a run, on a re-run
 # that finds every output present, and never over a regular file of that
 # name.  process_extractemg is replaced by a stand-in that writes the files.
@@ -46,13 +47,33 @@ check() {   # name expected actual
 run() { PATH="$TMP/bin:$SCRIPTS:$PATH" bash "$SCRIPTS/ndm_extractemg" s >run.log 2>&1; echo $?; }
 
 check "run succeeds" 0 "$(run)"
-check "s.emgclean links to s-emgclean.dat" "s-emgclean.dat" "$(readlink s.emgclean 2>/dev/null)"
+check "s.emgclean links to s-e.dat (lineage naming)" "s-e.dat" "$(readlink s.emgclean 2>/dev/null)"
+check "no s-emgclean.dat left" "absent" "$([ -e s-emgclean.dat ] && echo present || echo absent)"
+check "s-e.yaml links to s.yaml" "s.yaml" "$(readlink s-e.yaml 2>/dev/null)"
+check "s.lineage records s-e" "s-e ndm_extractemg" "$(python3 -c 'import yaml; e=yaml.safe_load(open("s.lineage"))[-1]; print(e["base"], e["step"])')"
 rm -f s.emgclean
 check "re-run with outputs present" 0 "$(run)"
-check "link restored on re-run" "s-emgclean.dat" "$(readlink s.emgclean 2>/dev/null)"
+check "link restored on re-run" "s-e.dat" "$(readlink s.emgclean 2>/dev/null)"
 rm -f s.emgclean; echo keep > s.emgclean
 run >/dev/null
 check "a regular s.emgclean is left alone" "keep" "$(cat s.emgclean)"
+rm -f s.emgclean
+# a later step used s-e.dat in place: the lineage says the cleaning is done
+mv s-e.dat s-es1.dat
+PATH="$SCRIPTS:$PATH" ndm_lineage record s-es1 --parent s-e --step ndm_stripdat --code s1 --in-place
+run >/dev/null
+check "not re-run once s-e.dat became s-es1.dat" "absent" "$([ -e s-e.dat ] && echo present || echo absent)"
+grep -q "nothing to do" run.log; check "says so" 0 $?
+# naming: legacy keeps the old name
+rm -f s-*.dat s.lineage s-e.yaml s-es1.yaml s.emgclean
+python3 - s.yaml <<'PY'
+import sys
+p = sys.argv[1]; s = open(p).read()
+open(p, "w").write(s.replace("    parameters: []", "    parameters:\n      - {name: naming, value: legacy, status: Optional}"))
+PY
+check "legacy run succeeds" 0 "$(run)"
+check "legacy: s.emgclean links to s-emgclean.dat" "s-emgclean.dat" "$(readlink s.emgclean 2>/dev/null)"
+check "NEGATIVE CONTROL: legacy writes no lineage" "absent" "$([ -e s.lineage ] && echo present || echo absent)"
 
 [ $fail -eq 0 ] && echo "OK" || { echo "FAILED ($fail)"; sed 's/\x1b\[[0-9;]*m//g' run.log | tail -5; }
 exit $fail

@@ -70,8 +70,9 @@ autoklusta	Learn manual curation and apply it
 # After curation
 reextractspikes	Masked second-pass detection, shadow clustering
 subcluster_unmatched	Re-cluster the unmatched bin
-stripdat	Subtract sorted units -> -spkclean.dat
+stripdat	Subtract sorted units -> <base>s<round>.dat
 redetectspikes	Detect again on the stripped recording
+lineage	Cleaning history of the recording: signal bases, replay
 decomposecollisions	Decompose collisions -> .col, .eap, .tcl
 localise	Per-spike source positions -> .loc
 # Drift

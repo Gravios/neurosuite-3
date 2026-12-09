@@ -1,4 +1,4 @@
-# `ndm_extractemg` — per-probe EMG removal and EMG events (`.dat` → `-emgclean.dat`, `.res.emg.<probe>`)
+# `ndm_extractemg` — per-probe EMG removal and EMG events (`.dat` → `-e.dat`, `.res.emg.<probe>`)
 
 ## Synopsis
 
@@ -8,7 +8,7 @@ ndm_extractemg [session.yaml]
 
 **Input:** `SESSION.dat`; from the session YAML `acquisitionSystem.nChannels` / `samplingRate`, `probes:` and `anatomicalDescription.channelGroups` (or `spikeDetection.channelGroups`)
 
-**Output:** `SESSION-emgclean.dat` (+ link `SESSION.emgclean`); per probe `SESSION.emg.<probe>`, `SESSION.flat.emg.<probe>`, `SESSION.env.emg.<probe>`, `SESSION.bst.emg.<probe>`, `SESSION.res.emg.<probe>`, `SESSION.spk.emg.<probe>`; `SESSION.emg.meta.yaml` — see [EMG files](../formats/emg.md)
+**Output:** `SESSION-e.dat`, the [signal base](ndm_lineage.md) `SESSION-e` (+ link `SESSION-e.yaml`, entry in `SESSION.lineage`, link `SESSION.emgclean`; `SESSION-emgclean.dat` with `naming: legacy`); per probe `SESSION.emg.<probe>`, `SESSION.flat.emg.<probe>`, `SESSION.env.emg.<probe>`, `SESSION.bst.emg.<probe>`, `SESSION.res.emg.<probe>`, `SESSION.spk.emg.<probe>`; `SESSION.emg.meta.yaml` — see [EMG files](../formats/emg.md)
 
 ## Description
 
@@ -286,7 +286,8 @@ iteration for every probe and the time of each pass (`FastICA time`,
 | `traceMethod` | `robust` | ica: `robust`: the trace is the clipped mean over the channels of the high-passed signal divided by the loading, so spikes stay out of it; `projection`: the unmixing row applied to the channels (carries spikes into every channel). |
 | `minFlatness` | 0.9 | Both methods: a group is cleaned only when cos(loading, uniform) is at least this; else it is copied unchanged. 0 cleans every group. |
 | `backend` | `auto` | ica: `auto`, `cpu`, `cuda`, `hip` or `sycl`. |
-| `emgClean` | `yes` | Write `SESSION-emgclean.dat` (and the link). |
+| `emgClean` | `yes` | Write the cleaned recording (and the links). |
+| `naming` | `lineage` | `lineage`: the cleaned recording is the signal base `SESSION-e` (`SESSION-e.dat`), recorded in `SESSION.lineage`; the next steps run on it as `ndm_hipass SESSION-e`. Once a later step has carried it on in place (`SESSION-es1.dat`), the cleaning counts as done. `legacy`: `SESSION-emgclean.dat`. |
 | `emgTrace` | `yes` | Write `SESSION.emg.<probe>` (and with bands `.flat.emg.<probe>`, `.env.emg.<probe>`). |
 | `emgWaveforms` | `yes` | Write `SESSION.spk.emg.<probe>`. |
 

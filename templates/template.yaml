@@ -953,6 +953,9 @@ programs:
       - name: emgWaveforms
         value: 'yes'
         status: Optional
+      - name: naming
+        value: lineage
+        status: Optional
     help: |-
       Identify and remove the EMG of the .dat, per probe, and write its
       traces, bursts and events.
@@ -1095,6 +1098,14 @@ programs:
       # emgClean / emgTrace / emgWaveforms
 
       yes / no for each output (default yes).
+
+      # naming
+
+      lineage (default): the cleaned recording is the signal base
+      <session>-e.dat, recorded in <session>.lineage, with <session>-e.yaml
+      linked to this file, so the next steps run on it (ndm_hipass
+      <session>-e).  legacy: <session>-emgclean.dat.  Either is also
+      <session>.emgclean for inputExtension: emgclean.
 
   # == Group setup ==============================================================
   - name: ndm_setupgroups
@@ -2055,6 +2066,18 @@ programs:
       - name: pairFpr
         value: '1e-3'
         status: Optional
+      - name: naming
+        value: lineage
+        status: Optional
+      - name: round
+        value: ''
+        status: Optional
+      - name: inPlace
+        value: auto
+        status: Optional
+      - name: method
+        value: ''
+        status: Optional
       - name: autoStrip
         value: 'true'
         status: Optional
@@ -2183,6 +2206,31 @@ programs:
 
       Share of the control fits allowed above the acceptance threshold for
       pairFit, per host unit.  Default 1e-3.
+
+      # naming
+
+      lineage (default): the output is the signal base the step runs on with
+      round r's units subtracted (rat01-e -> rat01-es1.dat, rat01-es1 ->
+      rat01-es1s2.dat; see ndm_lineage), recorded in <session>.lineage.
+      legacy: <session>-spkclean.dat.
+
+      # round
+
+      The round r of the output's s<r>.  Default: 1 + the highest round
+      already in the base (or NDM_ROUND, set by ndm_start in a loop).
+
+      # inPlace
+
+      auto (default): a cleaned input is subtracted in place and becomes the
+      output, so only the raw and the newest cleaned recording are on disk;
+      the raw recording is always copied.  yes / no force it (yes is refused
+      on the raw recording).
+
+      # method
+
+      The sort's method token: its .res.<m>.N, .spk.<m>.N and .clu.<m>.N are
+      subtracted (custody resolution).  Empty (default): the untagged
+      .res.N, .spk.N, .clu.N.
 
       # autoStrip
 

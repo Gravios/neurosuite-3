@@ -1,4 +1,4 @@
-# `ndm_stripdat` — subtract sorted spikes from the raw recording (`.dat` → `-spkclean.dat`)
+# `ndm_stripdat` — subtract sorted spikes from a recording (`<base>.dat` → `<base>s<round>.dat`)
 
 ## Synopsis
 
@@ -6,36 +6,56 @@
 ndm_stripdat [session.yaml]
 ```
 
-**Input:** `session.dat`; per group `session.res.N` and `session.spk.N`
-(required), `session.clu.N` (optional); optional `session.strip.N` sidecars,
-`session.dat.drift.P` drift signals and the YAML `units:` block
+**Input:** `base.dat` — the session, or a [signal base](ndm_lineage.md) such as
+`session-e`; per group `base.res.N` and `base.spk.N` (required),
+`base.clu.N` (optional; with `method`, `base.<type>.<method>.N`); optional
+`base.strip.N` sidecars, `session.dat.drift.P` drift signals and the YAML
+`units:` block
 
-**Output:** `session-spkclean.dat`; `session.autostrip.N` lists generated
-from the YAML curation
+**Output:** `<base>s<round>.dat` (`session-s1.dat`, `session-es1.dat`,
+`session-es1s2.dat`; recorded in `session.lineage`, with `<base>s<round>.yaml`
+linked to the session's parameter file), or `session-spkclean.dat` with
+`naming: legacy`; `base.autostrip.N` lists generated from the YAML curation
 
 ## Description
 
 Runs `process_subtractspikes`, which subtracts each selected spike's
-waveform from `session.dat` and writes the result to `session-spkclean.dat`.
-The original `.dat` is never modified. The cleaned file is used by:
+waveform from `base.dat` and writes the result to the next [signal
+base](ndm_lineage.md): the base with the units of round *r* subtracted,
+`<base>s<r>`. *r* is `round`, else 1 + the highest round already in the base.
+The raw recording is never modified. A cleaned input (`session-e.dat`,
+`session-es1.dat`) is subtracted **in place** (`inPlace: auto`): it becomes
+the output, so only the raw and the newest cleaned recording are on disk. An
+interrupted in-place run leaves `<output>.partial` and the step refuses to
+start until the input is rebuilt with `ndm_lineage replay`.
 
-- [`ndm_lfp`](signal-processing.md), which takes `session-spkclean.dat`
-  instead of `session.dat` when it exists (unless `inputExtension` names
-  another source);
+Two rounds run on two bases: round 1 on `session-e` (the sort under
+`session-e.*`) writes `session-es1.dat`; filter, detect and sort it as
+`session-es1`, and round 2 on `session-es1` writes `session-es1s2.dat`.
+On a signal base the YAML `units:` block is not used for `autoStrip`
+(it does not say which base's sort a unit belongs to); give the clusters by
+sidecar or `stripClusters`.
+
+The cleaned file is used by:
+
+- [`ndm_lfp`](signal-processing.md), run on the base (`ndm_lfp
+  session-es1s2` writes `session-es1s2.lfp`); run on the session it takes
+  the newest spike-cleaned base (or `session-spkclean.dat`) instead of
+  `session.dat` when it exists (unless `inputExtension` names another source);
 - [`ndm_redetectspikes`](ndm_redetectspikes.md), which looks for spikes
   hidden under larger neighbours in the first pass.
 
 The per-group files are read under their **untagged** names
-(`session.res.N`, `session.spk.N`, `session.clu.N`); the method-tagged
-`.<type>.<method>.N` files are not looked up. Every group in
+(`base.res.N`, `base.spk.N`, `base.clu.N`), or with `method` set under the
+method-tagged names (`.res` and `.spk` resolved as Shared, `.clu` strict; see
+[file naming](../formats/naming.md)). Every group in
 `spikeDetection.channelGroups` must have its `.res` and `.spk`, otherwise the
 script exits 11 without writing anything. A group without a `.clu` (or whose
 `.clu` length does not match the `.res`) is stripped with its raw waveforms,
 all spikes included.
 
-If `session-spkclean.dat` already exists and `overwrite` is not `true`, the
-step is skipped (exit 10). Delete the file or set `overwrite: true` after
-each curation round.
+If the output already exists and `overwrite` is not `true` (or the step would
+run in place), the step is skipped (exit 10).
 
 When `session.dat.drift.P` (written by
 [`ndm_estimatedrift`](ndm_estimatedrift.md)) exists for the group's probe, it
@@ -141,7 +161,11 @@ Set in the `ndm_stripdat` block (see [parameters](../parameters.md)):
 |---|---|---|
 | `redetectSpikes` | `no` | `yes`: run [`ndm_redetectspikes`](ndm_redetectspikes.md) after writing the cleaned file. |
 | `stripClusters` | `default` | Fallback cluster list (see above). |
-| `overwrite` | `false` | `true`: regenerate `session-spkclean.dat` even if it exists. |
+| `overwrite` | `false` | `true`: regenerate the output even if it exists (not in place). |
+| `naming` | `lineage` | `lineage`: write the next [signal base](ndm_lineage.md), `<base>s<round>.dat`. `legacy`: `session-spkclean.dat`. |
+| `round` | *(next)* | The round *r* of `s<r>`; default 1 + the highest in the base, or `NDM_ROUND`. |
+| `inPlace` | `auto` | `auto`: in place for a cleaned input, a copy for the raw recording. `yes` / `no` force it (`yes` is refused on the raw recording). |
+| `method` | *(empty)* | The sort's method token (`.res.<m>.N`, `.spk.<m>.N`, `.clu.<m>.N`); empty: the untagged names. |
 | `subtractionMode` | `raw` | `raw`, `model` or `botm`; anything else is an error. |
 | `botmRidge` | `1e-3` | `botm` only: fraction of trace(*C*)/dim added to the covariance diagonal before inversion. Raise it if inversion fails on short recordings. |
 | `cleanedSpk` | `no` | `model` only. `yes`: also write the [collision-cleaned windows](#collision-cleaned-windows). |
@@ -158,12 +182,12 @@ group from `spikeDetection.channelGroups`.
 ## Typical iterative workflow
 
 ```
-ndm_extractspikes → ndm_pca → ndm_klustakwik → (curate in Klusters)
-ndm_stripdat                  # strip the trusted units
-ndm_redetectspikes            # find missed spikes
-ndm_pca → ndm_klustakwik → (curate)
-ndm_stripdat                  # overwrite: true, or delete session-spkclean.dat first
-ndm_lfp                       # LFP from the final cleaned dat
+ndm_extractemg  s                           # s-e.dat
+ndm_hipass s-e → detect → extract → pca → sort s-e  → (curate in Klusters)
+ndm_stripdat    s-e                         # s-e.dat becomes s-es1.dat (round 1)
+ndm_hipass s-es1 → detect (lower thresholds) → extract → pca → sort s-es1 → (curate)
+ndm_stripdat    s-es1                       # s-es1.dat becomes s-es1s2.dat (round 2)
+ndm_lfp         s-es1s2                     # s-es1s2.lfp
 ```
 
 ## See also

@@ -94,8 +94,9 @@ Every step can also be run through [`ndm`](ndm.md): `ndm detectspikes` is
 |---|---|
 | [`ndm_reextractspikes`](ndm_reextractspikes.md) | Masked second-pass detection, shadow clustering |
 | [`ndm_subcluster_unmatched`](ndm_subcluster_unmatched.md) | Re-cluster the unmatched bin |
-| [`ndm_stripdat`](ndm_stripdat.md) | Subtract sorted units → `-spkclean.dat` |
+| [`ndm_stripdat`](ndm_stripdat.md) | Subtract sorted units → `<base>s<round>.dat` |
 | [`ndm_redetectspikes`](ndm_redetectspikes.md) | Detect again on the stripped recording |
+| [`ndm_lineage`](ndm_lineage.md) | The recording's cleaning history: signal bases, `.lineage`, replay |
 | [`ndm_decomposecollisions`](ndm_decomposecollisions.md) | Decompose collisions → `.col`, `.eap`, `.tcl` |
 | [`process_initeap`](process_initeap.md) | Seed the template-class layer (`.eap`, `.tcl`) |
 | [`process_compactstage`](process_compactstage.md) | Make a full-copy stage keep only the rows it added |

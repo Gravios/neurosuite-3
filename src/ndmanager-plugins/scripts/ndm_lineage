@@ -1,0 +1,295 @@
+#!/usr/bin/env python3
+"""
+ndm_lineage -- the cleaning history of a session's recording: signal bases.
+
+A cleaned recording is a SIGNAL BASE  <session>-<lineage>,  where <lineage>
+lists the cleaning steps in the order they were applied, one code each:
+
+    e       the EMG component removed                  (ndm_extractemg)
+    s<r>    the units sorted in round r subtracted     (ndm_stripdat)
+    c a w   reserved: common reference, artifact blanking, whitening
+
+    rat01.dat           the raw recording (never modified)
+    rat01-e.dat         EMG removed              round 1 is sorted under rat01-e.*
+    rat01-es1.dat       + round-1 units          round 2 is sorted under rat01-es1.*
+    rat01-es1s2.dat     + round-2 units          -> ndm_lfp -> rat01-es1s2.lfp
+
+Every product of a signal takes its base (rat01-es1.fil, rat01-es1.res.stderiv.7,
+rat01-es1.clu.fc_cnn.7), so the rounds never collide and a name reads as its
+history.  A plugin runs on a signal base through <base>.yaml, a link to the
+session's parameter file (ensure-yaml).
+
+<session>.lineage records how each base was made (append-only YAML list): base,
+parent, step, code, round, pipeline node, whether the step worked in place, the
+digests of the sort it used, the command, the date.  `replay` rebuilds a base
+whose recording was retired (only the newest cleaned recording is kept beside
+the raw one) by running the recorded commands again from the newest ancestor
+whose recording is on disk.
+
+Usage:
+  ndm_lineage parse BASE                -> "<root> <code> <code> ..."
+  ndm_lineage child BASE CODE           -> the base CODE applied to BASE makes
+  ndm_lineage strip-target BASE [ROUND] -> BASE + s<ROUND> (default: 1 + its highest round)
+  ndm_lineage current SESSION           -> the newest base of SESSION whose .dat exists
+  ndm_lineage ensure-yaml BASE          -> makes BASE.yaml a link to the session's (prints it)
+  ndm_lineage record BASE --parent P --step S --code C [--round R] [--node N]
+                     [--in-place] [--input FILE ...] [--param K=V ...] [-- COMMAND ...]
+  ndm_lineage show BASE                 -> the chain from the raw recording to BASE
+  ndm_lineage replay BASE [--dry-run]   -> rebuild BASE.dat from the newest ancestor on disk
+
+BASE and SESSION are paths without an extension (<dir>/<name>), as a plugin's
+$session.  Exit 1 on an error, with the reason on stderr.
+"""
+import datetime
+import hashlib
+import os
+import re
+import subprocess
+import sys
+
+CODE_RE = re.compile(r"e|s[1-9][0-9]*|c|a|w")
+LINEAGE_RE = re.compile(r"^(?:e|s[1-9][0-9]*|c|a|w)+$")
+DIGEST_MAX = 512 * 1024 * 1024          # larger inputs are recorded by size and mtime
+
+
+class LineageError(Exception):
+    pass
+
+
+def _is_root(path):
+    """A session root: a real (not linked) <path>.yaml / .yml / .xml."""
+    for ext in (".yaml", ".yml", ".xml"):
+        f = path + ext
+        if os.path.exists(f) and not os.path.islink(f):
+            return True
+    return False
+
+
+def parse(base):
+    """(root, [codes]) of a signal base.  The lineage is the part after the last
+    '-' when it parses as codes and the part before it is a session root;
+    anything else is a root itself (a session name may contain '-')."""
+    d, name = os.path.split(base)
+    if "-" in name:
+        head, tail = name.rsplit("-", 1)
+        if LINEAGE_RE.match(tail) and _is_root(os.path.join(d, head)):
+            return os.path.join(d, head), CODE_RE.findall(tail)
+    return base, []
+
+
+def compose(root, codes):
+    return root + "-" + "".join(codes) if codes else root
+
+
+def child(base, code):
+    if not re.fullmatch(CODE_RE, code):
+        raise LineageError(f"not a lineage code: {code!r} (e, s<round>, c, a, w)")
+    root, codes = parse(base)
+    return compose(root, codes + [code])
+
+
+def rounds(codes):
+    return [int(c[1:]) for c in codes if c.startswith("s")]
+
+
+def strip_target(base, rnd=None):
+    root, codes = parse(base)
+    r = int(rnd) if rnd not in (None, "") else max(rounds(codes), default=0) + 1
+    if r in rounds(codes):
+        raise LineageError(f"{os.path.basename(base)} already has round {r} subtracted")
+    return compose(root, codes + [f"s{r}"])
+
+
+def lineage_file(root):
+    return root + ".lineage"
+
+
+def read(root):
+    f = lineage_file(root)
+    if not os.path.exists(f):
+        return []
+    import yaml
+    with open(f) as fh:
+        data = yaml.safe_load(fh) or []
+    if not isinstance(data, list):
+        raise LineageError(f"{f}: not a list of entries")
+    return data
+
+
+def current(session):
+    """The newest signal base of the session whose recording exists, else the root."""
+    root, _ = parse(session)
+    for e in reversed(read(root)):
+        b = os.path.join(os.path.dirname(root), e.get("base", ""))
+        if os.path.exists(b + ".dat"):
+            return b
+    return root
+
+
+def ensure_yaml(base):
+    root, codes = parse(base)
+    if not codes:
+        return None
+    for ext in (".yaml", ".yml", ".xml"):
+        if os.path.exists(root + ext) and not os.path.islink(root + ext):
+            link = base + ext
+            target = os.path.basename(root + ext)
+            if os.path.islink(link) and os.readlink(link) == target:
+                return link
+            if os.path.exists(link) and not os.path.islink(link):
+                raise LineageError(f"{link} exists and is not a link to {target}")
+            if os.path.islink(link):
+                os.remove(link)
+            os.symlink(target, link)
+            return link
+    raise LineageError(f"no parameter file for {os.path.basename(root)}")
+
+
+def _digest(path):
+    try:
+        st = os.stat(path)
+    except OSError:
+        return "missing"
+    if st.st_size > DIGEST_MAX:
+        return f"size={st.st_size} mtime={int(st.st_mtime)}"
+    h = hashlib.md5()
+    with open(path, "rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            h.update(chunk)
+    return "md5=" + h.hexdigest()
+
+
+def record(base, parent, step, code, rnd=None, node=None, in_place=False, inputs=(), params=(), command=()):
+    root, codes = parse(base)
+    if not codes or codes[-1] != code:
+        raise LineageError(f"{os.path.basename(base)} does not end in code {code!r}")
+    if compose(*parse(parent)) != compose(root, codes[:-1]):
+        raise LineageError(f"{os.path.basename(base)} is not {code!r} applied to {os.path.basename(parent)}")
+    d = os.path.dirname(root)
+    rel = (lambda p: os.path.relpath(p, d) if os.path.isabs(p) or os.sep in p else p)
+    entry = {
+        "base": os.path.basename(base),
+        "parent": os.path.basename(parent),
+        "code": code,
+        "step": step,
+        "round": int(rnd) if rnd not in (None, "") else (int(code[1:]) if code.startswith("s") else 0),
+        "node": node or "",
+        "in_place": bool(in_place),
+        "date": datetime.datetime.now().astimezone().isoformat(timespec="seconds"),
+        "inputs": {rel(f): _digest(f) for f in inputs},
+        "params": dict(p.split("=", 1) for p in params),
+        "command": list(command),
+    }
+    import yaml
+    with open(lineage_file(root), "a") as fh:
+        if fh.tell() == 0:
+            fh.write(f"# {os.path.basename(root)}.lineage -- how each signal base of this session was "
+                     f"made (ndm_lineage)\n")
+        fh.write(yaml.safe_dump([entry], sort_keys=False, default_flow_style=False, width=1000))
+    return entry
+
+
+def chain(base):
+    """The recorded entries from the raw recording to base, in order."""
+    root, codes = parse(base)
+    by_base = {}
+    for e in read(root):
+        by_base[e.get("base")] = e           # the last record of a base wins
+    out = []
+    for k in range(1, len(codes) + 1):
+        b = os.path.basename(compose(root, codes[:k]))
+        if b not in by_base:
+            raise LineageError(f"{b} is not in {os.path.basename(lineage_file(root))}")
+        out.append(by_base[b])
+    return root, out
+
+
+def show(base, out=sys.stdout):
+    root, entries = chain(base)
+    raw = os.path.basename(root)
+    out.write(f"{raw}.dat  (raw)\n")
+    d = os.path.dirname(root)
+    for e in entries:
+        on_disk = "on disk" if os.path.exists(os.path.join(d, e["base"] + ".dat")) else "retired"
+        how = " in place" if e.get("in_place") else ""
+        rnd = f" round {e['round']}" if e.get("round") else ""
+        out.write(f"  -> {e['base']}.dat  [{e['code']}] {e['step']}{rnd}{how}, {e.get('date', '')}  ({on_disk})\n")
+
+
+def replay(base, dry_run=False, out=sys.stdout):
+    root, entries = chain(base)
+    d = os.path.dirname(root) or "."
+    if os.path.exists(base + ".dat"):
+        out.write(f"{os.path.basename(base)}.dat is on disk; nothing to do\n")
+        return 0
+    start = 0
+    for k in range(len(entries) - 1, -1, -1):
+        if os.path.exists(os.path.join(d, entries[k]["base"] + ".dat")):
+            start = k + 1
+            break
+    for e in entries[start:]:
+        for f, dg in (e.get("inputs") or {}).items():
+            now = _digest(os.path.join(d, f))
+            if now != dg:
+                out.write(f"warning: {f} changed since {e['base']} was made ({dg} -> {now})\n")
+        cmd = e.get("command") or []
+        if not cmd:
+            raise LineageError(f"{e['base']}: no command recorded; make it again with its step")
+        out.write(f"{e['base']}: {' '.join(cmd)}\n")
+        if not dry_run:
+            r = subprocess.call(cmd, cwd=d)
+            if r != 0:
+                raise LineageError(f"{e['base']}: the command failed (exit {r})")
+    return 0
+
+
+def main(argv):
+    if not argv or argv[0] in ("-h", "--help"):
+        sys.stdout.write(__doc__)
+        return 0 if argv else 1
+    cmd, a = argv[0], argv[1:]
+    try:
+        if cmd == "parse":
+            root, codes = parse(a[0])
+            print(" ".join([root] + codes))
+        elif cmd == "child":
+            print(child(a[0], a[1]))
+        elif cmd == "strip-target":
+            print(strip_target(a[0], a[1] if len(a) > 1 else None))
+        elif cmd == "current":
+            print(current(a[0]))
+        elif cmd == "ensure-yaml":
+            print(ensure_yaml(a[0]) or "")
+        elif cmd == "show":
+            show(a[0])
+        elif cmd == "replay":
+            return replay(a[0], dry_run="--dry-run" in a[1:])
+        elif cmd == "record":
+            import argparse
+            p = argparse.ArgumentParser(prog="ndm_lineage record")
+            p.add_argument("base")
+            p.add_argument("--parent", required=True)
+            p.add_argument("--step", required=True)
+            p.add_argument("--code", required=True)
+            p.add_argument("--round", default=None)
+            p.add_argument("--node", default=None)
+            p.add_argument("--in-place", action="store_true")
+            p.add_argument("--input", action="append", default=[])
+            p.add_argument("--param", action="append", default=[])
+            rest = []
+            if "--" in a:
+                k = a.index("--")
+                a, rest = a[:k], a[k + 1:]
+            o = p.parse_args(a)
+            record(o.base, o.parent, o.step, o.code, o.round, o.node, o.in_place, o.input, o.param, rest)
+        else:
+            sys.stderr.write(f"ndm_lineage: unknown command {cmd!r} (ndm_lineage --help)\n")
+            return 1
+    except (LineageError, IndexError) as exc:
+        sys.stderr.write(f"ndm_lineage: {exc if str(exc) else 'missing argument'}\n")
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

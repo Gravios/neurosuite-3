@@ -65,6 +65,13 @@ Group 5 of session `rat01`:
 | `rat01.curation_log.5.stderiv` | `rat01.cur.stderiv.5` |
 | `rat01.spkD.5` | `rat01.spk.stderiv.5` |
 
+**A signal base.** A cleaned recording is named `<session>-<lineage>`
+(`rat01-es1`: EMG removed, then the round-1 units; see
+[`ndm_lineage`](../commands/ndm_lineage.md)), and every product of it takes
+that base: `rat01-es1.fil`, `rat01-es1.res.stderiv.7`,
+`rat01-es1.clu.fc_cnn.7`. Nothing here changes for it: the base just contains
+a `-`.
+
 ## Artifact classes
 
 Each known type belongs to exactly one class, which fixes how it is resolved

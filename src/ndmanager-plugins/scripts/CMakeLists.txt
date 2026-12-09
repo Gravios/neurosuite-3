@@ -32,6 +32,9 @@ set(_ndm_scripts
     ndm_setupgroups
     ndm_stripdat
     ndm_redetectspikes
+    # The cleaning history of a recording: signal bases <session>-<lineage>
+    # (e, s<round>), the <session>.lineage record, replay of a retired one.
+    ndm_lineage
     # Realign spike snippets to their true energy peak before PCA.  The
     # extracted snippet is centred at the threshold-crossing sample T, but
     # the true waveform peak may sit at T±δ — when δ varies across spikes

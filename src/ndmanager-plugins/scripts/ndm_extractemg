@@ -34,9 +34,14 @@
 #//   CUDA, HIP, SYCL, falling back to CPU.  `accelerate` (Apple's BLAS on
 #//   macOS) is used only when named.
 #//
-#//   The cleaned recording is also reachable as <session>.emgclean (a
-#//   symlink to <session>-emgclean.dat), so a later step can read it with
-#//   inputExtension: emgclean.
+#//   naming: lineage (default) names the cleaned recording as a signal
+#//   base, <session>-e.dat (ndm_lineage; recorded in <session>.lineage, with
+#//   <session>-e.yaml linked to the session's parameter file, so the next
+#//   steps run on it as `ndm_hipass <session>-e`).  naming: legacy keeps
+#//   <session>-emgclean.dat.  Either is also reachable as <session>.emgclean
+#//   (a symlink), so a later step can read it with inputExtension: emgclean.
+#//   A cleaned recording that a later step has already used in place
+#//   (<session>-es1.dat ...) counts as present: the step is not re-run.
 #//
 #//   Run BEFORE ndm_hipass / ndm_extractspikes if you want spike detection
 #//   to operate on the EMG-cleaned signal (set inputExtension: emgclean on
@@ -241,6 +246,7 @@ gain=$(read_script_parameter             $session gain)
 gainWindowMs=$(read_script_parameter     $session gainWindowMs)
 burstFactor=$(read_script_parameter      $session burstFactor)
 minRankOne=$(read_script_parameter       $session minRankOne)
+naming=$(read_script_parameter           $session naming)
 
 hpFreq=${hpFreq:-100}
 traceHpFreq=${traceHpFreq:-$hpFreq}
@@ -260,6 +266,9 @@ icaSearch=${icaSearch:-uniform}
 traceMethod=${traceMethod:-robust}
 minFlatness=${minFlatness:-0.9}
 method=${method:-bands}
+naming=${naming:-lineage}
+case "$naming" in lineage|legacy) ;; *)
+    echo_error "naming must be 'lineage' or 'legacy', got '$naming'"; exit $GENERAL_ERROR ;; esac
 emgBand=${emgBand:-30,2000}
 bandEdges=${bandEdges:-60,100,200,600}
 envelopeFrom=${envelopeFrom:-200}
@@ -282,18 +291,33 @@ for probeId in $(echo "$probeIdList" | tr ',' ' '); do
         [ "$emgTrace" = "yes" ] && { [ -f "$session.flat.emg.$probeId" ] && [ -f "$session.env.emg.$probeId" ] || allOk=false; }
     fi
 done
-[ "$emgClean" = "yes" ] && [ ! -f "$session-emgclean.dat" ] && allOk=false
+# the cleaned recording's name; with lineage naming it may already have been
+# carried on by a later step (rat01-e.dat -> rat01-es1.dat in place): then
+# the lineage says so and the EMG cleaning is not run again.
+if [ "$naming" = "lineage" ]
+then
+    cleanName="$(basename "$session")-e.dat"
+    cleanDone() {
+        [ -f "$session-e.dat" ] && return 0
+        local cur; cur=$(ndm_lineage current "$session" 2>/dev/null)
+        [[ "$cur" == "$session-e"* ]]
+    }
+else
+    cleanName="$(basename "$session")-emgclean.dat"
+    cleanDone() { [ -f "$session-emgclean.dat" ]; }
+fi
+[ "$emgClean" = "yes" ] && ! cleanDone && allOk=false
 
-# <session>.emgclean → <session>-emgclean.dat, so inputExtension: emgclean
-# selects the cleaned recording (inputExtension names SESSION.<ext>, and the
+# <session>.emgclean → the cleaned recording, so inputExtension: emgclean
+# selects it (inputExtension names SESSION.<ext>, and the -e.dat /
 # -emgclean.dat name, kept for NeuroScope, is not of that form).
 link_emgclean()
 {
-    [ "$emgClean" = "yes" ] && [ -f "$session-emgclean.dat" ] || return 0
+    [ "$emgClean" = "yes" ] && [ -f "$(dirname "$session")/$cleanName" ] || return 0
     [ -e "$session.emgclean" ] && [ ! -L "$session.emgclean" ] && {
         echo_warning "$session.emgclean exists and is not a link; leaving it"; return 0; }
-    ln -sfn "$(basename "$session")-emgclean.dat" "$session.emgclean" &&
-        echo_info "Linked $session.emgclean -> $(basename "$session")-emgclean.dat (inputExtension: emgclean)"
+    ln -sfn "$cleanName" "$session.emgclean" &&
+        echo_info "Linked $session.emgclean -> $cleanName (inputExtension: emgclean)"
 }
 
 if [ "$allOk" = "true" ]; then
@@ -379,4 +403,13 @@ process_extractemg \
     $session
 
 check_command_status process_extractemg
+if [ "$naming" = "lineage" ] && [ "$emgClean" = "yes" ] && [ -f "$session-emgclean.dat" ]
+then
+    mv -f "$session-emgclean.dat" "$session-e.dat"
+    ndm_lineage record "$session-e" --parent "$session" --step ndm_extractemg --code e \
+        --node "${NDM_NODE:-}" --param method=$method -- ndm_extractemg "$(basename "$session")" \
+        || echo_warning "could not record $session-e in $session.lineage"
+    ndm_lineage ensure-yaml "$session-e" >/dev/null || echo_warning "could not link $session-e.yaml"
+    echo_info "EMG-cleaned recording: $session-e.dat (signal base $(basename "$session")-e)"
+fi
 link_emgclean

@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-09 | [Signal bases: a cleaned recording named by its history, at most two on disk](#2026-12-09--signal-bases-a-cleaned-recording-named-by-its-history-at-most-two-on-disk) |
 | 2026-12-09 | [process_subtractspikes: --in-place, no second copy of the recording](#2026-12-09--process_subtractspikes---in-place-no-second-copy-of-the-recording) |
 | 2026-12-09 | [process_subtractspikes: clean-up from the code audit](#2026-12-09--process_subtractspikes-clean-up-from-the-code-audit) |
 | 2026-12-09 | [ndm_stripdat: a fully clean cluster's template is its plain mean](#2026-12-09--ndm_stripdat-a-fully-clean-clusters-template-is-its-plain-mean) |
@@ -524,6 +525,53 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-09 — Signal bases: a cleaned recording named by its history, at most two on disk
+
+A cleaned recording is now named by its history: a **signal base** `<session>-<lineage>`, with one code per cleaning step in order. `e` is the EMG removed; `s<r>` is the units of round *r* subtracted.
+- `ndm_extractemg` writes `rat01-e.dat`.
+- `ndm_stripdat` run on `rat01-e` writes `rat01-es1.dat`; run on `rat01-es1` it writes `rat01-es1s2.dat`.
+- Every product of a signal takes its base (`rat01-es1.fil`, `rat01-es1.res.stderiv.7`, `rat01-es1.clu.fc_cnn.7`), so the rounds of detection and sorting never collide.
+- A step runs on a base through `<base>.yaml`, a link to the session's parameter file: `ndm_hipass rat01-es1`.
+
+Only the raw recording and the newest cleaned one are kept: `ndm_stripdat` subtracts a cleaned input in place (`rat01-e.dat` becomes `rat01-es1.dat`); the raw recording is always copied. Each step is recorded in `<session>.lineage`, and the new `ndm_lineage` shows the chain and replays it to rebuild a retired recording.
+
+<details>
+<summary>Details</summary>
+
+- **`ndm_lineage`** (new, Python):
+  - `parse`, `child`, `strip-target`, `current`, `ensure-yaml`, `record`, `show`, `replay`.
+  - A base is `<root>-<codes>` only when `<root>` has a real parameter file, so a session name with `-` is still a root.
+  - `.lineage` is an append-only YAML list: base, parent, code, step, round, pipeline node, in place, date, input digests (the sort's `.res`, `.clu`, strip lists), parameters, command.
+  - `replay` starts from the newest ancestor on disk and warns when an input changed.
+- **`ndm_stripdat`** new parameters:
+  - `naming` (`lineage` default, `legacy` = `-spkclean.dat`);
+  - `round` (default the next one, or `NDM_ROUND`);
+  - `inPlace` (`auto`: in place for a cleaned input, never on the raw recording);
+  - `method`, to subtract a method-tagged sort (`.res.<m>.N` / `.spk.<m>.N` resolved, `.clu.<m>.N` strict), e.g. a fiber-kit `fc_cnn` sort.
+
+  A leftover `.partial` stops it with the replay command. On a signal base the YAML `units:` block is not used for `autoStrip`: it does not say which base's sort a unit is from.
+- **`ndm_extractemg`** `naming` (`lineage` default): `-emgclean.dat` is renamed `-e.dat`, recorded, and `-e.yaml` linked; `.emgclean` points to it. Once a later step has carried it on in place, the cleaning counts as done.
+- **`ndm_lfp`** and **`ndm_redetectspikes`** take the newest spike-cleaned base when there is no `-spkclean.dat`.
+- Template, generated tables, `ndm` step list, docs: new `ndm_lineage.md`; `ndm_stripdat.md`, `ndm_extractemg.md`, `ndm_redetectspikes.md`, `signal-processing.md`, `dat.md`, `naming.md`.
+
+**Checked.** `test_lineage.py`:
+- Grammar, including a dashed session name. NEGATIVE CONTROLS: `other-e` without a root `other`, and the code `q`.
+- `ndm_stripdat` on `s-e`: `s-es1.dat` in place, byte for byte the copying output. Round 2 on `s-es1` removes the hidden partners (RMS at them 133 → 66), with two recordings on disk after each step. `show` and `current` agree.
+- `replay` rebuilds `s-es1s2.dat` byte for byte from `s.dat`.
+- NEGATIVE CONTROL: on the raw session `s.dat` is left as it was and `s-s1.dat` is written.
+
+`test_extractemg_link.sh`:
+- `-e.dat`, the links and the entry are written.
+- The step is not re-run once `-e.dat` has become `-es1.dat`.
+- NEGATIVE CONTROL: `naming: legacy` writes no lineage.
+
+`test_steps_units_layout.py`: `ndm_stripdat` now reads `s-s1.dat` and passes. Its `ndm_drifttracker` check fails as before this commit.
+
+`test_redetect_*`, `test_input_extension.sh`, `test_blank_paths.sh`, `test_docs.py`, `test_template_parameters.py`, `test_manpages.py`, `test_ndm_cli.sh` and the subtraction tests pass.
+
+</details>
+
 
 ## 2026-12-09 — process_subtractspikes: --in-place, no second copy of the recording
 

@@ -46,8 +46,9 @@ handles 32-bit (`int32`) files and refuses any other width.
 | `SESSION.lfp` | [`ndm_lfp`](../commands/signal-processing.md) | low-pass filtered and downsampled to the LFP rate |
 | `SESSION.lfp` | [`ndm_edf2lfp`](../commands/ndm_edf2lfp.md) | an EDF / EDF+ recording's channels at the file's own rate (no `.dat`) |
 | `SESSION.eeg` | older pipelines | legacy name for `.lfp`; NeuroScope still opens it |
-| `SESSION-spkclean.dat` | [`ndm_stripdat`](../commands/ndm_stripdat.md) | `.dat` with spike waveforms subtracted; `ndm_lfp` uses it automatically when present |
-| `SESSION-emgclean.dat` | `ndm_extractemg` | `.dat` with the EMG component removed, plus the link `SESSION.emgclean` → `SESSION-emgclean.dat` |
+| `SESSION-<lineage>.dat` | [`ndm_extractemg`](../commands/ndm_extractemg.md) (`e`), [`ndm_stripdat`](../commands/ndm_stripdat.md) (`s<round>`) | a [signal base](../commands/ndm_lineage.md): the recording with the cleaning steps its name lists, in that order (`SESSION-es1s2.dat`: EMG, then the round-1 and round-2 units removed); recorded in `SESSION.lineage`; its products take its base (`SESSION-es1.fil`, `SESSION-es1.res.<m>.N`) |
+| `SESSION-spkclean.dat` | [`ndm_stripdat`](../commands/ndm_stripdat.md) `naming: legacy` | `.dat` with spike waveforms subtracted; `ndm_lfp` uses it automatically when present |
+| `SESSION-emgclean.dat` | `ndm_extractemg` `naming: legacy` | `.dat` with the EMG component removed, plus the link `SESSION.emgclean` → `SESSION-emgclean.dat` (with lineage naming the link points to `SESSION-e.dat`) |
 | `SESSION.px<stream>` | [`ndm_plx2dat`](../commands/ndm_plx2dat.md) | extra Plexon continuous streams; see [`.px<stream>`](pxstream.md) |
 | `SESSION.<ext>.slice.<tag>` | [`ndm_slicebinary`](../commands/signal-processing.md) | a channel subset (and optional time window) of `SESSION.<ext>`; same layout with the slice's own channel count, described by a `.info` sidecar |
 
