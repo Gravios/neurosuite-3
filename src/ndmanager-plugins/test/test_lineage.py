@@ -14,6 +14,7 @@ rounds with them.
     at most the raw and one cleaned recording are on disk after each step;
     the steps are in s.lineage.  NEGATIVE CONTROL: on the raw session it
     copies (s.dat stays) and writes s-s1.dat.
+  - current refuses while an interrupted in-place step's .partial exists.
   - replay: with only s.dat left, ndm_lineage replay s-es1s2 rebuilds it byte
     for byte.
 """
@@ -146,6 +147,11 @@ def main():
               and "s-es1s2.dat  [s2] ndm_stripdat round 2 in place" in shown,
               "show: e, s1 and s2 in order, in place", shown)
         check(lin("current", "s", cwd=d)[1] == "s-es1s2", "current: s-es1s2")
+        os.rename(f"{d}/s-es1s2.dat", f"{d}/s-es1s2.dat.partial")
+        rc, out, err = lin("current", "s", cwd=d)
+        check(rc == 1 and "s-es1s2.dat.partial" in err and out == "",
+              "current refuses while a .partial is left (it would answer the raw s)", err)
+        os.rename(f"{d}/s-es1s2.dat.partial", f"{d}/s-es1s2.dat")
         final = open(f"{d}/s-es1s2.dat", "rb").read()
 
         # replay from the raw recording

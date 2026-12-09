@@ -299,7 +299,10 @@ then
     cleanName="$(basename "$session")-e.dat"
     cleanDone() {
         [ -f "$session-e.dat" ] && return 0
-        local cur; cur=$(ndm_lineage current "$session" 2>/dev/null)
+        local cur
+        # (refused while an interrupted in-place step's .partial exists: then
+        # nothing can be decided, and cleaning again would make a third copy)
+        cur=$(ndm_lineage current "$session") || exit $GENERAL_ERROR
         [[ "$cur" == "$session-e"* ]]
     }
 else

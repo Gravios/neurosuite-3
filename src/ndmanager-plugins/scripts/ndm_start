@@ -443,24 +443,16 @@ dispatch_graph_per_directory()
 # // Node runner (pipeline files): one step per node, row and round
 # /////////////////////////////////////////////////////////////////////////////////////////////////
 
-# Steps that work on the recording's signal: they run on the newest signal
-# base of the session (ndm_lineage current: rat01-e, rat01-es1, ...) unless
-# their node says otherwise (base: root | current | <lineage>).  Every other
-# step runs on the session itself.
-SIGNAL_STEPS=" ndm_hipass ndm_bandpass ndm_detectspikes ndm_extractspikes ndm_extractspikes_sdiff
- ndm_extractspikes_stderiv ndm_alignspikes ndm_spikecleaner ndm_denoiseuniform ndm_pca ndm_pca_stderiv
- ndm_pca_multichannel ndm_refeaturize ndm_klustakwik ndm_fiber-kit ndm_autoklusta ndm_reextractspikes
- ndm_subcluster_unmatched ndm_stripdat ndm_redetectspikes ndm_decomposecollisions ndm_localise
- ndm_lfp ndm_slicebinary ndm_gate "
-
-# step_base SESSION TYPE BASE-FIELD -> the base the step runs on
+# step_base SESSION BASE-FIELD -> the base the step runs on.  The planner
+# (ndm_pipeline.py assign_bases) gives each step the lineage the steps before
+# it produce: "-" the session, a lineage ("e", "es1") its signal base,
+# "current" the newest on disk (a node's base: current).
 step_base()
 {
-	local s=$1 type=$2 field=$3
+	local s=$1 field=$2
 	case "$field" in
-		root) echo "$s" ;;
+		-|"") echo "$s" ;;
 		current) ndm_lineage current "$s" ;;
-		-|"") if [[ "$SIGNAL_STEPS" == *" $type "* ]]; then ndm_lineage current "$s"; else echo "$s"; fi ;;
 		*) echo "$s-$field" ;;
 	esac
 }
@@ -480,6 +472,16 @@ run_plan()
 	        emit "$PIPELINE_FILE" "$tmp" > "$tmp/steps"
 	then
 		echo_error "cannot unroll $PIPELINE_FILE"
+		rm -rf "$tmp"; return $GENERAL_ERROR
+	fi
+	# An in-place strip that was interrupted left <base>.dat.partial: its input
+	# is gone, and every later step would run on the wrong recording.
+	local partial
+	partial=$(compgen -G "$s-*.dat.partial" | head -n 1)
+	if [ -n "$partial" ]
+	then
+		echo_error "$partial is left from an interrupted in-place run: its input is gone."
+		echo_error "Rebuild it with 'ndm_lineage replay ${partial%.dat.partial}', remove the .partial, then run again."
 		rm -rf "$tmp"; return $GENERAL_ERROR
 	fi
 	declare -A failed=() done_=()
@@ -514,7 +516,7 @@ run_plan()
 			printf '%s\tfailed\t%s\n' "$key" "$(date -Is)" >> "$state"
 			continue
 		fi
-		base=$(step_base "$s" "$type" "$basef")
+		base=$(step_base "$s" "$basef") || { failed[$key]=1; continue; }
 		[ "$base" != "$s" ] && { ndm_lineage ensure-yaml "$base" >/dev/null || { failed[$key]=1; continue; }; }
 		t0=$(ndm_now)
 		NDM_NODE=$key NDM_ROUND=$([ "$rnd" = 0 ] || echo "$rnd") NDM_NODE_PARAMS=$pfile NDM_BASE=$base \

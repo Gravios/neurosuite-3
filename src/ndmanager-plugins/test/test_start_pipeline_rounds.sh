@@ -17,6 +17,9 @@
 #     go on, and the steps done before are not run again; a gate waiting for
 #     newer:${base}.clu.* opens by itself once that file is saved;
 #   * at the end only s.dat and s-es1s2.dat are on disk;
+#   * NDM_RERUN=1 runs each round on its own recording again (the base comes
+#     from the plan, not from what is on disk); a .partial left by an
+#     interrupted in-place strip stops the run before any step;
 #   * a failed step: the steps after it are not run, the others are;
 #   * NEGATIVE CONTROL: without the pipeline file the node parameters are not
 #     used (a step reads its programs: entry).
@@ -45,8 +48,8 @@ SH
 }
 for s in ndm_hipass ndm_detectspikes ndm_extractspikes ndm_pca ndm_fiber-kit ndm_lfp; do stub $s; done
 stub ndm_klustakwik '[ -n "${FAIL_KK:-}" ] && exit 1'
-stub ndm_extractemg 'cp "$session.dat" "$session-e.dat"; ndm_lineage record "$session-e" --parent "$session" --step ndm_extractemg --code e; ndm_lineage ensure-yaml "$session-e" >/dev/null'
-stub ndm_stripdat 'r=$(read_script_parameter $session round); o=$(ndm_lineage strip-target "$session" $r); mv "$session.dat" "$o.dat"; ndm_lineage record "$o" --parent "$session" --step ndm_stripdat --code "s${o##*s}" --in-place; ndm_lineage ensure-yaml "$o" >/dev/null'
+stub ndm_extractemg 'c=$(ndm_lineage current "$session") || exit 1; [[ "$c" == "$session-e"* ]] && exit 0; cp "$session.dat" "$session-e.dat"; ndm_lineage record "$session-e" --parent "$session" --step ndm_extractemg --code e; ndm_lineage ensure-yaml "$session-e" >/dev/null'
+stub ndm_stripdat 'r=$(read_script_parameter $session round); o=$(ndm_lineage strip-target "$session" $r) || exit 1; mv "$session.dat" "$o.dat"; ndm_lineage record "$o" --parent "$session" --step ndm_stripdat --code "s${o##*s}" --in-place; ndm_lineage ensure-yaml "$o" >/dev/null'
 
 cd "$TMP"
 cat > tpl.yaml <<'EOF'
@@ -160,6 +163,24 @@ check $? "the .clu saved: the gate opens, strip round 2 (s-es1 -> s-es1s2), ndm_
 $(cat "$LOG")"
 [ "$(cd s && ls *.dat | tr '\n' ' ')" = "s-es1s2.dat s.dat " ]
 check $? "two recordings on disk: s.dat and s-es1s2.dat ($(cd s && ls *.dat | tr '\n' ' '))" ""
+
+# a re-run of everything (NDM_RERUN=1) after both strips: each round still on
+# its own recording (from the plan), not on the newest one on disk
+: > "$LOG"
+out=$(NDM_RERUN=1 start)
+grep -q "^n3@r1 ndm_hipass s-e " "$LOG" && grep -q "^n4@r1 ndm_detectspikes s-e " "$LOG" \
+	&& ! grep -q "@r1.* s-es1 " "$LOG"
+check $? "NDM_RERUN=1 after round 2: round 1's steps run on s-e again, not on s-es1s2" "$out
+$(cat "$LOG")"
+
+# an interrupted in-place strip: its .partial stops the run before any step
+mv s/s-es1s2.dat s/s-es1s2.dat.partial
+: > "$LOG"
+out=$(NDM_RERUN=1 start); rc=$?
+[ ! -s "$LOG" ] && echo "$out" | grep -q "s-es1s2.dat.partial is left from an interrupted in-place run"
+check $? "a .partial: nothing runs, the message names it and the replay" "$out
+$(cat "$LOG")"
+mv s/s-es1s2.dat.partial s/s-es1s2.dat
 
 # a failed step
 rm -rf s && mkdir s && head -c 8000 /dev/urandom > s/s.dat

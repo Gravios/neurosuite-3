@@ -74,7 +74,7 @@ check_mandatory_variable $newSamplingRate "missing target sampling rate"
 spike_cleaned_dat()
 {
 	local cur
-	cur=$(ndm_lineage current "$session" 2>/dev/null)
+	cur=$(ndm_lineage current "$session") || return 1   # (refused while a .partial exists)
 	if [ -n "$cur" ] && [ "$cur" != "$session" ] && [[ "${cur##*-}" == *s[0-9]* ]]
 	then
 		echo "$cur.dat"
@@ -82,7 +82,7 @@ spike_cleaned_dat()
 		echo "$session-spkclean.dat"
 	fi
 }
-cleanDat=$(spike_cleaned_dat)
+cleanDat=$(spike_cleaned_dat) || exit $GENERAL_ERROR
 created_clean_dat=false
 
 if [ "$inputExtension" != dat ]
@@ -123,7 +123,7 @@ else
 		ndm_stripdat $session
 		check_command_status ndm_stripdat
 		created_clean_dat=true
-		cleanDat=$(spike_cleaned_dat)
+		cleanDat=$(spike_cleaned_dat) || exit $GENERAL_ERROR
 		dat_source=$cleanDat
 	else
 		dat_source=$session.$inputExtension

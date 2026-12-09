@@ -34,7 +34,8 @@ designer refuses cycles); a loop is the only repetition.
 
   ndm_pipeline.py plan FILE          the steps as JSON (one object per line):
       key, node, type, params [[name, value], ...], round, rows, context,
-      base, deps [keys], loop
+      base ("-" the session, "current", or the lineage codes the plan has
+      reached: e, es1 -- see assign_bases), deps [keys], loop
   ndm_pipeline.py check FILE         the problems found, one per line (exit 1 if any)
   ndm_pipeline.py emit FILE DIR      for ndm_start: each step's parameters to
       DIR/<n>.params ("program: <type>", then "<name><TAB><value>" per line;
@@ -46,6 +47,56 @@ import re
 import sys
 
 ROOT_TYPE = "ndm_start"
+
+# Steps that work on the recording's signal: they run on the signal base the
+# plan has reached at that point (the session, then rat01-e, rat01-es1, ...),
+# unless their node says otherwise (base: root | current | a lineage).  Every
+# other step runs on the session itself.
+SIGNAL_STEPS = frozenset("""
+    ndm_hipass ndm_bandpass ndm_detectspikes ndm_extractspikes ndm_extractspikes_sdiff
+    ndm_extractspikes_stderiv ndm_alignspikes ndm_spikecleaner ndm_denoiseuniform ndm_pca
+    ndm_pca_stderiv ndm_pca_multichannel ndm_refeaturize ndm_klustakwik ndm_fiber-kit ndm_autoklusta
+    ndm_reextractspikes ndm_subcluster_unmatched ndm_stripdat ndm_redetectspikes
+    ndm_decomposecollisions ndm_localise ndm_lfp ndm_slicebinary ndm_gate
+""".split())
+
+
+def produced_code(step, codes):
+    """The lineage code a step adds to the signal base (ndm_lineage), or None:
+    ndm_extractemg adds e, ndm_stripdat s<round> (its round, else 1 + the
+    highest in the base) -- unless their naming is legacy."""
+    p = dict(step["params"])
+    if p.get("naming", "lineage") == "legacy":
+        return None
+    if step["type"] == "ndm_extractemg" and p.get("emgClean", "yes") != "no":
+        return "e"
+    if step["type"] == "ndm_stripdat":
+        r = p.get("round", "")
+        done = [int(c[1:]) for c in codes if c.startswith("s")]
+        return f"s{int(r) if r.isdigit() else max(done, default=0) + 1}"
+    return None
+
+
+def assign_bases(steps):
+    """Each step's base, from the plan itself: the lineage the steps before it
+    produce (not what is on disk when it runs, so a re-run of round 1 still
+    runs on round 1's recording).  "-" = the session, "current" = the newest
+    on disk at run time (base: current), else the lineage codes ("e", "es1")."""
+    codes = []
+    for st in steps:
+        explicit = st["base"]
+        if explicit == "root":
+            st["base"] = "-"
+        elif explicit == "current":
+            pass
+        elif explicit:
+            st["base"] = explicit
+        else:
+            st["base"] = ("".join(codes) or "-") if st["type"] in SIGNAL_STEPS else "-"
+        c = produced_code(st, codes)
+        if c:
+            codes.append(c)
+    return steps
 
 
 class PipelineError(Exception):
@@ -280,7 +331,7 @@ def plan(nodes, edges, loops):
                 instantiate(nid, rnd, lp)
     for s in steps:
         s.pop("own_row", None)
-    return steps
+    return assign_bases(steps)
 
 
 def emit(steps, outdir, out=sys.stdout):

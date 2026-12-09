@@ -91,7 +91,7 @@ fi
 
 # the newest spike-cleaned signal base (ndm_lineage), else the legacy
 # <session>-spkclean.dat
-cleanStem=$(ndm_lineage current "$session" 2>/dev/null)
+cleanStem=$(ndm_lineage current "$session") || exit $GENERAL_ERROR   # (refused while a .partial exists)
 if [ -z "$cleanStem" ] || [ "$cleanStem" = "$session" ] || [[ "${cleanStem##*-}" != *s[0-9]* ]] \
    || [ -f "$session-spkclean.dat" ]
 then

@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-09 | [ndm_start: each step's signal base comes from the plan; a .partial stops the run](#2026-12-09--ndm_start-each-steps-signal-base-comes-from-the-plan-a-partial-stops-the-run) |
 | 2026-12-09 | [Workflow: two cleaning rounds from one pipeline file](#2026-12-09--workflow-two-cleaning-rounds-from-one-pipeline-file) |
 | 2026-12-09 | [Plugin protocol 2: node parameters, rounds, signal bases and pauses (contract 7)](#2026-12-09--plugin-protocol-2-node-parameters-rounds-signal-bases-and-pauses-contract-7) |
 | 2026-12-09 | [ndmanager: the Pipeline tab edits multi-nodes, loops and gates](#2026-12-09--ndmanager-the-pipeline-tab-edits-multi-nodes-loops-and-gates) |
@@ -529,6 +530,30 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-09 — ndm_start: each step's signal base comes from the plan; a .partial stops the run
+
+`ndm_start` now takes each pipeline step's signal base from the plan, not from what is on disk when the step runs. Round 1 runs on `rat01-e` even after round 1's strip has made `rat01-es1`. Before, any re-run of a round-1 step (`NDM_RERUN=1`, or a step not yet done) ran on the newest recording and wrote round-2 names.
+
+An in-place strip that was interrupted (`<base>.dat.partial`) now stops the run before any step, naming the replay. `ndm_lineage current` refuses in that case, as do `ndm_lfp`, `ndm_redetectspikes` and `ndm_extractemg`, which ask it. Before, `current` answered the raw recording, and the next run filtered and detected that.
+
+<details>
+<summary>Details</summary>
+
+- `ndm_pipeline.py`:
+  - `SIGNAL_STEPS` moved here from `ndm_start`;
+  - `produced_code` (`ndm_extractemg` → `e`, `ndm_stripdat` → `s<round>`, none with `naming: legacy`);
+  - `assign_bases` threads the lineage through the unrolled steps. Each step's `base` is `-` (the session), the codes reached (`e`, `es1`), or `current` (a node's `base: current`).
+- `ndm_start`: `step_base` takes the planned base. `run_plan` refuses on a `.partial` of the session.
+- From the code audit `claude/rounds-pipeline-audit-2026-12-09`: E1 and E3.
+
+**Checked.**
+- `test_start_pipeline_rounds.sh`, after both strips, with `NDM_RERUN=1`: round 1's steps run on `s-e` (before: on the newest recording). A `.partial` stops the run with nothing run.
+- `test_lineage.py`: `current` refuses with a `.partial`.
+- The stand-in `ndm_extractemg` and `ndm_stripdat` behave as the real ones (they skip once carried on, and refuse a round already done).
+
+</details>
+
 
 ## 2026-12-09 — Workflow: two cleaning rounds from one pipeline file
 

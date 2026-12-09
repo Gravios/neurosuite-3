@@ -117,8 +117,16 @@ def read(root):
 
 
 def current(session):
-    """The newest signal base of the session whose recording exists, else the root."""
+    """The newest signal base of the session whose recording exists, else the root.
+    Refused while an interrupted in-place step's <base>.dat.partial exists: its
+    input is gone, so "the newest on disk" would be an older recording."""
     root, _ = parse(session)
+    import glob
+    partial = sorted(glob.glob(glob.escape(root) + "-*.dat.partial"))
+    if partial:
+        raise LineageError(f"{os.path.basename(partial[0])} is left from an interrupted in-place step; "
+                           f"rebuild it with ndm_lineage replay "
+                           f"{os.path.basename(partial[0])[:-len('.dat.partial')]}, then remove it")
     for e in reversed(read(root)):
         b = os.path.join(os.path.dirname(root), e.get("base", ""))
         if os.path.exists(b + ".dat"):
