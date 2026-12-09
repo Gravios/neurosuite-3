@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-09 | [Pipelines: a row's values only through ${name}; keys without inherited row paths](#2026-12-09--pipelines-a-rows-values-only-through-name-keys-without-inherited-row-paths) |
 | 2026-12-09 | [ndm_start exits 1 on failed steps; ndm_stripdat and ndm_lineage clean-up](#2026-12-09--ndm_start-exits-1-on-failed-steps-ndm_stripdat-and-ndm_lineage-clean-up) |
 | 2026-12-09 | [Pipelines: bad rounds and rows named, not a traceback; the Pipeline tab checks them](#2026-12-09--pipelines-bad-rounds-and-rows-named-not-a-traceback-the-pipeline-tab-checks-them) |
 | 2026-12-09 | [ndm_lineage replay: rebuilds past an EMG cleaning that was carried on](#2026-12-09--ndm_lineage-replay-rebuilds-past-an-emg-cleaning-that-was-carried-on) |
@@ -534,6 +535,37 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-09 — Pipelines: a row's values only through ${name}; keys without inherited row paths
+
+In a pipeline file, a node now takes a multi-node row's value only where it asks for it with `${name}` (`method: '${method}'`). An empty parameter stays empty, the plugin's default. Before, an empty parameter also took the row's value, through every later node. `ndm_stripdat` with `method: ''` became `stderiv`, and a node could not ask for its plugin's default.
+
+Step keys carry a row path only where the node runs once per row. A node on one row, and the nodes after it, are keyed by themselves: the gate of round 1 is `n11@r1`, not `n11@r1#2`, so it can be typed from the pipeline. `ndm_lfp` is `n13`.
+
+**Changes for existing pipeline files.**
+- A child of a multi-node that relied on an empty parameter needs `'${method}'`. The template's standard-row *PCA* has it now.
+- The keys of single nodes after a multi-node change, so a run state from before runs those steps again (`NDM_RERUN=1` to start over).
+
+<details>
+<summary>Details</summary>
+
+- `ndm_pipeline.py`:
+  - the empty-parameter fallback is removed;
+  - `${name}` that the context lacks becomes empty, except `${base}` (`RUNTIME`), which the step replaces (`ndm_gate`'s `waitFor`);
+  - the row path is kept when the node has several contexts.
+- Docs:
+  - `ndm_start.md`: context and keys;
+  - `ndm_gate.md`;
+  - ndmanager README (Rows);
+  - `workflows/two-round-cleaning.md`: release keys `n11@r1`, `n11@r2`.
+- From the code audit `claude/rounds-pipeline-audit-2026-12-09`: I1 and I2.
+
+**Checked.**
+- `test_start_pipeline_rounds.sh`: `${method}` children get the row's value; `ndm_stripdat` with an empty `method` gets none; keys `n7@r1`, `n9@r1`, `n11@r1`, `n13`, with `n6#1`/`n6#2` where it fans out; `newer:${base}.clu.*` still opens on the saved `.clu`.
+- The template plans its 22 steps (`test_pipeline_designer_roundtrip.py`).
+
+</details>
+
 
 ## 2026-12-09 — ndm_start exits 1 on failed steps; ndm_stripdat and ndm_lineage clean-up
 

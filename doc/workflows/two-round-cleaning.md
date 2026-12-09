@@ -51,10 +51,10 @@ Run it from the session's parent directory:
 ```bash
 ndm_start rat01                           # runs to the gate of round 1, exits 12
 #   curate rat01-e.clu.stderiv.N in Klusters
-ndm_gate --release 'n11@r1#2' rat01       # (or Release gate in the Pipeline tab)
+ndm_gate --release n11@r1 rat01           # (or Release gate in the Pipeline tab)
 ndm_start rat01                           # strip round 1, round 2 up to its gate
 #   curate rat01-es1.clu.*.N
-ndm_gate --release 'n11@r2#2' rat01
+ndm_gate --release n11@r2 rat01
 ndm_start rat01                           # strip round 2, then the LFP
 ```
 

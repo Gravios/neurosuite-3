@@ -25,8 +25,12 @@ The file (written by ndmanager's Pipeline tab):
         table: {n5.thresholdFactor: ['4.5', '3.5']}   # a parameter per round
 
 A child of a multi-node inherits the row it hangs on as its context: a
-parameter value ${name} is replaced by the context's value, and an empty
-parameter whose name is in the context takes it.  ${round} is the loop round.
+parameter value ${name} is replaced by the context's value (by nothing where
+the context has no such name; ${base} is left for the step, which knows its
+signal base).  ${round} is the loop round.  An empty value
+stays empty: the plugin's default.  A step's key is <node>[@r<round>], with
+#<row path> where the node fans out over a multi-node's rows (n6#1, n6#2) or
+has rows of its own; a node on one row keys as itself (n7@r1).
 Nodes of a loop run round after round, in graph order within each round; a node
 after the loop follows its last round.  A disabled node, or one not run in a
 round, passes its parents on to its children.  The graph is acyclic (the
@@ -233,6 +237,7 @@ def _topo(ids, edges, order):
     return out
 
 
+RUNTIME = {"base"}                     # ${...} the step itself replaces (ndm_gate)
 SUB_RE = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}")
 
 
@@ -303,7 +308,10 @@ def plan(nodes, edges, loops):
                     c.update(row)
                     if lp is not None:
                         c["round"] = str(rnd)
-                    rpath = list(ctx["_rows"]) + ([k] if node["rows"] else [])
+                    # the row path names an instance only where the node fans
+                    # out over its parent's rows: a node on one row (or after
+                    # a single node) keys as itself, n11@r1, not n11@r1#2
+                    rpath = (list(ctx["_rows"]) if len(contexts) > 1 else []) + ([k] if node["rows"] else [])
                     key = nid + (f"@r{rnd}" if lp is not None else "") + \
                         ("#" + ".".join(map(str, rpath)) if rpath else "")
                     params = []
@@ -312,9 +320,7 @@ def plan(nodes, edges, loops):
                             val = row[name]
                         if lp is not None and f"{nid}.{name}" in lp["table"]:
                             val = lp["table"][f"{nid}.{name}"][rnd - 1]
-                        if val == "" and name in c:
-                            val = c[name]
-                        val = SUB_RE.sub(lambda m: c.get(m.group(1), m.group(0)), val)
+                        val = SUB_RE.sub(lambda m: c.get(m.group(1), m.group(0) if m.group(1) in RUNTIME else ""), val)
                         params.append([name, val])
                     for name, val in row.items():          # row values the node does not list
                         if name not in {p[0] for p in params}:

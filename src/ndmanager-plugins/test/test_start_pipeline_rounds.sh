@@ -80,11 +80,11 @@ nodes:
     type: ndm_extractspikes
     params: {method: ''}
     rows: [{method: standard}, {method: stderiv}]
-  - {id: n6, type: ndm_pca, params: {method: ''}}
+  - {id: n6, type: ndm_pca, params: {method: '${method}'}}
   - {id: n7, type: ndm_pca, params: {method: stderiv}}
   - {id: n8, type: ndm_pca, params: {method: stderivex}}
-  - {id: n9, type: ndm_klustakwik, rounds: '1', params: {method: ''}}
-  - {id: n10, type: ndm_fiber-kit, rounds: '2', params: {method: ''}}
+  - {id: n9, type: ndm_klustakwik, rounds: '1', params: {method: '${method}'}}
+  - {id: n10, type: ndm_fiber-kit, rounds: '2', params: {method: '${method}'}}
   - {id: n11, type: ndm_gate, params: {waitFor: manual, note: 'curate round ${round}'}}
   - {id: n12, type: ndm_stripdat, params: {round: '${round}'}}
   - {id: n13, type: ndm_lfp}
@@ -116,10 +116,10 @@ n5@r1#1 ndm_extractspikes s-e method=standard thr= round=1
 n5@r1#2 ndm_extractspikes s-e method=stderiv thr= round=1
 n6@r1#1 ndm_pca s-e method=standard thr= round=1
 n6@r1#2 ndm_pca s-e method=stderiv thr= round=1
-n7@r1#2 ndm_pca s-e method=stderiv thr= round=1
-n8@r1#2 ndm_pca s-e method=stderivex thr= round=1
-n9@r1#2 ndm_klustakwik s-e method=stderiv thr= round=1"
-[ $rc = 12 ] && [ "$(cat "$LOG")" = "$expect1" ] && echo "$out" | grep -q "Paused at gate n11@r1#2: curate round 1"
+n7@r1 ndm_pca s-e method=stderiv thr= round=1
+n8@r1 ndm_pca s-e method=stderivex thr= round=1
+n9@r1 ndm_klustakwik s-e method=stderiv thr= round=1"
+[ $rc = 12 ] && [ "$(cat "$LOG")" = "$expect1" ] && echo "$out" | grep -q "Paused at gate n11@r1: curate round 1"
 check $? "round 1 on s-e: rows, two pca on the stderiv row, thresholds 4.5; paused at the gate (exit 12)" "$out
 $(cat "$LOG")"
 
@@ -130,11 +130,11 @@ check $? "not released: the next run pauses at the same gate and runs nothing ag
 $(cat "$LOG")"
 
 # a mistyped key is refused: it would release nothing and the run would pause again
-gout=$(cd s && PATH="$SCRIPTS:$PATH" bash "$SCRIPTS/ndm_gate" --release 'n11@r1' s 2>&1); grc=$?
-[ $grc != 0 ] && ! grep -q "released" s/s.ndm.default.gates && echo "$gout" | grep -q "Waiting: n11@r1#2"
+gout=$(cd s && PATH="$SCRIPTS:$PATH" bash "$SCRIPTS/ndm_gate" --release 'n11' s 2>&1); grc=$?
+[ $grc != 0 ] && ! grep -q "released" s/s.ndm.default.gates && echo "$gout" | grep -q "Waiting: n11@r1"
 check $? "ndm_gate --release with a key no run waits at: refused, the waiting key named" "$gout"
-gout=$(cd s && PATH="$SCRIPTS:$PATH" bash "$SCRIPTS/ndm_gate" --release 'n11@r1#2' s 2>&1); grc=$?
-[ $grc = 0 ] && grep -q "^n11@r1#2	released" s/s.ndm.default.gates
+gout=$(cd s && PATH="$SCRIPTS:$PATH" bash "$SCRIPTS/ndm_gate" --release 'n11@r1' s 2>&1); grc=$?
+[ $grc = 0 ] && grep -q "^n11@r1	released" s/s.ndm.default.gates
 check $? "NEGATIVE CONTROL: the key the run waits at is released" "$gout"
 out=$(start); rc=$?
 expect2="n3@r2 ndm_hipass s-es1 method= thr= round=2
@@ -143,10 +143,10 @@ n5@r2#1 ndm_extractspikes s-es1 method=standard thr= round=2
 n5@r2#2 ndm_extractspikes s-es1 method=stderiv thr= round=2
 n6@r2#1 ndm_pca s-es1 method=standard thr= round=2
 n6@r2#2 ndm_pca s-es1 method=stderiv thr= round=2
-n7@r2#2 ndm_pca s-es1 method=stderiv thr= round=2
-n8@r2#2 ndm_pca s-es1 method=stderivex thr= round=2
-n10@r2#2 ndm_fiber-kit s-es1 method=stderiv thr= round=2"
-[ $rc = 12 ] && [ "$(cat "$LOG")" = "$(printf 'n12@r1#2 ndm_stripdat s-e method= thr= round=1\n%s' "$expect2")" ]
+n7@r2 ndm_pca s-es1 method=stderiv thr= round=2
+n8@r2 ndm_pca s-es1 method=stderivex thr= round=2
+n10@r2 ndm_fiber-kit s-es1 method=stderiv thr= round=2"
+[ $rc = 12 ] && [ "$(cat "$LOG")" = "$(printf 'n12@r1 ndm_stripdat s-e method= thr= round=1\n%s' "$expect2")" ]
 check $? "released: strip round 1 (s-e -> s-es1), round 2 on s-es1 with 3.5 and fiber-kit, paused at gate 2" "$out
 $(cat "$LOG")"
 
@@ -163,8 +163,8 @@ check $? "a gate waiting for newer:\${base}.clu.*: no such file yet, still pause
 sleep 1; : > s/s-es1.clu.stderiv.1
 : > "$LOG"
 out=$(start); rc=$?
-[ $rc = 0 ] && [ "$(cat "$LOG")" = "n12@r2#2 ndm_stripdat s-es1 method= thr= round=2
-n13#2 ndm_lfp s-es1s2 method= thr= round=" ]
+[ $rc = 0 ] && [ "$(cat "$LOG")" = "n12@r2 ndm_stripdat s-es1 method= thr= round=2
+n13 ndm_lfp s-es1s2 method= thr= round=" ]
 check $? "the .clu saved: the gate opens, strip round 2 (s-es1 -> s-es1s2), ndm_lfp on s-es1s2" "$out
 $(cat "$LOG")"
 [ "$(cd s && ls *.dat | tr '\n' ' ')" = "s-es1s2.dat s.dat " ]
@@ -183,7 +183,7 @@ open(p, "w").write(s.replace("{id: n13, type: ndm_lfp}", "{id: n13, type: ndm_lf
 PY
 : > "$LOG"
 out=$(start); rc=$?
-[ $rc = 0 ] && [ "$(cut -d' ' -f1 "$LOG")" = "n13#2" ] && echo "$out" | grep -q "n13#2.*parameters or base changed"
+[ $rc = 0 ] && [ "$(cut -d' ' -f1 "$LOG")" = "n13" ] && echo "$out" | grep -q "n13 .*parameters or base changed"
 check $? "a node's parameters changed after it ran: that step (and only it) runs again" "$out
 $(cat "$LOG")"
 
@@ -209,9 +209,9 @@ mv s/s-es1s2.dat.partial s/s-es1s2.dat
 rm -rf s && mkdir s && head -c 8000 /dev/urandom > s/s.dat
 : > "$LOG"
 out=$(FAIL_KK=1 start); rc=$?
-[ $rc = 1 ] && ! grep -q "ndm_gate\|ndm_stripdat\|@r2" "$LOG" && grep -q "n8@r1#2 ndm_pca" "$LOG" \
-	&& echo "$out" | grep -q "n11@r1#2 (ndm_gate): not run, n9@r1#2 did not complete" \
-	&& echo "$out" | grep -q "n13#2 (ndm_lfp): not run"
+[ $rc = 1 ] && ! grep -q "ndm_gate\|ndm_stripdat\|@r2" "$LOG" && grep -q "n8@r1 ndm_pca" "$LOG" \
+	&& echo "$out" | grep -q "n11@r1 (ndm_gate): not run, n9@r1 did not complete" \
+	&& echo "$out" | grep -q "n13 (ndm_lfp): not run"
 check $? "ndm_klustakwik fails: the gate, the strip, round 2 and ndm_lfp are not run; the other pca are; exit 1" "$out
 $(cat "$LOG")"
 

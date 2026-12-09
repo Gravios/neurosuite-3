@@ -19,7 +19,7 @@ nodes:
     rows:
       - {method: standard}
       - {method: stderiv}
-  - {id: n6, type: ndm_pca, pos: [800, 200], params: {method: ''}}
+  - {id: n6, type: ndm_pca, pos: [800, 200], params: {method: '${method}'}}
   - {id: n7, type: ndm_pca, pos: [800, 320], params: {method: stderiv}}
   - {id: n8, type: ndm_pca, pos: [800, 420], params: {method: stderivex}}
   - {id: n9, type: ndm_klustakwik, pos: [1060, 280], rounds: '1', params: {method: stderiv}}

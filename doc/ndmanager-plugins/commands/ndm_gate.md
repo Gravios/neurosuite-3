@@ -19,7 +19,7 @@ lets the run go on once:
 
 - **`waitFor: manual`** (default): the gate was released with
   `ndm_gate --release KEY`. `KEY` is printed when it pauses, e.g.
-  `n11@r1#2` (node, loop round, row). A key that no run waits at is
+  `n11@r1` (node, loop round; `#<row>` for a gate that runs once per row). A key that no run waits at is
   refused, with the keys that wait listed (a mistyped key would release
   nothing); `--force` releases it in advance.
 - **`waitFor: newer:<pattern>`**: a file matching the pattern, in the

@@ -105,8 +105,11 @@ file; nodes are sorted with Kahn's algorithm, ties in file order):
 - **Multi-nodes.** A node with `rows:` (a list of parameter sets) runs once
   per row. An edge with `row: k` hangs its child on row *k* only; an edge
   without one runs the child once per row. A child inherits the row as its
-  context: a parameter `${name}` takes the context's value, and an empty
-  parameter of that name takes it too.
+  context: a parameter `${name}` takes the context's value (nothing if the
+  context has none; `${base}` is left to the step). An empty parameter stays
+  empty, the plugin's default. A step's key is `<node>[@r<round>]`, with
+  `#<row>` where the node runs once per row (`n6#1`, `n6#2`) or has rows of
+  its own; a node on one row is keyed by itself (`n7@r1`, the gate `n11@r1`).
 - **Loops.** `loops:` lists the nodes of a loop, its `rounds` and a `table`
   of `<node>.<param>` values per round. The loop's nodes run round after round
   (`NDM_ROUND`, `${round}`); a node with `rounds: '2'` runs in that round
