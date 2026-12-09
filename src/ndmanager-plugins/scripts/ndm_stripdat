@@ -37,8 +37,11 @@
 #//                       "raw" (default) — subtract the raw .spk.N
 #//                       waveform directly (Layer 0).  Near-exact
 #//                       cancellation at spike windows; skips all
-#//                       template modelling; fast.  Appropriate for
-#//                       the iterative strip-good → re-detect workflow.
+#//                       template modelling; fast.  It also removes any
+#//                       undetected spike inside a stripped window (a
+#//                       collision partner in the detector's dead time),
+#//                       so a re-detection after it cannot find those:
+#//                       use "model" when it should.
 #//                       "model" — Layer 1 (per-cluster mean template +
 #//                       ISI burst correction) or Layer 2 (exponential
 #//                       PC1 shape model) with contamination-aware
@@ -189,13 +192,13 @@ check_optional_variable $overwrite || overwrite="false"
 
 # subtractionMode: "model" (Layer 1/2 cluster-aware; preserves baseline
 # noise — appropriate for LFP extraction) or "raw" (Layer 0 raw .spk.N
-# subtraction; near-exact cancellation, skips model fitting entirely —
-# appropriate for the iterative strip-good-re-detect workflow because
-# residual amplitude at subtracted spike windows falls below threshold).
-# Default: "raw" — if you're running ndm_stripdat you're almost certainly
-# either producing input to ndm_redetectspikes or cleaning for LFP; in
-# either case raw is the safer choice (for re-detection it's better; for
-# LFP the difference is invisible after downsampling).
+# subtraction; near-exact cancellation, skips model fitting entirely; the
+# residual at subtracted spike windows falls below threshold, but so does
+# any undetected spike inside those windows).
+# Default: "raw".  For LFP the difference is invisible after downsampling.
+# For re-detection, raw finds spikes away from the stripped ones only;
+# "model" also leaves the collision partners the first detection missed
+# for ndm_redetectspikes to find.
 subtractionMode=$(read_script_parameter $session subtractionMode)
 check_optional_variable $subtractionMode || subtractionMode="raw"
 if [ "$subtractionMode" != "model" ] \

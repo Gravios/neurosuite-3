@@ -9,8 +9,11 @@
 #//   raw (Layer 0) — raw waveform subtraction  (--subtraction-mode raw)
 #//     Each spike's raw .spk snippet is subtracted directly.  Near-exact
 #//     cancellation at spike windows; produces a "hole" in the noise
-#//     baseline.  Optimal for the strip-good → re-detect workflow since
-#//     residuals fall far below detection threshold.  Skips all modelling.
+#//     baseline.  Residuals fall far below detection threshold.  Skips all
+#//     modelling.  It removes EVERYTHING inside each stripped window,
+#//     including spikes of other units the detector missed there (partners
+#//     within its dead time): a re-detection after it cannot find those.
+#//     Use model mode when the re-detection should recover them.
 #//
 #//   model — Layer 1 / Layer 2  (--subtraction-mode model)
 #//
@@ -172,8 +175,8 @@ def build_parser():
                         'subtraction — preserves noise baseline at spike windows, '
                         'suitable for LFP extraction.  "raw": subtract the raw '
                         '.spk.N waveform directly (Layer 0) — near-exact '
-                        'cancellation, optimal for the strip-good-re-detect '
-                        'workflow.  "botm": Bayes-Optimal Template Matching '
+                        'cancellation; it also removes any undetected spike '
+                        'inside the window (use model to re-detect those).  "botm": Bayes-Optimal Template Matching '
                         'amplitude subtraction (Proepper 2015) — per-cluster '
                         'mean template subtracted with a matched-filter amplitude '
                         '`(obs^T · C^(-1) · ξ) / (ξ^T · C^(-1) · ξ)` computed '
@@ -1502,9 +1505,8 @@ def subtract_all_groups_chunked(out_mm, groups, nChannels, dtype,
                 # ── Raw subtraction mode ─────────────────────────────────
                 # Bypass all template modelling (Layer 1/2 + drift + contam
                 # cleaning).  Subtract the raw .spk.N waveform directly —
-                # near-exact cancellation at the spike window, optimal for
-                # re-detection workflows where residual spike traces must
-                # fall below the detection threshold.
+                # near-exact cancellation at the spike window.  An undetected
+                # spike inside the window (a collision partner) goes with it.
                 if subtraction_mode == 'raw':
                     to_sub = obs_wf_full[wf_s:wf_e, :]
                     for ci in range(nChanGrp):

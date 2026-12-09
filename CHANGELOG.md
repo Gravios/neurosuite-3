@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-09 | [ndm_stripdat: raw mode documented as removing the undetected spikes in its windows](#2026-12-09--ndm_stripdat-raw-mode-documented-as-removing-the-undetected-spikes-in-its-windows) |
 | 2026-12-09 | [ndm_stripdat: model mode fits each spike's sub-sample shift](#2026-12-09--ndm_stripdat-model-mode-fits-each-spikes-sub-sample-shift) |
 | 2026-12-09 | [ndm_stripdat: model mode no longer aborts on a spike that straddles a chunk boundary](#2026-12-09--ndm_stripdat-model-mode-no-longer-aborts-on-a-spike-that-straddles-a-chunk-boundary) |
 | 2026-12-09 | [Klusters: the noise and artifact clusters can be realigned, spike by spike, on each spike's largest channels](#2026-12-09--klusters-the-noise-and-artifact-clusters-can-be-realigned-spike-by-spike-on-each-spikes-largest-channels) |
@@ -511,6 +512,25 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-09 — ndm_stripdat: raw mode documented as removing the undetected spikes in its windows
+
+`ndm_stripdat` and `process_subtractspikes` described `raw` mode as the best choice before re-detection. On 0316 group 7 it removes about half the spikes a re-detection should find: the stripped window is the stored `.spk` snippet, so a spike of another unit inside it, one the detector missed within its dead time, is subtracted too. The descriptions now say so and point to `model` mode for re-detection. The default (`raw`) is unchanged.
+
+<details>
+<summary>Details</summary>
+
+- Updated: the headers of `process_subtractspikes` and `ndm_stripdat`, the `--subtraction-mode` help, the `subtractionMode` comment in `ndm_stripdat`, `doc/ndmanager-plugins/commands/ndm_stripdat.md`, and `doc/workflows/iterative-refinement.md`.
+
+**Checked.**
+- 0316 group 7, minutes 30–45: undetected troughs > 1,200 ADU 4–40 samples from a row, after stripping the units:
+  - `raw` 854;
+  - `model` 1,690;
+  - nothing stripped 1,619.
+- `test_subtractspikes_subsample.py` keeps a control of it: 30 hidden spikes 12 samples after unit spikes keep their peak in `model` mode and are gone in `raw`.
+
+</details>
+
 
 ## 2026-12-09 — ndm_stripdat: model mode fits each spike's sub-sample shift
 

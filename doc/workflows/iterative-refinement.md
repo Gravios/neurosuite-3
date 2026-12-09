@@ -30,8 +30,8 @@ Three subtraction modes:
 
 | Mode | When to use |
 |---|---|
-| `raw` (default) | Subtracts each spike's own `.spk.N` waveform. Near-exact cancellation, no model fitting; the right choice before re-detection. |
-| `model` | Per-cluster template with projection-based amplitude scaling and burst-shape compensation; preserves baseline noise. |
+| `raw` (default) | Subtracts each spike's own `.spk.N` waveform. Near-exact cancellation, no model fitting. It also removes any spike the detector missed inside a stripped window (a collision partner), so re-detection finds only spikes away from the stripped ones. |
+| `model` | Per-cluster template fitted in amplitude and sub-sample shift, with burst-shape compensation; preserves baseline noise. Leaves undetected spikes next to the stripped ones for re-detection to find. |
 | `botm` | Bayes-Optimal Template Matching. ~100× better residuals than `model` on the synthetic test fixture. Use when LFP analysis is the goal. |
 
 Mode and cluster selection are set in the YAML:
