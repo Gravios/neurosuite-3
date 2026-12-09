@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-09 | [ndm_stripdat: model mode no longer aborts on a cluster that mostly collides](#2026-12-09--ndm_stripdat-model-mode-no-longer-aborts-on-a-cluster-that-mostly-collides) |
 | 2026-12-09 | [ndm_stripdat: raw mode documented as removing the undetected spikes in its windows](#2026-12-09--ndm_stripdat-raw-mode-documented-as-removing-the-undetected-spikes-in-its-windows) |
 | 2026-12-09 | [ndm_stripdat: model mode fits each spike's sub-sample shift](#2026-12-09--ndm_stripdat-model-mode-fits-each-spikes-sub-sample-shift) |
 | 2026-12-09 | [ndm_stripdat: model mode no longer aborts on a spike that straddles a chunk boundary](#2026-12-09--ndm_stripdat-model-mode-no-longer-aborts-on-a-spike-that-straddles-a-chunk-boundary) |
@@ -512,6 +513,21 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-09 — ndm_stripdat: model mode no longer aborts on a cluster that mostly collides
+
+`process_subtractspikes` (`ndm_stripdat`), `model` mode: a cluster whose spikes mostly overlap other spikes aborted the run with `could not broadcast input array from shape (59,) into shape (239,)`. That is a cluster with fewer than `--min-clean-frac` (30 %) of its spikes free of neighbours, enough spikes for the burst (ISI) model, and more than two clean ones. Its template is then built from all its spikes (the trimmed-mean fallback), but the burst model took only the clean spikes' times beside all spikes' waveforms. Such a cluster is one that collides often. With exactly two clean spikes the single interval was broadcast over all of them instead: no error, but wrong intervals.
+
+<details>
+<summary>Details</summary>
+
+- `ClusterModel`: the times follow the waveforms, so all spikes' times under the fallback and the clean spikes' otherwise.
+
+**Checked.**
+- `test_subtractspikes_dense_cluster.py`: unit 3 has 240 spikes, 180 of them within 30 samples of a unit-2 spike (about 25 % clean). The run succeeds and subtracts it (window RMS 125 → 26). On the previous code it aborts with the error above.
+
+</details>
+
 
 ## 2026-12-09 — ndm_stripdat: raw mode documented as removing the undetected spikes in its windows
 

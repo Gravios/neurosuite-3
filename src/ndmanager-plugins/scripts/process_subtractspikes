@@ -820,9 +820,11 @@ class ClusterModel:
         if not use_burst_correction or n_clean < 4 * min_spikes:
             return
 
-        # Use clean subset for burst model too
-        times_clean = times_c[clean_mask] if len(clean_mask) == len(times_c) \
-                      else times_c
+        # Use clean subset for burst model too.  When too few spikes are
+        # clean, robust_spk_subset returned them all (the trimmed-mean
+        # fallback): their times are all of times_c, not the clean ones (the
+        # two arrays had different lengths and the run aborted).
+        times_clean = times_c if using_trimmed else times_c[clean_mask]
         spk_clean   = clean_subset
 
         isi_ms    = np.empty(n_clean, dtype=np.float64)
