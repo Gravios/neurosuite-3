@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-09 | [process_subtractspikes: clean-up from the code audit](#2026-12-09--process_subtractspikes-clean-up-from-the-code-audit) |
 | 2026-12-09 | [ndm_stripdat: a fully clean cluster's template is its plain mean](#2026-12-09--ndm_stripdat-a-fully-clean-clusters-template-is-its-plain-mean) |
 | 2026-12-09 | [process_subtractspikes: a named stand-in for clusters too small to model](#2026-12-09--process_subtractspikes-a-named-stand-in-for-clusters-too-small-to-model) |
 | 2026-12-09 | [process_subtractspikes: options checked before any file is touched](#2026-12-09--process_subtractspikes-options-checked-before-any-file-is-touched) |
@@ -522,6 +523,21 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-09 — process_subtractspikes: clean-up from the code audit
+
+Internal clean-up of `process_subtractspikes`, from the audit of its code:
+- `--cleaned-spk` on a `.spk` file named without a `spk` token writes `<name>.dc`. Before, it stopped with a bare `ValueError` after the subtraction.
+- `ClusterModel.project` and `ExponentialWaveformModel.project_and_template` are removed; nothing has called them since the fit-once commit.
+- The header says three modes, not four. The section header "Single-pass chunk subtraction" is back above the chunk loop. The clean mask is no longer named `contam_mask`.
+
+<details>
+<summary>Details</summary>
+
+**Checked.** `test_subtractspikes_cleaned.py` adds the name case. The subtraction tests pass.
+
+</details>
+
 
 ## 2026-12-09 — ndm_stripdat: a fully clean cluster's template is its plain mean
 

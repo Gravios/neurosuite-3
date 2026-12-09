@@ -4,7 +4,7 @@
 #//
 #//   Subtract spike waveforms from a raw .dat recording.
 #//
-#//   Subtraction pipeline — four modes:
+#//   Subtraction pipeline — three modes:
 #//
 #//   raw (Layer 0) — raw waveform subtraction  (--subtraction-mode raw)
 #//     Each spike's raw .spk snippet is subtracted directly.  Near-exact
@@ -775,17 +775,6 @@ class ExponentialWaveformModel:
         score = self.pc1_score(obs_wf)
         return (self._mean_eval + score * self._pc1_eval).astype(np.float32)
 
-    def project_and_template(self, obs_wf: np.ndarray) -> tuple[float, np.ndarray]:
-        T     = self.get_template(obs_wf)
-        tf    = T.ravel().astype(np.float64)
-        denom = float(np.dot(tf, tf))
-        if denom < 1e-6:
-            return 1.0, T
-        k = float(np.clip(
-            np.dot(obs_wf.ravel().astype(np.float64), tf) / denom,
-            SCALE_MIN, SCALE_MAX))
-        return k, T
-
     def fit_summary(self) -> str:
         spread = self._score_hi - self._score_lo
         return (f'L2-exp({self.K}): {self.n_clean} clean spikes  '
@@ -902,14 +891,6 @@ class ClusterModel:
         s_inf, f, tau_ms = self.burst_params
         w = float(np.clip(_recovery_fn(isi_ms, s_inf, f, tau_ms), 0.0, 1.0))
         return ((1.0 - w) * self.tmpl_burst + w * self.tmpl_full).astype(np.float32)
-
-    def project(self, wf_flat: np.ndarray, isi_ms: float) -> float:
-        tmpl  = self.get_template(isi_ms)
-        tf    = tmpl.ravel()
-        denom = float(np.dot(tf, tf))
-        if denom < 1e-6:
-            return 1.0
-        return float(np.clip(np.dot(wf_flat, tf) / denom, SCALE_MIN, SCALE_MAX))
 
 
 # ──────────────────────────────────────────────────────────────────────────────
@@ -1244,8 +1225,8 @@ def load_group(resfile, spkfile, clufile, channels, nSamples, peakSample,
             subtraction_mode_effective = 'botm'
 
         if subtraction_mode_effective == 'botm':
-            contam_mask = find_clean_mask(spike_times, nSamples)
-            n_clean_tot = int(contam_mask.sum())
+            clean_mask_all = find_clean_mask(spike_times, nSamples)
+            n_clean_tot = int(clean_mask_all.sum())
             print(f'    contamination check: {n_clean_tot}/{nSpikes} spikes '
                   f'uncontaminated ({100*n_clean_tot/max(nSpikes,1):.0f}%)',
                   file=sys.stderr)
@@ -1274,7 +1255,7 @@ def load_group(resfile, spkfile, clufile, channels, nSamples, peakSample,
                 n_c    = len(mask)
                 t_ord  = np.argsort(spike_times[mask])
                 spk_c  = spk[mask[t_ord]].astype(np.float32)
-                cm     = contam_mask[mask[t_ord]]   # clean mask
+                cm     = clean_mask_all[mask[t_ord]]   # clean mask
 
                 # Robust template build: exclude contaminated spikes when
                 # enough clean spikes remain, else fall back to trimmed mean
@@ -1300,8 +1281,8 @@ def load_group(resfile, spkfile, clufile, channels, nSamples, peakSample,
                       file=sys.stderr)
 
     else:
-        contam_mask = find_clean_mask(spike_times, nSamples)
-        n_clean_tot = int(contam_mask.sum())
+        clean_mask_all = find_clean_mask(spike_times, nSamples)
+        n_clean_tot = int(clean_mask_all.sum())
         print(f'    contamination check: {n_clean_tot}/{nSpikes} spikes '
               f'uncontaminated ({100*n_clean_tot/max(nSpikes,1):.0f}%)',
               file=sys.stderr)
@@ -1325,7 +1306,7 @@ def load_group(resfile, spkfile, clufile, channels, nSamples, peakSample,
                 t_ord  = np.argsort(spike_times[mask])
                 spk_c  = spk[mask[t_ord]].astype(np.float32)
                 t_c    = spike_times[mask[t_ord]]
-                cm     = contam_mask[mask[t_ord]]   # clean mask in time order
+                cm     = clean_mask_all[mask[t_ord]]   # clean mask in time order
 
                 if n_c < min_template_spikes:
                     cluster_models[cid] = ClusterModel.unmodelled(cid, global_fallback)
@@ -1446,10 +1427,6 @@ def compute_chunk_len(nChannels: int, override: int | None = None) -> int:
     target = int(VCACHE_BYTES * VCACHE_TARGET_FRAC)
     return max(65536, target // (nChannels * 6))
 
-
-# ──────────────────────────────────────────────────────────────────────────────
-# Single-pass chunk subtraction
-# ──────────────────────────────────────────────────────────────────────────────
 
 # ──────────────────────────────────────────────────────────────────────────────
 # Model mode: one fit per spike, made before the chunk loop
@@ -1783,9 +1760,12 @@ def cleaned_windows(grp, plan: ModelPlan) -> np.ndarray:
 
 
 def cleaned_spk_path(spkfile: str) -> str:
-    """X.spk.<method>.N -> X.spk.<method>_dc.N;  X.spk.N -> X.spk.dc.N."""
+    """X.spk.<method>.N -> X.spk.<method>_dc.N;  X.spk.N -> X.spk.dc.N;
+    a name without a 'spk' token gets '.dc' appended."""
     d, base = os.path.split(spkfile)
     parts = base.split('.')
+    if 'spk' not in parts:
+        return spkfile + '.dc'
     k = len(parts) - 1 - parts[::-1].index('spk')
     rest = parts[k + 1:]
     if len(rest) >= 2 and not rest[0].isdigit():
@@ -1812,6 +1792,10 @@ def write_pairs(path: str, groups_plans) -> int:
                 n += 1
     return n
 
+
+# ──────────────────────────────────────────────────────────────────────────────
+# Single-pass chunk subtraction
+# ──────────────────────────────────────────────────────────────────────────────
 
 def subtract_all_groups_chunked(out_mm, groups, nChannels, dtype,
                                  chunk_len_override=None,

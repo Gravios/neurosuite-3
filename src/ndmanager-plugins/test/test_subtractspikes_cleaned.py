@@ -51,6 +51,8 @@ def main():
           and pss.cleaned_spk_path("/a/s.spk.standard.7") == "/a/s.spk.standard_dc.7"
           and pss.cleaned_spk_path("/a/s.spk.stderiv_C5.7.fc_x") == "/a/s.spk.stderiv_C5_dc.7.fc_x",
           "cleaned file names: X.spk.N -> X.spk.dc.N, X.spk.m.N[.stage] -> X.spk.m_dc.N[.stage]")
+    check(pss.cleaned_spk_path("/a/waves.7") == "/a/waves.7.dc",
+          "a .spk name without a spk token gets .dc appended (it raised ValueError)")
 
     rng = np.random.default_rng(4)
     n = SR * 20
