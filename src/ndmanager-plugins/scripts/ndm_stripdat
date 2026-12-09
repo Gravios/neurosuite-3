@@ -182,6 +182,13 @@ param_ext=$(param_file_ext "$session")
 print_header "$session - Stripping spike waveforms from dat"
 
 # ── Input checks ─────────────────────────────────────────────────────────────
+# a cleaned recording subtracted in place is gone, carried on as <session>s<r>
+if [ ! -f "$session.dat" ] && carried=$(compgen -G "${session}s[0-9]*.dat" | head -1) && [ -n "$carried" ]
+then
+	echo_message "$session.dat was subtracted in place already: it is $(basename "$carried") now."
+	echo_message "To subtract it again: 'ndm_lineage replay $(basename "$session")', remove $(basename "$carried"), run again."
+	exit $OUTPUTS_EXIST
+fi
 inputs_missing "$session.$param_ext" $session.dat && exit $INPUTS_MISSING
 
 check_commands_installed process_subtractspikes
@@ -353,7 +360,14 @@ else
 fi
 if [ -f "$outputDat" ] && { [ "$overwrite" != "true" ] || [ -n "$inPlaceArg" ]; }
 then
-	echo_message "$outputDat already exists; set overwrite=true to re-run"
+	if [ -n "$inPlaceArg" ]
+	then
+		# in place, $session.dat became $outputDat: overwrite cannot apply
+		echo_message "$outputDat already exists: this round was subtracted in place."
+		echo_message "To subtract it again: 'ndm_lineage replay $(basename "$session")', remove $(basename "$outputDat"), run again."
+	else
+		echo_message "$outputDat already exists; set overwrite=true to re-run"
+	fi
 	exit $OUTPUTS_EXIST
 fi
 if [ -e "$outputDat.partial" ]
@@ -614,7 +628,8 @@ subtractCmd=(process_subtractspikes
 check_command_status process_subtractspikes
 if [ "$naming" = "lineage" ]
 then
-	ndm_lineage record "$outBase" --parent "$session" --step ndm_stripdat --code "s${outBase##*s}" \
+	outCode=$(ndm_lineage parse "$outBase" | awk '{ print $NF }')
+	ndm_lineage record "$outBase" --parent "$session" --step ndm_stripdat --code "$outCode" \
 		--node "${NDM_NODE:-}" $( [ -n "$inPlaceArg" ] && echo --in-place ) $lineageInputs \
 		--param subtractionMode=$subtractionMode --param method=$method \
 		-- "${subtractCmd[@]}" || echo_warning "could not record $outBase in $lineageRoot.lineage"

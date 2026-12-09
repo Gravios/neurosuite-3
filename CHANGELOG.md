@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-09 | [ndm_start exits 1 on failed steps; ndm_stripdat and ndm_lineage clean-up](#2026-12-09--ndm_start-exits-1-on-failed-steps-ndm_stripdat-and-ndm_lineage-clean-up) |
 | 2026-12-09 | [Pipelines: bad rounds and rows named, not a traceback; the Pipeline tab checks them](#2026-12-09--pipelines-bad-rounds-and-rows-named-not-a-traceback-the-pipeline-tab-checks-them) |
 | 2026-12-09 | [ndm_lineage replay: rebuilds past an EMG cleaning that was carried on](#2026-12-09--ndm_lineage-replay-rebuilds-past-an-emg-cleaning-that-was-carried-on) |
 | 2026-12-09 | [ndm_start: resume checks each step's parameters; gates per pipeline, reset with NDM_RERUN](#2026-12-09--ndm_start-resume-checks-each-steps-parameters-gates-per-pipeline-reset-with-ndm_rerun) |
@@ -533,6 +534,34 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-09 — ndm_start exits 1 on failed steps; ndm_stripdat and ndm_lineage clean-up
+
+Clean-up of the pipeline runner and the lineage, from the code audit.
+
+- **`ndm_start` exits 1 when a step failed** or lacked its inputs. The other steps and sessions still run. Before, it exited 0 unless a gate paused, so a batch script could not tell. A failure goes before a pause's 12.
+- **`ndm_stripdat`, run again on a recording subtracted in place**, says so and how to redo the round (replay, remove the newer recording). Before, it said "input not found", or "set overwrite=true", which does not apply in place.
+- **`ndm_lineage record`:**
+  - refuses a `--param` without `=` with a message (before: a traceback);
+  - names an input relative to the session's directory, where `replay` looks for it, whatever directory it runs in.
+
+<details>
+<summary>Details</summary>
+
+- `ndm_stripdat` takes the recorded code from `ndm_lineage parse`, not from slicing the name.
+- `ndm_pipeline.py`: the unused `loop_of` in `check` removed.
+- `test_pipeline_designer_roundtrip.py` no longer guesses a `build/` directory. `NDMANAGER_BIN` (ctest) or `PATH`.
+- From the code audit `claude/rounds-pipeline-audit-2026-12-09`: E7, I6 and the style points.
+
+**Checked.**
+- `test_start_pipeline_rounds.sh`: a failed `ndm_klustakwik` gives exit 1; a finished run with nothing to do gives exit 0 (negative control).
+- `test_lineage.py`:
+  - round 1 again on `s-e` says it was subtracted in place, not `overwrite=true`;
+  - `--param method` is refused;
+  - an input recorded from a subdirectory is named `rat01.clu.1`.
+
+</details>
+
 
 ## 2026-12-09 — Pipelines: bad rounds and rows named, not a traceback; the Pipeline tab checks them
 

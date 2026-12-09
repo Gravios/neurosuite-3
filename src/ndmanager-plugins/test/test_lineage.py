@@ -103,6 +103,19 @@ def main():
         check(lin("parse", f"{d}/other-e")[1].endswith("other-e"),
               "NEGATIVE CONTROL: other-e with no session 'other' is a root")
         check(lin("child", f"{d}/rat01-e", "q")[0] == 1, "NEGATIVE CONTROL: 'q' is not a code")
+        rc, _, err = lin("record", f"{d}/rat01-e", "--parent", f"{d}/rat01", "--step", "x", "--code", "e",
+                         "--param", "method")
+        check(rc == 1 and "not name=value" in err and "Traceback" not in err,
+              "record --param without '=': refused with a message", err)
+        os.makedirs(f"{d}/sub")
+        open(f"{d}/rat01.clu.1", "w").write("1\n")
+        rc, _, err = lin("record", "../rat01-e", "--parent", "../rat01", "--step", "x", "--code", "e",
+                         "--input", "../rat01.clu.1", "--param", "method=a", cwd=f"{d}/sub")
+        import yaml
+        ent = [e for e in yaml.safe_load(open(f"{d}/rat01.lineage")) if e["base"] == "rat01-e"]
+        check(rc == 0 and ent and list(ent[-1]["inputs"]) == ["rat01.clu.1"],
+              "record from another directory: the input is named relative to the session",
+              err + str(ent and ent[-1]["inputs"]))
 
     print("ndm_stripdat over two rounds")
     with tempfile.TemporaryDirectory() as d:
@@ -129,6 +142,11 @@ def main():
               "round 1: s-e.dat became s-es1.dat in place, byte for byte the copying output",
               r.stdout[-800:] + r.stderr[-800:])
         check(dats(d) == ["s-es1.dat", "s.dat"], f"two recordings on disk: {dats(d)}")
+        r = stripdat(d, "s-e")
+        check(r.returncode != 0 and "subtracted in place" in r.stdout + r.stderr
+              and "overwrite=true" not in r.stdout + r.stderr,
+              "round 1 again on s-e: says it was subtracted in place (overwrite cannot apply)",
+              r.stdout[-800:] + r.stderr[-800:])
         # round 2: the hidden partners, sorted under s-es1
         pt = times[host] + plag
         o = np.argsort(pt, kind="stable")

@@ -55,7 +55,10 @@ script exits 11 without writing anything. A group without a `.clu` (or whose
 all spikes included.
 
 If the output already exists and `overwrite` is not `true` (or the step would
-run in place), the step is skipped (exit 10).
+run in place), the step is skipped (exit 10). A cleaned recording that was
+subtracted in place is gone (`SESSION-e.dat` became `SESSION-es1.dat`): run on
+it again, the step says so and is skipped too (exit 10). To subtract that round
+again, rebuild it with `ndm_lineage replay SESSION-e` and remove the newer one.
 
 When `session.dat.drift.P` (written by
 [`ndm_estimatedrift`](ndm_estimatedrift.md)) exists for the group's probe, it

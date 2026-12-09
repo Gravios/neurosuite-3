@@ -173,8 +173,13 @@ def record(base, parent, step, code, rnd=None, node=None, in_place=False, inputs
         raise LineageError(f"{os.path.basename(base)} does not end in code {code!r}")
     if compose(*parse(parent)) != compose(root, codes[:-1]):
         raise LineageError(f"{os.path.basename(base)} is not {code!r} applied to {os.path.basename(parent)}")
-    d = os.path.dirname(root)
-    rel = (lambda p: os.path.relpath(p, d) if os.path.isabs(p) or os.sep in p else p)
+    bad = [p for p in params if "=" not in p]
+    if bad:
+        raise LineageError(f"--param {bad[0]!r}: not name=value")
+    # an input is named relative to the session's directory (where replay
+    # looks for it), whatever directory record runs in
+    d = os.path.abspath(os.path.dirname(root) or ".")
+    rel = (lambda p: os.path.relpath(os.path.abspath(p), d))
     entry = {
         "base": os.path.basename(base),
         "parent": os.path.basename(parent),

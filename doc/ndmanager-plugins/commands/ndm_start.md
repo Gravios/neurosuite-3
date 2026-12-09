@@ -124,7 +124,7 @@ file; nodes are sorted with Kahn's algorithm, ties in file order):
   again; the steps after it do not (`NDM_RERUN=1` runs them all again, and
   moves the state and `B.ndm.<name>.gates` to `*.prev`, so the gates pause
   again). A step that fails or lacks its inputs stops the steps that depend
-  on it; the others still run.
+  on it; the others still run, and `ndm_start` exits 1 (before a pause's 12).
 
 ```yaml
 nodes:

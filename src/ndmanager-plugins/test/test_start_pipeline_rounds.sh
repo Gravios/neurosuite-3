@@ -208,11 +208,11 @@ mv s/s-es1s2.dat.partial s/s-es1s2.dat
 # a failed step
 rm -rf s && mkdir s && head -c 8000 /dev/urandom > s/s.dat
 : > "$LOG"
-out=$(FAIL_KK=1 start)
-! grep -q "ndm_gate\|ndm_stripdat\|@r2" "$LOG" && grep -q "n8@r1#2 ndm_pca" "$LOG" \
+out=$(FAIL_KK=1 start); rc=$?
+[ $rc = 1 ] && ! grep -q "ndm_gate\|ndm_stripdat\|@r2" "$LOG" && grep -q "n8@r1#2 ndm_pca" "$LOG" \
 	&& echo "$out" | grep -q "n11@r1#2 (ndm_gate): not run, n9@r1#2 did not complete" \
 	&& echo "$out" | grep -q "n13#2 (ndm_lfp): not run"
-check $? "ndm_klustakwik fails: the gate, the strip, round 2 and ndm_lfp are not run; the other pca are" "$out
+check $? "ndm_klustakwik fails: the gate, the strip, round 2 and ndm_lfp are not run; the other pca are; exit 1" "$out
 $(cat "$LOG")"
 
 # a malformed pipeline file: the planner names the node, no traceback

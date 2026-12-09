@@ -647,6 +647,7 @@ fi
 
 # Loop over directories
 paused_any=false
+failed_any=false
 for directory in $directories
 do
 	if $log
@@ -715,7 +716,11 @@ do
 			if [ -n "$PIPELINE_FILE" ]
 			then
 				run_plan "$directory"
-				[ $? -eq $PAUSED ] && paused_any=true
+				case $? in
+					0) ;;
+					$PAUSED) paused_any=true ;;
+					*) failed_any=true ;;
+				esac
 			else
 				dispatch_graph_per_directory
 			fi
@@ -731,7 +736,9 @@ do
 	fi
 done
 
-# A gate paused a run: say so in the exit status, so a caller (ndmanager, a
-# batch script) can tell a pause from the end of the pipeline.
+# A step failed: exit 1 (the other sessions and steps still ran).  A gate
+# paused a run: exit 12, so a caller (ndmanager, a batch script) can tell a
+# pause from the end of the pipeline.
+$failed_any && { echo_warning "Some steps failed or lacked their inputs; see above"; exit $GENERAL_ERROR; }
 $paused_any && exit $PAUSED
 exit $NO_ERROR

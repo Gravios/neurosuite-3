@@ -189,7 +189,6 @@ def check(nodes, edges, loops):
             if not 1 <= e["row"] <= max(k, 1) or k == 0:
                 problems.append(f"edge {e['from']} -> {e['to']}: row {e['row']} but {e['from']} has {k} row(s)")
     # a loop must be convex: no path leaves it and comes back
-    loop_of = {m: lp["id"] for lp in loops for m in lp["nodes"]}
     adj = {}
     for e in edges:
         adj.setdefault(e["from"], []).append(e["to"])

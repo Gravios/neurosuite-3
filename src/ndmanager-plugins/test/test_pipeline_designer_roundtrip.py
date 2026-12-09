@@ -17,8 +17,8 @@ no window).
   - NEGATIVE CONTROL: the comparison sees a difference -- the original with
     one round-table value changed plans differently.
 
-Needs the ndmanager binary (NDMANAGER_BIN from ctest, else on PATH or in a
-build directory) and Qt's offscreen platform; SKIPPED without them.
+Needs the ndmanager binary (NDMANAGER_BIN, set by ctest, else on PATH) and
+Qt's offscreen platform; SKIPPED without them.
 """
 import json
 import os
@@ -79,13 +79,7 @@ loops:
 
 def find_ndmanager():
     p = os.environ.get("NDMANAGER_BIN") or shutil.which("ndmanager")
-    if p and os.path.isfile(p):
-        return p
-    for b in (os.path.join(HERE, "..", "..", "..", "build"),):
-        q = os.path.join(b, "ndmanager", "src", "ndmanager")
-        if os.path.isfile(q):
-            return q
-    return None
+    return p if p and os.path.isfile(p) else None
 
 
 def plan(path):
