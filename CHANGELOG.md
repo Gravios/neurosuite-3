@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-09 | [ndm_stripdat: .pairs names the electrode group by its number](#2026-12-09--ndm_stripdat-pairs-names-the-electrode-group-by-its-number) |
 | 2026-12-09 | [ndm_stripdat: a row listed twice is subtracted once](#2026-12-09--ndm_stripdat-a-row-listed-twice-is-subtracted-once) |
 | 2026-12-09 | [ndm_stripdat: the pair fit runs at a maximum lag of 1](#2026-12-09--ndm_stripdat-the-pair-fit-runs-at-a-maximum-lag-of-1) |
 | 2026-12-09 | [ndm_stripdat: near-synchronous partners fitted jointly (pairFit)](#2026-12-09--ndm_stripdat-near-synchronous-partners-fitted-jointly-pairfit) |
@@ -517,6 +518,20 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-09 — ndm_stripdat: .pairs names the electrode group by its number
+
+The `group` column of `ndm_stripdat`'s `.pairs` file is the electrode group's number, taken from its `.res` name (`X.res.<method>.7` → 7). Before, it was a running count over the groups that had a `.clu`: 1 for group 7, and the next group's number when a group without a `.clu` came first.
+
+<details>
+<summary>Details</summary>
+
+- `group_id(resfile, position)`: the first all-digit token after `res`, else the spec's position. It is stored as `GroupData.group_id`.
+
+**Checked.** `test_subtractspikes_options.py`: groups 2 (no `.clu`) and 5. The partners are listed under 5; before, they were listed under 1. NEGATIVE CONTROL: group 2 has none.
+
+</details>
+
 
 ## 2026-12-09 — ndm_stripdat: a row listed twice is subtracted once
 

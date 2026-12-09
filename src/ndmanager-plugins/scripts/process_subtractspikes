@@ -312,6 +312,20 @@ def parse_group_spec(spec):
             drift_path, strip_set, strip_mode)
 
 
+def group_id(resfile: str, position: int) -> int:
+    """
+    The electrode group's number: the first all-digit token after 'res' in
+    the .res file name (X.res.N, X.res.<method>.N, X.res.<method>.N.<stage>),
+    else the spec's 1-based position.
+    """
+    parts = os.path.basename(resfile).split('.')
+    if 'res' in parts:
+        for tok in parts[parts.index('res') + 1:]:
+            if tok.isdigit():
+                return int(tok)
+    return position
+
+
 # ──────────────────────────────────────────────────────────────────────────────
 # .clu reader
 # ──────────────────────────────────────────────────────────────────────────────
@@ -1115,6 +1129,8 @@ class GroupData:
     plan            : object = None
     # ── (nSpikes,) bool: a later row of an already listed (time, cluster) ─
     duplicate       : np.ndarray | None = None
+    # ── the electrode group's number (from the .res name; see group_id) ───
+    group_id        : int = 0
 
 
 # ──────────────────────────────────────────────────────────────────────────────
@@ -1761,12 +1777,14 @@ def cleaned_spk_path(spkfile: str) -> str:
 
 
 def write_pairs(path: str, groups_plans) -> int:
-    """The accepted near-synchronous partners, one TSV line each."""
+    """The accepted near-synchronous partners, one TSV line each; `group` is
+    the electrode group's number (GroupData.group_id)."""
     n = 0
     with open(path, 'w') as fh:
         fh.write('# process_subtractspikes --pair-fit: near-synchronous partners fitted jointly\n'
                  'group\trow\ttime\tunit\tpartner_unit\tlag\tpartner_time\tpartner_gain\tdelta\tthreshold\n')
-        for g, (grp, plan) in enumerate(groups_plans, 1):
+        for grp, plan in groups_plans:
+            g = grp.group_id
             for i in sorted(plan.partner):
                 k, L, c, dl, _, thr = plan.partner[i]
                 t = int(grp.spike_times[i])
@@ -2014,6 +2032,7 @@ def main():
                 nChannels        = args.n,
                 nBits            = args.b,
                 botm_ridge       = args.botm_ridge)
+            grp.group_id = group_id(resfile, g_idx + 1)
             groups.append(grp)
         except RuntimeError as exc:
             print(f'process_subtractspikes: {exc}', file=sys.stderr)

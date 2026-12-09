@@ -8,6 +8,8 @@ process_subtractspikes: option edge cases (model mode).
   - a row listed twice (same time, same cluster) is subtracted once, in model
     and raw mode; NEGATIVE CONTROL: two clusters at the same time are both
     subtracted.
+  - .pairs names each partner's electrode group by its number, also when a
+    group without a .clu comes first; NEGATIVE CONTROL: that group has none.
 """
 import os
 import subprocess
@@ -101,6 +103,20 @@ def main():
         r = np.abs(y[w]).max()
         check(rc == 0 and r < 0.15 * np.abs(x3[w].astype(np.float64)).max() and "duplicate" not in err,
               f"NEGATIVE CONTROL: units 2 and 3 on one sample are both subtracted (left {r:.0f})")
+
+    print(".pairs group numbers")
+    with tempfile.TemporaryDirectory() as d:
+        x, times, lab, *_ = PF.recording(1)
+        x.tofile(f"{d}/s.dat")
+        spec5 = write_group(d, x, times, lab, tag="5")
+        times[:200].astype(np.int64).tofile(f"{d}/s.res.2")
+        np.stack([x[r - PF.PEAK:r - PF.PEAK + PF.NS] for r in times[:200]]).tofile(f"{d}/s.spk.2")
+        spec2 = f"{d}/s.res.2:{d}/s.spk.2:-:0,1,2,3:{PF.NS}:{PF.PEAK}"
+        rc, err = run(d, "g.dat", [spec2, spec5], "--pair-fit")
+        rows = pairs_rows(f"{d}/g.dat.pairs") or []
+        gs = sorted({r[0] for r in rows})
+        check(rc == 0 and gs == ["5"], f"partners listed under group {gs} (group 5's .res is s.res.5)")
+        check("2" not in gs, "NEGATIVE CONTROL: group 2 (no .clu) has no partners")
 
     print("test_subtractspikes_options: " + ("PASS" if fails == 0 else f"FAIL ({fails})"))
     return 1 if fails else 0

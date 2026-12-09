@@ -95,7 +95,8 @@ Lisberger 2021). The partner is accepted when:
 
 An accepted partner is subtracted when its unit is stripped, and it is taken
 out of the cleaned windows. Every accepted partner is listed in
-`<outputDat>.pairs`, a tab-separated file with the columns `group`, `row`,
+`<outputDat>.pairs`, a tab-separated file with the columns `group` (the
+electrode group's number, from its `.res` name), `row`,
 `time`, `unit`, `partner_unit`, `lag`, `partner_time`, `partner_gain`,
 `delta` (the improvement, in units of the cluster's residual variance per
 sample) and `threshold`.
