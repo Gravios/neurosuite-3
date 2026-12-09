@@ -73,6 +73,7 @@ subcluster_unmatched	Re-cluster the unmatched bin
 stripdat	Subtract sorted units -> <base>s<round>.dat
 redetectspikes	Detect again on the stripped recording
 lineage	Cleaning history of the recording: signal bases, replay
+gate	Pipeline stop point: pause until curation is done
 decomposecollisions	Decompose collisions -> .col, .eap, .tcl
 localise	Per-spike source positions -> .loc
 # Drift

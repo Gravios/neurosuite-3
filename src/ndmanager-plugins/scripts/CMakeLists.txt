@@ -35,6 +35,9 @@ set(_ndm_scripts
     # The cleaning history of a recording: signal bases <session>-<lineage>
     # (e, s<round>), the <session>.lineage record, replay of a retired one.
     ndm_lineage
+    # A pipeline stop point: the run pauses until curation is done (ndm_start
+    # resumes after it).
+    ndm_gate
     # Realign spike snippets to their true energy peak before PCA.  The
     # extracted snippet is centred at the threshold-crossing sample T, but
     # the true waveform peak may sit at T±δ — when δ varies across spikes
@@ -103,6 +106,7 @@ install(PROGRAMS
     adaptmodel.py
     adapt_format.py
     ndm_resolve_io.py
+    ndm_pipeline.py
     probe_geometry.py
     process_spikefilter.py
     process_fet_phase.py

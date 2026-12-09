@@ -59,6 +59,9 @@ META = [
     # ── Orchestrator (root) ──
     ("ndm_start", "ndm_start ★", "Pipeline orchestrator (root node)", "orchestrator", "",
      ["wideband", "events", "video", "concatenation", "spikes", "lfp", "clean"], False),
+    # ── Control ──
+    ("ndm_gate", "Gate ⏸", "Stop point: pause the run until curation is done (ndm_gate --release)",
+     "control", "", [], False),
     # ── Conversion ──
     ("ndm_ncs2dat", "NCS → DAT", "Neuralynx .ncs to .dat", "conversion", "wideband", [], False),
     ("ndm_smr2dat", "SMR → DAT", "CED .smr to .dat", "conversion", "wideband", [], False),
@@ -80,7 +83,7 @@ META = [
     ("ndm_mergedat", "Merge DATs", "Merge multiple .dat files", "preparation", "wideband", [], False),
     ("ndm_resample", "Resample", "Resample to common rate", "preparation", "wideband", [], False),
     ("ndm_concatenate", "Concatenate", "Concatenate sessions", "preparation", "concatenation", [], False),
-    ("ndm_extractemg", "Extract EMG", "FastICA EMG removal → .emgclean (-emgclean.dat) + EMG events",
+    ("ndm_extractemg", "Extract EMG", "EMG removal → the signal base -e (-e.dat) + EMG events",
      "preparation", "", [], False),
     ("ndm_hipass", "High-pass Filter", ".dat → .fil (Butterworth or median)", "preparation", "spikes",
      ["windowHalfLength", "inputExtension"], False),
@@ -123,7 +126,7 @@ META = [
     # ── Post-sort ──
     ("ndm_reextractspikes", "Reextract Spikes", "2nd-pass detection + shadow clustering", "postprocess", "spikes", [], False),
     ("ndm_subcluster_unmatched", "Subcluster Unmatched", "Re-cluster the unmatched bin", "postprocess", "spikes", [], False),
-    ("ndm_stripdat", "Strip DAT", "Remove sorted spikes from .dat", "postprocess", "spikes", [], False),
+    ("ndm_stripdat", "Strip DAT", "Remove sorted spikes: the signal base + s<round>", "postprocess", "spikes", [], False),
     ("ndm_redetectspikes", "Redetect Spikes", "2nd-round detection on the stripped .dat",
      "postprocess", "spikes", [], False),
     # ── Analysis ──

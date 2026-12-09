@@ -20,6 +20,7 @@ Every step can also be run through [`ndm`](ndm.md): `ndm detectspikes` is
 |---|---|
 | [`ndm`](ndm.md) | One command for the steps (`ndm detectspikes`), `ndm configure`, `ndm list probes / spikegroups / programs / steps`, `ndm help` |
 | [`ndm_start`](ndm_start.md) | Run a pipeline: a pipeline file from ndmanager, or batch over days and acquisition systems |
+| [`ndm_gate`](ndm_gate.md) | A stop point in a pipeline: pause until curation is done |
 
 ## 1. Conversion
 

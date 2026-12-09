@@ -305,6 +305,40 @@ programs:
       Save progress information to log files for later review
       (use 'cat' or 'less -R' for correct formatting, default = false)
 
+  - name: ndm_gate
+    parameters:
+      - name: waitFor
+        value: manual
+        status: Optional
+      - name: note
+        value: ''
+        status: Optional
+      - name: id
+        value: gate
+        status: Optional
+    help: |-
+      A stop point in a pipeline: ndm_start pauses the run here (exit 12) until
+      what the gate waits for is done -- curating a round's sort in Klusters,
+      checking a recording -- and resumes after it on its next run.  Steps done
+      before the gate are not run again.
+
+      # waitFor
+
+      manual (default): pauses until released with
+      ndm_gate --release <key> <session> (the key is shown when it pauses; or
+      Continue in the Pipeline tab).  newer:<pattern>: goes on once a file
+      matching the pattern (in the session's directory; ${base} is the signal
+      base the gate runs on, ${round} its loop round) is newer than the gate's
+      first arrival, e.g. newer:${base}.clu.* -- a curated .clu saved.
+
+      # note
+
+      What to do, printed when the gate pauses (may use ${round}).
+
+      # id
+
+      The gate's key when it is run on its own, outside ndm_start.
+
   # == Acquisition format converters ============================================
   - name: ndm_aom2dat
     parameters:

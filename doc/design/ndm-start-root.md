@@ -340,9 +340,11 @@ parameter value as its YAML text (`0.50` stays `0.50`, `~` becomes
 empty) and `enabled`, ids and edges the way `ndm_start`'s
 `read_pipeline_file` does.
 
-Node parameters in the file are the designer's copy only: at run time
-each plugin reads its parameters from its entry in the session file's
-`programs:` block.
+Node parameters in the file reach the plugins: `ndm_start` runs each node
+with `NDM_NODE_PARAMS`, its own values, which win over the plugin's entry in
+the session file's `programs:` block (an empty value does not).  The file
+can also hold multi-node `rows:`, `loops:` and gates; see
+[`ndm_start`](../ndmanager-plugins/commands/ndm_start.md#modes).
 
 ### Why a separate file?
 

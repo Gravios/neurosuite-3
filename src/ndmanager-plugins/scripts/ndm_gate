@@ -1,0 +1,128 @@
+#!/usr/bin/env bash
+
+#////////////////////////////////////////////////////////////////////////////
+#//
+#//   A stop point in a pipeline: the run pauses here until someone has done
+#//   what the gate waits for (curated the sort in Klusters, checked a
+#//   recording), then ndm_start resumes after it.
+#//
+#//   ndm_gate [session]             the gate as a pipeline step (its node is
+#//                                  NDM_NODE, set by ndm_start; else the
+#//                                  parameter id)
+#//   ndm_gate --release KEY [session]   let the run go past gate KEY
+#//   ndm_gate --list [session]          the gates and their state
+#//
+#//   Parameters (ndm_gate block, or the pipeline node's own):
+#//     waitFor : "manual" (default): pauses until released with
+#//               ndm_gate --release KEY (or Continue in ndmanager's
+#//               Pipeline tab).
+#//               "newer:<pattern>": passes once a file matching the pattern
+#//               (relative to the session's directory; ${base} is the signal
+#//               base the gate runs on, ${round} its loop round) is newer than
+#//               the gate's first arrival, e.g. newer:${base}.clu.* -- a
+#//               curated .clu saved.  Released by hand as well.
+#//     note    : what to do, printed when the gate pauses.
+#//     id      : the gate's key when run outside ndm_start (default "gate").
+#//
+#//   Exit 0 when the gate is open, 12 (PAUSED) when it waits.  The gates of
+#//   a session are recorded in <session>.ndm.gates: "<key><TAB>arrived|
+#//   released<TAB><ISO time><TAB><epoch seconds>" per line, the last line
+#//   of a key holding.
+#//
+#//   copyright       (C) 2026 neurosuite-3 contributors
+#//
+#//   This program is free software; you can redistribute it and/or modify
+#//   it under the terms of the GNU General Public License as published by
+#//   the Free Software Foundation; either version 3 of the License, or
+#//   (at your option) any later version.
+#//
+#////////////////////////////////////////////////////////////////////////////
+
+source ndm_functions
+
+program=$(basename $0)
+
+gate_state()     # file key -> its last state, or empty
+{
+	[ -f "$1" ] && awk -F'\t' -v k="$2" '$1 == k { s = $2 } END { print s }' "$1"
+}
+gate_time()      # file key -> the time of its first arrival (epoch seconds), or empty
+{
+	[ -f "$1" ] && awk -F'\t' -v k="$2" '$1 == k && $2 == "arrived" { print $4; exit }' "$1"
+}
+
+case "${1:-}" in
+	--release)
+		[ $# -ge 2 ] || { echo_error "usage: $program --release KEY [session]"; exit $GENERAL_ERROR; }
+		key=$2; shift 2
+		ndm_resolve_session "$@"
+		root=$(ndm_lineage parse "$session" | awk '{ print $1 }')
+		printf '%s\treleased\t%s\t%s\n' "$key" "$(date -Is)" "$(date +%s)" >> "$root.ndm.gates"
+		echo_info "Gate $key released: the next ndm_start goes on after it"
+		exit $NO_ERROR ;;
+	--list)
+		shift
+		ndm_resolve_session "$@"
+		root=$(ndm_lineage parse "$session" | awk '{ print $1 }')
+		[ -f "$root.ndm.gates" ] || { echo "no gates reached yet"; exit $NO_ERROR; }
+		awk -F'\t' '{ s[$1] = $2; t[$1] = $3; if (!($1 in o)) o[$1] = ++n }
+		            END { for (k in o) printf "%d\t%s\t%s\t%s\n", o[k], k, s[k], t[k] }' "$root.ndm.gates" \
+			| sort -n | cut -f2-
+		exit $NO_ERROR ;;
+esac
+
+if [ $# -gt 1 ]
+then
+	echo_error "usage: $program [parameter-file] | --release KEY [session] | --list [session]"
+	exit $GENERAL_ERROR
+fi
+ndm_resolve_session "$@"
+
+waitFor=$(read_script_parameter $session waitFor)
+check_optional_variable $waitFor || waitFor="manual"
+note=$(read_script_parameter $session note)
+check_optional_variable $note || note=""
+id=$(read_script_parameter $session id)
+check_optional_variable $id || id="gate"
+key=${NDM_NODE:-$id}
+
+root=$(ndm_lineage parse "$session" | awk '{ print $1 }')
+gates="$root.ndm.gates"
+
+[ "$(gate_state "$gates" "$key")" = "released" ] && { echo_info "Gate $key: released"; exit $NO_ERROR; }
+
+if [ -z "$(gate_time "$gates" "$key")" ]
+then
+	printf '%s\tarrived\t%s\t%s\n' "$key" "$(date -Is)" "$(date +%s)" >> "$gates"
+fi
+arrived=$(gate_time "$gates" "$key")
+
+case "$waitFor" in
+	manual) ;;
+	newer:*)
+		pattern=${waitFor#newer:}
+		pattern=${pattern//\$\{base\}/$(basename "$session")}
+		pattern=${pattern//\$\{round\}/${NDM_ROUND:-}}
+		dir=$(dirname "$session")
+		shopt -s nullglob
+		for f in "$dir"/$pattern
+		do
+			# (python3 for the mtime: stat's options differ between GNU and BSD)
+			if [ "$(python3 -c 'import os, sys; print(int(os.path.getmtime(sys.argv[1])))' "$f")" -gt "$arrived" ]
+			then
+				printf '%s\treleased\t%s\t%s\n' "$key" "$(date -Is)" "$(date +%s)" >> "$gates"
+				echo_info "Gate $key: $(basename "$f") is newer than the gate; going on"
+				exit $NO_ERROR
+			fi
+		done ;;
+	*)
+		echo_error "waitFor must be 'manual' or 'newer:<pattern>', got '$waitFor'"
+		exit $GENERAL_ERROR ;;
+esac
+
+echo_warning "Paused at gate $key${note:+: $note}"
+case "$waitFor" in
+	manual) echo_info "Go on with: ndm_gate --release $key $(basename "$root"); then run ndm_start again" ;;
+	*)      echo_info "Goes on once a file matching ${waitFor#newer:} is saved (or: ndm_gate --release $key $(basename "$root"))" ;;
+esac
+exit $PAUSED

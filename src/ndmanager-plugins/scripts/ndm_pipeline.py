@@ -1,0 +1,323 @@
+#!/usr/bin/env python3
+"""
+ndm_pipeline.py -- a pipeline file (<session>.ndm.<name>.pipeline) unrolled into
+the steps ndm_start runs: one per node, row and round.
+
+The file (written by ndmanager's Pipeline tab):
+
+    nodes:
+      - id: n4
+        type: ndm_extractspikes
+        params: {method: standard}
+        rows:                         # optional: a multi-node, run once per row;
+          - {method: standard}        # each row's values override the params
+          - {method: stderiv}
+        rounds: '2'                   # optional, in a loop: only these rounds
+        base: current                 # optional: current (default for signal
+                                      # steps) | root | a lineage (e, es1, ...)
+    edges:
+      - {from: n4, to: n5, row: 2}    # row: from that row of n4 only
+      - {from: n4, to: n6}            # no row from a multi-node: n6 runs once per row
+    loops:
+      - id: L1
+        rounds: 2
+        nodes: [n3, n4, n5, n6, n7]
+        table: {n5.thresholdFactor: ['4.5', '3.5']}   # a parameter per round
+
+A child of a multi-node inherits the row it hangs on as its context: a
+parameter value ${name} is replaced by the context's value, and an empty
+parameter whose name is in the context takes it.  ${round} is the loop round.
+Nodes of a loop run round after round, in graph order within each round; a node
+after the loop follows its last round.  A disabled node, or one not run in a
+round, passes its parents on to its children.  The graph is acyclic (the
+designer refuses cycles); a loop is the only repetition.
+
+  ndm_pipeline.py plan FILE          the steps as JSON (one object per line):
+      key, node, type, params [[name, value], ...], round, rows, context,
+      base, deps [keys], loop
+  ndm_pipeline.py check FILE         the problems found, one per line (exit 1 if any)
+  ndm_pipeline.py emit FILE DIR      for ndm_start: each step's parameters to
+      DIR/<n>.params ("program: <type>", then "<name><TAB><value>" per line;
+      NDM_NODE_PARAMS), and one tab-separated line per step on stdout:
+      key, type, round, base, params file, deps (comma-separated), loop
+"""
+import json
+import re
+import sys
+
+ROOT_TYPE = "ndm_start"
+
+
+class PipelineError(Exception):
+    pass
+
+
+def load(path):
+    import yaml
+    with open(path, encoding="utf-8") as fh:
+        doc = yaml.safe_load(fh) or {}
+    if not isinstance(doc, dict):
+        raise PipelineError(f"{path}: not a mapping")
+
+    def s(v):
+        return "" if v is None else str(v)
+
+    nodes = []
+    for n in doc.get("nodes") or []:
+        if not isinstance(n, dict) or not n.get("id"):
+            continue
+        params = n.get("params") or {}
+        rows = n.get("rows") or []
+        rounds = n.get("rounds")
+        if rounds in (None, ""):
+            rset = None
+        else:
+            rset = {int(x) for x in re.split(r"[ ,]+", str(rounds).strip()) if x}
+        nodes.append({
+            "id": s(n["id"]), "type": s(n.get("type")),
+            "enabled": bool(n.get("enabled", True)),
+            "params": [[s(k), s(v)] for k, v in (params.items() if isinstance(params, dict) else [])],
+            "rows": [{s(k): s(v) for k, v in r.items()} for r in rows if isinstance(r, dict)],
+            "rounds": rset,
+            "base": s(n.get("base")),
+        })
+    ids = {n["id"] for n in nodes}
+    edges = []
+    for e in doc.get("edges") or []:
+        if isinstance(e, dict) and e.get("from") in ids and e.get("to") in ids:
+            row = e.get("row")
+            edges.append({"from": s(e["from"]), "to": s(e["to"]),
+                          "row": int(row) if row not in (None, "") else None})
+    loops = []
+    for lp in doc.get("loops") or []:
+        if not isinstance(lp, dict):
+            continue
+        members = [s(x) for x in (lp.get("nodes") or []) if s(x) in ids]
+        table = {}
+        for k, v in (lp.get("table") or {}).items():
+            vals = v if isinstance(v, list) else [v]
+            table[s(k)] = [s(x) for x in vals]
+        loops.append({"id": s(lp.get("id") or f"L{len(loops) + 1}"),
+                      "rounds": int(lp.get("rounds") or 1), "nodes": members, "table": table})
+    return nodes, edges, loops
+
+
+def check(nodes, edges, loops):
+    problems = []
+    by = {n["id"]: n for n in nodes}
+    seen = {}
+    for lp in loops:
+        if lp["rounds"] < 1:
+            problems.append(f"loop {lp['id']}: rounds must be at least 1")
+        for m in lp["nodes"]:
+            if m in seen:
+                problems.append(f"node {m} is in loops {seen[m]} and {lp['id']}")
+            seen[m] = lp["id"]
+            if by[m]["type"] == ROOT_TYPE:
+                problems.append(f"loop {lp['id']}: the root node cannot be in a loop")
+        for k, vals in lp["table"].items():
+            node, _, param = k.partition(".")
+            if node not in lp["nodes"] or not param:
+                problems.append(f"loop {lp['id']}: table entry {k!r} is not <node in the loop>.<param>")
+            elif len(vals) != lp["rounds"]:
+                problems.append(f"loop {lp['id']}: {k} has {len(vals)} value(s) for {lp['rounds']} round(s)")
+    for e in edges:
+        if e["row"] is not None:
+            k = len(by[e["from"]]["rows"])
+            if not 1 <= e["row"] <= max(k, 1) or k == 0:
+                problems.append(f"edge {e['from']} -> {e['to']}: row {e['row']} but {e['from']} has {k} row(s)")
+    # a loop must be convex: no path leaves it and comes back
+    loop_of = {m: lp["id"] for lp in loops for m in lp["nodes"]}
+    adj = {}
+    for e in edges:
+        adj.setdefault(e["from"], []).append(e["to"])
+    for lp in loops:
+        inside = set(lp["nodes"])
+        outside_reach = set()
+        stack = [t for m in inside for t in adj.get(m, []) if t not in inside]
+        while stack:
+            x = stack.pop()
+            if x in outside_reach:
+                continue
+            outside_reach.add(x)
+            for t in adj.get(x, []):
+                if t in inside:
+                    problems.append(f"loop {lp['id']}: the path through {x} leaves the loop and comes back")
+                else:
+                    stack.append(t)
+    return problems
+
+
+def _topo(ids, edges, order):
+    """Kahn's algorithm over ids, ties in `order` (file order)."""
+    pos = {n: i for i, n in enumerate(order)}
+    indeg = {n: 0 for n in ids}
+    adj = {n: [] for n in ids}
+    for a, b in edges:
+        if a in indeg and b in indeg and a != b:
+            adj[a].append(b)
+            indeg[b] += 1
+    queue = sorted([n for n in ids if indeg[n] == 0], key=pos.get)
+    out = []
+    while queue:
+        n = queue.pop(0)
+        out.append(n)
+        for m in adj[n]:
+            indeg[m] -= 1
+            if indeg[m] == 0:
+                queue.append(m)
+                queue.sort(key=pos.get)
+    if len(out) != len(ids):
+        raise PipelineError("the graph has a cycle")
+    return out
+
+
+SUB_RE = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}")
+
+
+def plan(nodes, edges, loops):
+    problems = check(nodes, edges, loops)
+    if problems:
+        raise PipelineError("; ".join(problems))
+    by = {n["id"]: n for n in nodes}
+    order = [n["id"] for n in nodes]
+    loop_of = {m: lp for lp in loops for m in lp["nodes"]}
+    group = {n: (loop_of[n]["id"] if n in loop_of else n) for n in order}
+    gorder = []
+    for n in order:
+        if group[n] not in gorder:
+            gorder.append(group[n])
+    gedges = {(group[e["from"]], group[e["to"]]) for e in edges if group[e["from"]] != group[e["to"]]}
+    groups = _topo(gorder, gedges, gorder)
+    parents = {n: [] for n in order}
+    for e in edges:
+        parents[e["to"]].append(e)
+
+    inst = {n: [] for n in order}          # node -> its instances in the latest round it ran
+    steps = []
+
+    def parent_instances(e, rnd, lp):
+        """The instances of e's source this node hangs on (through skipped nodes)."""
+        src = e["from"]
+        got = inst_round.get((src, rnd)) if (lp is not None and src in lp["nodes"]) else None
+        if got is None:
+            got = inst[src]
+        if e["row"] is not None:
+            got = [i for i in got if i["own_row"] == e["row"]]
+        return got
+
+    inst_round = {}
+
+    def instantiate(nid, rnd, lp):
+        node = by[nid]
+        plist = []
+        for e in parents[nid]:
+            plist.append(parent_instances(e, rnd, lp))
+        runs = node["enabled"] and node["type"] != ROOT_TYPE and \
+            (lp is None or node["rounds"] is None or rnd in node["rounds"])
+        if not runs:
+            # pass the parents through: the children hang on them
+            through = [i for pl in plist for i in pl]
+            res = through
+        else:
+            # one run per instance of the first parent that has several (a
+            # multi-node's rows fan out); every other parent's instances are deps
+            mi = next((k for k, pl in enumerate(plist) if len(pl) > 1), None)
+            others = {i["key"] for k, pl in enumerate(plist) if k != mi for i in pl}
+            if lp is not None and rnd > 1 and not any(e["from"] in lp["nodes"] for e in parents[nid]):
+                # a round starts after the round before it
+                others |= {i["key"] for m in lp["nodes"] for i in inst_round.get((m, rnd - 1), [])}
+            if mi is not None:
+                contexts = [(dict(i["context"], _rows=i["rows"]), sorted(others | {i["key"]}))
+                            for i in plist[mi]]
+            else:
+                first = next((pl[0] for pl in plist if pl), None)
+                contexts = [(dict(first["context"] if first else {}, _rows=first["rows"] if first else []),
+                             sorted(others))]
+            rows = node["rows"] or [{}]
+            res = []
+            for ctx, deps in contexts:
+                for k, row in enumerate(rows, 1):
+                    c = {kk: vv for kk, vv in ctx.items() if kk != "_rows"}
+                    c.update(row)
+                    if lp is not None:
+                        c["round"] = str(rnd)
+                    rpath = list(ctx["_rows"]) + ([k] if node["rows"] else [])
+                    key = nid + (f"@r{rnd}" if lp is not None else "") + \
+                        ("#" + ".".join(map(str, rpath)) if rpath else "")
+                    params = []
+                    for name, val in node["params"]:
+                        if name in row:
+                            val = row[name]
+                        if lp is not None and f"{nid}.{name}" in lp["table"]:
+                            val = lp["table"][f"{nid}.{name}"][rnd - 1]
+                        if val == "" and name in c:
+                            val = c[name]
+                        val = SUB_RE.sub(lambda m: c.get(m.group(1), m.group(0)), val)
+                        params.append([name, val])
+                    for name, val in row.items():          # row values the node does not list
+                        if name not in {p[0] for p in params}:
+                            params.append([name, val])
+                    i = {"key": key, "node": nid, "type": node["type"], "params": params,
+                         "round": rnd if lp is not None else 0, "rows": rpath,
+                         "own_row": k if node["rows"] else None,
+                         "context": c, "base": node["base"], "deps": deps,
+                         "loop": lp["id"] if lp is not None else ""}
+                    res.append(i)
+                    steps.append(i)
+        inst[nid] = res
+        if lp is not None:
+            inst_round[(nid, rnd)] = res
+
+    for g in groups:
+        lp = next((x for x in loops if x["id"] == g), None)
+        if lp is None:
+            instantiate(g, 0, None)
+            continue
+        inner = _topo(lp["nodes"], [(e["from"], e["to"]) for e in edges], order)
+        for rnd in range(1, lp["rounds"] + 1):
+            for nid in inner:
+                instantiate(nid, rnd, lp)
+    for s in steps:
+        s.pop("own_row", None)
+    return steps
+
+
+def emit(steps, outdir, out=sys.stdout):
+    import os
+    os.makedirs(outdir, exist_ok=True)
+    for k, st in enumerate(steps, 1):
+        pf = os.path.join(outdir, f"{k}.params")
+        with open(pf, "w", encoding="utf-8") as fh:
+            fh.write(f"program: {st['type']}\n")
+            for name, val in st["params"]:
+                fh.write(f"{name}\t{val.replace(chr(10), ' ').replace(chr(9), ' ')}\n")
+        out.write("\t".join([st["key"], st["type"], str(st["round"]), st["base"] or "-", pf,
+                              ",".join(st["deps"]) or "-", st["loop"] or "-"]) + "\n")
+
+
+def main(argv):
+    if len(argv) < 2 or argv[0] not in ("plan", "check", "emit"):
+        sys.stdout.write(__doc__)
+        return 2
+    try:
+        nodes, edges, loops = load(argv[1])
+        if argv[0] == "check":
+            p = check(nodes, edges, loops)
+            for x in p:
+                print(x)
+            return 1 if p else 0
+        steps = plan(nodes, edges, loops)
+        if argv[0] == "emit":
+            emit(steps, argv[2])
+            return 0
+        for s in steps:
+            print(json.dumps(s))
+    except (PipelineError, OSError) as exc:
+        sys.stderr.write(f"ndm_pipeline.py: {exc}\n")
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -1,0 +1,182 @@
+#!/usr/bin/env bash
+# ndm_start running a pipeline file node by node: two cleaning rounds.
+#
+# The graph: ndm_extractemg -> loop of 2 rounds [ndm_hipass -> ndm_detectspikes
+# (thresholdFactor 4.5, then 3.5) -> ndm_extractspikes with rows standard and
+# stderiv -> ndm_pca on each row, and two ndm_pca on the stderiv row (stderiv,
+# stderivex) -> ndm_klustakwik (round 1 only) / ndm_fiber-kit (round 2 only)
+# -> ndm_gate -> ndm_stripdat] -> ndm_lfp.  The steps are stand-ins that log
+# what they were given; ndm_extractemg and ndm_stripdat make the signal bases
+# as the real ones do (s-e.dat, then in place s-es1.dat, s-es1s2.dat).
+#
+#   * each node's own parameters reach its step (NDM_NODE_PARAMS): the rows'
+#     methods, the round table's thresholds, ${round};
+#   * a signal step runs on the newest signal base: round 1 on s-e, round 2 on
+#     s-es1, ndm_lfp on s-es1s2; ndm_extractemg on s;
+#   * the gate pauses the run (exit 12); ndm_gate --release lets the next run
+#     go on, and the steps done before are not run again; a gate waiting for
+#     newer:${base}.clu.* opens by itself once that file is saved;
+#   * at the end only s.dat and s-es1s2.dat are on disk;
+#   * a failed step: the steps after it are not run, the others are;
+#   * NEGATIVE CONTROL: without the pipeline file the node parameters are not
+#     used (a step reads its programs: entry).
+set -u
+SCRIPTS="$(cd "$(dirname "$0")/../scripts" && pwd)"
+python3 -c "import yaml" 2>/dev/null || { echo "SKIPPED: python3 with pyyaml is needed"; exit 0; }
+TMP=$(mktemp -d)
+trap 'cd /; rm -rf "$TMP"' EXIT
+fails=0
+check() { if [ "$1" = 0 ]; then echo "  ok:   $2"; else echo "  FAIL: $2"; printf '%s\n' "$3" | tail -12 | sed 's/^/        /'; fails=$((fails+1)); fi; }
+
+mkdir -p "$TMP/bin"
+export LOG="$TMP/log"
+stub() {   # name [extra body]
+	cat > "$TMP/bin/$1" <<SH
+#!/usr/bin/env bash
+source ndm_functions
+program=\$(basename \$0)
+session=\$1
+m=\$(read_script_parameter \$session method); t=\$(read_script_parameter \$session thresholdFactor)
+echo "\${NDM_NODE:-none} \$program \$(basename \$session) method=\$m thr=\$t round=\${NDM_ROUND:-}" >> "\$LOG"
+${2:-}
+exit 0
+SH
+	chmod +x "$TMP/bin/$1"
+}
+for s in ndm_hipass ndm_detectspikes ndm_extractspikes ndm_pca ndm_fiber-kit ndm_lfp; do stub $s; done
+stub ndm_klustakwik '[ -n "${FAIL_KK:-}" ] && exit 1'
+stub ndm_extractemg 'cp "$session.dat" "$session-e.dat"; ndm_lineage record "$session-e" --parent "$session" --step ndm_extractemg --code e; ndm_lineage ensure-yaml "$session-e" >/dev/null'
+stub ndm_stripdat 'r=$(read_script_parameter $session round); o=$(ndm_lineage strip-target "$session" $r); mv "$session.dat" "$o.dat"; ndm_lineage record "$o" --parent "$session" --step ndm_stripdat --code "s${o##*s}" --in-place; ndm_lineage ensure-yaml "$o" >/dev/null'
+
+cd "$TMP"
+cat > tpl.yaml <<'EOF'
+generalInfo:
+  date: ~
+acquisitionSystem: {nBits: 16, nChannels: 4, samplingRate: 20000}
+programs:
+  - name: ndm_start
+    parameters:
+      - {name: wideband, value: false}
+      - {name: events, value: false}
+      - {name: video, value: false}
+      - {name: concatenation, value: false}
+      - {name: spikes, value: false}
+      - {name: lfp, value: false}
+      - {name: log, value: false}
+  - name: ndm_detectspikes
+    parameters:
+      - {name: thresholdFactor, value: '9.9'}
+EOF
+cat > tpl.ndm.default.pipeline <<'EOF'
+nodes:
+  - {id: n1, type: ndm_start}
+  - {id: n2, type: ndm_extractemg}
+  - {id: n3, type: ndm_hipass}
+  - {id: n4, type: ndm_detectspikes, params: {thresholdFactor: '4.5'}}
+  - id: n5
+    type: ndm_extractspikes
+    params: {method: ''}
+    rows: [{method: standard}, {method: stderiv}]
+  - {id: n6, type: ndm_pca, params: {method: ''}}
+  - {id: n7, type: ndm_pca, params: {method: stderiv}}
+  - {id: n8, type: ndm_pca, params: {method: stderivex}}
+  - {id: n9, type: ndm_klustakwik, rounds: '1', params: {method: ''}}
+  - {id: n10, type: ndm_fiber-kit, rounds: '2', params: {method: ''}}
+  - {id: n11, type: ndm_gate, params: {waitFor: manual, note: 'curate round ${round}'}}
+  - {id: n12, type: ndm_stripdat, params: {round: '${round}'}}
+  - {id: n13, type: ndm_lfp}
+edges:
+  - {from: n1, to: n2}
+  - {from: n2, to: n3}
+  - {from: n3, to: n4}
+  - {from: n4, to: n5}
+  - {from: n5, to: n6}
+  - {from: n5, to: n7, row: 2}
+  - {from: n5, to: n8, row: 2}
+  - {from: n7, to: n9}
+  - {from: n7, to: n10}
+  - {from: n9, to: n11}
+  - {from: n10, to: n11}
+  - {from: n11, to: n12}
+  - {from: n12, to: n13}
+loops:
+  - {id: L1, rounds: 2, nodes: [n3, n4, n5, n6, n7, n8, n9, n10, n11, n12], table: {n4.thresholdFactor: ['4.5', '3.5']}}
+EOF
+mkdir s && head -c 8000 /dev/urandom > s/s.dat
+start() { (PATH="$TMP/bin:$SCRIPTS:$PATH" bash "$SCRIPTS/ndm_start" tpl.yaml s 2>&1 </dev/null); }
+
+out=$(start); rc=$?
+expect1="n2 ndm_extractemg s method= thr= round=
+n3@r1 ndm_hipass s-e method= thr= round=1
+n4@r1 ndm_detectspikes s-e method= thr=4.5 round=1
+n5@r1#1 ndm_extractspikes s-e method=standard thr= round=1
+n5@r1#2 ndm_extractspikes s-e method=stderiv thr= round=1
+n6@r1#1 ndm_pca s-e method=standard thr= round=1
+n6@r1#2 ndm_pca s-e method=stderiv thr= round=1
+n7@r1#2 ndm_pca s-e method=stderiv thr= round=1
+n8@r1#2 ndm_pca s-e method=stderivex thr= round=1
+n9@r1#2 ndm_klustakwik s-e method=stderiv thr= round=1"
+[ $rc = 12 ] && [ "$(cat "$LOG")" = "$expect1" ] && echo "$out" | grep -q "Paused at gate n11@r1#2: curate round 1"
+check $? "round 1 on s-e: rows, two pca on the stderiv row, thresholds 4.5; paused at the gate (exit 12)" "$out
+$(cat "$LOG")"
+
+: > "$LOG"
+out=$(start); rc=$?
+[ $rc = 12 ] && [ ! -s "$LOG" ] && echo "$out" | grep -q "n4@r1 (ndm_detectspikes): done in an earlier run"
+check $? "not released: the next run pauses at the same gate and runs nothing again" "$out
+$(cat "$LOG")"
+
+(cd s && PATH="$SCRIPTS:$PATH" bash "$SCRIPTS/ndm_gate" --release 'n11@r1#2' s >/dev/null 2>&1)
+out=$(start); rc=$?
+expect2="n3@r2 ndm_hipass s-es1 method= thr= round=2
+n4@r2 ndm_detectspikes s-es1 method= thr=3.5 round=2
+n5@r2#1 ndm_extractspikes s-es1 method=standard thr= round=2
+n5@r2#2 ndm_extractspikes s-es1 method=stderiv thr= round=2
+n6@r2#1 ndm_pca s-es1 method=standard thr= round=2
+n6@r2#2 ndm_pca s-es1 method=stderiv thr= round=2
+n7@r2#2 ndm_pca s-es1 method=stderiv thr= round=2
+n8@r2#2 ndm_pca s-es1 method=stderivex thr= round=2
+n10@r2#2 ndm_fiber-kit s-es1 method=stderiv thr= round=2"
+[ $rc = 12 ] && [ "$(cat "$LOG")" = "$(printf 'n12@r1#2 ndm_stripdat s-e method= thr= round=1\n%s' "$expect2")" ]
+check $? "released: strip round 1 (s-e -> s-es1), round 2 on s-es1 with 3.5 and fiber-kit, paused at gate 2" "$out
+$(cat "$LOG")"
+
+# gate 2 waits for a curated .clu instead
+python3 - tpl.ndm.default.pipeline <<'PY'
+import sys
+p = sys.argv[1]; s = open(p).read()
+open(p, "w").write(s.replace("waitFor: manual", 'waitFor: "newer:${base}.clu.*"'))
+PY
+: > "$LOG"
+out=$(start); rc=$?
+[ $rc = 12 ] && [ ! -s "$LOG" ]
+check $? "a gate waiting for newer:\${base}.clu.*: no such file yet, still paused" "$out"
+sleep 1; : > s/s-es1.clu.stderiv.1
+: > "$LOG"
+out=$(start); rc=$?
+[ $rc = 0 ] && [ "$(cat "$LOG")" = "n12@r2#2 ndm_stripdat s-es1 method= thr= round=2
+n13#2 ndm_lfp s-es1s2 method= thr= round=" ]
+check $? "the .clu saved: the gate opens, strip round 2 (s-es1 -> s-es1s2), ndm_lfp on s-es1s2" "$out
+$(cat "$LOG")"
+[ "$(cd s && ls *.dat | tr '\n' ' ')" = "s-es1s2.dat s.dat " ]
+check $? "two recordings on disk: s.dat and s-es1s2.dat ($(cd s && ls *.dat | tr '\n' ' '))" ""
+
+# a failed step
+rm -rf s && mkdir s && head -c 8000 /dev/urandom > s/s.dat
+: > "$LOG"
+out=$(FAIL_KK=1 start)
+! grep -q "ndm_gate\|ndm_stripdat\|@r2" "$LOG" && grep -q "n8@r1#2 ndm_pca" "$LOG" \
+	&& echo "$out" | grep -q "n11@r1#2 (ndm_gate): not run, n9@r1#2 did not complete" \
+	&& echo "$out" | grep -q "n13#2 (ndm_lfp): not run"
+check $? "ndm_klustakwik fails: the gate, the strip, round 2 and ndm_lfp are not run; the other pca are" "$out
+$(cat "$LOG")"
+
+# NEGATIVE CONTROL: no pipeline file, the in-YAML graph: programs: values
+rm -rf s && mkdir s && : > s/s.dat && rm tpl.ndm.default.pipeline
+: > "$LOG"
+out=$(start)
+grep -q "none ndm_detectspikes s method= thr=9.9" "$LOG"
+check $? "NEGATIVE CONTROL: the in-YAML graph: ndm_detectspikes reads its programs: value (9.9)" "$out
+$(cat "$LOG")"
+
+[ $fails = 0 ] && echo PASSED || { echo "FAILED ($fails)"; exit 1; }

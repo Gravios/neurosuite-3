@@ -6,7 +6,7 @@
 #   1. ndm_now is a number of seconds with a decimal point;
 #   2. ndm_elapsed: "N.N s" under a minute, "M min SS.S s" past one;
 #   3. without EPOCHREALTIME (bash 4) whole seconds still work;
-#   4. ndm_start times each step it runs (its two dispatch loops do);
+#   4. ndm_start times each step it runs (its three dispatch loops do);
 #   NEGATIVE CONTROL: a start in the future is 0.0 s, not negative.
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -26,8 +26,8 @@ check '[[ "$long" =~ ^2\ min\ 0[56]\.[0-9]\ s$ ]]' "2. 125.5 s ago: 2 min 05.5 s
 old=$(fn 'unset EPOCHREALTIME; t=$(ndm_now); echo "$t $(ndm_elapsed $t)"')
 check '[[ "$old" =~ ^[0-9]+\ [01]\.[0-9]\ s$ ]]' "3. without EPOCHREALTIME: whole seconds" "$old"
 n=$(grep -c 't0=$(ndm_now)' "$SCRIPTS/ndm_start")
-m=$(grep -c 'echo_info "$plugin (.*): $(ndm_elapsed $t0)"' "$SCRIPTS/ndm_start")
-check '[ "$n" -eq 2 ] && [ "$m" -eq 2 ]' "4. ndm_start times the steps of both dispatch loops" "$n starts, $m reports"
+m=$(grep -c 'echo_info ".*$(ndm_elapsed $t0)"' "$SCRIPTS/ndm_start")
+check '[ "$n" -eq 3 ] && [ "$m" -eq 3 ]' "4. ndm_start times the steps of its three dispatch loops (two graph phases, the node runner)" "$n starts, $m reports"
 future=$(fn 'ndm_elapsed $(awk -v n="$(ndm_now)" "BEGIN { printf \"%.6f\", n + 100 }")')
 check '[ "$future" = "0.0 s" ]' "NEGATIVE CONTROL: a start in the future is 0.0 s" "$future"
 echo

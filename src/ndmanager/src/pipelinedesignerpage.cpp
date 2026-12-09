@@ -83,6 +83,8 @@ const QMap<QString, CategoryStyle>& categoryStyles()
         // Orchestrator — gold accent, distinct from any other category, so the
         // ndm_start root node reads as the entry point at a glance.
         { "orchestrator",{ "Orchestrator",QColor(0x2a,0x1d,0x05), QColor(0xfa,0xc1,0x5c) } },
+        // Control — run-flow nodes (gates): slate with a white accent.
+        { "control",     { "Control",     QColor(0x1c,0x21,0x2b), QColor(0xe2,0xe8,0xf0) } },
         { "conversion",  { "Conversion",  QColor(0x1e,0x1a,0x3d), QColor(0x81,0x8c,0xf8) } },
         { "preparation", { "Preparation", QColor(0x0f,0x23,0x3a), QColor(0x60,0xa5,0xfa) } },
         { "grouping",    { "Grouping",    QColor(0x0a,0x28,0x26), QColor(0x2d,0xd4,0xbf) } },

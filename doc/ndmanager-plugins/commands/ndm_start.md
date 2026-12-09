@@ -94,13 +94,50 @@ edges:
   - {from: n1, to: n2}
 ```
 
-Nodes are sorted with Kahn's algorithm; ties keep the file order. Nodes with
-`enabled: false` are dropped, and so is the `ndm_start` node. Only `type` and
-`enabled` are used: the node `params` in the file are **not** passed to the
-plugins, which read their parameters from the session YAML as always. Edges to
-unknown ids are ignored, and nodes on a cycle never reach in-degree 0 and are
-left out without a message. If the file parses to an empty list, `ndm_start`
-warns and falls back to mode 2/3. When `NDM_PIPELINE` names a file that does
+The per-directory steps run **node by node** (`ndm_pipeline.py` unrolls the
+file; nodes are sorted with Kahn's algorithm, ties in file order):
+
+- **Each node's own parameters** reach its plugin. `ndm_start` writes them
+  to a file and runs the plugin with `NDM_NODE_PARAMS` pointing at it; a value
+  set there wins over the plugin's `programs:` entry (an empty one does not).
+  Two nodes of one plugin (two `ndm_pca`, a second `ndm_detectspikes` with
+  other thresholds) therefore differ. `NDM_NODE` is the step's key.
+- **Multi-nodes.** A node with `rows:` (a list of parameter sets) runs once
+  per row. An edge with `row: k` hangs its child on row *k* only; an edge
+  without one runs the child once per row. A child inherits the row as its
+  context: a parameter `${name}` takes the context's value, and an empty
+  parameter of that name takes it too.
+- **Loops.** `loops:` lists the nodes of a loop, its `rounds` and a `table`
+  of `<node>.<param>` values per round. The loop's nodes run round after round
+  (`NDM_ROUND`, `${round}`); a node with `rounds: '2'` runs in that round
+  only. A node after the loop follows its last round.
+- **Signal bases.** A signal step (filtering, detection, extraction, features,
+  sorting, `ndm_stripdat`, `ndm_lfp`, gates) runs on the newest [signal
+  base](ndm_lineage.md) of the session (`B-e`, `B-es1`, …). Its node's
+  `base:` can say `root`, `current` or a lineage. Every other step runs on `B`.
+- **Gates.** An [`ndm_gate`](ndm_gate.md) node pauses the run (exit 12)
+  until it is released or what it waits for is saved.
+- **Run state.** `B.ndm.<name>.state` records each step as done, failed,
+  missing or paused. The next run skips the steps done before
+  (`NDM_RERUN=1` runs them all again) and goes on after a released gate. A
+  step that fails or lacks its inputs stops the steps that depend on it; the
+  others still run.
+
+```yaml
+nodes:
+  - {id: n4, type: ndm_detectspikes, params: {thresholdFactor: '4.5'}}
+  - {id: n5, type: ndm_extractspikes, params: {method: ''}, rows: [{method: standard}, {method: stderiv}]}
+  - {id: n7, type: ndm_pca, params: {method: stderivex}}
+  - {id: n9, type: ndm_gate, params: {waitFor: 'newer:${base}.clu.*', note: curate round ${round}}}
+edges:
+  - {from: n4, to: n5}
+  - {from: n5, to: n7, row: 2}
+loops:
+  - {id: L1, rounds: 2, nodes: [n4, n5, n7, n9], table: {n4.thresholdFactor: ['4.5', '3.5']}}
+```
+
+Edges to unknown ids are ignored. If the file parses to an empty list,
+`ndm_start` warns and falls back to mode 2/3. When `NDM_PIPELINE` names a file that does
 not exist, `ndm_start` stops with an error instead of running another
 pipeline; a missing `default` file just selects mode 2/3.
 
@@ -150,7 +187,10 @@ the session name `S`, and no format conversion (`ndm_smr2dat`,
 Each plugin is judged with `step_completed`: exit 0, 10 (outputs exist) and 11
 (inputs missing) count as success, anything else as failure.
 
-- **Modes 1 and 2:** a failure prints `'<plugin>' failed for '<B or S>';
+- **Mode 1:** a step that fails (or exits 11) stops the steps that depend on
+  it (`<key> (<plugin>): not run, <key> did not complete`); the others run.
+  A gate that pauses ends the directory's run; `ndm_start` then exits 12.
+- **Mode 2:** a failure prints `'<plugin>' failed for '<B or S>';
   continuing` and the next plugin runs. A failed `ndm_pca` does not stop
   `ndm_lfp`, but later steps that need its output will skip with exit 11.
 - **Mode 3:** a failure ends the current flag's block (e.g. a failed
@@ -160,9 +200,8 @@ Each plugin is judged with `step_completed`: exit 0, 10 (outputs exist) and 11
 `ndm_start` is safe to re-run. Every plugin checks for its outputs first and
 exits 10 if they exist, so a second run skips what is done and resumes at the
 first step whose outputs are missing. To redo a step, delete its outputs (or
-use that plugin's `overwrite` / `--force` option where it has one). The exit
-status of `ndm_start` itself is that of its last command, not a summary of the
-plugins; read the log.
+use that plugin's `overwrite` / `--force` option where it has one). `ndm_start`
+exits 12 when a gate paused a run, else 0; read the log for the steps.
 
 ### Logging
 
@@ -200,7 +239,9 @@ Set in the template's `ndm_start` program block (see
 ```
 
 **Environment:** `NDM_PIPELINE` selects the pipeline file
-`<template>.ndm.$NDM_PIPELINE.pipeline` (default `default`).
+`<template>.ndm.$NDM_PIPELINE.pipeline` (default `default`); `NDM_RERUN=1`
+ignores the run state. Set for each step in mode 1: `NDM_NODE`,
+`NDM_NODE_PARAMS`, `NDM_ROUND`, `NDM_BASE`.
 
 ## See also
 

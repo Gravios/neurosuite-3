@@ -159,6 +159,9 @@ NO_ERROR=0
 GENERAL_ERROR=1
 OUTPUTS_EXIST=10
 INPUTS_MISSING=11
+# A step that cannot go on before someone acts (a pipeline gate waiting for
+# curation): ndm_start stops the run there and resumes it later.
+PAUSED=12
 VAR_MISSING=20
 
 BLACK="\e[1;30m"
@@ -968,6 +971,22 @@ read_yaml_script_parameter()
 	[ -z "$yamlfile" ] && return
 
 	local value name
+
+	# A pipeline node's own value first: ndm_start runs each node with
+	# NDM_NODE_PARAMS, a file "program: <type>" then "<name><TAB><value>" per
+	# line, so two nodes of one step (two ndm_pca, a second detection with
+	# other thresholds) differ.  Only for the step the file is for (a step it
+	# starts inherits the environment), and only a value that is set.
+	if [ -n "${NDM_NODE_PARAMS:-}" ] && [ -f "$NDM_NODE_PARAMS" ] \
+	   && [ "$(head -n 1 "$NDM_NODE_PARAMS")" = "program: $script" ]
+	then
+		for name in "$@"; do
+			value=$(awk -F'\t' -v n="$name" 'NR > 1 && $1 == n { print substr($0, length(n) + 2); exit }' \
+			        "$NDM_NODE_PARAMS")
+			param_read_failed "$value" || { echo "$value"; return; }
+		done
+		value=""
+	fi
 
 	# Try current script name
 	for name in "$@"; do

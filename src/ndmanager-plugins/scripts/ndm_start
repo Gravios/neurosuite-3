@@ -440,6 +440,109 @@ dispatch_graph_per_directory()
 }
 
 # /////////////////////////////////////////////////////////////////////////////////////////////////
+# // Node runner (pipeline files): one step per node, row and round
+# /////////////////////////////////////////////////////////////////////////////////////////////////
+
+# Steps that work on the recording's signal: they run on the newest signal
+# base of the session (ndm_lineage current: rat01-e, rat01-es1, ...) unless
+# their node says otherwise (base: root | current | <lineage>).  Every other
+# step runs on the session itself.
+SIGNAL_STEPS=" ndm_hipass ndm_bandpass ndm_detectspikes ndm_extractspikes ndm_extractspikes_sdiff
+ ndm_extractspikes_stderiv ndm_alignspikes ndm_spikecleaner ndm_denoiseuniform ndm_pca ndm_pca_stderiv
+ ndm_pca_multichannel ndm_refeaturize ndm_klustakwik ndm_fiber-kit ndm_autoklusta ndm_reextractspikes
+ ndm_subcluster_unmatched ndm_stripdat ndm_redetectspikes ndm_decomposecollisions ndm_localise
+ ndm_lfp ndm_slicebinary ndm_gate "
+
+# step_base SESSION TYPE BASE-FIELD -> the base the step runs on
+step_base()
+{
+	local s=$1 type=$2 field=$3
+	case "$field" in
+		root) echo "$s" ;;
+		current) ndm_lineage current "$s" ;;
+		-|"") if [[ "$SIGNAL_STEPS" == *" $type "* ]]; then ndm_lineage current "$s"; else echo "$s"; fi ;;
+		*) echo "$s-$field" ;;
+	esac
+}
+
+# run_plan SESSION — runs the steps of PIPELINE_FILE for the session (in the
+# session's directory), the per-directory ones.  Run state in
+# SESSION.ndm.<pipeline>.state ("<key><TAB>done|failed|missing|paused<TAB>
+# <time>", the last line of a key holding): a step done before is not run
+# again (NDM_RERUN=1 runs everything); a step whose dependency failed or
+# lacked its inputs is not run; a paused step (a gate) ends the run.
+run_plan()
+{
+	local s=$1 tmp state key type rnd basef pfile deps loop base t0 status d fail
+	state="$s.ndm.${NDM_PIPELINE:-default}.state"
+	tmp=$(mktemp -d "${TMPDIR:-/tmp}/ndm_start.XXXXXX") || return $GENERAL_ERROR
+	if ! python3 "$(command -v ndm_pipeline.py || echo "$(dirname "$0")/ndm_pipeline.py")" \
+	        emit "$PIPELINE_FILE" "$tmp" > "$tmp/steps"
+	then
+		echo_error "cannot unroll $PIPELINE_FILE"
+		rm -rf "$tmp"; return $GENERAL_ERROR
+	fi
+	declare -A failed=() done_=()
+	if [ -f "$state" ] && [ "${NDM_RERUN:-0}" != 1 ]
+	then
+		while IFS=$'\t' read -r key status _; do
+			[ "$status" = done ] && done_[$key]=1 || unset "done_[$key]"
+		done < "$state"
+	fi
+	while IFS=$'\t' read -r key type rnd basef pfile deps loop
+	do
+		is_per_session_plugin "$type" && continue
+		fail=""
+		if [ "$deps" != "-" ]; then
+			for d in ${deps//,/ }; do [ -n "${failed[$d]-}" ] && fail=$d; done
+		fi
+		if [ -n "$fail" ]
+		then
+			echo_warning "$key ($type): not run, $fail did not complete"
+			failed[$key]=1
+			continue
+		fi
+		if [ -n "${done_[$key]-}" ]
+		then
+			echo_info "$key ($type): done in an earlier run"
+			continue
+		fi
+		if ! command -v "$type" >/dev/null 2>&1
+		then
+			echo_warning "$key: plugin '$type' not found on PATH; not run"
+			failed[$key]=1
+			printf '%s\tfailed\t%s\n' "$key" "$(date -Is)" >> "$state"
+			continue
+		fi
+		base=$(step_base "$s" "$type" "$basef")
+		[ "$base" != "$s" ] && { ndm_lineage ensure-yaml "$base" >/dev/null || { failed[$key]=1; continue; }; }
+		t0=$(ndm_now)
+		NDM_NODE=$key NDM_ROUND=$([ "$rnd" = 0 ] || echo "$rnd") NDM_NODE_PARAMS=$pfile NDM_BASE=$base \
+			"$type" "$base"
+		status=$?
+		echo_info "$key: $type $(basename "$base")${loop:+ }$([ "$loop" != - ] && echo "($loop round $rnd)") $(ndm_elapsed $t0)"
+		case $status in
+			$NO_ERROR|$OUTPUTS_EXIST)
+				printf '%s\tdone\t%s\n' "$key" "$(date -Is)" >> "$state" ;;
+			$PAUSED)
+				printf '%s\tpaused\t%s\n' "$key" "$(date -Is)" >> "$state"
+				echo_warning "Run paused at $key; run ndm_start again to go on"
+				rm -rf "$tmp"; return $PAUSED ;;
+			$INPUTS_MISSING)
+				printf '%s\tmissing\t%s\n' "$key" "$(date -Is)" >> "$state"
+				echo_warning "$key ($type): inputs missing; the steps after it are not run"
+				failed[$key]=1 ;;
+			*)
+				printf '%s\tfailed\t%s\n' "$key" "$(date -Is)" >> "$state"
+				echo_warning "$key ($type) failed (exit $status); the steps after it are not run"
+				failed[$key]=1 ;;
+		esac
+	done < "$tmp/steps"
+	rm -rf "$tmp"
+	[ ${#failed[@]} -eq 0 ]
+}
+
+# /////////////////////////////////////////////////////////////////////////////////////////////////
 # // Start
 # /////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -477,6 +580,7 @@ fi
 #   4. Fall through to flag-driven legacy mode (no graph at all)
 USE_GRAPH=false
 GRAPH_PLUGINS=()
+PIPELINE_FILE=""
 
 # Resolve a candidate pipeline file path.
 pipeline_default="$template.ndm.${NDM_PIPELINE:-default}.pipeline"
@@ -502,6 +606,7 @@ then
 	if [ ${#GRAPH_PLUGINS[@]} -gt 0 ]
 	then
 		USE_GRAPH=true
+		PIPELINE_FILE=$(realpath "$pipeline_default")
 		echo_info "ndm_start: pipeline file '$pipeline_default' (${#GRAPH_PLUGINS[@]} plugin(s))"
 	else
 		echo_warning "pipeline file '$pipeline_default' parsed empty; falling back to YAML"
@@ -524,6 +629,7 @@ then
 fi
 
 # Loop over directories
+paused_any=false
 for directory in $directories
 do
 	if $log
@@ -587,8 +693,15 @@ do
 				fi
 				dispatch_graph_per_session
 			done
-			# Per-directory phase
-			dispatch_graph_per_directory
+			# Per-directory phase: a pipeline file runs node by node (rows,
+			# loops, gates, run state); the in-YAML graph plugin by plugin
+			if [ -n "$PIPELINE_FILE" ]
+			then
+				run_plan "$directory"
+				[ $? -eq $PAUSED ] && paused_any=true
+			else
+				dispatch_graph_per_directory
+			fi
 		else
 			# Legacy fallback
 			do_sessions
@@ -600,3 +713,8 @@ do
 		cd ..
 	fi
 done
+
+# A gate paused a run: say so in the exit status, so a caller (ndmanager, a
+# batch script) can tell a pause from the end of the pipeline.
+$paused_any && exit $PAUSED
+exit $NO_ERROR

@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-09 | [ndm_start: pipeline files run node by node, with multi-nodes, loops and gates](#2026-12-09--ndm_start-pipeline-files-run-node-by-node-with-multi-nodes-loops-and-gates) |
 | 2026-12-09 | [Signal bases: a cleaned recording named by its history, at most two on disk](#2026-12-09--signal-bases-a-cleaned-recording-named-by-its-history-at-most-two-on-disk) |
 | 2026-12-09 | [process_subtractspikes: --in-place, no second copy of the recording](#2026-12-09--process_subtractspikes---in-place-no-second-copy-of-the-recording) |
 | 2026-12-09 | [process_subtractspikes: clean-up from the code audit](#2026-12-09--process_subtractspikes-clean-up-from-the-code-audit) |
@@ -525,6 +526,45 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-09 — ndm_start: pipeline files run node by node, with multi-nodes, loops and gates
+
+`ndm_start` runs a pipeline file **node by node**, so a pipeline can hold a whole cleaning loop:
+- **Node parameters.** Each node's own parameters reach its plugin. Two nodes of one plugin (two `ndm_pca`, a second `ndm_detectspikes` with other thresholds) therefore differ. Before, the node parameters were the designer's copy only.
+- **Multi-nodes.** A node with `rows:` runs once per row (extract with `standard` and `stderiv`). An edge from a row hangs a child on that row: two `ndm_pca` (stderiv, stderivex) on the stderiv row. An edge without a row runs the child once per row, with the row's values as its context (`${method}`).
+- **Loops.** `loops:` repeats a set of nodes for N rounds. A table holds a parameter per round (detection threshold 4.5, then 3.5), `${round}` is available, and `rounds: '2'` restricts a node to one round (KiloKlustaKwik in round 1, fiber-kit in round 2).
+- **Signal bases.** The signal steps run on the newest signal base (`ndm_lineage`): round 1 on `B-e`, round 2 on `B-es1`, `ndm_lfp` on `B-es1s2`.
+- **Gates.** The new `ndm_gate` step pauses the run (exit 12) until it is released (`ndm_gate --release KEY`) or until a file it waits for is saved (`waitFor: newer:${base}.clu.*`, a curated `.clu`).
+- **Resume.** The run state is kept in `B.ndm.<pipeline>.state`. The next run skips what is done and goes on after the gate.
+- **Failures.** A failed step stops the steps that depend on it, and only those. Before, every later step ran.
+
+<details>
+<summary>Details</summary>
+
+- `ndm_pipeline.py` (new helper): `plan`, `check`, `emit`. It unrolls the file into steps keyed `<node>[@r<round>][#<row path>]`, each with its parameters, base and dependencies. It refuses a node in two loops, a table entry of the wrong length, a row edge to a row that does not exist, and a path that leaves a loop and comes back. Round *r* starts after round *r* − 1.
+- `ndm_functions`:
+  - `read_script_parameter` reads `NDM_NODE_PARAMS` (`program: <type>`, then `<name>\t<value>`) first, for the step it names only and only for values that are set;
+  - `PAUSED=12`.
+- `ndm_start`:
+  - `run_plan` replaces the per-directory dispatch for a pipeline file and sets `NDM_NODE`, `NDM_NODE_PARAMS`, `NDM_ROUND` and `NDM_BASE` per step;
+  - a node's `base:` (`root`, `current`, a lineage) overrides the default;
+  - `NDM_RERUN=1` ignores the state;
+  - exit 12 when a gate paused a run.
+- `ndm_gate` (new): `waitFor` (`manual`, `newer:<pattern>`), `note`, `id`; `--release`, `--list`. Gates are recorded in `<session>.ndm.gates`. In the designer it is in a new **Control** category.
+- Template, generated tables, `ndm` step list, docs: `ndm_start.md` (mode 1), new `ndm_gate.md`, `ndm-start-root.md`.
+
+**Checked.** `test_start_pipeline_rounds.sh` runs a two-round pipeline with stand-in steps:
+- Round 1: rows, two pca on the stderiv row, threshold 4.5, all on `s-e`, then the pause at the gate (exit 12).
+- Not released: the next run pauses at the same gate and runs nothing again.
+- Released: strip round 1 (`s-e` → `s-es1`), then round 2 on `s-es1` with threshold 3.5 and fiber-kit, and a pause at gate 2.
+- The `newer:${base}.clu.*` gate opens once the `.clu` is saved. Then strip round 2, and `ndm_lfp` on `s-es1s2`, with only `s.dat` and `s-es1s2.dat` on disk.
+- A failing KiloKlustaKwik stops the gate, the strip, round 2 and `ndm_lfp`; the other pca still run.
+- NEGATIVE CONTROL: the in-YAML graph reads the `programs:` value.
+
+`test_step_timing.sh` counts the runner's timing; `test_start_clean_yaml.sh`, `test_parameter_reads.py`, `test_docs.py`, `test_manpages.py`, `test_template_parameters.py`, `test_pipeline_designer_defs.py` and `test_ndm_cli.sh` pass.
+
+</details>
+
 
 ## 2026-12-09 — Signal bases: a cleaned recording named by its history, at most two on disk
 
