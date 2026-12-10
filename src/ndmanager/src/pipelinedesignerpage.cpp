@@ -1949,6 +1949,7 @@ void PipelineDesignerPage::refreshApplyState()
 // PyYAML for its own reads, and the format is human-editable enough that
 // adding a third parser dependency just for the GUI would be overkill.
 
+#include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonArray>
@@ -2552,4 +2553,43 @@ bool PipelineDesignerPage::readPipelineFile(const QString& path, QString* error)
     }
     if (error && !warnings.isEmpty()) *error = warnings.join(QLatin1Char('\n'));
     return true;
+}
+
+void PipelineDesignerPage::commitEdits()
+{
+    QWidget* w = QApplication::focusWidget();
+    if (!w || !isAncestorOf(w)) return;
+    // A QLineEdit emits editingFinished and the rows / loop-table editors
+    // take their text (eventFilter) on the focus-out this sends.
+    w->clearFocus();
+    w->setFocus(Qt::OtherFocusReason);
+}
+
+QStringList PipelineDesignerPage::checkSavedFile(const QString& path)
+{
+    // run with python3, so the file need not be executable (as ndm_start finds it)
+    QString checker = QStandardPaths::findExecutable(QStringLiteral("ndm_pipeline.py"));
+    for (const QString& dir : qEnvironmentVariable("PATH").split(QDir::listSeparator(), Qt::SkipEmptyParts)) {
+        if (!checker.isEmpty()) break;
+        const QFileInfo fi(QDir(dir).filePath(QStringLiteral("ndm_pipeline.py")));
+        if (fi.isFile()) checker = fi.absoluteFilePath();
+    }
+    if (checker.isEmpty()) return {};
+    QProcess p;
+    p.start(QStringLiteral("python3"), QStringList{ checker, QStringLiteral("check"), path });
+    if (!p.waitForStarted(5000)) return {};
+    if (!p.waitForFinished(15000)) {
+        p.kill();
+        p.waitForFinished(1000);
+        return {};
+    }
+    if (p.exitStatus() != QProcess::NormalExit || p.exitCode() == 0) return {};
+    QStringList problems;
+    const QString out = QString::fromUtf8(p.readAllStandardOutput() + p.readAllStandardError());
+    for (const QString& line : out.split(QLatin1Char('\n'), Qt::SkipEmptyParts))
+        problems << line.trimmed().remove(QStringLiteral("ndm_pipeline.py: "));
+    if (!problems.isEmpty())
+        showNotice(tr("Saved, but ndm_start would refuse this pipeline: %1")
+                       .arg(problems.join(QStringLiteral("; "))), true, 20000);
+    return problems;
 }

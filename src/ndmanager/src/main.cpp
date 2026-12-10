@@ -106,7 +106,8 @@ int main(int argc, char **argv)
                        << "  --model file            start a new parameter file from the template file\n"
                        << "  --pipeline-check in out [png]  read the pipeline file in, draw it (to png),\n"
                        << "                          write it to out\n"
-                       << "                          (no window; the load warnings on stderr)\n"
+                       << "                          (no window; the load warnings on stderr;\n"
+                       << "                          exit 2 when ndm_pipeline.py check refuses out)\n"
                        << "  -h, --help              print this help\n";
             return 1;
         }
@@ -137,7 +138,12 @@ int main(int argc, char **argv)
                 qWarning().noquote() << "ndmanager: " + message;
                 return 1;
             }
-            return 0;
+            // what ndm_start would refuse in the saved file (ndm_pipeline.py check,
+            // when it is on PATH), as the Pipeline tab's notice shows it on a save
+            const QStringList problems = page.checkSavedFile(args.at(i + 2));
+            for (const QString& p : problems)
+                qWarning().noquote() << "ndmanager: ndm_start would refuse it: " + p;
+            return problems.isEmpty() ? 0 : 2;
         }
         if (arg == QLatin1String("--model")) {
             if (i + 1 >= n) {

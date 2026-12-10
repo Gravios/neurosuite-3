@@ -1288,11 +1288,13 @@ bool ParameterView::savePipelineDefault()
         }
     }
     QString error;
+    pipelineDesigner->commitEdits();
     if (!pipelineDesigner->savePipelineFile(path, &error)) {
         QMessageBox::critical(this, tr("Save Pipeline"),
             tr("Failed to save pipeline:\n%1").arg(error));
         return false;
     }
+    pipelineDesigner->checkSavedFile(path);
     // Lightweight success feedback — a full message box would be too noisy
     // for a frequently-used save action.  Use the window title bar via the
     // top-level window's status bar if accessible; otherwise stay silent
@@ -1400,11 +1402,13 @@ void ParameterView::savePipelineAs()
     // ndm_start runs without NDM_PIPELINE): a copy under another name leaves
     // the graph's edits unsaved as far as the default file is concerned.
     const bool isDefault = (name == QLatin1String(kDefaultPipelineName));
+    pipelineDesigner->commitEdits();
     if (!pipelineDesigner->savePipelineFile(path, &error, isDefault)) {
         QMessageBox::critical(this, tr("Save Pipeline As"),
             tr("Failed to save pipeline:\n%1").arg(error));
         return;
     }
+    pipelineDesigner->checkSavedFile(path);
     QMessageBox::information(this, tr("Save Pipeline As"),
         tr("Pipeline saved to:\n%1").arg(path));
 }

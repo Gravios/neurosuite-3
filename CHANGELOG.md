@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-09 | [Pipeline tab: a save takes the field being typed in and checks the file as ndm_start will](#2026-12-09--pipeline-tab-a-save-takes-the-field-being-typed-in-and-checks-the-file-as-ndm_start-will) |
 | 2026-12-09 | [Pipelines: drift steps on the signal base; every plugin placed on the base or the session](#2026-12-09--pipelines-drift-steps-on-the-signal-base-every-plugin-placed-on-the-base-or-the-session) |
 | 2026-12-09 | [ndm_start names the steps a re-run left stale](#2026-12-09--ndm_start-names-the-steps-a-re-run-left-stale) |
 | 2026-12-09 | [Docs: cleaned recordings by signal base; the limits of pipeline files](#2026-12-09--docs-cleaned-recordings-by-signal-base-the-limits-of-pipeline-files) |
@@ -539,6 +540,30 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-09 — Pipeline tab: a save takes the field being typed in and checks the file as ndm_start will
+
+Two fixes to saving in ndmanager's Pipeline tab.
+
+- **The field being typed in is saved.** A parameter or Run flow field takes its text when the focus leaves it, so a save by shortcut (Ctrl+Alt+P) while typing used to save the old value. A save now takes the field first and gives the focus back.
+- **ndm_start's check runs on save.** After a save, the tab runs `ndm_pipeline.py check` on the file (when it is on `PATH`) and shows in the notice bar anything `ndm_start` would refuse: a loop table one value short, a path that leaves a loop and comes back, a row edge to a missing row. Before, such a file was found only when the run refused it.
+
+`ndmanager --pipeline-check IN OUT` exits 2 and prints the problems when the check refuses OUT.
+
+<details>
+<summary>Details</summary>
+
+- `PipelineDesignerPage::commitEdits()`: a focus-out on the focused field, focus restored.
+- `PipelineDesignerPage::checkSavedFile(path)`: `ndm_pipeline.py` found on `PATH` (run with `python3`, so it need not be executable), 15 s at most.
+- `ParameterView`: both saves call them.
+- From the code audit `claude/rounds-pipeline-audit-2026-12-09`: A4 (the rest) and the focus-out style point.
+
+**Checked.**
+- `test_pipeline_designer_roundtrip.py`: with `ndm_pipeline.py` on `PATH`, a file with a round table one value short is saved with exit 2 and `1 value(s) for 2 round(s)` named; the good file saves with exit 0 (negative control).
+- The focus commit was built, not run in a window.
+
+</details>
+
 
 ## 2026-12-09 — Pipelines: drift steps on the signal base; every plugin placed on the base or the session
 

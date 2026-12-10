@@ -462,7 +462,8 @@ and the per-session plugins (`ndm_ncs2dat`, …) run once per plugin with those
 ([`ndm_start`](../ndmanager-plugins/commands/ndm_start.md), *Limits*).
 
 `ndmanager --pipeline-check IN OUT [PNG]` reads a pipeline file, draws it (to PNG) and writes it
-to OUT, without a window (`QT_QPA_PLATFORM=offscreen`); the load warnings go to stderr.
+to OUT, without a window (`QT_QPA_PLATFORM=offscreen`); the load warnings go to stderr. It exits 2
+when `ndm_pipeline.py check` refuses OUT, as a save in the tab shows it.
 
 ### Sticky-root semantics
 
@@ -496,6 +497,11 @@ independent of the session schema and lets you keep multiple named variants per 
 | **Save Pipeline** | File menu, Pipeline toolbar | Ctrl+Alt+P | `<session>.ndm.default.pipeline` |
 | **Save Pipeline As…** | File menu, Pipeline toolbar | Ctrl+Alt+Shift+P | `<session>.ndm.<name>.pipeline` (prompts for name; asks before overwriting) |
 | **Load Pipeline…** | File menu | — | replaces graph from selected `*.pipeline` file |
+
+A save takes the field being typed in (a parameter, a Run flow field), so Ctrl+Alt+P while typing
+saves what is typed. After a save the tab runs `ndm_pipeline.py check` on the file, when it is on
+`PATH`, and shows in the notice bar anything `ndm_start` would refuse (a loop table one value short,
+a loop a path leaves and comes back to, a row edge to a missing row).
 
 `<session>` is the session file's path without its `.yaml` / `.yml` extension, so
 both saves need a session file of their own: on a document made with **New** or from a

@@ -341,6 +341,16 @@ public:
      *  <session>.ndm.<name>.pipeline is the run's NDM_PIPELINE. */
     QString pipelineFile() const { return currentFile; }
 
+    /** Take the edit in the field that has the focus (a parameter or a Run
+     *  flow field takes its text when the focus leaves it), so a save by
+     *  shortcut while typing saves what is typed.  The focus comes back. */
+    void commitEdits();
+
+    /** Run `ndm_pipeline.py check` (when it is on PATH) on a saved file and
+     *  show what ndm_start would refuse in the notice bar.  Returns the
+     *  problems (empty when none, or when the checker is not found). */
+    QStringList checkSavedFile(const QString& path);
+
     /** Read current graph back as an ordered ProgramInformation list.
      *  Emits nothing — purely a data accessor. */
     QList<ProgramInformation> getPrograms() const;

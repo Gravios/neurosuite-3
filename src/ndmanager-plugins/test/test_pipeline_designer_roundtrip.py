@@ -138,6 +138,17 @@ def main():
               f"templates/pipelines/two-round-cleaning.pipeline loads without repairs and plans its {len(pt)} steps",
               (r.stderr, et))
 
+        # a file ndm_start would refuse (a round table one value short): the save names the problem,
+        # exit 2, when ndm_pipeline.py is on PATH -- as the Pipeline tab's notice does
+        envp = dict(env, PATH=os.pathsep.join([os.path.join(HERE, "..", "scripts"), env.get("PATH", "")]))
+        open(src, "w").write(GRAPH.replace("['4.5', '3.5']", "['4.5']"))
+        r = subprocess.run([nd, "--pipeline-check", src, out], capture_output=True, text=True, env=envp, timeout=120)
+        check(r.returncode == 2 and "ndm_start would refuse it" in r.stderr and "1 value(s) for 2 round(s)" in r.stderr,
+              "saved with a round table one value short: ndm_pipeline.py check's problem named, exit 2", r.stderr)
+        open(src, "w").write(GRAPH)
+        r = subprocess.run([nd, "--pipeline-check", src, out], capture_output=True, text=True, env=envp, timeout=120)
+        check(r.returncode == 0 and "refuse" not in r.stderr, "NEGATIVE CONTROL: the good file saves with exit 0", r.stderr)
+
         # NEGATIVE CONTROL
         open(src, "w").write(GRAPH.replace("['4.5', '3.5']", "['4.5', '3.0']"))
         _, p2, _ = plan(src)
