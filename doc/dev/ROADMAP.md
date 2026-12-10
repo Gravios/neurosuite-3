@@ -106,7 +106,40 @@ outstanding from the Qt 6.4–6.12 work: the per-release matrix covers
 
 ### 📋 planned
 
+#### Pipeline runs: the fix plan of 2026-12-10
+
+From audits 4 and 5 of the pipeline code (`claude/pipeline-code-audit-4-2026-12-10`,
+`-5-` in the project).  Done the same day: the run lock per session (atomic,
+across hosts, pipeline names and killed runs; `ndm_start --unlock`), the
+session's parameter file following whichever copy changed, `ndm_start` typed
+inside the session's directory.  Left, in this order:
+
+- **Conversion steps as plan steps** (decided: the full fix).  The ten
+  per-session plugins (`ndm_ncs2dat` … `ndm_resample`) run before the plan,
+  once per raw piece, by plugin type and with the `programs:` values: a node's
+  own parameters, two nodes of one plugin, rows, loops and gates do not apply,
+  and they leave no line in the run state.  Unroll them in the plan per raw
+  piece (a key per node and piece), with the node's parameters, state lines,
+  and failures that block what depends on them; `ndm status` then names the
+  true first step.  With it an **`overwrite`** parameter on the node (default
+  off: a conversion whose output exists is skipped).  Overwriting the root
+  `.dat` after a cleaning round makes every later step stale: `ndm_start` says
+  so before it does it.  Estimate: 2 sessions.
+- **A scripted test of the Pipeline tab**: a headless driver in ndmanager that
+  performs a list of actions and prints the result, for what is checked by
+  hand or not at all today (folding, the live theme switch, Release gate on a
+  second gate node, a failing save, Save As, deleting nodes and edges).
+  Estimate: 1 session.
+- **Small ones in the tab**: two edges between the same nodes from different
+  rows; the shipped templates instead of the hard-coded presets (which use the
+  deprecated aliases).
+- Not ours to do here: the touchpad fix (ns-0352) on such a device.
+
 #### Cleaning rounds: what is left (2026-12-10)
+
+Agreed on 2026-12-10: all of the list below is to be built as described, and
+**the merged sort is written onto the newest base** (the first of the two ways
+out named there).
 
 From the three audits (`claude/rounds-pipeline-audit-2026-12-09`,
 `claude/rounds-audit-3-neuropixels-roadmap-2026-12-10` in the project):
@@ -123,13 +156,14 @@ From the three audits (`claude/rounds-pipeline-audit-2026-12-09`,
   base with its parent only.
 - **The merged sort has no signal under it**: stage `rounds` sits on round
   1's base, whose `.dat` was carried on and whose `.fil` was retired, so
-  Klusters cannot realign or re-featurize it.  Either the merge goes onto
-  the newest base, or Klusters reads the signal of another base.
+  Klusters cannot realign or re-featurize it.  Decided: the merge goes onto
+  the newest base (not: Klusters reading the signal of another base).
 - **The round files in the contract and the format docs**: `.rnd`, the assign
   manifest (`.rounds.<method>.<g>.<stage>.tsv`), `.lineage`, the stage names
   `r1` / `rounds`.
-- **Per-session plugins and the Plugins tab** still go by plugin type in a
-  pipeline file (documented as limits in `ndm_start.md`).
+- **Per-session plugins** still go by plugin type in a pipeline file: see the
+  fix plan above (conversion steps as plan steps).  The Plugins tab shows one
+  entry per plugin with the first node's values; documented as a limit.
 - A collision keeps only its first unit in the assign stage.
 
 #### Klusters: the edit lock, what is left (2026-11-24)

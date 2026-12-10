@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [Roadmap: the fix plan for pipeline runs and the decisions on the cleaning rounds](#2026-12-10--roadmap-the-fix-plan-for-pipeline-runs-and-the-decisions-on-the-cleaning-rounds) |
 | 2026-12-10 | [ndm_start can be typed inside the session's directory](#2026-12-10--ndm_start-can-be-typed-inside-the-sessions-directory) |
 | 2026-12-10 | [ndm_start: the session's parameter file follows whichever copy changed](#2026-12-10--ndm_start-the-sessions-parameter-file-follows-whichever-copy-changed) |
 | 2026-12-10 | [ndm_start: one run lock per session (atomic, across hosts, pipelines and killed runs)](#2026-12-10--ndm_start-one-run-lock-per-session-atomic-across-hosts-pipelines-and-killed-runs) |
@@ -571,6 +572,24 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — Roadmap: the fix plan for pipeline runs and the decisions on the cleaning rounds
+
+<details><summary>Details</summary>
+
+`doc/dev/ROADMAP.md` records what was agreed on 2026-12-10:
+
+- **Pipeline runs: the fix plan.** Done that day: the run lock, the parameter file rule,
+  `ndm_start` inside the session's directory. Left: conversion steps as plan steps (the
+  full fix, with an `overwrite` parameter), a scripted test of the Pipeline tab, two small
+  fixes in the tab.
+- **Cleaning rounds.** The open list is to be built as described; the merged sort goes onto
+  the newest base.
+
+The Neuropixels decisions of the same day are in fiber-kit's plan (fk-0139).
+
+</details>
+
 
 ## 2026-12-10 — ndm_start can be typed inside the session's directory
 
