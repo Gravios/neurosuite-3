@@ -789,6 +789,37 @@ run_plan()
 			else unset "done_[$key]"; fi
 		done < <(tr '\t' '\037' < "$state")
 	fi
+	# Before anything runs: which steps this run runs again, and that running
+	# a step again replaces its outputs.
+	local again_keys="" n_again=0 _r _b _p _d _l _c
+	if [ "${NDM_RERUN:-0}" = 1 ]
+	then
+		echo_warning "NDM_RERUN=1: every step is run again and REPLACES ITS OUTPUTS in $(basename "$s")/."
+		n_again=1
+	else
+		while IFS=$'\t' read -r key type _r _b _p _d _l dig _c
+		do
+			[ "$type" = ndm_gate ] && continue
+			if [ -n "${done_[$key]-}" ] && [ "${done_[$key]}" != "$dig" ] && [ "${done_[$key]}" != "?" ]
+			then
+				again_keys="$again_keys $key (${type#ndm_}),"; n_again=$((n_again + 1))
+			fi
+		done < "$tmp/steps"
+		[ $n_again -gt 0 ] && echo_warning "$n_again step(s) changed since they ran and are run again, REPLACING THEIR OUTPUTS:${again_keys%,}"
+	fi
+	if [ $n_again -gt 0 ]
+	then
+		echo_warning "  Files that can be made again (.fil, .fet, .lfp, ...) are removed and made anew."
+		echo_warning "  A sort (.clu) is made anew; the one that is there (also a curated one) is kept as <file>.prev, one generation."
+		echo_warning "  A recording (.dat) is set aside as <file>.prev until the new one is made."
+		echo_warning "  To keep a file as it is, copy it away before the run."
+		# at a terminal: five seconds to stop the run before a step is run again
+		if [ -t 1 ]
+		then
+			echo_warning "  Ctrl-C within 5 s stops the run before anything is replaced."
+			sleep 5
+		fi
+	fi
 	while IFS=$'\t' read -r key type rnd basef pfile deps loop dig chain
 	do
 		fail=""

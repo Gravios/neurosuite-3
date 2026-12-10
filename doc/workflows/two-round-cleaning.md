@@ -67,6 +67,13 @@ ndm_gate --release n11@r2 rat01
 ndm_start rat01                           # merge the rounds, strip round 2, then the LFP
 ```
 
+> **Changing a node after it ran deletes files.** When you change a node's parameters and run
+> `ndm_start` again, that step is run again and its outputs are replaced: filtered data, features
+> and the like are removed and made anew, and a sort is made anew with the one that was there
+> (also a curated one) kept as `<file>.prev`. `NDM_RERUN=1` does this for every step. `ndm_start`
+> and `ndm status` warn before it happens
+> ([`ndm_start`](../ndmanager-plugins/commands/ndm_start.md#modes)).
+
 Each run skips the steps the earlier runs finished (`rat01/rat01.ndm.default.state`).
 [`ndm status rat01`](../ndmanager-plugins/commands/ndm.md#ndm-status) shows the stage at any
 time, also while a step runs: *running n9@r1 (klustakwik, round 1 of 2) on rat01-e*, *paused at

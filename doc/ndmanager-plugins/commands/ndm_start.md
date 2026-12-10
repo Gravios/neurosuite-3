@@ -198,6 +198,15 @@ file; nodes are sorted with Kahn's algorithm, ties in file order):
   A first run replaces nothing: an output that is there before the step ever
   ran in this state is kept, as always.
 
+  > **Warning: running a step again deletes files.** Before any step runs,
+  > `ndm_start` names the steps it will run again (with `NDM_RERUN=1`: all of
+  > them) and what becomes of their outputs; at a terminal it then waits five
+  > seconds, in which Ctrl-C stops the run with nothing replaced.
+  > [`ndm status`](ndm.md#ndm-status) and the Pipeline tab's stage line give the
+  > same warning before the run, for the steps whose parameters changed. To
+  > keep a file as it is, copy it away first. A curated sort is not lost (it
+  > becomes `<file>.prev`), but only the last one is kept.
+
   **Stale steps.** A step done before is *stale* when what it was made from is
   no longer what is there. The state records, for each done step, enough to
   tell in every later run:

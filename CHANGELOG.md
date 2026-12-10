@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [ndm_start and ndm status warn before a re-run replaces files](#2026-12-10--ndm_start-and-ndm-status-warn-before-a-re-run-replaces-files) |
 | 2026-12-10 | [ndm_start: a step run again makes its outputs again](#2026-12-10--ndm_start-a-step-run-again-makes-its-outputs-again) |
 | 2026-12-10 | [Pipelines: a step stays stale when what it was made from ran again or was replaced](#2026-12-10--pipelines-a-step-stays-stale-when-what-it-was-made-from-ran-again-or-was-replaced) |
 | 2026-12-10 | [ndm status: a conversion step with nothing to convert says so](#2026-12-10--ndm-status-a-conversion-step-with-nothing-to-convert-says-so) |
@@ -579,6 +580,32 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — ndm_start and ndm status warn before a re-run replaces files
+
+<details><summary>Details</summary>
+
+Asked for after ns-0363, which made a step that is run again replace its outputs. The files
+were named one by one as they were replaced, which is too late to act on.
+
+- **`ndm_start`**, before any step runs: the steps whose parameters changed and that will be
+  run again, by key and plugin ("1 step(s) changed since they ran and are run again,
+  REPLACING THEIR OUTPUTS: n2 (hipass)"); with `NDM_RERUN=1`, that every step is. Then what
+  becomes of the outputs: files that can be made again are removed, a sort is kept as
+  `<file>.prev` (one generation, also a curated one), a recording is set aside until the new
+  one is made. At a terminal it waits five seconds, in which Ctrl-C stops the run with
+  nothing replaced. Without a terminal there is no wait.
+- **`ndm status`**: a `Warning:` line when a step's parameters changed since it ran, saying
+  that the next run replaces its outputs (`--json`: `text.warning`). The Pipeline tab's
+  stage line shows it.
+- **Docs**: a warning block in `ndm_start.md` and on the two-round workflow page.
+
+`test_start_pipeline_rerun_outputs.sh`: the warning names the changed step and comes before
+the step is run; `ndm status` gives it before the run; `NDM_RERUN=1` is warned first;
+negative control: a run in which nothing is run again has no such warning.
+
+</details>
+
 
 ## 2026-12-10 — ndm_start: a step run again makes its outputs again
 

@@ -699,6 +699,11 @@ def print_status(session, directory, template, home, pipeline, pipeline_file, ro
           f"wait for it, or: kill -- -{lock['pgid']}\n")
     elif lock and lock["state"] == "stale" and stage["state"] != "running":
         w("Lock:     left by an ndm_start that is gone; the next run removes it\n")
+    # what the next run will replace
+    n_changed = sum(r["status"] == "changed" for r in rows)
+    if n_changed:
+        w(f"Warning:  the next run runs {n_changed} changed step(s) again and replaces their outputs: files that can be "
+          f"made again are removed, a sort (.clu) is kept as <file>.prev\n")
     w(f"Progress: {stage['done']} of {stage['steps']} steps done")
     extra = [f"{sum(r['status'] == n for r in rows)} {n}" for n in ("stale", "changed", "failed", "missing", "blocked")
              if any(r["status"] == n for r in rows)]
@@ -817,11 +822,12 @@ def status_main(argv):
             print_status(session, directory, template, home, name, pfile, [dict(r) for r in rows], stage,
                          out=head, short=True, lock=lock)
             lines = head.getvalue().splitlines()[1:]
-            text = {"stage": "", "go_on": "", "progress": "", "lock": ""}
+            text = {"stage": "", "go_on": "", "progress": "", "lock": "", "warning": ""}
             cur = None
             for ln in lines:
                 label, rest = ln[:10].strip(), ln[10:]
-                cur = {"Stage:": "stage", "Go on:": "go_on", "Progress:": "progress", "Lock:": "lock"}.get(label, cur)
+                cur = {"Stage:": "stage", "Go on:": "go_on", "Progress:": "progress", "Lock:": "lock",
+                       "Warning:": "warning"}.get(label, cur)
                 if cur:
                     text[cur] += ("\n" if text[cur] else "") + rest.strip()
             result.append({"session": session, "directory": directory, "pipeline": name, "file": pfile,

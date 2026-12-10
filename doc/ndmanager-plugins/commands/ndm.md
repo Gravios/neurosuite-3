@@ -104,6 +104,11 @@ else `default`). In a batch, name the directories as for `ndm_start`
 (`ndm status tpl.yaml day1 day2`): one report per directory. Without directories, every directory
 beside the parameter file in which a run of the pipeline left its state is reported.
 
+A **Warning** line appears when a step's parameters changed since it ran: the next `ndm_start`
+runs it again and **replaces its outputs** (files that can be made again are removed; a sort is
+kept as `<file>.prev`; see [`ndm_start`](ndm_start.md#modes), *A step run again makes its outputs
+again*). `--json` gives it as `text.warning`.
+
 A **Lock** line appears when the session's [run lock](ndm_start.md#modes) is what holds the next
 run back: it is held on another host, an `ndm_start` that is gone left its step running, or it is
 stale (the next run removes it). `--json` gives it as `lock` (`state`: `alive`, `step`, `stale`,

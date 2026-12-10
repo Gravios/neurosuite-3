@@ -24,7 +24,11 @@
 #   * n4's parameter changed, but the step keeps its output: said, the step
 #     stays "changed" in the state and in `ndm status`, and the next run
 #     tries again;
-#   * NDM_RERUN=1: every output is made again.
+#   * NDM_RERUN=1: every output is made again;
+#   * the warning: before any step runs, ndm_start says which steps are run
+#     again and what becomes of their outputs (NDM_RERUN=1: all of them), and
+#     `ndm status` says it before the run; NEGATIVE CONTROL: no warning when
+#     nothing is run again.
 set -u
 SCRIPTS="$(cd "$(dirname "$0")/../scripts" && pwd)"
 python3 -c "import yaml" 2>/dev/null || { echo "SKIPPED: python3 with pyyaml is needed"; exit 0; }
@@ -109,7 +113,7 @@ check $? "first run: the three outputs are made" "rc=$rc
 $out"
 : > "$LOG"
 out=$(start s); rc=$?
-[ $rc = 0 ] && [ ! -s "$LOG" ] && ! echo "$out" | grep -q "replaced\|made again"
+[ $rc = 0 ] && [ ! -s "$LOG" ] && ! echo "$out" | grep -qi "replaced\|made again\|replacing"
 check $? "NEGATIVE CONTROL: a second run makes nothing again" "$out"
 
 # n2's parameter changed
@@ -121,6 +125,13 @@ check $? "n2's parameter changed: the step is run again and s.fil is made again 
 $out"
 [ "$(cat s/s.clu.1)" = "value=a" ] && echo "$out" | grep -q "n3 (ndm_klustakwik): done in an earlier run, from what n2 gave before it ran again: stale"
 check $? "the sort after it is not made again; it is named stale" "$out"
+# the warning comes before any step runs, and names the step
+first=$(echo "$out" | grep -n "REPLACING THEIR OUTPUTS: n2 (hipass)" | cut -d: -f1)
+ran=$(echo "$out" | grep -n "n2 (ndm_hipass): its parameters or base changed" | cut -d: -f1)
+[ -n "$first" ] && [ -n "$ran" ] && [ "$first" -lt "$ran" ] && echo "$out" | grep -q "1 step(s) changed since they ran and are run again" \
+	&& echo "$out" | grep -q "A sort (.clu) is made anew; the one that is there (also a curated one) is kept as <file>.prev" \
+	&& echo "$out" | grep -q "Files that can be made again (.fil, .fet, .lfp, ...) are removed"
+check $? "before any step runs, ndm_start warns that the changed step is run again and replaces its outputs, and how" "$out"
 
 # n3's parameter changed: the sort that was there is kept
 echo "curated by hand" > s/s.clu.1
@@ -136,6 +147,8 @@ pipeline b c d
 : > "$LOG"
 out=$(start s); rc=$?
 st=$(ndm status s)
+echo "$st" | grep -q "^Warning:  the next run runs 1 changed step(s) again and replaces their outputs"
+check $? "ndm status warns of it before the run: the next run replaces the outputs of the changed step" "$st"
 [ "$(cat s/s.strip)" = "value=a" ] && ! grep -q "ndm_stripdat" "$LOG" \
 	&& echo "$out" | grep -q "n4 (ndm_stripdat): run again, but it kept the outputs that were there" \
 	&& echo "$st" | grep -Eq "^    ~ n4 +stripdat .* changed"
@@ -158,8 +171,9 @@ $st"
 echo "left by the run before" > s/s.fil
 out=$(NDM_RERUN=1 start s); rc=$?
 [ "$(cat s/s.fil)" = "value=b" ] && [ "$(cat s/s.clu.1)" = "value=c" ] && [ "$(grep -c "ndm_hipass\|ndm_klustakwik" "$LOG")" = 2 ] \
-	&& echo "$out" | grep -q "n4 (ndm_stripdat): run again, but it kept the outputs"
-check $? "NDM_RERUN=1: the outputs are made again (they used to be kept); the step with a rule of its own keeps its output, said" "$(cat "$LOG")
+	&& echo "$out" | grep -q "n4 (ndm_stripdat): run again, but it kept the outputs" \
+	&& echo "$out" | grep -q "NDM_RERUN=1: every step is run again and REPLACES ITS OUTPUTS in s/"
+check $? "NDM_RERUN=1: warned first; the outputs are made again (they used to be kept); the step with a rule of its own keeps its output, said" "$(cat "$LOG")
 $out"
 
 # NEGATIVE CONTROL: an output found by a first run is kept
