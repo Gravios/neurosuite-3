@@ -2011,17 +2011,61 @@ void PipelineDesignerPage::populateInspector(const QString& id)
         "QLineEdit:focus{border-color:#4a9eff;}";
     const QString lblStyle = "color:#4a6080;font-size:9px;letter-spacing:1px;";
 
+    // What the loop table sets for this node, per round ("<id>.<param>").
+    QVector<QPair<QString, QStringList>> perRound;
+    for (const PipelineLoop& l : loops) {
+        if (!l.nodes.contains(node->id)) continue;
+        const QString prefix = node->id + QLatin1Char('.');
+        for (const auto& t : l.table)
+            if (t.first.startsWith(prefix)) perRound.append({ t.first.mid(prefix.size()), t.second });
+    }
+    auto roundValues = [](const QStringList& vals) {
+        QStringList shown;
+        for (const QString& v : vals) shown << (v.isEmpty() ? QStringLiteral("''") : v);
+        return shown.join(QStringLiteral(" | "));
+    };
+
     for (const auto& pv : node->params) {
         auto* lbl = new QLabel(pv.first.toUpper());
         lbl->setStyleSheet(lblStyle);
         auto* ed = new QLineEdit(pv.second);
         ed->setStyleSheet(editStyle);
+        ed->setCursorPosition(0);           // a long value shows its start, not its end
+        QString tip = pv.second;
+        for (const auto& t : perRound)
+            if (t.first == pv.first) {
+                lbl->setText(pv.first.toUpper() + QStringLiteral(" ⟳"));
+                tip = tr("%1\nSet per round by the loop table: %2").arg(pv.second, roundValues(t.second));
+            }
+        ed->setToolTip(tip);
         connect(ed, &QLineEdit::editingFinished, this, &PipelineDesignerPage::onParamEdited);
+        connect(ed, &QLineEdit::editingFinished, ed, [ed]() { ed->setCursorPosition(0); });
         inspForm->addRow(lbl, ed);
         paramEdits.append(ed);
     }
 
-    if (node->params.isEmpty()) {
+    // Parameters the node does not list but the loop table sets: shown
+    // (read-only; they are edited in the loop table below), not hidden.
+    int tableOnly = 0;
+    for (const auto& t : perRound) {
+        bool listed = false;
+        for (const auto& pv : node->params) if (pv.first == t.first) { listed = true; break; }
+        if (listed) continue;
+        ++tableOnly;
+        auto* lbl = new QLabel(t.first.toUpper() + QStringLiteral(" ⟳"));
+        lbl->setStyleSheet(lblStyle);
+        auto* ed = new QLineEdit(roundValues(t.second));
+        ed->setObjectName(QStringLiteral("loopTableParam"));
+        ed->setReadOnly(true);
+        ed->setStyleSheet(
+            "QLineEdit{background:#0d1117;border:1px dashed #2a3650;color:#94a3b8;"
+            "padding:3px 6px;font-size:11px;font-family:monospace;border-radius:3px;}");
+        ed->setCursorPosition(0);
+        ed->setToolTip(tr("One value per round, set by the loop table (Run flow, below)."));
+        inspForm->addRow(lbl, ed);
+    }
+
+    if (node->params.isEmpty() && tableOnly == 0) {
         auto* noParam = new QLabel(tr("No configurable parameters"));
         noParam->setStyleSheet("color:#2a3a4a;font-size:10px;font-style:italic;padding:4px 0;");
         inspForm->addRow(noParam);

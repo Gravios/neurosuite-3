@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [Pipeline tab: the inspector shows what the loop table sets for a node](#2026-12-10--pipeline-tab-the-inspector-shows-what-the-loop-table-sets-for-a-node) |
 | 2026-12-10 | [Pipeline tab: zoom, fit to the graph, horizontal panning](#2026-12-10--pipeline-tab-zoom-fit-to-the-graph-horizontal-panning) |
 | 2026-12-10 | [Two-round template: nodes laid out without overlap](#2026-12-10--two-round-template-nodes-laid-out-without-overlap) |
 | 2026-12-09 | [Docs: outdated names of the cleaned recordings, exit status 12, entry pages and glossary](#2026-12-09--docs-outdated-names-of-the-cleaned-recordings-exit-status-12-entry-pages-and-glossary) |
@@ -550,6 +551,25 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — Pipeline tab: the inspector shows what the loop table sets for a node
+
+<details><summary>Details</summary>
+
+The Pipeline tab's inspector listed only the parameters a node carries itself. A parameter
+that only the loop's table sets for it (the two-round template's `n12.cluStage`) was not
+shown on the node at all, so *Strip DAT* looked as if it ran the same way in both rounds.
+
+- A parameter the loop table sets is marked **⟳** in the node's parameter list; its tooltip
+  gives the per-round values.
+- One the node does not list is shown too, read-only and with a dashed border, with its
+  values per round (`'' | r1`). It is edited in the loop table, as before.
+- A long value (a gate's note) shows its start, not its end, and its full text as tooltip.
+
+Checked by hand in a window (Xvfb) on the template: *Strip DAT* shows `CLUSTAGE ⟳  '' | r1`.
+
+</details>
+
 
 ## 2026-12-10 — Pipeline tab: zoom, fit to the graph, horizontal panning
 

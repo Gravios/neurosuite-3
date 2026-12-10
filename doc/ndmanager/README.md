@@ -459,6 +459,11 @@ reach its plugin, so two nodes of one plugin can differ (two *PCA* nodes, `stder
 | **Base** | The [signal base](../ndmanager-plugins/commands/ndm_lineage.md) it runs on: `root`, `current` or a lineage (`e`, `es1`); empty = the step's default. |
 | **Loop** | The id of the loop the node is in. Nodes with the same id form one loop, drawn as a dashed frame; its **rounds** and its per-round values (`n4.thresholdFactor = 4.5 \| 3.5`, one per line) are edited from any of its nodes. |
 
+A parameter the loop's table sets for the selected node is marked **⟳** in its parameter list,
+with the per-round values in its tooltip. One the node does not list itself (the template's
+`n12.cluStage`) is shown there too, read-only, with its values per round (`'' | r1`); it is edited
+in the loop table.
+
 A **Gate** node (*Control* in the palette, [`ndm_gate`](../ndmanager-plugins/commands/ndm_gate.md))
 pauses the run until curation is done; its **Release gate** button releases every key of that
 gate that is waiting, in the gates of the pipeline on screen (`<session>.ndm.<name>.gates`, `<name>` from the file last loaded or saved; `default` before).
