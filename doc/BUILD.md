@@ -89,6 +89,12 @@ cmake --build build
 cmake --install build            # or: sudo cmake --install build
 ```
 
+Configure and build with no conda environment (also not `base`) and no other
+virtual environment active: CMake otherwise finds the environment's Qt,
+yaml-cpp and OpenMP and writes its library directory into the programs. See
+[INSTALL.md](INSTALL.md#before-you-build-leave-conda-and-other-environments)
+for the check and for `-DCMAKE_IGNORE_PREFIX_PATH`.
+
 Use Ninja. Configure puts every compile step into a job pool and every link
 step into another, sized from the installed memory (`NS_JOB_POOLS`, §3), so a
 full build never starts more jobs than fit, whatever `-j` it is given. The
@@ -416,6 +422,7 @@ install`" for a Linux build.
 | Symptom | Fix |
 |---|---|
 | Windows: `Could not find a configuration file for package "Qt6" that is compatible with requested version "6.4"`, the file it lists marked `(64bit)`; the configure log shows `…\bin\Hostx86\x86\cl.exe` | a 32-bit configure, not a Qt problem: the prompt set up the x86 compiler (a plain cmd window or the "Developer Command Prompt"), and Qt for MSVC is 64-bit. Open the **x64 Native Tools Command Prompt for VS 2022** (or run `vcvars64.bat`), **delete the build directory** (its cache keeps the x86 compiler), and configure again; the log should show `Hostx64\x64\cl.exe`. Since 2026-12-07 the configure stops right after `project()` with this message |
+| `Cannot generate a safe runtime search path for target …`, with a directory under `anaconda3`, `miniconda3` or a `venv`; or a program that loads the wrong Qt / OpenMP at start | configured inside conda or another environment. `conda deactivate` (until `echo "$CONDA_PREFIX"` is empty), or pass `-DCMAKE_IGNORE_PREFIX_PATH="$HOME/anaconda3"`, and configure into a **new build directory** (the old cache keeps the paths). `ldd build/src/ndmanager/src/ndmanager \| grep -i conda` must print nothing |
 | `Could NOT find Qt6` | install `qt6-base-dev` (+ `qt6-tools-dev`, `libqt6svg6-dev`), or pass `-DQt6_DIR=…/lib/cmake/Qt6` |
 | CUDA toolkit not found but wanted | put `nvcc` on PATH or pass `-DCMAKE_CUDA_COMPILER=/usr/local/cuda/bin/nvcc` |
 | SYCL backend not built | configure with `-DCMAKE_CXX_COMPILER=icpx -DCMAKE_C_COMPILER=icx` at the top level (§4) |

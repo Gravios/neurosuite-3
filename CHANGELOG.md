@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [docs: build outside conda and other virtual environments](#2026-12-10--docs-build-outside-conda-and-other-virtual-environments) |
 | 2026-12-10 | [NS_INSTALL_DEPS installs what the man pages need (xsltproc, docbook-xsl-ns)](#2026-12-10--ns_install_deps-installs-what-the-man-pages-need-xsltproc-docbook-xsl-ns) |
 | 2026-12-10 | [ndm_start and ndm status warn before a re-run replaces files](#2026-12-10--ndm_start-and-ndm-status-warn-before-a-re-run-replaces-files) |
 | 2026-12-10 | [ndm_start: a step run again makes its outputs again](#2026-12-10--ndm_start-a-step-run-again-makes-its-outputs-again) |
@@ -581,6 +582,20 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — docs: build outside conda and other virtual environments
+
+The install instructions now say to configure and build with no conda
+environment (also not `base`) and no other virtual environment active. Such an
+environment brings its own Qt, yaml-cpp and OpenMP; CMake finds those, warns
+`Cannot generate a safe runtime search path`, and writes the environment's
+library directory into the programs. `doc/INSTALL.md` has a new section before
+the platform steps (why, `conda deactivate`, `-DCMAKE_IGNORE_PREFIX_PATH`, the
+need for a new build directory, the `ldd` check), the Linux and macOS commands
+start with `conda deactivate`, and the symptom is in the troubleshooting tables
+of `INSTALL.md` and `BUILD.md`. The README quick start has one line on it.
+Documentation only.
+
 
 ## 2026-12-10 — NS_INSTALL_DEPS installs what the man pages need (xsltproc, docbook-xsl-ns)
 

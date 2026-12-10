@@ -18,9 +18,44 @@ works. See [gpu/README.md](gpu/README.md).
 
 ---
 
+## Before you build: leave conda and other environments
+
+Configure and build from a shell with **no conda environment and no other
+virtual environment active**: conda (also its `base` environment, which many
+installs activate in every new shell), mamba / micromamba, a Python `venv`,
+Spack, Nix or an environment module that puts its own libraries first.
+
+```bash
+conda deactivate          # repeat until the prompt no longer shows "(base)" or an environment name
+echo "$CONDA_PREFIX"      # must print an empty line
+```
+
+Such an environment brings its own copies of Qt, yaml-cpp, OpenMP and other
+libraries. CMake finds those instead of the system packages and writes the
+environment's library directory (for example `~/anaconda3/lib`) into the
+programs. The configure step then prints `Cannot generate a safe runtime search
+path for target …`, and the installed programs can load the wrong Qt or OpenMP
+when they start, or stop working once the environment changes.
+
+- If the environment cannot be left, tell CMake to ignore it:
+  `-DCMAKE_IGNORE_PREFIX_PATH="$HOME/anaconda3"` (the directory `conda info --base` prints).
+- A build directory configured inside an environment keeps the paths it found.
+  Configure into a new, empty build directory afterwards; configuring again
+  over the old one is not enough.
+- Windows: use the Visual Studio (or oneAPI) prompt named below, not an
+  "Anaconda Prompt", and not a prompt in which `conda activate` has run.
+- Check: `ldd build/src/ndmanager/src/ndmanager | grep -i -e conda -e venv`
+  prints nothing for a clean build (macOS: `otool -L` in place of `ldd`).
+
+The Python packages some `ndm_*` steps need at run time are a separate matter
+and may live in an environment; this section is about the build only.
+
+---
+
 ## Linux
 
 ```bash
+conda deactivate 2>/dev/null   # no conda or other environment during the build (see above)
 sudo apt install cmake ninja-build
 git clone https://github.com/Gravios/neurosuite-3.git
 cd neurosuite-3
@@ -203,6 +238,7 @@ The Windows Klusters and NeuroScope open the sessions WSL2 produces.
 | `dumpbin not on PATH` warning during the install | Run `cmake --install` from the Visual Studio (or oneAPI) prompt. |
 | `Could not locate a manifest (vcpkg.json)` | An old install script met Visual Studio's own vcpkg: update the checkout, or pass `-VcpkgRoot C:\vcpkg`. |
 | `icx` / `sycl-ls` not recognized | Use the oneAPI command prompt. |
+| `Cannot generate a safe runtime search path for target …` during configure, a path under `anaconda3`, `miniconda3` or a `venv` in the list | The build was configured inside conda or another environment: leave it and configure into a new build directory ([above](#before-you-build-leave-conda-and-other-environments)). |
 
 Further detail: [BUILD.md](BUILD.md) (options, presets, `-DNS_INSTALL_DEPS=ON`
 on Windows) and the [ndmanager-plugins Windows notes](ndmanager-plugins/install/windows.md).
@@ -214,6 +250,7 @@ on Windows) and the [ndmanager-plugins Windows notes](ndmanager-plugins/install/
 With [Homebrew](https://brew.sh) installed:
 
 ```bash
+conda deactivate 2>/dev/null   # no conda or other environment during the build (see above)
 brew install cmake ninja
 git clone https://github.com/Gravios/neurosuite-3.git
 cd neurosuite-3

@@ -45,6 +45,7 @@ cmake --install build
 ```
 
 - With Ninja (`-G Ninja`) the build runs only as many jobs at once as the memory holds. With the default Makefile generator, give a job count (`cmake --build build -j 4`): a bare `--parallel` there starts every job at once and can make the machine stop responding.
+- Build with no conda environment (also not `base`) and no other virtual environment active (`conda deactivate`): CMake otherwise picks up the environment's libraries and the programs may not start. Details: [INSTALL.md](doc/INSTALL.md#before-you-build-leave-conda-and-other-environments).
 - `-DNS_INSTALL_DEPS=ON` installs the required packages (apt, Homebrew, vcpkg); leave it out to manage them yourself. On Windows, `install-deps-windows.bat` installs the compiler, the libraries (vcpkg) and Qt, and the install puts the programs on your `PATH`.
 - Build types, GPU backends, skipping a component (`-DNS_SKIP_KILOKLUSTAKWIK=ON`), sanitizers and reproducing CI: [BUILD.md](doc/BUILD.md). Each platform step by step: [INSTALL.md](doc/INSTALL.md).
 
