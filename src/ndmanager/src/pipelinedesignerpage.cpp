@@ -589,23 +589,39 @@ void PipelineCanvas::drawNode(QPainter& p, const PipelineNode& n)
     labFont.setPointSizeF(8.5);
     labFont.setWeight(QFont::Bold);
     p.setFont(labFont);
-    p.drawText(QRectF(r.x() + 12, r.y() + HBAR + 5, NW - 24, 18),
+    // the node's id (what the loop table and `ndm status` call it) and the
+    // rounds it runs in, right of the label
+    QString tag = n.type == kRootType ? QString() : n.id;
+    if (!n.rounds.isEmpty()) tag += QStringLiteral(" · r") + QString(n.rounds).replace(QLatin1Char(' '), QString());
+    QFont tagFont = p.font();
+    tagFont.setPointSizeF(6.5);
+    tagFont.setWeight(QFont::Normal);
+    const qreal tagW = tag.isEmpty() ? 0.0 : QFontMetricsF(tagFont).horizontalAdvance(tag) + 6.0;
+    p.drawText(QRectF(r.x() + 12, r.y() + HBAR + 5, NW - 24 - tagW, 18),
                Qt::AlignLeft | Qt::AlignVCenter,
-               p.fontMetrics().elidedText(label, Qt::ElideRight, int(NW - 24)));
+               p.fontMetrics().elidedText(label, Qt::ElideRight, int(NW - 24 - tagW)));
+    if (!tag.isEmpty()) {
+        p.setFont(tagFont);
+        p.setPen(tc(QColor(0x7a, 0x8c, 0xa5)));
+        p.drawText(QRectF(r.right() - 10 - tagW, r.y() + HBAR + 5, tagW, 18),
+                   Qt::AlignRight | Qt::AlignVCenter, tag);
+    }
 
     p.setPen(tc(QColor(0x50, 0x65, 0x80)));
     QFont subFont = p.font();
     subFont.setPointSizeF(7.0);
     subFont.setWeight(QFont::Normal);
     p.setFont(subFont);
-    // the type, then what the run flow says about the node
-    QString sub = n.type;
-    // two nodes of one step usually differ by method: show it
-    for (const auto& pv : n.params)
-        if (pv.first == QLatin1String("method") && !pv.second.isEmpty())
-            sub += QStringLiteral("  · ") + pv.second;
-    if (!n.rounds.isEmpty()) sub += QStringLiteral("  · round %1").arg(n.rounds);
-    if (!n.base.isEmpty())   sub += QStringLiteral("  · base %1").arg(n.base);
+    // What tells two nodes of one plugin apart, as `ndm status` shows it: the
+    // method, or the profile and what it overrides (three fiber-kit nodes:
+    // best / rounds FK_ROUNDS_DO=assign / rounds FK_ROUNDS_DO=merge).  The
+    // plugin's name only when there is nothing else to say.
+    QStringList what;
+    for (const char* name : { "method", "profile", "profileOverrides", "waitFor" })
+        for (const auto& pv : n.params)
+            if (pv.first == QLatin1String(name) && !pv.second.isEmpty()) what << pv.second;
+    QString sub = what.isEmpty() ? n.type : what.join(QStringLiteral(" · "));
+    if (!n.base.isEmpty()) sub += QStringLiteral("  · base %1").arg(n.base);
     p.drawText(QRectF(r.x() + 12, r.y() + HBAR + 22, NW - 24, 14),
                Qt::AlignLeft | Qt::AlignVCenter,
                p.fontMetrics().elidedText(sub, Qt::ElideRight, int(NW - 24)));

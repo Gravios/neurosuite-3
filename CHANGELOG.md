@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [Pipeline tab: nodes show what tells them apart, their id and their rounds](#2026-12-10--pipeline-tab-nodes-show-what-tells-them-apart-their-id-and-their-rounds) |
 | 2026-12-10 | [Pipeline tab: loads and saves a pipeline file kept in the session directory](#2026-12-10--pipeline-tab-loads-and-saves-a-pipeline-file-kept-in-the-session-directory) |
 | 2026-12-10 | [Pipeline tab: Release gate on a second gate node used the first node's id](#2026-12-10--pipeline-tab-release-gate-on-a-second-gate-node-used-the-first-nodes-id) |
 | 2026-12-10 | [Pipeline tab: refused value under the light theme, loop table on leaving a loop, atomic save](#2026-12-10--pipeline-tab-refused-value-under-the-light-theme-loop-table-on-leaving-a-loop-atomic-save) |
@@ -563,6 +564,26 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — Pipeline tab: nodes show what tells them apart, their id and their rounds
+
+<details><summary>Details</summary>
+
+First of the planned features (`doc/design/pipeline-tab-ux.md`, B2). Two nodes of one plugin
+looked the same on the canvas: the template's three *fiber-kit* nodes all read
+`ndm_fiber-kit · round 2`, and the node ids the loop table uses (`n4`, `n12`) were nowhere.
+
+- **Subtitle.** Under its name a node shows what tells it apart, as `ndm status` does: its
+  `method`, or its `profile` and `profileOverrides`; a gate its `waitFor`. The three nodes
+  now read `best`, `rounds · FK_ROUNDS_DO=assign; …` and `rounds · FK_ROUNDS_DO=merge`. The
+  plugin's name is shown only when there is nothing else (it is in the tooltip and the
+  inspector).
+- **Id and rounds.** Right of the name: the node's id and the rounds it runs in (`n14 · r2`).
+
+Checked by hand in a window on the template.
+
+</details>
+
 
 ## 2026-12-10 — Pipeline tab: loads and saves a pipeline file kept in the session directory
 

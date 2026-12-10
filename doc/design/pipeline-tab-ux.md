@@ -34,7 +34,7 @@ What the pass showed, still open:
 
 1. The tab shows the design only. Nothing on it says whether the pipeline ran, where it
    stopped or what to do next; that is on the command line (`ndm status`).
-2. Two nodes of one plugin look the same (three *fiber-kit* nodes: sort, assign, merge).
+2. *(done 2026-12-10)* Two nodes of one plugin look the same (three *fiber-kit* nodes: sort, assign, merge).
    A node's subtitle shows `method`, not what tells these apart (the profile and its overrides).
 3. The loop table and the rows are typed as text (`n4.thresholdFactor = 4.5 | 3.5`,
    `method=standard; ...`). The node ids in the table (`n4`, `n12`) are not shown on the nodes.
@@ -96,7 +96,7 @@ gives the stage, the command to go on and every step's status, also as `--json`.
 | # | Feature | Size |
 |---|---|---|
 | B1 | **Templates instead of presets.** The combo lists `templates/pipelines/*.pipeline` (first comment line as tooltip); a session without a pipeline file opens on "Start from a template". The hard-coded presets go. | S |
-| B2 | **Node subtitles that tell nodes apart**: method, or profile and overrides (as `ndm status` shows), plus a round badge (`r1`, `r2`) and the node id. | S |
+| B2 | *(done 2026-12-10)* **Node subtitles that tell nodes apart**: method, or profile and overrides (as `ndm status` shows), plus a round badge (`r1`, `r2`) and the node id. | S |
 | B3 | **Typed parameters.** A choice for enumerated values (`method`, `subtractionMode`, `waitFor`), a checkbox for booleans, the default as grey placeholder, the catalog's help as tooltip, and *Add parameter* from the catalog (`parametercatalog.inc` has all of this). | M |
 | B4 | **Workflow lanes.** Three light bands behind the nodes (Raw `.dat`, Spike ELT, Curation rounds), named as in `doc/workflows/`; the palette gets a search field. | M |
 
