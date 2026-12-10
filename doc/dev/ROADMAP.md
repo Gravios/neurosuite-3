@@ -64,6 +64,19 @@ Started 2026-11-23 on the user's workstation: the flag steps wrote the mask
 by the score, 8,099 with another detection within 26 samples); the sort was
 running when this was written.  Estimate: 1 session once the run is back.
 
+**Two-round cleaning on a real session.**
+The cleaning rounds (signal bases, `ndm_lineage`, the looping pipeline file,
+`ndm_gate`, in-place `ndm_stripdat`, fiber-kit's `fiber-rounds`; CHANGELOG
+2026-12-09 → 12-10) were checked on stand-in steps and synthetic groups only.
+First run: `templates/pipelines/two-round-cleaning.pipeline` on 0316 group 7
+or 8, start to finish, with real curation at both gates.  To read off it: the
+share of round 2's spikes `fiber-rounds` gives to round-1 units and how many
+of those the curator takes back; the residue cluster's size; the ISIs the
+merge makes across the rounds; the time of assign on a full group; disk use
+at each stage against the two-recordings limit.  The Pipeline tab's new
+fields (rounds, rows, Release gate, the save check) get their first pass in a
+window in the same session.  Estimate: 1–2 sessions.
+
 **Make the CI `-Wshadow` warnings a hard gate.**
 CI exists (`.github/workflows/ci-linux.yml`, Ubuntu 24.04 / 25.10 / 26.04 /
 26.10, CPU, Qt6) and builds
@@ -80,6 +93,32 @@ outstanding from the Qt 6.4–6.12 work: the per-release matrix covers
 ## Soon
 
 ### 📋 planned
+
+#### Cleaning rounds: what is left (2026-12-10)
+
+From the three audits (`claude/rounds-pipeline-audit-2026-12-09`,
+`claude/rounds-audit-3-neuropixels-roadmap-2026-12-10` in the project):
+
+- **A recorded pointer to the curated sort** of each base and group, written
+  into `<session>.lineage` when a gate is released, and read by `ndm_stripdat`
+  and fiber-kit's assign and merge.  Today the strip reads `cluStage`, and
+  fiber-kit takes the assign stage or the newest `.clu` that fits.
+- **One lineage reader for both repositories.**  fiber-kit parses a base's
+  name on its own (`parent_base`) and accepts names `ndm_lineage` would not.
+  With it, `ndm_lineage` as an importable module (one `python3` per call from
+  bash today).
+- **More than two rounds as one sort.**  `fiber-rounds --do merge` joins a
+  base with its parent only.
+- **The merged sort has no signal under it**: stage `rounds` sits on round
+  1's base, whose `.dat` was carried on and whose `.fil` was retired, so
+  Klusters cannot realign or re-featurize it.  Either the merge goes onto
+  the newest base, or Klusters reads the signal of another base.
+- **The round files in the contract and the format docs**: `.rnd`, the assign
+  manifest (`.rounds.<method>.<g>.<stage>.tsv`), `.lineage`, the stage names
+  `r1` / `rounds`.
+- **Per-session plugins and the Plugins tab** still go by plugin type in a
+  pipeline file (documented as limits in `ndm_start.md`).
+- A collision keeps only its first unit in the assign stage.
 
 #### Klusters: the edit lock, what is left (2026-11-24)
 
@@ -276,8 +315,56 @@ interpolation's edge samples).  Estimate: 1 session.
 - `analysis/cluster-253-two-cells` in the project is wrong about the split
   (the user separated the two cells by hand in the story space); to be
   corrected from his `.clu`.
-- High-density probes: `docs/neuropixels-plan.md` in fiber-kit is a plan
-  only; nothing in it is built.
+- High-density probes: see "High-density probes (Neuropixels):
+  neurosuite-3's share" below.
+
+#### High-density probes (Neuropixels): neurosuite-3's share (2026-12-10)
+
+The design is fiber-kit's `docs/neuropixels-plan.md` (tiles as channel
+groups, a spike sorted in one tile, a linker across tiles, a drift field).
+Nothing of it is built on either side, and no Neuropixels recording is in the
+project.  Here already: the `.pca` reader takes more than 64 channels, and
+`ndm_pca_multichannel` has `neuropixels1` / `neuropixels2` templates.
+
+neurosuite-3's pieces, in the order they unblock the rest (plan, section 7):
+
+1. **A converter** from SpikeGLX (`.bin` + `.meta`) and Open Ephys to `.dat`,
+   writing the site selection as a `.probe` file and `probes:` entry (the
+   pattern of `ndm_plx2dat`).  Nothing can be tested before it.  It is a
+   session step (`SESSION_STEPS` in `ndm_pipeline.py`; the placement test
+   asks for the choice).
+2. **The sample-offset correction** for Neuropixels 1.0 (channels of one ADC
+   are sampled in turn), before the high-pass.  It changes the signal, so it
+   needs a lineage code; `c`, `a`, `w` are reserved for other steps.
+3. **The tile generator** in ndmanager: `channelGroups` with `tile:` keys,
+   on request.  A new session-schema version.
+4. **Detection once per event**, with the centroid, the tile and the border
+   band, in a transient pass that writes the sparse filtered file, the noise
+   snippets and the artifact mask.
+5. **Klusters on the sparse filtered file** (realign, re-featurize), and on
+   groups of 10–16 channels.
+6. **`contract.yaml`**: the tile keys, `.tanchors`, `.tcells`, the sparse
+   filtered file.  The plan predates contract 7 and plugin protocol 2.
+
+Where the plan meets the cleaning rounds (decisions in the plan's section
+10; all open):
+
+- `ndm_stripdat` subtracts on the group's channels.  A tile's group is
+  narrower than a cell's footprint, so the subtraction has to run once per
+  event on the rows around the spike, not per tile.
+- The filtered data of a base are stale once the base is subtracted in
+  place: one transient pass per round, and a rule for what of a base outlives
+  its strip (`retireFil` today removes the whole `.fil`).
+- The drift steps run on the current signal base; the drift field that
+  places a spike in a tile has to be one for all rounds.
+- `ndm_lfp` on the cleaned base gives nothing on Neuropixels 1.0, whose
+  spike band carries no LFP (a separate 2.5 kHz stream).
+- Steps, gates and the run state are per session; a shank has 48–96 tiles.
+  Either a node fans out over groups, as it does over rows, or one
+  `ndm_fiber-kit` node owns the tile loop.
+
+First step without new data: the plan's phase 0 and 0b on the reference
+octrode group (two tiles, then two-round cleaning across them).
 
 **One write path for the session YAML.**
 All three GUIs read and write the session `.yaml` through libklustersshared,

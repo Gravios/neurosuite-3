@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-09 | [Roadmap: the cleaning rounds and neurosuite-3's share of the Neuropixels plan](#2026-12-09--roadmap-the-cleaning-rounds-and-neurosuite-3s-share-of-the-neuropixels-plan) |
 | 2026-12-09 | [Redoing a round: the newer recording goes first; the lineage marks a base made again](#2026-12-09--redoing-a-round-the-newer-recording-goes-first-the-lineage-marks-a-base-made-again) |
 | 2026-12-09 | [ndm_start: a stale step stays stale across runs; the gate after a re-run step closes again](#2026-12-09--ndm_start-a-stale-step-stays-stale-across-runs-the-gate-after-a-re-run-step-closes-again) |
 | 2026-12-09 | [ndm_stripdat: subtract a curated stage (cluStage); round 2 of the template strips r1](#2026-12-09--ndm_stripdat-subtract-a-curated-stage-clustage-round-2-of-the-template-strips-r1) |
@@ -545,6 +546,17 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-09 — Roadmap: the cleaning rounds and neurosuite-3's share of the Neuropixels plan
+
+The roadmap (`doc/dev/ROADMAP.md`) now holds the cleaning rounds and neurosuite-3's share of the high-density probe work. Before, the rounds were in no roadmap, and the probes were one line pointing at fiber-kit's plan.
+
+- **Next:** the two-round template on a real session (0316 group 7 or 8), with what to read off it.
+- **Planned:** what the three audits left open in the rounds (a recorded pointer to the curated sort, one lineage reader, more than two rounds, the merged sort's missing signal, the round files in the contract).
+- **Considered:** the six pieces of fiber-kit's Neuropixels plan that are neurosuite-3's, in the order they unblock the rest (the converter first), and the five places where that plan meets the cleaning rounds.
+
+No code changes. From the audit `claude/rounds-audit-3-neuropixels-roadmap-2026-12-10`.
+
 
 ## 2026-12-09 — Redoing a round: the newer recording goes first; the lineage marks a base made again
 
