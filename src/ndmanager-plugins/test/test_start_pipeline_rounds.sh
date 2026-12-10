@@ -247,6 +247,26 @@ PY
 done
 python3 "$SCRIPTS/ndm_pipeline.py" plan tpl.ndm.default.pipeline >/dev/null 2>&1
 check $? "NEGATIVE CONTROL: the file itself plans" ""
+
+# a loop-table entry for a parameter the node does not list reaches the step (it was dropped)
+cat > tbl.pipeline <<'PIPE'
+nodes:
+  - {id: n1, type: ndm_start}
+  - {id: n2, type: ndm_stripdat, params: {method: stderiv}}
+edges:
+  - {from: n1, to: n2}
+loops:
+  - {id: L1, rounds: 2, nodes: [n2], table: {n2.cluStage: ['', r1], n2.method: [a, b]}}
+PIPE
+tp=$(python3 "$SCRIPTS/ndm_pipeline.py" plan tbl.pipeline | python3 -c "
+import sys, json
+for l in sys.stdin:
+    s = json.loads(l)
+    if s['key'] == 'n2@r2':
+        print(dict(s['params']))")
+[ "$tp" = "{'method': 'b', 'cluStage': 'r1'}" ]
+check $? "a loop table sets a parameter the node does not list (n2.cluStage r1 in round 2), and one it does (method)" "$tp"
+rm -f tbl.pipeline
 rm -f bad.pipeline
 
 # NEGATIVE CONTROL: no pipeline file, the in-YAML graph: programs: values

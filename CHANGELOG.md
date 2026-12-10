@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-09 | [Pipelines: a loop table sets parameters the node does not list](#2026-12-09--pipelines-a-loop-table-sets-parameters-the-node-does-not-list) |
 | 2026-12-09 | [Two-round template: round 2 given to round 1's units and the rounds merged (fiber-rounds)](#2026-12-09--two-round-template-round-2-given-to-round-1s-units-and-the-rounds-merged-fiber-rounds) |
 | 2026-12-09 | [Pipeline tab: a save takes the field being typed in and checks the file as ndm_start will](#2026-12-09--pipeline-tab-a-save-takes-the-field-being-typed-in-and-checks-the-file-as-ndm_start-will) |
 | 2026-12-09 | [Pipelines: drift steps on the signal base; every plugin placed on the base or the session](#2026-12-09--pipelines-drift-steps-on-the-signal-base-every-plugin-placed-on-the-base-or-the-session) |
@@ -541,6 +542,20 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-09 — Pipelines: a loop table sets parameters the node does not list
+
+A pipeline loop's table now sets a parameter that its node does not list. Before, `table: {n12.cluStage: ['', r1]}` was dropped without a word when `n12` had no `cluStage` of its own, so a per-round value reached the step only if the node already declared the parameter. Row values were taken that way already.
+
+<details>
+<summary>Details</summary>
+
+- `ndm_pipeline.py` `plan`: after the node's parameters and its row's, each `table` entry of the node's loop that is not among them is added with its round's value.
+
+**Checked.** `test_start_pipeline_rounds.sh`: a table entry for a parameter the node does not list reaches round 2's step; the other entry, for one the node lists, still does. Without the fix the check fails.
+
+</details>
+
 
 ## 2026-12-09 — Two-round template: round 2 given to round 1's units and the rounds merged (fiber-rounds)
 

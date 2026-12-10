@@ -337,6 +337,11 @@ def plan(nodes, edges, loops):
                     for name, val in row.items():          # row values the node does not list
                         if name not in {p[0] for p in params}:
                             params.append([name, val])
+                    if lp is not None:                     # and the loop table's
+                        for tk, vals in lp["table"].items():
+                            tn, _, name = tk.partition(".")
+                            if tn == nid and name not in {p[0] for p in params}:
+                                params.append([name, vals[rnd - 1]])
                     i = {"key": key, "node": nid, "type": node["type"], "params": params,
                          "round": rnd if lp is not None else 0, "rows": rpath,
                          "own_row": k if node["rows"] else None,
