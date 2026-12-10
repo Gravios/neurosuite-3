@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [Pipeline tab: the run on the canvas (stage line, a mark per round, Release gate)](#2026-12-10--pipeline-tab-the-run-on-the-canvas-stage-line-a-mark-per-round-release-gate) |
 | 2026-12-10 | [Pipeline tab: nodes show what tells them apart, their id and their rounds](#2026-12-10--pipeline-tab-nodes-show-what-tells-them-apart-their-id-and-their-rounds) |
 | 2026-12-10 | [Pipeline tab: loads and saves a pipeline file kept in the session directory](#2026-12-10--pipeline-tab-loads-and-saves-a-pipeline-file-kept-in-the-session-directory) |
 | 2026-12-10 | [Pipeline tab: Release gate on a second gate node used the first node's id](#2026-12-10--pipeline-tab-release-gate-on-a-second-gate-node-used-the-first-nodes-id) |
@@ -564,6 +565,41 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — Pipeline tab: the run on the canvas (stage line, a mark per round, Release gate)
+
+<details><summary>Details</summary>
+
+Planned features A1 and A2 (`doc/design/pipeline-tab-ux.md`). The Pipeline tab showed the
+design only; where a run was, and what to do next, was on the command line.
+
+- **Stage line** under the toolbar, from `ndm status --json`: the stage (*paused at gate
+  n11@r1 (gate, round 1 of 2) on rat01-e, since … — curate round 1 in Klusters …*), the
+  progress (*9 of 24 steps done*) and the command that goes on. While the run waits at a gate
+  the line carries **Release gate** (the same action as the inspector's, without selecting the
+  gate first); ⟳ asks again.
+- **A mark per round on each node**: `1 ✓  2 ·` reads "round 1 done, round 2 pending". Glyph
+  and colour, not colour alone: ✓ done, ▶ running, ‖ waiting, › released, · pending, ✕ failed,
+  ? missing, ⊘ blocked, ~ stale, Δ changed, ! interrupted. A node whose steps in a round
+  differ shows the one that needs attention. The node the run is in, or waits at, is framed.
+- **Tooltip** of a node: its steps with status, signal base and time.
+- **Live.** The tab watches the run's `.state` and `.gates` (and their directory) and asks
+  again when they change, so it follows an `ndm_start` in a terminal. After an edit the
+  display is withdrawn until the pipeline is saved: the marks belong to the saved file's plan.
+- The wording is `ndm status`'s: `--json` now carries `text` (`stage`, `go_on`, `progress`).
+- `ndmanager --pipeline-status FILE [PNG]` prints the stage line and the marks without a
+  window (exit 3 when `ndm_pipeline.py` is not on `PATH`).
+
+Not built yet: *Run* / *Continue* from the tab (A3) and *Open in Klusters* on a gate (A4).
+
+`test_ndm_status.sh` (with `NDMANAGER_BIN`): before the run every mark pending; at the gate
+of round 1 the stage line and the marks; a failed step in round 2 (failed / done / blocked);
+negative control: no `ndm_pipeline.py` on `PATH` gives no display. Checked by hand in a
+window: the stage line at the gate, **Release gate** from it, and the display moving to the
+gate of round 2 after an `ndm_start` in a shell while the tab was open.
+
+</details>
+
 
 ## 2026-12-10 — Pipeline tab: nodes show what tells them apart, their id and their rounds
 

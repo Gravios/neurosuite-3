@@ -96,7 +96,8 @@ Progress: 9 of 24 steps done
 `--short` prints the stage, how to go on and the progress only. `--json` prints, per
 session, `stage` (`state`, `step`, `next`, `done`, `steps`) and every step (`key`, `type`,
 `round`, `rounds`, `loop`, `base`, `base_name`, `status`, `time`, `seconds`, `note`,
-`detail`). `--pipeline NAME` reads `<session>.ndm.NAME.pipeline` (default `$NDM_PIPELINE`,
+`detail`), and `text` (`stage`, `go_on`, `progress`: the lines of the report, for a display — the
+Pipeline tab shows them). `--pipeline NAME` reads `<session>.ndm.NAME.pipeline` (default `$NDM_PIPELINE`,
 else `default`). In a batch, name the directories as for `ndm_start`
 (`ndm status tpl.yaml day1 day2`): one report per directory.
 

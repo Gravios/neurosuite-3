@@ -721,8 +721,20 @@ def status_main(argv):
         for r in rows:
             r["base_name"] = _base_name(session, r["base"])
         if as_json:
+            import io
+            head = io.StringIO()         # the stage as the text report words it (for a display)
+            print_status(session, directory, template, home, name, pfile, [dict(r) for r in rows], stage,
+                         out=head, short=True)
+            lines = head.getvalue().splitlines()[1:]
+            text = {"stage": "", "go_on": "", "progress": ""}
+            cur = None
+            for ln in lines:
+                label, rest = ln[:10].strip(), ln[10:]
+                cur = {"Stage:": "stage", "Go on:": "go_on", "Progress:": "progress"}.get(label, cur)
+                if cur:
+                    text[cur] += ("\n" if text[cur] else "") + rest.strip()
             result.append({"session": session, "directory": directory, "pipeline": name, "file": pfile,
-                           "stage": stage, "steps": rows})
+                           "stage": stage, "text": text, "steps": rows})
         else:
             if k:
                 sys.stdout.write("\n")

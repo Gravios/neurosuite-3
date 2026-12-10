@@ -429,6 +429,26 @@ its row to that table, and rerun the script; `test_template_parameters.py` and
 `test_pipeline_designer_defs.py` (in `src/ndmanager-plugins/test/`) fail until the script,
 the template and the designer agree.
 
+**The run.** Once the pipeline has been run with `ndm_start`, the tab shows where the run is,
+from [`ndm status`](../ndmanager-plugins/commands/ndm.md#ndm-status):
+
+- A **stage line** under the toolbar: the stage (*paused at gate n11@r1 (gate, round 1 of 2) on
+  rat01-e …*, *running …*, *stopped: … failed*, *finished*), the progress (*9 of 24 steps done*)
+  and, in the second line, the command that goes on. While the run waits at a gate the line
+  carries **Release gate**; ⟳ asks again.
+- A **mark per round** at the bottom right of each node: `1 ✓  2 ·` reads "round 1 done, round 2
+  pending". The glyphs: ✓ done, ▶ running, ‖ waiting at a gate, › gate released, · pending,
+  ✕ failed, ? inputs missing, ⊘ blocked, ~ stale, Δ changed, ! interrupted. A node whose steps
+  in a round differ (two rows) shows the one that needs attention. The node the run is in, or
+  waits at, has a coloured frame. The tooltip of a node lists its steps with status, signal
+  base and time.
+- The display follows the run's files (`.state`, `.gates`): it updates while `ndm_start` runs
+  in a terminal. After an edit it is withdrawn until the pipeline is saved, because the marks
+  belong to the plan of the saved file.
+
+It needs `ndm_pipeline.py` on `PATH` (as the save check does); without it there is no stage line.
+`ndmanager --pipeline-status FILE [PNG]` prints the stage line and the marks without a window.
+
 **Light and dark.** The tab follows **Settings → Theme** (*Match system*, *Light*, *Dark*; the
 choice is shared by Klusters, NeuroScope and ndmanager), like every other page, and changes with
 it while it is open. The tab's colours are defined once, for the dark theme; the light ones are

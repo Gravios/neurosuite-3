@@ -32,8 +32,8 @@ that is waiting (covered on the command line by `test_ndm_status.sh`).
 
 What the pass showed, still open:
 
-1. The tab shows the design only. Nothing on it says whether the pipeline ran, where it
-   stopped or what to do next; that is on the command line (`ndm status`).
+1. *(done 2026-12-10: stage line and marks)* The tab showed the design only. Nothing on it
+   said whether the pipeline ran, where it stopped or what to do next.
 2. *(done 2026-12-10)* Two nodes of one plugin look the same (three *fiber-kit* nodes: sort, assign, merge).
    A node's subtitle shows `method`, not what tells these apart (the profile and its overrides).
 3. The loop table and the rows are typed as text (`n4.thresholdFactor = 4.5 | 3.5`,
@@ -85,8 +85,8 @@ gives the stage, the command to go on and every step's status, also as `--json`.
 
 | # | Feature | Size |
 |---|---|---|
-| A1 | **Run state on the nodes.** Each node takes a mark from `ndm status --json`: done, running, waiting, failed, stale, pending. A loop node shows the round the run is in, with a round switch on the loop frame. The tab watches the `.state` and `.gates` files and refreshes. | M |
-| A2 | **Stage line** in the toolbar: the `Stage:` text of `ndm status`, and one button: *Run*, *Continue*, or *Release gate* (on the waiting gate; today it is in the inspector of whichever gate node is selected). | S |
+| A1 | *(done 2026-12-10; the round switch on the loop frame is not: every round has its own mark)* **Run state on the nodes.** Each node takes a mark from `ndm status --json`: done, running, waiting, failed, stale, pending. A loop node shows the round the run is in, with a round switch on the loop frame. The tab watches the `.state` and `.gates` files and refreshes. | M |
+| A2 | *(done 2026-12-10 for the stage text, the command to go on and Release gate; Run / Continue come with A3)* **Stage line** in the toolbar: the `Stage:` text of `ndm status`, and one button: *Run*, *Continue*, or *Release gate* (on the waiting gate; today it is in the inspector of whichever gate node is selected). | S |
 | A3 | **Run from the tab.** *Run* starts `ndm_start` as a process with a log pane; exit 12 is shown as "paused at gate", not as an error. | M |
 | A4 | **Gate → Klusters.** A waiting gate offers *Open in Klusters* for the signal base and the stage to curate (round 1: `<base>.clu.<method>.N`; round 2: the `.r1` stage). | S |
 | A5 | **Plan preview.** A panel with the unrolled steps (the table `ndm status` prints) before the first run: which step runs on which signal base in which round. | S |
@@ -122,7 +122,7 @@ gives the stage, the command to go on and every step's status, also as `--json`.
 
 ## Order
 
-1. **A2, A1, B2** first (about two sessions): with `ndm status` in place they are mostly
+1. **A2, A1, B2** first — built 2026-12-10 (about two sessions were planned): with `ndm status` in place they are mostly
    display, and they answer the question the person has most often in part 3: where is it,
    what do I do now.
 2. **A3, A4**: the tab then covers a whole round without a terminal.

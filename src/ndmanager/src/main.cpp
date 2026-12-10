@@ -27,6 +27,7 @@
 #include <QString>
 
 #include <QApplication>
+#include <QTextStream>
 #include <QLocale>
 #include <QDebug>
 //Application specific include files
@@ -108,12 +109,39 @@ int main(int argc, char **argv)
                        << "                          write it to out\n"
                        << "                          (no window; the load warnings on stderr;\n"
                        << "                          exit 2 when ndm_pipeline.py check refuses out)\n"
+                       << "  --pipeline-status file [png]  where the run of the pipeline file is, as the\n"
+                       << "                          Pipeline tab shows it: the stage line and each node's\n"
+                       << "                          marks (no window; the drawing to png)\n"
                        << "  -h, --help              print this help\n";
             return 1;
         }
         if (arg == QLatin1String("--new")) {
             newDocument = true;
             continue;
+        }
+        if (arg == QLatin1String("--pipeline-status")) {
+            // Headless check of the Pipeline tab's run display: load the
+            // file, ask `ndm status`, print the stage line and the marks the
+            // nodes get, draw them (to png).  Exit 1 when the load fails, 3
+            // when no run state could be had (ndm_pipeline.py not on PATH).
+            if (i + 1 >= n) {
+                qWarning() << "ndmanager: --pipeline-status needs a pipeline file";
+                return 1;
+            }
+            PipelineDesignerPage page;
+            QString message;
+            if (!page.loadPipelineFile(args.at(i + 1), &message)) {
+                qWarning().noquote() << "ndmanager: " + message;
+                return 1;
+            }
+            page.refreshRunStatus(true);
+            if (page.runStageText().isEmpty()) return 3;
+            QTextStream out(stdout);
+            out << "Stage: " << page.runStageText() << "\n";
+            for (const QString& mark : page.runMarks()) out << mark << "\n";
+            if (i + 2 < n && args.at(i + 2).endsWith(QLatin1String(".png"), Qt::CaseInsensitive))
+                page.renderCanvas(QSize(1600, 900)).save(args.at(i + 2));
+            return 0;
         }
         if (arg == QLatin1String("--pipeline-check")) {
             // Headless check of the Pipeline tab's file handling: load,

@@ -134,6 +134,18 @@ struct PipelineEdge {
     int     row = 0;  ///< from that row of a multi-node (1-based); 0 = the node's main port
 };
 
+/** What a run says of one step of a node (`ndm status --json`). */
+struct PipelineStepState {
+    QString key;       ///< n4@r2, n5@r1#2
+    int     round = 0; ///< 0 outside a loop
+    QString status;    ///< done, running, waiting, released, pending, failed, ...
+    QString time;      ///< ISO time the status was recorded
+    QString base;      ///< the signal base it runs on (rat01-es1)
+    QString note;
+};
+/** Node id -> its steps, in run order. */
+using PipelineRunState = QHash<QString, QVector<PipelineStepState>>;
+
 // ── PipelineCanvas ────────────────────────────────────────────────────────────
 
 /** Custom-painted canvas for the node graph.
@@ -191,6 +203,13 @@ public:
     /** The nodes and loop frames, in world coordinates (null when empty). */
     QRectF graphRect() const;
 
+    /** The run's state, drawn on the nodes (a mark per round) and told in
+     *  their tooltips; empty = no run known. */
+    void setRunState(const PipelineRunState& state) { runState = state; update(); }
+    /** The mark of a node's round: its steps' statuses folded into one
+     *  (the one that most needs attention); empty when the node has none. */
+    static QString foldStatus(const QVector<PipelineStepState>& steps, int round);
+
     /** Drop every selection / drag / connection / pan-in-progress state.
      *  Called whenever the bound node list is replaced wholesale (load,
      *  setPrograms, clearGraphToRoot), so no id from the previous graph
@@ -217,6 +236,7 @@ signals:
     void zoomChanged(double zoom);
 
 protected:
+    bool event(QEvent*) override;      // tooltips: a node's steps and their state
     void resizeEvent(QResizeEvent*) override;
     void showEvent(QShowEvent*) override;
     void paintEvent(QPaintEvent*) override;
@@ -258,6 +278,8 @@ private:
 
     QString selNodeId;
     QString selEdgeKey;   // "fromId→toId"
+    PipelineRunState runState;
+    void drawRunMarks(QPainter& p, const PipelineNode& n);
 
     // drag state
     QString  dragId;
@@ -377,6 +399,17 @@ public:
      *  problems (empty when none, or when the checker is not found). */
     QStringList checkSavedFile(const QString& path);
 
+    /** Ask `ndm status --json` where the run of the pipeline on screen is and
+     *  show it: the stage line under the toolbar, a mark per round on each
+     *  node.  Asynchronous unless @p wait.  Without a pipeline file, or
+     *  without ndm_pipeline.py on PATH, the stage line is hidden. */
+    void refreshRunStatus(bool wait = false);
+    /** The stage line as shown ("paused at gate n11@r1 ...  ·  9 of 24 steps
+     *  done"); empty when no status is known. */
+    QString runStageText() const { return stageText; }
+    /** "<node> r<round>:<status>" for every mark drawn, in node order. */
+    QStringList runMarks() const;
+
     /** Read current graph back as an ordered ProgramInformation list.
      *  Emits nothing — purely a data accessor. */
     QList<ProgramInformation> getPrograms() const;
@@ -414,6 +447,7 @@ protected:
     /** Follows Settings > Theme: a palette change that turns the theme from
      *  dark to light (or back) restyles the page. */
     void changeEvent(QEvent* event) override;
+    void showEvent(QShowEvent* event) override;
 
 signals:
     /** Emitted when "Apply Pipeline" is clicked.
@@ -521,6 +555,20 @@ private:
     QPushButton* applyBtn;
     QLabel*      noticeLabel = nullptr;
     QPushButton* zoomBtn = nullptr;      ///< shows the zoom; a click = 100 %
+
+    // the run: stage line and what feeds it
+    QWidget*     stageBar = nullptr;
+    QLabel*      stageLabel = nullptr;
+    QLabel*      goOnLabel = nullptr;
+    QPushButton* stageReleaseBtn = nullptr;
+    QString      stageText;
+    QString      stageGateNode;          ///< the node of the gate the run waits at
+    PipelineRunState runState;
+    class QProcess* statusProc = nullptr;
+    class QFileSystemWatcher* runWatcher = nullptr;
+    class QTimer* runRefreshTimer = nullptr;
+    void applyRunStatus(const QByteArray& json);
+    void watchRunFiles(const QString& directory, const QString& stem);
 
     QString inspectedId;
 };

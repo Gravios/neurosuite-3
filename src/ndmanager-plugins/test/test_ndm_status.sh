@@ -31,6 +31,9 @@
 #     both places and different: the one beside the parameter file, said;
 #     rat01/rat01.yaml edited there is kept as .prev, said;
 #   * a gate waiting for a file: status names the file that opens it;
+#   * ndmanager --pipeline-status (the Pipeline tab's run display, when the
+#     binary is there): the same stage line, a mark per node and round;
+#     NEGATIVE CONTROL: no ndm_pipeline.py on PATH: no display, exit 3;
 #   * `ndm status` writes nothing (the run files are the same bytes after it);
 #   * NEGATIVE CONTROL: with another pipeline name there is no pipeline file:
 #     exit 1, named; a state file with the gate's line removed is not "paused".
@@ -302,6 +305,41 @@ st=$(ndm status --short rat01)
 echo "$st" | grep -q "^Go on:    save a file matching rat01-e.clu.\* (the gate then opens by itself), or$" \
 	&& echo "$st" | grep -q "^          ndm_gate --release 'n11@r1' rat01; then ndm_start rat01$"
 check $? "a gate waiting for newer:\${base}.clu.*: status names the file that opens it, and the release" "$st"
+
+# ── the Pipeline tab's run display says the same (ndmanager --pipeline-status) ─
+ND=${NDMANAGER_BIN:-$(command -v ndmanager 2>/dev/null)}
+if [ -n "$ND" ] && [ -x "$ND" ]
+then
+	export QT_QPA_PLATFORM=${QT_QPA_PLATFORM:-offscreen}
+	setup
+	out=$("$ND" --pipeline-status rat01.ndm.default.pipeline 2>/dev/null); rc=$?
+	[ $rc = 0 ] && echo "$out" | grep -q "^Stage: not started; the first step is n2 (extractemg) on rat01  ·  0 of 24 steps done$" \
+		&& [ "$(echo "$out" | grep -c ":pending$")" = 22 ] && ! echo "$out" | grep -q ":done$"
+	check $? "Pipeline tab, before the run: not started, every mark pending" "rc=$rc
+$out"
+	start rat01 >/dev/null
+	out=$("$ND" --pipeline-status rat01.ndm.default.pipeline "$W/run.png" 2>/dev/null); rc=$?
+	[ $rc = 0 ] && echo "$out" | grep -q "^Stage: paused at gate n11@r1 (gate, round 1 of 2) on rat01-e, since .* — curate round 1 in Klusters.*  ·  9 of 24 steps done$" \
+		&& echo "$out" | grep -qx "n11 r1:waiting" && echo "$out" | grep -qx "n11 r2:pending" \
+		&& echo "$out" | grep -qx "n9 r1:done" && echo "$out" | grep -qx "n5 r1:done" \
+		&& echo "$out" | grep -qx "n10 r2:pending" && echo "$out" | grep -qx "n13 r0:pending" \
+		&& [ "$(echo "$out" | grep -c ":done$")" = 8 ] && [ -s "$W/run.png" ]
+	check $? "Pipeline tab at the gate of round 1: the stage line of ndm status, a mark per node and round, the drawing" "rc=$rc
+$out"
+	# a node whose two rows differ shows the one that needs attention
+	FAIL_PCA=n7@r2 start rat01 >/dev/null; gate --release 'n11@r1' rat01 >/dev/null; FAIL_PCA=n7@r2 start rat01 >/dev/null
+	out=$("$ND" --pipeline-status rat01.ndm.default.pipeline 2>/dev/null)
+	echo "$out" | grep -q "^Stage: stopped: n7@r2 (pca, round 2 of 2) on rat01-es1 failed" \
+		&& echo "$out" | grep -qx "n7 r2:failed" && echo "$out" | grep -qx "n7 r1:done" \
+		&& echo "$out" | grep -qx "n10 r2:blocked" && echo "$out" | grep -qx "n6 r2:done"
+	check $? "a failed step in round 2: the node's round-2 mark is failed, round 1 stays done, the next node blocked" "$out"
+	# NEGATIVE CONTROL: without ndm_pipeline.py on PATH there is no run display (exit 3), not a wrong one
+	out=$(PATH="/usr/bin:/bin" "$ND" --pipeline-status rat01.ndm.default.pipeline 2>/dev/null); rc=$?
+	[ $rc = 3 ] && [ -z "$out" ]
+	check $? "NEGATIVE CONTROL: ndm_pipeline.py not on PATH: no stage line, exit 3" "rc=$rc $out"
+else
+	echo "  skip: the Pipeline tab's run display (no ndmanager binary: NDMANAGER_BIN)"
+fi
 
 # ── NEGATIVE CONTROL: no pipeline file of that name ───────────────────────────
 out=$(ndm status --pipeline other rat01 2>&1); rc=$?

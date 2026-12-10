@@ -27,6 +27,17 @@
 #include <QMouseEvent>
 #include <QResizeEvent>
 #include <QSaveFile>
+#include <QFileSystemWatcher>
+#include <QHelpEvent>
+#include <QToolTip>
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QProcess>
+#include <QStandardPaths>
 #include <QSettings>
 #include <QRegularExpression>
 #include <QShowEvent>
@@ -688,6 +699,112 @@ void PipelineCanvas::drawNode(QPainter& p, const PipelineNode& n)
         p.setPen(Qt::NoPen);
         p.drawRoundedRect(r, CR, CR);
     }
+
+    drawRunMarks(p, n);
+}
+
+// ── Run state ───────────────────────────────────────────────────────────────
+
+namespace {
+struct RunMark { const char* status; int rank; QColor colour; const char* glyph; };
+// rank: which status a round shows when its steps differ (the highest)
+const RunMark kRunMarks[] = {
+    { "failed",      11, QColor(0xef, 0x44, 0x44), "✕" },
+    { "missing",     10, QColor(0xef, 0x44, 0x44), "?" },
+    { "running",      9, QColor(0x4a, 0x9e, 0xff), "▶" },
+    { "waiting",      8, QColor(0xfb, 0xbf, 0x24), "‖" },
+    { "interrupted",  7, QColor(0xfb, 0x92, 0x3c), "!" },
+    { "changed",      6, QColor(0xfb, 0x92, 0x3c), "Δ" },
+    { "stale",        5, QColor(0xfb, 0x92, 0x3c), "~" },
+    { "blocked",      4, QColor(0xb4, 0x53, 0x53), "⊘" },
+    { "released",     3, QColor(0xa3, 0xe6, 0x35), "›" },
+    { "pending",      2, QColor(0x64, 0x74, 0x8b), "·" },
+    { "done",         1, QColor(0x4a, 0xde, 0x80), "✓" },
+};
+const RunMark* runMark(const QString& status)
+{
+    for (const RunMark& m : kRunMarks)
+        if (status == QLatin1String(m.status)) return &m;
+    return nullptr;
+}
+}  // namespace
+
+QString PipelineCanvas::foldStatus(const QVector<PipelineStepState>& steps, int round)
+{
+    const RunMark* top = nullptr;
+    for (const PipelineStepState& st : steps) {
+        if (st.round != round) continue;
+        const RunMark* m = runMark(st.status);
+        if (m && (!top || m->rank > top->rank)) top = m;
+    }
+    return top ? QString::fromLatin1(top->status) : QString();
+}
+
+void PipelineCanvas::drawRunMarks(QPainter& p, const PipelineNode& n)
+{
+    const auto it = runState.constFind(n.id);
+    if (it == runState.constEnd() || it->isEmpty()) return;
+    QVector<int> rounds;
+    for (const PipelineStepState& st : *it)
+        if (!rounds.contains(st.round)) rounds << st.round;
+    // one pill per round, right-aligned on the node's bottom line: the colour
+    // and a glyph (not the colour alone), the round's number when in a loop
+    QFont f = p.font();
+    f.setPointSizeF(6.5);
+    f.setWeight(QFont::Bold);
+    p.setFont(f);
+    const qreal ph = 12.0, gap = 3.0;
+    qreal x = n.pos.x() + NW - 10.0;
+    const qreal y = n.pos.y() + NH - ph - 3.0;
+    for (int i = rounds.size() - 1; i >= 0; --i) {
+        const RunMark* m = runMark(foldStatus(*it, rounds[i]));
+        if (!m) continue;
+        const QString text = (rounds[i] > 0 ? QString::number(rounds[i]) + QLatin1Char(' ') : QString())
+                             + QString::fromUtf8(m->glyph);
+        const qreal pw = QFontMetricsF(f).horizontalAdvance(text) + 8.0;
+        const QRectF pill(x - pw, y, pw, ph);
+        const QColor c = tc(m->colour);
+        QColor fill = c; fill.setAlpha(m->rank == 2 ? 30 : 60);
+        p.setPen(QPen(c, 1.0));
+        p.setBrush(fill);
+        p.drawRoundedRect(pill, 4.0, 4.0);
+        p.setPen(pipelineDark() ? c.lighter(125) : c.darker(140));
+        p.drawText(pill, Qt::AlignCenter, text);
+        x -= pw + gap;
+    }
+    // the node a run is in, or waits at, stands out at any zoom
+    for (const PipelineStepState& st : *it)
+        if (st.status == QLatin1String("running") || st.status == QLatin1String("waiting")) {
+            p.setBrush(Qt::NoBrush);
+            p.setPen(QPen(tc(runMark(st.status)->colour), 2.5));
+            p.drawRoundedRect(nodeRect(n).adjusted(-3, -3, 3, 3), CR + 2, CR + 2);
+            break;
+        }
+}
+
+bool PipelineCanvas::event(QEvent* ev)
+{
+    if (ev->type() == QEvent::ToolTip && nodes) {
+        auto* he = static_cast<QHelpEvent*>(ev);
+        const PipelineNode* n = nodeAt(s2w(QPointF(he->pos())));
+        QStringList lines;
+        if (n) {
+            const NdmScriptDef* def = ndmScriptDef(n->type);
+            lines << QStringLiteral("%1  (%2, %3)").arg(def ? def->label : n->type, n->id, n->type);
+            for (const PipelineStepState& st : runState.value(n->id)) {
+                QString line = QStringLiteral("%1   %2").arg(st.key, st.status);
+                if (!st.base.isEmpty()) line += tr("   on %1").arg(st.base);
+                if (!st.time.isEmpty() && st.status != QLatin1String("pending"))
+                    line += QStringLiteral("   ") + st.time.left(16).replace(QLatin1Char('T'), QLatin1Char(' '));
+                if (!st.note.isEmpty()) line += QStringLiteral("\n      ") + st.note;
+                lines << line;
+            }
+        }
+        if (lines.isEmpty()) { QToolTip::hideText(); ev->ignore(); }
+        else QToolTip::showText(he->globalPos(), lines.join(QLatin1Char('\n')), this);
+        return true;
+    }
+    return QWidget::event(ev);
 }
 
 void PipelineCanvas::drawPending(QPainter& p)
@@ -1219,6 +1336,55 @@ PipelineDesignerPage::PipelineDesignerPage(QWidget* parent) : QWidget(parent)
 
     // Notice bar: load failures and warnings, refused edges.  Hidden until
     // showNotice() has something to say.
+    // ── Stage line: where the run of this pipeline is, and how to go on ──────
+    stageBar = new QWidget;
+    stageBar->setObjectName(QStringLiteral("pipelineStageBar"));
+    setSheet(stageBar, "QWidget#pipelineStageBar{background:#0f1826;border-bottom:1px solid #1e2736;}");
+    auto* sbox = new QHBoxLayout(stageBar);
+    sbox->setContentsMargins(10, 4, 8, 4);
+    sbox->setSpacing(10);
+    auto* stageText2 = new QVBoxLayout;
+    stageText2->setSpacing(1);
+    stageLabel = new QLabel;
+    stageLabel->setObjectName(QStringLiteral("pipelineStage"));
+    stageLabel->setTextFormat(Qt::PlainText);
+    stageLabel->setWordWrap(true);
+    stageLabel->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    setSheet(stageLabel, "color:#c8d6e8;font-size:11px;background:transparent;");
+    goOnLabel = new QLabel;
+    goOnLabel->setObjectName(QStringLiteral("pipelineGoOn"));
+    goOnLabel->setTextFormat(Qt::PlainText);
+    goOnLabel->setWordWrap(true);
+    goOnLabel->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    setSheet(goOnLabel, "color:#6b7c93;font-size:10px;font-family:monospace;background:transparent;");
+    stageText2->addWidget(stageLabel);
+    stageText2->addWidget(goOnLabel);
+    sbox->addLayout(stageText2, 1);
+    stageReleaseBtn = new QPushButton(tr("Release gate"));
+    stageReleaseBtn->setObjectName(QStringLiteral("pipelineStageRelease"));
+    stageReleaseBtn->setToolTip(tr("Curation is done: let the next ndm_start run go past this gate"));
+    setSheet(stageReleaseBtn,
+        "QPushButton{background:#2a1d05;border:1px solid #fbbf24;color:#fbbf24;"
+        "font-size:11px;font-weight:bold;padding:3px 12px;border-radius:3px;}"
+        "QPushButton:hover{background:#3a2a08;}");
+    connect(stageReleaseBtn, &QPushButton::clicked, this, [this]() {
+        if (stageGateNode.isEmpty()) return;
+        emit releaseGateRequested(stageGateNode);
+        refreshRunStatus();
+    });
+    sbox->addWidget(stageReleaseBtn, 0, Qt::AlignVCenter);
+    auto* stageRefresh = new QPushButton(QStringLiteral("⟳"));
+    stageRefresh->setFixedWidth(26);
+    stageRefresh->setToolTip(tr("Ask again where the run is (it is asked whenever the run's files change)"));
+    setSheet(stageRefresh,
+        "QPushButton{background:#131e2d;border:1px solid #2a3650;color:#8899aa;"
+        "font-size:12px;padding:1px 0;border-radius:3px;}"
+        "QPushButton:hover{background:#1a2840;}");
+    connect(stageRefresh, &QPushButton::clicked, this, [this]() { refreshRunStatus(); });
+    sbox->addWidget(stageRefresh, 0, Qt::AlignVCenter);
+    stageBar->setVisible(false);
+    vbox->addWidget(stageBar);
+
     noticeLabel = new QLabel;
     noticeLabel->setWordWrap(true);
     noticeLabel->setTextFormat(Qt::PlainText);
@@ -1362,6 +1528,164 @@ void PipelineDesignerPage::buildPalette()
         drag->setHotSpot(QPoint(60, 14));
         drag->exec(Qt::CopyAction);
     });
+}
+
+// ── The run: stage line and marks ───────────────────────────────────────────
+
+namespace {
+QString findPipelineTool()
+{
+    // run with python3, so the file need not be executable (as ndm_start finds it)
+    QString tool = QStandardPaths::findExecutable(QStringLiteral("ndm_pipeline.py"));
+    for (const QString& dir : qEnvironmentVariable("PATH").split(QDir::listSeparator(), Qt::SkipEmptyParts)) {
+        if (!tool.isEmpty()) break;
+        const QFileInfo fi(QDir(dir).filePath(QStringLiteral("ndm_pipeline.py")));
+        if (fi.isFile()) tool = fi.absoluteFilePath();
+    }
+    return tool;
+}
+}  // namespace
+
+void PipelineDesignerPage::refreshRunStatus(bool wait)
+{
+    // <session>.ndm.<name>.pipeline, beside the parameter file or in the
+    // session directory: `ndm status` finds the run from either
+    static const QRegularExpression nameRe(QStringLiteral("^(.+)\\.ndm\\.([^.]+)\\.pipeline$"));
+    const QFileInfo fi(currentFile);
+    const QRegularExpressionMatch m = nameRe.match(fi.fileName());
+    const QString tool = currentFile.isEmpty() || !m.hasMatch() ? QString() : findPipelineTool();
+    if (tool.isEmpty() || unsaved) {
+        // nothing to ask about; or the graph on screen is no longer the file
+        // the run was made from: the marks would be those of another plan
+        if (tool.isEmpty() || runState.isEmpty()) applyRunStatus(QByteArray());
+        return;
+    }
+    if (statusProc) {                      // one question at a time; the newest wins
+        statusProc->disconnect(this);
+        statusProc->kill();
+        statusProc->waitForFinished(1000);
+        statusProc->deleteLater();
+        statusProc = nullptr;
+    }
+    auto* proc = new QProcess(this);
+    // asked from where ndm_start is typed, so "Go on" reads as it is typed
+    // there: beside the parameter file, also for a pipeline file kept in the
+    // session directory (rat01/rat01.ndm.default.pipeline)
+    QDir home = fi.absoluteDir();
+    if (home.dirName() == m.captured(1)) {
+        QDir up = home;
+        if (up.cdUp() && (up.exists(m.captured(1) + QStringLiteral(".yaml")) || up.exists(m.captured(1) + QStringLiteral(".yml"))))
+            home = up;
+    }
+    proc->setWorkingDirectory(home.absolutePath());
+    const QStringList args{ tool, QStringLiteral("status"), QStringLiteral("--json"),
+                            QStringLiteral("--pipeline"), m.captured(2), m.captured(1) };
+    if (wait) {
+        proc->start(QStringLiteral("python3"), args);
+        const bool ok = proc->waitForFinished(15000) && proc->exitStatus() == QProcess::NormalExit && proc->exitCode() == 0;
+        applyRunStatus(ok ? proc->readAllStandardOutput() : QByteArray());
+        proc->deleteLater();
+        return;
+    }
+    statusProc = proc;
+    connect(proc, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished), this,
+            [this, proc](int code, QProcess::ExitStatus how) {
+        if (proc != statusProc) return;
+        statusProc = nullptr;
+        applyRunStatus(how == QProcess::NormalExit && code == 0 ? proc->readAllStandardOutput() : QByteArray());
+        proc->deleteLater();
+    });
+    connect(proc, &QProcess::errorOccurred, this, [this, proc](QProcess::ProcessError) {
+        if (proc != statusProc) return;
+        statusProc = nullptr;
+        applyRunStatus(QByteArray());
+        proc->deleteLater();
+    });
+    proc->start(QStringLiteral("python3"), args);
+}
+
+void PipelineDesignerPage::applyRunStatus(const QByteArray& json)
+{
+    runState.clear();
+    stageText.clear();
+    stageGateNode.clear();
+    QString goOn;
+    const QJsonArray sessions = QJsonDocument::fromJson(json).array();
+    if (!sessions.isEmpty()) {
+        const QJsonObject o = sessions.first().toObject();
+        for (const QJsonValue& v : o.value(QStringLiteral("steps")).toArray()) {
+            const QJsonObject st = v.toObject();
+            PipelineStepState ps;
+            ps.key    = st.value(QStringLiteral("key")).toString();
+            ps.round  = st.value(QStringLiteral("round")).toInt();
+            ps.status = st.value(QStringLiteral("status")).toString();
+            ps.time   = st.value(QStringLiteral("time")).toString();
+            ps.base   = st.value(QStringLiteral("base_name")).toString();
+            ps.note   = st.value(QStringLiteral("note")).toString();
+            runState[st.value(QStringLiteral("node")).toString()].append(ps);
+        }
+        const QJsonObject text = o.value(QStringLiteral("text")).toObject();
+        const QJsonObject stage = o.value(QStringLiteral("stage")).toObject();
+        stageText = text.value(QStringLiteral("stage")).toString().replace(QLatin1Char('\n'), QStringLiteral(" — "))
+                    + QStringLiteral("  ·  ") + text.value(QStringLiteral("progress")).toString();
+        goOn = text.value(QStringLiteral("go_on")).toString().replace(QLatin1Char('\n'), QLatin1Char(' '));
+        if (stage.value(QStringLiteral("state")).toString() == QLatin1String("paused"))
+            stageGateNode = stage.value(QStringLiteral("step")).toObject().value(QStringLiteral("node")).toString();
+        watchRunFiles(o.value(QStringLiteral("directory")).toString(),
+                      o.value(QStringLiteral("session")).toString() + QStringLiteral(".ndm.")
+                      + o.value(QStringLiteral("pipeline")).toString());
+    }
+    if (canvas) canvas->setRunState(runState);
+    if (!stageBar) return;
+    stageLabel->setText(tr("Stage:  %1").arg(stageText));
+    goOnLabel->setText(goOn.isEmpty() ? QString() : tr("Go on:  %1").arg(goOn));
+    goOnLabel->setVisible(!goOn.isEmpty());
+    stageReleaseBtn->setVisible(!stageGateNode.isEmpty());
+    stageBar->setVisible(!stageText.isEmpty());
+}
+
+void PipelineDesignerPage::watchRunFiles(const QString& directory, const QString& stem)
+{
+    // Ask again when the run's files change: the state (a step began or
+    // ended), the gates (arrived, released), or their directory (the files
+    // appear with the first run).  Changes come in bursts: wait for a pause.
+    if (!runWatcher) {
+        runWatcher = new QFileSystemWatcher(this);
+        runRefreshTimer = new QTimer(this);
+        runRefreshTimer->setSingleShot(true);
+        runRefreshTimer->setInterval(400);
+        connect(runRefreshTimer, &QTimer::timeout, this, [this]() { refreshRunStatus(); });
+        connect(runWatcher, &QFileSystemWatcher::fileChanged, runRefreshTimer, QOverload<>::of(&QTimer::start));
+        connect(runWatcher, &QFileSystemWatcher::directoryChanged, runRefreshTimer, QOverload<>::of(&QTimer::start));
+    }
+    QStringList want{ directory };
+    for (const char* ext : { ".state", ".gates" }) {
+        const QString f = QDir(directory).filePath(stem + QLatin1String(ext));
+        if (QFileInfo::exists(f)) want << f;
+    }
+    const QStringList have = runWatcher->files() + runWatcher->directories();
+    for (const QString& f : have) if (!want.contains(f)) runWatcher->removePath(f);
+    for (const QString& f : want) if (!have.contains(f) && QFileInfo::exists(f)) runWatcher->addPath(f);
+}
+
+QStringList PipelineDesignerPage::runMarks() const
+{
+    QStringList out;
+    for (const PipelineNode& n : nodes) {
+        const QVector<PipelineStepState> steps = runState.value(n.id);
+        QVector<int> rounds;
+        for (const PipelineStepState& st : steps)
+            if (!rounds.contains(st.round)) rounds << st.round;
+        for (const int r : rounds)
+            out << QStringLiteral("%1 r%2:%3").arg(n.id).arg(r).arg(PipelineCanvas::foldStatus(steps, r));
+    }
+    return out;
+}
+
+void PipelineDesignerPage::showEvent(QShowEvent* ev)
+{
+    QWidget::showEvent(ev);
+    refreshRunStatus();            // the run may have moved on while another page was shown
 }
 
 void PipelineDesignerPage::colourPalette()
@@ -1767,6 +2091,7 @@ QImage PipelineDesignerPage::renderCanvas(const QSize& size)
     // that is not laid out until the page is shown.
     PipelineCanvas view;
     view.bind(&nodes, &edges, &loops);
+    view.setRunState(runState);
     view.resize(size);
     view.fitToGraph();                      // the whole graph, not its top-left part
     QImage img(size, QImage::Format_ARGB32);
@@ -1974,6 +2299,17 @@ void PipelineDesignerPage::onGraphModified()
 {
     applyPending = true;
     unsaved = true;
+    // The marks belong to the plan of the saved file.  The graph on screen is
+    // another plan now: say so instead of showing marks that may not hold.
+    if (!runState.isEmpty() || (stageBar && stageBar->isVisible())) {
+        runState.clear();
+        if (canvas) canvas->setRunState(runState);
+        stageGateNode.clear();
+        stageText = tr("the pipeline was edited: save it to see the run's state for it");
+        stageLabel->setText(tr("Stage:  %1").arg(stageText));
+        goOnLabel->setVisible(false);
+        stageReleaseBtn->setVisible(false);
+    }
     refreshApplyState();
     emit graphModified();
 }
@@ -2304,15 +2640,7 @@ void PipelineDesignerPage::refreshApplyState()
 // PyYAML for its own reads, and the format is human-editable enough that
 // adding a third parser dependency just for the GUI would be overkill.
 
-#include <QDir>
-#include <QFile>
-#include <QFileInfo>
-#include <QJsonArray>
-#include <QJsonDocument>
-#include <QJsonObject>
 #include <QJsonParseError>
-#include <QProcess>
-#include <QStandardPaths>
 #include <QTextStream>
 
 namespace {
@@ -2643,7 +2971,11 @@ bool PipelineDesignerPage::savePipelineFile(const QString& path, QString* error,
         lastFailedLoad.clear();
         showNotice(QString());
     }
-    if (markSaved) { unsaved = false; currentFile = QFileInfo(path).absoluteFilePath(); }
+    if (markSaved) {
+        unsaved = false;
+        currentFile = QFileInfo(path).absoluteFilePath();
+        refreshRunStatus();
+    }
     return true;
 }
 
@@ -2656,6 +2988,8 @@ bool PipelineDesignerPage::loadPipelineFile(const QString& path, QString* error)
         currentFile = QFileInfo(path).absoluteFilePath();
         fileHeader  = leadingComment(path);
         if (canvas) canvas->fitToGraph();
+        unsaved = false;
+        refreshRunStatus();
     }
     else    lastFailedLoad = QFileInfo(path).absoluteFilePath();
     if (error) *error = message;
