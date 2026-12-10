@@ -459,8 +459,9 @@ step_base()
 
 # run_plan SESSION — runs the steps of PIPELINE_FILE for the session (in the
 # session's directory), the per-directory ones.  Run state in
-# SESSION.ndm.<pipeline>.state ("<key><TAB>done|failed|missing|paused<TAB>
-# <time><TAB><digest>", the last line of a key holding): a step done before,
+# SESSION.ndm.<pipeline>.state ("<key><TAB>running|done|failed|missing|paused<TAB>
+# <time><TAB><digest><TAB><chain digest>[<TAB><pid>@<host> for running]", the
+# last line of a key holding; `ndm status` reads it): a step done before,
 # with the same digest (type, base, parameters), is not run again; one whose
 # parameters changed since is (only it: the steps after it are run again
 # with NDM_RERUN=1).  A step whose dependency failed or lacked its
@@ -559,6 +560,9 @@ run_plan()
 		base=$(step_base "$s" "$basef") || { failed[$key]=1; continue; }
 		[ "$base" != "$s" ] && { ndm_lineage ensure-yaml "$base" >/dev/null || { failed[$key]=1; continue; }; }
 		t0=$(ndm_now)
+		# for `ndm status`: the step is running (a line that is not "done" never
+		# counts as done, so a run killed here runs the step again)
+		printf '%s\trunning\t%s\t%s\t%s\t%s\n' "$key" "$(date -Is)" "$dig" "$chain" "$$@$(hostname)" >> "$state"
 		NDM_NODE=$key NDM_ROUND=$([ "$rnd" = 0 ] || echo "$rnd") NDM_NODE_PARAMS=$pfile NDM_BASE=$base \
 			NDM_GATES=$gates "$type" "$base"
 		status=$?

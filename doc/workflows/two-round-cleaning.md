@@ -58,6 +58,7 @@ Run it from that directory (`ndm_start rat01` processes the directory named like
 
 ```bash
 ndm_start rat01                           # runs to the gate of round 1, exits 12
+ndm status rat01                          # where the run is, and the command to go on
 #   curate rat01-e.clu.stderiv.N in Klusters
 ndm_gate --release n11@r1 rat01           # (or Release gate in the Pipeline tab)
 ndm_start rat01                           # strip round 1, round 2 up to its gate
@@ -67,6 +68,9 @@ ndm_start rat01                           # merge the rounds, strip round 2, the
 ```
 
 Each run skips the steps the earlier runs finished (`rat01/rat01.ndm.default.state`).
+[`ndm status rat01`](../ndmanager-plugins/commands/ndm.md#ndm-status) shows the stage at any
+time, also while a step runs: *running n9@r1 (klustakwik, round 1 of 2) on rat01-e*, *paused at
+gate n11@r1* with the release command, *finished*; and every step as done, pending, failed or stale.
 A gate with `waitFor: newer:${base}.clu.*` opens by itself once you save the
 curated `.clu` (in a `units` databank the pattern needs the group directories,
 `units/*/*/${base}.clu.*`).

@@ -127,9 +127,11 @@ file; nodes are sorted with Kahn's algorithm, ties in file order):
   `ndm_pipeline.py` lists both (`SIGNAL_STEPS`, `SESSION_STEPS`).
 - **Gates.** An [`ndm_gate`](ndm_gate.md) node pauses the run (exit 12)
   until it is released or what it waits for is saved.
-- **Run state.** `B.ndm.<name>.state` records each step as done, failed,
+- **Run state.** `B.ndm.<name>.state` records each step as running, done, failed,
   missing or paused, with a digest of its type, signal base and parameters,
-  and a chain digest that also covers every step before it.
+  and a chain digest that also covers every step before it (a `running` line
+  also names the process, `<pid>@<host>`). [`ndm status`](ndm.md#ndm-status)
+  shows it: the stage the run is at, how to go on, and every step.
   The next run skips the steps done before with the same digest and goes on
   after a released gate. A step whose node's parameters changed since runs
   again. The steps after it do not:

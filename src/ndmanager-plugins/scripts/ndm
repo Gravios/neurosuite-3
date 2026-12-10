@@ -3,6 +3,7 @@
 #//  ndm — one command for the NDManager plugins
 #//
 #//    ndm <step> [arguments]     run ndm_<step> (ndm detectspikes = ndm_detectspikes)
+#//    ndm status [session]       where the run of a pipeline file is
 #//    ndm configure [session]    open the session in NDManager
 #//    ndm list probes [session]       the probes: entries and their files
 #//    ndm list spikegroups [session]  the spike groups, channels and geometry
@@ -119,6 +120,7 @@ list_steps() {
 usage() {
     cat <<EOF
 usage: ndm <step> [arguments]          run a step: ndm detectspikes = ndm_detectspikes
+       ndm status [session]            where a pipeline run is: stage, gate, every step
        ndm configure [session]         open the session in NDManager
        ndm list probes [session]       probes: entries, their files and the groups on them
        ndm list spikegroups [session]  spike groups: channels, window, site positions
@@ -196,6 +198,12 @@ case "$cmd" in
         exec "$gui" "$@" ;;
     list)
         run_list "$@" ;;
+    status)
+        helper="$HERE/ndm_pipeline.py"
+        [ -f "$helper" ] || helper=$(command -v ndm_pipeline.py 2>/dev/null)
+        [ -n "$helper" ] || { err "ndm_pipeline.py not found"; exit 1; }
+        command -v python3 >/dev/null || { err "python3 is needed"; exit 1; }
+        exec python3 "$helper" status "$@" ;;
     -*)
         err "unknown option: $cmd"; usage >&2; exit 2 ;;
     *)

@@ -4,6 +4,7 @@
 
 ```bash
 ndm <step> [arguments]            # run ndm_<step>: ndm detectspikes = ndm_detectspikes
+ndm status [session]              # where the run of a pipeline file is
 ndm configure [session]           # open the session in ndmanager
 ndm list probes [session]         # probes: entries, their files, the groups on them
 ndm list spikegroups [session]    # spike groups: channels, window, site positions
@@ -28,11 +29,79 @@ itself.
   with the closest names ("did you mean: detectspikes …"), exit status 2. The
   deprecated aliases (`extractspikes_sdiff`, `extractspikes_stderiv`,
   `pca_stderiv`) still run but are not listed.
+- **`ndm status [session]`** shows where a pipeline run is ([below](#ndm-status)).
 - **`ndm configure [session]`** starts `ndmanager` with the session; without one,
   ndmanager opens the current folder's session itself.
 - **`ndm help`** (or `ndm` alone) prints the usage and every step by stage, with
   one line each. **`ndm help <step>`** prints the step's own `--help`.
 - **`ndm list steps`** prints the same step table.
+
+### `ndm status`
+
+```bash
+ndm status [--pipeline NAME] [--short | --json] [SESSION [DIRECTORY ...]]
+```
+
+Where the run of a [pipeline file](ndm_start.md#modes) is. It reads the pipeline file, the
+run's `.state` and its `.gates`, and changes nothing. Run it where you run `ndm_start`
+(beside the parameter file, with the same arguments), or inside the session directory with
+no argument.
+
+```text
+$ ndm status rat01
+rat01: pipeline default (rat01.ndm.default.pipeline)
+Stage:    paused at gate n11@r1 (gate, round 1 of 2) on rat01-e, since 2026-12-10 14:36
+          curate round 1 in Klusters, then ndm_gate --release <key>
+Go on:    ndm_gate --release 'n11@r1' rat01, then ndm_start rat01
+Progress: 9 of 24 steps done
+
+  before the loop
+    + n2       extractemg                rat01        done         2026-12-10 13:02  4 min
+  L1 round 1 of 2
+    + n3@r1    hipass                    rat01-e      done         2026-12-10 13:09  7 min
+    + n4@r1    detectspikes [standard]   rat01-e      done         2026-12-10 13:12  3 min
+    ...
+    + n9@r1    klustakwik [stderiv]      rat01-e      done         2026-12-10 14:36  1.2 h
+    | n11@r1   gate                      rat01-e      waiting      2026-12-10 14:36
+    . n12@r1   stripdat [stderiv]        rat01-e      pending
+  L1 round 2 of 2
+    . n3@r2    hipass                    rat01-es1    pending
+    ...
+```
+
+- **Stage** is one of: *not started*; *running* a step (since when); *paused at gate*
+  (with the gate's note); *gate … is released* (with the next step); *stopped: … failed*
+  or *lacked its inputs*; *stopped before* a step (interrupted, or its parameters changed);
+  *finished*.
+- **Go on** is the command to type next, as it is typed where `ndm_start` is run. Inside the
+  session directory it is marked `(in ../)`.
+- **Each step** has its key, its plugin with what tells two nodes of one plugin apart (the
+  method, or the profile and its overrides), the [signal base](ndm_lineage.md) it runs on,
+  its status, when that was recorded and how long the step took.
+
+| Status | Mark | Meaning |
+|---|---|---|
+| `done` | `+` | finished; the next run skips it |
+| `running` | `>` | an `ndm_start` is in it now |
+| `waiting` / `released` | `\|` | a gate the run paused at / one released that the next run passes |
+| `pending` | `.` | not run yet |
+| `failed` / `missing` | `x` | it failed / lacked its inputs; the next run tries it again |
+| `blocked` | `x` | a step it needs did not complete |
+| `changed` | `~` | done, but its parameters or base changed in the file: the next run runs it again |
+| `stale` | `~` | done from what a step before it gave before that changed; the next run does not redo it (`NDM_RERUN=1` runs all) |
+| `interrupted` | `~` | recorded as running by an `ndm_start` that is gone; the next run runs it again |
+| `session` | | run once per session file, outside the plan (conversion steps) |
+
+`--short` prints the stage, how to go on and the progress only. `--json` prints, per
+session, `stage` (`state`, `step`, `next`, `done`, `steps`) and every step (`key`, `type`,
+`round`, `rounds`, `loop`, `base`, `base_name`, `status`, `time`, `seconds`, `note`,
+`detail`). `--pipeline NAME` reads `<session>.ndm.NAME.pipeline` (default `$NDM_PIPELINE`,
+else `default`). In a batch, name the directories as for `ndm_start`
+(`ndm status tpl.yaml day1 day2`): one report per directory.
+
+Exit status: 0; 1 when there is no such pipeline file or session directory; 2 for a wrong
+option. *Running* is told from the process that wrote the state (`<pid>@<host>`); on another
+host the step is shown as running, with a note naming that host.
 
 ### `ndm list probes`
 
@@ -73,7 +142,8 @@ In bash, Tab completes:
 
 | After | Completes |
 |---|---|
-| `ndm ` | `help`, `configure`, `list` and every step |
+| `ndm ` | `help`, `configure`, `list`, `status` and every step |
+| `ndm status ` | the sessions; after `-` its options |
 | `ndm list ` / `ndm help ` | the `list` targets / the steps |
 | `ndm <step> -` | the step's options, and `--help` |
 | `ndm <step> --method ` | the option's values: `standard sdiff stderiv`; `--methodOrder` 0–3, `--layout` `bundle free` |

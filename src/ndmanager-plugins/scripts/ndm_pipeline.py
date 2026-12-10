@@ -46,7 +46,10 @@ designer refuses cycles); a loop is the only repetition.
       NDM_NODE_PARAMS), and one tab-separated line per step on stdout:
       key, type, round, base, params file, deps (comma-separated), loop,
       digest (step_digest: what the step does; ndm_start re-runs a step done
-      before when it changed)
+      before when it changed), chain digest (chain_digests)
+  ndm_pipeline.py status [--pipeline NAME] [--short | --json] [SESSION [DIR ...]]
+      where the run is, from the plan and the run's .state and .gates files
+      (`ndm status`; see STATUS_HELP)
 """
 import json
 import os
@@ -404,7 +407,346 @@ def emit(steps, outdir, out=sys.stdout):
                               chain[st["key"]]]) + "\n")
 
 
+# ── status: where a run is ────────────────────────────────────────────────────
+
+def _per_session_plugins():
+    """The plugins ndm_start runs once per session file, outside the plan (its
+    PER_SESSION_PLUGINS, read from the ndm_start beside this script)."""
+    try:
+        text = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "ndm_start"), encoding="utf-8").read()
+        m = re.search(r"^PER_SESSION_PLUGINS=\((.*?)^\)", text, re.S | re.M)
+        return frozenset(m.group(1).split()) if m else frozenset()
+    except OSError:
+        return frozenset()
+
+
+def _last_lines(path, ncol):
+    """{key: fields of its last line} and, per key, every line, of a tab-separated run file."""
+    last, every = {}, {}
+    try:
+        with open(path, encoding="utf-8") as fh:
+            for line in fh:
+                f = line.rstrip("\n").split("\t")
+                if len(f) < 2:
+                    continue
+                f += [""] * (ncol - len(f))
+                last[f[0]] = f
+                every.setdefault(f[0], []).append(f)
+    except OSError:
+        pass
+    return last, every
+
+
+def _alive(where):
+    """A step recorded as running by <pid>@<host>: True running, False not, None unknown (another host)."""
+    import socket
+    pid, _, host = where.partition("@")
+    if not pid.isdigit():
+        return None
+    if host and host != socket.gethostname():
+        return None
+    try:
+        os.kill(int(pid), 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+def run_status(steps, loops, state_file, gates_file):
+    """Each step of the plan with what the run files say of it, as ndm_start will
+    treat it in its next run, and the stage the run is at.
+
+    A step's status: done | stale (done, from what a step before it gave before
+    that changed) | changed (done with other parameters: runs again) | running |
+    interrupted (recorded as running, its ndm_start is gone: runs again) |
+    waiting (a gate not released) | released (a gate released, not passed yet) |
+    failed | missing (its inputs) | blocked (a step it needs did not complete) |
+    pending | session (run once per session file, outside the plan)."""
+    last, every = _last_lines(state_file, 6)
+    gates, _ = _last_lines(gates_file, 4)
+    chain = chain_digests(steps)
+    per_session = _per_session_plugins()
+    rounds = {lp["id"]: lp["rounds"] for lp in loops}
+    out, status = [], {}
+    for st in steps:
+        key, rec = st["key"], last.get(st["key"])
+        row = {"key": key, "node": st["node"], "type": st["type"], "round": st["round"],
+               "rounds": rounds.get(st["loop"], 0), "loop": st["loop"], "base": st["base"],
+               "status": "pending", "time": rec[2] if rec else "", "note": ""}
+        bad = [d for d in st["deps"] if status.get(d) in ("failed", "missing", "blocked")]
+        if st["type"] in per_session:
+            row["status"] = "session"
+        elif bad:
+            row["status"], row["note"] = "blocked", f"{bad[0]} did not complete"
+        elif rec is None:
+            pass
+        elif rec[1] == "done":
+            dig = rec[3] or "?"
+            if dig not in ("?", step_digest(st)):
+                row["status"], row["note"] = "changed", "its parameters or base changed since it ran: runs again"
+            else:
+                up = next((d for d in st["deps"] if status.get(d) in ("changed", "stale", "interrupted")), "")
+                if not up and rec[4] not in ("", "?", chain[key]):
+                    up = "a step before it"
+                if up:
+                    row["status"] = "stale"
+                    row["note"] = (f"what it let pass has changed ({up}): the gate closes again" if st["type"] == "ndm_gate"
+                                   else f"done from what {up} gave before that changed (NDM_RERUN=1 runs all)")
+                else:
+                    row["status"] = "done"
+        elif rec[1] == "paused":
+            g = gates.get(key)
+            row["status"] = "released" if g and g[1] == "released" else "waiting"
+            if g:
+                row["time"] = g[2]
+        elif rec[1] == "running":
+            alive = _alive(rec[5])
+            row["status"] = "interrupted" if alive is False else "running"
+            if alive is None and rec[5]:
+                row["note"] = f"started by {rec[5]}"
+        elif rec[1] in ("failed", "missing"):
+            row["status"] = rec[1]
+        # how long it took: from its last "running" line to the "done" after it
+        lines = every.get(key, [])
+        if row["status"] == "done" and len(lines) >= 2 and lines[-2][1] == "running":
+            row["seconds"] = _seconds(lines[-2][2], lines[-1][2])
+        par = dict(st["params"])
+        if st["type"] == "ndm_gate":
+            row["gate_note"] = par.get("note", "")
+        # what tells two steps of one plugin apart: the method, or the profile and what it overrides
+        row["detail"] = " ".join(v for v in (par.get("method", ""), par.get("profile", ""),
+                                             par.get("profileOverrides", "")) if v)
+        status[key] = row["status"]
+        out.append(row)
+
+    live = [r for r in out if r["status"] != "session"]
+    count = lambda *names: sum(r["status"] in names for r in live)
+    first = lambda *names: next((r for r in live if r["status"] in names), None)
+    nxt = first("pending", "changed", "interrupted", "released", "waiting", "failed", "missing")
+    stage = {"done": count("done"), "steps": len(live), "state": "", "step": None, "next": nxt and nxt["key"]}
+    if first("running"):
+        stage["state"], stage["step"] = "running", first("running")
+    elif first("waiting"):
+        stage["state"], stage["step"] = "paused", first("waiting")
+    elif first("failed", "missing"):
+        stage["state"], stage["step"] = "failed", first("failed", "missing")
+    elif first("released"):
+        stage["state"], stage["step"] = "released", first("released")
+        after = next((r for r in live[live.index(stage["step"]) + 1:] if r["status"] != "done"), None)
+        stage["next"] = after and after["key"]
+    elif not last:
+        stage["state"], stage["step"] = "not started", nxt
+    elif nxt is None and not count("stale", "blocked"):
+        stage["state"] = "finished"
+    elif nxt is None:
+        stage["state"], stage["step"] = "finished, with stale steps", first("stale")
+    else:
+        stage["state"], stage["step"] = "stopped", nxt
+    return out, stage
+
+
+def _seconds(a, b):
+    from datetime import datetime
+    try:
+        return max(0, int((datetime.fromisoformat(b) - datetime.fromisoformat(a)).total_seconds()))
+    except ValueError:
+        return None
+
+
+def _span(sec):
+    if sec is None:
+        return ""
+    if sec < 90:
+        return f"{sec} s"
+    if sec < 5400:
+        return f"{sec / 60:.0f} min"
+    return f"{sec / 3600:.1f} h"
+
+
+def _when(iso):
+    return iso[:16].replace("T", " ") if iso else ""
+
+
+def _base_name(session, base):
+    return session if base in ("-", "") else ("(current)" if base == "current" else f"{session}-{base}")
+
+
+def print_status(session, directory, template, home, pipeline, pipeline_file, rows, stage, out=sys.stdout, short=False):
+    w = out.write
+    s = stage["step"]
+
+    def name(r):
+        text = f"{r['key']} ({r['type'][4:]}"
+        if r["round"]:
+            text += f", round {r['round']} of {r['rounds']}"
+        return text + f") on {_base_name(session, r['base'])}"
+    where = name(s) if s else ""
+    # the commands as they are typed where ndm_start is run (the directory of the parameter file)
+    there = "" if os.path.abspath(home) == os.getcwd() else f"   (in {os.path.relpath(home)}/)"
+    start = f"ndm_start {template}" + ("" if session == template else f" {session}")
+    w(f"{session}: pipeline {pipeline} ({os.path.relpath(pipeline_file)})\n")
+    state = stage["state"]
+    if state == "running":
+        w(f"Stage:    running {where}, since {_when(s['time'])}\n")
+    elif state == "paused":
+        w(f"Stage:    paused at gate {where}, since {_when(s['time'])}\n")
+        if s.get("gate_note"):
+            w(f"          {s['gate_note']}\n")
+        w(f"Go on:    ndm_gate --release '{s['key']}' {session}, then {start}{there}\n")
+    elif state == "failed":
+        what = "lacked its inputs" if s["status"] == "missing" else "failed"
+        w(f"Stage:    stopped: {where} {what}, {_when(s['time'])}\n")
+        w(f"Go on:    see the log, fix it, then {start}{there}   (the steps done are not run again)\n")
+    elif state == "not started":
+        w(f"Stage:    not started; the first step is {where}\n")
+        w(f"Go on:    {start}{there}\n")
+    elif state == "released":
+        nxt = next((r for r in rows if r["key"] == stage["next"]), None)
+        w(f"Stage:    gate {s['key']} is released" + (f"; next is {name(nxt)}" if nxt else "") + "\n")
+        w(f"Go on:    {start}{there}\n")
+    elif state == "finished":
+        w("Stage:    finished\n")
+    elif state == "finished, with stale steps":
+        w(f"Stage:    finished, but {where} and others are stale (NDM_RERUN=1 runs all again)\n")
+    else:
+        why = {"interrupted": "it was interrupted", "changed": "its parameters changed"}.get(s["status"], "not run yet")
+        w(f"Stage:    stopped before {where}: {why}\n")
+        w(f"Go on:    {start}{there}\n")
+    w(f"Progress: {stage['done']} of {stage['steps']} steps done")
+    extra = [f"{sum(r['status'] == n for r in rows)} {n}" for n in ("stale", "changed", "failed", "missing", "blocked")
+             if any(r["status"] == n for r in rows)]
+    w((" (" + ", ".join(extra) + ")" if extra else "") + "\n")
+    if short:
+        return
+    w("\n")
+    width = max(len(r["key"]) for r in rows) if rows else 4
+    for r in rows:
+        d = r.get("detail", "")
+        r["_what"] = r["type"][4:] + (f" [{d if len(d) <= 30 else d[:29] + '…'}]" if d else "")
+    tw = max(len(r["_what"]) for r in rows) if rows else 4
+    bw = max(len(_base_name(session, r["base"])) for r in rows) if rows else 4
+    group = None
+    for r in rows:
+        g = (r["loop"], r["round"])
+        if g != group:
+            group = g
+            w(f"  {r['loop']} round {r['round']} of {r['rounds']}\n" if r["round"] else
+              ("  before the loop\n" if not any(x["round"] for x in rows[:rows.index(r)]) and any(x["round"] for x in rows)
+               else ("  after the loop\n" if any(x["round"] for x in rows) else "")))
+        mark = {"done": "+", "running": ">", "waiting": "|", "released": "|", "failed": "x", "missing": "x",
+                "blocked": "x", "stale": "~", "changed": "~", "interrupted": "~", "session": " "}.get(r["status"], ".")
+        tail = _when(r["time"]) if r["status"] not in ("pending", "session", "blocked") else ""
+        if r.get("seconds") is not None:
+            tail += f"  {_span(r['seconds'])}"
+        if r["note"]:
+            tail += ("  " if tail else "") + r["note"]
+        w(f"    {mark} {r['key']:<{width}}  {r['_what']:<{tw}}  {_base_name(session, r['base']):<{bw}}  "
+          f"{r['status']:<11}  {tail}".rstrip() + "\n")
+
+
+def status_main(argv):
+    """ndm status [--pipeline NAME] [--short | --json] [SESSION [DIRECTORY ...]]"""
+    name = os.environ.get("NDM_PIPELINE") or "default"
+    as_json = short = False
+    args = []
+    it = iter(argv)
+    for a in it:
+        if a == "--pipeline":
+            name = next(it, "")
+            if not name:
+                sys.stderr.write("ndm status: --pipeline needs a name\n")
+                return 2
+        elif a.startswith("--pipeline="):
+            name = a.split("=", 1)[1]
+        elif a == "--json":
+            as_json = True
+        elif a == "--short":
+            short = True
+        elif a in ("-h", "--help"):
+            sys.stdout.write(STATUS_HELP)
+            return 0
+        elif a.startswith("-"):
+            sys.stderr.write(f"ndm status: unknown option {a}\n{STATUS_HELP}")
+            return 2
+        else:
+            args.append(a)
+    # The session as ndm_start takes it: a parameter file (or its name) in this
+    # directory with the session directories beside it, or -- inside a session
+    # directory -- nothing: the session named after the directory.
+    cwd = os.getcwd()
+    if args:
+        template = re.sub(r"\.(ya?ml|xml)$", "", os.path.basename(args[0].rstrip("/")))
+        home = os.path.dirname(os.path.abspath(args[0].rstrip("/")))
+        dirs = args[1:] or [template]
+        if not args[1:] and not os.path.isdir(os.path.join(home, template)) and os.path.basename(cwd) == template:
+            home, dirs = os.path.dirname(cwd), [template]         # named from inside its directory
+    else:
+        template, home, dirs = os.path.basename(cwd), os.path.dirname(cwd), [os.path.basename(cwd)]
+    pfile = next((p for p in (os.path.join(home, f"{template}.ndm.{name}.pipeline"),
+                              os.path.join(home, template, f"{template}.ndm.{name}.pipeline"))
+                  if os.path.isfile(p)), None)
+    if pfile is None:
+        sys.stderr.write(f"ndm status: no pipeline file {template}.ndm.{name}.pipeline in {os.path.relpath(home)}/ "
+                         f"(or in {template}/); ndm_start keeps a run's state only for a pipeline file\n")
+        return 1
+    import yaml
+    try:
+        nodes, edges, loops = load(pfile)
+        steps = plan(nodes, edges, loops)
+    except (PipelineError, OSError, yaml.YAMLError) as exc:
+        sys.stderr.write(f"ndm status: {exc}\n")
+        return 1
+    result, rc = [], 0
+    for k, d in enumerate(dirs):
+        directory = os.path.join(home, d.rstrip("/"))
+        session = os.path.basename(directory)
+        if not os.path.isdir(directory):
+            sys.stderr.write(f"ndm status: no session directory {os.path.relpath(directory)}\n")
+            rc = 1
+            continue
+        stem = os.path.join(directory, f"{session}.ndm.{name}")
+        rows, stage = run_status(steps, loops, stem + ".state", stem + ".gates")
+        for r in rows:
+            r["base_name"] = _base_name(session, r["base"])
+        if as_json:
+            result.append({"session": session, "directory": directory, "pipeline": name, "file": pfile,
+                           "stage": stage, "steps": rows})
+        else:
+            if k:
+                sys.stdout.write("\n")
+            print_status(session, directory, template, home, name, pfile, rows, stage, short=short)
+    if as_json:
+        json.dump(result, sys.stdout, indent=1)
+        sys.stdout.write("\n")
+    return rc
+
+
+STATUS_HELP = """usage: ndm status [--pipeline NAME] [--short | --json] [SESSION [DIRECTORY ...]]
+
+Where the run of a pipeline file is: the stage (running, paused at a gate,
+stopped, failed, finished), how to go on, and every step with its status.
+
+  SESSION      as for ndm_start: the parameter file (or its name) in this
+               directory, the session directories beside it.  Without it: the
+               session named after the current directory.
+  DIRECTORY    the session directories of a batch (default: SESSION)
+  --pipeline   <SESSION>.ndm.NAME.pipeline (default: $NDM_PIPELINE, or default)
+  --short      the stage and the progress only
+  --json       everything, for a program
+
+Statuses: done, running, waiting / released (a gate), pending, failed, missing
+(its inputs), blocked (a step it needs did not complete), stale (done from what
+a step before it gave before that changed), changed (its parameters changed:
+runs again), interrupted (runs again), session (run once per session file,
+outside the plan).  Nothing is changed by this command.
+"""
+
+
 def main(argv):
+    if argv and argv[0] == "status":
+        return status_main(argv[1:])
     if len(argv) < 2 or argv[0] not in ("plan", "check", "emit"):
         sys.stdout.write(__doc__)
         return 2

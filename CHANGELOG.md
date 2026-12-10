@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [ndm status: the stage a pipeline run is at, how to go on, every step](#2026-12-10--ndm-status-the-stage-a-pipeline-run-is-at-how-to-go-on-every-step) |
 | 2026-12-10 | [ndm_start runs the directory named like the parameter file; ndm_gate finds the run's gates from there](#2026-12-10--ndm_start-runs-the-directory-named-like-the-parameter-file-ndm_gate-finds-the-runs-gates-from-there) |
 | 2026-12-10 | [Pipeline tab: a save keeps the comment a pipeline file starts with](#2026-12-10--pipeline-tab-a-save-keeps-the-comment-a-pipeline-file-starts-with) |
 | 2026-12-10 | [Pipeline tab: the inspector shows what the loop table sets for a node](#2026-12-10--pipeline-tab-the-inspector-shows-what-the-loop-table-sets-for-a-node) |
@@ -553,6 +554,51 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — ndm status: the stage a pipeline run is at, how to go on, every step
+
+<details><summary>Details</summary>
+
+A run of a pipeline file stops and goes on several times (gates, failures, interruptions),
+and nothing said where it was short of reading `ndm_start`'s output or the `.state` file.
+
+```text
+$ ndm status rat01
+rat01: pipeline default (rat01.ndm.default.pipeline)
+Stage:    paused at gate n11@r1 (gate, round 1 of 2) on rat01-e, since 2026-12-10 14:36
+          curate round 1 in Klusters, then ndm_gate --release <key>
+Go on:    ndm_gate --release 'n11@r1' rat01, then ndm_start rat01
+Progress: 9 of 24 steps done
+  ...every step: key, plugin [method or profile], signal base, status, when, how long
+```
+
+- **`ndm status [--pipeline NAME] [--short | --json] [SESSION [DIRECTORY ...]]`** reads the
+  pipeline file, the run's `.state` and `.gates`, and changes nothing. It takes the session
+  as `ndm_start` does, or none inside the session directory.
+- **Stage**: not started; running a step; paused at a gate (with its note and the release
+  command); a gate released (with the next step); stopped at a failed step; stopped before
+  an interrupted or changed step; finished.
+- **Step statuses**: done, running, waiting, released, pending, failed, missing, blocked,
+  changed, stale, interrupted, session. They are worked out as `ndm_start` will treat the
+  step in its next run (digest and chain digest).
+- **`ndm_start`** writes a `running` line (with `<pid>@<host>`) to the state before each
+  step, so a step in progress and one whose run was killed can be told apart. A line that is
+  not `done` never counted as done, so a killed run still runs the step again.
+- `--json` for programs (the Pipeline tab's planned run display, `doc/design/pipeline-tab-ux.md`).
+- Tab completion, the man page and `doc/ndmanager-plugins/commands/ndm.md` cover it.
+
+**The run-through.** `test_ndm_status.sh` runs the shipped two-round template as its
+workflow page types it, with stand-in steps and the real `ndm_start`, `ndm_gate`,
+`ndm_lineage` and `ndm_pipeline.py`: break at the gate of round 1 (exit 12, 9 of 24),
+release, break at the gate of round 2 (20 of 24), release, end (exit 0, 24 of 24), a fourth
+run runs nothing; then a failed step (exit 1, the steps after it blocked, the other branches
+done, the next run goes on), a step in progress, an interrupted step, and a changed
+threshold (that step changed, 11 after it stale). The status is checked at each stage; it
+writes nothing (same bytes after it). Negative controls: the gate's line removed from the
+state is not reported as paused; another pipeline name is refused.
+
+</details>
+
 
 ## 2026-12-10 — ndm_start runs the directory named like the parameter file; ndm_gate finds the run's gates from there
 

@@ -40,6 +40,8 @@ The file is in the session's directory, where `ndm_start` runs the steps.
 `ndm_gate --release KEY rat01` and `--list rat01` work both there and one
 level up, beside `rat01.yaml` where `ndm_start rat01` is typed: when there is
 no gates file beside the parameter file, the one in `rat01/` is used.
+[`ndm status`](ndm.md#ndm-status) names the waiting gate and prints the
+release command.
 
 ## Parameters
 
