@@ -23,16 +23,16 @@ nodes:
     rows:
       - {method: standard}
       - {method: stderiv}
-  - {id: n6, type: ndm_pca, pos: [800, 200], params: {method: '${method}'}}
-  - {id: n7, type: ndm_pca, pos: [800, 320], params: {method: stderiv}}
-  - {id: n8, type: ndm_pca, pos: [800, 420], params: {method: stderivex}}
-  - {id: n9, type: ndm_klustakwik, pos: [1060, 280], rounds: '1', params: {method: stderiv}}
-  - {id: n10, type: ndm_fiber-kit, pos: [1060, 380], rounds: '2', params: {profile: best, profileFile: fiber-kit-r2.yaml}}
-  - {id: n14, type: ndm_fiber-kit, pos: [1180, 460], rounds: '2', params: {profile: rounds, profileFile: fiber-kit-rounds-assign.yaml, profileOverrides: 'FK_ROUNDS_DO=assign; FK_ROUNDS_IN=fc_unmix'}}
-  - {id: n15, type: ndm_fiber-kit, pos: [1540, 320], rounds: '2', params: {profile: rounds, profileFile: fiber-kit-rounds-merge.yaml, profileOverrides: FK_ROUNDS_DO=merge}}
-  - {id: n11, type: ndm_gate, pos: [1300, 320], params: {waitFor: manual, note: 'curate round ${round} in Klusters, then ndm_gate --release <key>'}}
-  - {id: n12, type: ndm_stripdat, pos: [1300, 440], params: {subtractionMode: model, method: stderiv, round: '${round}'}}
-  - {id: n13, type: ndm_lfp, pos: [1300, 620], params: {}}
+  - {id: n6, type: ndm_pca, pos: [780, 160], params: {method: '${method}'}}
+  - {id: n7, type: ndm_pca, pos: [780, 270], params: {method: stderiv}}
+  - {id: n8, type: ndm_pca, pos: [780, 380], params: {method: stderivex}}
+  - {id: n9, type: ndm_klustakwik, pos: [1040, 220], rounds: '1', params: {method: stderiv}}
+  - {id: n10, type: ndm_fiber-kit, pos: [1040, 340], rounds: '2', params: {profile: best, profileFile: fiber-kit-r2.yaml}}
+  - {id: n14, type: ndm_fiber-kit, pos: [1280, 340], rounds: '2', params: {profile: rounds, profileFile: fiber-kit-rounds-assign.yaml, profileOverrides: 'FK_ROUNDS_DO=assign; FK_ROUNDS_IN=fc_unmix'}}
+  - {id: n15, type: ndm_fiber-kit, pos: [1760, 200], rounds: '2', params: {profile: rounds, profileFile: fiber-kit-rounds-merge.yaml, profileOverrides: FK_ROUNDS_DO=merge}}
+  - {id: n11, type: ndm_gate, pos: [1520, 270], params: {waitFor: manual, note: 'curate round ${round} in Klusters, then ndm_gate --release <key>'}}
+  - {id: n12, type: ndm_stripdat, pos: [1760, 340], params: {subtractionMode: model, method: stderiv, round: '${round}'}}
+  - {id: n13, type: ndm_lfp, pos: [1760, 520], params: {}}
 edges:
   - {from: n1, to: n2}
   - {from: n2, to: n3}

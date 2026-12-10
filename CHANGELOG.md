@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [Two-round template: nodes laid out without overlap](#2026-12-10--two-round-template-nodes-laid-out-without-overlap) |
 | 2026-12-09 | [Docs: outdated names of the cleaned recordings, exit status 12, entry pages and glossary](#2026-12-09--docs-outdated-names-of-the-cleaned-recordings-exit-status-12-entry-pages-and-glossary) |
 | 2026-12-09 | [Workflows: a standard path in three parts (raw .dat, spike ELT, multi-round curation with fiber-kit)](#2026-12-09--workflows-a-standard-path-in-three-parts-raw-dat-spike-elt-multi-round-curation-with-fiber-kit) |
 | 2026-12-09 | [Roadmap: the cleaning rounds and neurosuite-3's share of the Neuropixels plan](#2026-12-09--roadmap-the-cleaning-rounds-and-neurosuite-3s-share-of-the-neuropixels-plan) |
@@ -548,6 +549,23 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — Two-round template: nodes laid out without overlap
+
+<details><summary>Details</summary>
+
+In `templates/pipelines/two-round-cleaning.pipeline` the node that gives round 2's spikes
+to round 1's units (n14) lay on top of *Strip DAT* (n12) in ndmanager's Pipeline tab, and
+the merge node (n15) sat far to the right of the rest. The nodes are laid out again, left to
+right in run order, one column per step: filter, detect, extract, the three PCA nodes, the
+two sorters, assign, gate, then merge above strip. Only positions changed; the plan is the
+same 24 steps.
+
+`test_pipeline_designer_roundtrip.py` checks that no two nodes of the template overlap
+(negative control: a node moved onto its neighbour is found).
+
+</details>
+
 
 ## 2026-12-09 — Docs: outdated names of the cleaned recordings, exit status 12, entry pages and glossary
 

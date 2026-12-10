@@ -14,6 +14,8 @@ no window).
     have hangs on its main port;
   - the shipped templates/pipelines/two-round-cleaning.pipeline loads without repairs and plans the
     same steps after the round trip;
+  - the template's nodes do not lie on one another;
+    NEGATIVE CONTROL: two nodes moved onto each other are found;
   - NEGATIVE CONTROL: the comparison sees a difference -- the original with
     one round-table value changed plans differently.
 
@@ -77,6 +79,17 @@ loops:
 """
 
 
+def overlaps(path_or_text):
+    """Pairs of nodes whose boxes (200 x 56, plus 16 per row) intersect."""
+    import yaml
+    doc = yaml.safe_load(open(path_or_text) if os.path.isfile(path_or_text) else path_or_text)
+    box = {n["id"]: (n["pos"][0], n["pos"][1], 200, 56 + 16 * len(n.get("rows") or [])) for n in doc["nodes"]}
+    ids = sorted(box)
+    return [(a, b) for i, a in enumerate(ids) for b in ids[i + 1:]
+            if box[a][0] < box[b][0] + box[b][2] and box[b][0] < box[a][0] + box[a][2]
+            and box[a][1] < box[b][1] + box[b][3] and box[b][1] < box[a][1] + box[a][3]]
+
+
 def find_ndmanager():
     p = os.environ.get("NDMANAGER_BIN") or shutil.which("ndmanager")
     return p if p and os.path.isfile(p) else None
@@ -137,6 +150,12 @@ def main():
         check(r.returncode == 0 and rct == 0 and pt == po and len(pt) == 24 and not r.stderr.strip().count("dropped"),
               f"templates/pipelines/two-round-cleaning.pipeline loads without repairs and plans its {len(pt)} steps",
               (r.stderr, et))
+
+        # the template on the canvas: no node on another
+        ov = overlaps(tpl)
+        check(ov == [], "the template's nodes do not lie on one another", ov)
+        moved = open(tpl).read().replace("pos: [1280, 340]", "pos: [1180, 360]")
+        check(overlaps(moved) != [], "NEGATIVE CONTROL: a node moved onto its neighbour is found")
 
         # a file ndm_start would refuse (a round table one value short): the save names the problem,
         # exit 2, when ndm_pipeline.py is on PATH -- as the Pipeline tab's notice does
