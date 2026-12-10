@@ -26,6 +26,7 @@
 #include <QMimeData>
 #include <QMouseEvent>
 #include <QResizeEvent>
+#include <QSettings>
 #include <QShowEvent>
 #include <QPainter>
 #include <QPainterPath>
@@ -1336,17 +1337,52 @@ void PipelineDesignerPage::buildInspector()
     connect(inspEnabled, &QCheckBox::toggled, this, &PipelineDesignerPage::onEnabledToggled);
     ivbox->addWidget(inspEnabled);
 
+    // A section of the inspector: a header that folds its body away.  Whether
+    // it is open is kept (QSettings), for every node and the next session.
+    auto addSection = [this](QVBoxLayout* into, const QString& title, const QString& key) {
+        auto* head = new QPushButton;
+        head->setObjectName(QStringLiteral("inspectorSection_") + key);
+        head->setCheckable(true);
+        head->setFlat(true);
+        head->setCursor(Qt::PointingHandCursor);
+        head->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+        head->setToolTip(tr("Click to fold or unfold this section"));
+        head->setStyleSheet(
+            "QPushButton{color:#6b7c93;font-size:9px;font-weight:bold;letter-spacing:2px;"
+            "padding:6px 0 4px;border:none;border-top:1px solid #1e2736;text-align:left;"
+            "background:transparent;}"
+            "QPushButton:checked,QPushButton:pressed{background:transparent;border:none;border-top:1px solid #1e2736;}"
+            "QPushButton:hover{color:#a0b4cc;}"
+            "QPushButton:focus{color:#7bc8ff;}");
+        auto* body = new QWidget;
+        body->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Maximum);   // no slack when a neighbour is folded
+        auto* lay = new QVBoxLayout(body);
+        lay->setContentsMargins(0, 0, 0, 0);
+        lay->setSpacing(3);
+        const QString setting = QStringLiteral("pipelineInspector/open_") + key;
+        auto show = [head, body, title](bool open) {
+            head->setText((open ? QStringLiteral("▾  ") : QStringLiteral("▸  ")) + title);
+            body->setVisible(open);
+        };
+        const bool open = QSettings().value(setting, true).toBool();
+        head->setChecked(open);
+        show(open);
+        connect(head, &QPushButton::toggled, body, [show, setting](bool on) {
+            show(on);
+            QSettings().setValue(setting, on);
+        });
+        into->addWidget(head);
+        into->addWidget(body);
+        return lay;
+    };
+
     // Parameter form area
     inspParamArea = new QWidget;
     inspParamArea->setVisible(false);
-    auto* paramVbox = new QVBoxLayout(inspParamArea);
-    paramVbox->setContentsMargins(0, 6, 0, 0);
-    paramVbox->setSpacing(2);
-    auto* paramHdr = new QLabel(tr("PARAMETERS"));
-    paramHdr->setStyleSheet(
-        "color:#4a5568;font-size:9px;font-weight:bold;letter-spacing:2px;"
-        "padding:6px 0 4px;border-top:1px solid #1e2736;");
-    paramVbox->addWidget(paramHdr);
+    auto* paramOuter = new QVBoxLayout(inspParamArea);
+    paramOuter->setContentsMargins(0, 6, 0, 0);
+    paramOuter->setSpacing(2);
+    QVBoxLayout* paramVbox = addSection(paramOuter, tr("PARAMETERS"), QStringLiteral("parameters"));
     auto* formWidget = new QWidget;
     inspForm = new QFormLayout(formWidget);
     inspForm->setContentsMargins(0, 0, 0, 0);
@@ -1358,12 +1394,10 @@ void PipelineDesignerPage::buildInspector()
     // Run flow: rows of a multi-node, the rounds and base, the loop
     inspFlowArea = new QWidget;
     inspFlowArea->setVisible(false);
-    auto* flow = new QVBoxLayout(inspFlowArea);
-    flow->setContentsMargins(0, 6, 0, 0);
-    flow->setSpacing(3);
-    const QString hdrStyle =
-        "color:#4a5568;font-size:9px;font-weight:bold;letter-spacing:2px;"
-        "padding:6px 0 4px;border-top:1px solid #1e2736;";
+    auto* flowOuter = new QVBoxLayout(inspFlowArea);
+    flowOuter->setContentsMargins(0, 6, 0, 0);
+    flowOuter->setSpacing(3);
+    QVBoxLayout* flow = addSection(flowOuter, tr("RUN FLOW"), QStringLiteral("runflow"));
     const QString hintStyle = "color:#4a6080;font-size:9px;";
     const QString fieldStyle =
         "QLineEdit,QPlainTextEdit{background:#0a0f18;border:1px solid #1e2736;color:#8fa8c8;"
@@ -1375,9 +1409,6 @@ void PipelineDesignerPage::buildInspector()
         l->setStyleSheet(hintStyle);
         flow->addWidget(l);
     };
-    auto* flowHdr = new QLabel(tr("RUN FLOW"));
-    flowHdr->setStyleSheet(hdrStyle);
-    flow->addWidget(flowHdr);
     addHint(tr("Rows (multi-node): one per line, name=value; name=value.  "
                "The node runs once per row; each row gets its own output port."));
     rowsEdit = new QPlainTextEdit;
@@ -1392,6 +1423,8 @@ void PipelineDesignerPage::buildInspector()
     baseEdit = new QLineEdit;
     baseEdit->setStyleSheet(fieldStyle);
     flow->addWidget(baseEdit);
+    // the loop the node is in: a section of its own
+    flow = addSection(flowOuter, tr("LOOP"), QStringLiteral("loop"));
     addHint(tr("Loop: the id of the loop the node is in (empty = none).  "
                "Nodes with the same id form one loop."));
     loopEdit = new QLineEdit;
@@ -1422,7 +1455,7 @@ void PipelineDesignerPage::buildInspector()
     connect(releaseBtn, &QPushButton::clicked, this, [this]() {
         if (!inspectedId.isEmpty()) emit releaseGateRequested(inspectedId);
     });
-    flow->addWidget(releaseBtn);
+    flowOuter->addWidget(releaseBtn);            // outside the sections: never folded away
     ivbox->addWidget(inspFlowArea);
     ivbox->addStretch();
 }

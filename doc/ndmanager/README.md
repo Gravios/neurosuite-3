@@ -447,7 +447,11 @@ flags reset to their defaults) and counts as an unsaved edit.
 
 ### Run flow: multi-nodes, loops, gates
 
-The inspector's **Run flow** section, under a node's parameters, says how `ndm_start` runs the
+The inspector has three sections, **Parameters**, **Run flow** and **Loop**. A click on a
+section's header folds it away or opens it again (▸ / ▾); what is folded stays so for every
+node and the next time ndmanager starts. *Release gate* stays visible whatever is folded.
+
+The inspector's **Run flow** and **Loop** sections, under a node's parameters, say how `ndm_start` runs the
 node ([mode 1](../ndmanager-plugins/commands/ndm_start.md#modes)). Each node's own parameters
 reach its plugin, so two nodes of one plugin can differ (two *PCA* nodes, `stderiv` and
 `stderivex`); the node shows its `method` under its name.

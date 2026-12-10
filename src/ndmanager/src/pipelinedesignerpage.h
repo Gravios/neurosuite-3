@@ -13,6 +13,7 @@
  *   │   ├─ PaletteSidebar  — QTreeWidget of the ndm_ scripts by purpose, drag-enabled
  *   │   ├─ PipelineCanvas  — custom QPainter widget; nodes + bezier edges
  *   │   └─ InspectorPanel  — QFormLayout parameter editor for selected node
+ *   │                        (sections Parameters / Run flow / Loop, each foldable)
  *   └─ (Apply sends the graph's program order, plus the parameters edited
  *       in the inspector, back to ParameterView::setProgramList)
  *

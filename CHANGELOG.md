@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [Pipeline tab: the inspector's sections fold (Parameters, Run flow, Loop)](#2026-12-10--pipeline-tab-the-inspectors-sections-fold-parameters-run-flow-loop) |
 | 2026-12-10 | [ndm status: the stage a pipeline run is at, how to go on, every step](#2026-12-10--ndm-status-the-stage-a-pipeline-run-is-at-how-to-go-on-every-step) |
 | 2026-12-10 | [ndm_start runs the directory named like the parameter file; ndm_gate finds the run's gates from there](#2026-12-10--ndm_start-runs-the-directory-named-like-the-parameter-file-ndm_gate-finds-the-runs-gates-from-there) |
 | 2026-12-10 | [Pipeline tab: a save keeps the comment a pipeline file starts with](#2026-12-10--pipeline-tab-a-save-keeps-the-comment-a-pipeline-file-starts-with) |
@@ -554,6 +555,24 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — Pipeline tab: the inspector's sections fold (Parameters, Run flow, Loop)
+
+<details><summary>Details</summary>
+
+The inspector of the Pipeline tab showed a node's parameters and all run-flow fields with
+their hints in one long column; for a node in a loop it did not fit the window.
+
+It now has three sections, **Parameters**, **Run flow** (rows, rounds, base) and **Loop**
+(the loop's id, rounds and per-round table). A click on a section's header folds it away or
+opens it (▸ / ▾). What is folded is kept (`QSettings`, `pipelineInspector/open_<section>`)
+for every node and the next start. *Release gate* is outside the sections and always shown.
+
+Checked by hand in a window (Xvfb): fold *Run flow*, restart, it is still folded; open again.
+The palette's branches were collapsible already.
+
+</details>
+
 
 ## 2026-12-10 — ndm status: the stage a pipeline run is at, how to go on, every step
 
