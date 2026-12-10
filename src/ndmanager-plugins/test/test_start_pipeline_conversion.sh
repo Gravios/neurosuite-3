@@ -23,6 +23,9 @@
 #   * a piece that fails: the step is failed, the steps after it are not run,
 #     the other node is; the next run runs only that piece again;
 #   * a piece without input of this kind (exit 3) does not fail the step;
+#   * overwrite: an output that exists is skipped by default (NEGATIVE
+#     CONTROL) and replaced with overwrite=true on the node; once the step is
+#     done in the run's state it is not replaced again;
 #   * the in-YAML graph (no pipeline file) still runs the plugins per piece
 #     with the programs: values.
 set -u
@@ -170,6 +173,30 @@ $(cat "$LOG")"
 out2=$(ndm status Maze.yaml)
 echo "$out2" | grep -Eq "^        - $B-01 +no input of this kind" && echo "$out2" | grep -q "^Stage:    finished$"
 check $? "ndm status says so for that piece" "$out2"
+
+# ── overwrite ─────────────────────────────────────────────────────────────────
+setup
+mkdir $B; echo "from before" > $B/$B-01.dat
+out=$(start Maze.yaml); rc=$?
+[ "$(cat $B/$B-01.dat)" = "from before" ] && [ "$(cat $B/$B-02.dat)" = "made by n3/$B-02" ]
+check $? "NEGATIVE CONTROL: without overwrite an output that exists is kept (the step skips that piece)" "$(cat $B/$B-01.dat)
+$out"
+setup "overwrite: 'true'"
+mkdir $B; echo "from before" > $B/$B-01.dat
+out=$(start Maze.yaml); rc=$?
+[ "$(cat $B/$B-01.dat)" = "made by n3/$B-01" ] && echo "$out" | grep -q "$B-01.dat' exists: replaced (overwrite)"
+check $? "overwrite=true on the node: the output that exists is replaced, and said" "$(cat $B/$B-01.dat)
+$out"
+echo "edited after the run" > $B/$B-01.dat
+: > "$LOG"
+out=$(start Maze.yaml); rc=$?
+[ "$(cat $B/$B-01.dat)" = "edited after the run" ] && [ ! -s "$LOG" ]
+check $? "once the step is done in the run's state it is not run, and nothing replaced, again" "$(cat $B/$B-01.dat)
+$(cat "$LOG")"
+: > $B/$B.lineage
+out=$(NDM_RERUN=1 start Maze.yaml); rc=$?
+echo "$out" | grep -q "overwrite, and $B was cleaned since" && [ "$(cat $B/$B-01.dat)" = "made by n3/$B-01" ]
+check $? "NDM_RERUN=1 with overwrite after a cleaning round (a .lineage is there): replaced, with the warning that what was cleaned is from the old data" "$out"
 
 # ── the in-YAML graph still runs them per piece with the programs: values ─────
 setup

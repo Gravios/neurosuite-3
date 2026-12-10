@@ -114,8 +114,8 @@ across hosts, pipeline names and killed runs; `ndm_start --unlock`), the
 session's parameter file following whichever copy changed, `ndm_start` typed
 inside the session's directory, the conversion steps.  Left, in this order:
 
-- *(done 2026-12-10)* **Conversion steps as plan steps** (the `overwrite`
-  parameter follows): a node of a per-session plugin runs once per raw piece with its
+- *(done 2026-12-10)* **Conversion steps as plan steps**, with an `overwrite`
+  parameter: a node of a per-session plugin runs once per raw piece with its
   own parameters, a state line per piece, and failures that block what depends
   on it (`ndm_start.md`, *Conversion steps*).  Not done with it: a re-run of a
   conversion with unchanged parameters marks the steps after it stale in that

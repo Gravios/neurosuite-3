@@ -195,7 +195,14 @@ file; nodes are sorted with Kahn's algorithm, ties in file order):
     `missing` and does not fail the step.
 
   With no raw pieces (one session that starts from its `.dat`) the step does
-  nothing, and says so.
+  nothing, and says so. The plugins that skip when their output exists
+  (`ndm_ncs2dat`, `ndm_smr2dat`, `ndm_aom2dat`, `ndm_nev2evt`,
+  `ndm_extractleds`, `ndm_transcodevideo`, `ndm_mergedat`) take
+  **`overwrite: true`**: the output is replaced instead. Under `ndm_start` a
+  step done in the run's state is not run again, so `overwrite` replaces only
+  what the run did not make itself; with `NDM_RERUN=1` everything is made
+  again. Replacing the recording after a cleaning round leaves the cleaned
+  bases and every step after them made from the old data: `ndm_start` warns.
   Rows, loops and gates do not apply to conversion nodes.
 - **Limit.** ndmanager's Plugins tab (and **Apply**) shows one entry per
   plugin, with the first node's values; the run uses each node's own.

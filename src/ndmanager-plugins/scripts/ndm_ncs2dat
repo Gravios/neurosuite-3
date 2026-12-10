@@ -27,6 +27,8 @@ then
 	exit $GENERAL_ERROR
 fi
 ndm_resolve_session "$@"
+# overwrite: an output that exists is replaced instead of skipping the step
+ndm_overwrite=$(read_script_parameter $session overwrite)
 [ "$NDM_SHIFTED" = 0 ] && set -- "$session" "$@"
 param_ext=$(param_file_ext "$session")
 

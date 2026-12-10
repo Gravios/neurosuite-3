@@ -485,6 +485,15 @@ outputs_exist()
 	do
 		if [ -f "$file" ]
 		then
+			# the step's `overwrite` parameter (the conversion steps): an output
+			# that is there is replaced, not a reason to skip.  A variable of
+			# this shell only: a step that calls another does not pass it on.
+			if [ "${ndm_overwrite:-false}" = true ]
+			then
+				echo_warning "output file '$file' exists: replaced (overwrite)."
+				/bin/rm -f "$file"
+				continue
+			fi
 			echo_warning "output file '$file' exists, skipping this step."
 			found=true
 		fi

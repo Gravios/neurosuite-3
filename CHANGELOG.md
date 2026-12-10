@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [Conversion steps: an overwrite parameter](#2026-12-10--conversion-steps-an-overwrite-parameter) |
 | 2026-12-10 | [Pipelines: conversion steps are steps of the plan, once per raw piece](#2026-12-10--pipelines-conversion-steps-are-steps-of-the-plan-once-per-raw-piece) |
 | 2026-12-10 | [Roadmap: the fix plan for pipeline runs and the decisions on the cleaning rounds](#2026-12-10--roadmap-the-fix-plan-for-pipeline-runs-and-the-decisions-on-the-cleaning-rounds) |
 | 2026-12-10 | [ndm_start can be typed inside the session's directory](#2026-12-10--ndm_start-can-be-typed-inside-the-sessions-directory) |
@@ -573,6 +574,36 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — Conversion steps: an overwrite parameter
+
+<details><summary>Details</summary>
+
+Asked for with the conversion steps (2026-12-10). The conversion plugins that skip when
+their output exists (`ndm_ncs2dat`, `ndm_smr2dat`, `ndm_aom2dat`, `ndm_nev2evt`,
+`ndm_extractleds`, `ndm_transcodevideo`, `ndm_mergedat`) take a parameter **`overwrite`**
+(default `false`): with `true` the output is replaced, and the step says which file.
+
+- It is read by the step itself, so it works by hand and under `ndm_start`; a step that
+  calls another does not pass it on (`outputs_exist` in `ndm_functions`).
+- Under `ndm_start` a step done in the run's state is not run again, so `overwrite` replaces
+  only what the run did not make itself. `NDM_RERUN=1` makes everything again.
+- **After a cleaning round** (the session has a `.lineage`) replacing the recording leaves
+  the cleaned bases and every step after them made from the old data: `ndm_start` warns
+  before the step runs. It does not stop: the state of those steps is unchanged, and
+  `NDM_RERUN=1` is what runs them again.
+- In `templates/template.yaml` with its help, so the Pipeline tab's inspector shows it on
+  these nodes (the two generated tables are regenerated).
+
+The three conversion plugins that never skipped (`ndm_smr2evt`, `ndm_extractchannels`,
+`ndm_resample`) have no such parameter; as plan steps they are no longer run twice.
+
+`test_start_pipeline_conversion.sh`: kept without `overwrite` (negative control); replaced
+with it, and said; not replaced again once the step is done; replaced under `NDM_RERUN=1`
+with the warning when a `.lineage` is there.
+
+</details>
+
 
 ## 2026-12-10 — Pipelines: conversion steps are steps of the plan, once per raw piece
 

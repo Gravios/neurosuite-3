@@ -347,6 +347,9 @@ programs:
       - name: chunkSamples
         value: 10000000
         status: Optional
+      - name: overwrite
+        value: 'false'
+        status: Optional
     help: |-
       Convert an AlphaOmega .mat recording (HDF5 v7.3 format) to SESSION.dat.
 
@@ -371,6 +374,12 @@ programs:
 
       Samples per streaming read chunk (default = 10000000 ≈ 610 MB for
       32 channels).  Reduce on systems with less than 32 GB RAM.
+
+      # overwrite
+
+      true: an output that already exists is replaced, instead of the step being
+      skipped (default false).  Under ndm_start a step done before is not run
+      again, so this replaces only outputs the run did not make itself.
 
   - name: ndm_plx2dat
     parameters:
@@ -564,6 +573,9 @@ programs:
       # - name: ignoreEvents
       #   value: 'false'
       #   status: Optional
+      - name: overwrite
+        value: 'false'
+        status: Optional
     help: |-
       Convert from .ncs (Neuralynx files) to .dat format.
 
@@ -589,6 +601,12 @@ programs:
       Set to 'true' if NEV files incorrectly list acquisition start/stop events
       (default = false).
 
+      # overwrite
+
+      true: an output that already exists is replaced, instead of the step being
+      skipped (default false).  Under ndm_start a step done before is not run
+      again, so this replaces only outputs the run did not make itself.
+
   - name: ndm_smr2dat
     parameters:
       - name: reverse
@@ -598,6 +616,9 @@ programs:
         status: Mandatory
       - name: channelsExcluded
         status: Mandatory
+      - name: overwrite
+        value: 'false'
+        status: Optional
     help: |-
       Convert from .smr (CED files) to .dat format.
 
@@ -615,6 +636,12 @@ programs:
 
       List of channels to exclude for each individual file (type - for none)
 
+      # overwrite
+
+      true: an output that already exists is replaced, instead of the step being
+      skipped (default false).  Under ndm_start a step done before is not run
+      again, so this replaces only outputs the run did not make itself.
+
   - name: ndm_nev2evt
     parameters:
       - name: suffixes
@@ -623,6 +650,9 @@ programs:
       # - name: gap
       #   value: 1
       #   status: Optional
+      - name: overwrite
+        value: 'false'
+        status: Optional
     help: |-
       Convert from .nev (Neuralynx files) to .evt format.
 
@@ -637,6 +667,12 @@ programs:
       # gap
 
       Sampling gap threshold for 'acquisition restart' detection (seconds, default = 1).
+
+      # overwrite
+
+      true: an output that already exists is replaced, instead of the step being
+      skipped (default false).  Under ndm_start a step done before is not run
+      again, so this replaces only outputs the run did not make itself.
 
   - name: ndm_smr2evt
     parameters:
@@ -744,6 +780,9 @@ programs:
       - name: show
         value: 'false'
         status: Mandatory
+      - name: overwrite
+        value: 'false'
+        status: Optional
     help: |-
       Extract LEDs (= bright spots) from a video file.
 
@@ -770,6 +809,12 @@ programs:
 
       Display the video during LED extraction (false = faster, default)
 
+      # overwrite
+
+      true: an output that already exists is replaced, instead of the step being
+      skipped (default false).  Under ndm_start a step done before is not run
+      again, so this replaces only outputs the run did not make itself.
+
   - name: ndm_transcodevideo
     parameters:
       - name: suffix
@@ -782,6 +827,9 @@ programs:
       # - name: frequency
       #   value: 30
       #   status: Optional
+      - name: overwrite
+        value: 'false'
+        status: Optional
     help: |-
       Transcode video file (convert to a different codec).
 
@@ -805,6 +853,12 @@ programs:
       # frequency
 
       Output frame rate in frames per second (default = 30)
+
+      # overwrite
+
+      true: an output that already exists is replaced, instead of the step being
+      skipped (default false).  Under ndm_start a step done before is not run
+      again, so this replaces only outputs the run did not make itself.
 
   # == Data preparation =========================================================
   - name: ndm_concatenate
@@ -858,6 +912,9 @@ programs:
         status: Mandatory
       - name: nChannels
         status: Mandatory
+      - name: overwrite
+        value: 'false'
+        status: Optional
     help: |-
       Merge multiple .dat files recorded simultaneously.
 
@@ -870,6 +927,12 @@ programs:
       # nChannels
 
       Space-separated list of channel counts in individual files (one per suffix)
+
+      # overwrite
+
+      true: an output that already exists is replaced, instead of the step being
+      skipped (default false).  Under ndm_start a step done before is not run
+      again, so this replaces only outputs the run did not make itself.
 
   - name: ndm_resample
     parameters:

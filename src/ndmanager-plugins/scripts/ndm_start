@@ -595,6 +595,12 @@ run_pieces()
 		printf '%s\tdone\t%s\t%s\t%s\t\t\n' "$key" "$(date -Is)" "$dig" "$chain" >> "$state"
 		return 0
 	fi
+	# overwrite after a cleaning round: what was cleaned came from the old data
+	if grep -q "^overwrite	true$" "$pfile" && [ -f "$s.lineage" ]
+	then
+		echo_warning "$key ($type): overwrite, and $(basename "$s") was cleaned since ($(basename "$s").lineage):"
+		echo_warning "  the cleaned recordings and every step after them are from the old data (NDM_RERUN=1 runs all again)"
+	fi
 	printf '%s\trunning\t%s\t%s\t%s\t%s\t%s\n' "$key" "$(date -Is)" "$dig" "$chain" "$$@$(hostname)" "$pieces" >> "$state"
 	for piece in $pieces
 	do
