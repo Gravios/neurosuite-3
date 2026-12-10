@@ -730,16 +730,27 @@ do
 	else
 		# Create target directory, copy template and cd there
 		[ ! -d $directory ] && mkdir $directory
-		# One session named like the parameter file: its own copy is replaced by
-		# the file here.  A copy edited in the session directory (ndmanager opened
-		# there) is kept as .prev, and said: its edits are not what runs.
+		# One session named like the parameter file: the copy in its directory is
+		# the session's own file.  Steps write into it (ndm_setupgroups: the
+		# channel groups), and a pipeline goes on from it run after run, so a
+		# copy that differs from the file here is kept -- as a batch keeps a
+		# modified B.yaml unless the question is answered with y.
 		if [ "$directory" = "$template" ] && [ -f "$directory/$template_file" ] \
 		   && ! diff -I '^  date: ' -q "$template_file" "$directory/$template_file" >/dev/null
 		then
-			cp -p "$directory/$template_file" "$directory/$template_file.prev"
-			echo_warning "'$directory/$template_file' differs from '$template_file': '$template_file' is used; the other is kept as '$directory/$template_file.prev'"
+			echo_warning "'$directory/$template_file' differs from '$template_file' (edited there, or written by a step)"
+			replace=n
+			if [ -t 0 ]
+			then
+				read -r -p "  replace it with '$template_file'? [y/N] " replace
+			fi
+			case "$replace" in
+				y|Y|yes) cp "$template_file" "$directory/$template_file" ;;
+				*) echo_info "  '$directory/$template_file' is kept and used.  To use '$template_file' instead: cp $template_file $directory/" ;;
+			esac
+		else
+			cp "$template_file" "$directory/$template_file"
 		fi
-		cp "$template_file" "$directory/$template_file"
 		# A failed cd would edit the template here and leave every later
 		# directory one level off (the loop ends with cd ..).
 		cd "$directory" || { echo_error "cannot enter '$directory'"; exit $GENERAL_ERROR; }

@@ -29,7 +29,7 @@
 #     with NDM_RERUN=1); NEGATIVE CONTROL: a running line of a dead process is not;
 #   * the pipeline file in rat01/ only (ndmanager opened there) is run; one in
 #     both places and different: the one beside the parameter file, said;
-#     rat01/rat01.yaml edited there is kept as .prev, said;
+#     rat01/rat01.yaml that differs (a step wrote into it) is kept and used, said;
 #   * a gate waiting for a file: status names the file that opens it;
 #   * ndmanager --pipeline-status (the Pipeline tab's run display, when the
 #     binary is there): the same stage line, a mark per node and round;
@@ -283,12 +283,17 @@ echo "$out" | grep -q "two pipeline files differ: 'rat01.ndm.default.pipeline' (
 	&& echo "$st" | grep -q "two pipeline files differ: rat01.ndm.default.pipeline (used, as by ndm_start)"
 check $? "one beside the parameter file too, and different: that one is used, both commands say so" "$out
 $st"
-# the session's own copy of the parameter file, edited there: kept as .prev, said
-echo "# edited in the session directory" >> rat01/rat01.yaml
+# the session's own copy of the parameter file, written into by a step (ndm_setupgroups) or
+# edited there: kept and used run after run, said; never replaced without being asked
+echo "# written in the session directory" >> rat01/rat01.yaml
 out=$(start rat01); rc=$?
-echo "$out" | grep -q "'rat01/rat01.yaml' differs from 'rat01.yaml'" && grep -q "edited in the session directory" rat01/rat01.yaml.prev \
-	&& ! grep -q "edited in the session directory" rat01/rat01.yaml
-check $? "rat01/rat01.yaml edited: the file beside it is used, the edited one kept as .prev, said" "$out"
+echo "$out" | grep -q "'rat01/rat01.yaml' differs from 'rat01.yaml'" && echo "$out" | grep -q "is kept and used" \
+	&& grep -q "written in the session directory" rat01/rat01.yaml && [ ! -e rat01/rat01.yaml.prev ]
+check $? "rat01/rat01.yaml differs: kept and used (not replaced by rat01.yaml), said" "$out"
+out=$(start rat01); rc=$?
+grep -q "written in the session directory" rat01/rat01.yaml
+check $? "and kept by the next run too (a pipeline goes on from the file its steps wrote)" "$out"
+cp rat01.yaml rat01/rat01.yaml
 out=$(start rat01); rc=$?
 ! echo "$out" | grep -q "differs from"
 check $? "NEGATIVE CONTROL: the copies agree again: no such warning" "$out"

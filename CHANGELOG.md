@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [ndm_start keeps the session's own parameter file once it differs](#2026-12-10--ndm_start-keeps-the-sessions-own-parameter-file-once-it-differs) |
 | 2026-12-10 | [Pipeline tab: the run on the canvas (stage line, a mark per round, Release gate)](#2026-12-10--pipeline-tab-the-run-on-the-canvas-stage-line-a-mark-per-round-release-gate) |
 | 2026-12-10 | [Pipeline tab: nodes show what tells them apart, their id and their rounds](#2026-12-10--pipeline-tab-nodes-show-what-tells-them-apart-their-id-and-their-rounds) |
 | 2026-12-10 | [Pipeline tab: loads and saves a pipeline file kept in the session directory](#2026-12-10--pipeline-tab-loads-and-saves-a-pipeline-file-kept-in-the-session-directory) |
@@ -565,6 +566,29 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — ndm_start keeps the session's own parameter file once it differs
+
+<details><summary>Details</summary>
+
+From the audit of the new code (2026-12-10); it corrects ns-0342 of the same day.
+
+For one session named like the parameter file, `rat01.yaml` was copied over
+`rat01/rat01.yaml` at every run. ns-0342 kept the replaced copy as `.prev` and warned, but
+still replaced it. That copy is the session's own file: steps write into it
+(`ndm_setupgroups`: the channel groups), and a gated pipeline is run several times, so the
+second run would have gone on with a parameter file that had lost what the first run's
+steps wrote.
+
+`ndm_start` now treats it as a batch treats a modified `B.yaml`: once the copy in `rat01/`
+differs, it asks before replacing it; without a terminal it keeps and uses that copy and
+says so, with the command to replace it by hand. No `.prev` is written.
+
+`test_ndm_status.sh`: a differing copy is kept and used, by the next run too; negative
+control: agreeing copies give no warning.
+
+</details>
+
 
 ## 2026-12-10 — Pipeline tab: the run on the canvas (stage line, a mark per round, Release gate)
 
