@@ -160,13 +160,15 @@ file; nodes are sorted with Kahn's algorithm, ties in file order):
   `NDM_RERUN=1`: two runs would write the same files, an in-place strip twice.
   - A lock is **stale** when its `ndm_start` is gone (the process is not there,
     or the pid now belongs to a process started at another time) and nothing of
-    its step's process group is left. The next run removes a stale lock itself.
+    its step's process group is left. The next run removes a stale lock itself
+    (under a second, short-lived lock, `B.ndm.lock.takeover`, so that of several
+    runs started at once only one takes it over).
   - A run that was killed outright may leave its **step running**. The next run
     is then refused and names the process group; wait for it or stop it
     (`kill -- -<group>`).
   - A lock of **another host** cannot be checked from here and is never taken
     over. When that run is over: `ndm_start --unlock B`.
-  - Ctrl-C or `TERM` stops the step with the run and releases the lock; the
+  - Ctrl-C, `TERM` or a closed terminal (`HUP`) stops the step with the run and releases the lock; the
     step is then shown as *interrupted* and runs again next time.
   - Each step runs in a process group of its own with no terminal input: a step
     that asks a question gets no answer instead of holding the run.

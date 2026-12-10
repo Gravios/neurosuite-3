@@ -456,13 +456,14 @@ def _alive(where):
 
 def lock_status(lock_dir):
     """The run lock of a session (ndm_start: SESSION.ndm.lock), or None when there is none:
-    {state: alive | step | stale | other-host, pid, host, since, pipeline[, pgid, key]}."""
+    {state: alive | step | stale | other-host | making, pid, host, since, pipeline[, pgid, key]}."""
     import socket
     import subprocess
     try:
         f = open(os.path.join(lock_dir, "owner"), encoding="utf-8").readline().rstrip("\n").split("\t")
     except OSError:
-        return {"state": "stale", "pid": "", "host": "", "since": "", "pipeline": ""} if os.path.isdir(lock_dir) else None
+        # made, its owner not written yet: a run is taking it this instant
+        return {"state": "making", "pid": "", "host": "", "since": "", "pipeline": ""} if os.path.isdir(lock_dir) else None
     f += [""] * (5 - len(f))
     lock = {"state": "stale", "pid": f[0], "host": f[1], "since": f[3], "pipeline": f[4]}
     if f[1] != socket.gethostname():
@@ -476,12 +477,13 @@ def lock_status(lock_dir):
             return lock
     try:
         pgid, key = open(os.path.join(lock_dir, "step"), encoding="utf-8").readline().rstrip("\n").split("\t")[:2]
-        os.killpg(int(pgid), 0)
-        lock.update(state="step", pgid=pgid, key=key)
-    except (OSError, ValueError, ProcessLookupError):
+        # a process of the step's group that runs (not one that is over and not yet collected)
+        groups = subprocess.run(["ps", "-A", "-o", "pgid=", "-o", "stat="], capture_output=True, text=True,
+                                env=dict(os.environ, LC_ALL="C")).stdout.split("\n")
+        if any(g.split()[:1] == [str(int(pgid))] and not g.split()[1].startswith("Z") for g in groups if len(g.split()) > 1):
+            lock.update(state="step", pgid=pgid, key=key)
+    except (OSError, ValueError):
         pass
-    except PermissionError:
-        lock.update(state="step", pgid=pgid, key=key)
     return lock
 
 

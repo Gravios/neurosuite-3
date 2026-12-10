@@ -483,19 +483,26 @@ ndm_proc_start()      # pid -> when the process started ("" when there is none)
 	LC_ALL=C ps -o lstart= -p "$1" 2>/dev/null | tr -s ' ' | sed 's/^ //; s/ $//'
 }
 
-# lock_state LOCKDIR -> one line: free | mine | other-host HOST PID | alive PID |
+group_alive()         # pgid -> 0 when a process of the group runs (one that is over but not yet
+{                     # collected, a zombie, does not count: it holds nothing)
+	LC_ALL=C ps -A -o pgid= -o stat= 2>/dev/null | awk -v g="$1" '$1 == g && $2 !~ /^Z/ { f = 1 } END { exit !f }'
+}
+
+# lock_state LOCKDIR -> one line: free | mine | making | other-host HOST PID | alive PID |
 #                                 step PGID KEY (ndm_start gone, its step runs on) | stale
 lock_state()
 {
 	local lock=$1 pid host start _t _p pgid key
 	[ -d "$lock" ] || { echo free; return; }
 	IFS=$'\t' read -r pid host start _t _p < "$lock/owner" 2>/dev/null
-	[ -n "${pid:-}" ] || { echo stale; return; }          # made, its owner file not written: a run died there
+	# made, its owner not written yet: another run is taking it this instant
+	# (never "stale": that would let a second run remove a lock being made)
+	[ -n "${pid:-}" ] || { echo making; return; }
 	[ "$host" = "$(hostname)" ] || { echo "other-host $host $pid"; return; }
 	[ "$pid" = "$$" ] && { echo mine; return; }
 	if kill -0 "$pid" 2>/dev/null && [ "$(ndm_proc_start "$pid")" = "$start" ]
 	then echo "alive $pid"; return; fi
-	if IFS=$'\t' read -r pgid key < "$lock/step" 2>/dev/null && [ -n "${pgid:-}" ] && kill -0 -- "-$pgid" 2>/dev/null
+	if IFS=$'\t' read -r pgid key < "$lock/step" 2>/dev/null && [ -n "${pgid:-}" ] && group_alive "$pgid"
 	then echo "step $pgid $key"; return; fi
 	echo stale
 }
@@ -517,13 +524,22 @@ lock_acquire()
 		case "$state" in
 			mine) NDM_LOCK=$lock; return 0 ;;
 			free) ;;                                   # released meanwhile: try again
+			making) sleep 0.2 ;;                       # its owner is being written: look again
 			stale)
-				# take it over: the rename is atomic, so of two runs that find
-				# it stale only one removes it
-				if mv "$lock" "$lock.stale.$$" 2>/dev/null
+				# Take it over.  Two runs may both find it stale; were each to
+				# remove it and make its own, the second would remove the
+				# first one's new lock.  So the removal has a lock of its own,
+				# and the lock is looked at again under it.
+				if mkdir "$lock.takeover" 2>/dev/null
 				then
-					echo_info "$name: the lock of an ndm_start that is gone is removed"
-					/bin/rm -r "$lock.stale.$$"
+					if [ "$(lock_state "$lock")" = stale ]
+					then
+						echo_info "$name: the lock of an ndm_start that is gone is removed"
+						/bin/rm -r "$lock"
+					fi
+					rmdir "$lock.takeover"
+				else
+					sleep 0.2
 				fi ;;
 			other-host*)
 				set -- $state
@@ -541,7 +557,10 @@ lock_acquire()
 				return 1 ;;
 		esac
 		tries=$((tries + 1))
-		[ $tries -lt 5 ] || { echo_error "cannot take the lock $lock"; return 1; }
+		[ $tries -lt 25 ] || {
+			echo_error "cannot take the lock $lock (it has no owner, or its removal was interrupted); not started"
+			echo_info "  If no ndm_start runs on $name: $program --unlock $name"
+			return 1; }
 	done
 }
 
@@ -557,7 +576,7 @@ lock_release()
 STEP_PGID=""
 on_signal()
 {
-	trap - INT TERM
+	trap - INT TERM HUP
 	if [ -n "$STEP_PGID" ]
 	then
 		echo_warning "interrupted: stopping the step (process group $STEP_PGID)"
@@ -664,14 +683,14 @@ run_plan()
 	gates="$s.ndm.${NDM_PIPELINE:-default}.gates"
 	# one run of the session at a time (before NDM_RERUN moves its state away)
 	lock_acquire "$s.ndm.lock" "$(basename "$s")" || return $GENERAL_ERROR
-	trap on_signal INT TERM
+	trap on_signal INT TERM HUP
 	trap lock_release EXIT
 	if [ "${NDM_RERUN:-0}" = 1 ]
 	then
 		[ -f "$state" ] && mv -f "$state" "$state.prev"
 		[ -f "$gates" ] && mv -f "$gates" "$gates.prev"
 	fi
-	tmp=$(mktemp -d "${TMPDIR:-/tmp}/ndm_start.XXXXXX") || return $GENERAL_ERROR
+	tmp=$(mktemp -d "${TMPDIR:-/tmp}/ndm_start.XXXXXX") || { lock_release; return $GENERAL_ERROR; }
 	if ! python3 "$(command -v ndm_pipeline.py || echo "$(dirname "$0")/ndm_pipeline.py")" \
 	        emit "$PIPELINE_FILE" "$tmp" > "$tmp/steps"
 	then
@@ -818,10 +837,12 @@ then
 		[ -d "$d" ] || { [ "$(basename "$(pwd)")" = "$d" ] && lock="$d.ndm.lock"; }
 		state=$(lock_state "$lock")
 		case "$state" in
-			free)  echo_info "$d: not locked" ;;
+			free)  if [ -d "$lock.takeover" ]; then rmdir "$lock.takeover" && echo_info "$d: unlocked (an interrupted removal)"
+			       else echo_info "$d: not locked"; fi ;;
 			alive*) echo_error "$d: its ndm_start (process ${state#alive }) is running; stop that first"; rc=$GENERAL_ERROR ;;
 			step*)  set -- $state; echo_error "$d: step $3 is still running (process group $2); stop it first:  kill -- -$2"; rc=$GENERAL_ERROR ;;
 			*)      [ "${state%% *}" = other-host ] && echo_warning "$d: the lock is of ${state#other-host } (host, process): removed on your word"
+			        [ -d "$lock.takeover" ] && rmdir "$lock.takeover"
 			        /bin/rm -r "$lock" && echo_info "$d: unlocked" ;;
 		esac
 	done

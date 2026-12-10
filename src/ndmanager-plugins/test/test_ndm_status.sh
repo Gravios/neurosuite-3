@@ -278,13 +278,29 @@ check $? "ndm_start --unlock while the run lives: refused, the lock stays" "rc=$
 $out"
 # TERM: the step is stopped with the run, the lock released, the step shown as interrupted
 kill -TERM "$opid"; wait $runner 2>/dev/null
-for _ in $(seq 30); do kill -0 -- "-$spgid" 2>/dev/null || break; sleep 0.1; done
-! kill -0 -- "-$spgid" 2>/dev/null && [ ! -e $LOCK ]
+# (a process that is over but not yet collected by init does not count as running)
+running_in() { ps -A -o pgid= -o stat= | awk -v g="$1" '$1 == g && $2 !~ /^Z/ { f = 1 } END { exit !f }'; }
+! running_in "$spgid" && [ ! -e $LOCK ]
 check $? "TERM to ndm_start: its step's process group is stopped with it, the lock released" "$(ls rat01; ps -o pid,pgid,args -g "$spgid" 2>&1 | tail -3)"
 unset HOLD_KK; rm -f "$W/go.started"
 st=$(ndm status --short rat01)
 echo "$st" | grep -q "^Stage:    stopped before n9@r1 (klustakwik, round 1 of 2) on rat01-e: it was interrupted$" && ! echo "$st" | grep -q "^Lock:"
 check $? "status after that: stopped before n9@r1, interrupted; no lock left" "$st"
+
+# several starts in the same instant: one runs, the others are refused (with and without a
+# stale lock to take over first).  A lock being made is never taken for a stale one.
+raced=""
+for try in 1 2 3 4 5 6
+do
+	setup
+	[ $((try % 2)) = 0 ] && { mkdir $LOCK; printf '999999\t%s\tx\tx\tdefault\n' "$(hostname)" > $LOCK/owner; }
+	for k in 1 2 3; do ( bash "$SCRIPTS/ndm_start" rat01 > "o$k" 2>&1 </dev/null; echo $? > "r$k" ) & done
+	wait
+	ran=$(grep -c "^n3@r1 ndm_hipass" "$LOG"); got=$(cat r1 r2 r3 | sort | tr '\n' ' ')
+	[ "$ran" = 1 ] && [ "$got" = "1 1 12 " ] && [ ! -e $LOCK ] && [ ! -e $LOCK.takeover ] || raced="$raced try $try: ran $ran, exit $got;"
+done
+[ -z "$raced" ]
+check $? "three starts at once, six times (three with a stale lock): each time one runs and two are refused" "$raced"
 
 # a lock left by a run that is gone (killed outright): taken over
 dead=$(bash -c 'echo $$')

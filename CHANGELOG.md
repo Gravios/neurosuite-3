@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [ndm_start: the run lock holds when several runs start at once](#2026-12-10--ndm_start-the-run-lock-holds-when-several-runs-start-at-once) |
 | 2026-12-10 | [Conversion steps: an overwrite parameter](#2026-12-10--conversion-steps-an-overwrite-parameter) |
 | 2026-12-10 | [Pipelines: conversion steps are steps of the plan, once per raw piece](#2026-12-10--pipelines-conversion-steps-are-steps-of-the-plan-once-per-raw-piece) |
 | 2026-12-10 | [Roadmap: the fix plan for pipeline runs and the decisions on the cleaning rounds](#2026-12-10--roadmap-the-fix-plan-for-pipeline-runs-and-the-decisions-on-the-cleaning-rounds) |
@@ -574,6 +575,38 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — ndm_start: the run lock holds when several runs start at once
+
+<details><summary>Details</summary>
+
+From audit 6 (2026-12-10) of the run lock of ns-0353. **The lock did not hold under a
+race.** Two `ndm_start` started in the same instant both ran in 4 of 8 tries.
+
+- **A lock being made was taken for a stale one.** The lock directory is made first and its
+  `owner` written a moment later. A second run that looked in between found no owner, called
+  the lock stale and removed it. A lock without an owner is now "being made": the other run
+  waits and looks again.
+- **Two runs taking over the same stale lock** each removed it and made their own, the
+  second removing the first one's new lock. The removal now has a short-lived lock of its
+  own (`<session>.ndm.lock.takeover`), and the lock is looked at again under it.
+- **A step that is over but not yet collected** (a zombie, until init reaps it) counted as
+  "its step runs on"; where init is slow to reap, the next run was refused for a second or
+  two after an interrupt. Such a process no longer counts.
+- **A closed terminal** (`HUP`) stops the step with the run, as Ctrl-C and `TERM` do; before
+  ns-0353 the step received the signal itself, since ns-0353 it has its own process group.
+- The lock is released on one early return that kept it.
+- `ndm_start --unlock` also clears an interrupted removal.
+
+`test_ndm_status.sh`: three starts at once, six times (three with a stale lock to take over
+first): each time exactly one runs and two are refused, no lock left. Before the fix this
+failed about every second time (seen by hand: 4 of 8 pairs both ran).
+
+Checked by hand: 16 tries of three simultaneous starts, one ran each time; `HUP` to
+`ndm_start` stops the step and releases the lock.
+
+</details>
+
 
 ## 2026-12-10 — Conversion steps: an overwrite parameter
 
