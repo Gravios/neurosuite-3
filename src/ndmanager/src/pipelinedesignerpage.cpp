@@ -26,6 +26,7 @@
 #include <QMimeData>
 #include <QMouseEvent>
 #include <QResizeEvent>
+#include <QSaveFile>
 #include <QSettings>
 #include <QRegularExpression>
 #include <QShowEvent>
@@ -1639,7 +1640,13 @@ void PipelineDesignerPage::populateFlow(const PipelineNode& n)
 
 void PipelineDesignerPage::removeNodeFromLoops(const QString& id)
 {
-    for (PipelineLoop& l : loops) l.nodes.removeAll(id);
+    // its per-round values go with it, as when the node is deleted: a table
+    // entry of a node outside the loop is what ndm_start refuses
+    const QString prefix = id + QLatin1Char('.');
+    for (PipelineLoop& l : loops) {
+        if (!l.nodes.removeAll(id)) continue;
+        l.table.removeIf([&](const QPair<QString, QStringList>& t) { return t.first.startsWith(prefix); });
+    }
     loops.removeIf([](const PipelineLoop& l) { return l.nodes.isEmpty(); });
 }
 
@@ -1647,7 +1654,9 @@ void PipelineDesignerPage::removeNodeFromLoops(const QString& id)
 // field's own style sheet is kept in a property and put back once it is)
 static void markField(QLineEdit* e, bool ok)
 {
-    if (!e->property("ndmStyle").isValid()) e->setProperty("ndmStyle", e->styleSheet());
+    // (the sheet for the dark theme, as setSheet keeps it: the widget's own
+    // styleSheet() is already mapped to the theme and must not be mapped twice)
+    if (!e->property("ndmStyle").isValid()) e->setProperty("ndmStyle", e->property(kDarkSheet));
     const QString base = e->property("ndmStyle").toString();
     setSheet(e, ok ? base : base + QStringLiteral("QLineEdit{border-color:#e05252;}"));
 }
@@ -1714,7 +1723,14 @@ void PipelineDesignerPage::onFlowEdited()
                            .arg(cur->id, loopRoundsEdit->text().trimmed()), true, 8000);
         else if (r != cur->rounds) { cur->rounds = r; changed = true; }
         const auto table = tableFromText(loopTableEdit->toPlainText());
-        if (table != cur->table) { cur->table = table; changed = true; }
+        if (table != cur->table) {
+            cur->table = table;
+            changed = true;
+            // the node's parameter list shows what the table sets (the ⟳ rows):
+            // fill it again, once this edit is over
+            const QString id = inspectedId;
+            QTimer::singleShot(0, this, [this, id]() { if (inspectedId == id) populateInspector(id); });
+        }
     }
     if (changed) {
         if (canvas) canvas->update();
@@ -2512,8 +2528,10 @@ QStringList leadingComment(const QString& path)
 bool PipelineDesignerPage::savePipelineFile(const QString& path, QString* error,
                                             bool markSaved)
 {
-    QFile f(path);
-    if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text)) {
+    // Written beside the file and moved over it once complete: a save that
+    // fails half way (disk full, a crash) leaves the old pipeline file.
+    QSaveFile f(path);
+    if (!f.open(QIODevice::WriteOnly | QIODevice::Text)) {
         if (error) {
             *error = QStringLiteral("Could not open '%1' for writing: %2")
                         .arg(path, f.errorString());
@@ -2599,7 +2617,7 @@ bool PipelineDesignerPage::savePipelineFile(const QString& path, QString* error,
     }
 
     out.flush();
-    if (f.error() != QFile::NoError) {
+    if (f.error() != QFile::NoError || !f.commit()) {
         if (error) *error = QStringLiteral("Write failed: %1").arg(f.errorString());
         return false;
     }

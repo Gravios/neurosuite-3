@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [Pipeline tab: refused value under the light theme, loop table on leaving a loop, atomic save](#2026-12-10--pipeline-tab-refused-value-under-the-light-theme-loop-table-on-leaving-a-loop-atomic-save) |
 | 2026-12-10 | [ndm status: a gate that waits for a file names the file that opens it](#2026-12-10--ndm-status-a-gate-that-waits-for-a-file-names-the-file-that-opens-it) |
 | 2026-12-10 | [ndm_start refuses a second run while one is in a step of the session](#2026-12-10--ndm_start-refuses-a-second-run-while-one-is-in-a-step-of-the-session) |
 | 2026-12-10 | [ndm_start runs a pipeline file saved in the session directory; an edited copy of the parameter file is kept](#2026-12-10--ndm_start-runs-a-pipeline-file-saved-in-the-session-directory-an-edited-copy-of-the-parameter-file-is-kept) |
@@ -560,6 +561,32 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — Pipeline tab: refused value under the light theme, loop table on leaving a loop, atomic save
+
+<details><summary>Details</summary>
+
+From the audit of the pipeline code (2026-12-10), in the Pipeline tab:
+
+- **A refused value under the light theme.** The red mark on a field whose entry is not
+  taken (*Rounds*, a loop's rounds) rebuilt the field's style from the sheet already mapped
+  to the light theme and mapped it again: the field turned dark. Introduced with ns-0341
+  the same day; the mark now starts from the sheet kept for the dark theme.
+- **A node taken out of its loop** (the *Loop* field cleared or changed) left its per-round
+  values in the loop's table. `ndm_start` refuses a table entry of a node outside the loop,
+  so the next save reported a problem the user had not typed. The entries go with the node,
+  as they do when a node is deleted.
+- **The ⟳ rows were not refreshed** after the loop table was edited: the node kept showing
+  the old per-round values until it was selected again.
+- **A save could leave half a file.** The pipeline file was truncated and written in place.
+  It is written beside the file and moved over it once complete (`QSaveFile`).
+
+Checked by hand in a window (light theme): `x9` in *Rounds* gives a red border on a light
+field and the notice. The save path is covered by the round-trip test; a failing save was
+not provoked.
+
+</details>
+
 
 ## 2026-12-10 — ndm status: a gate that waits for a file names the file that opens it
 
