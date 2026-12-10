@@ -99,6 +99,9 @@ session, `stage` (`state`, `step`, `next`, `done`, `steps`) and every step (`key
 else `default`). In a batch, name the directories as for `ndm_start`
 (`ndm status tpl.yaml day1 day2`): one report per directory.
 
+The pipeline file is found as `ndm_start` finds it: beside the parameter file, else in the
+session directory; when both exist and differ, a line on stderr names the one used.
+
 Exit status: 0; 1 when there is no such pipeline file or session directory; 2 for a wrong
 option. *Running* is told from the process that wrote the state (`<pid>@<host>`); on another
 host the step is shown as running, with a note naming that host.

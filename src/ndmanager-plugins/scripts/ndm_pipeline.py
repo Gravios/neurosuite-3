@@ -687,6 +687,10 @@ def status_main(argv):
     pfile = next((p for p in (os.path.join(home, f"{template}.ndm.{name}.pipeline"),
                               os.path.join(home, template, f"{template}.ndm.{name}.pipeline"))
                   if os.path.isfile(p)), None)
+    inside = os.path.join(home, template, f"{template}.ndm.{name}.pipeline")
+    if pfile and pfile != inside and os.path.isfile(inside) and open(pfile, "rb").read() != open(inside, "rb").read():
+        sys.stderr.write(f"ndm status: two pipeline files differ: {os.path.relpath(pfile)} (used, as by ndm_start) "
+                         f"and {os.path.relpath(inside)} (not used)\n")
     if pfile is None:
         sys.stderr.write(f"ndm status: no pipeline file {template}.ndm.{name}.pipeline in {os.path.relpath(home)}/ "
                          f"(or in {template}/); ndm_start keeps a run's state only for a pipeline file\n")

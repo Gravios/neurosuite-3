@@ -25,6 +25,9 @@
 #     by one that lives: "running";
 #   * a parameter changed in the pipeline file: that step "changed", the steps
 #     after it "stale";
+#   * the pipeline file in rat01/ only (ndmanager opened there) is run; one in
+#     both places and different: the one beside the parameter file, said;
+#     rat01/rat01.yaml edited there is kept as .prev, said;
 #   * `ndm status` writes nothing (the run files are the same bytes after it);
 #   * NEGATIVE CONTROL: with another pipeline name there is no pipeline file:
 #     exit 1, named; a state file with the gate's line removed is not "paused".
@@ -231,6 +234,33 @@ st=$(ndm status rat01)
 echo "$st" | grep -q "^Stage:    stopped before n12@r1 (stripdat, round 1 of 2) on rat01-e: it was interrupted$" \
 	&& echo "$st" | grep -Eq "^    ~ n12@r1 +stripdat \[stderiv\] +rat01-e +interrupted"
 check $? "a step recorded as running by a process that is gone: interrupted, it runs again" "$st"
+
+# ── the pipeline file in the session directory (where ndmanager saves it there) ─
+setup
+mv rat01.ndm.default.pipeline rat01/
+out=$(start rat01); rc=$?
+st=$(ndm status --short rat01 2>&1)
+[ $rc = 12 ] && echo "$out" | grep -q "pipeline file 'rat01/rat01.ndm.default.pipeline'" \
+	&& echo "$st" | grep -q "^Stage:    paused at gate n11@r1" && ! echo "$out" | grep -q "^mv:"
+check $? "the pipeline file only in rat01/: ndm_start runs it (it ran the in-YAML steps before), status agrees" "rc=$rc
+$out
+$st"
+sed 's/3\.5/3.0/' rat01/rat01.ndm.default.pipeline > rat01.ndm.default.pipeline
+out=$(start rat01); rc=$?
+st=$(ndm status --short rat01 2>&1)
+echo "$out" | grep -q "two pipeline files differ: 'rat01.ndm.default.pipeline' (used) and 'rat01/rat01.ndm.default.pipeline' (not used)" \
+	&& echo "$st" | grep -q "two pipeline files differ: rat01.ndm.default.pipeline (used, as by ndm_start)"
+check $? "one beside the parameter file too, and different: that one is used, both commands say so" "$out
+$st"
+# the session's own copy of the parameter file, edited there: kept as .prev, said
+echo "# edited in the session directory" >> rat01/rat01.yaml
+out=$(start rat01); rc=$?
+echo "$out" | grep -q "'rat01/rat01.yaml' differs from 'rat01.yaml'" && grep -q "edited in the session directory" rat01/rat01.yaml.prev \
+	&& ! grep -q "edited in the session directory" rat01/rat01.yaml
+check $? "rat01/rat01.yaml edited: the file beside it is used, the edited one kept as .prev, said" "$out"
+out=$(start rat01); rc=$?
+! echo "$out" | grep -q "differs from"
+check $? "NEGATIVE CONTROL: the copies agree again: no such warning" "$out"
 
 # ── NEGATIVE CONTROL: no pipeline file of that name ───────────────────────────
 out=$(ndm status --pipeline other rat01 2>&1); rc=$?

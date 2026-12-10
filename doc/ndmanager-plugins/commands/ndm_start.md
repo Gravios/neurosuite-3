@@ -77,7 +77,7 @@ this order:
 
 | # | Mode | Used when | Plugin order |
 |---|---|---|---|
-| 1 | Pipeline file | `<template>.ndm.<name>.pipeline` exists in the current directory and lists at least one plugin | Topological sort of the file's graph |
+| 1 | Pipeline file | `<template>.ndm.<name>.pipeline` exists in the current directory (or, for one session, in `<template>/`) and lists at least one plugin | Topological sort of the file's graph |
 | 2 | In-YAML graph | `programs[0]` of the template is `ndm_start` | Order of `programs:` |
 | 3 | Legacy flags | neither of the above | Fixed sequence gated by the flag parameters |
 
@@ -85,7 +85,13 @@ The chosen mode is printed (`ndm_start: pipeline file '…'`, `in-YAML graph
 mode`, or `legacy flag mode`).
 
 **1 — Pipeline file.** `<name>` is `$NDM_PIPELINE`, or `default` when the
-variable is unset. The file is the one ndmanager's Pipeline tab writes with
+variable is unset. The file is looked for beside the parameter file first,
+then in the directory named like it (`rat01/rat01.ndm.default.pipeline`,
+where ndmanager saves it when the session is opened from its own directory).
+When both exist and differ, the one beside the parameter file is used and a
+warning names both. The same holds for the parameter file: `rat01.yaml` here
+replaces `rat01/rat01.yaml`; a copy that was edited there is kept as
+`rat01/rat01.yaml.prev`, with a warning. The file is the one ndmanager's Pipeline tab writes with
 **Save Pipeline** / **Save Pipeline As…** (see
 [ndmanager → Pipeline tab](../../ndmanager/README.md#pipeline-tab--editable-node-graph)):
 

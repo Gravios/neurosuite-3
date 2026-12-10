@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [ndm_start runs a pipeline file saved in the session directory; an edited copy of the parameter file is kept](#2026-12-10--ndm_start-runs-a-pipeline-file-saved-in-the-session-directory-an-edited-copy-of-the-parameter-file-is-kept) |
 | 2026-12-10 | [Pipeline tab follows Settings > Theme (light and dark)](#2026-12-10--pipeline-tab-follows-settings--theme-light-and-dark) |
 | 2026-12-10 | [Pipeline tab: state after the first pass in a window, and a plan for ease of use](#2026-12-10--pipeline-tab-state-after-the-first-pass-in-a-window-and-a-plan-for-ease-of-use) |
 | 2026-12-10 | [Pipeline tab: the inspector's sections fold (Parameters, Run flow, Loop)](#2026-12-10--pipeline-tab-the-inspectors-sections-fold-parameters-run-flow-loop) |
@@ -557,6 +558,31 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — ndm_start runs a pipeline file saved in the session directory; an edited copy of the parameter file is kept
+
+<details><summary>Details</summary>
+
+Found in the audit of the pipeline code (2026-12-10), by running it.
+
+- **The pipeline file in the session directory was not run.** ndmanager saves the pipeline
+  beside the parameter file it has open. Opened from `rat01/`, that is
+  `rat01/rat01.ndm.default.pipeline`; `ndm_start rat01` only looked beside `rat01.yaml`, found
+  none, ran the in-YAML steps instead and exited 0, while `ndm status` showed that pipeline
+  as "not started". `ndm_start` now looks there too. When both places hold one and they
+  differ, the one beside the parameter file is used and a warning names both (`ndm status`
+  says the same).
+- **A parameter file edited in the session directory was overwritten** by the copy from
+  beside it, silently, when the directory is named like the parameter file. The edited one is
+  now kept as `rat01/rat01.yaml.prev`, with a warning that it is not what runs.
+- `mv: 'rat01.yaml' and 'rat01.yaml' are the same file` no longer appears in that layout.
+
+`test_ndm_status.sh`: the pipeline file only in `rat01/` is run to its gate; both places and
+different: named by both commands; the edited copy kept as `.prev`; negative control: once
+the copies agree there is no warning.
+
+</details>
+
 
 ## 2026-12-10 — Pipeline tab follows Settings > Theme (light and dark)
 

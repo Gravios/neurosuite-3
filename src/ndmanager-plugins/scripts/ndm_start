@@ -636,15 +636,25 @@ USE_GRAPH=false
 GRAPH_PLUGINS=()
 PIPELINE_FILE=""
 
-# Resolve a candidate pipeline file path.
+# Resolve a candidate pipeline file path: beside the parameter file, or -- for
+# one session, where ndmanager saves it when the session is opened from its
+# own directory -- in the directory named like the parameter file.
 pipeline_default="$template.ndm.${NDM_PIPELINE:-default}.pipeline"
+pipeline_inside="$template/$pipeline_default"
+if [ -f "$pipeline_default" ] && [ -f "$pipeline_inside" ] && ! cmp -s "$pipeline_default" "$pipeline_inside"
+then
+	echo_warning "two pipeline files differ: '$pipeline_default' (used) and '$pipeline_inside' (not used)"
+elif [ ! -f "$pipeline_default" ] && [ -f "$pipeline_inside" ]
+then
+	pipeline_default=$pipeline_inside
+fi
 
 # A pipeline named with NDM_PIPELINE is an explicit choice: if its file is
 # missing (a typo, the wrong directory) running another pipeline instead would
 # go unnoticed, so stop.  The default file is optional.
 if [ -n "$NDM_PIPELINE" ] && [ ! -f "$pipeline_default" ]
 then
-	echo_error "NDM_PIPELINE=$NDM_PIPELINE but '$pipeline_default' does not exist in $(pwd)"
+	echo_error "NDM_PIPELINE=$NDM_PIPELINE but '$pipeline_default' does not exist in $(pwd) (nor in $template/)"
 	echo_error "  (unset NDM_PIPELINE to use $template.ndm.default.pipeline or the session's programs:)"
 	exit $GENERAL_ERROR
 fi
@@ -701,6 +711,15 @@ do
 	else
 		# Create target directory, copy template and cd there
 		[ ! -d $directory ] && mkdir $directory
+		# One session named like the parameter file: its own copy is replaced by
+		# the file here.  A copy edited in the session directory (ndmanager opened
+		# there) is kept as .prev, and said: its edits are not what runs.
+		if [ "$directory" = "$template" ] && [ -f "$directory/$template_file" ] \
+		   && ! diff -I '^  date: ' -q "$template_file" "$directory/$template_file" >/dev/null
+		then
+			cp -p "$directory/$template_file" "$directory/$template_file.prev"
+			echo_warning "'$directory/$template_file' differs from '$template_file': '$template_file' is used; the other is kept as '$directory/$template_file.prev'"
+		fi
 		cp "$template_file" "$directory/$template_file"
 		# A failed cd would edit the template here and leave every later
 		# directory one level off (the loop ends with cd ..).
@@ -715,7 +734,9 @@ do
 			ndm_sed_inplace "$template_file" 's/^\(  date: \).*/\1'$d'/'
 		fi
 		dir_file="$directory.$param_ext"
-		if [ -f "$dir_file" ]; then
+		if [ "$dir_file" = "$template_file" ]; then
+			:	# one session named like the parameter file: the copy is the session's file
+		elif [ -f "$dir_file" ]; then
 			# the date line differs by design; any other difference is an edit
 			if ! diff -I '^  date: ' -q "$template_file" "$dir_file" >/dev/null; then
 				echo_warning "'$dir_file' was modified since last batch processing"
