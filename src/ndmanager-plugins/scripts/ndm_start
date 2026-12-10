@@ -494,7 +494,7 @@ run_plan()
 		echo_error "Rebuild it with 'ndm_lineage replay ${partial%.dat.partial}', remove the .partial, then run again."
 		rm -rf "$tmp"; return $GENERAL_ERROR
 	fi
-	declare -A failed=() done_=()
+	declare -A failed=() done_=() ran=() stale=()
 	local _t
 	if [ -f "$state" ]
 	then
@@ -519,7 +519,21 @@ run_plan()
 		then
 			if [ "${done_[$key]}" = "$dig" ] || [ "${done_[$key]}" = "?" ]   # ? : recorded without one
 			then
-				echo_info "$key ($type): done in an earlier run"
+				# done before, but a step it depends on ran again in this run:
+				# its outputs are from the earlier inputs (stale)
+				local up=""
+				if [ "$deps" != "-" ]; then
+					for d in ${deps//,/ }; do
+						[ -n "${ran[$d]-}${stale[$d]-}" ] && { up=$d; break; }
+					done
+				fi
+				if [ -n "$up" ]
+				then
+					stale[$key]=1
+					echo_warning "$key ($type): done in an earlier run, from what $up gave before it ran again: stale (NDM_RERUN=1 runs all)"
+				else
+					echo_info "$key ($type): done in an earlier run"
+				fi
 				continue
 			fi
 			echo_info "$key ($type): its parameters or base changed since it ran; running it again (the steps after it are not: NDM_RERUN=1 runs all)"
@@ -540,6 +554,7 @@ run_plan()
 		echo_info "$key: $type $(basename "$base")${loop:+ }$([ "$loop" != - ] && echo "($loop round $rnd)") $(ndm_elapsed $t0)"
 		case $status in
 			$NO_ERROR|$OUTPUTS_EXIST)
+				[ $status = $NO_ERROR ] && ran[$key]=1
 				printf '%s\tdone\t%s\t%s\n' "$key" "$(date -Is)" "$dig" >> "$state" ;;
 			$PAUSED)
 				printf '%s\tpaused\t%s\t%s\n' "$key" "$(date -Is)" "$dig" >> "$state"

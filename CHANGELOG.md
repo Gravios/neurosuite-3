@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-09 | [ndm_start names the steps a re-run left stale](#2026-12-09--ndm_start-names-the-steps-a-re-run-left-stale) |
 | 2026-12-09 | [Docs: cleaned recordings by signal base; the limits of pipeline files](#2026-12-09--docs-cleaned-recordings-by-signal-base-the-limits-of-pipeline-files) |
 | 2026-12-09 | [ndm_stripdat: an in-place round removes its .fil (retireFil)](#2026-12-09--ndm_stripdat-an-in-place-round-removes-its-fil-retirefil) |
 | 2026-12-09 | [Pipelines: a row's values only through ${name}; keys without inherited row paths](#2026-12-09--pipelines-a-rows-values-only-through-name-keys-without-inherited-row-paths) |
@@ -537,6 +538,23 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-09 — ndm_start names the steps a re-run left stale
+
+`ndm_start` now names the steps a re-run has left stale. When a step whose parameters changed runs again, the done steps after it are skipped as before, but each is listed as "done in an earlier run, from what <step> gave before it ran again: stale". Before, nothing said that their outputs no longer matched.
+
+The steps after a changed step are still not run again on their own. Some cannot be redone in place (an in-place `ndm_stripdat` has consumed its input), so `NDM_RERUN=1` remains the way to run them all.
+
+<details>
+<summary>Details</summary>
+
+- `ndm_start` `run_plan`: `ran` (steps that ran with exit 0 in this run) and `stale` (done steps after one of them, passed down the graph).
+- From the code audit `claude/rounds-pipeline-audit-2026-12-09`: the "left out on purpose" point, now reported.
+
+**Checked.** `test_start_pipeline_rounds.sh`: after both rounds, with round 2's fiber-kit node changed, only `n10@r2` runs; `n12@r2` and `n13` are named stale and round 1's steps are not.
+
+</details>
+
 
 ## 2026-12-09 — Docs: cleaned recordings by signal base; the limits of pipeline files
 

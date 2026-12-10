@@ -186,6 +186,19 @@ out=$(start); rc=$?
 [ $rc = 0 ] && [ "$(cut -d' ' -f1 "$LOG")" = "n13" ] && echo "$out" | grep -q "n13 .*parameters or base changed"
 check $? "a node's parameters changed after it ran: that step (and only it) runs again" "$out
 $(cat "$LOG")"
+# a step in the middle changed: it runs again, and the done steps after it are named stale
+python3 - tpl.ndm.default.pipeline <<'PY'
+import sys
+p = sys.argv[1]; s = open(p).read()
+open(p, "w").write(s.replace("params: {method: '${method}'}}\n  - {id: n11", "params: {method: x}}\n  - {id: n11", 1))
+PY
+: > "$LOG"
+out=$(start); rc=$?
+[ $rc = 0 ] && [ "$(cut -d' ' -f1 "$LOG")" = "n10@r2" ] \
+	&& echo "$out" | grep -q "n12@r2 (ndm_stripdat): done in an earlier run, from what n11@r2 gave .*stale" \
+	&& echo "$out" | grep -q "n13 (ndm_lfp): .*stale" && ! echo "$out" | grep -q "n9@r1.*stale"
+check $? "a step in the middle changed: it alone runs again; the done steps after it are named stale, the others not" "$out
+$(cat "$LOG")"
 
 # a re-run of everything (NDM_RERUN=1) after both strips: each round still on
 # its own recording (from the plan), not on the newest one on disk
