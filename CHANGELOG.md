@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [ndm_start refuses a second run while one is in a step of the session](#2026-12-10--ndm_start-refuses-a-second-run-while-one-is-in-a-step-of-the-session) |
 | 2026-12-10 | [ndm_start runs a pipeline file saved in the session directory; an edited copy of the parameter file is kept](#2026-12-10--ndm_start-runs-a-pipeline-file-saved-in-the-session-directory-an-edited-copy-of-the-parameter-file-is-kept) |
 | 2026-12-10 | [Pipeline tab follows Settings > Theme (light and dark)](#2026-12-10--pipeline-tab-follows-settings--theme-light-and-dark) |
 | 2026-12-10 | [Pipeline tab: state after the first pass in a window, and a plan for ease of use](#2026-12-10--pipeline-tab-state-after-the-first-pass-in-a-window-and-a-plan-for-ease-of-use) |
@@ -558,6 +559,31 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — ndm_start refuses a second run while one is in a step of the session
+
+<details><summary>Details</summary>
+
+From the audit of the pipeline code (2026-12-10).
+
+- **Two runs at once.** Nothing kept a second `ndm_start` off a session whose first run was
+  still in a step. Both would write the same files; with an in-place `ndm_stripdat` that
+  means stripping a recording twice. With the `running` line of ns-0338 the run in progress
+  is known: a second `ndm_start` is refused (exit 1) when a step's last state line is
+  `running` and its process lives on this host. The check comes before `NDM_RERUN=1` moves
+  the state away. A `running` line left by a killed run does not hold the next run back.
+- **A step whose signal base could not be resolved** (or whose parameter file could not be
+  made) was skipped without a state line; `ndm status` then showed it as pending. It is
+  recorded as failed.
+
+`test_ndm_status.sh`: a second run while the first is held in a step is refused, the step
+named, nothing run; also with `NDM_RERUN=1`, the state not moved; negative control: a
+`running` line of a process that is gone lets the next run go ahead.
+
+Limit: the check is per host. Two machines on a shared file system are not kept apart.
+
+</details>
+
 
 ## 2026-12-10 — ndm_start runs a pipeline file saved in the session directory; an edited copy of the parameter file is kept
 

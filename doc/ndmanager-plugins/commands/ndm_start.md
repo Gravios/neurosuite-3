@@ -138,6 +138,11 @@ file; nodes are sorted with Kahn's algorithm, ties in file order):
   and a chain digest that also covers every step before it (a `running` line
   also names the process, `<pid>@<host>`). [`ndm status`](ndm.md#ndm-status)
   shows it: the stage the run is at, how to go on, and every step.
+- **One run at a time.** While an `ndm_start` is in a step of a session (its
+  `running` line is the step's last, its process lives on this host), a second
+  `ndm_start` on that session is refused (exit 1), also with `NDM_RERUN=1`: two
+  runs would write the same files. A `running` line left by a killed run does
+  not hold the next run back.
   The next run skips the steps done before with the same digest and goes on
   after a released gate. A step whose node's parameters changed since runs
   again. The steps after it do not:

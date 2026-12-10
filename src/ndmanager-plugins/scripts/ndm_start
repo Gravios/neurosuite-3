@@ -473,6 +473,22 @@ run_plan()
 	local s=$1 tmp state gates key type rnd basef pfile deps loop dig chain base t0 status d fail
 	state="$s.ndm.${NDM_PIPELINE:-default}.state"
 	gates="$s.ndm.${NDM_PIPELINE:-default}.gates"
+	# Another ndm_start in a step of this session (its "running" line is the
+	# last of that step, its process lives on this host): two runs would write
+	# the same files -- an in-place strip twice.  Refuse.
+	if [ -f "$state" ]
+	then
+		local other
+		other=$(awk -F'\t' -v host="$(hostname)" '{ st[$1] = $2; who[$1] = $6 }
+			END { for (k in st) if (st[k] == "running") { split(who[k], w, "@"); if (w[2] == host) print w[1], k } }' "$state" \
+			| while read -r pid key; do kill -0 "$pid" 2>/dev/null && [ "$pid" != "$$" ] && { echo "$pid $key"; break; }; done)
+		if [ -n "$other" ]
+		then
+			echo_error "another ndm_start (process ${other%% *}) is running step ${other#* } of $(basename "$s"); not started"
+			echo_info "See 'ndm status'.  If that process is not an ndm_start of this session, remove the step's last line from $(basename "$state")."
+			return $GENERAL_ERROR
+		fi
+	fi
 	if [ "${NDM_RERUN:-0}" = 1 ]
 	then
 		[ -f "$state" ] && mv -f "$state" "$state.prev"
@@ -557,8 +573,11 @@ run_plan()
 			printf '%s\tfailed\t%s\t%s\t%s\n' "$key" "$(date -Is)" "$dig" "$chain" >> "$state"
 			continue
 		fi
-		base=$(step_base "$s" "$basef") || { failed[$key]=1; continue; }
-		[ "$base" != "$s" ] && { ndm_lineage ensure-yaml "$base" >/dev/null || { failed[$key]=1; continue; }; }
+		# (recorded as failed, so `ndm status` names the step the run stopped at)
+		base=$(step_base "$s" "$basef") || {
+			failed[$key]=1; printf '%s\tfailed\t%s\t%s\t%s\n' "$key" "$(date -Is)" "$dig" "$chain" >> "$state"; continue; }
+		[ "$base" != "$s" ] && { ndm_lineage ensure-yaml "$base" >/dev/null || {
+			failed[$key]=1; printf '%s\tfailed\t%s\t%s\t%s\n' "$key" "$(date -Is)" "$dig" "$chain" >> "$state"; continue; }; }
 		t0=$(ndm_now)
 		# for `ndm status`: the step is running (a line that is not "done" never
 		# counts as done, so a run killed here runs the step again)

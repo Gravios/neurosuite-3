@@ -25,6 +25,8 @@
 #     by one that lives: "running";
 #   * a parameter changed in the pipeline file: that step "changed", the steps
 #     after it "stale";
+#   * a second ndm_start while one is in a step of the session is refused (also
+#     with NDM_RERUN=1); NEGATIVE CONTROL: a running line of a dead process is not;
 #   * the pipeline file in rat01/ only (ndmanager opened there) is run; one in
 #     both places and different: the one beside the parameter file, said;
 #     rat01/rat01.yaml edited there is kept as .prev, said;
@@ -234,6 +236,31 @@ st=$(ndm status rat01)
 echo "$st" | grep -q "^Stage:    stopped before n12@r1 (stripdat, round 1 of 2) on rat01-e: it was interrupted$" \
 	&& echo "$st" | grep -Eq "^    ~ n12@r1 +stripdat \[stderiv\] +rat01-e +interrupted"
 check $? "a step recorded as running by a process that is gone: interrupted, it runs again" "$st"
+
+# ── a second ndm_start while one is in a step ─────────────────────────────────
+setup
+export HOLD_KK="$W/go"
+( bash "$SCRIPTS/ndm_start" rat01 >/dev/null 2>&1 </dev/null ) &
+runner=$!
+for _ in $(seq 100); do [ -e "$HOLD_KK.started" ] && break; sleep 0.1; done
+lines=$(wc -l < "$LOG")
+out=$(HOLD_KK= start rat01); rc=$?
+[ $rc = 1 ] && echo "$out" | grep -q "another ndm_start (process [0-9]*) is running step n9@r1 of rat01; not started" \
+	&& [ "$(wc -l < "$LOG")" = "$lines" ]
+check $? "a second ndm_start while the first is in a step: refused (exit 1), the step named, nothing run" "rc=$rc
+$out"
+out=$(NDM_RERUN=1 HOLD_KK= start rat01); rc=$?
+[ $rc = 1 ] && [ ! -e rat01/rat01.ndm.default.state.prev ]
+check $? "also with NDM_RERUN=1: refused before the state is moved away" "rc=$rc
+$out"
+touch "$HOLD_KK"; wait $runner; unset HOLD_KK
+# NEGATIVE CONTROL: a "running" line whose process is gone does not hold the next run back
+dead=$(bash -c 'echo $$')
+printf 'n9@r1\trunning\t%s\tx\tx\t%s@%s\n' "$(date -Is)" "$dead" "$(hostname)" >> rat01/rat01.ndm.default.state
+out=$(start rat01); rc=$?
+[ $rc = 12 ] && ! echo "$out" | grep -q "another ndm_start"
+check $? "NEGATIVE CONTROL: a running line of a process that is gone: the next run goes ahead" "rc=$rc
+$out"
 
 # ── the pipeline file in the session directory (where ndmanager saves it there) ─
 setup
