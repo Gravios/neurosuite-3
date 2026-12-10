@@ -1554,12 +1554,11 @@ void PipelineDesignerPage::refreshRunStatus(bool wait)
     const QFileInfo fi(currentFile);
     const QRegularExpressionMatch m = nameRe.match(fi.fileName());
     const QString tool = currentFile.isEmpty() || !m.hasMatch() ? QString() : findPipelineTool();
-    if (tool.isEmpty() || unsaved) {
-        // nothing to ask about; or the graph on screen is no longer the file
-        // the run was made from: the marks would be those of another plan
-        if (tool.isEmpty() || runState.isEmpty()) applyRunStatus(QByteArray());
-        return;
-    }
+    if (tool.isEmpty()) { applyRunStatus(QByteArray()); return; }     // nothing to ask about
+    // The graph on screen is no longer the file the run was made from: the
+    // marks would be those of another plan.  onGraphModified has said so in
+    // the stage line; leave that standing until the pipeline is saved.
+    if (unsaved) return;
     if (statusProc) {                      // one question at a time; the newest wins
         statusProc->disconnect(this);
         statusProc->kill();
@@ -1655,8 +1654,11 @@ void PipelineDesignerPage::watchRunFiles(const QString& directory, const QString
         runRefreshTimer->setSingleShot(true);
         runRefreshTimer->setInterval(400);
         connect(runRefreshTimer, &QTimer::timeout, this, [this]() { refreshRunStatus(); });
-        connect(runWatcher, &QFileSystemWatcher::fileChanged, runRefreshTimer, QOverload<>::of(&QTimer::start));
-        connect(runWatcher, &QFileSystemWatcher::directoryChanged, runRefreshTimer, QOverload<>::of(&QTimer::start));
+        // not restarted while it runs: a step that writes files without a
+        // pause must not hold the display back until it is over
+        auto soon = [this]() { if (!runRefreshTimer->isActive()) runRefreshTimer->start(); };
+        connect(runWatcher, &QFileSystemWatcher::fileChanged, this, soon);
+        connect(runWatcher, &QFileSystemWatcher::directoryChanged, this, soon);
     }
     QStringList want{ directory };
     for (const char* ext : { ".state", ".gates" }) {
@@ -1676,8 +1678,10 @@ QStringList PipelineDesignerPage::runMarks() const
         QVector<int> rounds;
         for (const PipelineStepState& st : steps)
             if (!rounds.contains(st.round)) rounds << st.round;
-        for (const int r : rounds)
-            out << QStringLiteral("%1 r%2:%3").arg(n.id).arg(r).arg(PipelineCanvas::foldStatus(steps, r));
+        for (const int r : rounds) {
+            const QString mark = PipelineCanvas::foldStatus(steps, r);    // none for a per-session step
+            if (!mark.isEmpty()) out << QStringLiteral("%1 r%2:%3").arg(n.id).arg(r).arg(mark);
+        }
     }
     return out;
 }

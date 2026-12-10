@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [Pipeline tab: the run display keeps the edited notice and is not held back by a busy step](#2026-12-10--pipeline-tab-the-run-display-keeps-the-edited-notice-and-is-not-held-back-by-a-busy-step) |
 | 2026-12-10 | [ndm_start keeps the session's own parameter file once it differs](#2026-12-10--ndm_start-keeps-the-sessions-own-parameter-file-once-it-differs) |
 | 2026-12-10 | [Pipeline tab: the run on the canvas (stage line, a mark per round, Release gate)](#2026-12-10--pipeline-tab-the-run-on-the-canvas-stage-line-a-mark-per-round-release-gate) |
 | 2026-12-10 | [Pipeline tab: nodes show what tells them apart, their id and their rounds](#2026-12-10--pipeline-tab-nodes-show-what-tells-them-apart-their-id-and-their-rounds) |
@@ -566,6 +567,29 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — Pipeline tab: the run display keeps the edited notice and is not held back by a busy step
+
+<details><summary>Details</summary>
+
+From the audit of the new code (2026-12-10), in the run display of ns-0349:
+
+- **The "edited" notice was wiped.** After an edit the stage line says the pipeline must be
+  saved to see the run's state for it. The next change of the run's files (or showing the
+  tab again) asked for the status, found the graph unsaved and hid the stage line
+  altogether. The notice now stands until the pipeline is saved.
+- **A busy step could hold the display back.** The refresh waited for a pause in the file
+  changes by restarting its timer on each one; a step that creates files without a pause
+  would have kept it from ever firing. The timer is no longer restarted while it runs
+  (at most one question per 400 ms).
+- `ndmanager --pipeline-status` printed an empty mark (`n2 r0:`) for a per-session step,
+  which has none.
+
+Checked by hand in a window: a node disabled, the state file touched: the notice stays and
+the marks are withdrawn; after Save the display is back. The dark theme was looked at too.
+
+</details>
+
 
 ## 2026-12-10 — ndm_start keeps the session's own parameter file once it differs
 
