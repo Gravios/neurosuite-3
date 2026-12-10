@@ -1,4 +1,8 @@
-# Two cleaning rounds (EMG, round 1, round 2, LFP)
+# 3. Multi-round curation with fiber-kit (two cleaning rounds)
+
+Before: [1. Processing the raw `.dat`](raw-dat-processing.md) and
+[2. Spike ELT](spike-elt.md); their steps are the first nodes of this
+workflow's pipeline file.
 
 Clean a recording in rounds from one pipeline file. First remove the EMG.
 Then, in round 1, sort and curate, and subtract the curated units. Detect again

@@ -123,7 +123,13 @@ Manual: [doc/neuroscope/README.md](doc/neuroscope/README.md)
 
 ## Workflows
 
-Walkthroughs across the toolchain; begin with the first.
+Walkthroughs across the toolchain ([all of them](doc/workflows/README.md)). The standard path, in order:
+
+1. [Processing the raw `.dat`](doc/workflows/raw-dat-processing.md): convert, describe the probe, remove the EMG, filter
+2. [Spike ELT](doc/workflows/spike-elt.md): detect and extract the spikes, where the files are, features
+3. [Multi-round curation with fiber-kit](doc/workflows/two-round-cleaning.md): sort, curate, subtract, detect lower, sort again, merge the rounds
+
+Single tasks:
 
 - [First-time spike sort](doc/workflows/first-time-sort.md): acquire, process, sort, curate
 - [Cluster curation](doc/workflows/cluster-curation.md): split, merge, realign and nudge

@@ -101,6 +101,9 @@ nav:
   - KiloKlustaKwik: kiloklustakwik/README.md
   - Workflows:
       - Overview: workflows/README.md
+      - 1. Processing the raw .dat: workflows/raw-dat-processing.md
+      - 2. Spike ELT: workflows/spike-elt.md
+      - 3. Multi-round curation with fiber-kit: workflows/two-round-cleaning.md
       - Cluster curation: workflows/cluster-curation.md
       - Iterative refinement: workflows/iterative-refinement.md
       - Re-extract at a lower threshold: workflows/re-extract-lower-threshold.md

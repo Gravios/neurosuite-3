@@ -19,7 +19,7 @@ acceleration over a CPU path that always works.
 
 - **[Install neurosuite-3](INSTALL.md)** — Linux, Windows, macOS.
 - **[Sort your first recording](workflows/first-time-sort.md)** — the end-to-end walkthrough.
-- **[Workflows](workflows/README.md)** — curation, drift correction, collisions, re-extraction, priors.
+- **[Workflows](workflows/README.md)** — the standard path ([raw `.dat`](workflows/raw-dat-processing.md) → [spike ELT](workflows/spike-elt.md) → [multi-round curation with fiber-kit](workflows/two-round-cleaning.md)), and curation, drift correction, collisions, re-extraction, priors.
 - **[File formats](ndmanager-plugins/formats/README.md)** and the **[glossary](GLOSSARY.md)**.
 
 The source, issue tracker and release history are on

@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-09 | [Workflows: a standard path in three parts (raw .dat, spike ELT, multi-round curation with fiber-kit)](#2026-12-09--workflows-a-standard-path-in-three-parts-raw-dat-spike-elt-multi-round-curation-with-fiber-kit) |
 | 2026-12-09 | [Roadmap: the cleaning rounds and neurosuite-3's share of the Neuropixels plan](#2026-12-09--roadmap-the-cleaning-rounds-and-neurosuite-3s-share-of-the-neuropixels-plan) |
 | 2026-12-09 | [Redoing a round: the newer recording goes first; the lineage marks a base made again](#2026-12-09--redoing-a-round-the-newer-recording-goes-first-the-lineage-marks-a-base-made-again) |
 | 2026-12-09 | [ndm_start: a stale step stays stale across runs; the gate after a re-run step closes again](#2026-12-09--ndm_start-a-stale-step-stays-stale-across-runs-the-gate-after-a-re-run-step-closes-again) |
@@ -546,6 +547,28 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-09 — Workflows: a standard path in three parts (raw .dat, spike ELT, multi-round curation with fiber-kit)
+
+The workflows are now a section with a standard path in three parts, in order:
+
+1. **[Processing the raw `.dat`](doc/workflows/raw-dat-processing.md)** (new): convert, describe the probe, a first LFP, remove the EMG, filter.
+2. **[Spike ELT](doc/workflows/spike-elt.md)** (new): extract (detect, cut waveforms), load (how the files are named and where they are), transform (clean, align, features).
+3. **[Multi-round curation with fiber-kit](doc/workflows/two-round-cleaning.md)**: the two-round page, retitled; its file name is unchanged.
+
+Each part ends with a table of what is on disk for the next one. The other workflows follow as single tasks. Before, the workflows were one flat list starting at the first-time sort, and nothing walked through the raw recording or the spike files on their own.
+
+<details>
+<summary>Details</summary>
+
+- `doc/workflows/README.md`: "The standard path" and "Single tasks".
+- The same order in `README.md`, the site's navigation (`doc/site/mkdocs.yml`, where the two-round page was missing) and the site's home page.
+- No code changes.
+
+**Checked.** Every link and heading anchor in `doc/workflows/`, `README.md` and `doc/README.md` resolves (a script for this commit); `test_docs.py`; `scripts/lint.sh`. The site was not built here.
+
+</details>
+
 
 ## 2026-12-09 — Roadmap: the cleaning rounds and neurosuite-3's share of the Neuropixels plan
 
