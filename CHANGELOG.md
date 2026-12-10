@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [ndm_start: the session's parameter file follows whichever copy changed](#2026-12-10--ndm_start-the-sessions-parameter-file-follows-whichever-copy-changed) |
 | 2026-12-10 | [ndm_start: one run lock per session (atomic, across hosts, pipelines and killed runs)](#2026-12-10--ndm_start-one-run-lock-per-session-atomic-across-hosts-pipelines-and-killed-runs) |
 | 2026-12-10 | [Pipeline tab: pan and zoom with a touchpad that reports pixel deltas only](#2026-12-10--pipeline-tab-pan-and-zoom-with-a-touchpad-that-reports-pixel-deltas-only) |
 | 2026-12-10 | [Pipeline tab: the run display keeps the edited notice and is not held back by a busy step](#2026-12-10--pipeline-tab-the-run-display-keeps-the-edited-notice-and-is-not-held-back-by-a-busy-step) |
@@ -569,6 +570,35 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — ndm_start: the session's parameter file follows whichever copy changed
+
+<details><summary>Details</summary>
+
+Second item of the fix plan of 2026-12-10; it replaces the rule of ns-0350.
+
+For one session, `rat01.yaml` and its copy `rat01/rat01.yaml` could differ for two
+opposite reasons: a step wrote into the copy (keep it), or the file beside the directory was
+edited (use it). ns-0350 kept the copy whenever they differed and warned at every run, so an
+edit did not reach an unattended run.
+
+`ndm_start` now remembers what it copied (`rat01/rat01.ndm.template.sum`: a checksum, the
+date line left out) and goes by which file changed since:
+
+| Changed since the last copy | What happens |
+|---|---|
+| neither | nothing |
+| only `rat01.yaml` | copied in again, said: the edit reaches the run |
+| only `rat01/rat01.yaml` | kept and used, silently |
+| both | the session's copy is kept and used (decided 2026-12-10), with a warning; asked about on a terminal |
+
+A session from before this change has no checksum: it is treated as "both" once, then
+recorded when the files agree.
+
+`test_ndm_status.sh`: each of the four rows, with the agreeing copies as negative control.
+
+</details>
+
 
 ## 2026-12-10 — ndm_start: one run lock per session (atomic, across hosts, pipelines and killed runs)
 

@@ -90,12 +90,20 @@ variable is unset. The file is looked for beside the parameter file first,
 then in the directory named like it (`rat01/rat01.ndm.default.pipeline`,
 where ndmanager saves it when the session is opened from its own directory).
 When both exist and differ, the one beside the parameter file is used and a
-warning names both. The parameter file is handled as in a batch: `rat01.yaml`
-is copied to `rat01/rat01.yaml` on the first run. Once that copy differs (a
-step wrote into it, as `ndm_setupgroups` does, or it was edited there),
-`ndm_start` asks before replacing it; without a terminal it keeps and uses the
-copy in `rat01/`, and says so, so a pipeline goes on from the file its own
-steps wrote. The file is the one ndmanager's Pipeline tab writes with
+warning names both.
+
+The parameter file of one session: `rat01.yaml` is copied to `rat01/rat01.yaml`
+on the first run, and that copy is the session's own file from then on (steps
+write into it, as `ndm_setupgroups` does). `ndm_start` remembers what it copied
+(`rat01/rat01.ndm.template.sum`, a checksum without the date line) and at each
+run goes by which of the two changed since:
+
+| Changed since the last copy | What happens |
+|---|---|
+| neither | nothing |
+| only `rat01.yaml` | it is copied in again, with a line saying so: an edit reaches the run |
+| only `rat01/rat01.yaml` | kept and used, silently: a step wrote into it |
+| both | `rat01/rat01.yaml` is kept and used, with a warning; on a terminal `ndm_start` asks whether to replace it | The file is the one ndmanager's Pipeline tab writes with
 **Save Pipeline** / **Save Pipeline As…** (see
 [ndmanager → Pipeline tab](../../ndmanager/README.md#pipeline-tab--editable-node-graph)):
 

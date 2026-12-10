@@ -32,7 +32,8 @@
 #     and never one of another host (ndm_start --unlock removes that);
 #   * the pipeline file in rat01/ only (ndmanager opened there) is run; one in
 #     both places and different: the one beside the parameter file, said;
-#     rat01/rat01.yaml that differs (a step wrote into it) is kept and used, said;
+#     rat01.yaml and its copy in rat01/: only the copy changed (a step wrote into
+#     it): kept; only rat01.yaml changed: copied in; both: the copy kept, said;
 #   * a gate waiting for a file: status names the file that opens it;
 #   * ndmanager --pipeline-status (the Pipeline tab's run display, when the
 #     binary is there): the same stage line, a mark per node and round;
@@ -123,7 +124,7 @@ check $? "status: paused at n11@r1, round 1 of 2, on rat01-e; the note, the rele
 
 before=$(cat rat01/rat01.ndm.default.state rat01/rat01.ndm.default.gates | cksum)
 ndm status rat01 >/dev/null; ndm status --json rat01 >/dev/null; (cd rat01 && ndm status >/dev/null)
-[ "$before" = "$(cat rat01/rat01.ndm.default.state rat01/rat01.ndm.default.gates | cksum)" ] && [ "$(ls rat01 | wc -l)" = 7 ]
+[ "$before" = "$(cat rat01/rat01.ndm.default.state rat01/rat01.ndm.default.gates | cksum)" ] && [ "$(ls rat01 | wc -l)" = 8 ]
 check $? "status writes nothing: the state and the gates are the same bytes, no new file" "$(ls rat01)"
 
 short=$(ndm status --short rat01)
@@ -356,20 +357,25 @@ echo "$out" | grep -q "two pipeline files differ: 'rat01.ndm.default.pipeline' (
 	&& echo "$st" | grep -q "two pipeline files differ: rat01.ndm.default.pipeline (used, as by ndm_start)"
 check $? "one beside the parameter file too, and different: that one is used, both commands say so" "$out
 $st"
-# the session's own copy of the parameter file, written into by a step (ndm_setupgroups) or
-# edited there: kept and used run after run, said; never replaced without being asked
-echo "# written in the session directory" >> rat01/rat01.yaml
+# the session's own copy of the parameter file (rat01/rat01.yaml) and the one beside the
+# directory (rat01.yaml): which one changed since the last copy decides
+echo "# written by a step" >> rat01/rat01.yaml
 out=$(start rat01); rc=$?
-echo "$out" | grep -q "'rat01/rat01.yaml' differs from 'rat01.yaml'" && echo "$out" | grep -q "is kept and used" \
-	&& grep -q "written in the session directory" rat01/rat01.yaml && [ ! -e rat01/rat01.yaml.prev ]
-check $? "rat01/rat01.yaml differs: kept and used (not replaced by rat01.yaml), said" "$out"
+grep -q "written by a step" rat01/rat01.yaml && ! echo "$out" | grep -Eq "both changed|copied to"
+check $? "only the session's copy changed (a step wrote into it): kept and used, nothing said" "$out"
+echo "# edited beside it" >> rat01.yaml
 out=$(start rat01); rc=$?
-grep -q "written in the session directory" rat01/rat01.yaml
-check $? "and kept by the next run too (a pipeline goes on from the file its steps wrote)" "$out"
+echo "$out" | grep -q "'rat01.yaml' and 'rat01/rat01.yaml' were both changed since the last run" \
+	&& echo "$out" | grep -q "is kept and used" && grep -q "written by a step" rat01/rat01.yaml && ! grep -q "edited beside it" rat01/rat01.yaml
+check $? "both changed: the session's copy is kept and used, said, with the command to replace it" "$out"
 cp rat01.yaml rat01/rat01.yaml
 out=$(start rat01); rc=$?
-! echo "$out" | grep -q "differs from"
-check $? "NEGATIVE CONTROL: the copies agree again: no such warning" "$out"
+! echo "$out" | grep -Eq "both changed|copied to"
+check $? "NEGATIVE CONTROL: the copies agree again: nothing said" "$out"
+echo "# a second edit beside it" >> rat01.yaml
+out=$(start rat01); rc=$?
+echo "$out" | grep -q "'rat01.yaml' changed since the last run: copied to 'rat01/'" && grep -q "a second edit beside it" rat01/rat01.yaml
+check $? "only the file beside the directory changed: copied in, so the edit reaches the run without a terminal" "$out"
 
 # ── a gate that waits for a file: status says what opens it ───────────────────
 setup

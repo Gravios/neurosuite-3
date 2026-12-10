@@ -861,24 +861,45 @@ do
 		[ ! -d $directory ] && mkdir $directory
 		# One session named like the parameter file: the copy in its directory is
 		# the session's own file.  Steps write into it (ndm_setupgroups: the
-		# channel groups), and a pipeline goes on from it run after run, so a
-		# copy that differs from the file here is kept -- as a batch keeps a
-		# modified B.yaml unless the question is answered with y.
-		if [ "$directory" = "$template" ] && [ -f "$directory/$template_file" ] \
-		   && ! diff -I '^  date: ' -q "$template_file" "$directory/$template_file" >/dev/null
+		# channel groups), and a pipeline goes on from it run after run.  What
+		# was copied last is remembered (a checksum, the date line left out), so
+		# the two files can be told apart:
+		#   only the file here changed since   -> it is copied again
+		#   only the session's copy changed    -> kept (a step wrote into it)
+		#   both changed                       -> the session's copy is kept, said,
+		#                                         and asked about on a terminal
+		if [ "$directory" = "$template" ] && [ -f "$directory/$template_file" ]
 		then
-			echo_warning "'$directory/$template_file' differs from '$template_file' (edited there, or written by a step)"
-			replace=n
-			if [ -t 0 ]
+			sum_file="$directory/$template.ndm.template.sum"
+			sum_here=$(grep -v '^  date: ' "$template_file" | cksum)
+			sum_there=$(grep -v '^  date: ' "$directory/$template_file" | cksum)
+			sum_copied=$(cat "$sum_file" 2>/dev/null)
+			if [ "$sum_here" = "$sum_there" ]
 			then
-				read -r -p "  replace it with '$template_file'? [y/N] " replace
+				echo "$sum_here" > "$sum_file"
+			elif [ -n "$sum_copied" ] && [ "$sum_there" = "$sum_copied" ]
+			then
+				echo_info "'$template_file' changed since the last run: copied to '$directory/'"
+				cp "$template_file" "$directory/$template_file" && echo "$sum_here" > "$sum_file"
+			elif [ -n "$sum_copied" ] && [ "$sum_here" = "$sum_copied" ]
+			then
+				:	# only the session's copy changed: it is the one in use
+			else
+				echo_warning "'$template_file' and '$directory/$template_file' were both changed since the last run"
+				replace=n
+				if [ -t 0 ]
+				then
+					read -r -p "  replace '$directory/$template_file' with '$template_file'? [y/N] " replace
+				fi
+				case "$replace" in
+					y|Y|yes) cp "$template_file" "$directory/$template_file" && echo "$sum_here" > "$sum_file" ;;
+					*) echo_info "  '$directory/$template_file' is kept and used; the changes of '$template_file' are not in this run."
+					   echo_info "  To use '$template_file' instead: cp $template_file $directory/" ;;
+				esac
 			fi
-			case "$replace" in
-				y|Y|yes) cp "$template_file" "$directory/$template_file" ;;
-				*) echo_info "  '$directory/$template_file' is kept and used.  To use '$template_file' instead: cp $template_file $directory/" ;;
-			esac
 		else
 			cp "$template_file" "$directory/$template_file"
+			[ "$directory" = "$template" ] && grep -v '^  date: ' "$template_file" | cksum > "$directory/$template.ndm.template.sum"
 		fi
 		# A failed cd would edit the template here and leave every later
 		# directory one level off (the loop ends with cd ..).
