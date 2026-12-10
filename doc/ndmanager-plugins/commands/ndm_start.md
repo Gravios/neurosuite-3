@@ -182,12 +182,23 @@ file; nodes are sorted with Kahn's algorithm, ties in file order):
   `NDM_RERUN=1` runs them all again, and moves the state and
   `B.ndm.<name>.gates` to `*.prev`, so the gates pause again. A step that fails or lacks its inputs stops the steps that depend
   on it; the others still run, and `ndm_start` exits 1 (before a pause's 12).
-- **Limits.**
-  - The per-session plugins (below) still run once per type, with the
-    `programs:` values: their nodes' own parameters, rows and loops do not
-    apply.
-  - ndmanager's Plugins tab (and **Apply**) shows one entry per plugin, with
-    the first node's values; the run uses each node's own.
+- **Conversion steps.** The per-session plugins (below) are steps of the plan
+  too. A node of one runs once per raw piece of the session (the files of
+  `../B-<suffix>/`), each time with the node's own parameters, so two nodes of
+  one plugin can differ. Each piece has a state line of its own
+  (`<key>/<piece>`), and the step's line holds the outcome over all pieces and
+  the pieces it was made for:
+  - a piece done before is not converted again; a new piece is;
+  - a piece that fails fails the step, and the steps that depend on it are not
+    run; the next run converts only that piece;
+  - a piece without input of this kind (the plugin's exit 3) is recorded as
+    `missing` and does not fail the step.
+
+  With no raw pieces (one session that starts from its `.dat`) the step does
+  nothing, and says so.
+  Rows, loops and gates do not apply to conversion nodes.
+- **Limit.** ndmanager's Plugins tab (and **Apply**) shows one entry per
+  plugin, with the first node's values; the run uses each node's own.
 
 ```yaml
 nodes:

@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [Pipelines: conversion steps are steps of the plan, once per raw piece](#2026-12-10--pipelines-conversion-steps-are-steps-of-the-plan-once-per-raw-piece) |
 | 2026-12-10 | [Roadmap: the fix plan for pipeline runs and the decisions on the cleaning rounds](#2026-12-10--roadmap-the-fix-plan-for-pipeline-runs-and-the-decisions-on-the-cleaning-rounds) |
 | 2026-12-10 | [ndm_start can be typed inside the session's directory](#2026-12-10--ndm_start-can-be-typed-inside-the-sessions-directory) |
 | 2026-12-10 | [ndm_start: the session's parameter file follows whichever copy changed](#2026-12-10--ndm_start-the-sessions-parameter-file-follows-whichever-copy-changed) |
@@ -572,6 +573,49 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — Pipelines: conversion steps are steps of the plan, once per raw piece
+
+<details><summary>Details</summary>
+
+Fourth item of the fix plan of 2026-12-10 (decided: the full fix). The ten per-session
+plugins (`ndm_ncs2dat`, `ndm_smr2dat`, `ndm_aom2dat`, `ndm_smr2evt`, `ndm_nev2evt`,
+`ndm_extractleds`, `ndm_transcodevideo`, `ndm_extractchannels`, `ndm_mergedat`,
+`ndm_resample`) ran before a pipeline file's plan, by plugin type and with the `programs:`
+values. A node's own parameters did not reach them, two nodes of one plugin ran as one,
+they left no line in the run state, and a failure only warned.
+
+In a pipeline file they are now steps of the plan:
+
+- A node runs **once per raw piece** of the session (the files of `../B-<suffix>/`), each
+  time with the node's parameters. Two nodes of one plugin can differ.
+- **State**: a line per piece (`n2/<piece>`) and the step's own line, with the outcome over
+  all pieces and the pieces it was made for. A piece done before is not converted again; a
+  new piece is.
+- **Failures block**: a piece that fails fails the step, and the steps that depend on it are
+  not run. The next run converts only that piece. A piece without input of this kind (the
+  plugin's exit 3) is recorded as `missing` and does not fail the step, as a batch always
+  treated it.
+- They run under the run lock, each piece in its own process group.
+- **`ndm status`** counts them as steps and lists their pieces under them; the status
+  `session` is gone, and the stage names the true first step. In a batch without a
+  directory named it reports every directory the pipeline has run in.
+- With no raw pieces (one session that starts from its `.dat`) the step does nothing and
+  says so.
+
+The in-YAML graph (no pipeline file) runs them as before.
+
+New `test_start_pipeline_conversion.sh` (a batch with two pieces, two `ndm_ncs2dat` nodes):
+each node per piece with its own parameters (negative control: the `programs:` value reaches
+neither); plan order; the state lines; `ndm status`; a second run runs nothing; a failed
+piece blocks what depends on it and is the only one converted next time; a piece without
+input does not fail the step; the in-YAML graph unchanged.
+
+Not done: a re-run of a conversion with unchanged parameters marks the steps after it stale
+in that run only; rows, loops and gates on conversion nodes.
+
+</details>
+
 
 ## 2026-12-10 — Roadmap: the fix plan for pipeline runs and the decisions on the cleaning rounds
 

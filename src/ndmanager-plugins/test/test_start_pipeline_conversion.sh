@@ -1,0 +1,184 @@
+#!/usr/bin/env bash
+# Conversion steps as steps of a pipeline file's plan.
+#
+# The per-session plugins (ndm_ncs2dat ... ndm_resample) run once per raw piece
+# of a session.  In a pipeline file they used to run before the plan, by plugin
+# type and with the programs: values; now each node is a step: its own
+# parameters, a state line per piece, failures that block what depends on it.
+#
+# Layout (a batch): Maze.yaml (suffixes: nlx) beside the data directory
+# Maze-20260101-nlx/ with the raw files of two pieces, and the pipeline file
+# Maze.ndm.default.pipeline: ndm_start -> ndm_ncs2dat (n2) -> ndm_mergedat
+# (n3) -> ndm_hipass (n4), and a second ndm_ncs2dat node (n5) with other
+# parameters.  ndm_ncs2dat, ndm_hipass are stand-ins that log what they were
+# given; ndm_mergedat is the stand-in below, which uses the real
+# outputs_exist of ndm_functions; ndm_start, ndm_pipeline.py are the real ones.
+#
+#   * each conversion node runs once per piece, with its node's parameters
+#     (n2 reverse=false, n5 reverse=true: two nodes of one plugin differ);
+#     NEGATIVE CONTROL: the programs: value (reverse=zzz) reaches neither;
+#   * the state has a line per piece (n2/<piece>) and one for the step, and
+#     `ndm status` lists the pieces under the step and counts the step done;
+#   * a second run runs nothing again;
+#   * a piece that fails: the step is failed, the steps after it are not run,
+#     the other node is; the next run runs only that piece again;
+#   * a piece without input of this kind (exit 3) does not fail the step;
+#   * the in-YAML graph (no pipeline file) still runs the plugins per piece
+#     with the programs: values.
+set -u
+SCRIPTS="$(cd "$(dirname "$0")/../scripts" && pwd)"
+python3 -c "import yaml" 2>/dev/null || { echo "SKIPPED: python3 with pyyaml is needed"; exit 0; }
+TMP=$(mktemp -d)
+trap 'cd /; rm -rf "$TMP"' EXIT
+fails=0
+check() { if [ "$1" = 0 ]; then echo "  ok:   $2"; else echo "  FAIL: $2"; printf '%s\n' "${3:-}" | tail -14 | sed 's/^/        /'; fails=$((fails+1)); fi; }
+
+mkdir -p "$TMP/bin"
+export LOG="$TMP/log"
+cat > "$TMP/bin/ndm_ncs2dat" <<'SH'
+#!/usr/bin/env bash
+source ndm_functions
+program=$(basename $0)
+session=$1
+r=$(read_script_parameter $session reverse)
+echo "${NDM_NODE:-none} $program $(basename $session) reverse=$r" >> "$LOG"
+[ "${FAIL_PIECE:-}" = "$NDM_NODE" ] && exit 1
+[ "${NOINPUT_PIECE:-}" = "$NDM_NODE" ] && exit $INPUTS_MISSING
+exit 0
+SH
+cat > "$TMP/bin/ndm_mergedat" <<'SH'
+#!/usr/bin/env bash
+source ndm_functions
+program=$(basename $0)
+session=$1
+ndm_overwrite=$(read_script_parameter $session overwrite)
+outputs_exist $session.dat && exit $OUTPUTS_EXIST
+echo "${NDM_NODE:-none} $program $(basename $session) wrote" >> "$LOG"
+echo "made by ${NDM_NODE:-none}" > $session.dat
+exit 0
+SH
+cat > "$TMP/bin/ndm_hipass" <<'SH'
+#!/usr/bin/env bash
+echo "${NDM_NODE:-none} ndm_hipass $(basename $1)" >> "$LOG"
+exit 0
+SH
+chmod +x "$TMP/bin/"*
+export PATH="$TMP/bin:$SCRIPTS:$PATH"
+ndm() { bash "$SCRIPTS/ndm" "$@"; }
+start() { bash "$SCRIPTS/ndm_start" "$@" 2>&1 </dev/null; }
+B=Maze-20260101
+
+setup() {   # [merge parameters]
+	W=$(mktemp -d "$TMP/w.XXXX"); cd "$W" || exit 1
+	cat > Maze.yaml <<'EOF'
+generalInfo:
+  date: ~
+acquisitionSystem: {nBits: 16, nChannels: 4, samplingRate: 20000}
+programs:
+  - name: ndm_start
+    parameters:
+      - {name: suffixes, value: nlx}
+      - {name: wideband, value: false}
+      - {name: events, value: false}
+      - {name: video, value: false}
+      - {name: concatenation, value: false}
+      - {name: spikes, value: false}
+      - {name: lfp, value: false}
+      - {name: log, value: false}
+  - name: ndm_ncs2dat
+    parameters:
+      - {name: reverse, value: zzz}
+EOF
+	cat > Maze.ndm.default.pipeline <<EOF
+nodes:
+  - {id: n1, type: ndm_start}
+  - {id: n2, type: ndm_ncs2dat, params: {reverse: 'false'}}
+  - {id: n3, type: ndm_mergedat, params: {${1:-overwrite: 'false'}}}
+  - {id: n4, type: ndm_hipass}
+  - {id: n5, type: ndm_ncs2dat, params: {reverse: 'true'}}
+edges:
+  - {from: n1, to: n2}
+  - {from: n2, to: n3}
+  - {from: n3, to: n4}
+  - {from: n1, to: n5}
+EOF
+	mkdir $B-nlx
+	: > $B-nlx/$B-01-nlx.ncs; : > $B-nlx/$B-02-nlx.ncs
+	: > "$LOG"
+}
+
+# ── each node, each piece, the node's own parameters ──────────────────────────
+setup
+out=$(start Maze.yaml); rc=$?
+expect="n2/$B-01 ndm_ncs2dat $B-01 reverse=false
+n2/$B-02 ndm_ncs2dat $B-02 reverse=false
+n3/$B-01 ndm_mergedat $B-01 wrote
+n3/$B-02 ndm_mergedat $B-02 wrote
+n4 ndm_hipass $B
+n5/$B-01 ndm_ncs2dat $B-01 reverse=true
+n5/$B-02 ndm_ncs2dat $B-02 reverse=true"
+[ $rc = 0 ] && [ "$(sort "$LOG")" = "$(echo "$expect" | sort)" ]
+check $? "each conversion node runs once per piece with its own parameters (n2 false, n5 true), then the plan goes on" "rc=$rc
+$(cat "$LOG")
+$out"
+! grep -q "reverse=zzz" "$LOG"
+check $? "NEGATIVE CONTROL: the programs: value (zzz) reaches neither node" "$(cat "$LOG")"
+# n2 before n3 before n4 (the edges), piece by piece within a step
+order=$(grep -n "" "$LOG" | grep -E "n2/$B-02|n3/$B-01|n4 " | cut -d: -f1 | tr '\n' ' ')
+set -- $order; [ "$1" -lt "$2" ] && [ "$2" -lt "$3" ]
+check $? "in plan order: every piece of n2, then n3, then n4" "$(cat "$LOG")"
+
+st=$B/$B.ndm.default.state
+[ "$(grep -c "^n2/$B-0[12]	done	" $st)" = 2 ] && grep -q "^n2	done	.*	$B-01 $B-02$" $st
+check $? "the state: a line per piece (n2/<piece>) and the step's own, with the pieces it was made for" "$(cat $st)"
+out=$(ndm status Maze.yaml)
+echo "$out" | grep -q "^Stage:    finished$" && echo "$out" | grep -q "^Progress: 4 of 4 steps done$" \
+	&& echo "$out" | grep -Eq "^    \+ n2 +ncs2dat +$B +done" && echo "$out" | grep -Eq "^        \+ $B-01 +done" \
+	&& echo "$out" | grep -Eq "^        \+ $B-02 +done" && ! echo "$out" | grep -q " session"
+check $? "ndm status: the conversion steps count as steps (4 of 4 done), their pieces listed under them" "$out"
+
+: > "$LOG"
+out=$(start Maze.yaml); rc=$?
+[ $rc = 0 ] && [ ! -s "$LOG" ]
+check $? "a second run runs nothing again" "$(cat "$LOG")
+$out"
+
+# ── a piece fails: the step fails, what depends on it is not run ──────────────
+setup
+out=$(FAIL_PIECE=n2/$B-02 start Maze.yaml); rc=$?
+[ $rc = 1 ] && grep -q "^n2/$B-01 " "$LOG" && ! grep -q "ndm_mergedat\|ndm_hipass" "$LOG" && grep -q "^n5/$B-02 " "$LOG" \
+	&& echo "$out" | grep -q "n3 (ndm_mergedat): not run, n2 did not complete"
+check $? "a piece of n2 fails (exit 1): n3 and n4 are not run, the other node n5 is" "rc=$rc
+$(cat "$LOG")
+$out"
+out=$(ndm status Maze.yaml)
+echo "$out" | grep -q "^Stage:    stopped: n2 (ncs2dat) on $B failed" && echo "$out" | grep -Eq "^        x $B-02 +failed" \
+	&& echo "$out" | grep -Eq "^        \+ $B-01 +done" && echo "$out" | grep -Eq "^    x n3 +mergedat.* blocked"
+check $? "ndm status: stopped at n2, the failed piece named, n3 blocked" "$out"
+: > "$LOG"
+out=$(start Maze.yaml); rc=$?
+[ $rc = 0 ] && [ "$(grep -c "ndm_ncs2dat" "$LOG")" = 1 ] && grep -q "^n2/$B-02 " "$LOG" && grep -q "^n4 ndm_hipass" "$LOG"
+check $? "the next run converts only the piece that failed, then goes on" "rc=$rc
+$(cat "$LOG")"
+
+# ── a piece without input of this kind does not fail the step ─────────────────
+setup
+out=$(NOINPUT_PIECE=n2/$B-01 start Maze.yaml); rc=$?
+[ $rc = 0 ] && grep -q "^n4 ndm_hipass" "$LOG" && grep -q "^n2/$B-01	missing	" $B/$B.ndm.default.state
+check $? "a piece with no input of this kind (exit 3): recorded as missing, the step is done, the plan goes on" "rc=$rc
+$(cat "$LOG")"
+out2=$(ndm status Maze.yaml)
+echo "$out2" | grep -Eq "^        - $B-01 +no input of this kind" && echo "$out2" | grep -q "^Stage:    finished$"
+check $? "ndm status says so for that piece" "$out2"
+
+# ── the in-YAML graph still runs them per piece with the programs: values ─────
+setup
+rm Maze.ndm.default.pipeline
+out=$(start Maze.yaml); rc=$?
+[ "$(grep -c "none ndm_ncs2dat $B-0[12] reverse=zzz" "$LOG")" = 2 ]
+check $? "no pipeline file (the in-YAML graph): ndm_ncs2dat per piece with the programs: value, as before" "rc=$rc
+$(cat "$LOG")
+$out"
+
+echo "test_start_pipeline_conversion: $([ $fails = 0 ] && echo PASS || echo "FAIL ($fails)")"
+[ $fails = 0 ]

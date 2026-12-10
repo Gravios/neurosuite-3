@@ -494,7 +494,9 @@ def run_status(steps, loops, state_file, gates_file):
     interrupted (recorded as running, its ndm_start is gone: runs again) |
     waiting (a gate not released) | released (a gate released, not passed yet) |
     failed | missing (its inputs) | blocked (a step it needs did not complete) |
-    pending | session (run once per session file, outside the plan)."""
+    pending.  A conversion step (ndm_start's per-session plugins) also carries
+    `pieces`: its raw pieces, each done | running | interrupted | failed | missing
+    (no input of this kind for the piece, which does not fail the step)."""
     last, every = _last_lines(state_file, 6)
     gates, _ = _last_lines(gates_file, 4)
     chain = chain_digests(steps)
@@ -507,9 +509,7 @@ def run_status(steps, loops, state_file, gates_file):
                "rounds": rounds.get(st["loop"], 0), "loop": st["loop"], "base": st["base"],
                "status": "pending", "time": rec[2] if rec else "", "note": ""}
         bad = [d for d in st["deps"] if status.get(d) in ("failed", "missing", "blocked")]
-        if st["type"] in per_session:
-            row["status"] = "session"
-        elif bad:
+        if bad:
             row["status"], row["note"] = "blocked", f"{bad[0]} did not complete"
         elif rec is None:
             pass
@@ -543,6 +543,13 @@ def run_status(steps, loops, state_file, gates_file):
         lines = every.get(key, [])
         if row["status"] == "done" and len(lines) >= 2 and lines[-2][1] == "running":
             row["seconds"] = _seconds(lines[-2][2], lines[-1][2])
+        # a conversion step runs once per raw piece of the session, each with a state
+        # line <key>/<piece>; the step's own line holds the outcome over all of them
+        if st["type"] in per_session:
+            row["pieces"] = [{"name": k[len(key) + 1:], "status": ("interrupted" if f[1] == "running" and _alive(f[5]) is False else f[1]),
+                              "time": f[2]} for k, f in last.items() if k.startswith(key + "/")]
+            if not row["pieces"] and row["status"] == "pending":
+                row["note"] = "once per raw piece of the session"
         par = dict(st["params"])
         if st["type"] == "ndm_gate":
             row["gate_note"] = par.get("note", "")
@@ -553,7 +560,7 @@ def run_status(steps, loops, state_file, gates_file):
         status[key] = row["status"]
         out.append(row)
 
-    live = [r for r in out if r["status"] != "session"]
+    live = out
     count = lambda *names: sum(r["status"] in names for r in live)
     first = lambda *names: next((r for r in live if r["status"] in names), None)
     nxt = first("pending", "changed", "interrupted", "released", "waiting", "failed", "missing")
@@ -691,6 +698,10 @@ def print_status(session, directory, template, home, pipeline, pipeline_file, ro
             tail += ("  " if tail else "") + r["note"]
         w(f"    {mark} {r['key']:<{width}}  {r['_what']:<{tw}}  {_base_name(session, r['base']):<{bw}}  "
           f"{r['status']:<11}  {tail}".rstrip() + "\n")
+        for pc in r.get("pieces", []):
+            pm = {"done": "+", "running": ">", "failed": "x", "missing": "-", "interrupted": "~"}.get(pc["status"], ".")
+            what = "no input of this kind" if pc["status"] == "missing" else pc["status"]
+            w(f"        {pm} {pc['name']:<{max(width + tw - 2, 8)}}  {what:<21}  {_when(pc['time'])}".rstrip() + "\n")
 
 
 def status_main(argv):
@@ -727,6 +738,13 @@ def status_main(argv):
         template = re.sub(r"\.(ya?ml|xml)$", "", os.path.basename(args[0].rstrip("/")))
         home = os.path.dirname(os.path.abspath(args[0].rstrip("/")))
         dirs = args[1:] or [template]
+        # a batch, no directory named: every directory beside the parameter file that a run
+        # of this pipeline has left its state in
+        if not args[1:] and not os.path.isdir(os.path.join(home, template)) and os.path.basename(cwd) != template:
+            ran = sorted(d for d in os.listdir(home)
+                         if os.path.isfile(os.path.join(home, d, f"{d}.ndm.{name}.state")))
+            if ran:
+                dirs = ran
         if not args[1:] and not os.path.isdir(os.path.join(home, template)) and os.path.basename(cwd) == template:
             home, dirs = os.path.dirname(cwd), [template]         # named from inside its directory
     else:
@@ -803,8 +821,8 @@ stopped, failed, finished), how to go on, and every step with its status.
 Statuses: done, running, waiting / released (a gate), pending, failed, missing
 (its inputs), blocked (a step it needs did not complete), stale (done from what
 a step before it gave before that changed), changed (its parameters changed:
-runs again), interrupted (runs again), session (run once per session file,
-outside the plan).  Nothing is changed by this command.
+runs again), interrupted (runs again).  A conversion step lists its raw pieces
+under it.  Nothing is changed by this command.
 """
 
 

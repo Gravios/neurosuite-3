@@ -568,6 +568,78 @@ on_signal()
 	exit 130
 }
 
+# run_pieces SESSION — one conversion step of the plan (run_plan's $key, $type,
+# $pfile, $dig, $chain, $state; its done_, pieces_ and ran): the node's plugin
+# on every raw piece in $PLAN_SESSIONS.  A piece done before with the same
+# parameters is not run again; one without this plugin's input files is
+# recorded as "missing" and does not fail the step (as a batch always did).
+# Returns nonzero when a piece failed: the steps that depend on it are not run.
+run_pieces()
+{
+	local s=$1 pieces piece pk status bad="" t0
+	pieces=$(echo ${PLAN_SESSIONS:-})
+	if [ "${done_[$key]-}" = "$dig" ] && [ "${pieces_[$key]-}" = "$pieces" ]
+	then
+		echo_info "$key ($type): done in an earlier run"
+		return 0
+	fi
+	if ! command -v "$type" >/dev/null 2>&1
+	then
+		echo_warning "$key: plugin '$type' not found on PATH; not run"
+		printf '%s\tfailed\t%s\t%s\t%s\t\t%s\n' "$key" "$(date -Is)" "$dig" "$chain" "$pieces" >> "$state"
+		return 1
+	fi
+	if [ -z "$pieces" ]
+	then
+		echo_warning "$key ($type): no raw pieces to convert (no files in ../$(basename "$s")-<suffix>/); nothing done"
+		printf '%s\tdone\t%s\t%s\t%s\t\t\n' "$key" "$(date -Is)" "$dig" "$chain" >> "$state"
+		return 0
+	fi
+	printf '%s\trunning\t%s\t%s\t%s\t%s\t%s\n' "$key" "$(date -Is)" "$dig" "$chain" "$$@$(hostname)" "$pieces" >> "$state"
+	for piece in $pieces
+	do
+		pk="$key/$piece"
+		if [ "${done_[$pk]-}" = "$dig" ]
+		then
+			echo_info "$pk ($type): done in an earlier run"
+			continue
+		fi
+		t0=$(ndm_now)
+		printf '%s\trunning\t%s\t%s\t%s\t%s\n' "$pk" "$(date -Is)" "$dig" "$chain" "$$@$(hostname)" >> "$state"
+		set -m
+		NDM_NODE=$pk NDM_ROUND="" NDM_NODE_PARAMS=$pfile NDM_BASE=$piece "$type" "$piece" < /dev/null &
+		STEP_PGID=$!
+		set +m
+		printf '%s\t%s\n' "$STEP_PGID" "$pk" > "$NDM_LOCK/step"
+		wait "$STEP_PGID"
+		status=$?
+		STEP_PGID=""
+		/bin/rm -f "$NDM_LOCK/step"
+		echo_info "$pk: $type $piece $(ndm_elapsed $t0)"
+		case $status in
+			$NO_ERROR)
+				ran[$key]=1
+				printf '%s\tdone\t%s\t%s\t%s\n' "$pk" "$(date -Is)" "$dig" "$chain" >> "$state" ;;
+			$OUTPUTS_EXIST)
+				printf '%s\tdone\t%s\t%s\t%s\n' "$pk" "$(date -Is)" "$dig" "$chain" >> "$state" ;;
+			$INPUTS_MISSING)
+				printf '%s\tmissing\t%s\t%s\t%s\n' "$pk" "$(date -Is)" "$dig" "$chain" >> "$state" ;;
+			*)
+				printf '%s\tfailed\t%s\t%s\t%s\n' "$pk" "$(date -Is)" "$dig" "$chain" >> "$state"
+				echo_warning "$pk ($type) failed (exit $status)"
+				bad="$bad $piece" ;;
+		esac
+	done
+	if [ -n "$bad" ]
+	then
+		printf '%s\tfailed\t%s\t%s\t%s\t\t%s\n' "$key" "$(date -Is)" "$dig" "$chain" "$pieces" >> "$state"
+		echo_warning "$key ($type): failed for$bad; the steps after it are not run"
+		return 1
+	fi
+	printf '%s\tdone\t%s\t%s\t%s\t\t%s\n' "$key" "$(date -Is)" "$dig" "$chain" "$pieces" >> "$state"
+	return 0
+}
+
 # run_plan SESSION — runs the steps of PIPELINE_FILE for the session (in the
 # session's directory), the per-directory ones.  Run state in
 # SESSION.ndm.<pipeline>.state ("<key><TAB>running|done|failed|missing|paused<TAB>
@@ -610,18 +682,18 @@ run_plan()
 		echo_error "Rebuild it with 'ndm_lineage replay ${partial%.dat.partial}', remove the .partial, then run again."
 		rm -rf "$tmp"; lock_release; return $GENERAL_ERROR
 	fi
-	declare -A failed=() done_=() chain_=() ran=() stale=()
+	declare -A failed=() done_=() chain_=() ran=() stale=() pieces_=()
 	local _t
 	if [ -f "$state" ]
 	then
-		while IFS=$'\t' read -r key status _t dig chain; do
-			if [ "$status" = done ]; then done_[$key]=${dig:-?}; chain_[$key]=${chain:-?}
+		local _who pcs
+		while IFS=$'\t' read -r key status _t dig chain _who pcs; do
+			if [ "$status" = done ]; then done_[$key]=${dig:-?}; chain_[$key]=${chain:-?}; pieces_[$key]=${pcs-}
 			else unset "done_[$key]"; fi
 		done < "$state"
 	fi
 	while IFS=$'\t' read -r key type rnd basef pfile deps loop dig chain
 	do
-		is_per_session_plugin "$type" && continue
 		fail=""
 		if [ "$deps" != "-" ]; then
 			for d in ${deps//,/ }; do [ -n "${failed[$d]-}" ] && fail=$d; done
@@ -630,6 +702,15 @@ run_plan()
 		then
 			echo_warning "$key ($type): not run, $fail did not complete"
 			failed[$key]=1
+			continue
+		fi
+		# A conversion step runs once per raw piece of the session (the files
+		# of ../<directory>-<suffix>/), each with this node's parameters and a
+		# state line of its own, <key>/<piece>.  The step's own line holds the
+		# outcome over all pieces, and the pieces it was made for.
+		if is_per_session_plugin "$type"
+		then
+			run_pieces "$s" || failed[$key]=1
 			continue
 		fi
 		if [ -n "${done_[$key]-}" ]
@@ -939,9 +1020,13 @@ do
 		# flags above.
 		if $USE_GRAPH
 		then
-			# Per-session phase (dispatch graph plugins classified as per-session)
-			for session in $(list_sessions $directory ${suffixes[*]})
+			# Per-session phase: each raw piece gets its copy of the parameter
+			# file.  The in-YAML graph runs its per-session plugins here; a
+			# pipeline file runs them as steps of its plan (run_pieces).
+			PLAN_SESSIONS=""
+			for session in $([ -n "$suffix" ] && list_sessions $directory ${suffixes[*]} 2>/dev/null)
 			do
+				PLAN_SESSIONS="$PLAN_SESSIONS $session"
 				local_session_file="$session.$param_ext"
 				dir_file="$directory.$param_ext"
 				if [ -f "$local_session_file" ]
@@ -954,7 +1039,7 @@ do
 				else
 					cp "$dir_file" "$local_session_file"
 				fi
-				dispatch_graph_per_session
+				[ -n "$PIPELINE_FILE" ] || dispatch_graph_per_session
 			done
 			# Per-directory phase: a pipeline file runs node by node (rows,
 			# loops, gates, run state); the in-YAML graph plugin by plugin

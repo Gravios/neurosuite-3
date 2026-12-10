@@ -91,7 +91,9 @@ Progress: 9 of 24 steps done
 | `changed` | `~` | done, but its parameters or base changed in the file: the next run runs it again |
 | `stale` | `~` | done from what a step before it gave before that changed; the next run does not redo it (`NDM_RERUN=1` runs all) |
 | `interrupted` | `~` | recorded as running by an `ndm_start` that is gone; the next run runs it again |
-| `session` | | run once per session file, outside the plan (conversion steps) |
+
+A conversion step (`ncs2dat`, `mergedat`, …) runs once per raw piece of the session; its pieces
+are listed under it: `+` done, `x` failed, `-` no input of this kind, `>` running.
 
 `--short` prints the stage, how to go on and the progress only. `--json` prints, per
 session, `stage` (`state`, `step`, `next`, `done`, `steps`) and every step (`key`, `type`,
@@ -99,7 +101,8 @@ session, `stage` (`state`, `step`, `next`, `done`, `steps`) and every step (`key
 `detail`), and `text` (`stage`, `go_on`, `progress`: the lines of the report, for a display — the
 Pipeline tab shows them). `--pipeline NAME` reads `<session>.ndm.NAME.pipeline` (default `$NDM_PIPELINE`,
 else `default`). In a batch, name the directories as for `ndm_start`
-(`ndm status tpl.yaml day1 day2`): one report per directory.
+(`ndm status tpl.yaml day1 day2`): one report per directory. Without directories, every directory
+beside the parameter file in which a run of the pipeline left its state is reported.
 
 A **Lock** line appears when the session's [run lock](ndm_start.md#modes) is what holds the next
 run back: it is held on another host, an `ndm_start` that is gone left its step running, or it is

@@ -505,9 +505,10 @@ pauses the run until curation is done; its **Release gate** button releases ever
 gate that is waiting, in the gates of the pipeline on screen (`<session>.ndm.<name>.gates`, `<name>` from the file last loaded or saved; `default` before).
 
 Each node's own parameters reach its plugin when `ndm_start` runs a pipeline file. The
-Plugins tab (and **Apply**) still shows one entry per plugin, with the first node's values,
-and the per-session plugins (`ndm_ncs2dat`, …) run once per plugin with those
-([`ndm_start`](../ndmanager-plugins/commands/ndm_start.md), *Limits*).
+Plugins tab (and **Apply**) still shows one entry per plugin, with the first node's values.
+A conversion node (`ndm_ncs2dat`, …) runs once per raw piece of the session with its own
+parameters ([`ndm_start`](../ndmanager-plugins/commands/ndm_start.md),
+*Conversion steps*).
 
 A save keeps the comment lines a pipeline file starts with (a template's explanation, your own
 notes) at its top. Comments further down are not kept: the body is written from the graph.
@@ -648,9 +649,10 @@ It chooses its source of plugin order once, in this priority:
    `concatenation`, `spikes`, `lfp`, `clean`) on the `ndm_start` entry still gate this
    path.
 
-Plugins are classified per-session or per-directory inside the bash; per-session plugins
-run inside the directory loop (one invocation per session file), per-directory plugins run
-once per directory after the per-session phase.
+Plugins are classified per-session or per-directory inside the bash. In the in-YAML graph the
+per-session plugins run inside the directory loop (one invocation per session file) and the
+per-directory plugins once per directory after it; in a pipeline file both are steps of the
+plan, a per-session node running once per raw piece.
 
 Existing session YAMLs continue to work without any changes — they take path 2 or 3.
 

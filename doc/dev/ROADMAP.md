@@ -112,19 +112,15 @@ From audits 4 and 5 of the pipeline code (`claude/pipeline-code-audit-4-2026-12-
 `-5-` in the project).  Done the same day: the run lock per session (atomic,
 across hosts, pipeline names and killed runs; `ndm_start --unlock`), the
 session's parameter file following whichever copy changed, `ndm_start` typed
-inside the session's directory.  Left, in this order:
+inside the session's directory, the conversion steps.  Left, in this order:
 
-- **Conversion steps as plan steps** (decided: the full fix).  The ten
-  per-session plugins (`ndm_ncs2dat` … `ndm_resample`) run before the plan,
-  once per raw piece, by plugin type and with the `programs:` values: a node's
-  own parameters, two nodes of one plugin, rows, loops and gates do not apply,
-  and they leave no line in the run state.  Unroll them in the plan per raw
-  piece (a key per node and piece), with the node's parameters, state lines,
-  and failures that block what depends on them; `ndm status` then names the
-  true first step.  With it an **`overwrite`** parameter on the node (default
-  off: a conversion whose output exists is skipped).  Overwriting the root
-  `.dat` after a cleaning round makes every later step stale: `ndm_start` says
-  so before it does it.  Estimate: 2 sessions.
+- *(done 2026-12-10)* **Conversion steps as plan steps** (the `overwrite`
+  parameter follows): a node of a per-session plugin runs once per raw piece with its
+  own parameters, a state line per piece, and failures that block what depends
+  on it (`ndm_start.md`, *Conversion steps*).  Not done with it: a re-run of a
+  conversion with unchanged parameters marks the steps after it stale in that
+  run only (the chain digest does not see it); rows, loops and gates on
+  conversion nodes.
 - **A scripted test of the Pipeline tab**: a headless driver in ndmanager that
   performs a list of actions and prints the result, for what is checked by
   hand or not at all today (folding, the live theme switch, Release gate on a
