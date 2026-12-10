@@ -587,6 +587,38 @@ on_signal()
 	exit 130
 }
 
+# ── What a done step was made from ───────────────────────────────────────────
+# A done line of the state also holds (columns 8 to 10)
+#   made   a token of this execution of the step ("<epoch>.<pid>.<n>")
+#   from   "<dep>=<its token>,..." : the executions of the steps it depends on
+#          that it was made from
+#   stamp  "<size>:<mtime>" of the recording it ran on (<base>.dat), taken
+#          when it ended
+# A step done before is stale when a step it depends on has run again since
+# (another token), or when its recording was replaced or changed since
+# (another stamp).  Both are read back at every run, so the step stays stale
+# until it is run again.
+NDM_SEQ=0
+new_token()           # sets NDM_TOKEN (not printed: a $(...) would lose the count)
+{
+	NDM_SEQ=$((NDM_SEQ + 1))
+	NDM_TOKEN="$(date +%s).$$.$NDM_SEQ"
+}
+
+file_stamp()          # file -> "<size>:<mtime>", or nothing when it is not there
+{
+	[ -f "$1" ] && python3 -c 'import os, sys
+s = os.stat(sys.argv[1]); print(f"{s.st_size}:{int(s.st_mtime)}")' "$1" 2>/dev/null
+}
+
+deps_made()           # "d1,d2" -> "d1=<token>,d2=<token>" for the deps that have one (run_plan's made_)
+{
+	local d out=""
+	[ "$1" = "-" ] && return
+	for d in ${1//,/ }; do [ -n "${made_[$d]-}" ] && out="$out$d=${made_[$d]},"; done
+	echo "${out%,}"
+}
+
 # run_pieces SESSION — one conversion step of the plan (run_plan's $key, $type,
 # $pfile, $dig, $chain, $state; its done_, pieces_ and ran): the node's plugin
 # on every raw piece in $PLAN_SESSIONS.  A piece done before with the same
@@ -611,7 +643,9 @@ run_pieces()
 	if [ -z "$pieces" ]
 	then
 		echo_warning "$key ($type): no raw pieces to convert (no files in ../$(basename "$s")-<suffix>/); nothing done"
-		printf '%s\tdone\t%s\t%s\t%s\t\t\n' "$key" "$(date -Is)" "$dig" "$chain" >> "$state"
+		[ -z "${made_[$key]-}" ] && { new_token; made_[$key]=$NDM_TOKEN; }
+		printf '%s\tdone\t%s\t%s\t%s\t\t\t%s\t%s\t\n' "$key" "$(date -Is)" "$dig" "$chain" \
+			"${made_[$key]}" "$(deps_made "$deps")" >> "$state"
 		return 0
 	fi
 	# overwrite after a cleaning round: what was cleaned came from the old data
@@ -661,15 +695,19 @@ run_pieces()
 		echo_warning "$key ($type): failed for$bad; the steps after it are not run"
 		return 1
 	fi
-	printf '%s\tdone\t%s\t%s\t%s\t\t%s\n' "$key" "$(date -Is)" "$dig" "$chain" "$pieces" >> "$state"
+	{ [ -n "${ran[$key]-}" ] || [ -z "${made_[$key]-}" ]; } && { new_token; made_[$key]=$NDM_TOKEN; }
+	printf '%s\tdone\t%s\t%s\t%s\t\t%s\t%s\t%s\t\n' "$key" "$(date -Is)" "$dig" "$chain" "$pieces" \
+		"${made_[$key]}" "$(deps_made "$deps")" >> "$state"
 	return 0
 }
 
 # run_plan SESSION — runs the steps of PIPELINE_FILE for the session (in the
 # session's directory), the per-directory ones.  Run state in
 # SESSION.ndm.<pipeline>.state ("<key><TAB>running|done|failed|missing|paused<TAB>
-# <time><TAB><digest><TAB><chain digest>[<TAB><pid>@<host> for running]", the
-# last line of a key holding; `ndm status` reads it): a step done before,
+# <time><TAB><digest><TAB><chain digest>[<TAB><pid>@<host> for running][<TAB>
+# pieces of a conversion step][<TAB>made<TAB>from<TAB>stamp of a done step:
+# "What a done step was made from" above]", the last line of a key holding;
+# `ndm status` reads it): a step done before,
 # with the same digest (type, base, parameters), is not run again; one whose
 # parameters changed since is (only it: the steps after it are run again
 # with NDM_RERUN=1).  A step whose dependency failed or lacked its
@@ -707,15 +745,18 @@ run_plan()
 		echo_error "Rebuild it with 'ndm_lineage replay ${partial%.dat.partial}', remove the .partial, then run again."
 		rm -rf "$tmp"; lock_release; return $GENERAL_ERROR
 	fi
-	declare -A failed=() done_=() chain_=() ran=() stale=() pieces_=()
+	declare -A failed=() done_=() chain_=() ran=() stale=() pieces_=() made_=() from_=() stamp_=()
 	local _t
 	if [ -f "$state" ]
 	then
-		local _who pcs
-		while IFS=$'\t' read -r key status _t dig chain _who pcs; do
-			if [ "$status" = done ]; then done_[$key]=${dig:-?}; chain_[$key]=${chain:-?}; pieces_[$key]=${pcs-}
+		local _who pcs mk fr stp
+		# (IFS as a non-blank character: read does not fold empty fields)
+		while IFS=$'\x1f' read -r key status _t dig chain _who pcs mk fr stp; do
+			if [ "$status" = done ]; then
+				done_[$key]=${dig:-?}; chain_[$key]=${chain:-?}; pieces_[$key]=${pcs-}
+				made_[$key]=${mk-}; from_[$key]=${fr-}; stamp_[$key]=${stp-}
 			else unset "done_[$key]"; fi
-		done < "$state"
+		done < <(tr '\t' '\037' < "$state")
 	fi
 	while IFS=$'\t' read -r key type rnd basef pfile deps loop dig chain
 	do
@@ -753,6 +794,24 @@ run_plan()
 					done
 				fi
 				[ -z "$up" ] && [ "${chain_[$key]}" != "?" ] && [ "${chain_[$key]}" != "$chain" ] && up="a step before it"
+				# a step it depends on has run again since this one was made
+				# (in an earlier run: a new raw piece, a failure made good)
+				if [ -z "$up" ] && [ -n "${from_[$key]-}" ]
+				then
+					local pair
+					for pair in ${from_[$key]//,/ }; do
+						d=${pair%%=*}
+						[ -n "${made_[$d]-}" ] && [ "${made_[$d]}" != "${pair#*=}" ] && { up=$d; break; }
+					done
+				fi
+				# the recording it ran on was replaced or changed since
+				local changed=""
+				if [ -z "$up" ] && [ -n "${stamp_[$key]-}" ] && [ "$basef" != current ]
+				then
+					local b now
+					b=$(step_base "$s" "$basef"); now=$(file_stamp "$b.dat")
+					[ -n "$now" ] && [ "$now" != "${stamp_[$key]}" ] && { up="$(basename "$b").dat"; changed=1; }
+				fi
 				if [ -z "$up" ]
 				then
 					echo_info "$key ($type): done in an earlier run"
@@ -761,7 +820,12 @@ run_plan()
 				stale[$key]=1
 				if [ "$type" != ndm_gate ]
 				then
-					echo_warning "$key ($type): done in an earlier run, from what $up gave before it ran again: stale (NDM_RERUN=1 runs all)"
+					if [ -n "$changed" ]
+					then echo_warning "$key ($type): done in an earlier run, on $up as it was before it was replaced or changed: stale (NDM_RERUN=1 runs all)"
+					elif [ -n "${stale[$up]-}" ] && [ -z "${ran[$up]-}" ]
+					then echo_warning "$key ($type): done in an earlier run, from what $up gave, which is stale itself: stale (NDM_RERUN=1 runs all)"
+					else echo_warning "$key ($type): done in an earlier run, from what $up gave before it ran again: stale (NDM_RERUN=1 runs all)"
+					fi
 					continue
 				fi
 				# a stale gate closes again: what it let pass has changed
@@ -803,7 +867,15 @@ run_plan()
 		case $status in
 			$NO_ERROR|$OUTPUTS_EXIST)
 				[ $status = $NO_ERROR ] && ran[$key]=1
-				printf '%s\tdone\t%s\t%s\t%s\n' "$key" "$(date -Is)" "$dig" "$chain" >> "$state" ;;
+				# a new execution (its outputs were made anew), or the one before
+				# when the step found its outputs there and left them
+				# (a gate that is passed again made nothing anew either: its
+				# waiting rule or note may change without the steps after it
+				# becoming stale)
+				{ { [ $status = $NO_ERROR ] && [ "$type" != ndm_gate ]; } || [ -z "${made_[$key]-}" ]; } \
+					&& { new_token; made_[$key]=$NDM_TOKEN; }
+				printf '%s\tdone\t%s\t%s\t%s\t\t\t%s\t%s\t%s\n' "$key" "$(date -Is)" "$dig" "$chain" \
+					"${made_[$key]}" "$(deps_made "$deps")" "$(file_stamp "$base.dat")" >> "$state" ;;
 			$PAUSED)
 				printf '%s\tpaused\t%s\t%s\t%s\n' "$key" "$(date -Is)" "$dig" "$chain" >> "$state"
 				echo_warning "Run paused at $key; run ndm_start again to go on"

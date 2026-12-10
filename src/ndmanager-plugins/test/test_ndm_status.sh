@@ -23,6 +23,8 @@
 #     blocked, an independent branch done;
 #   * a step recorded as running by a process that is gone: "interrupted";
 #     by one that lives: "running";
+#   * the recording replaced after the run: the step made on it and every step
+#     after it are stale (ndm status and ndm_start); put back, they are done;
 #   * a parameter changed in the pipeline file: that step "changed", the steps
 #     after it "stale";
 #   * the run lock: a second ndm_start on the session is refused (also with
@@ -186,6 +188,30 @@ $st"
 out=$(start rat01); rc=$?
 [ $rc = 0 ] && [ ! -s "$LOG" ]
 check $? "a fourth run runs nothing" "$(cat "$LOG")"
+
+# ── the recording replaced after the run: everything made from it is stale ────
+cp -p rat01/rat01.dat keep.dat
+st=$(ndm status --short rat01)
+echo "$st" | grep -q "^Stage:    finished$"
+check $? "NEGATIVE CONTROL: the recording as it was: finished, nothing stale" "$st"
+head -c 9000 /dev/urandom > rat01/rat01.dat
+st=$(ndm status rat01)
+echo "$st" | grep -Eq "^    ~ n2 +extractemg +rat01 +stale .*done on rat01.dat as it was before it was replaced or changed" \
+	&& echo "$st" | grep -Eq "^    ~ n3@r1 +hipass +rat01-e +stale" && echo "$st" | grep -Eq "^    ~ n13 +lfp +rat01-es1s2 +stale" \
+	&& echo "$st" | grep -q "^Progress: 0 of 24 steps done (24 stale)$" && echo "$st" | grep -q "^Stage:    finished, but n2 (extractemg) on rat01 and others are stale"
+check $? "rat01.dat replaced: the step made on it is stale, named with the file, and every step after it" "$st"
+: > "$LOG"
+out=$(start rat01); rc=$?
+echo "$out" | grep -q "n2 (ndm_extractemg): done in an earlier run, on rat01.dat as it was before it was replaced or changed: stale" \
+	&& echo "$out" | grep -q "n3@r1 (ndm_hipass): done in an earlier run, from what n2 gave, which is stale itself: stale" \
+	&& echo "$out" | grep -q "n11@r1 (ndm_gate): what it let pass has changed" && [ $rc = 12 ] && [ ! -s "$LOG" ]
+check $? "ndm_start says the same, runs none of them again (NDM_RERUN=1 is what does), and the gate after them closes" "rc=$rc
+$out"
+cp -p keep.dat rat01/rat01.dat
+st=$(ndm status rat01)
+echo "$st" | grep -Eq "^    \+ n2 +extractemg +rat01 +done" && echo "$st" | grep -Eq "^    \+ n3@r1 +hipass +rat01-e +done"
+check $? "NEGATIVE CONTROL: the recording put back (same size and time): the step made on it is done again" "$st"
+for g in 'n11@r1' 'n11@r2'; do start rat01 >/dev/null; gate --release "$g" rat01 >/dev/null; done; start rat01 >/dev/null
 
 # ── a parameter changed: that step runs again, the steps after it are stale ───
 python3 - <<'PY'

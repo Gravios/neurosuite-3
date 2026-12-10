@@ -117,9 +117,7 @@ inside the session's directory, the conversion steps.  Left, in this order:
 - *(done 2026-12-10)* **Conversion steps as plan steps**, with an `overwrite`
   parameter: a node of a per-session plugin runs once per raw piece with its
   own parameters, a state line per piece, and failures that block what depends
-  on it (`ndm_start.md`, *Conversion steps*).  Not done with it: a re-run of a
-  conversion with unchanged parameters marks the steps after it stale in that
-  run only (the chain digest does not see it); rows, loops and gates on
+  on it (`ndm_start.md`, *Conversion steps*).  Not done with it: rows, loops and gates on
   conversion nodes.
 - **A scripted test of the Pipeline tab**: a headless driver in ndmanager that
   performs a list of actions and prints the result, for what is checked by

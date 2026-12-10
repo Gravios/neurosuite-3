@@ -20,6 +20,9 @@
 #   * the state has a line per piece (n2/<piece>) and one for the step, and
 #     `ndm status` lists the pieces under the step and counts the step done;
 #   * a second run runs nothing again;
+#   * a new raw piece is converted alone; the step made from the conversion
+#     before is stale in that run and in every later one (ndm_start and ndm
+#     status); NEGATIVE CONTROL: a state from before calls nothing stale;
 #   * a piece that fails: the step is failed, the steps after it are not run,
 #     the other node is; the next run runs only that piece again;
 #   * a piece without input of this kind (exit 3) does not fail the step;
@@ -133,7 +136,7 @@ set -- $order; [ "$1" -lt "$2" ] && [ "$2" -lt "$3" ]
 check $? "in plan order: every piece of n2, then n3, then n4" "$(cat "$LOG")"
 
 st=$B/$B.ndm.default.state
-[ "$(grep -c "^n2/$B-0[12]	done	" $st)" = 2 ] && grep -q "^n2	done	.*	$B-01 $B-02$" $st
+[ "$(grep -c "^n2/$B-0[12]	done	" $st)" = 2 ] && grep -q "^n2	done	.*	$B-01 $B-02	" $st
 check $? "the state: a line per piece (n2/<piece>) and the step's own, with the pieces it was made for" "$(cat $st)"
 out=$(ndm status Maze.yaml)
 echo "$out" | grep -q "^Stage:    finished$" && echo "$out" | grep -q "^Progress: 4 of 4 steps done$" \
@@ -146,6 +149,28 @@ out=$(start Maze.yaml); rc=$?
 [ $rc = 0 ] && [ ! -s "$LOG" ]
 check $? "a second run runs nothing again" "$(cat "$LOG")
 $out"
+
+# ── a new raw piece: converted alone; what was made from the step is stale, and stays so ──
+: > $B-nlx/$B-03-nlx.ncs
+: > "$LOG"
+out=$(start Maze.yaml); rc=$?
+[ "$(grep -c "ndm_ncs2dat" "$LOG")" = 2 ] && grep -q "^n2/$B-03 " "$LOG" && grep -q "^n3/$B-03 ndm_mergedat" "$LOG" \
+	&& ! grep -q "ndm_hipass" "$LOG" && echo "$out" | grep -q "n4 (ndm_hipass): done in an earlier run, from what n3 gave before it ran again: stale"
+check $? "a third piece appears: only it is converted (by n2, n3, n5); n4, made from n3 before, is named stale" "rc=$rc
+$(cat "$LOG")
+$out"
+out=$(start Maze.yaml); rc=$?
+st2=$(ndm status Maze.yaml)
+echo "$out" | grep -q "n4 (ndm_hipass): done in an earlier run, from what n3 gave before it ran again: stale" \
+	&& echo "$st2" | grep -Eq "^    ~ n4 +hipass +$B +stale .*done before n3 ran again since" \
+	&& echo "$st2" | grep -q "^Progress: 3 of 4 steps done (1 stale)$"
+check $? "and in the next run too, and in ndm status: the state remembers which execution of n3 it was made from" "$out
+$st2"
+# NEGATIVE CONTROL: a state without that (as written before this change) calls nothing stale
+cut -f1-7 $st > st.old && cp st.old $st
+out=$(start Maze.yaml); rc=$?
+! echo "$out" | grep -q "stale"
+check $? "NEGATIVE CONTROL: a state from before (no record of what a step was made from): nothing is called stale" "$out"
 
 # ── a piece fails: the step fails, what depends on it is not run ──────────────
 setup

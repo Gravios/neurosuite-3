@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [Pipelines: a step stays stale when what it was made from ran again or was replaced](#2026-12-10--pipelines-a-step-stays-stale-when-what-it-was-made-from-ran-again-or-was-replaced) |
 | 2026-12-10 | [ndm status: a conversion step with nothing to convert says so](#2026-12-10--ndm-status-a-conversion-step-with-nothing-to-convert-says-so) |
 | 2026-12-10 | [ndm_start: a session without the parameter-file checksum is told once](#2026-12-10--ndm_start-a-session-without-the-parameter-file-checksum-is-told-once) |
 | 2026-12-10 | [ndm_start: the run lock holds when several runs start at once](#2026-12-10--ndm_start-the-run-lock-holds-when-several-runs-start-at-once) |
@@ -577,6 +578,54 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — Pipelines: a step stays stale when what it was made from ran again or was replaced
+
+<details><summary>Details</summary>
+
+Left open by audits 5 and 6: a step done before was called stale only while the cause was
+visible in the pipeline file (a changed parameter before it) or in the same run (a step
+before it ran again). Two cases were forgotten by the next run:
+
+- a step it depends on **ran again with unchanged parameters** in an earlier run (a new raw
+  piece converted, a failed step made good);
+- **its recording was replaced** (a conversion with `overwrite`, a file copied there by
+  hand): nothing in the state knew the file.
+
+A done line of the state now also holds what the step was made from:
+
+| Column | Holds |
+|---|---|
+| `made` | a token of this execution of the step |
+| `from` | the executions of the steps it depends on that it was made from |
+| `stamp` | size and time of the recording it ran on (`<base>.dat`), when it ended |
+
+At every run, and in `ndm status`, a done step is stale when a step it depends on has
+another token now, or its recording another stamp. Staleness passes on step after step, as
+before, and stays until the step is run again (`NDM_RERUN=1`; a stale step is still not
+re-run by itself). A stale gate closes again, as before.
+
+- A step that found its outputs there and left them keeps its token, and so does a gate that
+  is passed again: neither made anything anew.
+- `ndm_start` names the cause: "from what n3 gave before it ran again", "from what n2 gave,
+  which is stale itself", "on rat01.dat as it was before it was replaced or changed".
+- A state from before this change has none of the three and calls nothing stale on their
+  account.
+
+Tests. `test_ndm_status.sh`: the root recording replaced after a finished run: the step
+made on it is stale with the file named, all 24 are, `ndm_start` says the same and runs
+none; negative controls: before the replacement nothing is stale, and with the file put
+back the step is done again. `test_start_pipeline_conversion.sh`: a third raw piece is
+converted alone and the step made from the conversion is stale in that run **and the next**,
+and in `ndm status`; negative control: a state without the records calls nothing stale.
+
+Limits: the recording is known by size and time (a copy of the same bytes with a new time
+counts as changed); a step run by hand outside `ndm_start` is seen only through the
+recording. Not checked on real steps: whether any of them touches its recording's time
+without changing it.
+
+</details>
+
 
 ## 2026-12-10 — ndm status: a conversion step with nothing to convert says so
 

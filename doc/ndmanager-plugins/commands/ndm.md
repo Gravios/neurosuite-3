@@ -89,7 +89,7 @@ Progress: 9 of 24 steps done
 | `failed` / `missing` | `x` | it failed / lacked its inputs; the next run tries it again |
 | `blocked` | `x` | a step it needs did not complete |
 | `changed` | `~` | done, but its parameters or base changed in the file: the next run runs it again |
-| `stale` | `~` | done from what a step before it gave before that changed; the next run does not redo it (`NDM_RERUN=1` runs all) |
+| `stale` | `~` | done from what is no longer there: a step before it changed or ran again, or its recording was replaced ([`ndm_start`](ndm_start.md#modes), *Stale steps*); the next run does not redo it (`NDM_RERUN=1` runs all) |
 | `interrupted` | `~` | recorded as running by an `ndm_start` that is gone; the next run runs it again |
 
 A conversion step (`ncs2dat`, `mergedat`, …) runs once per raw piece of the session; its pieces

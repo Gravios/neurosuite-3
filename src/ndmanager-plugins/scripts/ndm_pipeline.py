@@ -487,7 +487,16 @@ def lock_status(lock_dir):
     return lock
 
 
-def run_status(steps, loops, state_file, gates_file):
+def _file_stamp(path):
+    """"<size>:<mtime>" as ndm_start records it for a step's recording; "" when the file is not there."""
+    try:
+        st = os.stat(path)
+        return f"{st.st_size}:{int(st.st_mtime)}"
+    except OSError:
+        return ""
+
+
+def run_status(steps, loops, state_file, gates_file, directory="", session=""):
     """Each step of the plan with what the run files say of it, as ndm_start will
     treat it in its next run, and the stage the run is at.
 
@@ -499,7 +508,7 @@ def run_status(steps, loops, state_file, gates_file):
     pending.  A conversion step (ndm_start's per-session plugins) also carries
     `pieces`: its raw pieces, each done | running | interrupted | failed | missing
     (no input of this kind for the piece, which does not fail the step)."""
-    last, every = _last_lines(state_file, 6)
+    last, every = _last_lines(state_file, 10)
     gates, _ = _last_lines(gates_file, 4)
     chain = chain_digests(steps)
     per_session = _per_session_plugins()
@@ -523,9 +532,27 @@ def run_status(steps, loops, state_file, gates_file):
                 up = next((d for d in st["deps"] if status.get(d) in ("changed", "stale", "interrupted")), "")
                 if not up and rec[4] not in ("", "?", chain[key]):
                     up = "a step before it"
+                # what it was made from (ndm_start: "What a done step was made from"): a step
+                # it depends on has run again since, or its recording was replaced or changed
+                if not up:
+                    for pair in filter(None, rec[8].split(",")):
+                        d, _, token = pair.partition("=")
+                        dep = last.get(d)
+                        if dep and dep[1] == "done" and dep[7] and dep[7] != token:
+                            up = f"{d} ran again since"
+                            break
+                changed = ""
+                if not up and rec[9] and st["base"] != "current" and directory:
+                    name = _base_name(session, st["base"]) + ".dat"
+                    now = _file_stamp(os.path.join(directory, name))
+                    if now and now != rec[9]:
+                        up = changed = name
                 if up:
                     row["status"] = "stale"
                     row["note"] = (f"what it let pass has changed ({up}): the gate closes again" if st["type"] == "ndm_gate"
+                                   else f"done on {changed} as it was before it was replaced or changed (NDM_RERUN=1 runs all)"
+                                   if changed
+                                   else f"done before {up} (NDM_RERUN=1 runs all)" if up.endswith("ran again since")
                                    else f"done from what {up} gave before that changed (NDM_RERUN=1 runs all)")
                 else:
                     row["status"] = "done"
@@ -780,7 +807,7 @@ def status_main(argv):
             rc = 1
             continue
         stem = os.path.join(directory, f"{session}.ndm.{name}")
-        rows, stage = run_status(steps, loops, stem + ".state", stem + ".gates")
+        rows, stage = run_status(steps, loops, stem + ".state", stem + ".gates", directory, session)
         lock = lock_status(os.path.join(directory, f"{session}.ndm.lock"))
         for r in rows:
             r["base_name"] = _base_name(session, r["base"])

@@ -177,12 +177,30 @@ file; nodes are sorted with Kahn's algorithm, ties in file order):
     that asks a question gets no answer instead of holding the run.
   The next run skips the steps done before with the same digest and goes on
   after a released gate. A step whose node's parameters changed since runs
-  again. The steps after it do not:
-  - each is named *stale* in the output of that run and of every later one
-    (its recorded chain digest no longer matches);
-  - a gate among them closes again, since what it let pass has changed.
-    Release it once the new result is curated. A gate's own parameters (the
-    waiting rule, the note) make nothing stale.
+  again.
+
+  **Stale steps.** A step done before is *stale* when what it was made from is
+  no longer what is there. The state records, for each done step, enough to
+  tell in every later run:
+
+  | What changed | How it is known |
+  |---|---|
+  | the parameters of a step before it (in the pipeline file) | its chain digest no longer matches |
+  | a step it depends on has run again since (a new raw piece was converted, a step was made good after a failure) | the state names the execution of each such step it was made from (`made`, `from`) |
+  | the recording it ran on (`<base>.dat`) was replaced or changed (a conversion with `overwrite`, a copy put there by hand) | the file's size and time when the step ended (`stamp`) |
+  | a step it depends on is stale itself | by the above, step after step |
+
+  A stale step is named in the output of every run, and marked in
+  [`ndm status`](ndm.md#ndm-status) and the Pipeline tab, until it is run again.
+  It is not run again by itself: `NDM_RERUN=1` runs all. A gate among stale
+  steps closes again, since what it let pass has changed; release it once the
+  new result is curated. A gate's own parameters (the waiting rule, the note)
+  make nothing stale, nor does passing it again.
+
+  Limits: the recording is known by size and time, so a copy of the same bytes
+  with a new time counts as changed, and a step run by hand outside `ndm_start`
+  is seen only through the recording. A state written before these records
+  existed calls nothing stale on their account.
 
   `NDM_RERUN=1` runs them all again, and moves the state and
   `B.ndm.<name>.gates` to `*.prev`, so the gates pause again. A step that fails or lacks its inputs stops the steps that depend
@@ -207,7 +225,8 @@ file; nodes are sorted with Kahn's algorithm, ties in file order):
   step done in the run's state is not run again, so `overwrite` replaces only
   what the run did not make itself; with `NDM_RERUN=1` everything is made
   again. Replacing the recording after a cleaning round leaves the cleaned
-  bases and every step after them made from the old data: `ndm_start` warns.
+  bases and every step after them made from the old data: `ndm_start` warns,
+  and those steps are stale from then on (above).
   Rows, loops and gates do not apply to conversion nodes.
 - **Limit.** ndmanager's Plugins tab (and **Apply**) shows one entry per
   plugin, with the first node's values; the run uses each node's own.
