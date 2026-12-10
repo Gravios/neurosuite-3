@@ -7,7 +7,7 @@
  * Architecture
  * ────────────
  *   PipelineDesignerPage (QWidget)
- *   ├─ toolbar: preset combo, apply, clear
+ *   ├─ toolbar: preset combo, clear, fit / zoom, save, apply
  *   ├─ notice bar: load failures / warnings, refused edges
  *   ├─ QSplitter
  *   │   ├─ PaletteSidebar  — QTreeWidget of the ndm_ scripts by purpose, drag-enabled
@@ -140,7 +140,7 @@ struct PipelineEdge {
  *  Coordinate systems
  *  ──────────────────
  *    World:  nodes[i].pos is in world coords.
- *    Screen: screen = world + pan.
+ *    Screen: screen = world * zoom + pan.
  *
  *  Interactions
  *  ────────────
@@ -149,7 +149,10 @@ struct PipelineEdge {
  *                              (refused, with edgeRejected, into the root or
  *                              when it would close a cycle)
  *    Left-click empty space  → deselect
- *    Right-drag / mid-drag   → pan
+ *    Right-drag / mid-drag   → pan (so does a left-drag on empty space)
+ *    Wheel                   → pan vertically; Shift+wheel horizontally
+ *    Ctrl+wheel, + / -       → zoom about the cursor / the centre
+ *    F                       → fit the graph;  0 → 100 %
  *    Left-click edge stripe  → select edge (shown highlighted; Delete removes it)
  *    Delete / Backspace      → remove selected node (and its edges) or edge
  *    Double-click empty      → (no-op; add via palette)
@@ -170,6 +173,22 @@ public:
     void loadPreset(const QVector<QString>& types);
 
     void deleteSelected();
+
+    // ── View ────────────────────────────────────────────
+    static constexpr double ZOOM_MIN = 0.2;
+    static constexpr double ZOOM_MAX = 2.0;
+    double zoomFactor() const { return zoom; }
+    /** Set the zoom, keeping the world point under @p anchor (screen
+     *  coordinates) where it is. */
+    void setZoom(double z, const QPointF& anchor);
+    /** Zoom by @p factor about the centre of the canvas. */
+    void zoomBy(double factor);
+    /** Show the whole graph: zoom out as far as needed (never in beyond
+     *  100 %) and centre it.  The fit is kept across resizes until the view
+     *  is panned or zoomed by hand. */
+    void fitToGraph();
+    /** The nodes and loop frames, in world coordinates (null when empty). */
+    QRectF graphRect() const;
 
     /** Drop every selection / drag / connection / pan-in-progress state.
      *  Called whenever the bound node list is replaced wholesale (load,
@@ -193,8 +212,12 @@ signals:
     void graphModified();
     /** An edge drag was refused; @p reason is user-facing. */
     void edgeRejected(const QString& reason);
+    /** The zoom changed (the toolbar shows it). */
+    void zoomChanged(double zoom);
 
 protected:
+    void resizeEvent(QResizeEvent*) override;
+    void showEvent(QShowEvent*) override;
     void paintEvent(QPaintEvent*) override;
     void mousePressEvent(QMouseEvent*) override;
     void mouseMoveEvent(QMouseEvent*) override;
@@ -242,6 +265,8 @@ private:
     bool     panActive = false;
     QPointF  panStart;
     QPointF  pan = {40, 40};
+    double   zoom = 1.0;
+    bool     fitPending = false;   ///< refit at the next resize / show
 
     // connection state
     bool    connecting = false;
@@ -258,8 +283,8 @@ private:
     bool wouldCreateCycle(const QString& from, const QString& to) const;
 
     // coord helpers
-    QPointF w2s(const QPointF& w) const { return w + pan; }
-    QPointF s2w(const QPointF& s) const { return s - pan; }
+    QPointF w2s(const QPointF& w) const { return w * zoom + pan; }
+    QPointF s2w(const QPointF& s) const { return (s - pan) / zoom; }
 
     QRectF  nodeRect(const PipelineNode& n) const;
     QPointF outPort(const PipelineNode& n)  const;
@@ -276,7 +301,7 @@ private:
     int           hitOutPort(const PipelineNode& n, const QPointF& w) const;
     bool          hitOut(const PipelineNode& n, const QPointF& w) const;
     bool          hitIn(const PipelineNode& n,  const QPointF& w) const;
-    QString       edgeAt(const QPointF& screen) const;   // returns "from→to" or ""
+    QString       edgeAt(const QPointF& world) const;    // returns "from→to" or ""
 
     // drawing
     void drawGrid(QPainter& p);
@@ -285,7 +310,7 @@ private:
     void drawNode(QPainter& p, const PipelineNode& n);
     void drawPending(QPainter& p);
 
-    // edge bezier path in screen coords
+    // edge bezier path (drawn in world coords, under the painter's transform)
     QPainterPath edgePath(const QPointF& p1, const QPointF& p2) const;
 };
 
@@ -481,6 +506,7 @@ private:
     QComboBox*   presetCombo;
     QPushButton* applyBtn;
     QLabel*      noticeLabel = nullptr;
+    QPushButton* zoomBtn = nullptr;      ///< shows the zoom; a click = 100 %
 
     QString inspectedId;
 };

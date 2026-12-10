@@ -14,7 +14,8 @@ no window).
     have hangs on its main port;
   - the shipped templates/pipelines/two-round-cleaning.pipeline loads without repairs and plans the
     same steps after the round trip;
-  - the template's nodes do not lie on one another;
+  - the template's nodes do not lie on one another, and its drawing shows the
+    whole graph (nothing is cut by the right or bottom border);
     NEGATIVE CONTROL: two nodes moved onto each other are found;
   - NEGATIVE CONTROL: the comparison sees a difference -- the original with
     one round-table value changed plans differently.
@@ -90,6 +91,19 @@ def overlaps(path_or_text):
             and box[a][1] < box[b][1] + box[b][3] and box[b][1] < box[a][1] + box[a][3]]
 
 
+def cut_by_border(png):
+    """Drawn (bright) pixels within 8 px of the right or bottom border; None without Pillow."""
+    try:
+        from PIL import Image
+    except ImportError:
+        return None
+    im = Image.open(png).convert("RGB")
+    w, h = im.size
+    edge = [im.getpixel((x, y)) for x in range(w - 8, w) for y in range(h)] \
+         + [im.getpixel((x, y)) for y in range(h - 8, h) for x in range(w)]
+    return sum(1 for px in edge if max(px) > 110)
+
+
 def find_ndmanager():
     p = os.environ.get("NDMANAGER_BIN") or shutil.which("ndmanager")
     return p if p and os.path.isfile(p) else None
@@ -144,18 +158,23 @@ def main():
 
         # the shipped two-round pipeline (templates/pipelines/two-round-cleaning.pipeline)
         tpl = os.path.join(HERE, "..", "..", "..", "templates", "pipelines", "two-round-cleaning.pipeline")
-        r = run(tpl, out)
+        r = run(tpl, out, png)
         rct, pt, et = plan(tpl)
         _, po, _ = plan(out)
         check(r.returncode == 0 and rct == 0 and pt == po and len(pt) == 24 and not r.stderr.strip().count("dropped"),
               f"templates/pipelines/two-round-cleaning.pipeline loads without repairs and plans its {len(pt)} steps",
               (r.stderr, et))
 
-        # the template on the canvas: no node on another
+        # the template on the canvas: no node on another, the whole graph in the drawing
         ov = overlaps(tpl)
         check(ov == [], "the template's nodes do not lie on one another", ov)
         moved = open(tpl).read().replace("pos: [1280, 340]", "pos: [1180, 360]")
         check(overlaps(moved) != [], "NEGATIVE CONTROL: a node moved onto its neighbour is found")
+        cut = cut_by_border(png)
+        if cut is None:
+            print("  skip: the drawing is not inspected (no Pillow)")
+        else:
+            check(cut == 0, f"the template's drawing shows the whole graph ({cut} drawn pixels at the right/bottom border)")
 
         # a file ndm_start would refuse (a round table one value short): the save names the problem,
         # exit 2, when ndm_pipeline.py is on PATH -- as the Pipeline tab's notice does

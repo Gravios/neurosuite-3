@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [Pipeline tab: zoom, fit to the graph, horizontal panning](#2026-12-10--pipeline-tab-zoom-fit-to-the-graph-horizontal-panning) |
 | 2026-12-10 | [Two-round template: nodes laid out without overlap](#2026-12-10--two-round-template-nodes-laid-out-without-overlap) |
 | 2026-12-09 | [Docs: outdated names of the cleaned recordings, exit status 12, entry pages and glossary](#2026-12-09--docs-outdated-names-of-the-cleaned-recordings-exit-status-12-entry-pages-and-glossary) |
 | 2026-12-09 | [Workflows: a standard path in three parts (raw .dat, spike ELT, multi-round curation with fiber-kit)](#2026-12-09--workflows-a-standard-path-in-three-parts-raw-dat-spike-elt-multi-round-curation-with-fiber-kit) |
@@ -549,6 +550,35 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — Pipeline tab: zoom, fit to the graph, horizontal panning
+
+<details><summary>Details</summary>
+
+The Pipeline tab's canvas could only be panned, and the wheel only vertically, so a
+pipeline wider than the canvas (the two-round template) was never seen whole.
+
+- **Fit.** A pipeline file (and a preset) opens with the whole graph on the canvas, zoomed
+  out as far as needed and never in beyond 100 %. The fit is kept when the window is resized,
+  until the view is moved by hand. **Fit** in the toolbar and the key **F** fit again.
+- **Zoom.** **Ctrl+wheel** zooms about the cursor, **+** / **-** about the centre, 20 % to
+  200 %. The toolbar shows the zoom; a click on it (or **0**) sets 100 %.
+- **Pan.** The wheel pans vertically and **Shift+wheel** horizontally (a horizontal wheel or
+  touchpad too). Dragging the background, or right-/middle-dragging, pans as before.
+- The toolbar hint names panning and zooming, is readable, and gives way first in a narrow
+  window.
+- `ndmanager --pipeline-check IN OUT PNG` draws the whole graph; the PNG used to show its
+  top-left 1600 x 900 only.
+
+Nodes, edges and loop frames are now drawn under one painter transform (world coordinates),
+and hit tests are done in world coordinates, so ports and edges are picked at any zoom.
+
+`test_pipeline_designer_roundtrip.py`: nothing of the template's drawing is cut by the right
+or bottom border. Checked by hand in a window (Xvfb): fit on load, zoom about the cursor,
+selecting, dragging from the palette and connecting ports at 39 %, 90 % and 100 %.
+
+</details>
+
 
 ## 2026-12-10 — Two-round template: nodes laid out without overlap
 

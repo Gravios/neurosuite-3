@@ -426,7 +426,14 @@ its row to that table, and rerun the script; `test_template_parameters.py` and
 `test_pipeline_designer_defs.py` (in `src/ndmanager-plugins/test/`) fail until the script,
 the template and the designer agree.
 
-The toolbar carries a preset combo (Pipeline A / C / D / Full), **Save** / **Save As**
+**The view.** A pipeline file opens with the whole graph on the canvas (zoomed out as far as
+needed, never in beyond 100 %), and stays fitted when the window is resized until you move the
+view yourself. Drag the background (or right-/middle-drag anywhere) to pan; the wheel pans
+vertically, **Shift+wheel** horizontally; **Ctrl+wheel** zooms about the cursor, **+** / **-**
+about the centre. **Fit** in the toolbar (key **F**) shows the whole graph again; the button
+beside it shows the zoom and sets 100 % when clicked (key **0**).
+
+The toolbar carries a preset combo (Pipeline A / C / D / Full), **Fit** and the zoom, **Save** / **Save As**
 buttons, an **Apply Pipeline** button (pushes the graph's order into the Plugins list, see
 below), and a **Clear** button, which empties the graph back to a fresh `ndm_start` root (its
 flags reset to their defaults) and counts as an unsaved edit.
@@ -461,7 +468,7 @@ Plugins tab (and **Apply**) still shows one entry per plugin, with the first nod
 and the per-session plugins (`ndm_ncs2dat`, …) run once per plugin with those
 ([`ndm_start`](../ndmanager-plugins/commands/ndm_start.md), *Limits*).
 
-`ndmanager --pipeline-check IN OUT [PNG]` reads a pipeline file, draws it (to PNG) and writes it
+`ndmanager --pipeline-check IN OUT [PNG]` reads a pipeline file, draws it (the whole graph, to PNG) and writes it
 to OUT, without a window (`QT_QPA_PLATFORM=offscreen`); the load warnings go to stderr. It exits 2
 when `ndm_pipeline.py check` refuses OUT, as a save in the tab shows it.
 

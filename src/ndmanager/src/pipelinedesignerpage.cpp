@@ -25,6 +25,8 @@
 #include <QMap>
 #include <QMimeData>
 #include <QMouseEvent>
+#include <QResizeEvent>
+#include <QShowEvent>
 #include <QPainter>
 #include <QPainterPath>
 #include <QPainterPathStroker>
@@ -386,11 +388,11 @@ QPainterPath PipelineCanvas::edgePath(const QPointF& p1, const QPointF& p2) cons
     return path;
 }
 
-QString PipelineCanvas::edgeAt(const QPointF& screen) const
+QString PipelineCanvas::edgeAt(const QPointF& world) const
 {
     if (!nodes || !edges) return {};
     QPainterPathStroker stroker;
-    stroker.setWidth(10.0);
+    stroker.setWidth(10.0 / zoom);          // 10 px on screen at any zoom
     for (const PipelineEdge& e : *edges) {
         const PipelineNode* fn = nullptr;
         const PipelineNode* tn = nullptr;
@@ -399,10 +401,10 @@ QString PipelineCanvas::edgeAt(const QPointF& screen) const
             if (n.id == e.to)   tn = &n;
         }
         if (!fn || !tn) continue;
-        const QPointF p1 = w2s(rowPort(*fn, e.row));
-        const QPointF p2 = w2s(inPort(*tn));
+        const QPointF p1 = rowPort(*fn, e.row);
+        const QPointF p2 = inPort(*tn);
         QPainterPath stroke = stroker.createStroke(edgePath(p1, p2));
-        if (stroke.contains(screen))
+        if (stroke.contains(world))
             return fn->id + QChar(0x2192) + tn->id;
     }
     return {};
@@ -412,7 +414,10 @@ QString PipelineCanvas::edgeAt(const QPointF& screen) const
 
 void PipelineCanvas::drawGrid(QPainter& p)
 {
-    const float step = 40.f;
+    // Drawn in screen coordinates (before the world transform), so the
+    // lines stay hairlines; zoomed far out, every other line is dropped.
+    float step = 40.f * float(zoom);
+    while (step < 16.f) step *= 2.f;
     const float ox   = float(std::fmod(pan.x(), step));
     const float oy   = float(std::fmod(pan.y(), step));
     const QColor lineColor(0x1a, 0x22, 0x32);
@@ -427,7 +432,7 @@ void PipelineCanvas::drawLoops(QPainter& p)
     for (const PipelineLoop& l : *loops) {
         const QRectF wr = loopRect(l);
         if (wr.isNull()) continue;
-        const QRectF r(w2s(wr.topLeft()), wr.size());
+        const QRectF r((wr.topLeft()), wr.size());
         p.setBrush(QColor(0x22, 0x2c, 0x3c, 70));
         p.setPen(QPen(QColor(0x94, 0xa3, 0xb8), 1.2, Qt::DashLine));
         p.drawRoundedRect(r, 10.0, 10.0);
@@ -452,8 +457,8 @@ void PipelineCanvas::drawEdge(QPainter& p, const PipelineEdge& e, bool selected)
     }
     if (!fn || !tn) return;
 
-    const QPointF p1 = w2s(rowPort(*fn, e.row));
-    const QPointF p2 = w2s(inPort(*tn));
+    const QPointF p1 = (rowPort(*fn, e.row));
+    const QPointF p2 = (inPort(*tn));
     const QPainterPath path = edgePath(p1, p2);
 
     // Glow on hover/selected
@@ -487,7 +492,7 @@ void PipelineCanvas::drawNode(QPainter& p, const PipelineNode& n)
     const CategoryStyle cs  = catStyle(ndmScriptDef(n.type) ?
                                        ndmScriptDef(n.type)->category : "output");
     const bool    isSel     = (n.id == selNodeId);
-    const QRectF  r         = QRectF(w2s(n.pos), QSizeF(NW, nodeHeight(n)));
+    const QRectF  r         = QRectF((n.pos), QSizeF(NW, nodeHeight(n)));
 
     // Shadow
     p.setPen(Qt::NoPen);
@@ -566,16 +571,16 @@ void PipelineCanvas::drawNode(QPainter& p, const PipelineNode& n)
     if (!isRoot) {
         p.setPen(QPen(portBorder, 1.5));
         p.setBrush(connecting && !connectFrom.isEmpty() ? portFill.lighter(150) : portFill);
-        p.drawEllipse(w2s(inPort(n)), PR, PR);
+        p.drawEllipse((inPort(n)), PR, PR);
     }
 
     // Output (right), and one per row
     p.setPen(QPen(portBorder, 1.5));
     p.setBrush(connecting && connectFrom == n.id && connectRow == 0 ? cs.accent : portFill);
-    p.drawEllipse(w2s(outPort(n)), PR, PR);
+    p.drawEllipse((outPort(n)), PR, PR);
     for (int k = 1; k <= n.rows.size(); ++k) {
         p.setBrush(connecting && connectFrom == n.id && connectRow == k ? cs.accent : portFill);
-        p.drawEllipse(w2s(rowPort(n, k)), PR * 0.75, PR * 0.75);
+        p.drawEllipse((rowPort(n, k)), PR * 0.75, PR * 0.75);
     }
 
     // Root badge — small "ROOT" pill in the top-right corner of the
@@ -611,10 +616,10 @@ void PipelineCanvas::drawPending(QPainter& p)
     if (!connecting || connectFrom.isEmpty() || !nodes) return;
     for (const PipelineNode& n : *nodes) {
         if (n.id != connectFrom) continue;
-        const QPointF p1 = w2s(rowPort(n, connectRow));
+        const QPointF p1 = (rowPort(n, connectRow));
         p.setPen(QPen(QColor(0x4a, 0x9e, 0xff, 180), 2, Qt::DashLine));
         p.setBrush(Qt::NoBrush);
-        p.drawPath(edgePath(p1, connectCursor));
+        p.drawPath(edgePath(p1, s2w(connectCursor)));
         break;
     }
 }
@@ -628,6 +633,21 @@ void PipelineCanvas::paintEvent(QPaintEvent*)
     drawGrid(p);
 
     if (!nodes || !edges) return;
+
+    // Hint when empty (screen coordinates)
+    if (nodes->isEmpty()) {
+        p.setPen(QColor(0x2a, 0x38, 0x50));
+        QFont f = p.font();
+        f.setPointSizeF(10);
+        p.setFont(f);
+        p.drawText(rect(), Qt::AlignCenter,
+                   tr("Drag scripts from the palette\nor load a preset pipeline."));
+        return;
+    }
+
+    // Everything below is drawn in world coordinates.
+    p.translate(pan);
+    p.scale(zoom, zoom);
 
     // Loop frames (behind everything)
     drawLoops(p);
@@ -643,16 +663,6 @@ void PipelineCanvas::paintEvent(QPaintEvent*)
     // Nodes
     for (const PipelineNode& n : *nodes)
         drawNode(p, n);
-
-    // Hint when empty
-    if (nodes->isEmpty()) {
-        p.setPen(QColor(0x2a, 0x38, 0x50));
-        QFont f = p.font();
-        f.setPointSizeF(10);
-        p.setFont(f);
-        p.drawText(rect(), Qt::AlignCenter,
-                   tr("Drag scripts from the palette\nor load a preset pipeline."));
-    }
 }
 
 // ── Mouse events ─────────────────────────────────────────────────────────────
@@ -701,7 +711,7 @@ void PipelineCanvas::mousePressEvent(QMouseEvent* ev)
             return;
         }
         // Check edges
-        const QString ekey = edgeAt(ev->position());
+        const QString ekey = edgeAt(world);
         if (!ekey.isEmpty()) {
             selEdgeKey = ekey;
             selNodeId.clear();
@@ -724,6 +734,7 @@ void PipelineCanvas::mouseMoveEvent(QMouseEvent* ev)
 {
     if (panActive) {
         pan = ev->position() - panStart;
+        fitPending = false;
         update();
         return;
     }
@@ -804,17 +815,113 @@ void PipelineCanvas::keyPressEvent(QKeyEvent* ev)
 {
     if (ev->key() == Qt::Key_Delete || ev->key() == Qt::Key_Backspace)
         deleteSelected();
+    else if (ev->modifiers() & (Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier))
+        QWidget::keyPressEvent(ev);         // shortcuts: not swallowed
+    else if (ev->key() == Qt::Key_Plus || ev->key() == Qt::Key_Equal)
+        zoomBy(1.25);
+    else if (ev->key() == Qt::Key_Minus)
+        zoomBy(0.8);
+    else if (ev->key() == Qt::Key_0)
+        setZoom(1.0, QPointF(width() / 2.0, height() / 2.0));
+    else if (ev->key() == Qt::Key_F)
+        fitToGraph();
     else
         QWidget::keyPressEvent(ev);         // Tab, shortcuts: not swallowed
 }
 
+// ── View: zoom and fit ───────────────────────────────────────────────────────
+
+QRectF PipelineCanvas::graphRect() const
+{
+    QRectF r;
+    if (nodes)
+        for (const PipelineNode& n : *nodes)
+            r = r.isNull() ? nodeRect(n) : r.united(nodeRect(n));
+    if (loops)
+        for (const PipelineLoop& l : *loops) {
+            const QRectF lr = loopRect(l);
+            if (!lr.isNull()) r = r.isNull() ? lr : r.united(lr);
+        }
+    return r;
+}
+
+void PipelineCanvas::setZoom(double z, const QPointF& anchor)
+{
+    z = qBound(ZOOM_MIN, z, ZOOM_MAX);
+    if (qFuzzyCompare(z, zoom)) return;
+    const QPointF world = s2w(anchor);
+    zoom = z;
+    pan  = anchor - world * zoom;           // the anchored point stays put
+    fitPending = false;
+    update();
+    emit zoomChanged(zoom);
+}
+
+void PipelineCanvas::zoomBy(double factor)
+{
+    setZoom(zoom * factor, QPointF(width() / 2.0, height() / 2.0));
+}
+
+void PipelineCanvas::fitToGraph()
+{
+    // The fit holds until the view is panned or zoomed by hand: it is redone
+    // at every resize, so a page that is laid out after its file was loaded
+    // (or a window that is resized) still shows the whole graph.
+    fitPending = true;
+    if (width() < 120 || height() < 120) return;      // not laid out yet
+    const QRectF g = graphRect();
+    const double margin = 30.0;
+    double z = 1.0;
+    if (!g.isNull() && width() > 2 * margin && height() > 2 * margin)
+        z = qMin(1.0, qMin((width()  - 2 * margin) / g.width(),
+                           (height() - 2 * margin) / g.height()));
+    z = qBound(ZOOM_MIN, z, ZOOM_MAX);
+    const bool changed = !qFuzzyCompare(z, zoom);
+    zoom = z;
+    if (g.isNull()) {
+        pan = QPointF(40, 40);
+    } else {
+        // Centred when it leaves room; never with its top-left corner cut.
+        const double px = qMax(margin, (width()  - g.width()  * zoom) / 2.0);
+        const double py = qMax(margin, (height() - g.height() * zoom) / 2.0);
+        pan = QPointF(px, py) - g.topLeft() * zoom;
+    }
+    update();
+    if (changed) emit zoomChanged(zoom);
+}
+
+void PipelineCanvas::resizeEvent(QResizeEvent* ev)
+{
+    QWidget::resizeEvent(ev);
+    if (fitPending) fitToGraph();
+}
+
+void PipelineCanvas::showEvent(QShowEvent* ev)
+{
+    QWidget::showEvent(ev);
+    if (fitPending) fitToGraph();
+}
+
 void PipelineCanvas::wheelEvent(QWheelEvent* ev)
 {
-    // Pan vertically/horizontally with scroll wheel
-    const float step = (ev->modifiers() & Qt::ShiftModifier) ? 60.f : 40.f;
-    pan += (ev->angleDelta().y() > 0) ?
-             QPointF(0, step) : QPointF(0, -step);
+    // Ctrl+wheel zooms about the cursor; the wheel pans vertically, and
+    // horizontally with Shift (or with a horizontal wheel / touchpad).
+    const QPoint d = ev->angleDelta();
+    if (d.isNull()) { ev->ignore(); return; }
+    if (ev->modifiers() & Qt::ControlModifier) {
+        const int steps = d.y() != 0 ? d.y() : d.x();
+        setZoom(zoom * std::pow(1.15, steps / 120.0), ev->position());
+        ev->accept();
+        return;
+    }
+    QPointF move(d.x() / 120.0 * 60.0, d.y() / 120.0 * 60.0);
+    // Qt already swaps the axes for Alt; do the same for Shift.
+    if ((ev->modifiers() & Qt::ShiftModifier) && d.x() == 0)
+        move = QPointF(move.y(), 0);
+    pan += move;
+    fitPending = false;
     update();
+    ev->accept();
 }
 
 // ── Drag-and-drop from palette ────────────────────────────────────────────────
@@ -958,13 +1065,35 @@ PipelineDesignerPage::PipelineDesignerPage(QWidget* parent) : QWidget(parent)
     tbox->addWidget(presetLabel);
     tbox->addWidget(presetCombo);
     tbox->addWidget(clearBtn);
-    tbox->addStretch();
 
+    // View: fit the graph, and the zoom (a click on it = 100 %).
+    const char* viewStyle =
+        "QPushButton{background:#131e2d;border:1px solid #2a3650;color:#8899aa;"
+        "font-size:11px;padding:3px 8px;border-radius:3px;}"
+        "QPushButton:hover{background:#1a2840;}";
+    auto* fitBtn = new QPushButton(tr("Fit"));
+    fitBtn->setObjectName(QStringLiteral("pipelineFit"));
+    fitBtn->setToolTip(tr("Show the whole graph (F)"));
+    fitBtn->setStyleSheet(viewStyle);
+    zoomBtn = new QPushButton(QStringLiteral("100 %"));
+    zoomBtn->setObjectName(QStringLiteral("pipelineZoom"));
+    zoomBtn->setFixedWidth(56);
+    zoomBtn->setToolTip(tr("Zoom: Ctrl+wheel, + and -.  Click for 100 % (0)."));
+    zoomBtn->setStyleSheet(viewStyle);
+    tbox->addWidget(fitBtn);
+    tbox->addWidget(zoomBtn);
+
+    // The hint gives way first when the window is narrow.
     auto* helpLabel = new QLabel(
-        tr("Drag nodes from palette · Connect output→input ports · "
-           "Click edge to select · Delete removes selection"));
-    helpLabel->setStyleSheet("color:#2a3a50;font-size:10px;");
-    tbox->addWidget(helpLabel);
+        tr("Drag from the palette · connect output→input ports · click an edge to "
+           "select · Delete removes · drag the background or wheel to pan · "
+           "Ctrl+wheel zooms"));
+    helpLabel->setStyleSheet("color:#4a6080;font-size:10px;");
+    helpLabel->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+    helpLabel->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+    helpLabel->setMinimumWidth(0);
+    tbox->addSpacing(8);
+    tbox->addWidget(helpLabel, 1);
     tbox->addSpacing(12);
 
     // Save / Save As — write the current graph to a `.pipeline` YAML
@@ -1045,6 +1174,14 @@ PipelineDesignerPage::PipelineDesignerPage(QWidget* parent) : QWidget(parent)
     connect(canvas, &PipelineCanvas::selectionCleared, this, &PipelineDesignerPage::onSelectionCleared);
     connect(canvas, &PipelineCanvas::graphModified,  this, &PipelineDesignerPage::onGraphModified);
     connect(canvas, &PipelineCanvas::edgeRejected,   this, &PipelineDesignerPage::onEdgeRejected);
+    connect(canvas, &PipelineCanvas::zoomChanged, this, [this](double z) {
+        zoomBtn->setText(QStringLiteral("%1 %").arg(qRound(z * 100.0)));
+    });
+    connect(fitBtn, &QPushButton::clicked, canvas, [this]() { canvas->fitToGraph(); canvas->setFocus(); });
+    connect(zoomBtn, &QPushButton::clicked, canvas, [this]() {
+        canvas->setZoom(1.0, QPointF(canvas->width() / 2.0, canvas->height() / 2.0));
+        canvas->setFocus();
+    });
     splitter->addWidget(canvas);
 
     // ── Inspector ─────────────────────────────────────────────────────────
@@ -1462,6 +1599,7 @@ QImage PipelineDesignerPage::renderCanvas(const QSize& size)
     PipelineCanvas view;
     view.bind(&nodes, &edges, &loops);
     view.resize(size);
+    view.fitToGraph();                      // the whole graph, not its top-left part
     QImage img(size, QImage::Format_ARGB32);
     img.fill(Qt::transparent);
     view.render(&img);
@@ -1791,6 +1929,7 @@ void PipelineDesignerPage::onPresetChanged(int index)
     if (types.isEmpty()) return;
     QVector<QString> tv(types.begin(), types.end());
     if (canvas) canvas->loadPreset(tv);
+    if (canvas) canvas->fitToGraph();
     presetCombo->setCurrentIndex(0); // reset combo after loading
 }
 
@@ -2258,7 +2397,11 @@ bool PipelineDesignerPage::loadPipelineFile(const QString& path, QString* error)
 {
     QString message;
     const bool ok = readPipelineFile(path, &message);
-    if (ok) { lastFailedLoad.clear(); currentFile = QFileInfo(path).absoluteFilePath(); }
+    if (ok) {
+        lastFailedLoad.clear();
+        currentFile = QFileInfo(path).absoluteFilePath();
+        if (canvas) canvas->fitToGraph();
+    }
     else    lastFailedLoad = QFileInfo(path).absoluteFilePath();
     if (error) *error = message;
     return ok;
