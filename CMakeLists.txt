@@ -300,6 +300,8 @@ if(NS_INSTALL_DEPS)
                 libsamplerate0-dev
                 libavcodec-dev libavformat-dev libavutil-dev libswscale-dev
                 ffmpeg python3
+                # the man pages written in DocBook 5 (NdmManPage.cmake)
+                xsltproc docbook-xsl-ns
             )
             execute_process(
                 COMMAND sudo apt-get install -y ${_apt_packages}
@@ -334,8 +336,9 @@ if(NS_INSTALL_DEPS)
         if(NOT _brew)
             message(FATAL_ERROR "NS_INSTALL_DEPS: brew still not found after bootstrap.")
         endif()
+        # docbook-xsl: the man pages (xsltproc comes with macOS)
         set(_brew_packages cmake ninja pkg-config qt@6 yaml-cpp gsl libomp
-                           ffmpeg libsamplerate)
+                           ffmpeg libsamplerate docbook-xsl)
         execute_process(
             COMMAND ${_brew} install ${_brew_packages}
             RESULT_VARIABLE _brew_result

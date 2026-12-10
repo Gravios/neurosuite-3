@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [NS_INSTALL_DEPS installs what the man pages need (xsltproc, docbook-xsl-ns)](#2026-12-10--ns_install_deps-installs-what-the-man-pages-need-xsltproc-docbook-xsl-ns) |
 | 2026-12-10 | [ndm_start and ndm status warn before a re-run replaces files](#2026-12-10--ndm_start-and-ndm-status-warn-before-a-re-run-replaces-files) |
 | 2026-12-10 | [ndm_start: a step run again makes its outputs again](#2026-12-10--ndm_start-a-step-run-again-makes-its-outputs-again) |
 | 2026-12-10 | [Pipelines: a step stays stale when what it was made from ran again or was replaced](#2026-12-10--pipelines-a-step-stays-stale-when-what-it-was-made-from-ran-again-or-was-replaced) |
@@ -580,6 +581,29 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — NS_INSTALL_DEPS installs what the man pages need (xsltproc, docbook-xsl-ns)
+
+<details><summary>Details</summary>
+
+Asked for after a configure log that said "DocBook XSL not found — man pages will not be
+built" although `-DNS_INSTALL_DEPS=ON` was given.
+
+- **`NS_INSTALL_DEPS`** installs `xsltproc` and `docbook-xsl-ns` with apt, and `docbook-xsl`
+  with Homebrew (macOS ships `xsltproc`). The pages are DocBook 5 (namespaced), so on Debian
+  and Ubuntu it is the `-ns` package, as `linux-cpu.md` already named it.
+- **`NdmManPage.cmake`**: a cached "not found" is looked for again at the next configure
+  (it was cached for good, so installing the package later did not help without a fresh
+  cache); the `-ns` stylesheet is preferred when both are installed; Homebrew's location is
+  searched; a stylesheet without `xsltproc` is reported as such instead of failing at build
+  time.
+
+Checked here: with the two packages installed, a configure of `ndmanager-plugins` finds
+`docbook-xsl-ns/manpages/docbook.xsl` and the build writes the man pages (`ndm.1`,
+`ndm_start.1` with its `--unlock` synopsis); `test_manpages.py` passes. Not checked: macOS.
+
+</details>
+
 
 ## 2026-12-10 — ndm_start and ndm status warn before a re-run replaces files
 

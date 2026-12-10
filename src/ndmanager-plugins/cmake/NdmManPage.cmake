@@ -12,16 +12,29 @@
 # "NDManager Plugins" (the DocBook pages through ndm-manpage-meta.xml, written
 # here; without it xsltproc prints "[FIXME: source]" / "[FIXME: manual]").
 
-# Locate the DocBook XSL manpages stylesheet once, cache the result.
-if(NOT DEFINED _NDM_DOCBOOK_XSL)
-    file(GLOB_RECURSE _NDM_DOCBOOK_XSL_CANDIDATES /usr/share/docbook.xsl)
+# Locate the DocBook XSL manpages stylesheet and cache it.  A cached "not
+# found" is looked for again at the next configure: the package may have been
+# installed since (NS_INSTALL_DEPS installs xsltproc and docbook-xsl-ns).
+# The pages are DocBook 5 (namespaced), so the -ns stylesheet is preferred;
+# Homebrew keeps its copy outside /usr/share.
+if(NOT _NDM_DOCBOOK_XSL)
+    file(GLOB_RECURSE _NDM_DOCBOOK_XSL_CANDIDATES
+         /usr/share/docbook.xsl
+         /opt/homebrew/opt/docbook-xsl/docbook.xsl
+         /usr/local/opt/docbook-xsl/docbook.xsl)
     set(_NDM_DOCBOOK_XSL "")
-    foreach(_f IN LISTS _NDM_DOCBOOK_XSL_CANDIDATES)
-        if(_f MATCHES "manpages")
-            set(_NDM_DOCBOOK_XSL "${_f}")
-            break()
-        endif()
+    foreach(_want IN ITEMS "docbook-xsl-ns/manpages" "xsl-ns.*/manpages" "manpages")
+        foreach(_f IN LISTS _NDM_DOCBOOK_XSL_CANDIDATES)
+            if(NOT _NDM_DOCBOOK_XSL AND _f MATCHES "${_want}")
+                set(_NDM_DOCBOOK_XSL "${_f}")
+            endif()
+        endforeach()
     endforeach()
+    find_program(_NDM_XSLTPROC xsltproc)
+    if(_NDM_DOCBOOK_XSL AND NOT _NDM_XSLTPROC)
+        message(STATUS "DocBook XSL found, but not xsltproc — man pages will not be built")
+        set(_NDM_DOCBOOK_XSL "")
+    endif()
     if(_NDM_DOCBOOK_XSL)
         message(STATUS "DocBook XSL manpages stylesheet: ${_NDM_DOCBOOK_XSL}")
     else()
