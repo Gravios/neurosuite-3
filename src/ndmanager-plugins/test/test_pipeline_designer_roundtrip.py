@@ -134,7 +134,7 @@ def main():
         r = run(tpl, out)
         rct, pt, et = plan(tpl)
         _, po, _ = plan(out)
-        check(r.returncode == 0 and rct == 0 and pt == po and len(pt) == 22 and not r.stderr.strip().count("dropped"),
+        check(r.returncode == 0 and rct == 0 and pt == po and len(pt) == 24 and not r.stderr.strip().count("dropped"),
               f"templates/pipelines/two-round-cleaning.pipeline loads without repairs and plans its {len(pt)} steps",
               (r.stderr, et))
 

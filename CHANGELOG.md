@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-09 | [Two-round template: round 2 given to round 1's units and the rounds merged (fiber-rounds)](#2026-12-09--two-round-template-round-2-given-to-round-1s-units-and-the-rounds-merged-fiber-rounds) |
 | 2026-12-09 | [Pipeline tab: a save takes the field being typed in and checks the file as ndm_start will](#2026-12-09--pipeline-tab-a-save-takes-the-field-being-typed-in-and-checks-the-file-as-ndm_start-will) |
 | 2026-12-09 | [Pipelines: drift steps on the signal base; every plugin placed on the base or the session](#2026-12-09--pipelines-drift-steps-on-the-signal-base-every-plugin-placed-on-the-base-or-the-session) |
 | 2026-12-09 | [ndm_start names the steps a re-run left stale](#2026-12-09--ndm_start-names-the-steps-a-re-run-left-stale) |
@@ -540,6 +541,29 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-09 — Two-round template: round 2 given to round 1's units and the rounds merged (fiber-rounds)
+
+The two-round template now merges the rounds. Round 2 no longer sorts round 1's units a second time: before its gate, fiber-kit's `fiber-rounds` stage gives each spike round 2 found to one of round 1's curated units, when the unit explains it. After the gate, it writes both curated rounds as one sort on round 1's base (stage `rounds`).
+
+This was "planned" in `workflows/two-round-cleaning.md`. It needs fiber-kit 0.106 or later (the `rounds` profile, `fiber-rounds`).
+
+<details>
+<summary>Details</summary>
+
+- `templates/pipelines/two-round-cleaning.pipeline`, two `ndm_fiber-kit` nodes in round 2, each with its own `profileFile`:
+  - n14 after the fiber-kit sort: `profile: rounds`, `FK_ROUNDS_DO=assign; FK_ROUNDS_IN=fc_unmix`;
+  - n15 after the gate: `FK_ROUNDS_DO=merge`.
+- `workflows/two-round-cleaning.md`:
+  - "Merging the rounds" says what each node writes, how the ids are kept and that `process_compactstage` makes an added-rows stage of the merge;
+  - the run's comments name the stage to curate.
+
+**Checked.**
+- `test_pipeline_designer_roundtrip.py`: the template loads without repairs and plans 24 steps (`n14@r2`, `n15@r2` added).
+- fiber-kit's test_rounds runs both commands on a synthetic group (fiber-kit 0.106.0).
+
+</details>
+
 
 ## 2026-12-09 — Pipeline tab: a save takes the field being typed in and checks the file as ndm_start will
 

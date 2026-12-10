@@ -45,7 +45,8 @@ holds the chain. Copy it beside the session as
 - The **loop** `L1` runs two rounds:
   - *Detect Spikes* takes `thresholdFactor` 4.5 in round 1 and 3.5 in round 2 (the loop's table);
   - KiloKlustaKwik sorts in round 1, fiber-kit in round 2 (`rounds:` on each node);
-  - fiber-kit writes `fiber-kit-r2.yaml` from its `best` profile (`profile`, `profileFile`) and runs with it.
+  - fiber-kit writes `fiber-kit-r2.yaml` from its `best` profile (`profile`, `profileFile`) and runs with it;
+  - in round 2, fiber-kit's `rounds` profile gives the new spikes to round 1's units before the gate and merges the rounds after it ([below](#merging-the-rounds)).
 - The **gate** pauses each round for curation. *Strip DAT* subtracts the curated units (`subtractionMode: model`, `method: stderiv`).
 
 Run it from the session's parent directory:
@@ -55,9 +56,9 @@ ndm_start rat01                           # runs to the gate of round 1, exits 1
 #   curate rat01-e.clu.stderiv.N in Klusters
 ndm_gate --release n11@r1 rat01           # (or Release gate in the Pipeline tab)
 ndm_start rat01                           # strip round 1, round 2 up to its gate
-#   curate rat01-es1.clu.*.N
+#   curate rat01-es1.clu.stderiv.N.r1 (round 2, given to round 1's units)
 ndm_gate --release n11@r2 rat01
-ndm_start rat01                           # strip round 2, then the LFP
+ndm_start rat01                           # merge the rounds, strip round 2, then the LFP
 ```
 
 Each run skips the steps the earlier runs finished (`rat01.ndm.default.state`).
@@ -65,19 +66,38 @@ A gate with `waitFor: newer:${base}.clu.*` opens by itself once you save the
 curated `.clu` (in a `units` databank the pattern needs the group directories,
 `units/*/*/${base}.clu.*`).
 
-## Merging the rounds (planned)
+## Merging the rounds
 
-Round 2's units are spikes that were hidden under round 1's, so most of them
-belong to round-1 units. The plan is a fiber-kit step that does the
-assignment:
+Round 2 finds spikes that round 1 missed, and most of them belong to round-1
+units. fiber-kit's `fiber-rounds` stage (fiber-kit 0.106 or later; its
+`rounds` profile) does the assignment, so the old units are not sorted a
+second time. The template runs it twice in round 2:
 
-1. Train fiber-cnn on the curated round-1 units (`rat01-e.spk` and `.clu`).
-2. Classify each round-2 spike, using its collision-cleaned window
-   (`ndm_stripdat cleanedSpk: yes`), as one of those units or as new.
-3. Write the result as an [added-rows stage](../ndmanager-plugins/formats/addedrows.md)
-   of round 1's sort, so Klusters shows the merged sort for curation.
+- **n14, before the gate** (`FK_ROUNDS_DO=assign`). Each round-2 spike is
+  judged against round 1's curated units: `rat01-e`'s newest `.clu`, with
+  examples from round 1's raw `.spk`. fiber-cnn's net (or the nearest
+  template, without JAX) names a unit, and the answer counts only when
+  subtracting it leaves a residual as small as a round-1 spike's own.
+  - A refractory guard and a per-unit cap keep the residues of the
+    subtraction and over-absorbing units out.
+  - The result is `rat01-es1.clu.stderiv.N.r1`. A spike given to a unit is in
+    that unit's cluster, with the same id as in round 1. Residues are in one
+    cluster above round 1's ids. The rest keep their cluster from round 2's
+    fiber-kit sort (`FK_ROUNDS_IN=fc_unmix`).
+- **Curate** that stage in Klusters at the gate of round 2.
+- **n15, after the gate** (`FK_ROUNDS_DO=merge`). Both curated rounds become
+  one sort on round 1's base, stage `rounds`: `rat01-e.res.N.rounds`,
+  `.clu.stderiv.N.rounds`, `.spk…rounds`, `.rnd…rounds` (each spike's round)
+  and the `.fet` through round 1's PCA basis.
+  - A round-2 cluster keeps its id only when it is a round-1 unit the assign
+    step could give spikes to. Any other cluster, such as one Klusters made in
+    round 2, gets a new id.
+  - The stage holds full copies of round 1's rows;
+    [`process_compactstage`](../ndmanager-plugins/commands/process_compactstage.md)
+    turns it into an [added-rows stage](../ndmanager-plugins/formats/addedrows.md).
 
-It is not built yet.
+The guards, the ids and the merge rules are in fiber-kit's `docs/stages.md`
+(`fiber-rounds`).
 
 ## See also
 

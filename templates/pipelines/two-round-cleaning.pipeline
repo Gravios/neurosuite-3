@@ -7,6 +7,10 @@
 #   pca (standard; stderiv and stderivex on the stderiv row), sort (KiloKlustaKwik in
 #   round 1, fiber-kit in round 2), gate (curate in Klusters), strip (-> s<r>)] x 2
 #   -> ndm_lfp on <session>-es1s2
+#   Round 2 only: fiber-kit's `rounds` profile (fiber-kit >= 0.106) gives round 2's
+#   spikes to round 1's curated units before the gate (n14, FK_ROUNDS_DO=assign, onto
+#   round 2's fiber-kit sort fc_unmix), and merges both curated rounds into one sort
+#   on round 1's base after it (n15, FK_ROUNDS_DO=merge: stage `rounds`).
 nodes:
   - {id: n1, type: ndm_start, pos: [40, 60], params: {}}
   - {id: n2, type: ndm_extractemg, pos: [280, 60], params: {naming: lineage}}
@@ -24,6 +28,8 @@ nodes:
   - {id: n8, type: ndm_pca, pos: [800, 420], params: {method: stderivex}}
   - {id: n9, type: ndm_klustakwik, pos: [1060, 280], rounds: '1', params: {method: stderiv}}
   - {id: n10, type: ndm_fiber-kit, pos: [1060, 380], rounds: '2', params: {profile: best, profileFile: fiber-kit-r2.yaml}}
+  - {id: n14, type: ndm_fiber-kit, pos: [1180, 460], rounds: '2', params: {profile: rounds, profileFile: fiber-kit-rounds-assign.yaml, profileOverrides: 'FK_ROUNDS_DO=assign; FK_ROUNDS_IN=fc_unmix'}}
+  - {id: n15, type: ndm_fiber-kit, pos: [1540, 320], rounds: '2', params: {profile: rounds, profileFile: fiber-kit-rounds-merge.yaml, profileOverrides: FK_ROUNDS_DO=merge}}
   - {id: n11, type: ndm_gate, pos: [1300, 320], params: {waitFor: manual, note: 'curate round ${round} in Klusters, then ndm_gate --release <key>'}}
   - {id: n12, type: ndm_stripdat, pos: [1300, 440], params: {subtractionMode: model, method: stderiv, round: '${round}'}}
   - {id: n13, type: ndm_lfp, pos: [1300, 620], params: {}}
@@ -38,12 +44,14 @@ edges:
   - {from: n7, to: n9}
   - {from: n7, to: n10}
   - {from: n9, to: n11}
-  - {from: n10, to: n11}
+  - {from: n10, to: n14}
+  - {from: n14, to: n11}
+  - {from: n11, to: n15}
   - {from: n11, to: n12}
   - {from: n12, to: n13}
 loops:
   - id: L1
     rounds: 2
-    nodes: [n3, n4, n5, n6, n7, n8, n9, n10, n11, n12]
+    nodes: [n3, n4, n5, n6, n7, n8, n9, n10, n14, n11, n15, n12]
     table:
       n4.thresholdFactor: ['4.5', '3.5']
