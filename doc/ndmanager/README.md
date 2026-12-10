@@ -405,7 +405,10 @@ ends on the root, is refused; the reason appears in a notice bar under the toolb
 When you open a session for the first time, the graph contains **only the `ndm_start` root**.
 You build the pipeline from scratch by dragging plugins from the palette. The result is saved
 to a separate `<session>.ndm.<name>.pipeline` YAML file (see [Saving the graph](#saving-the-graph)
-below); the next time you open the session, the saved pipeline is auto-loaded.
+below); the next time you open the session, the saved pipeline is auto-loaded. When there is
+none beside the parameter file but one in the directory named like the session
+(`rat01/rat01.ndm.default.pipeline` beside `rat01.yaml`), that one is loaded, and **Save** writes
+back to it; `ndm_start` looks in the same two places.
 
 The palette lists every `ndm_*` plugin that reads parameters from the session (except
 `ndm_xml2yaml` and `ndm_recolorchannels`, which edit the parameter file rather than process

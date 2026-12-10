@@ -562,7 +562,7 @@ void ParameterView::initialize(QMap<int, QList<int> >& anatomicalGroups,QMap<QSt
     {
         const QString base = sessionBasePath();
         if (!base.isEmpty()) {
-            const QString defaultPath = base + QLatin1String(".ndm.default.pipeline");
+            const QString defaultPath = defaultPipelinePath();
             if (QFileInfo::exists(defaultPath)) {
                 // No modal at open time — it would interrupt the document-load
                 // flow — but never silent either: the Pipeline tab's notice
@@ -1267,13 +1267,28 @@ bool ParameterView::checkSessionSavedForPipeline(const QString& title)
     return false;
 }
 
+// The session's default pipeline file, as ndm_start finds it: beside the
+// parameter file; when there is none there, the one in the directory named
+// like the session (rat01/rat01.ndm.default.pipeline beside rat01.yaml), if it
+// exists.  A save goes to the same file, so the two places do not drift apart.
+QString ParameterView::defaultPipelinePath() const
+{
+    const QString base = sessionBasePath();
+    if (base.isEmpty()) return QString();
+    const QString file = QString::fromLatin1(kPipelineInfix) + QLatin1String(kDefaultPipelineName)
+                         + QLatin1String(kPipelineSuffix);
+    const QString beside = base + file;
+    if (QFileInfo::exists(beside)) return beside;
+    const QFileInfo fi(base);
+    const QString inside = QDir(fi.absolutePath()).filePath(fi.fileName() + QLatin1Char('/') + fi.fileName() + file);
+    return QFileInfo::exists(inside) ? inside : beside;
+}
+
 bool ParameterView::savePipelineDefault()
 {
     if (!pipelineDesigner) return false;
     if (!checkSessionSavedForPipeline(tr("Save Pipeline"))) return false;
-    const QString base = sessionBasePath();
-    const QString path = base + kPipelineInfix
-                         + QLatin1String(kDefaultPipelineName) + kPipelineSuffix;
+    const QString path = defaultPipelinePath();
     // If this file failed to load, the graph on screen is not what it holds
     // (typically the bare root): don't overwrite it unasked.
     if (!pipelineDesigner->failedLoadPath().isEmpty()

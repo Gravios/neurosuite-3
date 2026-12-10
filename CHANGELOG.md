@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [Pipeline tab: loads and saves a pipeline file kept in the session directory](#2026-12-10--pipeline-tab-loads-and-saves-a-pipeline-file-kept-in-the-session-directory) |
 | 2026-12-10 | [Pipeline tab: Release gate on a second gate node used the first node's id](#2026-12-10--pipeline-tab-release-gate-on-a-second-gate-node-used-the-first-nodes-id) |
 | 2026-12-10 | [Pipeline tab: refused value under the light theme, loop table on leaving a loop, atomic save](#2026-12-10--pipeline-tab-refused-value-under-the-light-theme-loop-table-on-leaving-a-loop-atomic-save) |
 | 2026-12-10 | [ndm status: a gate that waits for a file names the file that opens it](#2026-12-10--ndm-status-a-gate-that-waits-for-a-file-names-the-file-that-opens-it) |
@@ -562,6 +563,25 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — Pipeline tab: loads and saves a pipeline file kept in the session directory
+
+<details><summary>Details</summary>
+
+The other half of ns-0342. ndmanager loaded and saved the session's default pipeline only
+beside the parameter file it has open. With `rat01.yaml` open and the pipeline kept in
+`rat01/rat01.ndm.default.pipeline` (saved there earlier, from the session directory), the
+Pipeline tab opened with an empty graph, and a save wrote a second file beside `rat01.yaml`.
+
+`ParameterView::defaultPipelinePath()`: beside the parameter file; when there is none
+there, the one in the directory named like the session, if it exists. Auto-load and **Save**
+both use it, so a pipeline is written back to where it was read. `ndm_start` and
+`ndm status` look in the same two places, in the same order.
+
+Checked by hand in a window: `rat01.yaml` opened, the pipeline in `rat01/` is shown.
+
+</details>
+
 
 ## 2026-12-10 — Pipeline tab: Release gate on a second gate node used the first node's id
 

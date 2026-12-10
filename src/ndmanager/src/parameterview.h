@@ -356,6 +356,9 @@ private:
      *  (e.g. session-base + ".ndm.default.pipeline").  Empty string if the
      *  document has no URL yet. */
     QString sessionBasePath() const;
+    /** The default pipeline file: beside the parameter file, else in the
+     *  directory named like the session (where ndm_start also looks). */
+    QString defaultPipelinePath() const;
 
     /** True when the document is backed by its own session file
      *  (ndManagerDoc::isSaved()), so pipeline files have a real place to
