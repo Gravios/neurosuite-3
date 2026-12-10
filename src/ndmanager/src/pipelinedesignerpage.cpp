@@ -1103,7 +1103,9 @@ void PipelineCanvas::wheelEvent(QWheelEvent* ev)
 {
     // Ctrl+wheel zooms about the cursor; the wheel pans vertically, and
     // horizontally with Shift (or with a horizontal wheel / touchpad).
-    const QPoint d = ev->angleDelta();
+    // (a touchpad may report pixels only: 120 "angle" units stand for one notch)
+    QPoint d = ev->angleDelta();
+    if (d.isNull()) d = ev->pixelDelta() * 2;
     if (d.isNull()) { ev->ignore(); return; }
     if (ev->modifiers() & Qt::ControlModifier) {
         const int steps = d.y() != 0 ? d.y() : d.x();

@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [Pipeline tab: pan and zoom with a touchpad that reports pixel deltas only](#2026-12-10--pipeline-tab-pan-and-zoom-with-a-touchpad-that-reports-pixel-deltas-only) |
 | 2026-12-10 | [Pipeline tab: the run display keeps the edited notice and is not held back by a busy step](#2026-12-10--pipeline-tab-the-run-display-keeps-the-edited-notice-and-is-not-held-back-by-a-busy-step) |
 | 2026-12-10 | [ndm_start keeps the session's own parameter file once it differs](#2026-12-10--ndm_start-keeps-the-sessions-own-parameter-file-once-it-differs) |
 | 2026-12-10 | [Pipeline tab: the run on the canvas (stage line, a mark per round, Release gate)](#2026-12-10--pipeline-tab-the-run-on-the-canvas-stage-line-a-mark-per-round-release-gate) |
@@ -567,6 +568,19 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — Pipeline tab: pan and zoom with a touchpad that reports pixel deltas only
+
+<details><summary>Details</summary>
+
+From the audit of the new code (2026-12-10). The canvas's wheel handler (ns-0334) read
+`angleDelta()` only. A touchpad that reports pixel deltas alone (macOS, some Wayland
+set-ups) gave neither panning nor Ctrl-zoom. `pixelDelta()` is used when there is no angle.
+
+Not tested on such a device: none is at hand here.
+
+</details>
+
 
 ## 2026-12-10 — Pipeline tab: the run display keeps the edited notice and is not held back by a busy step
 
