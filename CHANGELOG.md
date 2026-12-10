@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [Pipeline tab follows Settings > Theme (light and dark)](#2026-12-10--pipeline-tab-follows-settings--theme-light-and-dark) |
 | 2026-12-10 | [Pipeline tab: state after the first pass in a window, and a plan for ease of use](#2026-12-10--pipeline-tab-state-after-the-first-pass-in-a-window-and-a-plan-for-ease-of-use) |
 | 2026-12-10 | [Pipeline tab: the inspector's sections fold (Parameters, Run flow, Loop)](#2026-12-10--pipeline-tab-the-inspectors-sections-fold-parameters-run-flow-loop) |
 | 2026-12-10 | [ndm status: the stage a pipeline run is at, how to go on, every step](#2026-12-10--ndm-status-the-stage-a-pipeline-run-is-at-how-to-go-on-every-step) |
@@ -556,6 +557,35 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — Pipeline tab follows Settings > Theme (light and dark)
+
+<details><summary>Details</summary>
+
+The Pipeline tab was always dark, whatever **Settings → Theme** said; every other page of
+ndmanager follows it. (The preference existed already: *Match system*, *Light*, *Dark*,
+shared by the suite through `neurosuite::Theme`.)
+
+- The tab now takes the theme at start and changes with it while it is open (toolbar,
+  palette, canvas, nodes, edges, loop frame, inspector, notice bar).
+- **One set of colours.** The tab's colours stay defined once, as the dark ones. Under the
+  light theme each is mapped by one rule (`tc()`: lightness mirrored, hue kept, backgrounds
+  less saturated, mid tones darkened for contrast), in painted colours and in style sheets
+  (`themedSheet()` maps every `#rrggbb`). A category keeps its hue in both themes.
+- Every style sheet is set through `setSheet()`, which keeps the dark sheet on the widget;
+  on a palette change that turns the theme, the page restyles all of them, recolours the
+  palette entries, refills the inspector and repaints the canvas. The canvas paints its own
+  background.
+
+`test_pipeline_designer_roundtrip.py`: the whole-graph check measures against the
+drawing's background colour instead of "bright", so it holds in both themes; negative
+control: the same measure inside the drawing finds the graph.
+
+Checked by hand in a window (Xvfb): light at start under *Match system*; Settings → Theme →
+*Dark*, then *Light*, with a node selected: the tab followed each time.
+
+</details>
+
 
 ## 2026-12-10 — Pipeline tab: state after the first pass in a window, and a plan for ease of use
 

@@ -27,12 +27,12 @@
 #include <QMouseEvent>
 #include <QResizeEvent>
 #include <QSettings>
+#include <QRegularExpression>
 #include <QShowEvent>
 #include <QPainter>
 #include <QPainterPath>
 #include <QPainterPathStroker>
 #include <QPushButton>
-#include <QRegularExpression>
 #include <QScrollArea>
 #include <QScrollBar>
 #include <QSet>
@@ -42,6 +42,8 @@
 #include <QToolButton>
 #include <QVBoxLayout>
 #include <QWheelEvent>
+
+#include <klustersshared/theme.h>
 
 #include <cmath>
 
@@ -81,6 +83,66 @@ static int rootIndexIn(const QList<PipelineNode>& nodes)
     }
     return -1;
 }
+
+// ── Theme ────────────────────────────────────────────────────────────────────
+// The tab was designed dark: every colour in this file is the dark one.  Under
+// the light theme (Settings > Theme, neurosuite::Theme) each is mapped to its
+// light counterpart by one rule -- the lightness is mirrored, the hue kept --
+// so the two looks cannot drift apart.  tc() maps a colour, themedSheet() the
+// #rrggbb colours of a style sheet or of rich text; setSheet() also keeps the
+// dark sheet on the widget, so the page can restyle itself when the theme
+// changes while it is open.
+
+namespace {
+
+bool pipelineDark()
+{
+    return neurosuite::isDark(neurosuite::currentTheme());
+}
+
+QColor tc(const QColor& dark)
+{
+    if (pipelineDark()) return dark;
+    float h, sat, l, a;
+    dark.getHslF(&h, &sat, &l, &a);
+    float out = 1.0f - l;
+    // backgrounds (very dark -> very light): a hint of the hue only
+    if (out > 0.82f) { out = 0.90f + (out - 0.82f) * 0.5f; sat *= 0.55f; }
+    // mid tones are text and lines on a light ground: darker, for contrast
+    else if (out > 0.30f) out -= 0.10f;
+    // light text on dark (-> dark text): not pure black
+    else out = qMax(out, 0.12f);
+    QColor c = QColor::fromHslF(h < 0 ? 0 : h, qBound(0.0f, sat, 1.0f), qBound(0.0f, out, 1.0f));
+    c.setAlphaF(a);
+    return c;
+}
+
+QString themedSheet(const QString& dark)
+{
+    if (pipelineDark()) return dark;
+    static const QRegularExpression hex(QStringLiteral("#[0-9a-fA-F]{6}\\b"));
+    QString out;
+    out.reserve(dark.size());
+    int last = 0;
+    auto it = hex.globalMatch(dark);
+    while (it.hasNext()) {
+        const QRegularExpressionMatch m = it.next();
+        out += dark.mid(last, m.capturedStart() - last);
+        out += tc(QColor(m.captured())).name();
+        last = m.capturedEnd();
+    }
+    return out + dark.mid(last);
+}
+
+const char* const kDarkSheet = "pipelineDarkSheet";
+
+void setSheet(QWidget* w, const QString& dark)
+{
+    w->setProperty(kDarkSheet, dark);
+    w->setStyleSheet(themedSheet(dark));
+}
+
+}  // namespace
 
 const QMap<QString, CategoryStyle>& categoryStyles()
 {
@@ -124,8 +186,10 @@ QString ndmCategoryLabel(const QString& category)
 static CategoryStyle catStyle(const QString& cat)
 {
     const auto& m = categoryStyles();
-    if (m.contains(cat)) return m[cat];
-    return { cat, QColor(0x20,0x25,0x35), QColor(0x64,0x74,0x8b) };
+    CategoryStyle cs = m.contains(cat) ? m[cat] : CategoryStyle{ cat, QColor(0x20,0x25,0x35), QColor(0x64,0x74,0x8b) };
+    cs.bg     = tc(cs.bg);          // the table holds the dark colours
+    cs.accent = tc(cs.accent);
+    return cs;
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -140,11 +204,8 @@ PipelineCanvas::PipelineCanvas(QWidget* parent) : QWidget(parent)
     setAcceptDrops(true);
     setMinimumSize(400, 300);
     setMouseTracking(true);
-    // Dark canvas background
-    QPalette pal = palette();
-    pal.setColor(QPalette::Window, QColor(0x0d, 0x13, 0x1f));
-    setPalette(pal);
-    setAutoFillBackground(true);
+    // the background is painted (paintEvent), in the theme's colour
+    setAutoFillBackground(false);
 }
 
 void PipelineCanvas::bind(QList<PipelineNode>* nodes_, QList<PipelineEdge>* edges_,
@@ -421,7 +482,7 @@ void PipelineCanvas::drawGrid(QPainter& p)
     while (step < 16.f) step *= 2.f;
     const float ox   = float(std::fmod(pan.x(), step));
     const float oy   = float(std::fmod(pan.y(), step));
-    const QColor lineColor(0x1a, 0x22, 0x32);
+    const QColor lineColor = tc(QColor(0x1a, 0x22, 0x32));
     p.setPen(QPen(lineColor, 0.5));
     for (float x = ox; x < width();  x += step) p.drawLine(QPointF(x,0), QPointF(x,height()));
     for (float y = oy; y < height(); y += step) p.drawLine(QPointF(0,y), QPointF(width(),y));
@@ -434,14 +495,14 @@ void PipelineCanvas::drawLoops(QPainter& p)
         const QRectF wr = loopRect(l);
         if (wr.isNull()) continue;
         const QRectF r((wr.topLeft()), wr.size());
-        p.setBrush(QColor(0x22, 0x2c, 0x3c, 70));
-        p.setPen(QPen(QColor(0x94, 0xa3, 0xb8), 1.2, Qt::DashLine));
+        p.setBrush(tc(QColor(0x22, 0x2c, 0x3c, 70)));
+        p.setPen(QPen(tc(QColor(0x94, 0xa3, 0xb8)), 1.2, Qt::DashLine));
         p.drawRoundedRect(r, 10.0, 10.0);
         QFont f = p.font();
         f.setPointSizeF(7.5);
         f.setWeight(QFont::Bold);
         p.setFont(f);
-        p.setPen(QColor(0xcb, 0xd5, 0xe1));
+        p.setPen(tc(QColor(0xcb, 0xd5, 0xe1)));
         p.drawText(QRectF(r.x() + 10, r.y() + 3, r.width() - 20, 14), Qt::AlignLeft | Qt::AlignVCenter,
                    tr("⟳ loop %1 · %n round(s)", nullptr, l.rounds).arg(l.id));
     }
@@ -464,11 +525,11 @@ void PipelineCanvas::drawEdge(QPainter& p, const PipelineEdge& e, bool selected)
 
     // Glow on hover/selected
     if (selected) {
-        p.setPen(QPen(QColor(0x4a, 0x9e, 0xff, 80), 6, Qt::SolidLine, Qt::RoundCap));
+        p.setPen(QPen(tc(QColor(0x4a, 0x9e, 0xff, 80)), 6, Qt::SolidLine, Qt::RoundCap));
         p.drawPath(path);
     }
     // Main line
-    QColor lineColor = selected ? QColor(0x7b, 0xc8, 0xff) : QColor(0x3a, 0x7e, 0xd8, 180);
+    QColor lineColor = selected ? tc(QColor(0x7b, 0xc8, 0xff)) : tc(QColor(0x3a, 0x7e, 0xd8, 180));
     p.setPen(QPen(lineColor, 2, Qt::SolidLine, Qt::RoundCap));
     p.drawPath(path);
 
@@ -501,10 +562,10 @@ void PipelineCanvas::drawNode(QPainter& p, const PipelineNode& n)
     p.drawRoundedRect(r.adjusted(3, 4, 3, 4), CR, CR);
 
     // Body
-    QColor bodyColor = n.enabled ? cs.bg : QColor(0x15, 0x1a, 0x28);
+    QColor bodyColor = n.enabled ? cs.bg : tc(QColor(0x15, 0x1a, 0x28));
     p.setBrush(bodyColor);
-    p.setPen(QPen(isSel ? QColor(0x4a, 0x9e, 0xff) :
-                  n.enabled ? cs.accent.darker(160) : QColor(0x2a, 0x35, 0x45),
+    p.setPen(QPen(isSel ? tc(QColor(0x4a, 0x9e, 0xff)) :
+                  n.enabled ? cs.accent.darker(160) : tc(QColor(0x2a, 0x35, 0x45)),
                   isSel ? 2.0 : 1.0));
     p.drawRoundedRect(r, CR, CR);
 
@@ -522,7 +583,7 @@ void PipelineCanvas::drawNode(QPainter& p, const PipelineNode& n)
     const NdmScriptDef* def = ndmScriptDef(n.type);
     const QString label = def ? def->label : n.type;
 
-    p.setPen(n.enabled ? cs.accent.lighter(130) : QColor(0x55, 0x66, 0x78));
+    p.setPen(n.enabled ? cs.accent.lighter(130) : tc(QColor(0x55, 0x66, 0x78)));
     QFont labFont = p.font();
     labFont.setPointSizeF(8.5);
     labFont.setWeight(QFont::Bold);
@@ -531,7 +592,7 @@ void PipelineCanvas::drawNode(QPainter& p, const PipelineNode& n)
                Qt::AlignLeft | Qt::AlignVCenter,
                p.fontMetrics().elidedText(label, Qt::ElideRight, int(NW - 24)));
 
-    p.setPen(QColor(0x50, 0x65, 0x80));
+    p.setPen(tc(QColor(0x50, 0x65, 0x80)));
     QFont subFont = p.font();
     subFont.setPointSizeF(7.0);
     subFont.setWeight(QFont::Normal);
@@ -553,9 +614,9 @@ void PipelineCanvas::drawNode(QPainter& p, const PipelineNode& n)
         QStringList kv;
         for (const auto& pv : n.rows[k - 1]) kv << pv.first + QLatin1Char('=') + pv.second;
         const QRectF rr(r.x() + 8, r.y() + NH + ROWH * float(k - 1), NW - 22, ROWH);
-        p.setPen(QColor(0x2a, 0x35, 0x45));
+        p.setPen(tc(QColor(0x2a, 0x35, 0x45)));
         p.drawLine(QPointF(rr.left(), rr.top()), QPointF(rr.right() + 6, rr.top()));
-        p.setPen(n.enabled ? cs.accent.lighter(110) : QColor(0x55, 0x66, 0x78));
+        p.setPen(n.enabled ? cs.accent.lighter(110) : tc(QColor(0x55, 0x66, 0x78)));
         p.drawText(rr, Qt::AlignLeft | Qt::AlignVCenter,
                    p.fontMetrics().elidedText(QStringLiteral("%1  %2").arg(k).arg(kv.join(QStringLiteral("; "))),
                                               Qt::ElideRight, int(rr.width())));
@@ -618,7 +679,7 @@ void PipelineCanvas::drawPending(QPainter& p)
     for (const PipelineNode& n : *nodes) {
         if (n.id != connectFrom) continue;
         const QPointF p1 = (rowPort(n, connectRow));
-        p.setPen(QPen(QColor(0x4a, 0x9e, 0xff, 180), 2, Qt::DashLine));
+        p.setPen(QPen(tc(QColor(0x4a, 0x9e, 0xff, 180)), 2, Qt::DashLine));
         p.setBrush(Qt::NoBrush);
         p.drawPath(edgePath(p1, s2w(connectCursor)));
         break;
@@ -630,6 +691,7 @@ void PipelineCanvas::paintEvent(QPaintEvent*)
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing);
     p.setRenderHint(QPainter::TextAntialiasing);
+    p.fillRect(rect(), tc(QColor(0x0d, 0x13, 0x1f)));
 
     drawGrid(p);
 
@@ -637,7 +699,7 @@ void PipelineCanvas::paintEvent(QPaintEvent*)
 
     // Hint when empty (screen coordinates)
     if (nodes->isEmpty()) {
-        p.setPen(QColor(0x2a, 0x38, 0x50));
+        p.setPen(tc(QColor(0x2a, 0x38, 0x50)));
         QFont f = p.font();
         f.setPointSizeF(10);
         p.setFont(f);
@@ -1025,17 +1087,17 @@ PipelineDesignerPage::PipelineDesignerPage(QWidget* parent) : QWidget(parent)
     // ── Toolbar ───────────────────────────────────────────────────────────
     auto* toolbar = new QWidget;
     toolbar->setFixedHeight(40);
-    toolbar->setStyleSheet("background:#0d1117;border-bottom:1px solid #1e2736;");
+    setSheet(toolbar, "background:#0d1117;border-bottom:1px solid #1e2736;");
     auto* tbox = new QHBoxLayout(toolbar);
     tbox->setContentsMargins(8, 0, 8, 0);
     tbox->setSpacing(8);
 
     auto* presetLabel = new QLabel(tr("Preset:"));
-    presetLabel->setStyleSheet("color:#6b7280;font-size:11px;");
+    setSheet(presetLabel, "color:#6b7280;font-size:11px;");
 
     presetCombo = new QComboBox;
     presetCombo->setFixedWidth(220);
-    presetCombo->setStyleSheet(
+    setSheet(presetCombo,
         "QComboBox{background:#131e2d;border:1px solid #2a3650;"
         "color:#8899aa;padding:2px 6px;font-size:11px;border-radius:3px;}"
         "QComboBox::drop-down{border:none;}"
@@ -1057,7 +1119,7 @@ PipelineDesignerPage::PipelineDesignerPage(QWidget* parent) : QWidget(parent)
 
     auto* clearBtn = new QPushButton(tr("Clear"));
     clearBtn->setFixedWidth(60);
-    clearBtn->setStyleSheet(
+    setSheet(clearBtn,
         "QPushButton{background:#1e0a0a;border:1px solid #5c1a1a;color:#ef4444;"
         "font-size:11px;padding:3px 8px;border-radius:3px;}"
         "QPushButton:hover{background:#2d1010;}");
@@ -1075,12 +1137,12 @@ PipelineDesignerPage::PipelineDesignerPage(QWidget* parent) : QWidget(parent)
     auto* fitBtn = new QPushButton(tr("Fit"));
     fitBtn->setObjectName(QStringLiteral("pipelineFit"));
     fitBtn->setToolTip(tr("Show the whole graph (F)"));
-    fitBtn->setStyleSheet(viewStyle);
+    setSheet(fitBtn, viewStyle);
     zoomBtn = new QPushButton(QStringLiteral("100 %"));
     zoomBtn->setObjectName(QStringLiteral("pipelineZoom"));
     zoomBtn->setFixedWidth(56);
     zoomBtn->setToolTip(tr("Zoom: Ctrl+wheel, + and -.  Click for 100 % (0)."));
-    zoomBtn->setStyleSheet(viewStyle);
+    setSheet(zoomBtn, viewStyle);
     tbox->addWidget(fitBtn);
     tbox->addWidget(zoomBtn);
 
@@ -1089,7 +1151,7 @@ PipelineDesignerPage::PipelineDesignerPage(QWidget* parent) : QWidget(parent)
         tr("Drag from the palette · connect output→input ports · click an edge to "
            "select · Delete removes · drag the background or wheel to pan · "
            "Ctrl+wheel zooms"));
-    helpLabel->setStyleSheet("color:#4a6080;font-size:10px;");
+    setSheet(helpLabel, "color:#4a6080;font-size:10px;");
     helpLabel->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
     helpLabel->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
     helpLabel->setMinimumWidth(0);
@@ -1105,7 +1167,7 @@ PipelineDesignerPage::PipelineDesignerPage(QWidget* parent) : QWidget(parent)
     // doc->url(); we just emit signals.
     auto* saveBtn = new QPushButton(tr("💾 Save"));
     saveBtn->setToolTip(tr("Save pipeline as <session>.ndm.default.pipeline (Ctrl+Alt+P)"));
-    saveBtn->setStyleSheet(
+    setSheet(saveBtn,
         "QPushButton{background:#102a18;border:1px solid #2dd4bf;color:#2dd4bf;"
         "font-size:11px;padding:3px 10px;border-radius:3px;}"
         "QPushButton:hover{background:#163d20;}");
@@ -1115,7 +1177,7 @@ PipelineDesignerPage::PipelineDesignerPage(QWidget* parent) : QWidget(parent)
 
     auto* saveAsBtn = new QPushButton(tr("Save As…"));
     saveAsBtn->setToolTip(tr("Save pipeline under a custom name (Ctrl+Alt+Shift+P)"));
-    saveAsBtn->setStyleSheet(
+    setSheet(saveAsBtn,
         "QPushButton{background:#102a18;border:1px solid #2dd4bf;color:#2dd4bf;"
         "font-size:11px;padding:3px 10px;border-radius:3px;}"
         "QPushButton:hover{background:#163d20;}");
@@ -1128,7 +1190,7 @@ PipelineDesignerPage::PipelineDesignerPage(QWidget* parent) : QWidget(parent)
     applyBtn = new QPushButton(tr("▶  Apply Pipeline"));
     applyBtn->setFixedWidth(150);
     applyBtn->setEnabled(false);
-    applyBtn->setStyleSheet(
+    setSheet(applyBtn,
         "QPushButton{background:#0d2240;border:1px solid #4a9eff;color:#4a9eff;"
         "font-size:11px;font-weight:bold;padding:4px 10px;border-radius:3px;}"
         "QPushButton:hover{background:#143060;}"
@@ -1150,18 +1212,18 @@ PipelineDesignerPage::PipelineDesignerPage(QWidget* parent) : QWidget(parent)
     // ── Main splitter ─────────────────────────────────────────────────────
     auto* splitter = new QSplitter(Qt::Horizontal);
     splitter->setHandleWidth(2);
-    splitter->setStyleSheet("QSplitter::handle{background:#1e2736;}");
+    setSheet(splitter, "QSplitter::handle{background:#1e2736;}");
 
     // ── Palette ───────────────────────────────────────────────────────────
     buildPalette();
     auto* palWrapper = new QWidget;
     palWrapper->setFixedWidth(210);
-    palWrapper->setStyleSheet("background:#0d1117;border-right:1px solid #1e2736;");
+    setSheet(palWrapper, "background:#0d1117;border-right:1px solid #1e2736;");
     auto* palVbox = new QVBoxLayout(palWrapper);
     palVbox->setContentsMargins(0, 0, 0, 0);
     palVbox->setSpacing(0);
     auto* palHeader = new QLabel(tr("  Script Palette"));
-    palHeader->setStyleSheet(
+    setSheet(palHeader,
         "background:#0d1117;color:#4a5568;font-size:10px;font-weight:bold;"
         "letter-spacing:2px;padding:8px 0 6px;border-bottom:1px solid #1e2736;");
     palVbox->addWidget(palHeader);
@@ -1195,6 +1257,7 @@ PipelineDesignerPage::PipelineDesignerPage(QWidget* parent) : QWidget(parent)
     splitter->setSizes({ 210, 600, 260 });
 
     vbox->addWidget(splitter, 1);
+    styledDark = pipelineDark();
 }
 
 void PipelineDesignerPage::buildPalette()
@@ -1205,7 +1268,7 @@ void PipelineDesignerPage::buildPalette()
     palette->setIndentation(12);
     palette->setDragEnabled(true);
     palette->setDragDropMode(QAbstractItemView::DragOnly);
-    palette->setStyleSheet(
+    setSheet(palette,
         "QTreeWidget{background:#0d1117;border:none;outline:none;}"
         "QTreeWidget::item{padding:4px 6px;}"
         "QTreeWidget::item:selected{background:#141c2a;color:#e2e8f0;}"
@@ -1233,28 +1296,18 @@ void PipelineDesignerPage::buildPalette()
         sepFont.setPointSizeF(8.0);
         sepFont.setWeight(QFont::Bold);
         branch->setFont(0, sepFont);
-        branch->setForeground(0, cs.accent);
 
         for (const NdmScriptDef* def : bycat[cat]) {
             auto* item = new QTreeWidgetItem(branch, QStringList(def->label));
             item->setData(0, Qt::UserRole, def->type);
             item->setToolTip(0, def->brief);
-            item->setForeground(0, QColor(0xaa, 0xbb, 0xcc));
             QFont f = item->font(0);
             f.setPointSizeF(8.5);
             item->setFont(0, f);
-            // Coloured dot icon
-            QPixmap dot(8, 8);
-            dot.fill(Qt::transparent);
-            QPainter dotP(&dot);
-            dotP.setRenderHint(QPainter::Antialiasing);
-            dotP.setBrush(cs.accent);
-            dotP.setPen(Qt::NoPen);
-            dotP.drawEllipse(QRectF(0.5, 0.5, 7, 7));
-            item->setIcon(0, QIcon(dot));
         }
         branch->setExpanded(true);
     }
+    colourPalette();
 
     // Double-click adds to the canvas at a default position; so does Enter
     // (a widget shortcut, so a style that activates on a single click does
@@ -1282,16 +1335,67 @@ void PipelineDesignerPage::buildPalette()
         drag->setMimeData(mime);
         // Small drag pixmap
         QPixmap px(120, 28);
-        px.fill(QColor(0x13, 0x1e, 0x2d));
+        px.fill(tc(QColor(0x13, 0x1e, 0x2d)));
         QPainter pp(&px);
         pp.setRenderHint(QPainter::Antialiasing);
-        pp.setPen(QColor(0x4a, 0x9e, 0xff));
+        pp.setPen(tc(QColor(0x4a, 0x9e, 0xff)));
         pp.setFont(palette->font());
         pp.drawText(QRect(6, 4, 108, 20), Qt::AlignLeft | Qt::AlignVCenter, item->text(0));
         drag->setPixmap(px);
         drag->setHotSpot(QPoint(60, 14));
         drag->exec(Qt::CopyAction);
     });
+}
+
+void PipelineDesignerPage::colourPalette()
+{
+    for (int i = 0; i < palette->topLevelItemCount(); ++i) {
+        QTreeWidgetItem* branch = palette->topLevelItem(i);
+        CategoryStyle cs = catStyle(QStringLiteral("output"));
+        for (int k = 0; k < branch->childCount(); ++k) {
+            QTreeWidgetItem* item = branch->child(k);
+            const NdmScriptDef* def = ndmScriptDef(item->data(0, Qt::UserRole).toString());
+            if (def) cs = catStyle(plugincategory::normalize(def->category));
+            item->setForeground(0, tc(QColor(0xaa, 0xbb, 0xcc)));
+            QPixmap dot(8, 8);
+            dot.fill(Qt::transparent);
+            QPainter dotP(&dot);
+            dotP.setRenderHint(QPainter::Antialiasing);
+            dotP.setBrush(cs.accent);
+            dotP.setPen(Qt::NoPen);
+            dotP.drawEllipse(QRectF(0.5, 0.5, 7, 7));
+            item->setIcon(0, QIcon(dot));
+        }
+        branch->setForeground(0, cs.accent);
+    }
+}
+
+void PipelineDesignerPage::restyle()
+{
+    // every widget styled through setSheet() takes its sheet for the theme now
+    if (property(kDarkSheet).isValid()) setStyleSheet(themedSheet(property(kDarkSheet).toString()));
+    for (QWidget* w : findChildren<QWidget*>())
+        if (w->property(kDarkSheet).isValid())
+            w->setStyleSheet(themedSheet(w->property(kDarkSheet).toString()));
+    colourPalette();
+    if (!inspectedId.isEmpty()) populateInspector(inspectedId);
+    refreshApplyState();
+    canvas->update();
+}
+
+void PipelineDesignerPage::changeEvent(QEvent* ev)
+{
+    QWidget::changeEvent(ev);
+    // Settings > Theme (or the desktop, under "System") changed the palette
+    if (ev->type() == QEvent::PaletteChange && canvas && !restyling) {
+        const bool dark = pipelineDark();
+        if (dark != styledDark) {
+            restyling = true;
+            styledDark = dark;
+            restyle();
+            restyling = false;
+        }
+    }
 }
 
 void PipelineDesignerPage::buildInspector()
@@ -1301,14 +1405,14 @@ void PipelineDesignerPage::buildInspector()
     inspScroll->setFrameShape(QFrame::NoFrame);
     inspScroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     inspScroll->setWidgetResizable(true);
-    inspScroll->setStyleSheet(
+    setSheet(inspScroll,
         "QScrollArea{background:#0d1117;border-left:1px solid #1e2736;}"
         "QScrollBar:vertical{background:#0d1117;width:6px;border:none;}"
         "QScrollBar::handle:vertical{background:#2a3650;border-radius:3px;}"
         "QScrollBar::add-line,QScrollBar::sub-line{height:0;}");
 
     inspWidget = new QWidget;
-    inspWidget->setStyleSheet("background:#0d1117;");
+    setSheet(inspWidget, "background:#0d1117;");
     inspScroll->setWidget(inspWidget);
 
     auto* ivbox = new QVBoxLayout(inspWidget);
@@ -1317,19 +1421,19 @@ void PipelineDesignerPage::buildInspector()
 
     // Header
     auto* hdrLabel = new QLabel(tr("INSPECTOR"));
-    hdrLabel->setStyleSheet(
+    setSheet(hdrLabel,
         "color:#4a5568;font-size:10px;font-weight:bold;letter-spacing:3px;"
         "padding-bottom:4px;border-bottom:1px solid #1e2736;");
     ivbox->addWidget(hdrLabel);
 
     inspTitle = new QLabel(tr("Select a node to inspect"));
     inspTitle->setWordWrap(true);
-    inspTitle->setStyleSheet("color:#6b7280;font-size:11px;padding:8px 0;");
+    setSheet(inspTitle, "color:#6b7280;font-size:11px;padding:8px 0;");
     ivbox->addWidget(inspTitle);
 
     inspEnabled = new QCheckBox(tr("Enabled"));
     inspEnabled->setVisible(false);
-    inspEnabled->setStyleSheet(
+    setSheet(inspEnabled,
         "QCheckBox{color:#a0b0c0;font-size:11px;spacing:6px;}"
         "QCheckBox::indicator{width:14px;height:14px;"
         "border:1px solid #2a3650;border-radius:3px;background:#0a0f18;}"
@@ -1347,7 +1451,7 @@ void PipelineDesignerPage::buildInspector()
         head->setCursor(Qt::PointingHandCursor);
         head->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
         head->setToolTip(tr("Click to fold or unfold this section"));
-        head->setStyleSheet(
+        setSheet(head,
             "QPushButton{color:#6b7c93;font-size:9px;font-weight:bold;letter-spacing:2px;"
             "padding:6px 0 4px;border:none;border-top:1px solid #1e2736;text-align:left;"
             "background:transparent;}"
@@ -1406,37 +1510,37 @@ void PipelineDesignerPage::buildInspector()
     auto addHint = [&](const QString& t) {
         auto* l = new QLabel(t);
         l->setWordWrap(true);
-        l->setStyleSheet(hintStyle);
+        setSheet(l, hintStyle);
         flow->addWidget(l);
     };
     addHint(tr("Rows (multi-node): one per line, name=value; name=value.  "
                "The node runs once per row; each row gets its own output port."));
     rowsEdit = new QPlainTextEdit;
     rowsEdit->setFixedHeight(58);
-    rowsEdit->setStyleSheet(fieldStyle);
+    setSheet(rowsEdit, fieldStyle);
     flow->addWidget(rowsEdit);
     addHint(tr("Rounds (in a loop): e.g. 2 or 1,3; empty = every round."));
     roundsEdit = new QLineEdit;
-    roundsEdit->setStyleSheet(fieldStyle);
+    setSheet(roundsEdit, fieldStyle);
     flow->addWidget(roundsEdit);
     addHint(tr("Base: root, current or a lineage (e, es1); empty = the step's default."));
     baseEdit = new QLineEdit;
-    baseEdit->setStyleSheet(fieldStyle);
+    setSheet(baseEdit, fieldStyle);
     flow->addWidget(baseEdit);
     // the loop the node is in: a section of its own
     flow = addSection(flowOuter, tr("LOOP"), QStringLiteral("loop"));
     addHint(tr("Loop: the id of the loop the node is in (empty = none).  "
                "Nodes with the same id form one loop."));
     loopEdit = new QLineEdit;
-    loopEdit->setStyleSheet(fieldStyle);
+    setSheet(loopEdit, fieldStyle);
     flow->addWidget(loopEdit);
     addHint(tr("The loop's rounds, and its per-round values: node.param = v1 | v2"));
     loopRoundsEdit = new QLineEdit;
-    loopRoundsEdit->setStyleSheet(fieldStyle);
+    setSheet(loopRoundsEdit, fieldStyle);
     flow->addWidget(loopRoundsEdit);
     loopTableEdit = new QPlainTextEdit;
     loopTableEdit->setFixedHeight(58);
-    loopTableEdit->setStyleSheet(fieldStyle);
+    setSheet(loopTableEdit, fieldStyle);
     flow->addWidget(loopTableEdit);
     for (QLineEdit* e : { roundsEdit, baseEdit, loopEdit, loopRoundsEdit })
         connect(e, &QLineEdit::editingFinished, this, &PipelineDesignerPage::onFlowEdited);
@@ -1448,7 +1552,7 @@ void PipelineDesignerPage::buildInspector()
     releaseBtn = new QPushButton(tr("Release gate"));
     releaseBtn->setToolTip(tr("Let the next ndm_start run go past this gate "
                               "(ndm_gate --release for each of its waiting keys)"));
-    releaseBtn->setStyleSheet(
+    setSheet(releaseBtn,
         "QPushButton{background:#0d2240;border:1px solid #4a9eff;color:#4a9eff;"
         "font-size:11px;padding:4px 10px;border-radius:3px;}"
         "QPushButton:hover{background:#143060;}");
@@ -1545,7 +1649,7 @@ static void markField(QLineEdit* e, bool ok)
 {
     if (!e->property("ndmStyle").isValid()) e->setProperty("ndmStyle", e->styleSheet());
     const QString base = e->property("ndmStyle").toString();
-    e->setStyleSheet(ok ? base : base + QStringLiteral("QLineEdit{border-color:#e05252;}"));
+    setSheet(e, ok ? base : base + QStringLiteral("QLineEdit{border-color:#e05252;}"));
 }
 
 void PipelineDesignerPage::onFlowEdited()
@@ -1943,7 +2047,7 @@ void PipelineDesignerPage::showNotice(const QString& text, bool isError, int tim
 {
     if (!noticeLabel) return;
     noticeLabel->setText(text);
-    noticeLabel->setStyleSheet(isError
+    setSheet(noticeLabel, isError
         ? "background:#2d1010;color:#fca5a5;border-bottom:1px solid #5c1a1a;"
           "font-size:11px;padding:4px 10px;"
         : "background:#2a1d05;color:#fac15c;border-bottom:1px solid #5c4a1a;"
@@ -2019,10 +2123,10 @@ void PipelineDesignerPage::populateInspector(const QString& id)
     const NdmScriptDef* def = ndmScriptDef(node->type);
     const CategoryStyle cs  = catStyle(def ? def->category : "output");
 
-    inspTitle->setText(
+    inspTitle->setText(themedSheet(
         QStringLiteral("<span style='color:%1;font-weight:bold;font-size:12px;'>%2</span>"
                        "<br/><span style='color:#4a6080;font-size:9px;'>%3</span>"
-                       "%4")
+                       "%4"))
         .arg(cs.accent.name())
         .arg(def ? def->label : node->type)
         .arg(node->type)
@@ -2063,9 +2167,9 @@ void PipelineDesignerPage::populateInspector(const QString& id)
 
     for (const auto& pv : node->params) {
         auto* lbl = new QLabel(pv.first.toUpper());
-        lbl->setStyleSheet(lblStyle);
+        setSheet(lbl, lblStyle);
         auto* ed = new QLineEdit(pv.second);
-        ed->setStyleSheet(editStyle);
+        setSheet(ed, editStyle);
         ed->setCursorPosition(0);           // a long value shows its start, not its end
         QString tip = pv.second;
         for (const auto& t : perRound)
@@ -2089,11 +2193,11 @@ void PipelineDesignerPage::populateInspector(const QString& id)
         if (listed) continue;
         ++tableOnly;
         auto* lbl = new QLabel(t.first.toUpper() + QStringLiteral(" ⟳"));
-        lbl->setStyleSheet(lblStyle);
+        setSheet(lbl, lblStyle);
         auto* ed = new QLineEdit(roundValues(t.second));
         ed->setObjectName(QStringLiteral("loopTableParam"));
         ed->setReadOnly(true);
-        ed->setStyleSheet(
+        setSheet(ed,
             "QLineEdit{background:#0d1117;border:1px dashed #2a3650;color:#94a3b8;"
             "padding:3px 6px;font-size:11px;font-family:monospace;border-radius:3px;}");
         ed->setCursorPosition(0);
@@ -2103,7 +2207,7 @@ void PipelineDesignerPage::populateInspector(const QString& id)
 
     if (node->params.isEmpty() && tableOnly == 0) {
         auto* noParam = new QLabel(tr("No configurable parameters"));
-        noParam->setStyleSheet("color:#2a3a4a;font-size:10px;font-style:italic;padding:4px 0;");
+        setSheet(noParam, "color:#2a3a4a;font-size:10px;font-style:italic;padding:4px 0;");
         inspForm->addRow(noParam);
     }
 
@@ -2114,7 +2218,7 @@ void PipelineDesignerPage::populateInspector(const QString& id)
 void PipelineDesignerPage::clearInspector()
 {
     inspTitle->setText(tr("Select a node"));
-    inspTitle->setStyleSheet("color:#6b7280;font-size:11px;padding:8px 0;");
+    setSheet(inspTitle, "color:#6b7280;font-size:11px;padding:8px 0;");
     inspEnabled->setVisible(false);
     inspParamArea->setVisible(false);
     if (inspFlowArea) inspFlowArea->setVisible(false);
@@ -2125,7 +2229,7 @@ void PipelineDesignerPage::clearInspector()
 void PipelineDesignerPage::refreshApplyState()
 {
     applyBtn->setEnabled(!nodes.isEmpty());
-    applyBtn->setStyleSheet(applyPending && !nodes.isEmpty() ?
+    setSheet(applyBtn, applyPending && !nodes.isEmpty() ?
         "QPushButton{background:#143060;border:1px solid #4a9eff;color:#7bc8ff;"
         "font-size:11px;font-weight:bold;padding:4px 10px;border-radius:3px;}"
         "QPushButton:hover{background:#1a3a70;}" :

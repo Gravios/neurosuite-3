@@ -411,6 +411,9 @@ public:
 
 protected:
     bool eventFilter(QObject* watched, QEvent* event) override;
+    /** Follows Settings > Theme: a palette change that turns the theme from
+     *  dark to light (or back) restyles the page. */
+    void changeEvent(QEvent* event) override;
 
 signals:
     /** Emitted when "Apply Pipeline" is clicked.
@@ -459,6 +462,13 @@ private slots:
 
 private:
     void buildPalette();
+    /** Colours of the palette entries (category dots, text) for the theme. */
+    void colourPalette();
+    /** Every style sheet, the palette, the inspector and the canvas again,
+     *  for the theme as it is now. */
+    void restyle();
+    bool styledDark = true;      ///< the theme the page is styled for
+    bool restyling = false;
     void buildInspector();
     bool readPipelineFile(const QString& path, QString* error);
     void populateInspector(const QString& id);

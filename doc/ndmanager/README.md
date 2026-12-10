@@ -426,6 +426,12 @@ its row to that table, and rerun the script; `test_template_parameters.py` and
 `test_pipeline_designer_defs.py` (in `src/ndmanager-plugins/test/`) fail until the script,
 the template and the designer agree.
 
+**Light and dark.** The tab follows **Settings → Theme** (*Match system*, *Light*, *Dark*; the
+choice is shared by Klusters, NeuroScope and ndmanager), like every other page, and changes with
+it while it is open. The tab's colours are defined once, for the dark theme; the light ones are
+derived from them (same hue, mirrored lightness), so a node's category colour is the same hue in
+both.
+
 **The view.** A pipeline file opens with the whole graph on the canvas (zoomed out as far as
 needed, never in beyond 100 %), and stays fitted when the window is resized until you move the
 view yourself. Drag the background (or right-/middle-drag anywhere) to pan; the wheel pans

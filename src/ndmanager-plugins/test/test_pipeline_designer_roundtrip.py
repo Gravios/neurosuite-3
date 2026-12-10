@@ -93,8 +93,9 @@ def overlaps(path_or_text):
             and box[a][1] < box[b][1] + box[b][3] and box[b][1] < box[a][1] + box[a][3]]
 
 
-def cut_by_border(png):
-    """Drawn (bright) pixels within 8 px of the right or bottom border; None without Pillow."""
+def cut_by_border(png, inner=False):
+    """Drawn pixels (far from the background colour, in the light or the dark theme) within
+    8 px of the right or bottom border; None without Pillow."""
     try:
         from PIL import Image
     except ImportError:
@@ -103,7 +104,11 @@ def cut_by_border(png):
     w, h = im.size
     edge = [im.getpixel((x, y)) for x in range(w - 8, w) for y in range(h)] \
          + [im.getpixel((x, y)) for y in range(h - 8, h) for x in range(w)]
-    return sum(1 for px in edge if max(px) > 110)
+    bg = max(im.getcolors(maxcolors=1 << 24), key=lambda c: c[0])[1]      # the most frequent colour
+    far = lambda px: sum(abs(a - b) for a, b in zip(px, bg)) > 120
+    if inner:        # NEGATIVE CONTROL: the same measure inside the image finds the graph
+        return sum(1 for x in range(0, w - 8, 3) for y in range(0, h - 8, 3) if far(im.getpixel((x, y))))
+    return sum(1 for px in edge if far(px))
 
 
 def find_ndmanager():
@@ -177,6 +182,8 @@ def main():
             print("  skip: the drawing is not inspected (no Pillow)")
         else:
             check(cut == 0, f"the template's drawing shows the whole graph ({cut} drawn pixels at the right/bottom border)")
+            inside = cut_by_border(png, inner=True)
+            check(inside > 300, f"NEGATIVE CONTROL: the same measure inside the drawing finds the graph ({inside} sampled pixels)")
 
         # the comment a file starts with is kept by a save
         import itertools

@@ -19,6 +19,7 @@ Checked in a window (the real binary under Xvfb, 1600 x 1000, driven by mouse an
 | Fit on load, zoom about the cursor, pan (both axes) | seen at 39 %, 90 %, 100 % |
 | Select a node; inspector with parameters and run flow | seen for Extract Spikes, Gate, Strip DAT |
 | The inspector's sections (Parameters, Run flow, Loop) fold; the state is kept | folded, restarted, still folded |
+| The tab follows Settings → Theme, also while open | switched Match system → Dark → Light |
 | A parameter only the loop table sets is shown on its node (`CLUSTAGE ⟳  '' \| r1`) | seen |
 | Drag a plugin from the palette; connect an output port to an input port | done, saved file has node and edge |
 | A bad *Rounds* value: red field, notice, value not taken | done (`x9`) |
@@ -43,7 +44,7 @@ What the pass showed, still open:
 6. The presets (Pipeline A / C / D / Full) are hard-coded lists that use the deprecated
    aliases; the shipped template is not offered. A new session starts with a lone root.
 7. The check of the file (`ndm_pipeline.py check`) runs on save only.
-8. The tab is dark while the rest of ndmanager follows the desktop's palette.
+8. *(done 2026-12-10)* The tab was dark while the rest of ndmanager followed Settings → Theme.
 9. A wide pipeline is small when fitted (the template is 39 % in a 830 px canvas): readable
    only after zooming in.
 
@@ -116,7 +117,7 @@ gives the stage, the command to go on and every step's status, also as `--json`.
 | D2 | **Multi-select** (rubber band, Shift+click), copy / paste / duplicate, move together. | M |
 | D3 | **Tidy**: layered left-to-right layout from the graph, loops kept together. | M |
 | D4 | **Check while editing**: `ndm_pipeline.py check` after each edit (debounced); problems in a list, a click selects the node. | S |
-| D5 | **Follow the desktop palette** (light and dark), as the other pages do. | M |
+| D5 | *(done 2026-12-10)* Follow Settings → Theme (light and dark), as the other pages do. | — |
 | D6 | **Minimap** for graphs that are small when fitted; unsaved mark in the tree entry. | S |
 
 ## Order
