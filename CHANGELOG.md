@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [ndm_start can be typed inside the session's directory](#2026-12-10--ndm_start-can-be-typed-inside-the-sessions-directory) |
 | 2026-12-10 | [ndm_start: the session's parameter file follows whichever copy changed](#2026-12-10--ndm_start-the-sessions-parameter-file-follows-whichever-copy-changed) |
 | 2026-12-10 | [ndm_start: one run lock per session (atomic, across hosts, pipelines and killed runs)](#2026-12-10--ndm_start-one-run-lock-per-session-atomic-across-hosts-pipelines-and-killed-runs) |
 | 2026-12-10 | [Pipeline tab: pan and zoom with a touchpad that reports pixel deltas only](#2026-12-10--pipeline-tab-pan-and-zoom-with-a-touchpad-that-reports-pixel-deltas-only) |
@@ -570,6 +571,24 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — ndm_start can be typed inside the session's directory
+
+<details><summary>Details</summary>
+
+Third item of the fix plan of 2026-12-10. `ndm_start` had to be typed beside the parameter
+file; inside the session's directory it stopped with "no session directory". `ndm status`
+and `ndm_gate` already worked in both places.
+
+Typed inside `rat01/` with `rat01.yaml` one level up, `ndm_start` now runs from the directory
+above, as `ndm_start rat01` there, and says so. A batch (directories found by suffix) is
+found first, as before.
+
+`test_ndm_status.sh`: `ndm_start` inside `rat01/` runs to the gate and makes no nested
+`rat01/rat01/`.
+
+</details>
+
 
 ## 2026-12-10 — ndm_start: the session's parameter file follows whichever copy changed
 

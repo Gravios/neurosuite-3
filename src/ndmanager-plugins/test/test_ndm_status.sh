@@ -34,6 +34,7 @@
 #     both places and different: the one beside the parameter file, said;
 #     rat01.yaml and its copy in rat01/: only the copy changed (a step wrote into
 #     it): kept; only rat01.yaml changed: copied in; both: the copy kept, said;
+#   * ndm_start typed inside rat01/ runs from the directory above;
 #   * a gate waiting for a file: status names the file that opens it;
 #   * ndmanager --pipeline-status (the Pipeline tab's run display, when the
 #     binary is there): the same stage line, a mark per node and round;
@@ -376,6 +377,13 @@ echo "# a second edit beside it" >> rat01.yaml
 out=$(start rat01); rc=$?
 echo "$out" | grep -q "'rat01.yaml' changed since the last run: copied to 'rat01/'" && grep -q "a second edit beside it" rat01/rat01.yaml
 check $? "only the file beside the directory changed: copied in, so the edit reaches the run without a terminal" "$out"
+
+# typed inside the session's directory
+out=$(cd rat01 && bash "$SCRIPTS/ndm_start" 2>&1 </dev/null); rc=$?
+[ $rc = 12 ] && echo "$out" | grep -q "run from .* (where rat01.yaml is)" && echo "$out" | grep -q "pipeline file" \
+	&& [ ! -d rat01/rat01 ]
+check $? "ndm_start typed inside rat01/: run from the directory above, as ndm_start rat01 there" "rc=$rc
+$out"
 
 # ── a gate that waits for a file: status says what opens it ───────────────────
 setup

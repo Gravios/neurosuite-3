@@ -751,6 +751,13 @@ then
 	directories=""
 	[ -n "$suffix" ] && directories=$(ls -d *-$suffix 2>/dev/null | sed 's/-'$suffix'$//' | sort | uniq)
 	[ -z "$directories" ] && [ -d "$template" ] && directories=$template
+	# Typed inside the session's own directory (rat01/, its parameter file one
+	# level up): run from there, as `ndm_start rat01` beside rat01.yaml.
+	if [ -z "$directories" ] && [ "$(basename "$(pwd)")" = "$template" ] && [ -f "../$template_file" ]
+	then
+		echo_info "$program: run from $(dirname "$(pwd)") (where $template_file is)"
+		cd .. && directories=$template
+	fi
 	if [ -z "$directories" ] && [ -z "$suffix" ]
 	then
 		echo_error "no session directory '$template' in $(pwd), and no suffix in the parameter file to find the directories by"
