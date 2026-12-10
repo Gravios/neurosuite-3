@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [ndm_start: a step run again makes its outputs again](#2026-12-10--ndm_start-a-step-run-again-makes-its-outputs-again) |
 | 2026-12-10 | [Pipelines: a step stays stale when what it was made from ran again or was replaced](#2026-12-10--pipelines-a-step-stays-stale-when-what-it-was-made-from-ran-again-or-was-replaced) |
 | 2026-12-10 | [ndm status: a conversion step with nothing to convert says so](#2026-12-10--ndm-status-a-conversion-step-with-nothing-to-convert-says-so) |
 | 2026-12-10 | [ndm_start: a session without the parameter-file checksum is told once](#2026-12-10--ndm_start-a-session-without-the-parameter-file-checksum-is-told-once) |
@@ -578,6 +579,49 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — ndm_start: a step run again makes its outputs again
+
+<details><summary>Details</summary>
+
+From audit 7 (2026-12-10). **A step that `ndm_start` ran again did nothing.** Most steps
+skip when their output is there (`ndm_hipass`: "output file 's.fil' exists, skipping this
+step", exit 10; the same in `ndm_pca`, `ndm_klustakwik`, `ndm_lfp` and others). When a
+node's parameters changed, `ndm_start` said "running it again", the step skipped, and the
+state recorded it as done **under the new parameters**: the files were from the old ones.
+`NDM_RERUN=1`, the remedy named for stale steps, did the same: it ran every step and
+remade nothing. Seen with the real `ndm_hipass` and `ndm_lfp`; the tests had missed it
+because their stand-in steps never skipped.
+
+Now a step that is run again is told to replace what is there (`NDM_OVERWRITE=1`, honoured
+by `outputs_exist` in `ndm_functions`, which those steps call):
+
+| Output | When run again |
+|---|---|
+| one that can be made again (`.fil`, `.fet`, `.lfp`, …) | removed and made anew |
+| a sort (`.clu`), which may hold curation | made anew; the one that was there kept as `<file>.prev` |
+| a recording (`.dat`) | set aside as `<file>.prev` until the new one is made; put back when the step fails or is interrupted |
+
+- A step with a rule of its own may still keep its output (`ndm_stripdat`, for a recording
+  carried on in place). It is no longer recorded as done under the new parameters: it stays
+  *changed*, `ndm_start` says that it kept its outputs, and the next run tries again.
+- A **first** run replaces nothing: an output found before the step ever ran in this state
+  is kept, as always.
+- The conversion steps' `overwrite` parameter (ns-0358) sets a recording aside in the same
+  way; under `ndm_start` a failed conversion puts it back (it was removed before).
+
+New `test_start_pipeline_rerun_outputs.sh`, with stand-ins that skip through the real
+`outputs_exist` as the real steps do: a changed parameter remakes `s.fil`; a changed sorter
+parameter remakes the sort and keeps the curated one as `.prev`; a step that keeps its
+output stays *changed*; `NDM_RERUN=1` remakes; negative controls: a second run and a first
+run with an output already there replace nothing. `test_start_pipeline_conversion.sh`: a
+conversion that fails after setting the recording aside puts it back.
+
+Not checked on real data: steps that test for their output without `outputs_exist` keep
+skipping; `ndm_start` then says so and leaves them *changed*.
+
+</details>
+
 
 ## 2026-12-10 — Pipelines: a step stays stale when what it was made from ran again or was replaced
 

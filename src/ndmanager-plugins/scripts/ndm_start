@@ -582,6 +582,9 @@ on_signal()
 		echo_warning "interrupted: stopping the step (process group $STEP_PGID)"
 		kill -TERM -- "-$STEP_PGID" 2>/dev/null
 		wait "$STEP_PGID" 2>/dev/null
+		# a recording the step had set aside to make it again: put back, unless
+		# a new one is there already (then both are left: <file> and <file>.prev)
+		[ -n "${NDM_REPLACED:-}" ] && settle_replaced 130
 	fi
 	lock_release
 	exit 130
@@ -617,6 +620,28 @@ deps_made()           # "d1,d2" -> "d1=<token>,d2=<token>" for the deps that hav
 	[ "$1" = "-" ] && return
 	for d in ${1//,/ }; do [ -n "${made_[$d]-}" ] && out="$out$d=${made_[$d]},"; done
 	echo "${out%,}"
+}
+
+# settle_replaced STATUS — the recordings a step set aside to make them again
+# ($NDM_REPLACED, outputs_exist in ndm_functions): removed once the step has
+# made the new one, put back when it has not.
+settle_replaced()
+{
+	local f
+	[ -s "$NDM_REPLACED" ] || return 0
+	while IFS= read -r f
+	do
+		[ -e "$f.prev" ] || continue
+		if [ "$1" = "$NO_ERROR" ] && [ -e "$f" ]
+		then
+			/bin/rm -f "$f.prev"
+		elif [ ! -e "$f" ]
+		then
+			/bin/mv "$f.prev" "$f"
+			echo_warning "$(basename "$f") was not made again: the one that was there is put back"
+		fi
+	done < "$NDM_REPLACED"
+	: > "$NDM_REPLACED"
 }
 
 # run_pieces SESSION — one conversion step of the plan (run_plan's $key, $type,
@@ -663,10 +688,14 @@ run_pieces()
 			echo_info "$pk ($type): done in an earlier run"
 			continue
 		fi
+		# converted before with other parameters, or NDM_RERUN=1: made again
+		local pagain=${again:-}
+		[ -n "${done_[$pk]-}" ] && pagain=1
 		t0=$(ndm_now)
 		printf '%s\trunning\t%s\t%s\t%s\t%s\n' "$pk" "$(date -Is)" "$dig" "$chain" "$$@$(hostname)" >> "$state"
 		set -m
-		NDM_NODE=$pk NDM_ROUND="" NDM_NODE_PARAMS=$pfile NDM_BASE=$piece "$type" "$piece" < /dev/null &
+		NDM_NODE=$pk NDM_ROUND="" NDM_NODE_PARAMS=$pfile NDM_BASE=$piece NDM_OVERWRITE=${pagain:-0} \
+			NDM_REPLACED=$NDM_REPLACED "$type" "$piece" < /dev/null &
 		STEP_PGID=$!
 		set +m
 		printf '%s\t%s\n' "$STEP_PGID" "$pk" > "$NDM_LOCK/step"
@@ -674,6 +703,7 @@ run_pieces()
 		status=$?
 		STEP_PGID=""
 		/bin/rm -f "$NDM_LOCK/step"
+		settle_replaced $status
 		echo_info "$pk: $type $piece $(ndm_elapsed $t0)"
 		case $status in
 			$NO_ERROR)
@@ -716,7 +746,7 @@ run_pieces()
 # NDM_RERUN=1 starts over: the state and the gates are moved to *.prev.
 run_plan()
 {
-	local s=$1 tmp state gates key type rnd basef pfile deps loop dig chain base t0 status d fail
+	local s=$1 tmp state gates key type rnd basef pfile deps loop dig chain base t0 status d fail again
 	state="$s.ndm.${NDM_PIPELINE:-default}.state"
 	gates="$s.ndm.${NDM_PIPELINE:-default}.gates"
 	# one run of the session at a time (before NDM_RERUN moves its state away)
@@ -746,6 +776,7 @@ run_plan()
 		rm -rf "$tmp"; lock_release; return $GENERAL_ERROR
 	fi
 	declare -A failed=() done_=() chain_=() ran=() stale=() pieces_=() made_=() from_=() stamp_=()
+	NDM_REPLACED="$tmp/replaced"; : > "$NDM_REPLACED"
 	local _t
 	if [ -f "$state" ]
 	then
@@ -761,6 +792,12 @@ run_plan()
 	while IFS=$'\t' read -r key type rnd basef pfile deps loop dig chain
 	do
 		fail=""
+		# again: the step is run a second time on purpose (its parameters changed,
+		# or NDM_RERUN=1).  Most steps skip when their outputs are there, which
+		# would leave the old outputs under the new parameters: they are told
+		# to make them again (NDM_OVERWRITE, outputs_exist in ndm_functions).
+		again=""
+		[ "${NDM_RERUN:-0}" = 1 ] && again=1
 		if [ "$deps" != "-" ]; then
 			for d in ${deps//,/ }; do [ -n "${failed[$d]-}" ] && fail=$d; done
 		fi
@@ -833,6 +870,7 @@ run_plan()
 				echo_warning "$key ($type): what it let pass has changed ($up ran again); the gate closes again"
 			else
 				echo_info "$key ($type): its parameters or base changed since it ran; running it again (the steps after it are not: NDM_RERUN=1 runs all)"
+				again=1
 			fi
 		fi
 		if ! command -v "$type" >/dev/null 2>&1
@@ -855,7 +893,7 @@ run_plan()
 		# a step that asks a question gets no answer instead of holding the run
 		set -m
 		NDM_NODE=$key NDM_ROUND=$([ "$rnd" = 0 ] || echo "$rnd") NDM_NODE_PARAMS=$pfile NDM_BASE=$base \
-			NDM_GATES=$gates "$type" "$base" < /dev/null &
+			NDM_GATES=$gates NDM_OVERWRITE=${again:-0} NDM_REPLACED=$NDM_REPLACED "$type" "$base" < /dev/null &
 		STEP_PGID=$!
 		set +m
 		printf '%s\t%s\n' "$STEP_PGID" "$key" > "$NDM_LOCK/step"
@@ -863,7 +901,22 @@ run_plan()
 		status=$?
 		STEP_PGID=""
 		/bin/rm -f "$NDM_LOCK/step"
+		settle_replaced $status
 		echo_info "$key: $type $(basename "$base")${loop:+ }$([ "$loop" != - ] && echo "($loop round $rnd)") $(ndm_elapsed $t0)"
+		# Run again, and the step still kept what was there (it has a rule of its
+		# own, as ndm_stripdat for a recording carried on in place): its outputs
+		# are not from these parameters.  A step done before keeps its old state
+		# line, so it stays "changed" until its outputs are made again.
+		if [ $status = $OUTPUTS_EXIST ] && [ -n "$again" ] && [ "$type" != ndm_gate ]
+		then
+			echo_warning "$key ($type): run again, but it kept the outputs that were there: they are not from the parameters it has now (see its message above)"
+			if [ -n "${done_[$key]-}" ]
+			then
+				printf '%s\tdone\t%s\t%s\t%s\t\t\t%s\t%s\t%s\n' "$key" "$(date -Is)" "${done_[$key]}" "${chain_[$key]}" \
+					"${made_[$key]-}" "${from_[$key]-}" "${stamp_[$key]-}" >> "$state"
+				continue
+			fi
+		fi
 		case $status in
 			$NO_ERROR|$OUTPUTS_EXIST)
 				[ $status = $NO_ERROR ] && ran[$key]=1

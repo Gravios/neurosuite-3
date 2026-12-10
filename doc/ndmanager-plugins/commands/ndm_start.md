@@ -179,6 +179,25 @@ file; nodes are sorted with Kahn's algorithm, ties in file order):
   after a released gate. A step whose node's parameters changed since runs
   again.
 
+  **A step run again makes its outputs again.** Most steps skip when their
+  output is there. When `ndm_start` runs a step a second time on purpose (its
+  parameters changed, or `NDM_RERUN=1`), it tells the step to replace what is
+  there (`NDM_OVERWRITE=1`), so the files match the parameters the state
+  records:
+  - an output that can be made again (`.fil`, `.fet`, `.lfp`, …) is removed and
+    made anew;
+  - a sort (`.clu`) may hold curation: the one that was there is kept as
+    `<file>.prev` (one generation);
+  - a recording (`.dat`) is set aside as `<file>.prev` until the step has made
+    the new one, and put back when the step fails or is interrupted;
+  - a step with a rule of its own may still keep its output (`ndm_stripdat`
+    does, for a recording carried on in place, and says what to do). It is
+    then not recorded as done under the new parameters: it stays *changed*,
+    and the next run tries again.
+
+  A first run replaces nothing: an output that is there before the step ever
+  ran in this state is kept, as always.
+
   **Stale steps.** A step done before is *stale* when what it was made from is
   no longer what is there. The state records, for each done step, enough to
   tell in every later run:

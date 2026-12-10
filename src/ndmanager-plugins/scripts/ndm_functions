@@ -485,13 +485,32 @@ outputs_exist()
 	do
 		if [ -f "$file" ]
 		then
-			# the step's `overwrite` parameter (the conversion steps): an output
-			# that is there is replaced, not a reason to skip.  A variable of
-			# this shell only: a step that calls another does not pass it on.
-			if [ "${ndm_overwrite:-false}" = true ]
+			# An output that is there is replaced, not a reason to skip, when
+			#  - the step's `overwrite` parameter says so (the conversion steps;
+			#    a variable of this shell only: a step that calls another does
+			#    not pass it on), or
+			#  - ndm_start runs the step again (NDM_OVERWRITE=1: its parameters
+			#    changed, or NDM_RERUN=1); steps it calls are part of that.
+			# A sort (.clu) may hold curation: it is never removed, but kept as
+			# <file>.prev (one generation).  A recording (.dat) may be all
+			# there is of the signal (its raw files gone): it is set aside as
+			# <file>.prev and named in $NDM_REPLACED, so that ndm_start removes
+			# it once the step has made the new one, and puts it back when the
+			# step fails.  Anything else can be made again and is removed.
+			if [ "${ndm_overwrite:-false}" = true ] || [ "${NDM_OVERWRITE:-0}" = 1 ]
 			then
-				echo_warning "output file '$file' exists: replaced (overwrite)."
-				/bin/rm -f "$file"
+				case "$file" in
+					*.clu|*.clu.*)
+						echo_warning "output file '$file' exists: made again; the one that was there is kept as '$file.prev'."
+						/bin/mv -f "$file" "$file.prev" ;;
+					*.dat)
+						echo_warning "output file '$file' exists: replaced (overwrite); set aside as '$file.prev' until the new one is made."
+						/bin/mv -f "$file" "$file.prev"
+						[ -n "${NDM_REPLACED:-}" ] && echo "$(cd "$(dirname "$file")" && pwd)/$(basename "$file")" >> "$NDM_REPLACED" ;;
+					*)
+						echo_warning "output file '$file' exists: replaced (overwrite)."
+						/bin/rm -f "$file" ;;
+				esac
 				continue
 			fi
 			echo_warning "output file '$file' exists, skipping this step."

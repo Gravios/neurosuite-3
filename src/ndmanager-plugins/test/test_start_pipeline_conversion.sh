@@ -27,7 +27,8 @@
 #     the other node is; the next run runs only that piece again;
 #   * a piece without input of this kind (exit 3) does not fail the step;
 #   * overwrite: an output that exists is skipped by default (NEGATIVE
-#     CONTROL) and replaced with overwrite=true on the node; once the step is
+#     CONTROL) and replaced with overwrite=true on the node (put back when the
+#     conversion then fails); once the step is
 #     done in the run's state it is not replaced again;
 #   * without raw pieces the conversion steps do nothing, and say so;
 #   * the in-YAML graph (no pipeline file) still runs the plugins per piece
@@ -60,6 +61,7 @@ program=$(basename $0)
 session=$1
 ndm_overwrite=$(read_script_parameter $session overwrite)
 outputs_exist $session.dat && exit $OUTPUTS_EXIST
+[ "${FAIL_MERGE:-}" = "$NDM_NODE" ] && exit 1
 echo "${NDM_NODE:-none} $program $(basename $session) wrote" >> "$LOG"
 echo "made by ${NDM_NODE:-none}" > $session.dat
 exit 0
@@ -210,9 +212,20 @@ $out"
 setup "overwrite: 'true'"
 mkdir $B; echo "from before" > $B/$B-01.dat
 out=$(start Maze.yaml); rc=$?
-[ "$(cat $B/$B-01.dat)" = "made by n3/$B-01" ] && echo "$out" | grep -q "$B-01.dat' exists: replaced (overwrite)"
-check $? "overwrite=true on the node: the output that exists is replaced, and said" "$(cat $B/$B-01.dat)
+[ "$(cat $B/$B-01.dat)" = "made by n3/$B-01" ] && echo "$out" | grep -q "$B-01.dat' exists: replaced (overwrite)" && [ ! -e $B/$B-01.dat.prev ]
+check $? "overwrite=true on the node: the output that exists is replaced, and said; nothing is left of the old one" "$(ls $B; cat $B/$B-01.dat)
 $out"
+# the step fails after setting the recording aside: the one that was there is put back
+setup "overwrite: 'true'"
+mkdir $B; echo "from before" > $B/$B-01.dat
+out=$(FAIL_MERGE=n3/$B-01 start Maze.yaml); rc=$?
+[ $rc = 1 ] && [ "$(cat $B/$B-01.dat)" = "from before" ] && [ ! -e $B/$B-01.dat.prev ] \
+	&& echo "$out" | grep -q "$B-01.dat was not made again: the one that was there is put back"
+check $? "the conversion fails after it set the recording aside: the recording that was there is put back, and said" "rc=$rc $(ls $B)
+$out"
+setup "overwrite: 'true'"
+mkdir $B; echo "from before" > $B/$B-01.dat
+start Maze.yaml >/dev/null
 echo "edited after the run" > $B/$B-01.dat
 : > "$LOG"
 out=$(start Maze.yaml); rc=$?
