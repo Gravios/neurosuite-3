@@ -9,12 +9,19 @@ and their waveforms partially cancel during detection.
 Use this *after* a first round of curation, not before — the strip
 needs templates from labeled clusters.
 
-> **File names.** `ndm_stripdat` and `ndm_redetectspikes` read and
-> write the per-group files under their **untagged** names
-> (`session.res.N`, `session.spk.N`, `session.clu.N`), not the
-> method-tagged `.<type>.<method>.N` files the current
-> detect/extract/sort chain writes. Provide untagged files (raw,
-> `standard`-method waveforms) for every spike group before step 1;
+> **For a new session, use the pipeline instead.**
+> [Multi-round curation with fiber-kit](two-round-cleaning.md) runs the same
+> loop from one pipeline file, on the method-tagged files, with stops for
+> curation, and keeps the curated units' ids across the rounds. This page
+> is the loop by hand.
+
+> **File names.** `ndm_redetectspikes` reads and writes the per-group
+> files under their **untagged** names (`session.res.N`, `session.spk.N`,
+> `session.clu.N`), not the method-tagged `.<type>.<method>.N` files the
+> current detect/extract/sort chain writes. `ndm_stripdat` reads the
+> untagged files too unless its `method` parameter names a sort
+> (`method: stderiv` reads `session.clu.stderiv.N`). Provide untagged files
+> (raw, `standard`-method waveforms) for every spike group before step 1;
 > `ndm_stripdat` exits without writing anything if a group's `.res` or
 > `.spk` is missing.
 
@@ -51,9 +58,13 @@ table whose quality text matches one of `qualityTags`
 (case-insensitive; default `good,great,excellent` — the quality field
 of Klusters' cluster information dialog); otherwise `stripClusters`
 (default: every cluster except 0 and 1). The original `.dat` is
-**never modified**; a new `session-spkclean.dat` is written. An
-existing `session-spkclean.dat` is not overwritten unless
-`overwrite: true`.
+**never modified**. The output is a
+[signal base](../ndmanager-plugins/commands/ndm_lineage.md):
+`session-s1.dat` for round 1 on the raw recording (a copy; an existing one
+is not overwritten unless `overwrite: true`). On an already cleaned
+recording (`session-e.dat`) the step works in place and the file carries on
+as `session-es1.dat`. `naming: legacy` writes `session-spkclean.dat` as
+before.
 
 For the BOTM derivation and a side-by-side comparison, see
 [`../design/modeling-l1-vs-botm.md`](../design/modeling-l1-vs-botm.md).
@@ -66,7 +77,7 @@ For the full command reference, see
 ndm_redetectspikes session.yaml
 ```
 
-High-pass filters `session-spkclean.dat` with `process_medianfilter`,
+High-pass filters the cleaned recording (`session-s1.dat`) with `process_medianfilter`,
 sets thresholds with `process_medianthreshold` and detects and extracts
 with `process_extractspikes` (the `standard` engine), using the
 `ndm_hipass` and `ndm_detectspikes` parameters of the first round. It

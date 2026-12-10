@@ -216,9 +216,20 @@ defaulting to 32 and 16.
 
 ### Using the cleaned recording
 
-`.dat` itself is never modified. The script links `SESSION.emgclean` →
-`SESSION-emgclean.dat`, so a later step reads the cleaned recording with
-`inputExtension: emgclean`:
+`.dat` itself is never modified. The cleaned recording is the
+[signal base](ndm_lineage.md) `SESSION-e` (`SESSION-e.dat`), and the usual
+way to go on is to run the next steps on it:
+
+```sh
+ndm_hipass SESSION-e        # → SESSION-e.fil; detection, extraction and the sort follow under SESSION-e
+```
+
+In a pipeline file `ndm_start` does this by itself: every step after
+`ndm_extractemg` runs on `SESSION-e`.
+
+The script also links `SESSION.emgclean` → the cleaned recording, so a step
+that stays on `SESSION` can read it with `inputExtension: emgclean` (the
+only way with `naming: legacy`, which writes `SESSION-emgclean.dat`):
 
 ```yaml
 - name: ndm_hipass
@@ -238,7 +249,7 @@ is a regular file, not a link, is left alone with a warning.
 ### Skipping and reruns
 
 If every requested output exists — `.res.emg.<probe>` for every group,
-plus `.spk.emg.<probe>`, `.emg.<probe>` and `-emgclean.dat` when enabled,
+plus `.spk.emg.<probe>`, `.emg.<probe>` and the cleaned recording when enabled,
 and with `method: bands` `.bst.emg.<probe>` and the `.flat.emg.<probe>`
 and `.env.emg.<probe>` traces — the script only (re)creates the link and exits 0. `.emg.meta.yaml` is
 not checked. If any is missing, all outputs are rewritten. A missing

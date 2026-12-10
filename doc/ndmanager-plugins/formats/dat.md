@@ -28,7 +28,7 @@ nSamples                    =   fileSize / (nChannels × 2)
 
 | File | Channels | Sampling rate (session YAML) |
 |---|---|---|
-| `.dat`, `.fil`, `-spkclean.dat`, `-emgclean.dat` | `acquisitionSystem.nChannels` | `acquisitionSystem.samplingRate` |
+| `.dat`, `.fil`, the cleaned signal bases (`-e.dat`, `-es1.dat`, …; `-emgclean.dat`, `-spkclean.dat` with `naming: legacy`) | `acquisitionSystem.nChannels` | `acquisitionSystem.samplingRate` |
 | `.lfp` (legacy name `.eeg`) | `acquisitionSystem.nChannels` | `fieldPotentials.lfpSamplingRate` |
 | `.px<stream>` | its own; see [`.px<stream>`](pxstream.md) | its own |
 

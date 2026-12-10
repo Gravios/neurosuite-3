@@ -58,7 +58,12 @@ post-sorting analysis pipeline:
   the unmatched bin via `ndm_subcluster_unmatched`.
 - **Waveform subtraction** — `ndm_stripdat` produces a cleaned `.dat`
   via per-cluster template subtraction (raw / model / BOTM modes) to
-  enable LFP analysis and iterative sort refinement.
+  enable LFP analysis and iterative sort refinement. A cleaned recording
+  is a *signal base* (`session-e`, `session-es1`; `ndm_lineage` keeps its
+  history), and an already cleaned one is subtracted in place.
+- **Pipelines with rounds and curation stops** — `ndm_start` runs a
+  pipeline file drawn in ndmanager: multi-nodes (one step per row of
+  parameters), loops (rounds) and `ndm_gate` stops for manual curation.
 - **Drift estimation & application** — `ndm_estimatedrift` infers probe
   drift from curated spike sorting; `ndm_applydrift` propagates drift
   to sibling shanks via adaptive chunk boundaries.
@@ -261,12 +266,19 @@ neuroscope session.yaml       ← validation against LFP / events / position
 
 The post-sorting steps can be run in any order, and the results fed
 back into another klusters curation pass. `ndm_stripdat` +
-`ndm_redetectspikes` + `ndm_pca` + `ndm_klustakwik` is a common
-iterative-refinement loop.
+`ndm_redetectspikes` + `ndm_pca` + `ndm_klustakwik` is the
+iterative-refinement loop by hand; the two-round pipeline
+([`workflows/two-round-cleaning.md`](workflows/two-round-cleaning.md))
+runs it from one file, with fiber-kit carrying the curated units from one
+round to the next.
 
 For task-oriented walkthroughs of the recipes above, see
 [`workflows/`](workflows/README.md):
 
+- the standard path, in order:
+  1. [`workflows/raw-dat-processing.md`](workflows/raw-dat-processing.md) — convert, probe, EMG, filter
+  2. [`workflows/spike-elt.md`](workflows/spike-elt.md) — detect, extract, name and place, features
+  3. [`workflows/two-round-cleaning.md`](workflows/two-round-cleaning.md) — multi-round curation with fiber-kit
 - [`workflows/first-time-sort.md`](workflows/first-time-sort.md) — full first pass
 - [`workflows/cluster-curation.md`](workflows/cluster-curation.md) — Klusters operations
 - [`workflows/re-extract-lower-threshold.md`](workflows/re-extract-lower-threshold.md) — recover weak units

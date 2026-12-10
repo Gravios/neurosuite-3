@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-09 | [Docs: outdated names of the cleaned recordings, exit status 12, entry pages and glossary](#2026-12-09--docs-outdated-names-of-the-cleaned-recordings-exit-status-12-entry-pages-and-glossary) |
 | 2026-12-09 | [Workflows: a standard path in three parts (raw .dat, spike ELT, multi-round curation with fiber-kit)](#2026-12-09--workflows-a-standard-path-in-three-parts-raw-dat-spike-elt-multi-round-curation-with-fiber-kit) |
 | 2026-12-09 | [Roadmap: the cleaning rounds and neurosuite-3's share of the Neuropixels plan](#2026-12-09--roadmap-the-cleaning-rounds-and-neurosuite-3s-share-of-the-neuropixels-plan) |
 | 2026-12-09 | [Redoing a round: the newer recording goes first; the lineage marks a base made again](#2026-12-09--redoing-a-round-the-newer-recording-goes-first-the-lineage-marks-a-base-made-again) |
@@ -547,6 +548,32 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-09 — Docs: outdated names of the cleaned recordings, exit status 12, entry pages and glossary
+
+A review of the documentation for outdated material. The names of the cleaned recordings and the pipeline's behaviour had changed (signal bases, gates, exit codes) while several pages and the steps' own help still described the state before.
+
+- **EMG-cleaned recording.** `formats/emg.md`, `formats/dat.md` and `ndm_extractemg.md` described only `SESSION-emgclean.dat`. That is the `naming: legacy` name; the default is the signal base `SESSION-e.dat`, and the usual way on is to run the next steps on `SESSION-e`. The pages now say so and keep `inputExtension: emgclean` as the other way.
+- **Spike-cleaned recording.** `workflows/iterative-refinement.md` and the help of `ndm_stripdat`, `ndm_lfp` and `ndm_redetectspikes` (the source of their man pages) named `-spkclean.dat` as the output. It is `SESSION-s1.dat`, or in place on a cleaned recording. The workflow also said `ndm_stripdat` reads only untagged files; with `method` set it reads the sort's files.
+- **Exit status** (`ndmanager-plugins/README.md`): 12 (paused at a gate) was missing, and `ndm_start` was said to carry on after a missing input. In a pipeline file it stops the steps that depend on it and exits 1.
+- **Entry pages.** `doc/README.md` and `ndmanager-plugins/README.md` did not mention signal bases, pipeline files with rounds and gates, or the two-round workflow.
+- **Glossary:** signal base, signal lineage (apart from the template lineage), round, residue, pipeline file, gate.
+
+<details>
+<summary>Details</summary>
+
+How the review was done:
+- every `ndm_*` / `process_*` name in the docs against the scripts, built programs and shell functions (26 left over, all in design notes, the dated plugins roadmap, or stated as removed);
+- every parameter a script reads against its command page and `templates/template.yaml` (none undocumented);
+- each directory's index against its files, and the site navigation;
+- searches for the names and behaviours that changed since November, then the entry pages and workflows read through.
+
+Looked at and left: `doc/dev/PLUGINS-ROADMAP.md` says of itself that it is partly stale (reviewed 2026-04); `doc/klusters/` has two audit notes its index does not link; the design notes are dated documents.
+
+**Checked.** `test_docs.py`, `test_manpages.py`, `scripts/lint.sh`; the four scripts whose help changed still parse (`bash -n`) and their tests pass (`test_lineage.py`, `test_extractemg_link.sh`).
+
+</details>
+
 
 ## 2026-12-09 — Workflows: a standard path in three parts (raw .dat, spike ELT, multi-round curation with fiber-kit)
 

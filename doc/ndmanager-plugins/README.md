@@ -19,7 +19,7 @@ their parameters and arranges them into pipelines.
 | **[Parameters](parameters.md)** | The session YAML: where parameters go, how a step finds them, `method`, `inputExtension` |
 | **[Command reference](commands/README.md)** | One entry per step: synopsis, inputs/outputs, parameters |
 | **[File formats](formats/README.md)** | Every file the steps read and write; [naming convention](formats/naming.md) |
-| **[Workflows](../workflows/README.md)** | Task walkthroughs: first sort, curation, re-extraction, collisions, drift |
+| **[Workflows](../workflows/README.md)** | The standard path ([raw `.dat`](../workflows/raw-dat-processing.md) → [spike ELT](../workflows/spike-elt.md) → [multi-round curation](../workflows/two-round-cleaning.md)) and single tasks: first sort, curation, re-extraction, collisions, drift |
 
 ## A first run
 
@@ -55,7 +55,9 @@ ndm help pca                  # a step's own help
 ## Conventions
 
 - **One argument.** Every step takes the session: `SESSION.yaml`, `SESSION`,
-  or nothing inside a directory named after the session. Some accept a group
+  or nothing inside a directory named after the session. A cleaned
+  recording is a [signal base](commands/ndm_lineage.md) of the session and
+  is given the same way (`ndm_hipass SESSION-e`); its products take its name. Some accept a group
   number or `--method` as well (see their pages).
 - **Parameters** come from `programs:` in `SESSION.yaml`
   ([parameters](parameters.md)); `templates/template.yaml` lists them all.
@@ -73,9 +75,12 @@ ndm help pca                  # a step's own help
 | `1` | Error, including a missing mandatory parameter |
 | `10` | Output already exists — step skipped |
 | `11` | Input missing — step skipped (an input named by `inputExtension` that is missing is an error, `1`) |
+| `12` | Paused — a gate ([`ndm_gate`](commands/ndm_gate.md)) waits for curation |
 
-[`ndm_start`](commands/ndm_start.md) treats 10 and 11 as "nothing to do" and
-carries on.
+[`ndm_start`](commands/ndm_start.md) treats 10 as "nothing to do" and carries
+on. Running a pipeline file, it does not run the steps that depend on a step
+that failed or lacked its inputs (11), and exits 1 at the end; a pause ends
+the run with 12 until the gate is released.
 
 ## Dependencies
 

@@ -42,6 +42,12 @@ final word.
 | **EAP** | Extracellular action potential — a template class's characteristic waveform; the `.eap` matrix records each spike's offset to each class. |
 | **template / template-class** | A stable waveform identity that coexists with `.clu` and survives cluster-id churn; a template-class id **is** its `.eap` column index. |
 | **template library** | The generated set of templates and their index: the `.eap`/`.tcl`/`.wti`/`.wtf`/`.wtl` family (FILE_FORMATS §4). |
+| **signal base** | A cleaned recording and the name its products take: `<session>-<lineage>`, e.g. `rat01-es1` (`ndm_lineage`). The raw session is the root. |
+| **signal lineage** | The codes after the `-` of a signal base, one per cleaning step in order: `e` EMG removed, `s<r>` round *r*'s units subtracted. `<session>.lineage` records how each base was made. Not the template lineage below. |
+| **round** | One pass of detect → sort → curate → subtract on a signal base; the next round detects on what is left (`ndm_stripdat`, fiber-kit `fiber-rounds`). |
+| **residue** | What a subtraction left of a spike a unit already holds; fiber-kit's `fiber-rounds` puts round 2's detections of them in one cluster. |
+| **pipeline file** | `<session>.ndm.<name>.pipeline`: the graph of steps `ndm_start` runs, with multi-nodes (rows), loops (rounds) and gates. |
+| **gate** | A pipeline step that pauses the run until it is released or a file is saved (`ndm_gate`): the stop for manual curation. |
 | **lineage** | The curator's forest of template nodes (`.wtl`), one tree per class, that the generator re-medians into templates. |
 | **drift** | Slow change of a unit's waveform over a session (electrode movement); tracked by the drift matrix and drift-root lineage nodes. |
 | **collision** | Two spikes overlapping in time so their waveforms sum; **decollide** is the process (`process_decomposecollisions`) that separates them, its accepted results in `.col`. |

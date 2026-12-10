@@ -19,7 +19,8 @@
 #//     method: ica  FastICA per probe, the most uniform independent
 #//         component, subtracted above traceHpFreq at all times.
 #//
-#//   Written: one <session>-emgclean.dat covering all probes, and per
+#//   Written: one cleaned recording covering all probes (<session>-e.dat,
+#//   see naming below), and per
 #//   probe .emg.<id> (the EMG that was subtracted), .res.emg.<id> and
 #//   .spk.emg.<id> (events, analogous to spike .res / .spk); with bands
 #//   also .flat.emg.<id> (everything with the EMG's loading), .env.emg.<id>
@@ -44,8 +45,9 @@
 #//   (<session>-es1.dat ...) counts as present: the step is not re-run.
 #//
 #//   Run BEFORE ndm_hipass / ndm_extractspikes if you want spike detection
-#//   to operate on the EMG-cleaned signal (set inputExtension: emgclean on
-#//   ndm_hipass or ndm_bandpass; .dat itself is left untouched).  Run
+#//   to operate on the EMG-cleaned signal (run them on <session>-e, or set
+#//   inputExtension: emgclean on ndm_hipass or ndm_bandpass; .dat itself is
+#//   left untouched).  Run
 #//   AFTER spike detection if you want the .res.emg.<id> / .spk.emg.<id>
 #//   events purely for analysis without disturbing spike extraction.
 #//

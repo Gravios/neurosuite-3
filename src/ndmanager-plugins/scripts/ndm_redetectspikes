@@ -20,8 +20,9 @@
 #//     subtractSpikes = yes  (or auto with .spk files present)
 #//     saveCleanDat   = yes
 #//
-#//   This produces <session>-spkclean.dat.  ndm_redetectspikes uses that
-#//   file as its input.
+#//   This produces the spike-cleaned recording (the signal base
+#//   <session>-s1.dat; <session>-spkclean.dat with naming legacy).
+#//   ndm_redetectspikes uses that file as its input.
 #//
 #//   copyright       (C) 2025 neurosuite-3 contributors
 #//   GNU GPL v3 or later.

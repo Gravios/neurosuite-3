@@ -4,8 +4,9 @@
 #//
 #//   Create LFP files by downsampling a .dat file.
 #//
-#//   If <session>-spkclean.dat exists (produced by ndm_stripdat), it is
-#//   used as the resampling source in preference to the raw .dat.  The
+#//   If a spike-cleaned recording exists (produced by ndm_stripdat: the
+#//   newest signal base <session>-...s<r>.dat, else <session>-spkclean.dat),
+#//   it is used as the resampling source in preference to the raw .dat.  The
 #//   subtractSpikes parameter can trigger ndm_stripdat automatically when
 #//   the cleaned dat is not yet present.
 #//

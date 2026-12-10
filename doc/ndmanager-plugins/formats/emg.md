@@ -1,4 +1,4 @@
-# EMG files — `-emgclean.dat`, `.emg.<probe>`, `.flat.emg.<probe>`, `.env.emg.<probe>`, `.bst.emg.<probe>`, `.res.emg.<probe>`, `.spk.emg.<probe>`, `.emg.meta.yaml`
+# EMG files — `-e.dat` (`-emgclean.dat`), `.emg.<probe>`, `.flat.emg.<probe>`, `.env.emg.<probe>`, `.bst.emg.<probe>`, `.res.emg.<probe>`, `.spk.emg.<probe>`, `.emg.meta.yaml`
 
 Written by [`ndm_extractemg`](../commands/ndm_extractemg.md). All binary
 files are little-endian with no header. `<probe>` is the probe's `id`
@@ -15,8 +15,8 @@ does not move them.
 
 | File | Contents | Layout |
 |---|---|---|
-| `SESSION-emgclean.dat` | recording with the EMG component removed | int16, `nSamples × nChannels`, sample-major (same shape as `.dat`) |
-| `SESSION.emgclean` | symbolic link to `SESSION-emgclean.dat` | — |
+| `SESSION-e.dat` (`SESSION-emgclean.dat` with `naming: legacy`) | recording with the EMG component removed: the [signal base](../commands/ndm_lineage.md) `SESSION-e` | int16, `nSamples × nChannels`, sample-major (same shape as `.dat`) |
+| `SESSION.emgclean` | symbolic link to the cleaned recording | — |
 | `SESSION.emg.<probe>` | the EMG that was subtracted | int16, `nSamples` values, one channel |
 | `SESSION.flat.emg.<probe>` | the whole flat component (`method: bands`) | int16, `nSamples` values, one channel |
 | `SESSION.env.emg.<probe>` | the EMG envelope (`method: bands`) | int16, `nSamples` values, one channel |
@@ -25,7 +25,14 @@ does not move them.
 | `SESSION.spk.emg.<probe>` | EMG event waveforms | int16, `nEvents × nSamples × nChannels(probe)`, sample-major |
 | `SESSION.emg.meta.yaml` | per-probe model and diagnostics | YAML text |
 
-## `SESSION-emgclean.dat`
+## `SESSION-e.dat` (legacy: `SESSION-emgclean.dat`)
+
+With `naming: lineage` (the default) the cleaned recording is the signal
+base `SESSION-e`: later steps run on it as `SESSION-e`, their products take
+that name, and `SESSION.lineage` records it. Once a round of
+[`ndm_stripdat`](../commands/ndm_stripdat.md) has subtracted units from it
+in place, the file carries on as `SESSION-es1.dat`. `naming: legacy` writes
+`SESSION-emgclean.dat`, outside the lineage.
 
 Same size and channel order as `SESSION.dat`, at the full sampling rate.
 On each probe's channels, `clean[t,c] = raw[t,c] − A[c] · EMG[t]`, with
@@ -39,9 +46,9 @@ and has nothing under `emgBand`'s low edge or over its high edge; with
 probe that is not cleaned (`removed: false` in the metadata: its source
 is not flat, or not one source, or there are no bursts) is copied
 unchanged, as are the channels outside every probe. A
-[`.dat`](dat.md) reader (e.g. NeuroScope) opens it directly. The
-`-emgclean.dat` name does not fit the `SESSION.<ext>` form that
-`inputExtension` selects, hence the `SESSION.emgclean` link.
+[`.dat`](dat.md) reader (e.g. NeuroScope) opens it directly. Neither name
+fits the `SESSION.<ext>` form that `inputExtension` selects, hence the
+`SESSION.emgclean` link.
 
 ## `SESSION.emg.<probe>`
 
@@ -131,7 +138,7 @@ peakSampleIndex: 16
 groups:
   - id: 0                     # <probe>
     nEvents: 103
-    removed: true             # subtracted in -emgclean.dat
+    removed: true             # subtracted in the cleaned recording
     # notRemovedBecause: "..."  when removed is false and a clean file was asked for
     flatness: 0.998           # cos(loading, 1)
     rankOne: 0.984            # leading eigenvalue share of the burst − quiet covariance
@@ -178,7 +185,7 @@ groups:
     nEvents: 1234
     uniformityScore: 3.98     # |Σ A/‖A‖| of the chosen component
     flatness: 0.995           # cos(A, 1) = uniformityScore / √nch
-    removed: true             # subtracted in -emgclean.dat (false: not flat, or no clean file)
+    removed: true             # subtracted in the cleaned recording (false: not flat, or no clean file)
     eigenvalueRatio: 0.41     # leading / total eigenvalue of the high-passed covariance
     threshold: 7.4            # in EMG units
     medianEnvelope: 0.99      # median |EMG| (high-passed) over the identification window

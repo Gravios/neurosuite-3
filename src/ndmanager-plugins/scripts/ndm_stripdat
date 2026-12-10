@@ -150,7 +150,8 @@
 #//   -----------------------------------------
 #//     1. Sort, curate.  Mark the clusters you trust as real.
 #//     2. Write their ids into <session>.strip.<g> per group.
-#//     3. Run ndm_stripdat      → <session>-spkclean.dat
+#//     3. Run ndm_stripdat      → <session>-s1.dat (the signal base; on a
+#//        cleaned recording in place: <session>-e.dat → <session>-es1.dat)
 #//     4. Run ndm_redetectspikes → new .res/.spk for missed spikes
 #//     5. Sort the new detections, curate newcomers.
 #//     6. Append confirmed newcomers to <session>.strip.<g> and
@@ -162,7 +163,10 @@
 #//   Typical next steps
 #//   ------------------
 #//   ndm_lfp              — downsample the cleaned dat to LFP
-#//                          (auto-detects session-spkclean.dat)
+#//                          (finds the newest spike-cleaned signal base)
+#//   ndm_start            — both rounds from one pipeline file, with gates
+#//                          for curation (templates/pipelines/
+#//                          two-round-cleaning.pipeline)
 #//   ndm_redetectspikes   — second-round spike detection on the cleaned dat
 #//
 #//   copyright       (C) 2025 neurosuite-3 contributors
