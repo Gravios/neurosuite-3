@@ -26,6 +26,7 @@
 #   * overwrite: an output that exists is skipped by default (NEGATIVE
 #     CONTROL) and replaced with overwrite=true on the node; once the step is
 #     done in the run's state it is not replaced again;
+#   * without raw pieces the conversion steps do nothing, and say so;
 #   * the in-YAML graph (no pipeline file) still runs the plugins per piece
 #     with the programs: values.
 set -u
@@ -197,6 +198,17 @@ $(cat "$LOG")"
 out=$(NDM_RERUN=1 start Maze.yaml); rc=$?
 echo "$out" | grep -q "overwrite, and $B was cleaned since" && [ "$(cat $B/$B-01.dat)" = "made by n3/$B-01" ]
 check $? "NDM_RERUN=1 with overwrite after a cleaning round (a .lineage is there): replaced, with the warning that what was cleaned is from the old data" "$out"
+
+# ── no raw pieces (a session that starts from its .dat): nothing to do, said ──
+setup
+/bin/rm -r $B-nlx; mkdir $B
+out=$(start Maze.yaml $B); rc=$?
+st=$(ndm status Maze.yaml $B)
+[ $rc = 0 ] && echo "$out" | grep -q "n2 (ndm_ncs2dat): no raw pieces to convert" && grep -q "^n4 ndm_hipass" "$LOG" \
+	&& ! grep -q "ndm_ncs2dat" "$LOG" && echo "$st" | grep -Eq "^    \+ n2 +ncs2dat .*no raw pieces: nothing to convert"
+check $? "no raw pieces: the conversion steps do nothing and say so (ndm_start and ndm status), the plan goes on" "rc=$rc
+$out
+$st"
 
 # ── the in-YAML graph still runs them per piece with the programs: values ─────
 setup

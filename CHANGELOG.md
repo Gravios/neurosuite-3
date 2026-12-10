@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [ndm status: a conversion step with nothing to convert says so](#2026-12-10--ndm-status-a-conversion-step-with-nothing-to-convert-says-so) |
 | 2026-12-10 | [ndm_start: a session without the parameter-file checksum is told once](#2026-12-10--ndm_start-a-session-without-the-parameter-file-checksum-is-told-once) |
 | 2026-12-10 | [ndm_start: the run lock holds when several runs start at once](#2026-12-10--ndm_start-the-run-lock-holds-when-several-runs-start-at-once) |
 | 2026-12-10 | [Conversion steps: an overwrite parameter](#2026-12-10--conversion-steps-an-overwrite-parameter) |
@@ -576,6 +577,18 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — ndm status: a conversion step with nothing to convert says so
+
+<details><summary>Details</summary>
+
+From audit 6 (2026-12-10). A conversion step of a session without raw pieces (one that
+starts from its `.dat`) does nothing, and `ndm_start` says so; `ndm status` showed it as a
+plain `done`. It now adds "no raw pieces: nothing to convert". Tested in
+`test_start_pipeline_conversion.sh`.
+
+</details>
+
 
 ## 2026-12-10 — ndm_start: a session without the parameter-file checksum is told once
 

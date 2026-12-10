@@ -552,6 +552,8 @@ def run_status(steps, loops, state_file, gates_file):
                               "time": f[2]} for k, f in last.items() if k.startswith(key + "/")]
             if not row["pieces"] and row["status"] == "pending":
                 row["note"] = "once per raw piece of the session"
+            elif not row["pieces"] and row["status"] == "done":
+                row["note"] = "no raw pieces: nothing to convert"
         par = dict(st["params"])
         if st["type"] == "ndm_gate":
             row["gate_note"] = par.get("note", "")
