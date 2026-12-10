@@ -17,6 +17,8 @@ no window).
   - the template's nodes do not lie on one another, and its drawing shows the
     whole graph (nothing is cut by the right or bottom border);
     NEGATIVE CONTROL: two nodes moved onto each other are found;
+  - the comment a file starts with is kept by a save (twice over); a file
+    without one gets ndmanager's own header (NEGATIVE CONTROL);
   - NEGATIVE CONTROL: the comparison sees a difference -- the original with
     one round-table value changed plans differently.
 
@@ -175,6 +177,20 @@ def main():
             print("  skip: the drawing is not inspected (no Pillow)")
         else:
             check(cut == 0, f"the template's drawing shows the whole graph ({cut} drawn pixels at the right/bottom border)")
+
+        # the comment a file starts with is kept by a save
+        import itertools
+        head = list(itertools.takewhile(lambda ln: ln.startswith("#"), open(tpl).read().splitlines()))
+        saved = open(out).read().splitlines()
+        check(len(head) > 5 and saved[:len(head)] == head, f"the template's {len(head)} comment lines head the saved file",
+              saved[:3])
+        r = run(out, out2)
+        again = open(out2).read()
+        check(r.returncode == 0 and again == open(out).read(), "saved again: the comment is there once, the file the same")
+        open(src, "w").write(GRAPH)
+        run(src, out)
+        check(open(out).readline().startswith("# neurosuite-3 pipeline file") and "Two cleaning rounds" not in open(out).read(),
+              "NEGATIVE CONTROL: a file without a comment gets ndmanager's own header")
 
         # a file ndm_start would refuse (a round table one value short): the save names the problem,
         # exit 2, when ndm_pipeline.py is on PATH -- as the Pipeline tab's notice does

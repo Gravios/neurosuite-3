@@ -474,6 +474,9 @@ private:
     bool                unsaved = false;
     QString             lastFailedLoad;
     QString             currentFile;
+    /** The comment lines a loaded pipeline file starts with (a template's
+     *  explanation, a user's notes): written back at the top by a save. */
+    QStringList         fileHeader;
 
     // canvas
     PipelineCanvas* canvas;

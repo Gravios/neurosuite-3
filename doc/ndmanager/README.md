@@ -473,6 +473,9 @@ Plugins tab (and **Apply**) still shows one entry per plugin, with the first nod
 and the per-session plugins (`ndm_ncs2dat`, …) run once per plugin with those
 ([`ndm_start`](../ndmanager-plugins/commands/ndm_start.md), *Limits*).
 
+A save keeps the comment lines a pipeline file starts with (a template's explanation, your own
+notes) at its top. Comments further down are not kept: the body is written from the graph.
+
 `ndmanager --pipeline-check IN OUT [PNG]` reads a pipeline file, draws it (the whole graph, to PNG) and writes it
 to OUT, without a window (`QT_QPA_PLATFORM=offscreen`); the load warnings go to stderr. It exits 2
 when `ndm_pipeline.py check` refuses OUT, as a save in the tab shows it.
