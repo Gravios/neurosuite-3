@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [Pipeline tab: Release gate on a second gate node used the first node's id](#2026-12-10--pipeline-tab-release-gate-on-a-second-gate-node-used-the-first-nodes-id) |
 | 2026-12-10 | [Pipeline tab: refused value under the light theme, loop table on leaving a loop, atomic save](#2026-12-10--pipeline-tab-refused-value-under-the-light-theme-loop-table-on-leaving-a-loop-atomic-save) |
 | 2026-12-10 | [ndm status: a gate that waits for a file names the file that opens it](#2026-12-10--ndm-status-a-gate-that-waits-for-a-file-names-the-file-that-opens-it) |
 | 2026-12-10 | [ndm_start refuses a second run while one is in a step of the session](#2026-12-10--ndm_start-refuses-a-second-run-while-one-is-in-a-step-of-the-session) |
@@ -561,6 +562,21 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — Pipeline tab: Release gate on a second gate node used the first node's id
+
+<details><summary>Details</summary>
+
+From the audit of the pipeline code (2026-12-10). *Release gate* in the Pipeline tab finds
+the waiting keys of the gate node with a regular expression built from the node's id. The
+expression was `static`, so it was built once, for the first gate released in a session of
+ndmanager; a release on a **second gate node** afterwards looked for the first node's keys
+and reported "no waiting run to release". It is built per call.
+
+Not covered by an automated test (it needs two gate nodes and a window); found by reading.
+
+</details>
+
 
 ## 2026-12-10 — Pipeline tab: refused value under the light theme, loop table on leaving a loop, atomic save
 

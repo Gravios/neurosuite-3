@@ -1335,7 +1335,8 @@ void ParameterView::releaseGate(const QString& nodeId)
         pipelineDesigner->showNotice(tr("Could not run ndm_gate --list (is ndm_gate on PATH?)"), true);
         return;
     }
-    static const QRegularExpression keyRe(QStringLiteral("^(%1(?:[@#]\\S*)?)\\tarrived\\b")
+    // (not static: the expression holds this node's id)
+    const QRegularExpression keyRe(QStringLiteral("^(%1(?:[@#]\\S*)?)\\tarrived\\b")
                                           .arg(QRegularExpression::escape(nodeId)));
     QStringList released;
     for (const QString& line : QString::fromUtf8(list.readAllStandardOutput()).split(QLatin1Char('\n'))) {
