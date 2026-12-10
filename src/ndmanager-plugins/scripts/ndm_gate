@@ -28,7 +28,7 @@
 #//   Exit 0 when the gate is open, 12 (PAUSED) when it waits.  A pipeline's
 #//   gates are recorded in <session>.ndm.<pipeline>.gates (NDM_GATES, set by
 #//   ndm_start; outside it NDM_PIPELINE names the pipeline, default
-#//   "default"): "<key><TAB>arrived|released<TAB><ISO time><TAB><epoch
+#//   "default"): "<key><TAB>arrived|released|reset<TAB><ISO time><TAB><epoch
 #//   seconds>" per line, the last line of a key holding.  ndm_start
 #//   NDM_RERUN=1 starts them over.  --release refuses a key that has not
 #//   reached its gate (a mistyped key would release nothing).
@@ -50,9 +50,10 @@ gate_state()     # file key -> its last state, or empty
 {
 	[ -f "$1" ] && awk -F'\t' -v k="$2" '$1 == k { s = $2 } END { print s }' "$1"
 }
-gate_time()      # file key -> the time of its first arrival (epoch seconds), or empty
+gate_time()      # file key -> the time of its first arrival since its last reset (epoch seconds), or empty
 {
-	[ -f "$1" ] && awk -F'\t' -v k="$2" '$1 == k && $2 == "arrived" { print $4; exit }' "$1"
+	[ -f "$1" ] && awk -F'\t' -v k="$2" '$1 == k && $2 == "reset" { t = "" }
+	                                     $1 == k && $2 == "arrived" && t == "" { t = $4 } END { print t }' "$1"
 }
 
 # gates_file SESSION -> the pipeline's gates file

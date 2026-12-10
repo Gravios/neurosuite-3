@@ -375,8 +375,24 @@ def step_digest(st):
     return hashlib.sha1(text.encode()).hexdigest()[:12]
 
 
+def chain_digests(steps):
+    """{key: 12 hex digits} naming a step together with every step before it: its
+    own digest and the chain digests of the steps it depends on.  A done step
+    whose chain digest changed is stale: something before it ran differently."""
+    import hashlib
+    chain = {}
+    for st in steps:                       # plan order: a step's deps come before it
+        # a gate makes nothing: its own parameters (the waiting rule, the note) do
+        # not make the steps after it stale
+        own = "" if st["type"] == "ndm_gate" else step_digest(st)
+        text = own + "".join(sorted(chain.get(d, d) for d in st["deps"]))
+        chain[st["key"]] = hashlib.sha1(text.encode()).hexdigest()[:12]
+    return chain
+
+
 def emit(steps, outdir, out=sys.stdout):
     os.makedirs(outdir, exist_ok=True)
+    chain = chain_digests(steps)
     for k, st in enumerate(steps, 1):
         pf = os.path.join(outdir, f"{k}.params")
         with open(pf, "w", encoding="utf-8") as fh:
@@ -384,7 +400,8 @@ def emit(steps, outdir, out=sys.stdout):
             for name, val in st["params"]:
                 fh.write(f"{name}\t{val.replace(chr(10), ' ').replace(chr(9), ' ')}\n")
         out.write("\t".join([st["key"], st["type"], str(st["round"]), st["base"] or "-", pf,
-                              ",".join(st["deps"]) or "-", st["loop"] or "-", step_digest(st)]) + "\n")
+                              ",".join(st["deps"]) or "-", st["loop"] or "-", step_digest(st),
+                              chain[st["key"]]]) + "\n")
 
 
 def main(argv):

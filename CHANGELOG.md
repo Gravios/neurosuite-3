@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-09 | [ndm_start: a stale step stays stale across runs; the gate after a re-run step closes again](#2026-12-09--ndm_start-a-stale-step-stays-stale-across-runs-the-gate-after-a-re-run-step-closes-again) |
 | 2026-12-09 | [ndm_stripdat: subtract a curated stage (cluStage); round 2 of the template strips r1](#2026-12-09--ndm_stripdat-subtract-a-curated-stage-clustage-round-2-of-the-template-strips-r1) |
 | 2026-12-09 | [Pipelines: a loop table sets parameters the node does not list](#2026-12-09--pipelines-a-loop-table-sets-parameters-the-node-does-not-list) |
 | 2026-12-09 | [Two-round template: round 2 given to round 1's units and the rounds merged (fiber-rounds)](#2026-12-09--two-round-template-round-2-given-to-round-1s-units-and-the-rounds-merged-fiber-rounds) |
@@ -543,6 +544,27 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-09 — ndm_start: a stale step stays stale across runs; the gate after a re-run step closes again
+
+A step left stale by a re-run is now named stale in every later run, and a gate after the re-run step closes again. Before (since the entry "names the steps a re-run left stale"), the warning appeared only in the run that did the re-run. The next `ndm_start` said "done in an earlier run", and a released gate stayed open, so the new sort passed its curation stop unseen.
+
+<details>
+<summary>Details</summary>
+
+- `ndm_pipeline.py`: `chain_digests`, a step's digest together with the chain digests of the steps it depends on; `emit` writes it as a 9th column. A gate's own parameters are left out of the chain: changing its waiting rule or note makes nothing stale.
+- `ndm_start`: the state's lines carry the chain digest. A done step whose recorded chain digest differs is stale; a state line without one, from before, never is.
+- A stale gate gets a `reset` line in the gates file and runs again, so it pauses. `ndm_gate` counts a gate's arrival from its last reset (`newer:` rules compare with that time).
+- From the audit `claude/rounds-audit-3-neuropixels-roadmap-2026-12-10`: E4 (its A2).
+
+**Checked.** `test_start_pipeline_rounds.sh`, after both rounds with round 2's fiber-kit node changed:
+- only that step runs, the released gate of round 2 closes again and the run pauses; the next run is still paused;
+- released again, two runs in a row name the strip and the LFP stale and run nothing; round 1 is never stale;
+- a state file with its chain digests cut off calls nothing stale (negative control);
+- changing a gate's `waitFor` mid-run, as the test did before, still makes nothing stale.
+
+</details>
+
 
 ## 2026-12-09 — ndm_stripdat: subtract a curated stage (cluStage); round 2 of the template strips r1
 

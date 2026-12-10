@@ -29,8 +29,9 @@ lets the run go on once:
   `.clu` of that round. It can also be released by hand.
 
 A pipeline's gates are recorded in `<session>.ndm.<pipeline>.gates`, one
-line per event: `<key>`, `arrived` or `released`, the ISO time, the epoch
-time. The last line of a key holds. `ndm_start` passes the file in
+line per event: `<key>`, `arrived`, `released` or `reset`, the ISO time, the
+epoch time. `ndm_start` writes `reset` when a step before a released gate ran
+again: the gate then waits anew, counting from its next arrival. The last line of a key holds. `ndm_start` passes the file in
 `NDM_GATES`; outside it, `NDM_PIPELINE` names the pipeline (default
 `default`), as for `ndm_start`. `ndm_start` with `NDM_RERUN=1` moves the
 file to `*.prev`: the gates of a run started over pause again.

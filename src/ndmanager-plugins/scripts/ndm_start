@@ -469,7 +469,7 @@ step_base()
 # NDM_RERUN=1 starts over: the state and the gates are moved to *.prev.
 run_plan()
 {
-	local s=$1 tmp state gates key type rnd basef pfile deps loop dig base t0 status d fail
+	local s=$1 tmp state gates key type rnd basef pfile deps loop dig chain base t0 status d fail
 	state="$s.ndm.${NDM_PIPELINE:-default}.state"
 	gates="$s.ndm.${NDM_PIPELINE:-default}.gates"
 	if [ "${NDM_RERUN:-0}" = 1 ]
@@ -494,15 +494,16 @@ run_plan()
 		echo_error "Rebuild it with 'ndm_lineage replay ${partial%.dat.partial}', remove the .partial, then run again."
 		rm -rf "$tmp"; return $GENERAL_ERROR
 	fi
-	declare -A failed=() done_=() ran=() stale=()
+	declare -A failed=() done_=() chain_=() ran=() stale=()
 	local _t
 	if [ -f "$state" ]
 	then
-		while IFS=$'\t' read -r key status _t dig; do
-			[ "$status" = done ] && done_[$key]=${dig:-?} || unset "done_[$key]"
+		while IFS=$'\t' read -r key status _t dig chain; do
+			if [ "$status" = done ]; then done_[$key]=${dig:-?}; chain_[$key]=${chain:-?}
+			else unset "done_[$key]"; fi
 		done < "$state"
 	fi
-	while IFS=$'\t' read -r key type rnd basef pfile deps loop dig
+	while IFS=$'\t' read -r key type rnd basef pfile deps loop dig chain
 	do
 		is_per_session_plugin "$type" && continue
 		fail=""
@@ -519,30 +520,40 @@ run_plan()
 		then
 			if [ "${done_[$key]}" = "$dig" ] || [ "${done_[$key]}" = "?" ]   # ? : recorded without one
 			then
-				# done before, but a step it depends on ran again in this run:
-				# its outputs are from the earlier inputs (stale)
+				# done before, but a step before it has run differently since (its
+				# chain digest changed, or a step it depends on ran again in this
+				# run): its outputs are from the earlier inputs (stale).  The state
+				# keeps the old chain digest, so every later run says so too.
 				local up=""
 				if [ "$deps" != "-" ]; then
 					for d in ${deps//,/ }; do
 						[ -n "${ran[$d]-}${stale[$d]-}" ] && { up=$d; break; }
 					done
 				fi
-				if [ -n "$up" ]
+				[ -z "$up" ] && [ "${chain_[$key]}" != "?" ] && [ "${chain_[$key]}" != "$chain" ] && up="a step before it"
+				if [ -z "$up" ]
 				then
-					stale[$key]=1
-					echo_warning "$key ($type): done in an earlier run, from what $up gave before it ran again: stale (NDM_RERUN=1 runs all)"
-				else
 					echo_info "$key ($type): done in an earlier run"
+					continue
 				fi
-				continue
+				stale[$key]=1
+				if [ "$type" != ndm_gate ]
+				then
+					echo_warning "$key ($type): done in an earlier run, from what $up gave before it ran again: stale (NDM_RERUN=1 runs all)"
+					continue
+				fi
+				# a stale gate closes again: what it let pass has changed
+				printf '%s\treset\t%s\t%s\n' "$key" "$(date -Is)" "$(date +%s)" >> "$gates"
+				echo_warning "$key ($type): what it let pass has changed ($up ran again); the gate closes again"
+			else
+				echo_info "$key ($type): its parameters or base changed since it ran; running it again (the steps after it are not: NDM_RERUN=1 runs all)"
 			fi
-			echo_info "$key ($type): its parameters or base changed since it ran; running it again (the steps after it are not: NDM_RERUN=1 runs all)"
 		fi
 		if ! command -v "$type" >/dev/null 2>&1
 		then
 			echo_warning "$key: plugin '$type' not found on PATH; not run"
 			failed[$key]=1
-			printf '%s\tfailed\t%s\t%s\n' "$key" "$(date -Is)" "$dig" >> "$state"
+			printf '%s\tfailed\t%s\t%s\t%s\n' "$key" "$(date -Is)" "$dig" "$chain" >> "$state"
 			continue
 		fi
 		base=$(step_base "$s" "$basef") || { failed[$key]=1; continue; }
@@ -555,17 +566,17 @@ run_plan()
 		case $status in
 			$NO_ERROR|$OUTPUTS_EXIST)
 				[ $status = $NO_ERROR ] && ran[$key]=1
-				printf '%s\tdone\t%s\t%s\n' "$key" "$(date -Is)" "$dig" >> "$state" ;;
+				printf '%s\tdone\t%s\t%s\t%s\n' "$key" "$(date -Is)" "$dig" "$chain" >> "$state" ;;
 			$PAUSED)
-				printf '%s\tpaused\t%s\t%s\n' "$key" "$(date -Is)" "$dig" >> "$state"
+				printf '%s\tpaused\t%s\t%s\t%s\n' "$key" "$(date -Is)" "$dig" "$chain" >> "$state"
 				echo_warning "Run paused at $key; run ndm_start again to go on"
 				rm -rf "$tmp"; return $PAUSED ;;
 			$INPUTS_MISSING)
-				printf '%s\tmissing\t%s\t%s\n' "$key" "$(date -Is)" "$dig" >> "$state"
+				printf '%s\tmissing\t%s\t%s\t%s\n' "$key" "$(date -Is)" "$dig" "$chain" >> "$state"
 				echo_warning "$key ($type): inputs missing; the steps after it are not run"
 				failed[$key]=1 ;;
 			*)
-				printf '%s\tfailed\t%s\t%s\n' "$key" "$(date -Is)" "$dig" >> "$state"
+				printf '%s\tfailed\t%s\t%s\t%s\n' "$key" "$(date -Is)" "$dig" "$chain" >> "$state"
 				echo_warning "$key ($type) failed (exit $status); the steps after it are not run"
 				failed[$key]=1 ;;
 		esac

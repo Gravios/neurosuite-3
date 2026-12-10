@@ -186,7 +186,8 @@ out=$(start); rc=$?
 [ $rc = 0 ] && [ "$(cut -d' ' -f1 "$LOG")" = "n13" ] && echo "$out" | grep -q "n13 .*parameters or base changed"
 check $? "a node's parameters changed after it ran: that step (and only it) runs again" "$out
 $(cat "$LOG")"
-# a step in the middle changed: it runs again, and the done steps after it are named stale
+# a step in the middle changed: it runs again; the gate after it closes again (what
+# it let pass has changed) and the done steps after it are stale, in every later run
 python3 - tpl.ndm.default.pipeline <<'PY'
 import sys
 p = sys.argv[1]; s = open(p).read()
@@ -194,11 +195,32 @@ open(p, "w").write(s.replace("params: {method: '${method}'}}\n  - {id: n11", "pa
 PY
 : > "$LOG"
 out=$(start); rc=$?
-[ $rc = 0 ] && [ "$(cut -d' ' -f1 "$LOG")" = "n10@r2" ] \
-	&& echo "$out" | grep -q "n12@r2 (ndm_stripdat): done in an earlier run, from what n11@r2 gave .*stale" \
-	&& echo "$out" | grep -q "n13 (ndm_lfp): .*stale" && ! echo "$out" | grep -q "n9@r1.*stale"
-check $? "a step in the middle changed: it alone runs again; the done steps after it are named stale, the others not" "$out
+[ $rc = 12 ] && [ "$(cut -d' ' -f1 "$LOG")" = "n10@r2" ] \
+	&& echo "$out" | grep -q "n11@r2 (ndm_gate): what it let pass has changed" \
+	&& echo "$out" | grep -q "Paused at gate n11@r2" && ! echo "$out" | grep -q "n9@r1.*stale"
+check $? "a step in the middle changed: it alone runs again, and the released gate after it closes again (paused)" "$out
 $(cat "$LOG")"
+: > "$LOG"
+out=$(start); rc=$?
+[ $rc = 12 ] && [ ! -s "$LOG" ] && echo "$out" | grep -q "Paused at gate n11@r2"
+check $? "the next run is still paused there (the gate's reset is not forgotten)" "$out"
+(cd s && PATH="$SCRIPTS:$PATH" bash "$SCRIPTS/ndm_gate" --release 'n11@r2' s >/dev/null 2>&1)
+for again in 1 2; do
+	: > "$LOG"
+	out=$(start); rc=$?
+	[ $rc = 0 ] && [ ! -s "$LOG" ] \
+		&& echo "$out" | grep -q "n12@r2 (ndm_stripdat): done in an earlier run, from what .* gave .*stale" \
+		&& echo "$out" | grep -q "n13 (ndm_lfp): .*stale" && ! echo "$out" | grep -q "n9@r1.*stale" \
+		&& ! echo "$out" | grep -q "n11@r2.*closes again"
+	check $? "released again, run $again: the strip and the LFP after it are named stale (not run), round 1 is not; the gate stays open" "$out"
+done
+# NEGATIVE CONTROL: a run state from before (no chain digest) is never called stale
+cp s/s.ndm.default.state state.keep
+cut -f1-4 state.keep > s/s.ndm.default.state
+out=$(start); rc=$?
+[ $rc = 0 ] && ! echo "$out" | grep -q "stale"
+check $? "NEGATIVE CONTROL: a run state without chain digests: nothing is called stale" "$out"
+cp state.keep s/s.ndm.default.state; rm -f state.keep
 
 # a re-run of everything (NDM_RERUN=1) after both strips: each round still on
 # its own recording (from the plan), not on the newest one on disk
