@@ -157,7 +157,18 @@ def main():
         o = np.argsort(pt, kind="stable")
         y1 = np.fromfile(f"{d}/s-es1.dat", np.int16).reshape(-1, 4)
         write_sort(d, "s-es1", y1, pt[o], pcl[o].astype(np.int32))
+        # round 2 curated as a stage (r1, as fiber-rounds writes it); the .clu itself holds only
+        # cluster 1, which the default strips nothing of
+        os.rename(f"{d}/s-es1.clu.1", f"{d}/s-es1.clu.1.r1")
+        np.r_[1, np.ones(len(pt), np.int32)].astype(np.int32).tofile(f"{d}/s-es1.clu.1")
+        open(f"{d}/s.yaml", "w").write(YAML + "      - {name: cluStage, value: rr, status: Optional}\n")
         r = stripdat(d, "s-es1")
+        check(r.returncode != 0 and "cluStage rr" in r.stdout + r.stderr and os.path.exists(f"{d}/s-es1.dat"),
+              "cluStage names a stage that is not there: stops, nothing subtracted", r.stdout[-600:] + r.stderr[-600:])
+        open(f"{d}/s.yaml", "w").write(YAML + "      - {name: cluStage, value: r1, status: Optional}\n")
+        r = stripdat(d, "s-es1")
+        check("clusters from s-es1.clu.1.r1" in r.stdout + r.stderr, "cluStage r1: the stage's clusters are read",
+              r.stdout[-600:] + r.stderr[-600:])
         check(r.returncode == 0 and dats(d) == ["s-es1s2.dat", "s.dat"],
               f"round 2: s-es1.dat became s-es1s2.dat ({dats(d)})", r.stdout[-800:] + r.stderr[-800:])
         y2 = np.fromfile(f"{d}/s-es1s2.dat", np.int16).reshape(-1, 4).astype(np.float64)

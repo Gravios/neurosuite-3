@@ -322,6 +322,7 @@
      { "round", "", "Optional" },
      { "inPlace", "auto", "Optional" },
      { "retireFil", "yes", "Optional" },
+     { "cluStage", "", "Optional" },
      { "method", "", "Optional" },
      { "autoStrip", "true", "Optional" },
      { "qualityTags", "good,great,excellent", "Optional" }} },

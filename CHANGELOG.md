@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-09 | [ndm_stripdat: subtract a curated stage (cluStage); round 2 of the template strips r1](#2026-12-09--ndm_stripdat-subtract-a-curated-stage-clustage-round-2-of-the-template-strips-r1) |
 | 2026-12-09 | [Pipelines: a loop table sets parameters the node does not list](#2026-12-09--pipelines-a-loop-table-sets-parameters-the-node-does-not-list) |
 | 2026-12-09 | [Two-round template: round 2 given to round 1's units and the rounds merged (fiber-rounds)](#2026-12-09--two-round-template-round-2-given-to-round-1s-units-and-the-rounds-merged-fiber-rounds) |
 | 2026-12-09 | [Pipeline tab: a save takes the field being typed in and checks the file as ndm_start will](#2026-12-09--pipeline-tab-a-save-takes-the-field-being-typed-in-and-checks-the-file-as-ndm_start-will) |
@@ -542,6 +543,27 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-09 — ndm_stripdat: subtract a curated stage (cluStage); round 2 of the template strips r1
+
+`ndm_stripdat` can now subtract the units of a curated stage (`cluStage`, e.g. `r1`: it reads `SESSION.clu.<method>.N.r1`, as Klusters saves a stage). Before, it read only the `.clu` itself. Round 2 of the two-round template is curated as fiber-rounds' stage `r1`, so its strip used the uncurated file (or none, subtracting every spike raw).
+
+The template's loop sets `cluStage` per round: none in round 1 (KiloKlustaKwik's `.clu`, curated in place), `r1` in round 2. A stage named but not on disk stops the step before anything is subtracted.
+
+<details>
+<summary>Details</summary>
+
+- `ndm_stripdat`: `cluStage`; the file is `<.clu>.<stage>`; its name is logged and recorded in the lineage as the input.
+- `templates/template.yaml`: the parameter and its help; `.inc` files regenerated.
+- `templates/pipelines/two-round-cleaning.pipeline`: `n12.cluStage: ['', r1]` in the loop's table.
+- Docs: `ndm_stripdat.md`, `workflows/two-round-cleaning.md`.
+
+**Checked.** `test_lineage.py`, round 2:
+- `cluStage: rr` (not there) stops with nothing subtracted;
+- `cluStage: r1` reads `s-es1.clu.1.r1`. The `.clu` itself holds only cluster 1, which the default strips nothing of, so the partners' removal (RMS at them halved) shows the stage was used.
+
+</details>
+
 
 ## 2026-12-09 — Pipelines: a loop table sets parameters the node does not list
 

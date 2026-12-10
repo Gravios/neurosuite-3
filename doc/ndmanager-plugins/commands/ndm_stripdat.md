@@ -168,6 +168,7 @@ Set in the `ndm_stripdat` block (see [parameters](../parameters.md)):
 | `naming` | `lineage` | `lineage`: write the next [signal base](ndm_lineage.md), `<base>s<round>.dat`. `legacy`: `session-spkclean.dat`. |
 | `round` | *(next)* | The round *r* of `s<r>`; default 1 + the highest in the base, or `NDM_ROUND`. |
 | `inPlace` | `auto` | `auto`: in place for a cleaned input, a copy for the raw recording. `yes` / `no` force it (`yes` is refused on the raw recording). |
+| `cluStage` | `""` | The curated stage whose `.clu` is read, e.g. `r1`: `SESSION.clu.<method>.N.r1`, as Klusters saves a stage. A missing stage file stops the step (it would otherwise strip without clusters). |
 | `retireFil` | `yes` | After an in-place run, remove the input's `.fil` (`session-e.fil`, filtered for the round just subtracted), recorded in the lineage as `retiredFil`. `no` keeps it. A copy keeps it. |
 | `method` | *(empty)* | The sort's method token (`.res.<m>.N`, `.spk.<m>.N`, `.clu.<m>.N`); empty: the untagged names. |
 | `subtractionMode` | `raw` | `raw`, `model` or `botm`; anything else is an error. |

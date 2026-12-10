@@ -84,7 +84,8 @@ second time. The template runs it twice in round 2:
     that unit's cluster, with the same id as in round 1. Residues are in one
     cluster above round 1's ids. The rest keep their cluster from round 2's
     fiber-kit sort (`FK_ROUNDS_IN=fc_unmix`).
-- **Curate** that stage in Klusters at the gate of round 2.
+- **Curate** that stage in Klusters at the gate of round 2. Round 2's *Strip DAT*
+  reads it (`cluStage: r1` in round 2, from the loop's table).
 - **n15, after the gate** (`FK_ROUNDS_DO=merge`). Both curated rounds become
   one sort on round 1's base, stage `rounds`: `rat01-e.res.N.rounds`,
   `.clu.stderiv.N.rounds`, `.spk…rounds`, `.rnd…rounds` (each spike's round)

@@ -2112,6 +2112,9 @@ programs:
       - name: retireFil
         value: 'yes'
         status: Optional
+      - name: cluStage
+        value: ''
+        status: Optional
       - name: method
         value: ''
         status: Optional
@@ -2262,6 +2265,12 @@ programs:
       output, so only the raw and the newest cleaned recording are on disk;
       the raw recording is always copied.  yes / no force it (yes is refused
       on the raw recording).
+
+      # cluStage
+
+      The curated stage whose .clu is read, e.g. r1 (<session>.clu.<method>.N.r1, as
+      Klusters saves a stage). Empty (default): the .clu itself. A missing stage file
+      stops the step.
 
       # retireFil
 
