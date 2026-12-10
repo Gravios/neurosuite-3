@@ -36,6 +36,11 @@ again: the gate then waits anew, counting from its next arrival. The last line o
 `default`), as for `ndm_start`. `ndm_start` with `NDM_RERUN=1` moves the
 file to `*.prev`: the gates of a run started over pause again.
 
+The file is in the session's directory, where `ndm_start` runs the steps.
+`ndm_gate --release KEY rat01` and `--list rat01` work both there and one
+level up, beside `rat01.yaml` where `ndm_start rat01` is typed: when there is
+no gates file beside the parameter file, the one in `rat01/` is used.
+
 ## Parameters
 
 | Name | Default | Meaning |

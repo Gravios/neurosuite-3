@@ -48,7 +48,10 @@ RadialMaze-Rat-15-20090719-wideband/
 
 The bases to process are the names given on the command line, or, without
 them, every `*-<suffix>` entry for the **first** suffix with that suffix
-removed. If there are none, `ndm_start` stops with an error (exit 1).
+removed. If there are none (or the parameter file names no suffix) and a
+directory named like the parameter file is there, that one is processed:
+`ndm_start rat01` beside `rat01.yaml` and `rat01/` runs `rat01/`. Otherwise
+`ndm_start` stops with an error (exit 1).
 
 For each base `B` (a name that exists as a regular file is skipped with a
 warning):

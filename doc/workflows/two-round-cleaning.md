@@ -40,8 +40,9 @@ from the raw one, for instance to look at round 1's traces again.
 ## The pipeline
 
 [`templates/pipelines/two-round-cleaning.pipeline`](../../templates/pipelines/two-round-cleaning.pipeline)
-holds the chain. Copy it beside the session as
-`rat01.ndm.default.pipeline` and open it in ndmanager's
+holds the chain. Copy it as `rat01.ndm.default.pipeline` beside the parameter file
+`rat01.yaml`, in the directory that holds the session directory `rat01/` (with `rat01/rat01.dat`),
+and open it in ndmanager's
 [Pipeline tab](../ndmanager/README.md#run-flow-multi-nodes-loops-gates):
 
 - **Extract Spikes** is a multi-node with rows `standard` and `stderiv`.
@@ -53,7 +54,7 @@ holds the chain. Copy it beside the session as
   - in round 2, fiber-kit's `rounds` profile gives the new spikes to round 1's units before the gate and merges the rounds after it ([below](#merging-the-rounds)).
 - The **gate** pauses each round for curation. *Strip DAT* subtracts the curated units (`subtractionMode: model`, `method: stderiv`).
 
-Run it from the session's parent directory:
+Run it from that directory (`ndm_start rat01` processes the directory named like the parameter file):
 
 ```bash
 ndm_start rat01                           # runs to the gate of round 1, exits 12
@@ -65,7 +66,7 @@ ndm_gate --release n11@r2 rat01
 ndm_start rat01                           # merge the rounds, strip round 2, then the LFP
 ```
 
-Each run skips the steps the earlier runs finished (`rat01.ndm.default.state`).
+Each run skips the steps the earlier runs finished (`rat01/rat01.ndm.default.state`).
 A gate with `waitFor: newer:${base}.clu.*` opens by itself once you save the
 curated `.clu` (in a `units` databank the pattern needs the group directories,
 `units/*/*/${base}.clu.*`).

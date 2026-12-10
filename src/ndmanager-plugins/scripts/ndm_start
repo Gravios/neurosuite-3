@@ -593,12 +593,19 @@ run_plan()
 suffix=$(get_suffix 0 ${suffixes[*]})
 if [ $# -eq 0 ]
 then
-	if [ -z "$suffix" ]
+	# One session: `ndm_start rat01` beside rat01.yaml and the directory rat01/
+	# runs that directory (no suffixes needed).  A batch finds its directories
+	# by the first suffix, as before.
+	directories=""
+	[ -n "$suffix" ] && directories=$(ls -d *-$suffix 2>/dev/null | sed 's/-'$suffix'$//' | sort | uniq)
+	[ -z "$directories" ] && [ -d "$template" ] && directories=$template
+	if [ -z "$directories" ] && [ -z "$suffix" ]
 	then
-		echo_error "no suffix defined in parameter file — cannot auto-discover session directories"
+		echo_error "no session directory '$template' in $(pwd), and no suffix in the parameter file to find the directories by"
+		echo_info "  Run $program from the directory that holds $template_file and the session directory,"
+		echo_info "  or name the directories: $program $template_file dir1 dir2 ..."
 		exit $GENERAL_ERROR
 	fi
-	directories=$(ls -d *-$suffix 2>/dev/null | sed 's/-'$suffix'$//' | sort | uniq)
 	if [ -z "$directories" ]
 	then
 		echo_error "no session directories found matching '*-$suffix' in $(pwd)"

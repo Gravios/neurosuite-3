@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [ndm_start runs the directory named like the parameter file; ndm_gate finds the run's gates from there](#2026-12-10--ndm_start-runs-the-directory-named-like-the-parameter-file-ndm_gate-finds-the-runs-gates-from-there) |
 | 2026-12-10 | [Pipeline tab: a save keeps the comment a pipeline file starts with](#2026-12-10--pipeline-tab-a-save-keeps-the-comment-a-pipeline-file-starts-with) |
 | 2026-12-10 | [Pipeline tab: the inspector shows what the loop table sets for a node](#2026-12-10--pipeline-tab-the-inspector-shows-what-the-loop-table-sets-for-a-node) |
 | 2026-12-10 | [Pipeline tab: zoom, fit to the graph, horizontal panning](#2026-12-10--pipeline-tab-zoom-fit-to-the-graph-horizontal-panning) |
@@ -552,6 +553,35 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — ndm_start runs the directory named like the parameter file; ndm_gate finds the run's gates from there
+
+<details><summary>Details</summary>
+
+The two-round workflow page says `ndm_start rat01`, then `ndm_gate --release n11@r1 rat01`,
+typed beside `rat01.yaml` and the session directory `rat01/`. Run that way with stand-in
+steps, neither command worked:
+
+- **`ndm_start rat01`** stopped with "no suffix defined in parameter file": without a
+  directory on the command line it only looked for `*-<suffix>` directories. It now runs the
+  directory named like the parameter file when the suffix finds none (or there is no suffix).
+  A batch with suffixes is found as before. With no such directory it stops as before, naming
+  the directory it looked for.
+- **`ndm_gate --release KEY rat01`** (and `--list`) looked for
+  `rat01.ndm.<pipeline>.gates` beside `rat01.yaml`, but the run keeps it in `rat01/`:
+  "no run waits at gate". When there is no gates file beside the parameter file, the one in
+  the session directory is used. The Pipeline tab's *Release gate* goes through the same
+  command.
+
+`doc/workflows/two-round-cleaning.md` now says where the three files are (`rat01.yaml` and
+`rat01.ndm.default.pipeline` beside `rat01/`).
+
+`test_start_pipeline_rounds.sh`: `ndm_start rat01` runs `rat01/` up to its gate, the release
+and the list from the same directory use `rat01/`'s gates; negative control: no directory of
+that name is refused, nothing made.
+
+</details>
+
 
 ## 2026-12-10 — Pipeline tab: a save keeps the comment a pipeline file starts with
 

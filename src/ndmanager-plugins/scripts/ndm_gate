@@ -62,7 +62,16 @@ gates_file()
 	if [ -n "${NDM_GATES:-}" ]; then echo "$NDM_GATES"; return; fi
 	local root
 	root=$(ndm_lineage parse "$1" | awk '{ print $1 }')
-	echo "$root.ndm.${NDM_PIPELINE:-default}.gates"
+	# Called from the directory ndm_start is run in (the parameter file there,
+	# the session's files in its directory): the run's gates are in <session>/.
+	local here="$root.ndm.${NDM_PIPELINE:-default}.gates" name
+	name=$(basename "$root")
+	if [ ! -f "$here" ] && [ -f "$root/$name.ndm.${NDM_PIPELINE:-default}.gates" ]
+	then
+		echo "$root/$name.ndm.${NDM_PIPELINE:-default}.gates"
+	else
+		echo "$here"
+	fi
 }
 
 case "${1:-}" in

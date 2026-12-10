@@ -21,6 +21,9 @@
 #     from the plan, not from what is on disk); a .partial left by an
 #     interrupted in-place strip stops the run before any step;
 #   * a failed step: the steps after it are not run, the others are;
+#   * `ndm_start rat01` beside rat01.yaml and rat01/ runs that directory, and
+#     `ndm_gate --release KEY rat01` from there finds the gates in rat01/;
+#     NEGATIVE CONTROL: without such a directory the run is refused;
 #   * NEGATIVE CONTROL: without the pipeline file the node parameters are not
 #     used (a step reads its programs: entry).
 set -u
@@ -290,6 +293,30 @@ for l in sys.stdin:
 check $? "a loop table sets a parameter the node does not list (n2.cluStage r1 in round 2), and one it does (method)" "$tp"
 rm -f tbl.pipeline
 rm -f bad.pipeline
+
+# One session, as the workflow page types it: `ndm_start rat01` beside rat01.yaml and
+# rat01/ runs that directory (no directory named, no suffix in the parameter file),
+# and `ndm_gate --release KEY rat01` from the same place finds the run's gates in rat01/.
+cp tpl.yaml rat01.yaml; cp tpl.ndm.default.pipeline rat01.ndm.default.pipeline
+mkdir rat01 && head -c 8000 /dev/urandom > rat01/rat01.dat
+: > "$LOG"
+out=$(PATH="$TMP/bin:$SCRIPTS:$PATH" bash "$SCRIPTS/ndm_start" rat01 2>&1 </dev/null); rc=$?
+[ $rc = 12 ] && [ -f rat01/rat01.ndm.default.state ] && grep -q "n9@r1 ndm_klustakwik rat01-e" "$LOG"
+check $? "ndm_start rat01 (no directory named, no suffix): the directory rat01/ is run, up to its gate (exit 12)" "rc=$rc
+$out"
+gout=$(PATH="$SCRIPTS:$PATH" bash "$SCRIPTS/ndm_gate" --release 'n11@r1' rat01 2>&1); grc=$?
+[ $grc = 0 ] && grep -q "released" rat01/rat01.ndm.default.gates && [ ! -e rat01.ndm.default.gates ]
+check $? "ndm_gate --release n11@r1 rat01 beside rat01.yaml: the gates in rat01/ are used, none written beside it" "$gout"
+lout=$(PATH="$SCRIPTS:$PATH" bash "$SCRIPTS/ndm_gate" --list rat01 2>&1)
+echo "$lout" | grep -q "n11@r1.*released"
+check $? "ndm_gate --list rat01 from there shows the gate released" "$lout"
+# NEGATIVE CONTROL: no directory of that name and no suffix: refused, the directory named
+cp tpl.yaml nodir.yaml
+out=$(PATH="$TMP/bin:$SCRIPTS:$PATH" bash "$SCRIPTS/ndm_start" nodir 2>&1 </dev/null); rc=$?
+[ $rc = 1 ] && echo "$out" | grep -q "no session directory 'nodir'" && [ ! -d nodir ]
+check $? "NEGATIVE CONTROL: no directory named like the parameter file: exit 1, named, nothing made" "rc=$rc
+$out"
+rm -rf rat01 rat01.yaml rat01.ndm.default.pipeline nodir.yaml
 
 # NEGATIVE CONTROL: no pipeline file, the in-YAML graph: programs: values
 rm -rf s && mkdir s && : > s/s.dat && rm tpl.ndm.default.pipeline
