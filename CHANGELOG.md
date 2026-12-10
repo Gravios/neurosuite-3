@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [ndm_start: a session without the parameter-file checksum is told once](#2026-12-10--ndm_start-a-session-without-the-parameter-file-checksum-is-told-once) |
 | 2026-12-10 | [ndm_start: the run lock holds when several runs start at once](#2026-12-10--ndm_start-the-run-lock-holds-when-several-runs-start-at-once) |
 | 2026-12-10 | [Conversion steps: an overwrite parameter](#2026-12-10--conversion-steps-an-overwrite-parameter) |
 | 2026-12-10 | [Pipelines: conversion steps are steps of the plan, once per raw piece](#2026-12-10--pipelines-conversion-steps-are-steps-of-the-plan-once-per-raw-piece) |
@@ -575,6 +576,23 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — ndm_start: a session without the parameter-file checksum is told once
+
+<details><summary>Details</summary>
+
+From audit 6 (2026-12-10), in the parameter-file rule of ns-0354. A session that was run
+before that change has no checksum of what was copied. If its copy `rat01/rat01.yaml`
+differed from `rat01.yaml`, every run reported "both changed", for ever: the checksum was
+only written when the two files agreed or one was copied.
+
+Without a checksum, which of the two changed cannot be told. The differing copy is kept and
+used, said once, and the checksum written; from then on the rule of ns-0354 applies.
+
+Tested in `test_ndm_status.sh` (said by the first run, not by the second).
+
+</details>
+
 
 ## 2026-12-10 — ndm_start: the run lock holds when several runs start at once
 

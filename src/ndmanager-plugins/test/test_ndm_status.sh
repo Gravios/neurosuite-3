@@ -394,6 +394,14 @@ out=$(start rat01); rc=$?
 echo "$out" | grep -q "'rat01.yaml' changed since the last run: copied to 'rat01/'" && grep -q "a second edit beside it" rat01/rat01.yaml
 check $? "only the file beside the directory changed: copied in, so the edit reaches the run without a terminal" "$out"
 
+# a session from before the checksum (no .sum): the differing copy is kept, said once
+/bin/rm rat01/rat01.ndm.template.sum; echo "# differs" >> rat01/rat01.yaml
+out=$(start rat01); out2=$(start rat01)
+echo "$out" | grep -q "'rat01/rat01.yaml' differs from 'rat01.yaml': it is kept and used" && ! echo "$out2" | grep -Eq "differs|both changed" \
+	&& grep -q "# differs" rat01/rat01.yaml
+check $? "no checksum yet (a session from before): the differing copy is kept and said once, then tracked" "$out
+$out2"
+
 # typed inside the session's directory
 out=$(cd rat01 && bash "$SCRIPTS/ndm_start" 2>&1 </dev/null); rc=$?
 [ $rc = 12 ] && echo "$out" | grep -q "run from .* (where rat01.yaml is)" && echo "$out" | grep -q "pipeline file" \

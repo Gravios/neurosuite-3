@@ -105,7 +105,10 @@ run goes by which of the two changed since:
 | neither | nothing |
 | only `rat01.yaml` | it is copied in again, with a line saying so: an edit reaches the run |
 | only `rat01/rat01.yaml` | kept and used, silently: a step wrote into it |
-| both | `rat01/rat01.yaml` is kept and used, with a warning; on a terminal `ndm_start` asks whether to replace it | The file is the one ndmanager's Pipeline tab writes with
+| both | `rat01/rat01.yaml` is kept and used, with a warning; on a terminal `ndm_start` asks whether to replace it |
+
+A session from before the checksum existed has none: a copy that differs is kept, said once, and
+tracked from then on. The file is the one ndmanager's Pipeline tab writes with
 **Save Pipeline** / **Save Pipeline As…** (see
 [ndmanager → Pipeline tab](../../ndmanager/README.md#pipeline-tab--editable-node-graph)):
 

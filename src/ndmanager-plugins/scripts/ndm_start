@@ -999,6 +999,13 @@ do
 			elif [ -n "$sum_copied" ] && [ "$sum_here" = "$sum_copied" ]
 			then
 				:	# only the session's copy changed: it is the one in use
+			elif [ -z "$sum_copied" ]
+			then
+				# a session from before the checksum: which of the two changed
+				# cannot be told.  Kept, said once; from here on it is tracked.
+				echo_warning "'$directory/$template_file' differs from '$template_file': it is kept and used"
+				echo_info "  To use '$template_file' instead: cp $template_file $directory/"
+				echo "$sum_here" > "$sum_file"
 			else
 				echo_warning "'$template_file' and '$directory/$template_file' were both changed since the last run"
 				replace=n
