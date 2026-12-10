@@ -515,6 +515,7 @@ def run_status(steps, loops, state_file, gates_file):
         par = dict(st["params"])
         if st["type"] == "ndm_gate":
             row["gate_note"] = par.get("note", "")
+            row["gate_waits"] = par.get("waitFor", "") or "manual"
         # what tells two steps of one plugin apart: the method, or the profile and what it overrides
         row["detail"] = " ".join(v for v in (par.get("method", ""), par.get("profile", ""),
                                              par.get("profileOverrides", "")) if v)
@@ -594,7 +595,12 @@ def print_status(session, directory, template, home, pipeline, pipeline_file, ro
         w(f"Stage:    paused at gate {where}, since {_when(s['time'])}\n")
         if s.get("gate_note"):
             w(f"          {s['gate_note']}\n")
-        w(f"Go on:    ndm_gate --release '{s['key']}' {session}, then {start}{there}\n")
+        if s.get("gate_waits", "manual").startswith("newer:"):
+            pattern = s["gate_waits"][6:].replace("${base}", _base_name(session, s["base"])).replace("${round}", str(s["round"] or ""))
+            w(f"Go on:    save a file matching {pattern} (the gate then opens by itself), or\n"
+              f"          ndm_gate --release '{s['key']}' {session}; then {start}{there}\n")
+        else:
+            w(f"Go on:    ndm_gate --release '{s['key']}' {session}, then {start}{there}\n")
     elif state == "failed":
         what = "lacked its inputs" if s["status"] == "missing" else "failed"
         w(f"Stage:    stopped: {where} {what}, {_when(s['time'])}\n")

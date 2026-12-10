@@ -30,6 +30,7 @@
 #   * the pipeline file in rat01/ only (ndmanager opened there) is run; one in
 #     both places and different: the one beside the parameter file, said;
 #     rat01/rat01.yaml edited there is kept as .prev, said;
+#   * a gate waiting for a file: status names the file that opens it;
 #   * `ndm status` writes nothing (the run files are the same bytes after it);
 #   * NEGATIVE CONTROL: with another pipeline name there is no pipeline file:
 #     exit 1, named; a state file with the gate's line removed is not "paused".
@@ -288,6 +289,19 @@ check $? "rat01/rat01.yaml edited: the file beside it is used, the edited one ke
 out=$(start rat01); rc=$?
 ! echo "$out" | grep -q "differs from"
 check $? "NEGATIVE CONTROL: the copies agree again: no such warning" "$out"
+
+# ── a gate that waits for a file: status says what opens it ───────────────────
+setup
+python3 - <<'PY'
+p = "rat01.ndm.default.pipeline"; t = open(p).read()
+assert "waitFor: manual" in t
+open(p, "w").write(t.replace("waitFor: manual", "waitFor: 'newer:${base}.clu.*'"))
+PY
+start rat01 >/dev/null
+st=$(ndm status --short rat01)
+echo "$st" | grep -q "^Go on:    save a file matching rat01-e.clu.\* (the gate then opens by itself), or$" \
+	&& echo "$st" | grep -q "^          ndm_gate --release 'n11@r1' rat01; then ndm_start rat01$"
+check $? "a gate waiting for newer:\${base}.clu.*: status names the file that opens it, and the release" "$st"
 
 # ── NEGATIVE CONTROL: no pipeline file of that name ───────────────────────────
 out=$(ndm status --pipeline other rat01 2>&1); rc=$?

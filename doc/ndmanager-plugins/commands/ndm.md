@@ -74,7 +74,8 @@ Progress: 9 of 24 steps done
   or *lacked its inputs*; *stopped before* a step (interrupted, or its parameters changed);
   *finished*.
 - **Go on** is the command to type next, as it is typed where `ndm_start` is run. Inside the
-  session directory it is marked `(in ../)`.
+  session directory it is marked `(in ../)`. For a gate that waits for a file
+  (`waitFor: newer:…`) it names the file that opens the gate, then the release by hand.
 - **Each step** has its key, its plugin with what tells two nodes of one plugin apart (the
   method, or the profile and its overrides), the [signal base](ndm_lineage.md) it runs on,
   its status, when that was recorded and how long the step took.

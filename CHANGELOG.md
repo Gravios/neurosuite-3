@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [ndm status: a gate that waits for a file names the file that opens it](#2026-12-10--ndm-status-a-gate-that-waits-for-a-file-names-the-file-that-opens-it) |
 | 2026-12-10 | [ndm_start refuses a second run while one is in a step of the session](#2026-12-10--ndm_start-refuses-a-second-run-while-one-is-in-a-step-of-the-session) |
 | 2026-12-10 | [ndm_start runs a pipeline file saved in the session directory; an edited copy of the parameter file is kept](#2026-12-10--ndm_start-runs-a-pipeline-file-saved-in-the-session-directory-an-edited-copy-of-the-parameter-file-is-kept) |
 | 2026-12-10 | [Pipeline tab follows Settings > Theme (light and dark)](#2026-12-10--pipeline-tab-follows-settings--theme-light-and-dark) |
@@ -559,6 +560,24 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — ndm status: a gate that waits for a file names the file that opens it
+
+<details><summary>Details</summary>
+
+For a gate with `waitFor: newer:<pattern>`, `ndm status` printed only the release by hand.
+It now names the file that opens the gate by itself, with `${base}` and `${round}` filled in,
+and then the release:
+
+```text
+Go on:    save a file matching rat01-e.clu.* (the gate then opens by itself), or
+          ndm_gate --release 'n11@r1' rat01; then ndm_start rat01
+```
+
+`--json` gives the rule as `gate_waits` on the gate's step. Test in `test_ndm_status.sh`.
+
+</details>
+
 
 ## 2026-12-10 — ndm_start refuses a second run while one is in a step of the session
 
