@@ -34,6 +34,7 @@ the time-ordered index; the design docs are the durable reference.
 | [`runchunkedcem-drivers.md`](runchunkedcem-drivers.md) | kiloklustakwik's two `RunChunkedCEM` drivers (`-ChunkFile` vs `-ChunkMinutes`) and where they differ |
 | [`kk-prior.md`](kk-prior.md) | Per-probe empirical KK priors design (probe identity, hashes, friendly names) |
 | [`ndm-start-root.md`](ndm-start-root.md) | ndmanager Pipeline tab — editable node graph with `ndm_start` as sticky root, plus the `ndm_start` dispatcher (reads `<session>.ndm.<name>.pipeline` first, falls back to the session YAML's `programs:`) |
+| [`pipeline-tab-ux.md`](pipeline-tab-ux.md) | Pipeline tab: what works (first pass in a window, 2026-12-10), what is missing, and the plan for ease of use — run state on the nodes, run from the tab, templates, typed parameters, loop tables, undo |
 | [`optimization.md`](optimization.md) | Hardware and OS tuning recipe |
 | [`substrate-labeling-refactor.md`](substrate-labeling-refactor.md) | Split the spike substrate from cluster labeling; unify flat + hierarchical as an N-layer model |
 | [`errormatrix-compute-optimization.md`](errormatrix-compute-optimization.md) | Error-matrix compute — profiling and optimization roadmap |

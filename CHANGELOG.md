@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [Pipeline tab: state after the first pass in a window, and a plan for ease of use](#2026-12-10--pipeline-tab-state-after-the-first-pass-in-a-window-and-a-plan-for-ease-of-use) |
 | 2026-12-10 | [Pipeline tab: the inspector's sections fold (Parameters, Run flow, Loop)](#2026-12-10--pipeline-tab-the-inspectors-sections-fold-parameters-run-flow-loop) |
 | 2026-12-10 | [ndm status: the stage a pipeline run is at, how to go on, every step](#2026-12-10--ndm-status-the-stage-a-pipeline-run-is-at-how-to-go-on-every-step) |
 | 2026-12-10 | [ndm_start runs the directory named like the parameter file; ndm_gate finds the run's gates from there](#2026-12-10--ndm_start-runs-the-directory-named-like-the-parameter-file-ndm_gate-finds-the-runs-gates-from-there) |
@@ -555,6 +556,31 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — Pipeline tab: state after the first pass in a window, and a plan for ease of use
+
+<details><summary>Details</summary>
+
+New `doc/design/pipeline-tab-ux.md`:
+
+- **State**: what was checked in a window on 2026-12-10 (load, fit, zoom, select, drag from
+  the palette, connect, a refused value, save, Release gate, Apply, folding sections) and
+  what was not; nine things the pass showed that are still open.
+- **What the workflow asks**: per part of the standard path (raw `.dat`, spike ELT, curation
+  rounds), what the person does and what the tab should offer. Part 3 gains most.
+- **Principles**: left to right in run order; the next action always on screen; one place
+  per fact; visible defaults; nothing lost by a slip; the tab and the command line say the same.
+- **Planned features** in four groups with sizes: A follow and drive the run (run state on
+  the nodes from `ndm status --json`, a stage line with the one button that goes on, run from
+  the tab, gate → Klusters, plan preview); B set-up (templates instead of presets, node
+  subtitles, typed parameters, workflow lanes); C loops and rows as tables, folding a loop on
+  the canvas; D undo, multi-select, tidy, check while editing, desktop palette, minimap.
+- **Order**: A2, A1, B2 first; then A3, A4; B1, B3; D1 before C.
+
+`doc/dev/ROADMAP.md` gets the first step as a *next* item; the design index lists the note.
+
+</details>
+
 
 ## 2026-12-10 — Pipeline tab: the inspector's sections fold (Parameters, Run flow, Loop)
 
@@ -16094,6 +16120,7 @@ for the full detail of the recent plugin patch series.
 | `templates/template.yaml` — parameter block refresh | `doc/design/template-yaml.md` |
 | Per-probe empirical KK priors (`kk_build_prior` / `kk_resolve_prior`) | `doc/design/kk-prior.md` |
 | ndmanager Pipeline tab (editable node graph + YAML-driven `ndm_start` dispatcher) | `doc/design/ndm-start-root.md` |
+| Pipeline tab: state and plan for ease of use | `doc/design/pipeline-tab-ux.md` |
 | Hardware / OS tuning recipe | `doc/design/optimization.md` |
 | Modeling comparison (Layer 1/2 vs BOTM) | `doc/design/modeling-l1-vs-botm.md` |
 | Apple GPU (Metal) backend plan; Accelerate (Phase 0) | `doc/design/metal-backend.md` |

@@ -73,9 +73,21 @@ or 8, start to finish, with real curation at both gates.  To read off it: the
 share of round 2's spikes `fiber-rounds` gives to round-1 units and how many
 of those the curator takes back; the residue cluster's size; the ISIs the
 merge makes across the rounds; the time of assign on a full group; disk use
-at each stage against the two-recordings limit.  The Pipeline tab's new
-fields (rounds, rows, Release gate, the save check) get their first pass in a
-window in the same session.  Estimate: 1–2 sessions.
+at each stage against the two-recordings limit.  The Pipeline tab had its
+first pass in a window on 2026-12-10 (`doc/design/pipeline-tab-ux.md`, "State");
+on the real run, follow it with `ndm status` and note what the tab should have
+shown.  Estimate: 1–2 sessions.
+
+**Pipeline tab: show the run, and go on from it.**
+The tab edits the pipeline but says nothing of its run.  First step of the plan
+in `doc/design/pipeline-tab-ux.md` (A2, A1, B2): a stage line with the one
+button that goes on (Run, Continue, Release gate), each node marked done /
+running / waiting / failed / stale from `ndm status --json`, and node subtitles
+that tell two nodes of one plugin apart.  Then run from the tab with a log pane
+(A3) and *Open in Klusters* on a waiting gate (A4).  The rest of the plan
+(templates instead of presets, typed parameters, loop and row tables, undo,
+tidy, folding a loop on the canvas) is ordered there.  Estimate: 2 sessions for
+A2 + A1 + B2, 1–2 for A3 + A4.
 
 **Make the CI `-Wshadow` warnings a hard gate.**
 CI exists (`.github/workflows/ci-linux.yml`, Ubuntu 24.04 / 25.10 / 26.04 /
