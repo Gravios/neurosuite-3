@@ -115,9 +115,13 @@ file; nodes are sorted with Kahn's algorithm, ties in file order):
   (`NDM_ROUND`, `${round}`); a node with `rounds: '2'` runs in that round
   only. A node after the loop follows its last round.
 - **Signal bases.** A signal step (filtering, detection, extraction, features,
-  sorting, `ndm_stripdat`, `ndm_lfp`, gates) runs on the newest [signal
-  base](ndm_lineage.md) of the session (`B-e`, `B-es1`, …). Its node's
-  `base:` can say `root`, `current` or a lineage. Every other step runs on `B`.
+  sorting, drift, `ndm_stripdat`, `ndm_lfp`, gates) runs on the [signal
+  base](ndm_lineage.md) the plan has reached at that step (`B-e` after
+  `ndm_extractemg`, `B-es1` after round 1's `ndm_stripdat`, …), so a re-run of
+  round 1 still runs on `B-e`. Its node's `base:` can say `root`, `current` (the
+  newest on disk) or a lineage. Every other step (conversion, wide-band
+  preparation, channel grouping, `ndm_extractemg`, `ndm_clean`) runs on `B`;
+  `ndm_pipeline.py` lists both (`SIGNAL_STEPS`, `SESSION_STEPS`).
 - **Gates.** An [`ndm_gate`](ndm_gate.md) node pauses the run (exit 12)
   until it is released or what it waits for is saved.
 - **Run state.** `B.ndm.<name>.state` records each step as done, failed,

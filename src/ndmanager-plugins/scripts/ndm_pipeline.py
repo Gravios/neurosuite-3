@@ -65,6 +65,18 @@ SIGNAL_STEPS = frozenset("""
     ndm_pca_stderiv ndm_pca_multichannel ndm_refeaturize ndm_klustakwik ndm_fiber-kit ndm_autoklusta
     ndm_reextractspikes ndm_subcluster_unmatched ndm_stripdat ndm_redetectspikes
     ndm_decomposecollisions ndm_localise ndm_lfp ndm_slicebinary ndm_gate
+    ndm_estimatedrift ndm_applydrift ndm_driftcorrect ndm_drifttracker
+""".split())
+# Steps that run on the session whatever the plan has reached: conversion, the
+# wide-band preparation before any cleaning, channel grouping (the session
+# file), ndm_extractemg (which starts the lineage) and ndm_clean.  Every
+# palette entry is in one of the two sets (test_pipeline_designer_defs.py), so
+# a new plugin is placed on purpose.
+SESSION_STEPS = frozenset("""
+    ndm_start ndm_ncs2dat ndm_smr2dat ndm_aom2dat ndm_plx2dat ndm_edf2lfp ndm_nev2evt ndm_smr2evt
+    ndm_nvt2spots ndm_tsp2sts ndm_smi2sts ndm_transcodevideo ndm_extractleds ndm_extractchannels
+    ndm_reorderchannels ndm_mergedat ndm_resample ndm_concatenate ndm_extractemg ndm_setupgroups
+    ndm_spikegrouper ndm_estimategeometry ndm_clean
 """.split())
 
 

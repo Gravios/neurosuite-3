@@ -67,6 +67,17 @@ readers = sorted(b for b, ps in code.items()
                  if any(e["own"] for e in ps.values()) and b not in palette and b not in gen.NOT_IN_PALETTE)
 check("every script that reads parameters is placeable", not readers, ", ".join(readers))
 
+# every palette plugin is placed on purpose: it runs on the signal base the plan has reached
+# (ndm_pipeline.SIGNAL_STEPS) or on the session (SESSION_STEPS), never both, never neither
+plan = load("ndm_pipeline", os.path.join(HERE, "..", "scripts", "ndm_pipeline.py"))
+both = sorted(plan.SIGNAL_STEPS & plan.SESSION_STEPS)
+neither = sorted(t for t in palette if t not in plan.SIGNAL_STEPS | plan.SESSION_STEPS)
+check("every palette plugin runs either on the signal base or on the session (ndm_pipeline.py)",
+      not both and not neither, f"both: {both}; neither: {neither}")
+unknown = sorted(t for t in plan.SIGNAL_STEPS | plan.SESSION_STEPS
+                 if t not in palette and not os.path.exists(os.path.join(HERE, "..", "scripts", t)))
+check("NEGATIVE CONTROL: the two sets name no plugin that does not exist", not unknown, ", ".join(unknown))
+
 inc = open(os.path.join(ROOT, "src", "ndmanager", "src", "pipelinescriptdefs.inc"), encoding="utf-8").read()
 nodes = {}
 for m in re.finditer(r'^\{ "(ndm_[\w-]+)",.*?(?=^\{ "ndm_|\Z)', inc, re.S | re.M):

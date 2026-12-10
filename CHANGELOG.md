@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-09 | [Pipelines: drift steps on the signal base; every plugin placed on the base or the session](#2026-12-09--pipelines-drift-steps-on-the-signal-base-every-plugin-placed-on-the-base-or-the-session) |
 | 2026-12-09 | [ndm_start names the steps a re-run left stale](#2026-12-09--ndm_start-names-the-steps-a-re-run-left-stale) |
 | 2026-12-09 | [Docs: cleaned recordings by signal base; the limits of pipeline files](#2026-12-09--docs-cleaned-recordings-by-signal-base-the-limits-of-pipeline-files) |
 | 2026-12-09 | [ndm_stripdat: an in-place round removes its .fil (retireFil)](#2026-12-09--ndm_stripdat-an-in-place-round-removes-its-fil-retirefil) |
@@ -538,6 +539,28 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-09 — Pipelines: drift steps on the signal base; every plugin placed on the base or the session
+
+The drift steps now run on the signal base the plan has reached, like the other steps that read the spike files: `ndm_estimatedrift`, `ndm_applydrift`, `ndm_driftcorrect` and `ndm_drifttracker`. In a two-round pipeline, a drift node after round 1's sort reads `rat01-e`'s `.res` / `.clu` / `.spk`. Before, it ran on the session itself (`rat01`), whose spike files the pipeline does not write.
+
+`ndm_pipeline.py` now also lists the steps that run on the session (`SESSION_STEPS`), and a test places every palette plugin in exactly one of the two lists. A new plugin can no longer fall on the session by being forgotten.
+
+<details>
+<summary>Details</summary>
+
+- `ndm_pipeline.py`:
+  - `SIGNAL_STEPS` gains the four drift steps;
+  - `SESSION_STEPS`: conversion, wide-band preparation, channel grouping, `ndm_extractemg`, `ndm_clean`.
+- `ndm_start.md`: a signal step runs on the base the plan has reached at that step, not the newest on disk (which `base: current` still asks for). This was stale since the plan gave each step its base.
+- From the code audit `claude/rounds-pipeline-audit-2026-12-09`: A6, as a check rather than a generated table.
+
+**Checked.** `test_pipeline_designer_defs.py`:
+- every palette plugin is in exactly one of `SIGNAL_STEPS` and `SESSION_STEPS`;
+- neither list names a plugin that does not exist (negative control).
+
+</details>
+
 
 ## 2026-12-09 — ndm_start names the steps a re-run left stale
 
