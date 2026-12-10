@@ -454,6 +454,37 @@ def _alive(where):
     return True
 
 
+def lock_status(lock_dir):
+    """The run lock of a session (ndm_start: SESSION.ndm.lock), or None when there is none:
+    {state: alive | step | stale | other-host, pid, host, since, pipeline[, pgid, key]}."""
+    import socket
+    import subprocess
+    try:
+        f = open(os.path.join(lock_dir, "owner"), encoding="utf-8").readline().rstrip("\n").split("\t")
+    except OSError:
+        return {"state": "stale", "pid": "", "host": "", "since": "", "pipeline": ""} if os.path.isdir(lock_dir) else None
+    f += [""] * (5 - len(f))
+    lock = {"state": "stale", "pid": f[0], "host": f[1], "since": f[3], "pipeline": f[4]}
+    if f[1] != socket.gethostname():
+        lock["state"] = "other-host"
+        return lock
+    if f[0].isdigit():
+        started = subprocess.run(["ps", "-o", "lstart=", "-p", f[0]], capture_output=True, text=True,
+                                 env=dict(os.environ, LC_ALL="C")).stdout
+        if started.strip() and " ".join(started.split()) == f[2]:
+            lock["state"] = "alive"
+            return lock
+    try:
+        pgid, key = open(os.path.join(lock_dir, "step"), encoding="utf-8").readline().rstrip("\n").split("\t")[:2]
+        os.killpg(int(pgid), 0)
+        lock.update(state="step", pgid=pgid, key=key)
+    except (OSError, ValueError, ProcessLookupError):
+        pass
+    except PermissionError:
+        lock.update(state="step", pgid=pgid, key=key)
+    return lock
+
+
 def run_status(steps, loops, state_file, gates_file):
     """Each step of the plan with what the run files say of it, as ndm_start will
     treat it in its next run, and the stage the run is at.
@@ -574,7 +605,8 @@ def _base_name(session, base):
     return session if base in ("-", "") else ("(current)" if base == "current" else f"{session}-{base}")
 
 
-def print_status(session, directory, template, home, pipeline, pipeline_file, rows, stage, out=sys.stdout, short=False):
+def print_status(session, directory, template, home, pipeline, pipeline_file, rows, stage, out=sys.stdout, short=False,
+                 lock=None):
     w = out.write
     s = stage["step"]
 
@@ -620,6 +652,15 @@ def print_status(session, directory, template, home, pipeline, pipeline_file, ro
         why = {"interrupted": "it was interrupted", "changed": "its parameters changed"}.get(s["status"], "not run yet")
         w(f"Stage:    stopped before {where}: {why}\n")
         w(f"Go on:    {start}{there}\n")
+    # the run lock, when it is what holds the next run back
+    if lock and lock["state"] == "other-host":
+        w(f"Lock:     held by an ndm_start on {lock['host']} (process {lock['pid']}) since {_when(lock['since'])}; "
+          f"if that run is over: ndm_start --unlock {session}\n")
+    elif lock and lock["state"] == "step":
+        w(f"Lock:     an ndm_start that is gone left step {lock['key']} running (process group {lock['pgid']}); "
+          f"wait for it, or: kill -- -{lock['pgid']}\n")
+    elif lock and lock["state"] == "stale" and stage["state"] != "running":
+        w("Lock:     left by an ndm_start that is gone; the next run removes it\n")
     w(f"Progress: {stage['done']} of {stage['steps']} steps done")
     extra = [f"{sum(r['status'] == n for r in rows)} {n}" for n in ("stale", "changed", "failed", "missing", "blocked")
              if any(r["status"] == n for r in rows)]
@@ -718,27 +759,28 @@ def status_main(argv):
             continue
         stem = os.path.join(directory, f"{session}.ndm.{name}")
         rows, stage = run_status(steps, loops, stem + ".state", stem + ".gates")
+        lock = lock_status(os.path.join(directory, f"{session}.ndm.lock"))
         for r in rows:
             r["base_name"] = _base_name(session, r["base"])
         if as_json:
             import io
             head = io.StringIO()         # the stage as the text report words it (for a display)
             print_status(session, directory, template, home, name, pfile, [dict(r) for r in rows], stage,
-                         out=head, short=True)
+                         out=head, short=True, lock=lock)
             lines = head.getvalue().splitlines()[1:]
-            text = {"stage": "", "go_on": "", "progress": ""}
+            text = {"stage": "", "go_on": "", "progress": "", "lock": ""}
             cur = None
             for ln in lines:
                 label, rest = ln[:10].strip(), ln[10:]
-                cur = {"Stage:": "stage", "Go on:": "go_on", "Progress:": "progress"}.get(label, cur)
+                cur = {"Stage:": "stage", "Go on:": "go_on", "Progress:": "progress", "Lock:": "lock"}.get(label, cur)
                 if cur:
                     text[cur] += ("\n" if text[cur] else "") + rest.strip()
             result.append({"session": session, "directory": directory, "pipeline": name, "file": pfile,
-                           "stage": stage, "text": text, "steps": rows})
+                           "stage": stage, "text": text, "lock": lock, "steps": rows})
         else:
             if k:
                 sys.stdout.write("\n")
-            print_status(session, directory, template, home, name, pfile, rows, stage, short=short)
+            print_status(session, directory, template, home, name, pfile, rows, stage, short=short, lock=lock)
     if as_json:
         json.dump(result, sys.stdout, indent=1)
         sys.stdout.write("\n")

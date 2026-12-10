@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [ndm_start: one run lock per session (atomic, across hosts, pipelines and killed runs)](#2026-12-10--ndm_start-one-run-lock-per-session-atomic-across-hosts-pipelines-and-killed-runs) |
 | 2026-12-10 | [Pipeline tab: pan and zoom with a touchpad that reports pixel deltas only](#2026-12-10--pipeline-tab-pan-and-zoom-with-a-touchpad-that-reports-pixel-deltas-only) |
 | 2026-12-10 | [Pipeline tab: the run display keeps the edited notice and is not held back by a busy step](#2026-12-10--pipeline-tab-the-run-display-keeps-the-edited-notice-and-is-not-held-back-by-a-busy-step) |
 | 2026-12-10 | [ndm_start keeps the session's own parameter file once it differs](#2026-12-10--ndm_start-keeps-the-sessions-own-parameter-file-once-it-differs) |
@@ -568,6 +569,51 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — ndm_start: one run lock per session (atomic, across hosts, pipelines and killed runs)
+
+<details><summary>Details</summary>
+
+First item of the fix plan agreed on 2026-12-10. The check of ns-0343 (a `running` line in
+the state whose process lives) left five gaps, named in audits 4 and 5. A real lock closes
+them.
+
+**The lock** is the directory `<session>.ndm.lock`, made with `mkdir` (atomic, also on NFS).
+`owner` holds the run's process, host, the time the process started and the pipeline;
+`step` holds the process group and key of the step in progress.
+
+| Gap | Now |
+|---|---|
+| Two starts in the same instant both passed | `mkdir` lets one through |
+| `NDM_PIPELINE=a` and `=b` on one session were not kept apart | the lock is the session's, not the pipeline's |
+| A run on another machine (shared file system) was not seen | refused, the host named; never taken over |
+| A recycled process id made a dead run look alive | the process's start time is compared too |
+| A run killed outright could leave its step running while the next run went ahead | each step runs in its own process group, recorded in the lock; the next run is refused and names the group |
+
+- A **stale** lock (its `ndm_start` gone, nothing of its step left) is removed by the next
+  run itself; two runs that find it stale cannot both take it (rename, then remove).
+- **Ctrl-C / TERM** stops the step with the run and releases the lock; the step is shown as
+  interrupted and runs again.
+- **`ndm_start --unlock [session]`** removes the lock of a run that is over; refused while
+  the run, or the step it left, lives on this host. For a lock of another host it is the
+  only way, on the user's word.
+- **`ndm status`** prints a `Lock:` line when the lock is what holds the next run back
+  (another host, a step left running, stale), `--json` gives `lock`; the Pipeline tab's
+  stage line shows it.
+- Steps now run without terminal input (`< /dev/null`): a step that asks a question gets no
+  answer instead of holding an unattended run.
+
+`test_ndm_status.sh` (14 new checks): refused while a step runs, also with `NDM_RERUN=1`
+and another pipeline name; `--unlock` refused meanwhile; TERM stops the step's group and
+releases the lock; a dead run's lock taken over; a live pid with another start time is
+stale; a step left running refuses the run and `--unlock`, until it is stopped; a lock of
+another host is refused and removed by `--unlock`; negative control: no lock.
+
+Limits: the start time is compared as `ps -o lstart` prints it (one-second resolution).
+Process groups need job control in bash (`set -m`); not tried on macOS.
+
+</details>
+
 
 ## 2026-12-10 — Pipeline tab: pan and zoom with a touchpad that reports pixel deltas only
 

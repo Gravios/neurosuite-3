@@ -5,6 +5,7 @@
 ```bash
 ndm_start [template.yaml] [base1 base2 ...]
 NDM_PIPELINE=<name> ndm_start [template.yaml] [base1 ...]
+ndm_start --unlock [template.yaml] [base1 ...]     # remove the run lock of a run that is over
 ```
 
 **Input:** a template parameter file (`.yaml` or `.yml`) in the
@@ -141,11 +142,24 @@ file; nodes are sorted with Kahn's algorithm, ties in file order):
   and a chain digest that also covers every step before it (a `running` line
   also names the process, `<pid>@<host>`). [`ndm status`](ndm.md#ndm-status)
   shows it: the stage the run is at, how to go on, and every step.
-- **One run at a time.** While an `ndm_start` is in a step of a session (its
-  `running` line is the step's last, its process lives on this host), a second
-  `ndm_start` on that session is refused (exit 1), also with `NDM_RERUN=1`: two
-  runs would write the same files. A `running` line left by a killed run does
-  not hold the next run back.
+- **One run at a time.** A run holds the session's lock, the directory
+  `B.ndm.lock` (made with `mkdir`, which is atomic also on NFS). It names the
+  run (`owner`: process, host, when the process started, pipeline) and, while a
+  step runs, the step's process group (`step`). A second `ndm_start` on the
+  session is refused (exit 1) whatever its pipeline name, also with
+  `NDM_RERUN=1`: two runs would write the same files, an in-place strip twice.
+  - A lock is **stale** when its `ndm_start` is gone (the process is not there,
+    or the pid now belongs to a process started at another time) and nothing of
+    its step's process group is left. The next run removes a stale lock itself.
+  - A run that was killed outright may leave its **step running**. The next run
+    is then refused and names the process group; wait for it or stop it
+    (`kill -- -<group>`).
+  - A lock of **another host** cannot be checked from here and is never taken
+    over. When that run is over: `ndm_start --unlock B`.
+  - Ctrl-C or `TERM` stops the step with the run and releases the lock; the
+    step is then shown as *interrupted* and runs again next time.
+  - Each step runs in a process group of its own with no terminal input: a step
+    that asks a question gets no answer instead of holding the run.
   The next run skips the steps done before with the same digest and goes on
   after a released gate. A step whose node's parameters changed since runs
   again. The steps after it do not:

@@ -22,6 +22,15 @@
 			<replaceable>base2...</replaceable>
 		</arg>
 		</cmdsynopsis>
+		<cmdsynopsis>
+		<command>ndm_start --unlock</command>
+		<arg>
+			<replaceable>template</replaceable>
+		</arg>
+		<arg rep="repeat">
+			<replaceable>session</replaceable>
+		</arg>
+		</cmdsynopsis>
 	</refsynopsisdiv>
 
 	<refsect1><title>Description</title>
@@ -68,6 +77,9 @@
 			For an introduction on how to use <application>NDManager</application> plugins, see the manual page for <command>ndm</command>.
 		</para>
 
+			<para>
+			A run of a pipeline file holds the session's lock (the directory <filename><replaceable>session</replaceable>.ndm.lock</filename>): a second <command>ndm_start</command> on the session is refused. A lock left by a run that is gone is removed by the next run; one held on another host, or left with a step still running, is not. <command>ndm_start --unlock</command> removes the lock of a run that is over.
+		</para>
 	</refsect1>
 
 	<refsect1><title>Example</title>

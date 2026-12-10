@@ -1630,6 +1630,9 @@ void PipelineDesignerPage::applyRunStatus(const QByteArray& json)
         stageText = text.value(QStringLiteral("stage")).toString().replace(QLatin1Char('\n'), QStringLiteral(" — "))
                     + QStringLiteral("  ·  ") + text.value(QStringLiteral("progress")).toString();
         goOn = text.value(QStringLiteral("go_on")).toString().replace(QLatin1Char('\n'), QLatin1Char(' '));
+        // the run lock, when it is what holds the next run back (another host, a step left running)
+        const QString lock = text.value(QStringLiteral("lock")).toString().replace(QLatin1Char('\n'), QLatin1Char(' '));
+        if (!lock.isEmpty()) goOn = tr("Lock: %1").arg(lock) + (goOn.isEmpty() ? QString() : QStringLiteral("   |   ") + goOn);
         if (stage.value(QStringLiteral("state")).toString() == QLatin1String("paused"))
             stageGateNode = stage.value(QStringLiteral("step")).toObject().value(QStringLiteral("node")).toString();
         watchRunFiles(o.value(QStringLiteral("directory")).toString(),

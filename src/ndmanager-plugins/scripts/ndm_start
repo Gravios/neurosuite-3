@@ -40,6 +40,7 @@ NDM_OWN_HELP=1   # its help text is below
 help_message="
 Usage:
     $program [parameter_file] [session1 session2 ...]
+    $program --unlock [parameter_file] [session1 ...]   remove the run lock of a run that is over
 
 Description:
     Pipeline orchestrator.  Reads the program list from the session YAML
@@ -50,6 +51,16 @@ Description:
 
 # Help requested?
 case "${1:-}" in -h|--help) echo "$help_message"; exit $NO_ERROR ;; esac
+
+# --unlock [session [directory ...]]: remove the run lock of a run that is over
+# (see "The run lock" below).  Refused while its ndm_start, or the step it
+# left, still runs on this host; a lock of another host is removed on your
+# word, since it cannot be checked from here.
+if [ "${1:-}" = "--unlock" ]
+then
+	shift
+	NDM_UNLOCK=1
+fi
 
 # Parameter file
 if [ $# -eq 0 ]
@@ -457,6 +468,106 @@ step_base()
 	esac
 }
 
+# ── The run lock ─────────────────────────────────────────────────────────────
+# One run of a session at a time, whatever the pipeline: two runs would write
+# the same files (an in-place strip twice).  The lock is the directory
+# SESSION.ndm.lock (mkdir is atomic, also on NFS) holding
+#   owner   "<pid><TAB><host><TAB><start of the process><TAB><ISO time><TAB><pipeline>"
+#   step    "<process group><TAB><key>" while a step runs
+# A lock of another host is never taken over.  On this host it is stale when
+# its ndm_start is gone (the pid is free, or belongs to a process started at
+# another time) and no process of its step's group is left.
+
+ndm_proc_start()      # pid -> when the process started ("" when there is none)
+{
+	LC_ALL=C ps -o lstart= -p "$1" 2>/dev/null | tr -s ' ' | sed 's/^ //; s/ $//'
+}
+
+# lock_state LOCKDIR -> one line: free | mine | other-host HOST PID | alive PID |
+#                                 step PGID KEY (ndm_start gone, its step runs on) | stale
+lock_state()
+{
+	local lock=$1 pid host start _t _p pgid key
+	[ -d "$lock" ] || { echo free; return; }
+	IFS=$'\t' read -r pid host start _t _p < "$lock/owner" 2>/dev/null
+	[ -n "${pid:-}" ] || { echo stale; return; }          # made, its owner file not written: a run died there
+	[ "$host" = "$(hostname)" ] || { echo "other-host $host $pid"; return; }
+	[ "$pid" = "$$" ] && { echo mine; return; }
+	if kill -0 "$pid" 2>/dev/null && [ "$(ndm_proc_start "$pid")" = "$start" ]
+	then echo "alive $pid"; return; fi
+	if IFS=$'\t' read -r pgid key < "$lock/step" 2>/dev/null && [ -n "${pgid:-}" ] && kill -0 -- "-$pgid" 2>/dev/null
+	then echo "step $pgid $key"; return; fi
+	echo stale
+}
+
+# lock_acquire LOCKDIR SESSION-NAME -> 0 when this run holds the lock; else says why
+lock_acquire()
+{
+	local lock=$1 name=$2 state tries=0
+	while :
+	do
+		if mkdir "$lock" 2>/dev/null
+		then
+			printf '%s\t%s\t%s\t%s\t%s\n' "$$" "$(hostname)" "$(ndm_proc_start $$)" "$(date -Is)" \
+				"${NDM_PIPELINE:-default}" > "$lock/owner"
+			NDM_LOCK=$lock
+			return 0
+		fi
+		state=$(lock_state "$lock")
+		case "$state" in
+			mine) NDM_LOCK=$lock; return 0 ;;
+			free) ;;                                   # released meanwhile: try again
+			stale)
+				# take it over: the rename is atomic, so of two runs that find
+				# it stale only one removes it
+				if mv "$lock" "$lock.stale.$$" 2>/dev/null
+				then
+					echo_info "$name: the lock of an ndm_start that is gone is removed"
+					/bin/rm -r "$lock.stale.$$"
+				fi ;;
+			other-host*)
+				set -- $state
+				echo_error "$name is locked by an ndm_start on $2 (process $3); not started"
+				echo_info "  If that run is over: $program --unlock $name"
+				return 1 ;;
+			alive*)
+				echo_error "another ndm_start (process ${state#alive }) is running on $name; not started"
+				echo_info "  See 'ndm status $name'."
+				return 1 ;;
+			step*)
+				set -- $state
+				echo_error "$name: an ndm_start that is gone left step $3 running (process group $2); not started"
+				echo_info "  Wait for it, or stop it:  kill -- -$2"
+				return 1 ;;
+		esac
+		tries=$((tries + 1))
+		[ $tries -lt 5 ] || { echo_error "cannot take the lock $lock"; return 1; }
+	done
+}
+
+lock_release()
+{
+	[ -n "${NDM_LOCK:-}" ] && [ "$(lock_state "$NDM_LOCK")" = mine ] && /bin/rm -r "$NDM_LOCK"
+	NDM_LOCK=""
+}
+
+# A step runs in a process group of its own, recorded in the lock: Ctrl-C or
+# TERM stops the step with the run (on_signal), and a run that was killed
+# outright leaves a step the next run can find (lock_state: step).
+STEP_PGID=""
+on_signal()
+{
+	trap - INT TERM
+	if [ -n "$STEP_PGID" ]
+	then
+		echo_warning "interrupted: stopping the step (process group $STEP_PGID)"
+		kill -TERM -- "-$STEP_PGID" 2>/dev/null
+		wait "$STEP_PGID" 2>/dev/null
+	fi
+	lock_release
+	exit 130
+}
+
 # run_plan SESSION — runs the steps of PIPELINE_FILE for the session (in the
 # session's directory), the per-directory ones.  Run state in
 # SESSION.ndm.<pipeline>.state ("<key><TAB>running|done|failed|missing|paused<TAB>
@@ -473,22 +584,10 @@ run_plan()
 	local s=$1 tmp state gates key type rnd basef pfile deps loop dig chain base t0 status d fail
 	state="$s.ndm.${NDM_PIPELINE:-default}.state"
 	gates="$s.ndm.${NDM_PIPELINE:-default}.gates"
-	# Another ndm_start in a step of this session (its "running" line is the
-	# last of that step, its process lives on this host): two runs would write
-	# the same files -- an in-place strip twice.  Refuse.
-	if [ -f "$state" ]
-	then
-		local other
-		other=$(awk -F'\t' -v host="$(hostname)" '{ st[$1] = $2; who[$1] = $6 }
-			END { for (k in st) if (st[k] == "running") { split(who[k], w, "@"); if (w[2] == host) print w[1], k } }' "$state" \
-			| while read -r pid key; do kill -0 "$pid" 2>/dev/null && [ "$pid" != "$$" ] && { echo "$pid $key"; break; }; done)
-		if [ -n "$other" ]
-		then
-			echo_error "another ndm_start (process ${other%% *}) is running step ${other#* } of $(basename "$s"); not started"
-			echo_info "See 'ndm status'.  If that process is not an ndm_start of this session, remove the step's last line from $(basename "$state")."
-			return $GENERAL_ERROR
-		fi
-	fi
+	# one run of the session at a time (before NDM_RERUN moves its state away)
+	lock_acquire "$s.ndm.lock" "$(basename "$s")" || return $GENERAL_ERROR
+	trap on_signal INT TERM
+	trap lock_release EXIT
 	if [ "${NDM_RERUN:-0}" = 1 ]
 	then
 		[ -f "$state" ] && mv -f "$state" "$state.prev"
@@ -499,7 +598,7 @@ run_plan()
 	        emit "$PIPELINE_FILE" "$tmp" > "$tmp/steps"
 	then
 		echo_error "cannot unroll $PIPELINE_FILE"
-		rm -rf "$tmp"; return $GENERAL_ERROR
+		rm -rf "$tmp"; lock_release; return $GENERAL_ERROR
 	fi
 	# An in-place strip that was interrupted left <base>.dat.partial: its input
 	# is gone, and every later step would run on the wrong recording.
@@ -509,7 +608,7 @@ run_plan()
 	then
 		echo_error "$partial is left from an interrupted in-place run: its input is gone."
 		echo_error "Rebuild it with 'ndm_lineage replay ${partial%.dat.partial}', remove the .partial, then run again."
-		rm -rf "$tmp"; return $GENERAL_ERROR
+		rm -rf "$tmp"; lock_release; return $GENERAL_ERROR
 	fi
 	declare -A failed=() done_=() chain_=() ran=() stale=()
 	local _t
@@ -582,9 +681,18 @@ run_plan()
 		# for `ndm status`: the step is running (a line that is not "done" never
 		# counts as done, so a run killed here runs the step again)
 		printf '%s\trunning\t%s\t%s\t%s\t%s\n' "$key" "$(date -Is)" "$dig" "$chain" "$$@$(hostname)" >> "$state"
+		# in a process group of its own (job control), its input not the terminal's:
+		# a step that asks a question gets no answer instead of holding the run
+		set -m
 		NDM_NODE=$key NDM_ROUND=$([ "$rnd" = 0 ] || echo "$rnd") NDM_NODE_PARAMS=$pfile NDM_BASE=$base \
-			NDM_GATES=$gates "$type" "$base"
+			NDM_GATES=$gates "$type" "$base" < /dev/null &
+		STEP_PGID=$!
+		set +m
+		printf '%s\t%s\n' "$STEP_PGID" "$key" > "$NDM_LOCK/step"
+		wait "$STEP_PGID"
 		status=$?
+		STEP_PGID=""
+		/bin/rm -f "$NDM_LOCK/step"
 		echo_info "$key: $type $(basename "$base")${loop:+ }$([ "$loop" != - ] && echo "($loop round $rnd)") $(ndm_elapsed $t0)"
 		case $status in
 			$NO_ERROR|$OUTPUTS_EXIST)
@@ -593,7 +701,7 @@ run_plan()
 			$PAUSED)
 				printf '%s\tpaused\t%s\t%s\t%s\n' "$key" "$(date -Is)" "$dig" "$chain" >> "$state"
 				echo_warning "Run paused at $key; run ndm_start again to go on"
-				rm -rf "$tmp"; return $PAUSED ;;
+				rm -rf "$tmp"; lock_release; return $PAUSED ;;
 			$INPUTS_MISSING)
 				printf '%s\tmissing\t%s\t%s\t%s\n' "$key" "$(date -Is)" "$dig" "$chain" >> "$state"
 				echo_warning "$key ($type): inputs missing; the steps after it are not run"
@@ -605,12 +713,33 @@ run_plan()
 		esac
 	done < "$tmp/steps"
 	rm -rf "$tmp"
+	lock_release
 	[ ${#failed[@]} -eq 0 ]
 }
 
 # /////////////////////////////////////////////////////////////////////////////////////////////////
 # // Start
 # /////////////////////////////////////////////////////////////////////////////////////////////////
+
+if [ "${NDM_UNLOCK:-0}" = 1 ]
+then
+	rc=$NO_ERROR
+	dirs=${*:-$template}
+	for d in $dirs
+	do
+		lock="$d/$d.ndm.lock"
+		[ -d "$d" ] || { [ "$(basename "$(pwd)")" = "$d" ] && lock="$d.ndm.lock"; }
+		state=$(lock_state "$lock")
+		case "$state" in
+			free)  echo_info "$d: not locked" ;;
+			alive*) echo_error "$d: its ndm_start (process ${state#alive }) is running; stop that first"; rc=$GENERAL_ERROR ;;
+			step*)  set -- $state; echo_error "$d: step $3 is still running (process group $2); stop it first:  kill -- -$2"; rc=$GENERAL_ERROR ;;
+			*)      [ "${state%% *}" = other-host ] && echo_warning "$d: the lock is of ${state#other-host } (host, process): removed on your word"
+			        /bin/rm -r "$lock" && echo_info "$d: unlocked" ;;
+		esac
+	done
+	exit $rc
+fi
 
 # List of directories
 suffix=$(get_suffix 0 ${suffixes[*]})

@@ -25,8 +25,11 @@
 #     by one that lives: "running";
 #   * a parameter changed in the pipeline file: that step "changed", the steps
 #     after it "stale";
-#   * a second ndm_start while one is in a step of the session is refused (also
-#     with NDM_RERUN=1); NEGATIVE CONTROL: a running line of a dead process is not;
+#   * the run lock: a second ndm_start on the session is refused (also with
+#     NDM_RERUN=1 and with another pipeline name); TERM stops the step with the
+#     run and releases the lock; a lock of a run that is gone is taken over,
+#     also when its pid is in use again; not while the step it left runs on,
+#     and never one of another host (ndm_start --unlock removes that);
 #   * the pipeline file in rat01/ only (ndmanager opened there) is run; one in
 #     both places and different: the one beside the parameter file, said;
 #     rat01/rat01.yaml that differs (a step wrote into it) is kept and used, said;
@@ -241,29 +244,99 @@ echo "$st" | grep -q "^Stage:    stopped before n12@r1 (stripdat, round 1 of 2) 
 	&& echo "$st" | grep -Eq "^    ~ n12@r1 +stripdat \[stderiv\] +rat01-e +interrupted"
 check $? "a step recorded as running by a process that is gone: interrupted, it runs again" "$st"
 
-# ── a second ndm_start while one is in a step ─────────────────────────────────
+# ── the run lock: one run of a session at a time ──────────────────────────────
 setup
+LOCK=rat01/rat01.ndm.lock
 export HOLD_KK="$W/go"
 ( bash "$SCRIPTS/ndm_start" rat01 >/dev/null 2>&1 </dev/null ) &
 runner=$!
 for _ in $(seq 100); do [ -e "$HOLD_KK.started" ] && break; sleep 0.1; done
 lines=$(wc -l < "$LOG")
+IFS=$'\t' read -r opid ohost _rest < $LOCK/owner
+IFS=$'\t' read -r spgid skey < $LOCK/step
+[ -d $LOCK ] && kill -0 "$opid" && [ "$ohost" = "$(hostname)" ] && [ "$skey" = "n9@r1" ] && kill -0 -- "-$spgid"
+check $? "while a step runs: the lock names the run (pid, host) and the step's process group" "$(cat $LOCK/owner $LOCK/step 2>&1)"
 out=$(HOLD_KK= start rat01); rc=$?
-[ $rc = 1 ] && echo "$out" | grep -q "another ndm_start (process [0-9]*) is running step n9@r1 of rat01; not started" \
+[ $rc = 1 ] && echo "$out" | grep -q "another ndm_start (process $opid) is running on rat01; not started" \
 	&& [ "$(wc -l < "$LOG")" = "$lines" ]
-check $? "a second ndm_start while the first is in a step: refused (exit 1), the step named, nothing run" "rc=$rc
+check $? "a second ndm_start: refused (exit 1), the first one's process named, nothing run" "rc=$rc
 $out"
 out=$(NDM_RERUN=1 HOLD_KK= start rat01); rc=$?
 [ $rc = 1 ] && [ ! -e rat01/rat01.ndm.default.state.prev ]
 check $? "also with NDM_RERUN=1: refused before the state is moved away" "rc=$rc
 $out"
-touch "$HOLD_KK"; wait $runner; unset HOLD_KK
-# NEGATIVE CONTROL: a "running" line whose process is gone does not hold the next run back
+cp rat01.ndm.default.pipeline rat01.ndm.other.pipeline
+out=$(NDM_PIPELINE=other HOLD_KK= start rat01); rc=$?
+[ $rc = 1 ] && echo "$out" | grep -q "another ndm_start" && [ ! -e rat01/rat01.ndm.other.state ]
+check $? "another pipeline of the same session (NDM_PIPELINE=other): refused too, the lock is the session's" "rc=$rc
+$out"
+out=$(HOLD_KK= start --unlock rat01); rc=$?
+[ $rc = 1 ] && echo "$out" | grep -q "its ndm_start (process $opid) is running; stop that first" && [ -d $LOCK ]
+check $? "ndm_start --unlock while the run lives: refused, the lock stays" "rc=$rc
+$out"
+# TERM: the step is stopped with the run, the lock released, the step shown as interrupted
+kill -TERM "$opid"; wait $runner 2>/dev/null
+for _ in $(seq 30); do kill -0 -- "-$spgid" 2>/dev/null || break; sleep 0.1; done
+! kill -0 -- "-$spgid" 2>/dev/null && [ ! -e $LOCK ]
+check $? "TERM to ndm_start: its step's process group is stopped with it, the lock released" "$(ls rat01; ps -o pid,pgid,args -g "$spgid" 2>&1 | tail -3)"
+unset HOLD_KK; rm -f "$W/go.started"
+st=$(ndm status --short rat01)
+echo "$st" | grep -q "^Stage:    stopped before n9@r1 (klustakwik, round 1 of 2) on rat01-e: it was interrupted$" && ! echo "$st" | grep -q "^Lock:"
+check $? "status after that: stopped before n9@r1, interrupted; no lock left" "$st"
+
+# a lock left by a run that is gone (killed outright): taken over
 dead=$(bash -c 'echo $$')
-printf 'n9@r1\trunning\t%s\tx\tx\t%s@%s\n' "$(date -Is)" "$dead" "$(hostname)" >> rat01/rat01.ndm.default.state
+mkdir $LOCK && printf '%s\t%s\t%s\t%s\tdefault\n' "$dead" "$(hostname)" "Thu Dec 10 10:00:00 2026" "$(date -Is)" > $LOCK/owner
+st=$(ndm status --short rat01)
+echo "$st" | grep -q "^Lock:     left by an ndm_start that is gone; the next run removes it$"
+check $? "a lock whose ndm_start is gone: status says the next run removes it" "$st"
 out=$(start rat01); rc=$?
-[ $rc = 12 ] && ! echo "$out" | grep -q "another ndm_start"
-check $? "NEGATIVE CONTROL: a running line of a process that is gone: the next run goes ahead" "rc=$rc
+[ $rc = 12 ] && echo "$out" | grep -q "the lock of an ndm_start that is gone is removed" && [ ! -e $LOCK ]
+check $? "the next run removes it, runs to the gate and leaves no lock" "rc=$rc
+$out"
+# the pid is in use again, by a process started at another time: still stale
+mkdir $LOCK && printf '%s\t%s\t%s\t%s\tdefault\n' "$$" "$(hostname)" "Mon Jan  1 00:00:00 2001" "$(date -Is)" > $LOCK/owner
+out=$(start rat01); rc=$?
+[ $rc = 12 ] && [ ! -e $LOCK ]
+check $? "the lock's pid belongs to a process started at another time (a recycled pid): stale, taken over" "rc=$rc
+$out"
+# its ndm_start is gone but the step it started runs on: not taken over
+set -m; sleep 300 & orphan=$!; set +m
+mkdir $LOCK && printf '%s\t%s\t%s\t%s\tdefault\n' "$dead" "$(hostname)" "Thu Dec 10 10:00:00 2026" "$(date -Is)" > $LOCK/owner
+printf '%s\tn12@r1\n' "$orphan" > $LOCK/step
+out=$(start rat01); rc=$?
+st=$(ndm status --short rat01)
+[ $rc = 1 ] && echo "$out" | grep -q "left step n12@r1 running (process group $orphan); not started" \
+	&& echo "$st" | grep -q "^Lock:     an ndm_start that is gone left step n12@r1 running (process group $orphan)" && [ -d $LOCK ]
+check $? "an ndm_start that is gone left its step running: the next run is refused, the group named; status says so" "rc=$rc
+$out
+$st"
+out=$(start --unlock rat01); rc=$?
+[ $rc = 1 ] && [ -d $LOCK ]
+check $? "--unlock is refused too while that step runs" "rc=$rc
+$out"
+kill -TERM -- "-$orphan" 2>/dev/null; wait $orphan 2>/dev/null
+out=$(start rat01); rc=$?
+[ $rc = 12 ] && [ ! -e $LOCK ]
+check $? "the step stopped: the next run takes the lock over" "rc=$rc
+$out"
+# a lock of another host is never taken over; --unlock removes it on the user's word
+mkdir $LOCK && printf '%s\t%s\t%s\t%s\tdefault\n' "4242" "otherhost" "Thu Dec 10 10:00:00 2026" "$(date -Is)" > $LOCK/owner
+out=$(start rat01); rc=$?
+st=$(ndm status --short rat01)
+[ $rc = 1 ] && echo "$out" | grep -q "rat01 is locked by an ndm_start on otherhost (process 4242); not started" \
+	&& echo "$st" | grep -q "^Lock:     held by an ndm_start on otherhost (process 4242)" && [ -d $LOCK ]
+check $? "a lock of another host: refused, never taken over; status names the host" "rc=$rc
+$out
+$st"
+out=$(start --unlock rat01); rc=$?
+[ $rc = 0 ] && [ ! -e $LOCK ] && echo "$out" | grep -q "removed on your word"
+check $? "ndm_start --unlock rat01 removes it, and says whose it was" "rc=$rc
+$out"
+# NEGATIVE CONTROL: no lock: --unlock says so, a run goes ahead
+out=$(start --unlock rat01); rc=$?
+[ $rc = 0 ] && echo "$out" | grep -q "rat01: not locked"
+check $? "NEGATIVE CONTROL: --unlock without a lock: 'not locked', exit 0" "rc=$rc
 $out"
 
 # ── the pipeline file in the session directory (where ndmanager saves it there) ─

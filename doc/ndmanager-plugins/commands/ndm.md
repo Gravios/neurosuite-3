@@ -101,6 +101,11 @@ Pipeline tab shows them). `--pipeline NAME` reads `<session>.ndm.NAME.pipeline` 
 else `default`). In a batch, name the directories as for `ndm_start`
 (`ndm status tpl.yaml day1 day2`): one report per directory.
 
+A **Lock** line appears when the session's [run lock](ndm_start.md#modes) is what holds the next
+run back: it is held on another host, an `ndm_start` that is gone left its step running, or it is
+stale (the next run removes it). `--json` gives it as `lock` (`state`: `alive`, `step`, `stale`,
+`other-host`; `pid`, `host`, `since`, `pipeline`).
+
 The pipeline file is found as `ndm_start` finds it: beside the parameter file, else in the
 session directory; when both exist and differ, a line on stderr names the one used.
 
