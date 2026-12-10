@@ -58,7 +58,9 @@ If the output already exists and `overwrite` is not `true` (or the step would
 run in place), the step is skipped (exit 10). A cleaned recording that was
 subtracted in place is gone (`SESSION-e.dat` became `SESSION-es1.dat`): run on
 it again, the step says so and is skipped too (exit 10). To subtract that round
-again, rebuild it with `ndm_lineage replay SESSION-e` and remove the newer one.
+again, remove the newer one first (two recordings at most stay on disk), rebuild its input with
+`ndm_lineage replay SESSION-e`, and run the step again. The lineage then holds a second record of the
+base, marked `remade`.
 
 When `session.dat.drift.P` (written by
 [`ndm_estimatedrift`](ndm_estimatedrift.md)) exists for the group's probe, it

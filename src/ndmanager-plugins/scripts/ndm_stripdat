@@ -195,7 +195,7 @@ print_header "$session - Stripping spike waveforms from dat"
 if [ ! -f "$session.dat" ] && carried=$(compgen -G "${session}s[0-9]*.dat" | head -1) && [ -n "$carried" ]
 then
 	echo_message "$session.dat was subtracted in place already: it is $(basename "$carried") now."
-	echo_message "To subtract it again: 'ndm_lineage replay $(basename "$session")', remove $(basename "$carried"), run again."
+	echo_message "To subtract it again: remove $(basename "$carried") (so that two recordings at most are on disk), 'ndm_lineage replay $(basename "$session")', run again."
 	exit $OUTPUTS_EXIST
 fi
 inputs_missing "$session.$param_ext" $session.dat && exit $INPUTS_MISSING
@@ -379,7 +379,7 @@ then
 	then
 		# in place, $session.dat became $outputDat: overwrite cannot apply
 		echo_message "$outputDat already exists: this round was subtracted in place."
-		echo_message "To subtract it again: 'ndm_lineage replay $(basename "$session")', remove $(basename "$outputDat"), run again."
+		echo_message "To subtract it again: remove $(basename "$outputDat") (so that two recordings at most are on disk), 'ndm_lineage replay $(basename "$session")', run again."
 	else
 		echo_message "$outputDat already exists; set overwrite=true to re-run"
 	fi

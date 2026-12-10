@@ -68,7 +68,9 @@ An append-only YAML list, one entry per base made. Each entry holds:
 - `params`;
 - the `command` that made it.
 
-The last entry of a base wins.
+The last entry of a base wins. A base made again (a round redone) gets a second entry with `remade: <earlier entries>`; `show` marks it "made again".
+
+`replay` adds a recording. When other cleaned recordings of the session are on disk it warns that more than two will be; remove the newer one first.
 
 ## Commands
 

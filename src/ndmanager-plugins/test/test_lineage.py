@@ -152,6 +152,22 @@ def main():
               and "overwrite=true" not in r.stdout + r.stderr,
               "round 1 again on s-e: says it was subtracted in place (overwrite cannot apply)",
               r.stdout[-800:] + r.stderr[-800:])
+        # redo round 1 as the message says: remove the newer recording, replay its input, strip again
+        keep = open(f"{d}/s-es1.dat", "rb").read()
+        rc, out, err = lin("replay", "s-e", cwd=d)
+        check(rc == 0 and "s-es1.dat is on disk too" in out and "more than two recordings" in out,
+              "replay s-e with s-es1.dat still on disk: warns of more than two recordings", out[-400:] + err[-300:])
+        os.remove(f"{d}/s-e.dat"); os.remove(f"{d}/s-es1.dat")
+        rc, out, err = lin("replay", "s-e", cwd=d)
+        check(rc == 0 and "more than two" not in out and dats(d) == ["s-e.dat", "s.dat"],
+              "NEGATIVE CONTROL: with s-es1.dat removed first: no warning, two recordings", out[-400:] + err[-300:])
+        r = stripdat(d, "s-e")
+        ents = [e for e in yaml.safe_load(open(f"{d}/s.lineage")) if e["base"] == "s-es1"]
+        rc, shown, _ = lin("show", "s-es1", cwd=d)
+        check(r.returncode == 0 and open(f"{d}/s-es1.dat", "rb").read() == keep and len(ents) == 2
+              and ents[-1].get("remade") == 1 and "remade" not in ents[0] and "made again (1 earlier record(s))" in shown,
+              "round 1 redone: the same recording; the second record says it was made again, and show does",
+              shown + r.stdout[-400:] + r.stderr[-400:])
         # round 2: the hidden partners, sorted under s-es1
         pt = times[host] + plag
         o = np.argsort(pt, kind="stable")

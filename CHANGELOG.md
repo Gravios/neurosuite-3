@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-09 | [Redoing a round: the newer recording goes first; the lineage marks a base made again](#2026-12-09--redoing-a-round-the-newer-recording-goes-first-the-lineage-marks-a-base-made-again) |
 | 2026-12-09 | [ndm_start: a stale step stays stale across runs; the gate after a re-run step closes again](#2026-12-09--ndm_start-a-stale-step-stays-stale-across-runs-the-gate-after-a-re-run-step-closes-again) |
 | 2026-12-09 | [ndm_stripdat: subtract a curated stage (cluStage); round 2 of the template strips r1](#2026-12-09--ndm_stripdat-subtract-a-curated-stage-clustage-round-2-of-the-template-strips-r1) |
 | 2026-12-09 | [Pipelines: a loop table sets parameters the node does not list](#2026-12-09--pipelines-a-loop-table-sets-parameters-the-node-does-not-list) |
@@ -544,6 +545,28 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-09 — Redoing a round: the newer recording goes first; the lineage marks a base made again
+
+Redoing a round now leaves a clear record and respects the two-recordings limit.
+
+- `ndm_stripdat`'s message for a round already subtracted in place now gives the steps in the right order: remove the newer recording first, then `ndm_lineage replay`, then run again. In the old order, three recordings were on disk during the replay.
+- `ndm_lineage replay` warns when other cleaned recordings of the session are on disk.
+- A base made again gets a lineage record marked `remade: <n>`, and `ndm_lineage show` says "made again". Before, the file held two records of the same base with nothing to tell them apart.
+
+<details>
+<summary>Details</summary>
+
+- `ndm_lineage`: `record` counts the earlier records of the base; `show` prints the mark; `replay` lists the session's other `-*.dat`.
+- The last record of a base still holds (`chain`), as before.
+- From the audit `claude/rounds-audit-3-neuropixels-roadmap-2026-12-10`: E6.
+
+**Checked.** `test_lineage.py`:
+- a replay of `s-e` with `s-es1.dat` on disk warns of more than two recordings; with it removed first there is no warning and two recordings (negative control);
+- round 1 redone gives the same recording byte for byte, a second record with `remade: 1` (the first has none), and `show` says so.
+
+</details>
+
 
 ## 2026-12-09 — ndm_start: a stale step stays stale across runs; the gate after a re-run step closes again
 

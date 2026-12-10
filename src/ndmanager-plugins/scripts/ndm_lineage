@@ -198,6 +198,11 @@ def record(base, parent, step, code, rnd=None, node=None, in_place=False, inputs
         for e in read(root):
             if e.get("base") == entry["base"]:
                 return e
+    # a base made again (a round redone): the file keeps every record, the last
+    # one holds (chain), and says how many came before it
+    before = sum(1 for e in read(root) if e.get("base") == entry["base"])
+    if before:
+        entry["remade"] = before
     import yaml
     with open(lineage_file(root), "a") as fh:
         if fh.tell() == 0:
@@ -231,7 +236,8 @@ def show(base, out=sys.stdout):
         on_disk = "on disk" if os.path.exists(os.path.join(d, e["base"] + ".dat")) else "retired"
         how = " in place" if e.get("in_place") else ""
         rnd = f" round {e['round']}" if e.get("round") else ""
-        out.write(f"  -> {e['base']}.dat  [{e['code']}] {e['step']}{rnd}{how}, {e.get('date', '')}  ({on_disk})\n")
+        again = f", made again ({e['remade']} earlier record(s))" if e.get("remade") else ""
+        out.write(f"  -> {e['base']}.dat  [{e['code']}] {e['step']}{rnd}{how}, {e.get('date', '')}{again}  ({on_disk})\n")
 
 
 def replay(base, dry_run=False, out=sys.stdout):
@@ -240,6 +246,14 @@ def replay(base, dry_run=False, out=sys.stdout):
     if os.path.exists(base + ".dat"):
         out.write(f"{os.path.basename(base)}.dat is on disk; nothing to do\n")
         return 0
+    # a replay adds a recording: say so when cleaned recordings other than the
+    # one it starts from are on disk (the two-recordings limit)
+    import glob
+    mine = {os.path.join(d, e["base"] + ".dat") for e in entries}
+    others = sorted(f for f in glob.glob(glob.escape(root) + "-*.dat") if f not in mine)
+    if others:
+        out.write(f"warning: {', '.join(os.path.basename(f) for f in others)} is on disk too: with "
+                  f"{os.path.basename(base)}.dat this makes more than two recordings of the session\n")
     start = 0
     for k in range(len(entries) - 1, -1, -1):
         if os.path.exists(os.path.join(d, entries[k]["base"] + ".dat")):
