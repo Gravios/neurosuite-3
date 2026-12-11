@@ -27,6 +27,8 @@ set(_srcs
     parameterview.cpp
     programspage.cpp
     programpage.cpp
+    pipelinedefs.cpp
+    pipelinetheme.cpp
     pipelinegraph.cpp
     pipelinerun.cpp
     pipelinedesignerpage.cpp

@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [Pipeline tab: the plugin definitions and the theme helpers in files of their own](#2026-12-10--pipeline-tab-the-plugin-definitions-and-the-theme-helpers-in-files-of-their-own) |
 | 2026-12-10 | [Pipeline tab: the run in a controller of its own (PipelineRun)](#2026-12-10--pipeline-tab-the-run-in-a-controller-of-its-own-pipelinerun) |
 | 2026-12-10 | [Pipeline tab: saved or not is the graph against its file, not a flag](#2026-12-10--pipeline-tab-saved-or-not-is-the-graph-against-its-file-not-a-flag) |
 | 2026-12-10 | [NumPy, PyYAML and SciPy: installed with the dependencies, looked for at configure time and before a step](#2026-12-10--numpy-pyyaml-and-scipy-installed-with-the-dependencies-looked-for-at-configure-time-and-before-a-step) |
@@ -624,6 +625,16 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — Pipeline tab: the plugin definitions and the theme helpers in files of their own
+
+- Pipeline tab, files of their own (no behaviour changes):
+  - `pipelinedefs.h/.cpp`: what the tab knows of the plugins — the generated definitions, the
+    conditions under which a parameter applies, the parameters that follow an earlier step, the
+    profiles, the look of each category. The three generated lists are included there.
+  - `pipelinetheme.h/.cpp`: the mapping of the tab's dark colours to the theme in use.
+- The generator's comments in the three `.inc` files name the new file.
+
 
 ## 2026-12-10 — Pipeline tab: the run in a controller of its own (PipelineRun)
 

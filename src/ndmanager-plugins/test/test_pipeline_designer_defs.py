@@ -30,6 +30,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
 GEN = os.path.join(ROOT, "src", "ndmanager", "tools", "pipeline_script_defs.py")
 CPP = os.path.join(ROOT, "src", "ndmanager", "src", "pipelinedesignerpage.cpp")
+DEFS_CPP = os.path.join(ROOT, "src", "ndmanager", "src", "pipelinedefs.cpp")
 
 
 def load(name, path):
@@ -113,12 +114,14 @@ palette_src = cpp[cpp.index("void PipelineDesignerPage::buildPalette()"):]
 palette_src = palette_src[:palette_src.index("\n}\n")]
 check("every category is shown in the palette",
       "plugincategory::order(ndmCategoryOrder()" in palette_src and "catOrder" not in palette_src)
-styled = set(re.findall(r'\{\s*"(\w+)",\s*\{\s*"', cpp[cpp.index("categoryStyles()"):]))
+defs_cpp = open(DEFS_CPP, encoding="utf-8").read()
+styled = set(re.findall(r'\{\s*"(\w+)",\s*\{\s*"', defs_cpp[defs_cpp.index("categoryStyles()"):]))
 check("every category has a style", {m[3] for m in gen.META} <= styled)
 presets = re.findall(r"QStringList\{([^}]*)\}", cpp)
 unknown = sorted({t for p in presets for t in re.findall(r'"(ndm_[\w-]+)"', p)} - set(palette))
 check("presets name palette plugins", not unknown, ", ".join(unknown))
-check("the designer includes the generated list", '#include "pipelinescriptdefs.inc"' in cpp)
+check("the designer includes the generated lists",
+      all('#include "%s"' % inc in defs_cpp for inc in ("pipelinescriptdefs.inc", "parameterlinks.inc", "parameterprofiles.inc")))
 
 print("FAILED" if fails else "OK", f"({fails} failure{'s' * (fails != 1)})")
 sys.exit(1 if fails else 0)

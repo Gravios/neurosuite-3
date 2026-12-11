@@ -4,7 +4,7 @@ parameter_conditions.py — the conditions of parameter_conditions.yaml: read,
 check, evaluate.
 
 The grammar (parameter_conditions.yaml describes it) is small on purpose: the
-Pipeline tab evaluates the same text in C++ (pipelinedesignerpage.cpp,
+Pipeline tab evaluates the same text in C++ (pipelinedefs.cpp,
 conditionHolds), and src/ndmanager-plugins/test/test_parameter_conditions.py
 holds the two to the same answers.
 
