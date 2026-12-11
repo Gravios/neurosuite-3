@@ -262,7 +262,7 @@ file; nodes are sorted with Kahn's algorithm, ties in file order):
   bases and every step after them made from the old data: `ndm_start` warns,
   and those steps are stale from then on (above).
   Rows, loops and gates do not apply to conversion nodes.
-- **Limit.** ndmanager's Plugins tab (and **Apply**) shows one entry per
+- **Limit.** ndmanager's Plugins tab (and **To Plugins list**) shows one entry per
   plugin, with the first node's values; the run uses each node's own.
 
 ```yaml

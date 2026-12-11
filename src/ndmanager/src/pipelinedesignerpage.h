@@ -278,6 +278,11 @@ public:
      *  right end of its bottom edge, numbered. */
     void setVertical(bool on) { vertical = on; update(); }
     bool isVertical() const { return vertical; }
+    /** Whether a step of the node is running, by the run state shown. */
+    bool nodeRunning(const PipelineNode& n) const;
+    bool anyRunning() const;
+    /** The running nodes' outline alternates between two strengths. */
+    void setRunPulse(bool strong) { if (runPulse != strong) { runPulse = strong; update(); } }
     /** Snap to grid: a node that is dragged or dropped lands on a multiple
      *  of GRID / 2 (the grid's squares are GRID wide at 100 %). */
     void setSnap(bool on) { snap = on; }
@@ -429,6 +434,7 @@ private:
     // edge bezier path (drawn in world coords, under the painter's transform)
     QPainterPath edgePath(const QPointF& p1, const QPointF& p2) const;
     bool vertical = false;
+    bool runPulse = false;
     bool snap = false;
 };
 
@@ -518,6 +524,26 @@ public:
      *  file (`connectors: vertical`) and, for new graphs, in the settings. */
     void setVerticalConnectors(bool on, bool moveNodes);
     bool verticalConnectors() const;
+    // ── Running the pipeline from the tab ───────────────────────────────
+    /** Start ndm_start on the pipeline file, as Run Pipeline does (no
+     *  question asked).  The run is its own process: it goes on when
+     *  ndmanager closes, and writes to runLogFile().  False (and @p error)
+     *  when it cannot be started. */
+    bool startRun(QString* error);
+    /** Stop the run started here: ndm_start is told to end (it stops its
+     *  step and releases the run lock). */
+    void stopRun();
+    /** Whether the run started here is still going. */
+    bool runGoing() const;
+    /** <session>.ndm.<name>.log beside the pipeline file ("" without one). */
+    QString runLogFile() const;
+    /** The ids of the nodes with a step running, by the run state shown. */
+    QStringList runningNodes() const;
+    /** What the console shows. */
+    QString consoleText() const;
+    /** Read what the log gained since the last look (the console's timer does). */
+    void tailLog();
+
     /** Snap to grid (the toolbar's Snap; kept in the settings). */
     void setSnapToGrid(bool on);
     bool snapToGrid() const;
@@ -672,6 +698,21 @@ private:
     /** The note under the parameters: how many do not apply (and the link
      *  that shows them, dimmed). */
     QPushButton* verticalBtn = nullptr;
+    QPushButton* runBtn = nullptr;
+    class QPlainTextEdit* console = nullptr;
+    QLabel*      consoleTitle = nullptr;
+    class QTimer* runTimer = nullptr;
+    qint64  runPid = 0;
+    QString shownLog;          ///< the log file the console shows
+    qint64  logOffset = 0;     ///< how much of it was read
+    bool    wasGoing = false;
+    int     runTicks = 0;
+    void onRun();
+    void onRunTick();
+    void refreshRunButton();
+    /** Where ndm_start is typed for the pipeline file: the directory of the
+     *  session's parameter file; and its session name and pipeline name. */
+    bool runPlace(QString* dir, QString* stem, QString* name, QString* error) const;
     QPushButton* snapBtn = nullptr;
     QLabel* inspHiddenNote = nullptr;
     /** Per parameter row of the inspector: its label, and the "take the

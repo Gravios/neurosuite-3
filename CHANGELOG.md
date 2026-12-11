@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [Pipeline tab: Run Pipeline, with a console, a log and the running node outlined](#2026-12-10--pipeline-tab-run-pipeline-with-a-console-a-log-and-the-running-node-outlined) |
 | 2026-12-10 | [ndm_start runs a session kept in one directory, in place](#2026-12-10--ndm_start-runs-a-session-kept-in-one-directory-in-place) |
 | 2026-12-10 | [Pipeline tab: hover help for the parameters in the inspector](#2026-12-10--pipeline-tab-hover-help-for-the-parameters-in-the-inspector) |
 | 2026-12-10 | [Template: help text for the ndm_fiber-kit block](#2026-12-10--template-help-text-for-the-ndm_fiber-kit-block) |
@@ -611,6 +612,25 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — Pipeline tab: Run Pipeline, with a console, a log and the running node outlined
+
+The Pipeline tab runs the pipeline: Run Pipeline, a console, a log, and the running node outlined.
+
+- **Run Pipeline** (the button that read "Apply Pipeline") saves the graph and runs it:
+  `ndm_start` on the session, from where it would be typed. The old button only ordered the
+  Plugins list, which showed nothing on the Pipeline tab; that is now **To Plugins list**.
+- **Console** under the canvas: what the run prints, as it prints it.
+- **Log**: the same text is kept in `<session>.ndm.<name>.log` beside the pipeline file
+  (`<session>.ndm.default.log`), every run added to it, between a line with the time it began and
+  one with the time and exit status it ended with; without colour codes.
+- **The running node** has a bright outline; the stage line and the nodes' marks follow the run.
+- **Stop the run** (the button while a run goes) ends the running step and releases the run's lock.
+- The run is a process of its own: it goes on when ndmanager is closed, and the console of a
+  session opened later shows the log as far as it has got.
+- `ndmanager --pipeline-links FILE run | run:nowait | marks | stop | wait | console`.
+- Test: `test_pipeline_run_console.py`.
+
 
 ## 2026-12-10 — ndm_start runs a session kept in one directory, in place
 

@@ -24,6 +24,7 @@
 #include <QLineEdit>
 #include <QImage>
 #include <QPlainTextEdit>
+#include <QFontDatabase>
 #include <QShortcut>
 #include <QTreeWidget>
 #include <QMap>
@@ -54,6 +55,12 @@
 #include <QSet>
 #include <QSplitter>
 #include <QTimer>
+#include <QDateTime>
+#include <QProcessEnvironment>
+#include <QMessageBox>
+#ifdef Q_OS_UNIX
+#include <signal.h>
+#endif
 #include <QToolBar>
 #include <QToolButton>
 #include <QVBoxLayout>
@@ -832,6 +839,17 @@ void PipelineCanvas::drawNode(QPainter& p, const PipelineNode& n)
         p.drawRoundedRect(r, CR, CR);
     }
 
+    // a step of the node is running: a bright outline that breathes
+    if (nodeRunning(n)) {
+        QColor c = tc(QColor(0x4a, 0x9e, 0xff));
+        c.setAlpha(runPulse ? 255 : 150);
+        p.setBrush(Qt::NoBrush);
+        p.setPen(QPen(c, runPulse ? 3.5 : 2.5));
+        p.drawRoundedRect(nodeRect(n).adjusted(-3, -3, 3, 3), CR + 3, CR + 3);
+        QColor halo = c; halo.setAlpha(runPulse ? 70 : 35);
+        p.setPen(QPen(halo, 7.0));
+        p.drawRoundedRect(nodeRect(n).adjusted(-6, -6, 6, 6), CR + 6, CR + 6);
+    }
     drawRunMarks(p, n);
 }
 
@@ -870,6 +888,22 @@ QString PipelineCanvas::foldStatus(const QVector<PipelineStepState>& steps, int 
         if (m && (!top || m->rank > top->rank)) top = m;
     }
     return top ? QString::fromLatin1(top->status) : QString();
+}
+
+bool PipelineCanvas::nodeRunning(const PipelineNode& n) const
+{
+    const auto it = runState.constFind(n.id);
+    if (it == runState.constEnd()) return false;
+    for (const PipelineStepState& st : *it)
+        if (st.status == QLatin1String("running")) return true;
+    return false;
+}
+
+bool PipelineCanvas::anyRunning() const
+{
+    if (!nodes) return false;
+    for (const PipelineNode& n : *nodes) if (nodeRunning(n)) return true;
+    return false;
 }
 
 void PipelineCanvas::drawRunMarks(QPainter& p, const PipelineNode& n)
@@ -1474,8 +1508,20 @@ PipelineDesignerPage::PipelineDesignerPage(QWidget* parent) : QWidget(parent)
 
     tbox->addSpacing(8);
 
-    applyBtn = new QPushButton(tr("▶  Apply Pipeline"));
-    applyBtn->setFixedWidth(150);
+    // Run Pipeline: ndm_start on the saved pipeline, its output in the console
+    runBtn = new QPushButton(tr("▶  Run Pipeline"));
+    runBtn->setObjectName(QStringLiteral("pipelineRun"));
+    runBtn->setFixedWidth(140);
+    runBtn->setToolTip(tr("Save the pipeline and run it (ndm_start).  What it prints is shown in the console\n"
+                          "below and kept in <session>.ndm.<name>.log.  The run goes on if ndmanager is closed."));
+    connect(runBtn, &QPushButton::clicked, this, [this]() { onRun(); });
+    tbox->addWidget(runBtn);
+
+    applyBtn = new QPushButton(tr("To Plugins list"));
+    applyBtn->setObjectName(QStringLiteral("pipelineApply"));
+    applyBtn->setToolTip(tr("Order the Plugins list as the graph runs and put the parameters edited here onto\n"
+                            "the plugins' pages (for plugins run by hand; a run of the pipeline does not need it)."));
+    applyBtn->setFixedWidth(120);
     applyBtn->setEnabled(false);
     setSheet(applyBtn,
         "QPushButton{background:#0d2240;border:1px solid #4a9eff;color:#4a9eff;"
@@ -1608,7 +1654,41 @@ PipelineDesignerPage::PipelineDesignerPage(QWidget* parent) : QWidget(parent)
     splitter->setStretchFactor(2, 0);
     splitter->setSizes({ 210, 600, 260 });
 
-    vbox->addWidget(splitter, 1);
+    // ── Console: what the run prints (the log file, followed) ────────────
+    auto* consoleBox = new QWidget;
+    auto* cbox = new QVBoxLayout(consoleBox);
+    cbox->setContentsMargins(0, 0, 0, 0);
+    cbox->setSpacing(0);
+    consoleTitle = new QLabel;
+    consoleTitle->setObjectName(QStringLiteral("pipelineConsoleTitle"));
+    setSheet(consoleTitle, "background:#0f1826;color:#4a6080;font-size:9px;letter-spacing:1px;"
+                           "padding:3px 10px;border-top:1px solid #1e2736;");
+    console = new QPlainTextEdit;
+    console->setObjectName(QStringLiteral("pipelineConsole"));
+    console->setReadOnly(true);
+    console->setTabChangesFocus(true);
+    console->setMaximumBlockCount(20000);
+    console->setLineWrapMode(QPlainTextEdit::NoWrap);
+    console->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
+    setSheet(console, "QPlainTextEdit{background:#080c12;color:#9fb3cc;border:none;font-size:11px;}");
+    cbox->addWidget(consoleTitle);
+    cbox->addWidget(console, 1);
+
+    auto* vsplit = new QSplitter(Qt::Vertical);
+    vsplit->setObjectName(QStringLiteral("pipelineConsoleSplit"));
+    vsplit->setHandleWidth(3);
+    vsplit->addWidget(splitter);
+    vsplit->addWidget(consoleBox);
+    vsplit->setStretchFactor(0, 1);
+    vsplit->setStretchFactor(1, 0);
+    vsplit->setSizes({ 620, 170 });
+    vbox->addWidget(vsplit, 1);
+
+    runTimer = new QTimer(this);
+    runTimer->setInterval(700);
+    connect(runTimer, &QTimer::timeout, this, [this]() { onRunTick(); });
+    runTimer->start();
+    refreshRunButton();
     styledDark = pipelineDark();
 }
 
@@ -2802,6 +2882,237 @@ const QVector<NdmParamLink>& ndmParamLinks()
 #include "parameterlinks.inc"
     };
     return s_links;
+}
+
+// ── Running the pipeline from the tab ───────────────────────────────────────
+// Run Pipeline starts `ndm_start <session>` as a process of its own, where it
+// would be typed, with what it prints appended to <session>.ndm.<name>.log
+// beside the pipeline file.  The console follows that file.  The run does not
+// belong to ndmanager: closing the window does not end it, and the log holds
+// every run.
+
+bool PipelineDesignerPage::runPlace(QString* dir, QString* stem, QString* name, QString* error) const
+{
+    static const QRegularExpression nameRe(QStringLiteral("^(.+)\\.ndm\\.([^.]+)\\.pipeline$"));
+    const QFileInfo fi(currentFile);
+    const QRegularExpressionMatch m = nameRe.match(fi.fileName());
+    if (currentFile.isEmpty() || !m.hasMatch()) {
+        if (error) *error = currentFile.isEmpty()
+            ? tr("The pipeline has no file yet: save it first (the session needs a file too).")
+            : tr("%1 is not named <session>.ndm.<name>.pipeline, so ndm_start would not find it: save it "
+                 "with Save.").arg(fi.fileName());
+        return false;
+    }
+    if (stem) *stem = m.captured(1);
+    if (name) *name = m.captured(2);
+    // where the session's parameter file is: beside the pipeline file, or --
+    // a pipeline file kept in the session directory -- one level up
+    QDir here = fi.absoluteDir();
+    auto has = [&m](const QDir& d) {
+        return d.exists(m.captured(1) + QStringLiteral(".yaml")) || d.exists(m.captured(1) + QStringLiteral(".yml"));
+    };
+    QDir up = here;
+    if (!has(here) && up.cdUp() && has(up)) here = up;
+    if (!has(here)) {
+        if (error) *error = tr("No %1.yaml beside %2: the session's parameter file must be saved there.")
+                                .arg(m.captured(1), fi.fileName());
+        return false;
+    }
+    if (dir) *dir = here.absolutePath();
+    return true;
+}
+
+QString PipelineDesignerPage::runLogFile() const
+{
+    QString stem, name;
+    if (!runPlace(nullptr, &stem, &name, nullptr)) return QString();
+    return QFileInfo(currentFile).absolutePath() + QLatin1Char('/') + stem + QStringLiteral(".ndm.") + name
+           + QStringLiteral(".log");
+}
+
+QStringList PipelineDesignerPage::runningNodes() const
+{
+    QStringList ids;
+    if (canvas)
+        for (const PipelineNode& n : nodes) if (canvas->nodeRunning(n)) ids << n.id;
+    return ids;
+}
+
+QString PipelineDesignerPage::consoleText() const
+{
+    return console ? console->toPlainText() : QString();
+}
+
+bool PipelineDesignerPage::runGoing() const
+{
+#ifdef Q_OS_UNIX
+    return runPid > 0 && ::kill(pid_t(runPid), 0) == 0;
+#else
+    return false;
+#endif
+}
+
+bool PipelineDesignerPage::startRun(QString* error)
+{
+    auto fail = [error](const QString& why) { if (error) *error = why; return false; };
+#ifndef Q_OS_UNIX
+    return fail(tr("Running the pipeline from ndmanager needs a Unix system; type ndm_start in a terminal."));
+#else
+    if (runGoing()) return fail(tr("The run started here is still going."));
+    QString dir, stem, name, why;
+    if (!runPlace(&dir, &stem, &name, &why)) return fail(why);
+    if (unsaved) return fail(tr("The pipeline has changes that are not saved: save it first."));
+    const QString tool = QStandardPaths::findExecutable(QStringLiteral("ndm_start"));
+    if (tool.isEmpty()) return fail(tr("ndm_start was not found on PATH (it is installed with the ndmanager plugins)."));
+    const QString log = runLogFile();
+
+    // The run, with a line before and after it; the colour codes ndm_start
+    // prints are taken out (the filter), so the log reads in any editor.  A
+    // stop (TERM to this shell) is passed on to ndm_start, which ends its step
+    // and releases the run lock; the shell waits for it and for the filter,
+    // then writes the last line.
+    static const char script[] =
+        "shopt -s extglob\n"
+        "{\n"
+        "  printf '==== %s  ndm_start %s  (pipeline %s) ====\\n' \"$(date '+%Y-%m-%d %H:%M:%S')\" \"$1\" \"$3\"\n"
+        "  tmp=$(mktemp -d) && mkfifo \"$tmp/out\" || exit 1\n"
+        "  ( trap '' TERM INT HUP\n"
+        "    while IFS= read -r line || [ -n \"$line\" ]; do printf '%s\\n' \"${line//$'\\e'\\[*([0-9;])m/}\"; done < \"$tmp/out\" ) &\n"
+        "  filter=$!\n"
+        "  \"$4\" \"$1\" > \"$tmp/out\" 2>&1 </dev/null &\n"
+        "  run=$!\n"
+        "  trap 'kill -TERM \"$run\" 2>/dev/null' TERM INT\n"
+        "  rc=0\n"
+        "  while kill -0 \"$run\" 2>/dev/null; do wait \"$run\"; rc=$?; done\n"
+        "  wait \"$filter\"\n"
+        "  rm -rf \"$tmp\"\n"
+        "  printf '==== %s  ended: exit %s ====\\n\\n' \"$(date '+%Y-%m-%d %H:%M:%S')\" \"$rc\"\n"
+        "} >> \"$2\" 2>&1\n";
+    QProcess process;
+    process.setProgram(QStringLiteral("bash"));
+    process.setArguments({ QStringLiteral("-c"), QString::fromLatin1(script), QStringLiteral("ndmanager-run"),
+                           stem, log, name, tool });
+    process.setWorkingDirectory(dir);
+    QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+    if (name == QLatin1String("default")) env.remove(QStringLiteral("NDM_PIPELINE"));
+    else env.insert(QStringLiteral("NDM_PIPELINE"), name);
+    process.setProcessEnvironment(env);
+    process.setStandardInputFile(QProcess::nullDevice());
+    process.setStandardOutputFile(QProcess::nullDevice());
+    process.setStandardErrorFile(QProcess::nullDevice());
+    qint64 pid = 0;
+    if (!process.startDetached(&pid) || pid <= 0) return fail(tr("The run could not be started (bash)."));
+    runPid = pid;
+    wasGoing = true;
+    refreshRunButton();
+    return true;
+#endif
+}
+
+void PipelineDesignerPage::stopRun()
+{
+#ifdef Q_OS_UNIX
+    // to the shell around ndm_start, which passes it on (startRun's script)
+    if (runGoing()) ::kill(pid_t(runPid), SIGTERM);
+#endif
+}
+
+void PipelineDesignerPage::tailLog()
+{
+    if (!console) return;
+    const QString log = runLogFile();
+    if (log != shownLog) {
+        // another pipeline file: its log, from near its end
+        shownLog = log;
+        console->clear();
+        logOffset = 0;
+        const qint64 size = QFileInfo(log).size();
+        if (!log.isEmpty() && size > 200000) {
+            QFile f(log);
+            if (f.open(QIODevice::ReadOnly) && f.seek(size - 200000)) {
+                f.readLine();                               // to a line's start
+                logOffset = f.pos();
+                console->appendPlainText(tr("[... the log's earlier part is in the file ...]"));
+            }
+        }
+        consoleTitle->setText(log.isEmpty() ? tr("CONSOLE")
+                                            : tr("CONSOLE  ·  %1").arg(QDir::toNativeSeparators(log)));
+    }
+    if (log.isEmpty()) return;
+    QFile f(log);
+    if (!f.open(QIODevice::ReadOnly)) return;
+    if (f.size() < logOffset) { console->clear(); logOffset = 0; }      // made anew
+    if (f.size() == logOffset || !f.seek(logOffset)) return;
+    QByteArray chunk = f.readAll();
+    // whole lines only while the run writes (a line, or a character, may be half there)
+    const int lastBreak = chunk.lastIndexOf('\n');
+    if (lastBreak < 0) return;
+    chunk.truncate(lastBreak + 1);
+    logOffset += chunk.size();
+    QString text = QString::fromUtf8(chunk);
+    text.chop(1);
+    console->appendPlainText(text);
+}
+
+void PipelineDesignerPage::refreshRunButton()
+{
+    if (!runBtn) return;
+    const bool going = runGoing();
+    runBtn->setText(going ? tr("■  Stop the run") : tr("▶  Run Pipeline"));
+    setSheet(runBtn, going
+        ? "QPushButton{background:#3a1010;border:1px solid #ef4444;color:#fca5a5;"
+          "font-size:11px;font-weight:bold;padding:4px 10px;border-radius:3px;}"
+          "QPushButton:hover{background:#4a1515;}"
+        : "QPushButton{background:#0d2240;border:1px solid #4a9eff;color:#7bc8ff;"
+          "font-size:11px;font-weight:bold;padding:4px 10px;border-radius:3px;}"
+          "QPushButton:hover{background:#143060;}");
+}
+
+void PipelineDesignerPage::onRunTick()
+{
+    tailLog();
+    const bool going = runGoing();
+    ++runTicks;
+    if (wasGoing && !going) {
+        // it ended: how, from the log's last line; the marks as they are now
+        wasGoing = false;
+        runPid = 0;
+        static const QRegularExpression ended(QStringLiteral("ended: exit (\\d+) ===="));
+        QRegularExpressionMatch last;
+        auto it = ended.globalMatch(consoleText());
+        while (it.hasNext()) last = it.next();
+        const int code = last.hasMatch() ? last.captured(1).toInt() : -1;
+        if (code == 0)       showNotice(tr("The run is over."), false, 15000);
+        else if (code == 12) showNotice(tr("The run paused at a gate: do what it waits for, release the gate, then run again."), false, 0);
+        else if (code == 130) showNotice(tr("The run was stopped."), false, 15000);
+        else                 showNotice(tr("The run ended with a failure (exit %1): see the console.").arg(code), true, 0);
+        refreshRunButton();
+        refreshRunStatus();
+    } else if (going && runTicks % 4 == 0) {
+        refreshRunStatus();            // the marks follow the run
+    }
+    if (canvas) {
+        if (canvas->anyRunning()) canvas->setRunPulse(runTicks % 2 == 0);
+        else canvas->setRunPulse(false);
+    }
+}
+
+void PipelineDesignerPage::onRun()
+{
+    if (runGoing()) {
+        if (QMessageBox::question(this, tr("Stop the run"),
+                tr("Stop the run?\n\nThe step that is running is ended; what it was writing is incomplete. "
+                   "The steps done stay done, and Run Pipeline goes on from there."),
+                QMessageBox::Yes | QMessageBox::Cancel, QMessageBox::Cancel) == QMessageBox::Yes)
+            stopRun();
+        return;
+    }
+    // what is on screen is what runs: saved first
+    if (unsaved || currentFile.isEmpty()) emit savePipelineRequested();
+    QString why;
+    if (!startRun(&why)) { showNotice(why, true, 0); return; }
+    showNotice(tr("Running: %1").arg(QFileInfo(currentFile).fileName()), false, 6000);
+    tailLog();
 }
 
 // ── Hover help of a parameter ───────────────────────────────────────────────

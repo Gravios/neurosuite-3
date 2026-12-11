@@ -579,8 +579,8 @@ added lands on the grid: on a multiple of 20 each way, half a grid square. Nodes
 moved stay where they are. The choice is kept between sessions; it is not part of the file.
 
 The toolbar carries a preset combo (Pipeline A / C / D / Full), **Top-down**, **Snap**, **Fit** and the zoom, **Save** / **Save As**
-buttons, an **Apply Pipeline** button (pushes the graph's order into the Plugins list, see
-below), and a **Clear** button, which empties the graph back to a fresh `ndm_start` root
+buttons, **Run Pipeline** and **To Plugins list** (see
+[below](#run-pipeline-save-to-plugins-list)), and a **Clear** button, which empties the graph back to a fresh `ndm_start` root
 and counts as an unsaved edit.
 
 ```
@@ -687,7 +687,7 @@ pauses the run until curation is done; its **Release gate** button releases ever
 gate that is waiting, in the gates of the pipeline on screen (`<session>.ndm.<name>.gates`, `<name>` from the file last loaded or saved; `default` before).
 
 Each node's own parameters reach its plugin when `ndm_start` runs a pipeline file. The
-Plugins tab (and **Apply**) still shows one entry per plugin, with the first node's values.
+Plugins tab (and **To Plugins list**) still shows one entry per plugin, with the first node's values.
 A conversion node (`ndm_ncs2dat`, …) runs once per raw piece of the session with its own
 parameters, and takes `overwrite` ([`ndm_start`](../ndmanager-plugins/commands/ndm_start.md),
 *Conversion steps*).
@@ -709,7 +709,7 @@ when `ndm_pipeline.py check` refuses OUT, as a save in the tab shows it.
 | Exactly one | The palette doesn't offer `ndm_start` and drops of a second are rejected; loading a file keeps its first `ndm_start` and drops any other (with its edges), with a warning |
 | Never deletable | Backspace/Delete are ignored when the root is selected |
 | Indegree 0 | Edge-completion refuses any drag that ends on the root (its input port is hidden); loading drops edges into it, with a warning |
-| First in the exported list | **Apply** puts `ndm_start` first, and the session file's `programs:` list is written in the Plugins list's order, so after Apply + save `programs[0]` is `ndm_start` |
+| First in the exported list | **To Plugins list** puts `ndm_start` first, and the session file's `programs:` list is written in the Plugins list's order, so after Apply + save `programs[0]` is `ndm_start` |
 
 The graph must also be acyclic: the canvas refuses an edge that closes a cycle, and loading a
 hand-edited file drops, in file order, each edge that would (`ndm_start` would otherwise skip
@@ -763,30 +763,43 @@ offers to save them; a Save As copy under another name leaves them unsaved, sinc
 file is still the old graph. Saving the session file (Ctrl+S) does **not** write the pipeline
 file.
 
-### Apply Pipeline vs Save Pipeline
+### Run Pipeline, Save, To Plugins list
 
-These are two separate actions:
+- **Run Pipeline** — saves the graph (as **Save** does) and runs it: `ndm_start` on the session,
+  from where it would be typed. What it prints is shown in the **console** under the canvas and
+  kept in `<session>.ndm.<name>.log` beside the pipeline file (`<name>` is `default` for the
+  session's pipeline); every run is added to that file, between a line with the time it began
+  and one with the time and exit status it ended with. While it runs:
+  - the node whose step is running has a bright outline, and the stage line and the marks on
+    the nodes follow the run;
+  - the button reads **Stop the run**. Stopping ends the step that is running (what it was
+    writing is incomplete) and releases the run's lock; the steps done stay done, and the next
+    Run Pipeline goes on from there.
 
-- **Apply Pipeline** — orders the Plugins list as the graph runs; the next document save
-  (Ctrl+S) writes that order to the session YAML's `programs:` block, with `ndm_start` first.
-  It does not throw away what the Plugins list holds:
-  - a plugin already in the Plugins list keeps its page — its tuned values, help text and
-    script; only parameters you edited in the node inspector since the last Apply are
-    written onto it;
+  The run is a process of its own: it goes on when ndmanager is closed, and the console of a
+  session opened later shows the log as far as it has got. A run that pauses at a gate ends
+  (the line above the canvas says so): do what the gate waits for, **Release gate**, and Run
+  Pipeline again. A run started in a terminal is shown by the marks and the outline too, but
+  only a run started here writes the log, and only that one can be stopped from here.
+
+- **Save** — writes the graph itself (positions, edges, each node's parameters) to the
+  `.pipeline` file. A run reads the steps, their order and their parameters from that file.
+
+- **To Plugins list** — orders the Plugins list as the graph runs and writes the parameters
+  edited in the inspector onto the plugins' pages; the next document save (Ctrl+S) writes that
+  to the session file's `programs:` block. A run of the pipeline does not need it: it is for
+  the plugins' own entries, which a plugin run by hand reads. It does not throw away what the
+  Plugins list holds:
+  - a plugin already in the Plugins list keeps its page; only parameters you edited in the node
+    inspector since the last time are written onto it;
   - a plugin new to the Plugins list gets a page with its node's values;
   - several nodes of one plugin type give one entry, at the first one's place;
   - plugins that are not in the graph, or only on disabled nodes, stay in the list after the
-    graph's plugins — their entries hold the parameter overrides those plugins read.
+    graph's plugins.
 
-- **Save Pipeline** — writes the graph itself (positions, edges, node params) to a
-  `.pipeline` file. Doesn't touch the session YAML or the Plugins list. The runtime
-  `ndm_start` reads the plugin *order* from this file directly.
-
-At run time every plugin reads its **parameters** from its entry in the session file's
-`programs:` block, never from the pipeline file — the node parameters in a pipeline file are
-only the designer's copy. So: change parameters in the Plugins list (or edit them in the node
-inspector and **Apply**), and save the session; design the order in the graph and **Save
-Pipeline**.
+`ndmanager --pipeline-links FILE run | run:nowait | marks | stop | wait | console` does the same
+without a window: start the run (and wait for its end), the nodes with a running step, stop it,
+what the console shows.
 
 ### Runtime behavior: `ndm_start` runs the pipeline file
 

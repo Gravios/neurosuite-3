@@ -33,6 +33,8 @@
 //Application specific include files
 #include "ndmanager.h"
 #include "pipelinedesignerpage.h"
+#include <QEventLoop>
+#include <QTimer>
 #include "focusaudit.h"
 #include <QDialog>
 #include <QDialogButtonBox>
@@ -138,6 +140,7 @@ int main(int argc, char **argv)
                        << "                          snap:on|off  move:<node>=<x>,<y> (Snap, and a drag)\n"
                        << "                          profile:<node>=<name> (the inspector's Profile)\n"
                        << "                          help:<node>.<param> (a field's hover help)\n"
+                       << "                          run  run:nowait  stop  wait  console  marks (Run Pipeline)\n"
                        << "  --data-management file [action ...]  the Data management page without a window:\n"
                        << "                          the session's directory structure, then each action\n"
                        << "                          (show, preview:<layout>, migrate:<layout>, preview-sync,\n"
@@ -276,6 +279,37 @@ int main(int argc, char **argv)
                 if (op.startsWith(QLatin1String("grab:"))) {     // the tab as drawn now, as PNG
                     page.resize(1500, 900);
                     page.grab().save(op.mid(5));
+                    continue;
+                }
+                if (op == QLatin1String("run") || op == QLatin1String("run:nowait") || op == QLatin1String("stop")
+                    || op == QLatin1String("wait") || op == QLatin1String("console") || op == QLatin1String("marks")) {
+                    // Run Pipeline without a window: run (start and wait for the end),
+                    // run:nowait, stop, wait, console (what the console shows), marks
+                    // (the nodes with a running step)
+                    QEventLoop loop;
+                    auto spin = [&loop](int ms) { QTimer::singleShot(ms, &loop, &QEventLoop::quit); loop.exec(); };
+                    if (op.startsWith(QLatin1String("run"))) {
+                        QString why;
+                        if (!page.startRun(&why)) {
+                            qWarning().noquote() << "ndmanager: " + why;
+                            return 1;
+                        }
+                    }
+                    if (op == QLatin1String("stop")) page.stopRun();
+                    if (op == QLatin1String("run") || op == QLatin1String("wait") || op == QLatin1String("stop")) {
+                        for (int k2 = 0; k2 < 600 && page.runGoing(); ++k2) spin(200);
+                        spin(1600);                        // the console's timer reads the last lines
+                    }
+                    if (op == QLatin1String("run:nowait")) spin(2500);
+                    if (op == QLatin1String("console")) {
+                        page.tailLog();
+                        for (const QString& line : page.consoleText().split(QLatin1Char('\n')))
+                            out << "console: " << line << "\n";
+                    }
+                    if (op == QLatin1String("marks")) {
+                        page.refreshRunStatus(true);
+                        out << "running: " << page.runningNodes().join(QLatin1Char(' ')) << "\n";
+                    }
                     continue;
                 }
                 if (op == QLatin1String("snap:on") || op == QLatin1String("snap:off")) {
