@@ -23,6 +23,8 @@ The file (written by ndmanager's Pipeline tab):
         rounds: 2
         nodes: [n3, n4, n5, n6, n7]
         table: {n5.thresholdFactor: ['4.5', '3.5']}   # a parameter per round
+    connectors: vertical              # optional, for ndmanager's drawing only:
+                                      # the graph runs downwards (not read here)
 
 A child of a multi-node inherits the row it hangs on as its context: a
 parameter value ${name} is replaced by the context's value (by nothing where

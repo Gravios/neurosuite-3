@@ -449,6 +449,7 @@ void PipelineCanvas::loadPreset(const QVector<QString>& types)
         n.id      = newId();
         n.type    = withRoot[i];
         n.pos     = QPointF(startX + i * stepX, startY);
+        if (vertical) n.pos = transposed(n.pos);
         n.enabled = true;
         if (def)
             for (const NdmParamDef& p : def->params)
@@ -521,6 +522,9 @@ QRectF PipelineCanvas::nodeRect(const PipelineNode& n) const
 QPointF PipelineCanvas::rowPort(const PipelineNode& n, int row) const
 {
     if (row <= 0 || row > n.rows.size()) return outPort(n);
+    // top-down: along the bottom edge, at its right end, in the rows' order
+    if (vertical)
+        return QPointF(n.pos.x() + NW - 14.f - 18.f * float(n.rows.size() - row), n.pos.y() + nodeHeight(n));
     return QPointF(n.pos.x() + NW, n.pos.y() + NH + ROWH * (float(row) - 0.5f));
 }
 
@@ -534,11 +538,13 @@ int PipelineCanvas::hitOutPort(const PipelineNode& n, const QPointF& w) const
 
 QPointF PipelineCanvas::outPort(const PipelineNode& n) const
 {
+    if (vertical) return QPointF(n.pos.x() + NW * 0.5f, n.pos.y() + nodeHeight(n));
     return QPointF(n.pos.x() + NW, n.pos.y() + NH * 0.5f);
 }
 
 QPointF PipelineCanvas::inPort(const PipelineNode& n) const
 {
+    if (vertical) return QPointF(n.pos.x() + NW * 0.5f, n.pos.y());
     return QPointF(n.pos.x(), n.pos.y() + NH * 0.5f);
 }
 
@@ -565,10 +571,14 @@ PipelineNode* PipelineCanvas::nodeAt(const QPointF& world)
 
 QPainterPath PipelineCanvas::edgePath(const QPointF& p1, const QPointF& p2) const
 {
+    // leaves the output's side and arrives against the input's: sideways
+    // (left to right), or downwards with the connectors on top and bottom
     const float dx = qAbs(float(p2.x() - p1.x())) * 0.55f + 60.f;
+    const float dy = qAbs(float(p2.y() - p1.y())) * 0.55f + 40.f;
+    const QPointF pull = vertical ? QPointF(0, dy) : QPointF(dx, 0);
     QPainterPath path;
     path.moveTo(p1);
-    path.cubicTo(p1 + QPointF(dx, 0), p2 - QPointF(dx, 0), p2);
+    path.cubicTo(p1 + pull, p2 - pull, p2);
     return path;
 }
 
@@ -781,6 +791,17 @@ void PipelineCanvas::drawNode(QPainter& p, const PipelineNode& n)
     for (int k = 1; k <= n.rows.size(); ++k) {
         p.setBrush(connecting && connectFrom == n.id && connectRow == k ? cs.accent : portFill);
         p.drawEllipse((rowPort(n, k)), PR * 0.75, PR * 0.75);
+    }
+    // top-down: the rows' ports are not beside their rows, so each is numbered
+    if (vertical && !n.rows.isEmpty()) {
+        QFont f = p.font();
+        f.setPixelSize(8);
+        p.setFont(f);
+        p.setPen(portBorder);
+        for (int k = 1; k <= n.rows.size(); ++k) {
+            const QPointF at = rowPort(n, k);
+            p.drawText(QRectF(at.x() - 8, at.y() - PR - 11, 16, 10), Qt::AlignCenter, QString::number(k));
+        }
     }
 
     // Root badge — small "ROOT" pill in the top-right corner of the
@@ -1390,6 +1411,14 @@ PipelineDesignerPage::PipelineDesignerPage(QWidget* parent) : QWidget(parent)
     zoomBtn->setFixedWidth(56);
     zoomBtn->setToolTip(tr("Zoom: Ctrl+wheel, + and -.  Click for 100 % (0)."));
     setSheet(zoomBtn, viewStyle);
+    verticalBtn = new QPushButton(tr("Top-down"));
+    verticalBtn->setObjectName(QStringLiteral("pipelineVertical"));
+    verticalBtn->setCheckable(true);
+    verticalBtn->setToolTip(tr("Connectors on the top and bottom of the nodes, for a tree that runs downwards.\n"
+                               "Switching turns the layout with them; switching back restores it."));
+    setSheet(verticalBtn, QString::fromLatin1(viewStyle)
+        + QStringLiteral("QPushButton:checked{background:#143060;border-color:#4a9eff;color:#7bc8ff;}"));
+    tbox->addWidget(verticalBtn);
     tbox->addWidget(fitBtn);
     tbox->addWidget(zoomBtn);
 
@@ -1538,6 +1567,15 @@ PipelineDesignerPage::PipelineDesignerPage(QWidget* parent) : QWidget(parent)
         zoomBtn->setText(QStringLiteral("%1 %").arg(qRound(z * 100.0)));
     });
     connect(fitBtn, &QPushButton::clicked, canvas, [this]() { canvas->fitToGraph(); canvas->setFocus(); });
+    connect(verticalBtn, &QPushButton::clicked, this, [this](bool on) {
+        setVerticalConnectors(on, true);
+        QSettings().setValue(QStringLiteral("PipelineDesigner/verticalConnectors"), on);
+        canvas->fitToGraph();
+        canvas->setFocus();
+        onGraphModified();
+    });
+    // a new graph starts the way the last one was switched
+    setVerticalConnectors(QSettings().value(QStringLiteral("PipelineDesigner/verticalConnectors"), false).toBool(), false);
     connect(zoomBtn, &QPushButton::clicked, canvas, [this]() {
         canvas->setZoom(1.0, QPointF(canvas->width() / 2.0, canvas->height() / 2.0));
         canvas->setFocus();
@@ -2218,6 +2256,7 @@ QImage PipelineDesignerPage::renderCanvas(const QSize& size)
     PipelineCanvas view;
     view.bind(&nodes, &edges, &loops);
     view.setRunState(runState);
+    view.setVertical(canvas && canvas->isVertical());
     view.resize(size);
     view.fitToGraph();                      // the whole graph, not its top-left part
     QImage img(size, QImage::Format_ARGB32);
@@ -2305,6 +2344,7 @@ void PipelineDesignerPage::setPrograms(const QList<ProgramInformation>& programs
         n.id      = canvas->allocateId();
         n.type    = prog.getProgramName();
         n.pos     = QPointF(startX + i * stepX, startY);
+        if (canvas->isVertical()) n.pos = PipelineCanvas::transposed(n.pos);
         n.enabled = true;
 
         // Load params from ProgramInformation (QMap<int,QStringList>{name,value,status})
@@ -2591,6 +2631,13 @@ void PipelineDesignerPage::onPaletteActivated(QTreeWidgetItem* item)
     n.id      = canvas->allocateId();
     n.type    = type;
     n.pos     = QPointF(x, y);
+    if (canvas->isVertical()) {
+        // below the lowest node instead of right of the last
+        double maxY = 0, atX = 80;
+        for (const PipelineNode& o : nodes)
+            if (o.pos.y() >= maxY) { maxY = o.pos.y(); atX = o.pos.x(); }
+        n.pos = nodes.isEmpty() ? PipelineCanvas::transposed(n.pos) : QPointF(atX, maxY + PipelineCanvas::NH + 64.0);
+    }
     n.enabled = true;
     if (def)
         for (const NdmParamDef& p : def->params)
@@ -3173,6 +3220,20 @@ void PipelineDesignerPage::refreshLinkMarks()
     }
 }
 
+void PipelineDesignerPage::setVerticalConnectors(bool on, bool moveNodes)
+{
+    if (!canvas) return;
+    if (moveNodes && on != canvas->isVertical())
+        for (PipelineNode& n : nodes) n.pos = PipelineCanvas::transposed(n.pos);
+    canvas->setVertical(on);
+    if (verticalBtn) verticalBtn->setChecked(on);
+}
+
+bool PipelineDesignerPage::verticalConnectors() const
+{
+    return canvas && canvas->isVertical();
+}
+
 QStringList PipelineDesignerPage::nodeParameterLines() const
 {
     QStringList lines;
@@ -3430,6 +3491,7 @@ def main(path):
                                   allow_unicode=True, width=1 << 30).strip()
 
         out = {'nodes': [], 'edges': []}
+        out['connectors'] = text(get(root, 'connectors')) if get(root, 'connectors') is not None else ''
         seq = get(root, 'nodes')
         for n in (seq.value if isinstance(seq, yaml.SequenceNode) else []):
             if not isinstance(n, yaml.MappingNode):
@@ -3564,6 +3626,10 @@ bool PipelineDesignerPage::savePipelineFile(const QString& path, QString* error,
         out << kGeneratedHeader[1] << "\n";
     }
     out << "\n";
+
+    // Connectors top and bottom: the positions below are of a graph that
+    // runs downwards (not written for one that runs sideways).
+    if (canvas && canvas->isVertical()) out << "connectors: vertical\n\n";
 
     // Nodes ──────────────────────────────────────────────────────────────
     out << "nodes:\n";
@@ -3923,6 +3989,8 @@ bool PipelineDesignerPage::readPipelineFile(const QString& path, QString* error)
     nodes = newNodes;
     edges = newEdges;
     loops = newLoops;
+    // the file says which way its graph runs; one that does not runs sideways
+    setVerticalConnectors(jdoc.object().value(QLatin1String("connectors")).toString() == QLatin1String("vertical"), false);
     if (canvas) {
         canvas->resetInteraction();
         canvas->reserveIds();   // new nodes must not reuse the file's ids

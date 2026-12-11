@@ -525,7 +525,16 @@ vertically, **Shift+wheel** horizontally; **Ctrl+wheel** zooms about the cursor,
 about the centre. **Fit** in the toolbar (key **F**) shows the whole graph again; the button
 beside it shows the zoom and sets 100 % when clicked (key **0**).
 
-The toolbar carries a preset combo (Pipeline A / C / D / Full), **Fit** and the zoom, **Save** / **Save As**
+**Top-down.** A node has its input on the left and its output on the right, for a graph that
+runs sideways. **Top-down** in the toolbar puts them on the top and the bottom instead, for a tree
+that runs downwards, and turns the layout with them: every node goes from (x, y) to
+(2.5 y, x / 2.5), so a chain that ran left to right runs top to bottom, and switching back puts
+every node where it was. The outputs of a multi-node's rows are then at the right end of its
+bottom edge, numbered as the rows are. The file keeps the choice (`connectors: vertical`; a
+graph that runs sideways has no such line), and a new graph starts the way the switch was last
+set. `ndm_start` does not read it.
+
+The toolbar carries a preset combo (Pipeline A / C / D / Full), **Top-down**, **Fit** and the zoom, **Save** / **Save As**
 buttons, an **Apply Pipeline** button (pushes the graph's order into the Plugins list, see
 below), and a **Clear** button, which empties the graph back to a fresh `ndm_start` root (its
 flags reset to their defaults) and counts as an unsaved edit.

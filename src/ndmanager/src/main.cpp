@@ -131,6 +131,7 @@ int main(int argc, char **argv)
                        << "                          follow:<node>.<param>  save:<file>; through the\n"
                        << "                          inspector: type:<node>.<param>=<value>\n"
                        << "                          take:<node>.<param>  inspect:<node>  grab:<png>\n"
+                       << "                          vertical:on|off (the Top-down switch)\n"
                        << "                          (no window)\n"
                        << "  --sdiff-pattern file.probe [min max nearest]\n"
                        << "                          print each shank's difference pattern, with the probe\n"
@@ -246,6 +247,11 @@ int main(int argc, char **argv)
                 if (op.startsWith(QLatin1String("grab:"))) {     // the tab as drawn now, as PNG
                     page.resize(1500, 900);
                     page.grab().save(op.mid(5));
+                    continue;
+                }
+                if (op == QLatin1String("vertical:on") || op == QLatin1String("vertical:off")) {
+                    // the toolbar's Top-down switch: the connectors, and the layout with them
+                    page.setVerticalConnectors(op.endsWith(QLatin1String("on")), true);
                     continue;
                 }
                 if (!page.editLinked(op, &said)) {

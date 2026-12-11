@@ -262,6 +262,15 @@ public:
      *  100 %) and centre it.  The fit is kept across resizes until the view
      *  is panned or zoomed by hand. */
     void fitToGraph();
+    /** Connectors on the top and bottom of a node (a vertical tree) instead
+     *  of left and right.  The ports of a multi-node's rows are then at the
+     *  right end of its bottom edge, numbered. */
+    void setVertical(bool on) { vertical = on; update(); }
+    bool isVertical() const { return vertical; }
+    /** A node position of the left-to-right layout as its place in the
+     *  top-to-bottom one, and back (the same mapping both ways): a node is
+     *  wider than high, so steps across shrink and steps down widen. */
+    static QPointF transposed(const QPointF& pos) { return QPointF(pos.y() * 2.5, pos.x() / 2.5); }
     /** The nodes and loop frames, in world coordinates (null when empty). */
     QRectF graphRect() const;
 
@@ -399,6 +408,7 @@ private:
 
     // edge bezier path (drawn in world coords, under the painter's transform)
     QPainterPath edgePath(const QPointF& p1, const QPointF& p2) const;
+    bool vertical = false;
 };
 
 // ── PipelineDesignerPage ──────────────────────────────────────────────────────
@@ -480,6 +490,12 @@ public:
     /** Selects node number @p index (in file order) and shows it in the
      *  inspector, as a click on it does; false when there is none. */
     bool inspectNodeAt(int index);
+
+    /** Connectors top and bottom (true) or left and right; @p moveNodes also
+     *  turns the layout (PipelineCanvas::transposed).  Kept in the pipeline
+     *  file (`connectors: vertical`) and, for new graphs, in the settings. */
+    void setVerticalConnectors(bool on, bool moveNodes);
+    bool verticalConnectors() const;
 
     /** Where the linked parameter @p param of node @p nodeId stands;
      *  @p without leaves one edge out of the graph. */
@@ -628,6 +644,7 @@ private:
     QVector<QLineEdit*> paramEdits;
     /** The note under the parameters: how many do not apply (and the link
      *  that shows them, dimmed). */
+    QPushButton* verticalBtn = nullptr;
     QLabel* inspHiddenNote = nullptr;
     /** Per parameter row of the inspector: its label, and the "take the
      *  value of the step before" action of a linked parameter (else null). */

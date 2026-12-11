@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [Pipeline tab: connectors on top and bottom (Top-down)](#2026-12-10--pipeline-tab-connectors-on-top-and-bottom-top-down) |
 | 2026-12-10 | [Pipeline tab: parameters follow the steps before](#2026-12-10--pipeline-tab-parameters-follow-the-steps-before) |
 | 2026-12-10 | [Difference patterns per probe, by distance between sites](#2026-12-10--difference-patterns-per-probe-by-distance-between-sites) |
 | 2026-12-10 | [Spike Groups: a button for ready-made difference patterns](#2026-12-10--spike-groups-a-button-for-ready-made-difference-patterns) |
@@ -598,6 +599,21 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — Pipeline tab: connectors on top and bottom (Top-down)
+
+The Pipeline tab can draw the graph as a tree that runs downwards.
+
+- **Top-down** in the toolbar puts a node's input on its top edge and its output on its bottom
+  edge (instead of left and right) and turns the layout with them: every node goes from (x, y) to
+  (2.5 y, x / 2.5). Switching back puts every node where it was.
+- The outputs of a multi-node's rows are then at the right end of its bottom edge, numbered.
+- The pipeline file keeps the choice (`connectors: vertical`; a graph that runs sideways has no
+  such line, so existing files are unchanged); a new graph starts the way the switch was last set.
+  `ndm_start` does not read the line.
+- New nodes from the palette go below the lowest node in a top-down graph.
+- Test: `test_pipeline_vertical_connectors.py`.
+
 
 ## 2026-12-10 — Pipeline tab: parameters follow the steps before
 
