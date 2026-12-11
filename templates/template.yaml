@@ -4343,3 +4343,287 @@ programs:
       - name: intrachunk.off_thr_pyr
         value: ''
         status: Optional
+    help: |-
+      fiber-kit's sorting pipeline, run for every spike group of the session
+      (ndm_fiber-kit; its own command line is fiber-pipeline). It reads the
+      waveforms and features the steps before it wrote: the standard and the
+      stderiv .spk, and the stderivex features (ndm_pca with method stderivex).
+
+      CONFIGURATION
+
+      # profile
+
+      base, exp, best, klusters, or the path of a profile file: the session's
+      fiber-kit configuration is written from that profile, as profileFile, and
+      the run reads it. Empty: nothing is written, and fiber-kit.yaml in the
+      session directory is read if it is there.
+
+      # profileOverrides
+
+      Settings applied on top of the profile, NAME=value separated by semicolons
+      (FK_SESSION_RKK_DIMS=9; FK_AUTO_TUNE=off).
+
+      # profileFile
+
+      The configuration file written from the profile, beside the session file
+      (default fiber-kit.yaml). Give each node of a pipeline its own (fiber-
+      kit-r2.yaml) when several run with different profiles.
+
+      # profileUpdate
+
+      auto (default): the file is rewritten when the profile, the overrides or the
+      fiber-kit release changed, and one edited by hand is left alone. force:
+      always rewritten. never: only a missing one is written.
+
+      INTRACHUNK STAGE
+
+      The knobs of fiber-kit's intrachunk stage (the merge of fragments within a
+      chunk), as fiber-kit 0.106.2 describes them. Each is also the environment
+      variable named with it. The stage has not been in the plan of fiber-kit's
+      shipped profiles since 0.52, so these values matter only with a profile
+      whose plan runs it.
+
+      # intrachunk.gate
+
+      Shape gate: cosine|mmd|kcov|cfiber|band (default band: energy-scaled
+      median+/-sigma overlap). One of: cosine, mmd, kcov, cfiber, band. fiber-kit:
+      FK_INTRA_GATE.
+
+      # intrachunk.cos_thr
+
+      Cosine recall prefilter. fiber-kit: FK_INTRA_COS_THR.
+
+      # intrachunk.off_thr
+
+      Inter-channel offset RMS gate (samples). fiber-kit: FK_INTRA_OFF_THR.
+
+      # intrachunk.depth_gate
+
+      Depth gate (um). fiber-kit: FK_INTRA_DEPTH_GATE.
+
+      # intrachunk.amp_gate
+
+      Absolute log-amplitude (energy) gate, natural log; ln(3)=1.1 -> 3x (0=off).
+      fiber-kit: FK_INTRA_AMP_GATE.
+
+      # intrachunk.amp_band_gap
+
+      Post-linkage amplitude-band partition (0=off): split a unit's atoms where
+      the sorted log2 CEILING gap exceeds this. Ceilings = median best-channel p2p
+      of each atom's top AMP_BAND_TOP fraction on the raw .spk.standard -- the un-
+      adapted top of the adaptation ladder -- so the same-cell tolerance is tight
+      (~1.3x = 0.33 log2 measured) where whole-cluster amplitude is adaptation-
+      confounded (the 3x amp_gate). Covers EVERY linkage incl. 'ms', which carries
+      no pairwise amplitude gate at all. 0.4 measured best on g6 (+2.6pp GT
+      purity, completeness unchanged). Inert without .spk.standard. fiber-kit:
+      FK_INTRA_AMP_BAND_GAP.
+
+      # intrachunk.amp_band_top
+
+      Top fraction of an atom's spikes (by best-channel p2p) defining its ceiling.
+      fiber-kit: FK_INTRA_AMP_BAND_TOP.
+
+      # intrachunk.amp_band_min
+
+      Min atom spikes to ANCHOR a band; smaller atoms attach to the nearest band.
+      fiber-kit: FK_INTRA_AMP_BAND_MIN.
+
+      # intrachunk.recut_gate
+
+      Post-linkage median-residual KlustaKwik denoise of every unit: '' off | all
+      | dip | giqr. 'all' recuts every unit >= RECUT_MIN_SPK (surveyed g6: 40
+      units improved GT purity >2pp, none hurt -- kk's model selection + the
+      component floor are the quality control at UNIT level, but chain-scored
+      'all' over-splits drifting cells: ARI 0.188 -> 0.144). 'giqr' (own-gain IQR)
+      is the measured sweet spot -- it recuts only amplitude-impure units: +4.3pp
+      GT purity with ARI UP (0.190), vs 'dip' +2.5pp/0.189 and 'all' +5.7pp at
+      heavy ARI/completeness cost (terminal pre-curation use only). One of: , all,
+      dip, giqr. fiber-kit: FK_INTRA_RECUT.
+
+      # intrachunk.recut_dims
+
+      Residual-PCA features fed to the recut KlustaKwik round. fiber-kit:
+      FK_INTRA_RECUT_DIMS.
+
+      # intrachunk.recut_rounds
+
+      Max recut passes per unit lineage (products are re-tested -- the curator's
+      double round). fiber-kit: FK_INTRA_RECUT_ROUNDS.
+
+      # intrachunk.recut_min_n
+
+      Min spikes for a recut component to become a unit; smaller components and
+      kk's noise bucket shed to reserve. fiber-kit: FK_INTRA_RECUT_MIN_N.
+
+      # intrachunk.recut_min_spk
+
+      Min unit spikes to attempt a recut. fiber-kit: FK_INTRA_RECUT_MIN_SPK.
+
+      # intrachunk.recut_alpha
+
+      Gate 'dip': Hartigan dip p on the residual PCs below this = recut. fiber-
+      kit: FK_INTRA_RECUT_ALPHA.
+
+      # intrachunk.recut_giqr
+
+      Gate 'giqr': own-gain IQR above this = recut. fiber-kit:
+      FK_INTRA_RECUT_GIQR.
+
+      # intrachunk.refrac_ceiling
+
+      Reject merge if combined 2ms-ISI violation > this percent (empty=off).
+      fiber-kit: FK_INTRA_REFRAC_CEILING.
+
+      # intrachunk.pre_merge_cos
+
+      Pre-collapse obvious mutual-NN pairs at cosine>=this (0=off). fiber-kit:
+      FK_INTRA_PRE_MERGE_COS.
+
+      # intrachunk.n_iter
+
+      Iterate group->re-estimate->regroup this many passes (1=single pass); >1
+      keeps the tight gate but re-merges DENOISED units across passes,
+      consolidating over-split fragments a single pass leaves. Early-converges
+      when a pass merges nothing (g5: 5 -> ~1124). Left at 1 in production; the
+      exp config opts in (FK_INTRA_ITER). fiber-kit: FK_INTRA_ITER.
+
+      # intrachunk.linkage
+
+      Complete|dynamic|ms|kk. One of: complete, dynamic, ms, kk. fiber-kit:
+      FK_INTRA_LINKAGE.
+
+      # intrachunk.kk_dims
+
+      Kk linkage (MW-cluster + median-residual KlustaKwik): PCs of the median-
+      residual waveform used to split within each MW group (0 or >=ncol = all).
+      Reduced dims keep the split sensitive to the dominant between-cell
+      deviation. fiber-kit: FK_INTRA_KK_DIMS.
+
+      # intrachunk.kk_mw_thr
+
+      Kk linkage: median-waveform grouping cut = 1 - cosine; atoms whose windowed
+      median waveforms are within this cosine distance group together (complete-
+      linkage, so EVERY pair must be within it). 0.10 -> group only atoms with
+      median-waveform cosine >= 0.90. Lower = stricter grouping (less merging);
+      this wall is what prevents pooling distinct cells. fiber-kit:
+      FK_INTRA_KK_MW_THR.
+
+      # intrachunk.kk_win
+
+      Kk linkage: half-window (samples each side of the peak) the waveform is
+      cropped to BEFORE the median-waveform cosine and the median-residual SVD --
+      focuses both on the peak region and drops the flat baseline tails
+      (validated: cleaner refractory than the full 42-sample window). fiber-kit:
+      FK_INTRA_KK_WIN.
+
+      # intrachunk.kk_min_size
+
+      Kk linkage: KlustaKwik min cluster size for the within-group split. fiber-
+      kit: FK_INTRA_KK_MIN_SIZE.
+
+      # intrachunk.kk_big
+
+      Kk linkage: atoms with >= this many spikes are 'big' (kept as grouping
+      anchors); smaller atoms are folded into the nearest big atom by gated
+      median-waveform cosine, or reserved if none matches. fiber_stochastic emits
+      mostly tiny atoms, so this fold is what brings the singles into the fold and
+      prevents the over-split. fiber-kit: FK_INTRA_KK_BIG.
+
+      # intrachunk.kk_fold_thr
+
+      Kk linkage: a small atom folds into the nearest big atom only if their
+      windowed median-waveform cosine >= this; else it goes to the reserve (id 1).
+      This gate is the reject option a Mahalanobis assignment lacks -- a tiny
+      fragment of a real cell folds in, a tiny distinct/noise atom stays out
+      (holds zero false-merge). fiber-kit: FK_INTRA_KK_FOLD_THR.
+
+      # intrachunk.kk_strip
+
+      Kk linkage: per-channel polynomial-coefficient contamination strip run after
+      the split (0 = off, 1 = on; ON by default). Fits each spike's per-channel
+      waveform with a Legendre polynomial (smooths per-sample stderiv noise into
+      stable coeffs) and moves robust-z outlier spikes to the reserve. Cleans most
+      contaminated units while keeping clean units usable (raw per-sample strips
+      cannot -- stderiv self-correlation ~0.6 drowns the signal). fiber-kit:
+      FK_INTRA_KK_STRIP.
+
+      # intrachunk.kk_strip_deg
+
+      Kk linkage: Legendre polynomial degree for the per-channel strip (validated:
+      4 best; 3 under-cleans, 5 over-strips). fiber-kit: FK_INTRA_KK_STRIP_DEG.
+
+      # intrachunk.kk_strip_z
+
+      Kk linkage: robust-z (MAD-scaled) threshold on the per-channel polynomial
+      coefficients; a spike is a per-channel outlier if any coefficient exceeds
+      this. fiber-kit: FK_INTRA_KK_STRIP_Z.
+
+      # intrachunk.kk_strip_maxbad
+
+      Kk linkage: a spike is stripped to the reserve if it is a polynomial-coeff
+      outlier on MORE than this many signal channels (0 = strictest). fiber-kit:
+      FK_INTRA_KK_STRIP_MAXBAD.
+
+      # intrachunk.align_lag
+
+      Merge-time best-lag half-window, NATIVE samples (0=off). fiber-kit:
+      FK_INTRA_ALIGN_LAG.
+
+      # intrachunk.align_upsample
+
+      Cubic-spline upsampling factor for the align-lag search. fiber-kit:
+      FK_INTRA_ALIGN_UPSAMPLE.
+
+      # intrachunk.cfiber_q
+
+      Cfiber self-calibration quantile. fiber-kit: FK_INTRA_CFIBER_Q.
+
+      # intrachunk.cfiber_null
+
+      Cfiber split-half null basis: order|energy. One of: order, energy. fiber-
+      kit: FK_INTRA_CFIBER_NULL.
+
+      # intrachunk.band_thr
+
+      Gate='band': min energy-scaled median+/-sigma band-overlap IoU to merge
+      (empty -> 0.5). fiber-kit: FK_INTRA_BAND_THR.
+
+      # intrachunk.cfiber_thr_floor
+
+      Absolute floor on the self-calibrated cfiber threshold (0=off). fiber-kit:
+      FK_INTRA_CFIBER_THR_FLOOR.
+
+      # intrachunk.sig_cap
+
+      Per-fragment spikes for the mean template (empty = no cap). fiber-kit:
+      FK_INTRA_SIG_CAP.
+
+      # intrachunk.warp_thr
+
+      Group-delay WARP coherence gate (Omlor-Giese): merge only if the cross-
+      channel correlation of the two fragments' per-channel group-delay profiles
+      >= this. Same-neuron warps cohere; co-located different cells anti-
+      correlate. Group-delay is noisy at low spike count -> use LOW (~0.3).
+      empty=off. fiber-kit: FK_INTRA_WARP_THR.
+
+      # intrachunk.warp_resid_thr
+
+      Single-channel warp-incongruity SUB-GATE (layers on warp_thr): among
+      already-coherent pairs (corr>=0.85), veto if any ONE centroid-range
+      channel's group-delay residual (Theil-Sen line) > this many samples -- a
+      strong-channel-masked different source. g5 knee ~1.0. empty=off. fiber-kit:
+      FK_INTRA_WARP_RESID_THR.
+
+      # intrachunk.off_thr_int
+
+      DUAL gate: offset RMS threshold for suspected INTERNEURON pairs (narrow
+      trough-to-peak). Fast cells have stable offsets (~0.23) so off_thr=1.0 is
+      inert; tighten to ~0.5. Needs raw .spk for cell-typing. empty=off (use
+      off_thr). fiber-kit: FK_INTRA_OFF_THR_INT.
+
+      # intrachunk.off_thr_pyr
+
+      DUAL gate: offset RMS threshold for suspected PYRAMIDAL pairs (wide trough-
+      to-peak); ~1.0. Set BOTH off_thr_int and off_thr_pyr to enable the dual
+      gate; mixed pairs use the stricter. empty=off. fiber-kit:
+      FK_INTRA_OFF_THR_PYR.

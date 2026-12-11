@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [Template: help text for the ndm_fiber-kit block](#2026-12-10--template-help-text-for-the-ndm_fiber-kit-block) |
 | 2026-12-10 | [ndmanager: a Data management page (the session's directory structure)](#2026-12-10--ndmanager-a-data-management-page-the-sessions-directory-structure) |
 | 2026-12-10 | [ndmanager: no crash when the Pipeline tab closes while ndm status is asked](#2026-12-10--ndmanager-no-crash-when-the-pipeline-tab-closes-while-ndm-status-is-asked) |
 | 2026-12-10 | [Pipeline tab: a Profile drop-down fills in the parameters that belong together](#2026-12-10--pipeline-tab-a-profile-drop-down-fills-in-the-parameters-that-belong-together) |
@@ -608,6 +609,16 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — Template: help text for the ndm_fiber-kit block
+
+The session template's `ndm_fiber-kit` block has help text.
+
+- A section for each of its 44 parameters: the four profile parameters (`profile`,
+  `profileOverrides`, `profileFile`, `profileUpdate`) and the 40 `intrachunk.*` knobs, the knobs as
+  fiber-kit 0.106.2 describes them, with the name of the fiber-kit setting each one is.
+- The Plugins page shows it as the plugin's help; every parameter of the palette now has a section.
+
 
 ## 2026-12-10 — ndmanager: a Data management page (the session's directory structure)
 
