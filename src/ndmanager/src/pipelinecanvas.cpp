@@ -389,6 +389,7 @@ void PipelineCanvas::drawGrid(QPainter& p)
 
 void PipelineCanvas::drawLoops(QPainter& p)
 {
+    roundBadges.clear();
     if (!loops) return;
     for (const PipelineLoop& l : *loops) {
         const QRectF wr = loopRect(l);
@@ -404,7 +405,36 @@ void PipelineCanvas::drawLoops(QPainter& p)
         p.setPen(tc(QColor(0xcb, 0xd5, 0xe1)));
         p.drawText(QRectF(r.x() + 10, r.y() + 3, r.width() - 20, 14), Qt::AlignLeft | Qt::AlignVCenter,
                    tr("⟳ loop %1 · %n round(s)", nullptr, l.rounds).arg(l.id));
+        // The round badges, right in the frame's head: "all", "r1", "r2" ...  A
+        // click shows that round's values in the inspector, to read and to edit.
+        const int shown = loopRound(l.id);
+        QFontMetricsF fm(f);
+        double x = r.right() - 10;
+        for (int k = l.rounds; k >= 0; --k) {
+            const QString label = k == 0 ? tr("all") : QStringLiteral("r%1").arg(k);
+            const double w = fm.horizontalAdvance(label) + 10;
+            x -= w;
+            const QRectF b(x, r.y() + 3, w, 13);
+            const bool on = (k == shown);
+            p.setPen(QPen(tc(on ? QColor(0x4a, 0x9e, 0xff) : QColor(0x4a, 0x55, 0x68)), 1));
+            p.setBrush(on ? tc(QColor(0x14, 0x30, 0x60)) : tc(QColor(0x13, 0x1e, 0x2d)));
+            p.drawRoundedRect(b, 6, 6);
+            p.setPen(tc(on ? QColor(0xe2, 0xe8, 0xf0) : QColor(0x94, 0xa3, 0xb8)));
+            p.drawText(b, Qt::AlignCenter, label);
+            roundBadges.append({ b, l.id, k });
+            x -= 4;
+        }
     }
+}
+
+void PipelineCanvas::setLoopRound(const QString& loopId, int round)
+{
+    if (round < 0) return;
+    if (shownRound.value(loopId, 0) == round) return;
+    if (round == 0) shownRound.remove(loopId);
+    else shownRound.insert(loopId, round);
+    update();
+    emit loopRoundChanged(loopId, round);
 }
 
 void PipelineCanvas::drawEdge(QPainter& p, const PipelineEdge& e, bool selected)
@@ -804,6 +834,12 @@ void PipelineCanvas::mousePressEvent(QMouseEvent* ev)
     }
 
     if (ev->button() == Qt::LeftButton) {
+        // a round badge of a loop: show that round (another click on it: every round again)
+        for (const RoundBadge& b : std::as_const(roundBadges))
+            if (b.rect.contains(world)) {
+                setLoopRound(b.loop, b.round == loopRound(b.loop) && b.round > 0 ? 0 : b.round);
+                return;
+            }
         // Check output ports first
         for (PipelineNode& n : *nodes) {
             const int port = hitOutPort(n, world);

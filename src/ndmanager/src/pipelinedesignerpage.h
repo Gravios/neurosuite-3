@@ -370,6 +370,8 @@ private:
      *  says what was entered; the handlers here change the model. */
     class PipelineInspector* inspector = nullptr;
     void onTakeUpstream(const QString& param);
+    /** Round <inspector's round>'s value of a node's parameter, in its loop's table. */
+    void setRoundValue(const QString& nodeId, const QString& param, const QString& value);
 
     // inspector widgets
     QPushButton* verticalBtn = nullptr;

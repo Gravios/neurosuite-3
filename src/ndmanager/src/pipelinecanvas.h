@@ -163,6 +163,8 @@ signals:
     void edgeAdded(const QString& from, const QString& to);
     /** The zoom changed (the toolbar shows it). */
     void zoomChanged(double zoom);
+    /** A loop's round badge was clicked: @p round of loop @p loopId is shown (0 = every round). */
+    void loopRoundChanged(const QString& loopId, int round);
 
 protected:
     bool event(QEvent*) override;      // tooltips: a node's steps and their state
@@ -192,6 +194,10 @@ public:
     QString allocateId();
 
     /** Programmatically select a node by id and update the display. */
+    /** The round of a loop the canvas and the inspector show (0 = every round, the node's own values). */
+    int  loopRound(const QString& loopId) const { return shownRound.value(loopId, 0); }
+    /** Show round @p round of the loop (its badge highlighted); emits loopRoundChanged. */
+    void setLoopRound(const QString& loopId, int round);
     void selectNode(const QString& id) {
         selNodeId  = id;
         selEdgeKey.clear();
@@ -209,6 +215,10 @@ private:
     QString selEdgeKey;   // "fromId→toId"
     PipelineRunState runState;
     void drawRunMarks(QPainter& p, const PipelineNode& n);
+    /** The round badges of each loop, in world coordinates, as last drawn: (rect, loop, round). */
+    struct RoundBadge { QRectF rect; QString loop; int round; };
+    QVector<RoundBadge> roundBadges;
+    QHash<QString, int> shownRound;
 
     // drag state
     QString  dragId;

@@ -419,6 +419,13 @@ PipelineDesignerPage::PipelineDesignerPage(QWidget* parent)
     inspector = new PipelineInspector(&graph);
     inspector->setSources([this](const QString& nodeId, const QString& param) { return linkState(nodeId, param); },
                           [this](const PipelineNode& n) { return profileOf(n); });
+    inspector->setRoundSource([this](const QString& loopId) { return canvas ? canvas->loopRound(loopId) : 0; });
+    // a loop's round badge: the inspected node of that loop shows that round's values
+    connect(canvas, &PipelineCanvas::loopRoundChanged, this, [this](const QString& loopId, int) {
+        if (inspectedId.isEmpty()) return;
+        for (const PipelineLoop& l : std::as_const(loops))
+            if (l.id == loopId && l.nodes.contains(inspectedId)) populateInspector(inspectedId);
+    });
     connect(inspector, &PipelineInspector::paramsEdited,   this, &PipelineDesignerPage::onParamEdited);
     connect(inspector, &PipelineInspector::enabledToggled, this, &PipelineDesignerPage::onEnabledToggled);
     connect(inspector, &PipelineInspector::flowEdited,     this, &PipelineDesignerPage::onFlowEdited);
@@ -596,6 +603,34 @@ void PipelineDesignerPage::refreshLinkMarks()          { inspector->refreshLinkM
 void PipelineDesignerPage::refreshProfile()            { inspector->refreshProfile(); }
 void PipelineDesignerPage::updateParamApplicability()  { inspector->updateParamApplicability(); }
 void PipelineDesignerPage::populateFlow(const PipelineNode& n) { inspector->populateFlow(n); }
+
+void PipelineDesignerPage::setRoundValue(const QString& nodeId, const QString& param, const QString& value)
+{
+    // Round r's value of a node's parameter, in its loop's table: an entry is
+    // made with the node's value in every round, then round r's set.  An entry
+    // whose rounds all have the node's value again says nothing: it goes.
+    const int r = inspector->round();
+    QString own;
+    for (const PipelineNode& n : std::as_const(nodes))
+        if (n.id == nodeId)
+            for (const auto& pv : n.params) if (pv.first == param) own = pv.second;
+    for (PipelineLoop& l : loops) {
+        if (l.id != inspector->roundLoop() || !l.nodes.contains(nodeId) || r < 1 || r > l.rounds) continue;
+        const QString key = nodeId + QLatin1Char('.') + param;
+        int at = -1;
+        for (int i = 0; i < l.table.size(); ++i) if (l.table[i].first == key) at = i;
+        if (at < 0) {
+            l.table.append({ key, QStringList(QVector<QString>(l.rounds, own).toList()) });
+            at = int(l.table.size()) - 1;
+        }
+        QStringList& vals = l.table[at].second;
+        while (vals.size() < l.rounds) vals << own;
+        vals[r - 1] = value;
+        bool allOwn = true;
+        for (const QString& v : std::as_const(vals)) if (v != own) allOwn = false;
+        if (allOwn) l.table.removeAt(at);
+    }
+}
 
 void PipelineDesignerPage::onTakeUpstream(const QString& name)
 {
@@ -844,6 +879,15 @@ void PipelineDesignerPage::onParamEdited()
     if (edits.isEmpty()) return;
     if (askingEdit) return;                // the field lost focus to the question itself
     if (!mayEdit()) { revertInspector(); return; }
+    if (inspector->round() > 0) {
+        // a round's view: the values are that round's own, in the loop's table
+        for (const auto& e : std::as_const(edits)) setRoundValue(inspectedId, e.first, e.second);
+        const QString id = inspectedId;
+        QTimer::singleShot(0, this, [this, id]() { if (inspectedId == id) populateInspector(id); });   // the ⟳ marks
+        if (canvas) canvas->update();
+        onGraphModified();
+        return;
+    }
     // with it, the linked parameters of the nodes behind that followed it
     QStringList followed;
     for (const auto& e : std::as_const(edits)) changeParam(inspectedId, e.first, e.second, &followed);
@@ -1618,6 +1662,18 @@ bool PipelineDesignerPage::editLinked(const QString& op, QString* error)
          || op.startsWith(QLatin1String("follow:"))) && !mayEdit())
         return fail(runLocked() ? tr("%1: the pipeline is running; it cannot be edited").arg(op)
                                 : tr("%1: not made (the question was answered no)").arg(op));
+    if (op.startsWith(QLatin1String("round:"))) {
+        // round:<loop>=<n|all>: a round badge of the loop clicked
+        const QStringList at = op.mid(6).split(QLatin1Char('='));
+        bool ok = false;
+        const int r = at.value(1) == QLatin1String("all") ? 0 : at.value(1).toInt(&ok);
+        const PipelineLoop* lp = nullptr;
+        for (const PipelineLoop& l : std::as_const(loops)) if (l.id == at.value(0)) lp = &l;
+        if (at.size() != 2 || !lp || !canvas || (at.value(1) != QLatin1String("all") && (!ok || r < 1 || r > lp->rounds)))
+            return fail(tr("%1: round:<loop>=<round|all>").arg(op));
+        canvas->setLoopRound(lp->id, r);
+        return true;
+    }
     if (op.startsWith(QLatin1String("flow:"))) {
         // flow:<node>.<field>=<value>: a run-flow or loop field of the inspector filled in and entered
         const QString rest = op.mid(5);
@@ -1682,7 +1738,8 @@ bool PipelineDesignerPage::editLinked(const QString& op, QString* error)
         return true;
     } else if (op.startsWith(QLatin1String("type:")) || op.startsWith(QLatin1String("take:"))
                || op.startsWith(QLatin1String("inspect:")) || op.startsWith(QLatin1String("help:"))
-               || op.startsWith(QLatin1String("choices:")) || op.startsWith(QLatin1String("pick:"))) {
+               || op.startsWith(QLatin1String("choices:")) || op.startsWith(QLatin1String("pick:"))
+               || op.startsWith(QLatin1String("field:"))) {
         // through the inspector: a value typed into a node's field and
         // entered, the arrow of a field, or what the rows show
         const QString rest = op.mid(op.indexOf(QLatin1Char(':')) + 1);
@@ -1697,6 +1754,13 @@ bool PipelineDesignerPage::editLinked(const QString& op, QString* error)
             if (row < 0) return fail(tr("%1: no such parameter").arg(op));
             if (error) *error += QStringLiteral("help: ") + inspector->tipText(row)
                                      .replace(QLatin1Char('\n'), QStringLiteral("\nhelp: ")) + QLatin1Char('\n');
+            return true;
+        }
+        if (op.startsWith(QLatin1String("field:"))) {
+            // what the field shows, and for which round
+            if (row < 0) return fail(tr("%1: no such parameter").arg(op));
+            if (error) *error += QStringLiteral("field: %1.%2 = %3 (%4)\n").arg(id, name, inspector->fieldText(row),
+                inspector->round() > 0 ? QStringLiteral("round %1").arg(inspector->round()) : QStringLiteral("all"));
             return true;
         }
         if (op.startsWith(QLatin1String("choices:"))) {

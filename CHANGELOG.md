@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [Pipeline tab: round badges on a loop to view and edit each round's values](#2026-12-10--pipeline-tab-round-badges-on-a-loop-to-view-and-edit-each-rounds-values) |
 | 2026-12-10 | [Pipeline tab: parameters with a list of values; the fiber-kit profile lists fiber-kit's profiles](#2026-12-10--pipeline-tab-parameters-with-a-list-of-values-the-fiber-kit-profile-lists-fiber-kits-profiles) |
 | 2026-12-10 | [Template: the fiber-kit node's help names every profile, cluster among them](#2026-12-10--template-the-fiber-kit-nodes-help-names-every-profile-cluster-among-them) |
 | 2026-12-10 | [INSTALL: one conda environment for the Python steps and fiber-kit](#2026-12-10--install-one-conda-environment-for-the-python-steps-and-fiber-kit) |
@@ -642,6 +643,22 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — Pipeline tab: round badges on a loop to view and edit each round's values
+
+The head of a loop's dashed frame carries round badges, `all · r1 · r2 …`. A round's badge shows
+that round in the inspector: a title line (*ROUND 2 OF 2 · loop L1*) and each field with the value
+the round runs with (the loop table's, else the node's). A value entered there goes into the loop
+table for that round only (an entry is made with the node's value in the other rounds; it goes
+again once every round has the node's value); the node keeps its value. One edit, undone by Undo.
+The profile drop-down is off in a round's view.
+
+- `pipelinecanvas`: badges drawn and hit-tested; `loopRound()`, `setLoopRound()`, signal `loopRoundChanged`.
+- `pipelineinspector`: round view (`valueShown()`, `round()`, `roundLoop()`); pending edits, Revert and the link marks compare against the values shown.
+- `pipelinedesignerpage`: `setRoundValue()` writes the loop table; headless commands `round:<loop>=<round|all>` and `field:<node>.<param>`.
+- Docs: `doc/ndmanager/README.md` (Run flow).
+- Test: `test_pipeline_loop_rounds.py` (10 checks, 3 of them negative controls).
+
 
 ## 2026-12-10 — Pipeline tab: parameters with a list of values; the fiber-kit profile lists fiber-kit's profiles
 

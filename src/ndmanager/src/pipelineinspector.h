@@ -47,6 +47,15 @@ public:
      *  stands, and the profile whose values a node has. */
     void setSources(std::function<NdmLinkState(const QString& nodeId, const QString& param)> linkState,
                     std::function<QString(const PipelineNode&)> profileOf);
+    /** The round of a loop the canvas shows (its badges; 0 = every round). */
+    void setRoundSource(std::function<int(const QString& loopId)> round) { roundOf = std::move(round); }
+    /** The round the fields show (0: the node's own values) and its loop. */
+    int round() const { return shownRoundNo; }
+    QString roundLoop() const { return shownLoop; }
+    /** What a field shows for parameter @p param of @p n: the round's value from the
+     *  loop's table, else the node's own. */
+    QString valueShown(const PipelineNode& n, const QString& param) const;
+    QString fieldText(int row) const;
 
     // ── showing ──
     /** Show node @p id (nothing, when there is no such node). */
@@ -126,6 +135,10 @@ private:
     const PipelineGraph* graph;
     std::function<NdmLinkState(const QString&, const QString&)> linkState;
     std::function<QString(const PipelineNode&)> profileOf;
+    std::function<int(const QString&)> roundOf;
+    QString shownLoop;
+    int     shownRoundNo = 0;
+    int     roundsOfLoop = 0;
     QString inspectedId;
 
     QWidget*     inspWidget = nullptr;

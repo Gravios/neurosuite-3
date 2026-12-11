@@ -220,6 +220,8 @@ const QVector<Command>& commands()
         // ── what the tab shows ──
         { "inspect:", "inspect:<node>", "print the node's profile and its linked rows as the inspector shows them", edit },
         { "help:", "help:<node>.<param>", "print the hover help of a field", edit },
+        { "round:", "round:<loop>=<round|all>", "click a round badge of a loop: the inspector shows (and edits) that round", edit },
+        { "field:", "field:<node>.<param>", "print what a field of the inspector shows, and for which round", edit },
         { "choices:", "choices:<node>.<param>", "print what the list of a field offers (asked: from its command)", edit },
         { "pick:", "pick:<node>.<param>=<value>", "choose an entry of a field's list", edit },
         { "model", "model", "print the model's record: edits of the plan and the layout, saved or not, the run's state",

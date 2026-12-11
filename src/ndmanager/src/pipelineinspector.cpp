@@ -346,6 +346,17 @@ void PipelineInspector::inspect(const QString& id)
 
     const NdmScriptDef* def = ndmScriptDef(node->type);
     const CategoryStyle cs  = catStyle(def ? def->category : "output");
+    // the round of its loop the canvas shows (its badge): the fields show that round's values
+    shownLoop.clear();
+    shownRoundNo = 0;
+    for (const PipelineLoop& l : graph->loops)
+        if (l.nodes.contains(node->id)) {
+            shownLoop = l.id;
+            shownRoundNo = roundOf ? qBound(0, roundOf(l.id), l.rounds) : 0;
+            if (shownRoundNo > 0)
+                roundsOfLoop = l.rounds;
+        }
+    if (shownRoundNo == 0) shownLoop.clear();
 
     inspTitle->setText(themedSheet(
         QStringLiteral("<span style='color:%1;font-weight:bold;font-size:12px;'>%2</span>"
@@ -356,7 +367,14 @@ void PipelineInspector::inspect(const QString& id)
         .arg(node->type)
         .arg(def && !def->brief.isEmpty() ?
              QStringLiteral("<br/><span style='color:#334455;font-size:9px;'>%1</span>").arg(def->brief) :
-             QString()));
+             QString())
+        + (shownRoundNo > 0
+           ? themedSheet(QStringLiteral("<br/><span style='color:#7bc8ff;font-size:10px;font-weight:bold;'>%1</span>"
+                                        "<br/><span style='color:#4a6080;font-size:9px;'>%2</span>"))
+                 .arg(tr("ROUND %1 OF %2 · loop %3").arg(shownRoundNo).arg(roundsOfLoop).arg(shownLoop),
+                      tr("Values of this round. What you enter is for this round only (the loop's table); "
+                         "the badge \"all\" on the loop shows the node's own values."))
+           : QString()));
 
     inspEnabled->blockSignals(true);
     inspEnabled->setChecked(node->enabled);
@@ -413,6 +431,10 @@ void PipelineInspector::inspect(const QString& id)
             connect(inspProfile, QOverload<int>::of(&QComboBox::activated), this, [this](int index) {
                 if (inspProfile) emit profileChosen(inspProfile->itemData(index).toString());
             });
+            if (shownRoundNo > 0) {
+                inspProfile->setEnabled(false);
+                inspProfile->setToolTip(tr("A profile sets the node's own values: choose it under \"all\"."));
+            }
             inspForm->addRow(lbl, inspProfile);
         }
     }
@@ -420,13 +442,20 @@ void PipelineInspector::inspect(const QString& id)
     for (const auto& pv : node->params) {
         auto* lbl = new QLabel(pv.first.toUpper());
         setSheet(lbl, lblStyle);
-        auto* ed = new QLineEdit(pv.second);
+        auto* ed = new QLineEdit(valueShown(*node, pv.first));
         setSheet(ed, kFieldSheet);
         ed->setCursorPosition(0);           // a long value shows its start, not its end
         // Hover help: the parameter's section of its plugin's help (the text
         // the Plugins page shows, from the session template), then what the
         // inspector knows about it here.
         QString tip = paramHelpText(node->type, pv.first);
+        if (shownRoundNo > 0) {
+            bool own = false;
+            for (const auto& t : perRound) if (t.first == pv.first) own = true;
+            tip += own ? tr("\n\nRound %1: this round's own value (the loop's table).").arg(shownRoundNo)
+                       : tr("\n\nRound %1: the node's value, the same in every round. Entering another one here "
+                            "makes it this round's own.").arg(shownRoundNo);
+        }
         for (const auto& t : perRound)
             if (t.first == pv.first) {
                 lbl->setText(pv.first.toUpper() + QStringLiteral(" ⟳"));
@@ -489,7 +518,8 @@ void PipelineInspector::inspect(const QString& id)
         ++tableOnly;
         auto* lbl = new QLabel(t.first.toUpper() + QStringLiteral(" ⟳"));
         setSheet(lbl, lblStyle);
-        auto* ed = new QLineEdit(roundValues(t.second));
+        auto* ed = new QLineEdit(shownRoundNo > 0 && shownRoundNo <= t.second.size()
+                                     ? t.second[shownRoundNo - 1] : roundValues(t.second));
         ed->setObjectName(QStringLiteral("loopTableParam"));
         ed->setReadOnly(true);
         setSheet(ed,
@@ -568,11 +598,13 @@ void PipelineInspector::revert()
     // the fields and the switch show the node again, as it is
     for (const PipelineNode& n : std::as_const(graph->nodes)) {
         if (n.id != inspectedId) continue;
-        for (int i = 0; i < paramEdits.size() && i < n.params.size(); ++i)
-            if (paramEdits[i]->text() != n.params[i].second) {
-                paramEdits[i]->setText(n.params[i].second);
+        for (int i = 0; i < paramEdits.size() && i < n.params.size(); ++i) {
+            const QString shown = valueShown(n, n.params[i].first);
+            if (paramEdits[i]->text() != shown) {
+                paramEdits[i]->setText(shown);
                 paramEdits[i]->setCursorPosition(0);
             }
+        }
         if (inspEnabled) {
             inspEnabled->blockSignals(true);
             inspEnabled->setChecked(n.enabled);
@@ -684,8 +716,8 @@ void PipelineInspector::refreshLinkMarks()
                     && i < linkActions.size(); ++i) {
         QLineEdit* ed = paramEdits[i];
         // a value the steps before changed shows in the field
-        if (!ed->hasFocus() && ed->text() != node->params[i].second) {
-            ed->setText(node->params[i].second);
+        if (!ed->hasFocus() && ed->text() != valueShown(*node, node->params[i].first)) {
+            ed->setText(valueShown(*node, node->params[i].first));
             ed->setCursorPosition(0);
         }
         if (!linkActions[i]) continue;
@@ -775,11 +807,29 @@ QVector<QPair<QString, QString>> PipelineInspector::pendingEdits() const
     for (const PipelineNode& n : graph->nodes) {
         if (n.id != inspectedId) continue;
         for (int i = 0; i < paramEdits.size() && i < n.params.size(); ++i)
-            if (n.params[i].second != paramEdits[i]->text())
+            if (valueShown(n, n.params[i].first) != paramEdits[i]->text())
                 edits.append({ n.params[i].first, paramEdits[i]->text() });
         break;
     }
     return edits;
+}
+
+QString PipelineInspector::valueShown(const PipelineNode& n, const QString& param) const
+{
+    QString value;
+    for (const auto& pv : n.params) if (pv.first == param) value = pv.second;
+    if (shownRoundNo <= 0) return value;
+    for (const PipelineLoop& l : graph->loops)
+        if (l.id == shownLoop)
+            for (const auto& t : l.table)
+                if (t.first == n.id + QLatin1Char('.') + param && shownRoundNo <= t.second.size())
+                    return t.second[shownRoundNo - 1];
+    return value;
+}
+
+QString PipelineInspector::fieldText(int row) const
+{
+    return row >= 0 && row < paramEdits.size() ? paramEdits[row]->text() : QString();
 }
 
 void PipelineInspector::releaseFocus()

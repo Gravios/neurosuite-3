@@ -699,6 +699,16 @@ with the per-round values in its tooltip. One the node does not list itself (the
 `n12.cluStage`) is shown there too, read-only, with its values per round (`'' | r1`); it is edited
 in the loop table.
 
+**Round badges.** The head of a loop's frame carries a badge per round, `all · r1 · r2 …`.
+`all` (the default) shows the nodes' own values. A round's badge shows that round in the
+inspector: a title line *ROUND 2 OF 2 · loop L1*, and each field the value that round runs
+with, the loop table's where it has one, else the node's. A value entered there is that
+round's own: the loop table gets an entry with the node's value in the other rounds, and the
+node keeps its value; entering the node's value again in every round removes the entry. It is
+one edit, undone by Undo. Linked parameters of the nodes behind do not follow a round's value,
+and a profile is chosen under `all`. A click on the shown badge goes back to `all`. Headless:
+`round:<loop>=<round|all>`, and `field:<node>.<param>` prints what a field shows.
+
 A **Gate** node (*Control* in the palette, [`ndm_gate`](../ndmanager-plugins/commands/ndm_gate.md))
 pauses the run until curation is done; its **Release gate** button releases every key of that
 gate that is waiting, in the gates of the pipeline on screen (`<session>.ndm.<name>.gates`, `<name>` from the file last loaded or saved; `default` before).
