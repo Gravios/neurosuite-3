@@ -75,6 +75,25 @@ up the memory until the desktop and ssh stop responding.
 your password through `sudo`); leave it out if you install them yourself. The
 package list is in `CMakeLists.txt` and in [BUILD.md §1](BUILD.md#1-toolchain).
 
+### The Python packages the steps need
+
+Many `ndm_*` steps are written in Python or call a Python program (the filter
+after an extraction, the drift and geometry steps, `ndm_start` itself). They
+need **NumPy, PyYAML and SciPy** when they run; the build does not.
+
+- `-DNS_INSTALL_DEPS=ON` installs them (`python3-numpy python3-yaml
+  python3-scipy`). By hand: `sudo apt install python3-numpy python3-yaml
+  python3-scipy`, or `python3 -m pip install numpy pyyaml scipy` elsewhere.
+- The configure step looks for them with the `python3` on `PATH` and warns
+  when one is missing; it does not fail, since they may be in an environment
+  that is active when the steps run.
+- A step that needs a missing package stops at its start and says which, and
+  `ndm_start` says so at the top of a run.
+- **A run started from ndmanager (Run Pipeline) has ndmanager's environment.**
+  When the packages are in a conda or venv environment, start ndmanager from a
+  shell in which that environment is active; started from the desktop menu it
+  finds the system `python3`.
+
 The programs land in `~/.local/bin`, which Ubuntu puts on `PATH` for new
 logins. Check:
 

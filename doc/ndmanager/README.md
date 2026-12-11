@@ -777,6 +777,10 @@ file.
     writing is incomplete) and releases the run's lock; the steps done stay done, and the next
     Run Pipeline goes on from there.
 
+  The run has the environment ndmanager was started in (`PATH`, and with it `python3`): a
+  conda environment that holds NumPy is in it only when ndmanager was started from a shell with
+  that environment active ([INSTALL.md](../INSTALL.md#the-python-packages-the-steps-need)).
+
   Run Pipeline saves the pipeline, not the session file. When the session file has unsaved
   changes (channel groups, the sampling rate, a plugin's page), it asks first: the run reads
   the file as it was last saved.

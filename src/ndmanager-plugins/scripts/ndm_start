@@ -524,6 +524,10 @@ run_plan()
 	local s=$1 tmp state gates key type rnd basef pfile deps loop dig chain base t0 status d fail again
 	state="$s.ndm.${NDM_PIPELINE:-default}.state"
 	gates="$s.ndm.${NDM_PIPELINE:-default}.gates"
+	# The Python packages most steps import: said at the top of the run, where
+	# it is read (a step that needs one stops with the same words).
+	tmp=$(missing_python_modules numpy scipy)
+	[ -z "$tmp" ] || echo_warning "the Python package(s) '$tmp' are missing: the steps that need them will fail. $(python_modules_help $tmp)."
 	# one run of the session at a time (before NDM_RERUN moves its state away)
 	lock_acquire "$s.ndm.lock" "$(basename "$s")" || return $GENERAL_ERROR
 	trap on_signal INT TERM HUP

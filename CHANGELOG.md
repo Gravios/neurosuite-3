@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [NumPy, PyYAML and SciPy: installed with the dependencies, looked for at configure time and before a step](#2026-12-10--numpy-pyyaml-and-scipy-installed-with-the-dependencies-looked-for-at-configure-time-and-before-a-step) |
 | 2026-12-10 | [Pipeline tab: Undo and Redo](#2026-12-10--pipeline-tab-undo-and-redo) |
 | 2026-12-10 | [Pipeline tab: the graph in a model of its own that records every edit (PipelineGraph)](#2026-12-10--pipeline-tab-the-graph-in-a-model-of-its-own-that-records-every-edit-pipelinegraph) |
 | 2026-12-10 | [Design notes: what is history since ndm_start runs pipeline files only; the gaps audit 8 saw](#2026-12-10--design-notes-what-is-history-since-ndm_start-runs-pipeline-files-only-the-gaps-audit-8-saw) |
@@ -621,6 +622,22 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — NumPy, PyYAML and SciPy: installed with the dependencies, looked for at configure time and before a step
+
+- **NumPy, PyYAML and SciPy are dependencies of the steps**, and are now treated as such:
+  - `-DNS_INSTALL_DEPS=ON` installs them on Linux (`python3-numpy python3-yaml python3-scipy`;
+    the list had `python3` only);
+  - the configure step looks for them with the `python3` on `PATH` and warns, with the command
+    to get them, when one is missing (`cmake/NdmPythonPackages.cmake`; never fails the build);
+  - a step says so at its start: `ndm_extractspikes` with its filter on stopped with a Python
+    traceback after the extraction of all groups; it now stops before, naming the package, the
+    apt and pip way to get it, and which `python3` was asked (`check_python_modules`);
+  - `ndm_start` says at the top of a run which of them are missing.
+- Docs: `INSTALL.md`, "The Python packages the steps need"; a run started from ndmanager has
+  ndmanager's environment (a conda environment only when ndmanager was started from it).
+- Test: `test_python_modules.sh` (6 checks, 3 of them negative controls).
+
 
 ## 2026-12-10 — Pipeline tab: Undo and Redo
 

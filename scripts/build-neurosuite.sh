@@ -28,7 +28,7 @@
 #       qt6-base-dev libgl-dev libxkbcommon-dev libxcb-cursor0 qt6-wayland \
 #       libyaml-cpp-dev libgsl-dev libsamplerate0-dev \
 #       libavcodec-dev libavformat-dev libavutil-dev libswscale-dev \
-#       ffmpeg python3 \
+#       ffmpeg python3 python3-numpy python3-yaml python3-scipy \
 #       xsltproc docbook-xsl-ns        # the man pages
 #
 #   # CUDA 12.8+ for RTX 5070 Ti (Blackwell / sm_120) — from NVIDIA repo:

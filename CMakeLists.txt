@@ -300,6 +300,8 @@ if(NS_INSTALL_DEPS)
                 libsamplerate0-dev
                 libavcodec-dev libavformat-dev libavutil-dev libswscale-dev
                 ffmpeg python3
+                # what the ndm_* steps import at run time (cmake/NdmPythonPackages.cmake)
+                python3-numpy python3-yaml python3-scipy
                 # the man pages written in DocBook 5 (NdmManPage.cmake)
                 xsltproc docbook-xsl-ns
             )
@@ -450,6 +452,11 @@ endif()
 # so every target picks up the pools.  -DNS_JOB_POOLS=OFF to disable.
 # ---------------------------------------------------------------------------
 include(cmake/NsJobPools.cmake)
+
+# The Python packages the ndm_* steps import at run time: looked for now, so a
+# missing one is said at configure time and not minutes into a pipeline.
+include(cmake/NdmPythonPackages.cmake)
+ndm_check_python_packages()
 
 
 # ---------------------------------------------------------------------------

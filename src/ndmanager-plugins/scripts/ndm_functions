@@ -352,6 +352,48 @@ check_commands_installed()
 	done
 }
 
+# The Python packages a step imports: said before the step spends any time, with
+# how to get them.  python3 here is the one on PATH of whoever started the run:
+# a run started from ndmanager has ndmanager's environment, so a conda or venv
+# environment is in it only when ndmanager was started from that environment.
+#  usage: missing_python_modules module1 module2 ...   -> prints the missing ones
+#         check_python_modules module1 module2 ...     -> exits when one is missing
+missing_python_modules()
+{
+	local module missing=""
+	for module in "$@"
+	do
+		python3 -c "import $module" >/dev/null 2>&1 || missing="$missing $module"
+	done
+	echo $missing
+}
+
+python_modules_help()
+{
+	# $*: import names -> how to install them
+	local module apt="" pip=""
+	for module in "$@"
+	do
+		case "$module" in
+			yaml) apt="$apt python3-yaml"; pip="$pip pyyaml" ;;
+			*)    apt="$apt python3-$module"; pip="$pip $module" ;;
+		esac
+	done
+	echo "Debian/Ubuntu: sudo apt install$apt; elsewhere: python3 -m pip install$pip. python3 is $(command -v python3); a run started from ndmanager uses the environment ndmanager was started in (a conda environment only if ndmanager was started from it)"
+}
+
+check_python_modules()
+{
+	local missing
+	check_commands_installed python3
+	missing=$(missing_python_modules "$@")
+	if [ -n "$missing" ]
+	then
+		echo_error "the Python package(s) '$missing' are missing. $(python_modules_help $missing)."
+		exit $GENERAL_ERROR
+	fi
+}
+
 # *** This function should not be used to evaluate the status of an ndm_ script (use step_completed instead) ***
 # Make sure that the previous command succeeded; if not, exit
 #  usage: check_command_status command_name
@@ -2481,7 +2523,8 @@ ndm_process_spikes()
 			echo_info " Post-extraction filter     : not run (the given rows are kept as they are)"
 		fi
 		if [ "$xFilter" = 1 ]; then
-			check_commands_installed python3
+			# before the extraction: the filter runs after it, per group
+			check_python_modules numpy
 			SPIKEFILTER="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/process_spikefilter.py"
 			[ -f "$SPIKEFILTER" ] || SPIKEFILTER="process_spikefilter.py"
 			xMsg="flat runs > $xFlatRunMax samples"; [ "$xFlatRunMax" -gt 0 ] || xMsg="flat runs off"
