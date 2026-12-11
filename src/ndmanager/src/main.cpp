@@ -141,7 +141,8 @@ int main(int argc, char **argv)
                        << "                          profile:<node>=<name> (the inspector's Profile)\n"
                        << "                          help:<node>.<param> (a field's hover help)\n"
                        << "                          run  run:nowait  stop  wait  console  marks (Run Pipeline)\n"
-                       << "                          lock  answer:yes|no (editing a pipeline that runs or has run)\n"
+                       << "                          lock  answer:yes|no  plugin:<type>.<p>=<v>  pause:<ms>\n"
+                       << "                             (editing a pipeline that runs or has run)\n"
                        << "  --data-management file [action ...]  the Data management page without a window:\n"
                        << "                          the session's directory structure, then each action\n"
                        << "                          (show, preview:<layout>, migrate:<layout>, preview-sync,\n"
@@ -277,6 +278,10 @@ int main(int argc, char **argv)
                 QString said;
                 if (op.startsWith(QLatin1String("save:"))) {
                     if (!page.savePipelineFile(op.mid(5), &said)) {
+                        if (said.contains(QLatin1String("is running"))) {   // a result, not an error of the call
+                            out << "refused: save: " << said << "\n";
+                            continue;
+                        }
                         qWarning().noquote() << "ndmanager: " + said;
                         return 1;
                     }
@@ -320,6 +325,22 @@ int main(int argc, char **argv)
                         page.refreshRunStatus(true);
                         out << "running: " << page.runningNodes().join(QLatin1Char(' ')) << "\n";
                     }
+                    continue;
+                }
+                if (op.startsWith(QLatin1String("pause:"))) {     // let time pass (a run begun elsewhere)
+                    QEventLoop loop;
+                    QTimer::singleShot(op.mid(6).toInt(), &loop, &QEventLoop::quit);
+                    loop.exec();
+                    continue;
+                }
+                if (op.startsWith(QLatin1String("plugin:"))) {
+                    // a value set on a plugin's page, carried onto the nodes of that plugin: <type>.<param>=<value>
+                    const QString spec = op.mid(7);
+                    const int dot = spec.indexOf(QLatin1Char('.')), eq = spec.indexOf(QLatin1Char('='));
+                    page.refreshRunStatus(true);
+                    const bool took = dot > 0 && eq > dot
+                        && page.setProgramParameter(spec.left(dot), spec.mid(dot + 1, eq - dot - 1), spec.mid(eq + 1));
+                    out << "plugin: " << (took ? "taken" : "not taken") << "\n";
                     continue;
                 }
                 if (op == QLatin1String("answer:yes") || op == QLatin1String("answer:no")) {

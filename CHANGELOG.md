@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [Pipeline tab: the lock of a running pipeline also holds for plugin pages and unsaved edits](#2026-12-10--pipeline-tab-the-lock-of-a-running-pipeline-also-holds-for-plugin-pages-and-unsaved-edits) |
 | 2026-12-10 | [Pipeline tab: Stop ends a run that another window or a terminal started](#2026-12-10--pipeline-tab-stop-ends-a-run-that-another-window-or-a-terminal-started) |
 | 2026-12-10 | [ndm_databank: no files moved while a run holds the session](#2026-12-10--ndm_databank-no-files-moved-while-a-run-holds-the-session) |
 | 2026-12-10 | [Pipeline tab: locked while the pipeline runs, asked before editing a partly run one](#2026-12-10--pipeline-tab-locked-while-the-pipeline-runs-asked-before-editing-a-partly-run-one) |
@@ -615,6 +616,19 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — Pipeline tab: the lock of a running pipeline also holds for plugin pages and unsaved edits
+
+- Three ways around the lock of a running pipeline are closed:
+  - a value set on a plugin's own page was carried onto that plugin's nodes: not while it runs;
+  - with unsaved edits in the tab, a run begun in a terminal was not noticed (the run's state was
+    not asked for an edited graph): it is now, and the tab locks;
+  - those edits could then be saved over the file the run reads: Save refuses, saying so
+    (Save As under another name stays).
+- `ndmanager --pipeline-links FILE plugin:<type>.<p>=<v> | pause:<ms>`; a refused save prints
+  `refused: save: ...`.
+- Test: two checks in `test_pipeline_edit_lock.py` (with a negative control).
+
 
 ## 2026-12-10 — Pipeline tab: Stop ends a run that another window or a terminal started
 

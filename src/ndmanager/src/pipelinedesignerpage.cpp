@@ -1826,10 +1826,9 @@ void PipelineDesignerPage::refreshRunStatus(bool wait)
     const QRegularExpressionMatch m = nameRe.match(fi.fileName());
     const QString tool = currentFile.isEmpty() || !m.hasMatch() ? QString() : findPipelineTool();
     if (tool.isEmpty()) { applyRunStatus(QByteArray()); return; }     // nothing to ask about
-    // The graph on screen is no longer the file the run was made from: the
-    // marks would be those of another plan.  onGraphModified has said so in
-    // the stage line; leave that standing until the pipeline is saved.
-    if (planEdited) return;
+    // With the graph edited the marks would be those of another plan (and
+    // onGraphModified has said so in the stage line), but whether a run is
+    // going is still asked: applyRunStatus takes only that from the answer.
     if (statusProc) {                      // one question at a time; the newest wins
         statusProc->disconnect(this);
         statusProc->kill();
@@ -1883,6 +1882,18 @@ void PipelineDesignerPage::applyRunStatus(const QByteArray& json)
         const QJsonObject lock = sessions.first().toObject().value(QStringLiteral("lock")).toObject();
         if (lock.value(QStringLiteral("state")).toString() == QLatin1String("alive"))
             lockPid = lock.value(QStringLiteral("pid")).toString().toLongLong();
+    }
+    if (planEdited) {
+        // The graph on screen is not the file the run was made from: no marks
+        // (the stage line says so).  A run that began meanwhile still locks.
+        if (!sessions.isEmpty()) {
+            const QJsonObject stage = sessions.first().toObject().value(QStringLiteral("stage")).toObject();
+            stageState = stage.value(QStringLiteral("state")).toString();
+            stageDone  = stage.value(QStringLiteral("done")).toInt();
+        }
+        applyLockState();
+        refreshRunButton();
+        return;
     }
     runState.clear();
     stageState.clear();
@@ -2554,6 +2565,7 @@ bool PipelineDesignerPage::setProgramParameter(const QString& type, const QStrin
                                                const QString& value)
 {
     bool changed = false, inspected = false;
+    if (runLocked()) return false;         // the nodes of a running pipeline stay as they run
     for (PipelineNode& n : nodes) {
         if (n.type != type) continue;
         for (auto& pv : n.params) {
@@ -4191,6 +4203,13 @@ QStringList leadingComment(const QString& path)
 bool PipelineDesignerPage::savePipelineFile(const QString& path, QString* error,
                                             bool markSaved)
 {
+    // Edits made before a run began (in a terminal, say) are not written
+    // under it: the run reads the file step by step.  A moved node is.
+    if (markSaved && planEdited && runLocked() && QFileInfo(path) == QFileInfo(currentFile)) {
+        if (error) *error = tr("The pipeline is running: the edits can be saved when the run ends or pauses "
+                               "at a gate (or under another name with Save As).");
+        return false;
+    }
     // Written beside the file and moved over it once complete: a save that
     // fails half way (disk full, a crash) leaves the old pipeline file.
     QSaveFile f(path);

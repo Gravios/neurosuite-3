@@ -813,6 +813,11 @@ and for one started in a terminal (as `ndm status` reports it). The lock ends
 when the run ends, fails, is stopped, or pauses at a gate: a run waiting at a
 manual gate is not running, so the pipeline can be edited there.
 
+Two more things hold while it runs. A value set on a plugin's own page is not carried onto the
+nodes of that plugin. And edits made *before* the run began (it was started in a terminal while
+the tab had unsaved changes) cannot be saved over the file the run reads: Save says so; save
+them when the run ends, or under another name with Save As.
+
 When steps of the pipeline have run already (the run paused at a gate, failed,
 was stopped, or finished), the first edit asks **Edit the pipeline?** first. A
 changed step, and every step after it, is run again by the next run and
