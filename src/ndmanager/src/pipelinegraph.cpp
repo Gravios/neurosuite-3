@@ -194,12 +194,23 @@ void PipelineGraph::reset()
 
 void PipelineGraph::restore(const PipelineState& s, Change kind)
 {
-    nodes = s.nodes;
+    // What the Plugins list was last told (To Plugins list) is of the state
+    // being left.  A value this step changes is pending for it again, or the
+    // plugin's page would keep the value that was just taken back.
+    QList<PipelineNode> next = s.nodes;
+    for (PipelineNode& n : next)
+        for (const PipelineNode& now : std::as_const(nodes)) {
+            if (now.id != n.id) continue;
+            for (const auto& pv : std::as_const(n.params))
+                for (const auto& cv : now.params)
+                    if (cv.first == pv.first && cv.second != pv.second) n.editedParams.insert(pv.first);
+        }
+    nodes = next;
     edges = s.edges;
     loops = s.loops;
     vertical = s.vertical;
     header = s.header;
-    last = s;
+    last = state();
     open = None;
     emit restored(int(kind));
 }

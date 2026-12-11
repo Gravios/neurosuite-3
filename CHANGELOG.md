@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [Pipeline tab: a value taken back by Undo is pending for the Plugins list again](#2026-12-10--pipeline-tab-a-value-taken-back-by-undo-is-pending-for-the-plugins-list-again) |
 | 2026-12-10 | [Pipeline tab: Redo on Ctrl+Shift+Z and on Ctrl+Y](#2026-12-10--pipeline-tab-redo-on-ctrlshiftz-and-on-ctrly) |
 | 2026-12-10 | [Pipeline tab: a run locks the session it runs on, not the window](#2026-12-10--pipeline-tab-a-run-locks-the-session-it-runs-on-not-the-window) |
 | 2026-12-10 | [Template: a fiber-kit node starts with the klusters profile](#2026-12-10--template-a-fiber-kit-node-starts-with-the-klusters-profile) |
@@ -633,6 +634,15 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — Pipeline tab: a value taken back by Undo is pending for the Plugins list again
+
+- Pipeline tab: a value that **To Plugins list** had put onto a plugin's page and **Undo** then
+  took back stayed on the plugin's page (the node had the old value, the page the new one, and
+  nothing was pending). A value a step of history changes is pending for the Plugins list again.
+- `ndmanager --pipeline-links FILE ... apply | pending`.
+- Test: one check in `test_pipeline_undo.py` (with its negative control).
+
 
 ## 2026-12-10 — Pipeline tab: Redo on Ctrl+Shift+Z and on Ctrl+Y
 

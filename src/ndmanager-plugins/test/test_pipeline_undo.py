@@ -11,6 +11,8 @@
     comment back;
   - while the pipeline runs, a step of the plan is not taken back;
     NEGATIVE CONTROL: a moved node is;
+  - a value that To Plugins list put onto the plugin's page and Undo then took
+    back is pending for the page again;
   - an edit of the plan hides the run's marks, and Undo back to the plan
     that ran shows them again; NEGATIVE CONTROL: a moved node leaves them;
   - on a pipeline that has run, taking back a step of the plan is asked
@@ -151,6 +153,16 @@ def main():
         check("on a pipeline that has run, taking back a step of the plan is asked about; answered no, it stays",
               t["did"] == ["undo: not done"] and t["hz"] == "700" and len(t["lock"]) == 2
               and t["lock"][0].endswith("asked=0") and t["lock"][1].endswith("asked=1"), t)
+
+        # ── the Plugins list after an Undo ──
+        s = session("p")
+        r = subprocess.run([nd, "--pipeline-links", "rat01.ndm.default.pipeline", "type:n2.highPassHz=700", "pending",
+                            "apply", "pending", "undo", "pending", "redo", "pending"],
+                           capture_output=True, text=True, env=base_env, cwd=s, timeout=120).stdout
+        pending = [x[9:].strip() for x in r.splitlines() if x.startswith("pending:")]
+        check("a value put onto the plugin's page (To Plugins list) and then taken back is pending for the page again, "
+              "with the old value (NEGATIVE CONTROL: nothing is pending between the two); Redo likewise",
+              pending == ["ndm_hipass.highPassHz=700", "", "ndm_hipass.highPassHz=800", "ndm_hipass.highPassHz=700"], r)
 
         # ── the run's marks follow the plan ──
         s = session("d")

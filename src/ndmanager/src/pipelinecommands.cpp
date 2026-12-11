@@ -98,6 +98,22 @@ const QVector<Command>& commands()
               c.out << "plugin: " << (took ? "taken" : "not taken") << "\n";
               return kGoOn;
           } },
+        { "apply", "apply", "To Plugins list: the values edited here are put onto the plugins' pages",
+          [](Context& c, const QString&, const QString&) {
+              QMetaObject::invokeMethod(&c.page, "onApply", Qt::DirectConnection);
+              return kGoOn;
+          } },
+        { "pending", "pending", "print the values To Plugins list would put onto the plugins' pages",
+          [](Context& c, const QString&, const QString&) {
+              const PipelineParamEdits edits = c.page.editedParameterValues();
+              QStringList lines;
+              for (auto it = edits.begin(); it != edits.end(); ++it)
+                  for (const auto& pv : it.value())
+                      lines << QStringLiteral("%1.%2=%3").arg(it.key(), pv.first, pv.second);
+              lines.sort();
+              c.out << "pending: " << lines.join(QLatin1Char(' ')) << "\n";
+              return kGoOn;
+          } },
         { "unguarded:", "unguarded:<node>.<param>=<value>",
           "for the model's test: a value written without asking the guard", edit },
         // ── the layout ──
