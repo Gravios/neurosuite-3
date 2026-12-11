@@ -789,6 +789,10 @@ file.
   changes (channel groups, the sampling rate, a plugin's page), it asks first: the run reads
   the file as it was last saved.
 
+  A step's progress lines (`<name> [FILTER] 45%`, one per 5 %) made up most of a log. The log
+  keeps the last of each stretch (`... [FILTER] 100%`, or where a stopped step had got to); the
+  line a running step is at is shown under the console's text, replaced as it counts.
+
   The run is a process of its own: it goes on when ndmanager is closed, and the console of a
   session opened later shows the log as far as it has got. The button reads **Stop the run**
   there too, and for a run started in a terminal or by another ndmanager on this machine: Stop

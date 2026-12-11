@@ -38,6 +38,16 @@ PIPELINE = ("nodes:\n  - {id: n1, type: ndm_start, pos: [40, 40]}\n  - {id: n2, 
 STEP = """#!/usr/bin/env bash
 echo "$(basename "$0") on $1"
 echo "$(basename "$0") $1" >> "$STEPLOG"
+if [ "$(basename "$0")" = ndm_hipass ] && [ -n "${PROGRESS:-}" ]; then
+    # as the real steps count: many lines, of which the last matters
+    for p in 0 20 40; do echo "$1 [FILTER] $p%"; done
+    sleep "${HIPASS_SLEEP:-0}"
+    for p in 60 80 100; do echo "$1 [FILTER] $p%"; done
+    echo "kept 50% of the windows [as said] in the middle of a line"
+    for p in 0 50 100; do echo "$1 [WRITE] $p%"; done
+    for p in 0 100; do echo "$1-tmp [WRITE] $p%"; done
+    exit 0
+fi
 [ "$(basename "$0")" = ndm_hipass ] && sleep "${HIPASS_SLEEP:-0}"
 [ "$(basename "$0")" = "${FAIL_STEP:-none}" ] && exit 1
 exit 0
@@ -171,6 +181,30 @@ def main():
               r.returncode == 0 and locks == ["locked", "free", "locked"] and "run=idle" in r.stdout
               and "refused" not in r.stdout and not os.path.exists(os.path.join(sa, "rat01.ndm.lock")),
               r.stdout + r.stderr)
+
+        # ── progress lines ──
+        s = session("g1")
+        rc, console, _, err = tab(s, "run", "console", "progress", env={"PROGRESS": "1"})
+        text = open(os.path.join(s, "rat01.ndm.default.log")).read()
+        counted = [x for x in text.splitlines() if x.endswith("%")]
+        check("the log keeps the last progress line of each stretch (of 14 lines, 3), in their order",
+              rc == 0 and counted == ["rat01 [FILTER] 100%", "rat01 [WRITE] 100%", "rat01-tmp [WRITE] 100%"], text)
+        check("NEGATIVE CONTROL: a line with a percentage in its middle, and the lines around, are kept as they are",
+              "kept 50% of the windows [as said] in the middle of a line" in text and "ndm_lfp on rat01" in text
+              and text.index("[FILTER] 100%") < text.index("kept 50%") < text.index("rat01 [WRITE] 100%"), text)
+        check("after the run nothing is counted: no progress file, no progress line under the console",
+              not os.path.exists(os.path.join(s, "rat01.ndm.default.log.progress")), os.listdir(s))
+        s = session("g2")
+        r = subprocess.run([nd, "--pipeline-links", "rat01.ndm.default.pipeline", "run:nowait", "progress", "console", "stop",
+                            "progress"], capture_output=True, text=True,
+                           env=dict(base_env, PROGRESS="1", HIPASS_SLEEP="60"), cwd=s, timeout=240).stdout
+        shown = [x[10:] for x in r.splitlines() if x.startswith("progress: ")]
+        during = [x for x in r.splitlines() if x.startswith("console: ") and "[FILTER]" in x]
+        text = open(os.path.join(s, "rat01.ndm.default.log")).read()
+        check("while a step counts, the line it is at is shown under the console (and is not yet in the log); "
+              "a stop leaves that line in the log, and nothing shown",
+              shown == ["rat01 [FILTER] 40%", ""] and not during and "rat01 [FILTER] 40%" in text
+              and "[FILTER] 20%" not in text, r + text)
 
         # ── refusals ──
         s = session("d")

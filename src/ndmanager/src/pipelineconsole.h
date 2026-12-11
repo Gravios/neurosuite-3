@@ -26,10 +26,14 @@ public:
     /** Show what the log gained; a restarted chunk (another log, or the log
      *  made anew) clears what was shown and names @p logFile in the title. */
     void append(const PipelineRun::LogChunk& chunk, const QString& logFile);
+    /** The progress line the running step is at, under the text ("" hides it). */
+    void setProgress(const QString& line);
+    QString progressText() const;
     /** What is shown. */
     QString text() const;
 
 private:
     QLabel*         title = nullptr;
     QPlainTextEdit* view = nullptr;
+    QLabel*         progress = nullptr;
 };

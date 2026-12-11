@@ -1076,6 +1076,7 @@ void PipelineDesignerPage::tailLog()
     if (!console) return;
     run.setFile(currentFile);
     console->append(run.readLog(), run.logFile());
+    console->setProgress(run.progressLine());
 }
 
 bool PipelineDesignerPage::mayEdit()
@@ -1225,6 +1226,11 @@ QStringList PipelineDesignerPage::runningNodes() const
     if (canvas)
         for (const PipelineNode& n : nodes) if (canvas->nodeRunning(n)) ids << n.id;
     return ids;
+}
+
+QString PipelineDesignerPage::consoleProgress() const
+{
+    return console ? console->progressText() : QString();
 }
 
 QString PipelineDesignerPage::consoleText() const

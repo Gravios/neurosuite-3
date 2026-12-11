@@ -204,6 +204,8 @@ public:
     QString runLogFile() const;
     /** The ids of the nodes with a step running, by the run state shown. */
     QStringList runningNodes() const;
+    /** The progress line under the console's text ("" when no step counts). */
+    QString consoleProgress() const;
     /** What the console shows. */
     QString consoleText() const;
     /** Read what the log gained since the last look (the console's timer does). */

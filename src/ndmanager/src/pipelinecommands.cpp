@@ -189,6 +189,12 @@ const QVector<Command>& commands()
                   c.out << "console: " << line << "\n";
               return kGoOn;
           } },
+        { "progress", "progress", "print the progress line under the console's text",
+          [](Context& c, const QString&, const QString&) {
+              c.page.tailLog();
+              c.out << "progress: " << c.page.consoleProgress() << "\n";
+              return kGoOn;
+          } },
         { "marks", "marks", "print the nodes with a running step",
           [](Context& c, const QString&, const QString&) {
               c.page.refreshRunStatus(true);

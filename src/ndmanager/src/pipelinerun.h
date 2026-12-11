@@ -93,6 +93,9 @@ public:
         QString text;                  ///< whole lines added since the last call
     };
     LogChunk readLog();
+    /** The progress line the running step is at ("<name> [FILTER] 45%"), or
+     *  "".  The log keeps only the last of each stretch of them. */
+    QString progressLine() const;
 
 signals:
     /** status() is new. */

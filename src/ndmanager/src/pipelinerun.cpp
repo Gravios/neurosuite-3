@@ -279,27 +279,44 @@ bool PipelineRun::start(QString* error)
 
     // The run, with a line before and after it; the colour codes ndm_start
     // prints are taken out (the filter), so the log reads in any editor.  A
-    // stop (TERM to this shell) is passed on to ndm_start, which ends its step
-    // and releases the run lock; the shell waits for it and for the filter,
-    // then writes the last line.
-    static const char script[] =
-        "shopt -s extglob\n"
-        "{\n"
-        "  printf '==== %s  ndm_start %s  (pipeline %s) ====\\n' \"$(date '+%Y-%m-%d %H:%M:%S')\" \"$1\" \"$3\"\n"
-        "  tmp=$(mktemp -d) && mkfifo \"$tmp/out\" || exit 1\n"
-        "  ( trap '' TERM INT HUP\n"
-        "    while IFS= read -r line || [ -n \"$line\" ]; do printf '%s\\n' \"${line//$'\\e'\\[*([0-9;])m/}\"; done < \"$tmp/out\" ) &\n"
-        "  filter=$!\n"
-        "  \"$4\" \"$1\" > \"$tmp/out\" 2>&1 </dev/null &\n"
-        "  run=$!\n"
-        "  trap 'kill -TERM \"$run\" 2>/dev/null' TERM INT\n"
-        "  rc=0\n"
-        "  while kill -0 \"$run\" 2>/dev/null; do wait \"$run\"; rc=$?; done\n"
-        "  wait \"$filter\"\n"
-        "  rm -rf \"$tmp\"\n"
-        "  case $rc in 0) how=' (done)';; 12) how=' (paused at a gate, not a failure)';; 130|143) how=' (stopped)';; *) how=' (failed)';; esac\n"
-        "  printf '==== %s  ended: exit %s%s ====\\n\\n' \"$(date '+%Y-%m-%d %H:%M:%S')\" \"$rc\" \"$how\"\n"
-        "} >> \"$2\" 2>&1\n";
+    // step's progress lines ("<name> [FILTER] 45%") are many - most of a log -
+    // so the log keeps the last of each stretch, and the one being counted is
+    // kept, alone, in <log>.progress for the console to show.  A stop (TERM to
+    // this shell) is passed on to ndm_start, which ends its step and releases
+    // the run lock; the shell waits for it and for the filter, then writes the
+    // last line.
+    static const char script[] = R"SH(shopt -s extglob
+{
+  printf '==== %s  ndm_start %s  (pipeline %s) ====\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$1" "$3"
+  tmp=$(mktemp -d) && mkfifo "$tmp/out" || exit 1
+  ( trap '' TERM INT HUP
+    held= ; key=
+    progress='^(.*[[:space:]]\[[^][]+\])[[:space:]]+[0-9]{1,3}%$'
+    while IFS= read -r line || [ -n "$line" ]; do
+      line=${line//$'\e'\[*([0-9;])m/}
+      if [[ $line =~ $progress ]]; then
+        if [ -n "$held" ] && [ "${BASH_REMATCH[1]}" != "$key" ]; then printf '%s\n' "$held"; fi
+        held=$line; key=${BASH_REMATCH[1]}
+        printf '%s\n' "$line" > "$2.progress"
+      else
+        if [ -n "$held" ]; then printf '%s\n' "$held"; held= ; key= ; : > "$2.progress"; fi
+        printf '%s\n' "$line"
+      fi
+    done < "$tmp/out"
+    [ -n "$held" ] && printf '%s\n' "$held"
+    rm -f "$2.progress" ) &
+  filter=$!
+  "$4" "$1" > "$tmp/out" 2>&1 </dev/null &
+  run=$!
+  trap 'kill -TERM "$run" 2>/dev/null' TERM INT
+  rc=0
+  while kill -0 "$run" 2>/dev/null; do wait "$run"; rc=$?; done
+  wait "$filter"
+  rm -rf "$tmp"
+  case $rc in 0) how=' (done)';; 12) how=' (paused at a gate, not a failure)';; 130|143) how=' (stopped)';; *) how=' (failed)';; esac
+  printf '==== %s  ended: exit %s%s ====\n\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$rc" "$how"
+} >> "$2" 2>&1
+)SH";
     QProcess process;
     process.setProgram(QStringLiteral("bash"));
     process.setArguments({ QStringLiteral("-c"), QString::fromLatin1(script), QStringLiteral("ndmanager-run"),
@@ -361,6 +378,16 @@ bool PipelineRun::takeEnded(int* exitCode)
 }
 
 // ── The log ────────────────────────────────────────────────────────────────────
+
+QString PipelineRun::progressLine() const
+{
+    // the progress line the step is at now: the wrapper keeps it in <log>.progress
+    const QString log = logFile();
+    if (log.isEmpty()) return QString();
+    QFile f(log + QStringLiteral(".progress"));
+    if (!f.open(QIODevice::ReadOnly)) return QString();
+    return QString::fromUtf8(f.readLine()).trimmed();
+}
 
 PipelineRun::LogChunk PipelineRun::readLog()
 {

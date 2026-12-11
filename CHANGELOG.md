@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [Pipeline tab: the run log keeps the last progress line, the console shows the current one](#2026-12-10--pipeline-tab-the-run-log-keeps-the-last-progress-line-the-console-shows-the-current-one) |
 | 2026-12-10 | [Two-round template: round 2 sorts with the klusters profile](#2026-12-10--two-round-template-round-2-sorts-with-the-klusters-profile) |
 | 2026-12-10 | [process_spikegrouper: the Python duplicate is removed, the C++ program is the one](#2026-12-10--process_spikegrouper-the-python-duplicate-is-removed-the-c-program-is-the-one) |
 | 2026-12-10 | [Design note: the audit of the Pipeline tab refactor](#2026-12-10--design-note-the-audit-of-the-pipeline-tab-refactor) |
@@ -637,6 +638,16 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — Pipeline tab: the run log keeps the last progress line, the console shows the current one
+
+- Run Pipeline's log keeps only the last progress line of each stretch (`... [FILTER] 100%`, or
+  where a stopped step had got to) in place of one line per 5 %: of the 875 lines of a real run's
+  log, 630 were progress lines. The line a running step is at is shown under the console's
+  text and replaced as it counts (kept in `<log>.progress` while the run goes).
+- `ndmanager --pipeline-links FILE ... progress`.
+- Test: four checks in `test_pipeline_run_console.py` (one a negative control).
+
 
 ## 2026-12-10 — Two-round template: round 2 sorts with the klusters profile
 

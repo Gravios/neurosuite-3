@@ -34,8 +34,28 @@ PipelineConsole::PipelineConsole(QWidget* parent) : QWidget(parent)
     view->setLineWrapMode(QPlainTextEdit::NoWrap);
     view->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
     setSheet(view, "QPlainTextEdit{background:#080c12;color:#9fb3cc;border:none;font-size:11px;}");
+    // the progress line a step is at: one line that is replaced, not a line per 5 %
+    progress = new QLabel;
+    progress->setObjectName(QStringLiteral("pipelineConsoleProgress"));
+    progress->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
+    progress->setTextFormat(Qt::PlainText);
+    setSheet(progress, "background:#080c12;color:@accent-light;font-size:11px;padding:2px 4px;");
+    progress->setVisible(false);
     box->addWidget(title);
     box->addWidget(view, 1);
+    box->addWidget(progress);
+}
+
+void PipelineConsole::setProgress(const QString& line)
+{
+    if (line == progress->text() && progress->isVisible() == !line.isEmpty()) return;
+    progress->setText(line);
+    progress->setVisible(!line.isEmpty());
+}
+
+QString PipelineConsole::progressText() const
+{
+    return progress->text();
 }
 
 void PipelineConsole::append(const PipelineRun::LogChunk& chunk, const QString& logFile)
