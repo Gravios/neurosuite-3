@@ -94,6 +94,46 @@ need **NumPy, PyYAML and SciPy** when they run; the build does not.
   shell in which that environment is active; started from the desktop menu it
   finds the system `python3`.
 
+### One conda environment for the steps and fiber-kit
+
+neurosuite-3's Python steps and [fiber-kit](https://github.com/Gravios/fiber-kit)
+run in one environment. Their requirements do not conflict: the steps pin no
+versions, and what they need is in fiber-kit's list.
+
+| | Python | Packages |
+|---|---|---|
+| the `ndm_*` steps | 3.10 or newer (tested on 3.12 and 3.13) | NumPy, PyYAML, SciPy; scikit-learn for `ndm_autoklusta`; `ruamel.yaml` for `ndm_edf2lfp` and `ndm_plx2dat` |
+| fiber-kit | 3.9 or newer | NumPy >= 1.21, SciPy >= 1.7, scikit-learn >= 1.0, PyYAML >= 5.3, and its own (PySide6, diptest, ...): `pip` installs them |
+
+```bash
+conda create -n ns3 python=3.13 numpy scipy pyyaml scikit-learn
+conda activate ns3
+pip install fiber-kit            # or: pip install .   in a fiber-kit checkout
+python3 -c "import numpy, yaml, scipy, fiber_kit"     # prints nothing when all is there
+```
+
+Then, every time:
+
+- **Start ndmanager from a shell in which the environment is active**
+  (`conda activate ns3`, then `ndmanager`). Run Pipeline gives the steps
+  ndmanager's environment; started from the desktop menu, ndmanager finds the
+  system `python3`, without the packages. For a menu entry, the command
+  `conda run -n ns3 ndmanager` starts it inside the environment.
+- **Build neurosuite-3 with the environment not active**
+  ([above](#before-you-build-leave-conda-and-other-environments)): the
+  environment is for running the steps, not for compiling.
+
+`pip` may end with "dependency conflicts" that name packages neither project
+uses (one already in the environment that misses a requirement of its own).
+That is about that package: fiber-kit is installed when the line before says
+`Successfully installed ... fiber-kit`.
+
+Without conda the two need not share anything: `ndm_fiber-kit` always runs
+with the Python fiber-kit was installed into, and the other steps with the
+`python3` on `PATH`. So the system packages above for the steps, and fiber-kit
+in an environment of its own (`pipx install fiber-kit`, or a venv whose
+`ndm_fiber-kit` is linked into `/usr/local/bin`), work as well.
+
 The programs land in `~/.local/bin`, which Ubuntu puts on `PATH` for new
 logins. Check:
 

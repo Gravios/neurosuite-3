@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [INSTALL: one conda environment for the Python steps and fiber-kit](#2026-12-10--install-one-conda-environment-for-the-python-steps-and-fiber-kit) |
 | 2026-12-10 | [process_decomposecollisions: the leftover Python version is removed](#2026-12-10--process_decomposecollisions-the-leftover-python-version-is-removed) |
 | 2026-12-10 | [Pipeline tab: the run log keeps the last progress line, the console shows the current one](#2026-12-10--pipeline-tab-the-run-log-keeps-the-last-progress-line-the-console-shows-the-current-one) |
 | 2026-12-10 | [Two-round template: round 2 sorts with the klusters profile](#2026-12-10--two-round-template-round-2-sorts-with-the-klusters-profile) |
@@ -639,6 +640,14 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — INSTALL: one conda environment for the Python steps and fiber-kit
+
+- `doc/INSTALL.md`, "One conda environment for the steps and fiber-kit": the Python versions and
+  packages of the two side by side (no conflict: the steps pin nothing), the four commands that
+  make the environment, starting ndmanager from it (also from a menu entry), building outside
+  it, what pip's "dependency conflicts" about other packages mean, and the setup without conda.
+
 
 ## 2026-12-10 — process_decomposecollisions: the leftover Python version is removed
 
