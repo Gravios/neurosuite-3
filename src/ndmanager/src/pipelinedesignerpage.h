@@ -371,7 +371,8 @@ private:
     class PipelineInspector* inspector = nullptr;
     void onTakeUpstream(const QString& param);
     /** Round <inspector's round>'s value of a node's parameter, in its loop's table. */
-    void setRoundValue(const QString& nodeId, const QString& param, const QString& value);
+    bool setRoundValue(const QString& nodeId, const QString& param, const QString& value);
+    void pruneShownRounds();
 
     // inspector widgets
     QPushButton* verticalBtn = nullptr;

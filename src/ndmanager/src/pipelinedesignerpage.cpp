@@ -604,8 +604,9 @@ void PipelineDesignerPage::refreshProfile()            { inspector->refreshProfi
 void PipelineDesignerPage::updateParamApplicability()  { inspector->updateParamApplicability(); }
 void PipelineDesignerPage::populateFlow(const PipelineNode& n) { inspector->populateFlow(n); }
 
-void PipelineDesignerPage::setRoundValue(const QString& nodeId, const QString& param, const QString& value)
+bool PipelineDesignerPage::setRoundValue(const QString& nodeId, const QString& param, const QString& value)
 {
+    bool wrote = false;
     // Round r's value of a node's parameter, in its loop's table: an entry is
     // made with the node's value in every round, then round r's set.  An entry
     // whose rounds all have the node's value again says nothing: it goes.
@@ -626,10 +627,12 @@ void PipelineDesignerPage::setRoundValue(const QString& nodeId, const QString& p
         QStringList& vals = l.table[at].second;
         while (vals.size() < l.rounds) vals << own;
         vals[r - 1] = value;
+        wrote = true;
         bool allOwn = true;
         for (const QString& v : std::as_const(vals)) if (v != own) allOwn = false;
         if (allOwn) l.table.removeAt(at);
     }
+    return wrote;
 }
 
 void PipelineDesignerPage::onTakeUpstream(const QString& name)
@@ -852,6 +855,7 @@ void PipelineDesignerPage::onLayoutModified()
 void PipelineDesignerPage::onGraphModified()
 {
     commitGraph();
+    pruneShownRounds();
     applyPending = true;
     // The marks belong to the plan of the saved file.  The graph on screen is
     // another plan now: say so instead of showing marks that may not hold.
@@ -872,6 +876,16 @@ void PipelineDesignerPage::onGraphModified()
     emit graphModified();
 }
 
+void PipelineDesignerPage::pruneShownRounds()
+{
+    // A loop with fewer rounds, or none: the round its badges showed is gone.  The
+    // inspector shows the node's own values again (it showed a round that is no more,
+    // and an edit there would have had no round to go to).
+    if (!canvas || !canvas->pruneRounds() || inspector->round() == 0) return;
+    const QString id = inspectedId;
+    QTimer::singleShot(0, this, [this, id]() { if (inspectedId == id) populateInspector(id); });
+}
+
 void PipelineDesignerPage::onParamEdited()
 {
     if (inspectedId.isEmpty()) return;
@@ -881,7 +895,13 @@ void PipelineDesignerPage::onParamEdited()
     if (!mayEdit()) { revertInspector(); return; }
     if (inspector->round() > 0) {
         // a round's view: the values are that round's own, in the loop's table
-        for (const auto& e : std::as_const(edits)) setRoundValue(inspectedId, e.first, e.second);
+        bool wrote = false;
+        for (const auto& e : std::as_const(edits)) wrote |= setRoundValue(inspectedId, e.first, e.second);
+        if (!wrote) {   // no such round (any more): nothing is written, and the fields say so
+            revertInspector();
+            populateInspector(inspectedId);
+            return;
+        }
         const QString id = inspectedId;
         QTimer::singleShot(0, this, [this, id]() { if (inspectedId == id) populateInspector(id); });   // the ⟳ marks
         if (canvas) canvas->update();
@@ -1224,6 +1244,7 @@ QString PipelineDesignerPage::historyLine() const
 void PipelineDesignerPage::onGraphRestored(int kind)
 {
     // the lists are those of another moment: nothing held about them stands
+    if (canvas) canvas->pruneRounds();     // the inspector is filled again below
     if (canvas) {
         canvas->setVertical(graph.vertical);
         const QString selected = canvas->selectedNodeId();
@@ -1587,8 +1608,28 @@ void PipelineDesignerPage::changeParam(const QString& nodeId, const QString& nam
     const QVector<QPair<QString, QString>> behind = followersOf(nodeId);
     for (PipelineNode& n : nodes) {
         if (n.id != nodeId) continue;
+        QString old;
+        bool had = false;
         for (auto& pv : n.params)
-            if (pv.first == name) pv.second = value;
+            if (pv.first == name) { old = pv.second; had = true; pv.second = value; }
+        // A loop table entry holds the node's value in the rounds not given one of
+        // their own (a round's view makes it so): those rounds follow the new value.
+        // An entry that then says nothing (every round the node's value) goes.
+        if (had && old != value)
+            for (PipelineLoop& l : loops) {
+                if (!l.nodes.contains(nodeId)) continue;
+                const QString key = nodeId + QLatin1Char('.') + name;
+                for (int i = 0; i < l.table.size(); ++i) {
+                    if (l.table[i].first != key) continue;
+                    bool allNew = true;
+                    for (QString& v : l.table[i].second) {
+                        if (v == old) v = value;
+                        if (v != value) allNew = false;
+                    }
+                    if (allNew) l.table.removeAt(i);
+                    break;
+                }
+            }
         n.editedParams.insert(name);
         if (depth > 0 && followed) {
             const NdmScriptDef* def = ndmScriptDef(n.type);

@@ -195,7 +195,10 @@ public:
 
     /** Programmatically select a node by id and update the display. */
     /** The round of a loop the canvas and the inspector show (0 = every round, the node's own values). */
-    int  loopRound(const QString& loopId) const { return shownRound.value(loopId, 0); }
+    int  loopRound(const QString& loopId) const;
+    /** Forget the rounds shown of loops that are gone or have fewer rounds now (0 = every
+     *  round again).  True when one was forgotten. */
+    bool pruneRounds();
     /** Show round @p round of the loop (its badge highlighted); emits loopRoundChanged. */
     void setLoopRound(const QString& loopId, int round);
     void selectNode(const QString& id) {

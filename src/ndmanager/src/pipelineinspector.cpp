@@ -352,7 +352,8 @@ void PipelineInspector::inspect(const QString& id)
     for (const PipelineLoop& l : graph->loops)
         if (l.nodes.contains(node->id)) {
             shownLoop = l.id;
-            shownRoundNo = roundOf ? qBound(0, roundOf(l.id), l.rounds) : 0;
+            shownRoundNo = roundOf ? roundOf(l.id) : 0;
+            if (shownRoundNo > l.rounds) shownRoundNo = 0;      // never a round the loop lacks
             if (shownRoundNo > 0)
                 roundsOfLoop = l.rounds;
         }

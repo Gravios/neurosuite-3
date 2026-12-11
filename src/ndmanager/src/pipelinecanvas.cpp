@@ -402,29 +402,76 @@ void PipelineCanvas::drawLoops(QPainter& p)
         f.setPointSizeF(7.5);
         f.setWeight(QFont::Bold);
         p.setFont(f);
-        p.setPen(tc(QColor(0xcb, 0xd5, 0xe1)));
-        p.drawText(QRectF(r.x() + 10, r.y() + 3, r.width() - 20, 14), Qt::AlignLeft | Qt::AlignVCenter,
-                   tr("⟳ loop %1 · %n round(s)", nullptr, l.rounds).arg(l.id));
-        // The round badges, right in the frame's head: "all", "r1", "r2" ...  A
-        // click shows that round's values in the inspector, to read and to edit.
+        // The head: the title left, the round badges right ("all", "r1", "r2" ...).  A
+        // badge's click shows that round's values in the inspector, to read and edit.
+        // Too many rounds for the frame's width: the title gets short, then the badges
+        // become "all ‹ r5/8 ›" (the arrows step through the rounds).
         const int shown = loopRound(l.id);
         QFontMetricsF fm(f);
+        const double room = r.width() - 20;
+        const QString title = l.rounds == 1 ? tr("⟳ loop %1 · 1 round").arg(l.id) : tr("⟳ loop %1 · %2 rounds").arg(l.id).arg(l.rounds);
+        const QString shortTitle = QStringLiteral("⟳ %1").arg(l.id);
+        struct B { QString label; int round; bool on; };
+        QVector<B> all;
+        for (int k = 0; k <= l.rounds; ++k)
+            all.append({ k == 0 ? tr("all") : QStringLiteral("r%1").arg(k), k, k == shown });
+        const auto widthOf = [&](const QVector<B>& bs) {
+            double w = 0;
+            for (const B& b : bs) w += fm.horizontalAdvance(b.label) + 14;
+            return w;
+        };
+        QVector<B> badges = all;
+        QString head = title;
+        if (fm.horizontalAdvance(title) + 8 + widthOf(all) > room) {
+            head = shortTitle;
+            if (fm.horizontalAdvance(shortTitle) + 8 + widthOf(all) > room) {
+                const int prev = shown <= 1 ? l.rounds : shown - 1;
+                const int next = shown >= l.rounds ? 1 : shown + 1;
+                badges = { { tr("all"), 0, shown == 0 }, { QStringLiteral("‹"), prev, false },
+                           { shown > 0 ? QStringLiteral("r%1/%2").arg(shown).arg(l.rounds)
+                                       : QStringLiteral("·/%1").arg(l.rounds), shown, shown > 0 },
+                           { QStringLiteral("›"), next, false } };
+            }
+        }
+        p.setPen(tc(QColor(0xcb, 0xd5, 0xe1)));
+        p.drawText(QRectF(r.x() + 10, r.y() + 3, r.width() - 20, 14), Qt::AlignLeft | Qt::AlignVCenter, head);
         double x = r.right() - 10;
-        for (int k = l.rounds; k >= 0; --k) {
-            const QString label = k == 0 ? tr("all") : QStringLiteral("r%1").arg(k);
-            const double w = fm.horizontalAdvance(label) + 10;
+        for (int i = int(badges.size()) - 1; i >= 0; --i) {
+            const B& bd = badges[i];
+            const double w = fm.horizontalAdvance(bd.label) + 10;
             x -= w;
             const QRectF b(x, r.y() + 3, w, 13);
-            const bool on = (k == shown);
-            p.setPen(QPen(tc(on ? QColor(0x4a, 0x9e, 0xff) : QColor(0x4a, 0x55, 0x68)), 1));
-            p.setBrush(on ? tc(QColor(0x14, 0x30, 0x60)) : tc(QColor(0x13, 0x1e, 0x2d)));
+            p.setPen(QPen(tc(bd.on ? QColor(0x4a, 0x9e, 0xff) : QColor(0x4a, 0x55, 0x68)), 1));
+            p.setBrush(bd.on ? tc(QColor(0x14, 0x30, 0x60)) : tc(QColor(0x13, 0x1e, 0x2d)));
             p.drawRoundedRect(b, 6, 6);
-            p.setPen(tc(on ? QColor(0xe2, 0xe8, 0xf0) : QColor(0x94, 0xa3, 0xb8)));
-            p.drawText(b, Qt::AlignCenter, label);
-            roundBadges.append({ b, l.id, k });
+            p.setPen(tc(bd.on ? QColor(0xe2, 0xe8, 0xf0) : QColor(0x94, 0xa3, 0xb8)));
+            p.drawText(b, Qt::AlignCenter, bd.label);
+            // the middle badge of the short form, clicked: every round again
+            roundBadges.append({ b, l.id, bd.round });
             x -= 4;
         }
     }
+}
+
+int PipelineCanvas::loopRound(const QString& loopId) const
+{
+    // a round the loop does not have (any more) is no round shown
+    const int r = shownRound.value(loopId, 0);
+    if (r <= 0 || !loops) return 0;
+    for (const PipelineLoop& l : std::as_const(*loops))
+        if (l.id == loopId) return r <= l.rounds ? r : 0;
+    return 0;
+}
+
+bool PipelineCanvas::pruneRounds()
+{
+    bool pruned = false;
+    for (auto it = shownRound.begin(); it != shownRound.end();) {
+        if (loopRound(it.key()) == 0) { it = shownRound.erase(it); pruned = true; }
+        else ++it;
+    }
+    if (pruned) update();
+    return pruned;
 }
 
 void PipelineCanvas::setLoopRound(const QString& loopId, int round)

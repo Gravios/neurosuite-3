@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [Pipeline tab: round view - unset rounds follow the node, a cut loop goes back to all, badges fit](#2026-12-10--pipeline-tab-round-view---unset-rounds-follow-the-node-a-cut-loop-goes-back-to-all-badges-fit) |
 | 2026-12-10 | [Klusters: Cancel Running Job on the main toolbar, with a stop-sign icon](#2026-12-10--klusters-cancel-running-job-on-the-main-toolbar-with-a-stop-sign-icon) |
 | 2026-12-10 | [Themes: ns3-cold, the Pipeline tab's colours for ndmanager, Klusters and NeuroScope](#2026-12-10--themes-ns3-cold-the-pipeline-tabs-colours-for-ndmanager-klusters-and-neuroscope) |
 | 2026-12-10 | [Docs: the Pipeline tab's notes brought up to date with the day's additions](#2026-12-10--docs-the-pipeline-tabs-notes-brought-up-to-date-with-the-days-additions) |
@@ -647,6 +648,26 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — Pipeline tab: round view - unset rounds follow the node, a cut loop goes back to all, badges fit
+
+Pipeline code audit 10 (findings 46 to 48, 51): the round view of a loop (ns-0427).
+
+- **The rounds without a value of their own now follow the node.** A round's view writes a loop
+  table entry holding the node's value in the other rounds. A new value entered later under `all`
+  went to the node only: those rounds kept the old value and ran with it. Now every round of the
+  entry that still had the old value gets the new one; an entry left saying nothing goes (46).
+- **A loop cut below the round shown goes back to `all`.** The inspector kept showing round 3 of
+  a loop now of 2 rounds, and a value typed there went nowhere. `loopRound()` answers 0 for a
+  round the loop lacks, the shown rounds are forgotten after an edit or an Undo that removes them,
+  and the inspector is filled again (47); an edit that finds no round to go to is not dropped
+  silently: the fields show the values again (48).
+- **The badges fit the frame.** With more rounds than the frame's width holds, the badges ran
+  over the title (8 rounds around one node). The title gets short (`⟳ L1`), then the badges become
+  `all ‹ r5/8 ›` (51). The title says "1 round" / "3 rounds" (it said "round(s)").
+- Docs: `doc/ndmanager/README.md` (Round badges).
+- Test: `test_pipeline_loop_rounds.py` (3 more checks).
+
 
 ## 2026-12-10 — Klusters: Cancel Running Job on the main toolbar, with a stop-sign icon
 

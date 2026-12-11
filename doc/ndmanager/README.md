@@ -706,7 +706,10 @@ inspector: a title line *ROUND 2 OF 2 · loop L1*, and each field the value that
 with, the loop table's where it has one, else the node's. A value entered there is that
 round's own: the loop table gets an entry with the node's value in the other rounds, and the
 node keeps its value; entering the node's value again in every round removes the entry. It is
-one edit, undone by Undo. Linked parameters of the nodes behind do not follow a round's value,
+one edit, undone by Undo. The rounds without a value of their own follow the node: a new value
+entered under `all` goes into every round of the entry that still had the old one. A loop too
+narrow for all its badges shows `all ‹ r5/8 ›` (the arrows step through the rounds); a loop cut
+below the round shown goes back to `all`. Linked parameters of the nodes behind do not follow a round's value,
 and a profile is chosen under `all`. A click on the shown badge goes back to `all`. Headless:
 `round:<loop>=<round|all>`, and `field:<node>.<param>` prints what a field shows.
 

@@ -8,6 +8,9 @@ FILE round:<loop>=<round|all> field:<node>.<param> type:... undo ...).
     an entry (the node's value in the other rounds); the node keeps its value;
   - it is one edit of the plan, undone by Undo;
   - typing the node's value back makes the entry say nothing: it goes;
+  - a node value changed under "all": the rounds of an entry that held the old
+    node value follow it; an entry left saying nothing goes;
+  - a loop cut below the round shown: back to "all", a typed value is the node's;
   - NEGATIVE CONTROL: a round the loop does not have, or a loop that does not
     exist, is refused;
   - NEGATIVE CONTROL: under "all" a typed value is the node's, the table untouched.
@@ -89,6 +92,16 @@ def main():
         check("the node's value typed back in every round: the entry goes",
               "n3.thresholdFactor" not in t["text"].split("loops:")[-1], t["text"])
 
+        t = tab("round:L1=2", "type:n3.method=adaptive", "round:L1=all", "type:n3.method=template")
+        check("the rounds without a value of their own follow a new node value (round 2 keeps its own)",
+              "n3.method: [template, adaptive, template]" in t["text"].replace("'", ""), t["text"])
+        t = tab("round:L1=2", "type:n3.method=adaptive", "round:L1=all", "type:n3.method=adaptive")
+        check("... and an entry that then says nothing goes", "n3.method" not in t["text"].split("loops:")[-1], t["text"])
+        t = tab("round:L1=3", "inspect:n3", "flow:n3.looprounds=2", "inspect:n2", "inspect:n3",
+                "field:n3.method", "type:n3.thresholdFactor=9")
+        check("a loop cut below the round shown: the inspector shows the node's values, and a value typed is the node's",
+              t["fields"] == ["n3.method = standard (all)"] and re.search(r"thresholdFactor: '?9", t["node"])
+              and "rounds: 2" in t["text"], t["out"] + t["text"])
         t = tab("round:L1=4")
         check("NEGATIVE CONTROL: a round the loop does not have is refused", t["rc"] != 0, t["out"])
         t = tab("round:L9=1")
