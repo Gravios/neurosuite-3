@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [ndm completion: configure, list targets and status options complete](#2026-12-10--ndm-completion-configure-list-targets-and-status-options-complete) |
 | 2026-12-10 | [docs: build outside conda and other virtual environments](#2026-12-10--docs-build-outside-conda-and-other-virtual-environments) |
 | 2026-12-10 | [NS_INSTALL_DEPS installs what the man pages need (xsltproc, docbook-xsl-ns)](#2026-12-10--ns_install_deps-installs-what-the-man-pages-need-xsltproc-docbook-xsl-ns) |
 | 2026-12-10 | [ndm_start and ndm status warn before a re-run replaces files](#2026-12-10--ndm_start-and-ndm-status-warn-before-a-re-run-replaces-files) |
@@ -582,6 +583,15 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — ndm completion: configure, list targets and status options complete
+
+Tab completion of `ndm` now completes its own words: `ndm conf<Tab>` gives
+`configure`, `ndm list sp<Tab>` gives `spikegroups`, `ndm status --s<Tab>`
+gives `--short`. They completed to nothing before: the completion splits on
+newlines only (for file names), and these word lists are written with blanks.
+Steps, their options and sessions completed already.
+
 
 ## 2026-12-10 — docs: build outside conda and other virtual environments
 

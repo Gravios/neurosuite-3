@@ -156,6 +156,7 @@ x=$(comp ndm estimategeometry --inputExtension "")
 check 'printf "%s\n" $x | grep -qx fil && printf "%s\n" $x | grep -qx lfp && ! printf "%s\n" $x | grep -qx yaml' \
       "completion: --inputExtension from the session's files (not the parameter file)"
 check '[ "$(comp ndm help locali)" = "localise " ]' "completion: help <step>"
+check '[ "$(comp ndm conf)" = "configure " ] && [ "$(comp ndm list sp)" = "spikegroups " ] && [ "$(comp ndm status --s)" = "--short " ]' "completion: the fixed words (configure, list targets, status options)"
 
 [ $fails -eq 0 ] && { echo "OK (0 failures)"; exit 0; }
 echo "FAILED ($fails)"; exit 1

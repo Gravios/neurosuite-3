@@ -138,28 +138,36 @@ _ndm_step()
     fi
 }
 
+# The words of a list (blanks or newlines between them) matching the word.
+# The callers split on newlines only, for file names.
+_ndm_words()
+{
+    local IFS=$' \t\n'
+    compgen -W "$1" -- "$2"
+}
+
 _ndm()
 {
     local cur=${COMP_WORDS[COMP_CWORD]} prev=${COMP_WORDS[COMP_CWORD-1]} steps IFS=$'\n'
     steps=$(ndm list steps 2>/dev/null | awk '/^  / { print $1 }')
     if [ "$COMP_CWORD" -eq 1 ]; then
-        COMPREPLY=($(compgen -W "help configure list status"$'\n'"$steps" -- "$cur"))
+        COMPREPLY=($(_ndm_words "help configure list status"$'\n'"$steps" "$cur"))
         return
     fi
     case "${COMP_WORDS[1]}" in
         list)
             if [ "$COMP_CWORD" -eq 2 ]; then
-                COMPREPLY=($(compgen -W "probes spikegroups programs steps" -- "$cur"))
+                COMPREPLY=($(_ndm_words "probes spikegroups programs steps" "$cur"))
             elif [ "$COMP_CWORD" -eq 3 ] && [ "$prev" != steps ]; then
                 COMPREPLY=($(_ndm_sessions "$cur"))
             fi ;;
         help|-h|--help)
-            [ "$COMP_CWORD" -eq 2 ] && COMPREPLY=($(compgen -W "$steps" -- "$cur")) ;;
+            [ "$COMP_CWORD" -eq 2 ] && COMPREPLY=($(_ndm_words "$steps" "$cur")) ;;
         configure|config)
             [ "$COMP_CWORD" -eq 2 ] && COMPREPLY=($(_ndm_sessions "$cur")) ;;
         status)
             case "$cur" in
-                -*) COMPREPLY=($(compgen -W "--pipeline --short --json --help" -- "$cur")) ;;
+                -*) COMPREPLY=($(_ndm_words "--pipeline --short --json --help" "$cur")) ;;
                 *)  [ "$prev" = --pipeline ] || COMPREPLY=($(_ndm_sessions "$cur")) ;;
             esac ;;
         *)
