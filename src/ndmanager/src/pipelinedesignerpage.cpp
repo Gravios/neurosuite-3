@@ -484,6 +484,7 @@ void PipelineCanvas::deleteSelected()
                 return;
             }
         }
+        if (!mayEdit()) return;
         // remove edges touching this node
         edges->removeIf([&](const PipelineEdge& e) {
             return e.from == selNodeId || e.to == selNodeId;
@@ -508,6 +509,7 @@ void PipelineCanvas::deleteSelected()
         return;
     }
     if (!selEdgeKey.isEmpty()) {
+        if (!mayEdit()) return;
         const QStringList parts = selEdgeKey.split(QChar(0x2192)); // →
         if (parts.size() == 2) {
             edges->removeIf([&](const PipelineEdge& e) {
@@ -1133,7 +1135,7 @@ void PipelineCanvas::mouseReleaseEvent(QMouseEvent* ev)
                 if (n.id == dragId) { moved = (n.pos != dragStartPos); break; }
         }
         dragId.clear();
-        if (moved) emit graphModified();
+        if (moved) emit layoutModified();      // the pipeline is the same, its drawing is not
         return;
     }
 
@@ -1163,6 +1165,7 @@ void PipelineCanvas::mouseReleaseEvent(QMouseEvent* ev)
                                       .arg(n.type));
                     break;
                 }
+                if (!mayEdit()) break;
                 edges->append({ connectFrom, n.id, connectRow });
                 emit edgeAdded(connectFrom, n.id);
                 emit graphModified();
@@ -1304,6 +1307,7 @@ void PipelineCanvas::dropEvent(QDropEvent* ev)
     if (!nodes || !ev->mimeData()->hasText()) return;
     const QString type = ev->mimeData()->text();
     if (!ndmScriptDef(type)) return;
+    if (!mayEdit()) { ev->ignore(); return; }
 
     // Refuse to add a second ndm_start.  The root is auto-inserted by
     // setPrograms / loadPreset; the palette entry for it should be
@@ -1428,6 +1432,7 @@ PipelineDesignerPage::PipelineDesignerPage(QWidget* parent) : QWidget(parent)
         "QPushButton{background:#1e0a0a;border:1px solid #5c1a1a;color:#ef4444;"
         "font-size:11px;padding:3px 8px;border-radius:3px;}"
         "QPushButton:hover{background:#2d1010;}");
+    clearBtnPtr = clearBtn;
     connect(clearBtn, &QPushButton::clicked, this, &PipelineDesignerPage::onClear);
 
     tbox->addWidget(presetLabel);
@@ -1620,6 +1625,8 @@ PipelineDesignerPage::PipelineDesignerPage(QWidget* parent) : QWidget(parent)
     connect(canvas, &PipelineCanvas::graphModified,  this, &PipelineDesignerPage::onGraphModified);
     connect(canvas, &PipelineCanvas::edgeRejected,   this, &PipelineDesignerPage::onEdgeRejected);
     connect(canvas, &PipelineCanvas::edgeAdded,      this, &PipelineDesignerPage::onEdgeAdded);
+    connect(canvas, &PipelineCanvas::layoutModified, this, [this]() { onLayoutModified(); });
+    canvas->setEditGuard([this]() { return mayEdit(); });
     connect(canvas, &PipelineCanvas::zoomChanged, this, [this](double z) {
         zoomBtn->setText(QStringLiteral("%1 %").arg(qRound(z * 100.0)));
     });
@@ -1629,7 +1636,7 @@ PipelineDesignerPage::PipelineDesignerPage(QWidget* parent) : QWidget(parent)
         QSettings().setValue(QStringLiteral("PipelineDesigner/verticalConnectors"), on);
         canvas->fitToGraph();
         canvas->setFocus();
-        onGraphModified();
+        onLayoutModified();                // the drawing, not the pipeline
     });
     connect(snapBtn, &QPushButton::clicked, this, [this](bool on) {
         setSnapToGrid(on);
@@ -1822,7 +1829,7 @@ void PipelineDesignerPage::refreshRunStatus(bool wait)
     // The graph on screen is no longer the file the run was made from: the
     // marks would be those of another plan.  onGraphModified has said so in
     // the stage line; leave that standing until the pipeline is saved.
-    if (unsaved) return;
+    if (planEdited) return;
     if (statusProc) {                      // one question at a time; the newest wins
         statusProc->disconnect(this);
         statusProc->kill();
@@ -1870,6 +1877,8 @@ void PipelineDesignerPage::refreshRunStatus(bool wait)
 void PipelineDesignerPage::applyRunStatus(const QByteArray& json)
 {
     runState.clear();
+    stageState.clear();
+    stageDone = 0;
     stageText.clear();
     stageGateNode.clear();
     QString goOn;
@@ -1889,6 +1898,8 @@ void PipelineDesignerPage::applyRunStatus(const QByteArray& json)
         }
         const QJsonObject text = o.value(QStringLiteral("text")).toObject();
         const QJsonObject stage = o.value(QStringLiteral("stage")).toObject();
+        stageState = stage.value(QStringLiteral("state")).toString();
+        stageDone  = stage.value(QStringLiteral("done")).toInt();
         stageText = text.value(QStringLiteral("stage")).toString().replace(QLatin1Char('\n'), QStringLiteral(" — "))
                     + QStringLiteral("  ·  ") + text.value(QStringLiteral("progress")).toString();
         goOn = text.value(QStringLiteral("go_on")).toString().replace(QLatin1Char('\n'), QLatin1Char(' '));
@@ -1905,6 +1916,7 @@ void PipelineDesignerPage::applyRunStatus(const QByteArray& json)
                       + o.value(QStringLiteral("pipeline")).toString());
     }
     if (canvas) canvas->setRunState(runState);
+    applyLockState();
     if (!stageBar) return;
     stageLabel->setText(tr("Stage:  %1").arg(stageText));
     goOnLabel->setText(goOn.isEmpty() ? QString() : tr("Go on:  %1").arg(goOn));
@@ -2284,6 +2296,7 @@ void PipelineDesignerPage::onFlowEdited()
     for (PipelineNode& n : nodes)
         if (n.id == inspectedId) { node = &n; break; }
     if (!node || node->type == kRootType) return;
+    if (!mayEdit()) { populateFlow(*node); return; }
     bool changed = false;
 
     const auto rows = rowsFromText(rowsEdit->toPlainText());
@@ -2415,6 +2428,8 @@ void PipelineDesignerPage::clearGraphToRoot()
     if (canvas) canvas->update();
     applyPending = false;
     unsaved = false;
+    planEdited = false;
+    editConfirmed = false;
     refreshApplyState();
 }
 
@@ -2472,10 +2487,21 @@ void PipelineDesignerPage::onSelectionCleared()
     clearInspector();
 }
 
+void PipelineDesignerPage::onLayoutModified()
+{
+    // A node was moved (or the layout turned): the file differs, the pipeline
+    // does not.  The run's marks hold, and the run is still followed.
+    applyPending = true;
+    unsaved = true;
+    refreshApplyState();
+    emit graphModified();
+}
+
 void PipelineDesignerPage::onGraphModified()
 {
     applyPending = true;
     unsaved = true;
+    planEdited = true;
     // The marks belong to the plan of the saved file.  The graph on screen is
     // another plan now: say so instead of showing marks that may not hold.
     if (!runState.isEmpty() || (stageBar && stageBar->isVisible())) {
@@ -2505,6 +2531,8 @@ void PipelineDesignerPage::onParamEdited()
         break;
     }
     if (edits.isEmpty()) return;
+    if (askingEdit) return;                // the field lost focus to the question itself
+    if (!mayEdit()) { revertInspector(); return; }
     // with it, the linked parameters of the nodes behind that followed it
     QStringList followed;
     for (const auto& e : std::as_const(edits)) changeParam(inspectedId, e.first, e.second, &followed);
@@ -2539,6 +2567,7 @@ bool PipelineDesignerPage::setProgramParameter(const QString& type, const QStrin
 void PipelineDesignerPage::onEnabledToggled(bool checked)
 {
     if (inspectedId.isEmpty()) return;
+    if (!mayEdit()) { revertInspector(); return; }
     for (PipelineNode& n : nodes) {
         if (n.id == inspectedId) { n.enabled = checked; break; }
     }
@@ -2582,7 +2611,10 @@ void PipelineDesignerPage::onClear()
     // present (getPrograms would otherwise export a list without it, and
     // a saved file would lose the orchestrator entry).  Clearing is an
     // edit, so flag it after clearGraphToRoot resets the state.
+    if (!mayEdit()) return;
+    const bool confirmed = editConfirmed;
     clearGraphToRoot();
+    editConfirmed = confirmed;             // asked once, not again for the next edit
     onGraphModified();
 }
 
@@ -2612,6 +2644,7 @@ void PipelineDesignerPage::onPresetChanged(int index)
 {
     const QVariant data_ = presetCombo->itemData(index);
     if (!data_.isValid()) return;
+    if (!mayEdit()) { presetCombo->setCurrentIndex(0); return; }
     const QStringList types = data_.toStringList();
     if (types.isEmpty()) return;
     QVector<QString> tv(types.begin(), types.end());
@@ -2626,6 +2659,7 @@ void PipelineDesignerPage::onPaletteActivated(QTreeWidgetItem* item)
     if (!item) return;
     const QString type = item->data(0, Qt::UserRole).toString();
     if (type.isEmpty() || !canvas) return;
+    if (!mayEdit()) return;
 
     // Place at a sensible default position (right of last node, or center)
     float x = 80.f, y = 100.f;
@@ -2791,6 +2825,7 @@ void PipelineDesignerPage::populateInspector(const QString& id)
                 for (QLineEdit* field : std::as_const(paramEdits)) field->clearFocus();
                 const NdmLinkState st = linkState(inspectedId, name);
                 if (st.kind != NdmLinkState::Differs) return;
+                if (!mayEdit()) return;
                 QStringList followed;
                 changeParam(inspectedId, name, st.value, &followed);
                 noteFollowed(followed);
@@ -2882,6 +2917,86 @@ const QVector<NdmParamLink>& ndmParamLinks()
 #include "parameterlinks.inc"
     };
     return s_links;
+}
+
+// ── Editing while the pipeline runs, or after part of it ran ────────────────
+
+bool PipelineDesignerPage::runLocked() const
+{
+    // a run started here that is still going, or one that `ndm status` reports
+    // (started in a terminal).  A run paused at a gate has ended: not locked.
+    return runGoing() || stageState == QLatin1String("running");
+}
+
+bool PipelineDesignerPage::partlyRun() const
+{
+    if (runLocked()) return false;
+    return stageDone > 0 || stageState == QLatin1String("paused") || stageState == QLatin1String("released")
+        || stageState == QLatin1String("failed") || stageState == QLatin1String("stopped")
+        || stageState.startsWith(QLatin1String("finished"));
+}
+
+bool PipelineDesignerPage::mayEdit()
+{
+    if (runLocked()) {
+        showNotice(tr("The pipeline is running: it cannot be edited until the run ends or pauses at a gate. "
+                      "Nodes can be moved."), true, 8000);
+        return false;
+    }
+    if (partlyRun() && !editConfirmed) {
+        if (askingEdit) return false;
+        askingEdit = true;
+        const bool yes = askEdit ? askEdit()
+            : QMessageBox::question(this, tr("Edit a pipeline that has run"),
+                  tr("Steps of this pipeline have run already (%1).\n\n"
+                     "A step you change, and every step after it, is run again by the next run and "
+                     "replaces what it made. Steps you do not touch stay done.\n\nEdit the pipeline?")
+                      .arg(stageText.isEmpty() ? stageState : stageText),
+                  QMessageBox::Yes | QMessageBox::No, QMessageBox::No) == QMessageBox::Yes;
+        askingEdit = false;
+        if (!yes) return false;
+        editConfirmed = true;              // not asked again until the pipeline is saved
+    }
+    return true;
+}
+
+void PipelineDesignerPage::revertInspector()
+{
+    // the fields and the switch show the node again, as it is
+    for (const PipelineNode& n : std::as_const(nodes)) {
+        if (n.id != inspectedId) continue;
+        for (int i = 0; i < paramEdits.size() && i < n.params.size(); ++i)
+            if (paramEdits[i]->text() != n.params[i].second) {
+                paramEdits[i]->setText(n.params[i].second);
+                paramEdits[i]->setCursorPosition(0);
+            }
+        if (inspEnabled) {
+            inspEnabled->blockSignals(true);
+            inspEnabled->setChecked(n.enabled);
+            inspEnabled->blockSignals(false);
+        }
+    }
+    updateParamApplicability();
+    refreshProfile();
+}
+
+void PipelineDesignerPage::applyLockState()
+{
+    // While the pipeline runs, what would edit it is greyed: the inspector,
+    // the palette, the presets and Clear.  The canvas stays, for moving nodes.
+    const bool locked = runLocked();
+    for (QWidget* w : { static_cast<QWidget*>(inspParamArea), static_cast<QWidget*>(inspFlowArea),
+                        static_cast<QWidget*>(inspEnabled), static_cast<QWidget*>(palette),
+                        static_cast<QWidget*>(presetCombo), static_cast<QWidget*>(clearBtnPtr) })
+        if (w) w->setEnabled(!locked);
+    if (locked != lockShown) {
+        lockShown = locked;
+        if (locked)
+            showNotice(tr("The pipeline is running: it is locked until the run ends or pauses at a gate. "
+                          "Nodes can still be moved."), false, 0);
+        else if (noticeLabel && noticeLabel->text().startsWith(tr("The pipeline is running")))
+            showNotice(QString(), false, 0);
+    }
 }
 
 // ── Running the pipeline from the tab ───────────────────────────────────────
@@ -3091,6 +3206,7 @@ void PipelineDesignerPage::onRunTick()
     } else if (going && runTicks % 4 == 0) {
         refreshRunStatus();            // the marks follow the run
     }
+    applyLockState();
     if (canvas) {
         if (canvas->anyRunning()) canvas->setRunPulse(runTicks % 2 == 0);
         else canvas->setRunPulse(false);
@@ -3196,6 +3312,7 @@ void PipelineDesignerPage::applyProfile(const QString& name)
     for (const NdmParamProfile& p : ndmParamProfiles())
         if (p.type == node->type && p.name == name) profile = &p;
     if (!profile) { refreshProfile(); return; }      // "custom": the values stay
+    if (profileOf(*node) != name && !mayEdit()) { refreshProfile(); return; }
     // what is being typed is entered first; then the fields can show the node
     for (QLineEdit* field : std::as_const(paramEdits)) field->clearFocus();
     const QString id = inspectedId;
@@ -3497,6 +3614,10 @@ bool PipelineDesignerPage::editLinked(const QString& op, QString* error)
         return false;
     };
     QStringList followed;
+    if ((op.startsWith(QLatin1String("set:")) || op.startsWith(QLatin1String("connect:"))
+         || op.startsWith(QLatin1String("follow:"))) && !mayEdit())
+        return fail(runLocked() ? tr("%1: the pipeline is running; it cannot be edited").arg(op)
+                                : tr("%1: not made (the question was answered no)").arg(op));
     if (op.startsWith(QLatin1String("set:"))) {
         const QString rest = op.mid(4);
         const int dot = rest.indexOf(QLatin1Char('.')), eq = rest.indexOf(QLatin1Char('='));
@@ -3579,6 +3700,7 @@ bool PipelineDesignerPage::editLinked(const QString& op, QString* error)
         return fail(tr("%1: not an edit").arg(op));
     }
     unsaved = true;
+    planEdited = true;
     for (const QString& f : std::as_const(followed)) if (error) *error += QStringLiteral("set: ") + f + QLatin1Char('\n');
     return true;
 }
@@ -4156,6 +4278,10 @@ bool PipelineDesignerPage::savePipelineFile(const QString& path, QString* error,
     }
     if (markSaved) {
         unsaved = false;
+    planEdited = false;
+    editConfirmed = false;
+        planEdited = false;
+        editConfirmed = false;
         currentFile = QFileInfo(path).absoluteFilePath();
         refreshRunStatus();
     }
@@ -4172,6 +4298,10 @@ bool PipelineDesignerPage::loadPipelineFile(const QString& path, QString* error)
         fileHeader  = leadingComment(path);
         if (canvas) canvas->fitToGraph();
         unsaved = false;
+    planEdited = false;
+    editConfirmed = false;
+        planEdited = false;
+        editConfirmed = false;
         refreshRunStatus();
     }
     else    lastFailedLoad = QFileInfo(path).absoluteFilePath();
@@ -4455,6 +4585,8 @@ bool PipelineDesignerPage::readPipelineFile(const QString& path, QString* error)
     if (canvas) canvas->update();
     applyPending = false;
     unsaved = false;
+    planEdited = false;
+    editConfirmed = false;
     refreshApplyState();
 
     QStringList warnings;

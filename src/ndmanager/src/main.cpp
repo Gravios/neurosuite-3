@@ -141,6 +141,7 @@ int main(int argc, char **argv)
                        << "                          profile:<node>=<name> (the inspector's Profile)\n"
                        << "                          help:<node>.<param> (a field's hover help)\n"
                        << "                          run  run:nowait  stop  wait  console  marks (Run Pipeline)\n"
+                       << "                          lock  answer:yes|no (editing a pipeline that runs or has run)\n"
                        << "  --data-management file [action ...]  the Data management page without a window:\n"
                        << "                          the session's directory structure, then each action\n"
                        << "                          (show, preview:<layout>, migrate:<layout>, preview-sync,\n"
@@ -266,6 +267,11 @@ int main(int argc, char **argv)
                 return 1;
             }
             QTextStream out(stdout);
+            int asked = 0;
+            // no window to ask in: the question about a pipeline that has run is
+            // answered no unless answer:yes was given
+            page.setEditQuestion([&asked]() { ++asked; return false; });
+            page.refreshRunStatus(true);           // where the run is, before the first edit
             for (int k = i + 2; k < n; ++k) {
                 const QString op = args.at(k);
                 QString said;
@@ -312,6 +318,19 @@ int main(int argc, char **argv)
                     }
                     continue;
                 }
+                if (op == QLatin1String("answer:yes") || op == QLatin1String("answer:no")) {
+                    // the answer to "edit a pipeline that has run?", and how often it was asked
+                    const bool yes = op.endsWith(QLatin1String("yes"));
+                    page.setEditQuestion([yes, &asked]() { ++asked; return yes; });
+                    continue;
+                }
+                if (op == QLatin1String("lock")) {
+                    // whether the pipeline may be edited now, as the tab sees the run
+                    page.refreshRunStatus(true);
+                    out << "lock: " << (page.runLocked() ? "locked" : page.partlyRun() ? "asks" : "free")
+                        << " asked=" << asked << "\n";
+                    continue;
+                }
                 if (op == QLatin1String("snap:on") || op == QLatin1String("snap:off")) {
                     page.setSnapToGrid(op.endsWith(QLatin1String("on")));        // the toolbar's Snap
                     continue;
@@ -332,6 +351,11 @@ int main(int argc, char **argv)
                     continue;
                 }
                 if (!page.editLinked(op, &said)) {
+                    // refused:<edit> goes on (an edit the run's state refuses is a result too)
+                    if (said.contains(QLatin1String("cannot be edited")) || said.contains(QLatin1String("answered no"))) {
+                        out << "refused: " << said << "\n";
+                        continue;
+                    }
                     qWarning().noquote() << "ndmanager: " + said;
                     return 1;
                 }

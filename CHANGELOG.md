@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [Pipeline tab: locked while the pipeline runs, asked before editing a partly run one](#2026-12-10--pipeline-tab-locked-while-the-pipeline-runs-asked-before-editing-a-partly-run-one) |
 | 2026-12-10 | [Pipeline tab: Run Pipeline, with a console, a log and the running node outlined](#2026-12-10--pipeline-tab-run-pipeline-with-a-console-a-log-and-the-running-node-outlined) |
 | 2026-12-10 | [ndm_start runs a session kept in one directory, in place](#2026-12-10--ndm_start-runs-a-session-kept-in-one-directory-in-place) |
 | 2026-12-10 | [Pipeline tab: hover help for the parameters in the inspector](#2026-12-10--pipeline-tab-hover-help-for-the-parameters-in-the-inspector) |
@@ -612,6 +613,21 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — Pipeline tab: locked while the pipeline runs, asked before editing a partly run one
+
+- **Locked while it runs**: while the pipeline is running, parameters, the Enabled switch, the
+  run-flow fields, profiles, connections, adding and deleting nodes, presets and Clear are
+  refused; the inspector and the palette are greyed and the notice line says why. Holds for a run
+  started in a terminal too. A run paused at a manual gate is not running: no lock there.
+- **Asked after part of it ran**: when steps have run (paused at a gate, failed, stopped,
+  finished), the first edit asks "Edit the pipeline?"; yes is remembered until the pipeline is
+  saved or loaded, no leaves the pipeline (and a typed value) as it was.
+- **Moving nodes** and the Top-down switch are neither locked nor asked about, and no longer
+  clear the run's marks and stage line: they change the drawing, not the pipeline.
+- `ndmanager --pipeline-links FILE lock | answer:yes|no`; a refused edit prints `refused: ...`.
+- Test: `test_pipeline_edit_lock.py`.
+
 
 ## 2026-12-10 — Pipeline tab: Run Pipeline, with a console, a log and the running node outlined
 

@@ -801,6 +801,28 @@ file.
 without a window: start the run (and wait for its end), the nodes with a running step, stop it,
 what the console shows.
 
+### Editing while the pipeline runs, or after part of it ran
+
+While the pipeline is running, it is **locked**: parameters, the Enabled
+switch, the run-flow fields, profiles, connections, adding and deleting nodes,
+presets and Clear are refused, the inspector and the palette are greyed, and
+the notice line says so. This holds for a run started with **Run Pipeline**
+and for one started in a terminal (as `ndm status` reports it). The lock ends
+when the run ends, fails, is stopped, or pauses at a gate: a run waiting at a
+manual gate is not running, so the pipeline can be edited there.
+
+When steps of the pipeline have run already (the run paused at a gate, failed,
+was stopped, or finished), the first edit asks **Edit the pipeline?** first. A
+changed step, and every step after it, is run again by the next run and
+replaces what it made. Answered yes, the question is not asked again until
+the pipeline is saved or loaded; answered no, the edit is not made and a typed
+value goes back to what it was.
+
+**Moving nodes is never locked and never asked about**, and neither is the
+Top-down switch: they change the drawing, not the pipeline. The marks of the
+run stay on the nodes after a move.
+
+
 ### Runtime behavior: `ndm_start` runs the pipeline file
 
 ```sh

@@ -278,6 +278,9 @@ public:
      *  right end of its bottom edge, numbered. */
     void setVertical(bool on) { vertical = on; update(); }
     bool isVertical() const { return vertical; }
+    /** Asked before an edit of the pipeline itself (an edge, a node added or
+     *  removed); false refuses it.  Moving a node is not asked about. */
+    void setEditGuard(std::function<bool()> guard) { editGuard = std::move(guard); }
     /** Whether a step of the node is running, by the run state shown. */
     bool nodeRunning(const PipelineNode& n) const;
     bool anyRunning() const;
@@ -328,6 +331,8 @@ signals:
     void graphModified();
     /** An edge drag was refused; @p reason is user-facing. */
     void edgeRejected(const QString& reason);
+    /** A node was moved: the layout changed, the pipeline did not. */
+    void layoutModified();
     /** An edge was drawn (before graphModified). */
     void edgeAdded(const QString& from, const QString& to);
     /** The zoom changed (the toolbar shows it). */
@@ -435,6 +440,8 @@ private:
     QPainterPath edgePath(const QPointF& p1, const QPointF& p2) const;
     bool vertical = false;
     bool runPulse = false;
+    std::function<bool()> editGuard;
+    bool mayEdit() const { return !editGuard || editGuard(); }
     bool snap = false;
 };
 
@@ -524,6 +531,19 @@ public:
      *  file (`connectors: vertical`) and, for new graphs, in the settings. */
     void setVerticalConnectors(bool on, bool moveNodes);
     bool verticalConnectors() const;
+    // ── Editing while the pipeline runs, or after part of it ran ─────────
+    /** A run of the pipeline is going (and not paused at a gate): the
+     *  pipeline cannot be edited.  Nodes can still be moved. */
+    bool runLocked() const;
+    /** Steps of the pipeline have run and none is running: an edit is asked
+     *  about first (once, until the pipeline is saved). */
+    bool partlyRun() const;
+    /** Whether an edit may be made now: false while locked (said in the
+     *  notice line) or when the question was answered no. */
+    bool mayEdit();
+    /** The question of a partly run pipeline; a QMessageBox unless set. */
+    void setEditQuestion(std::function<bool()> ask) { askEdit = std::move(ask); }
+
     // ── Running the pipeline from the tab ───────────────────────────────
     /** Start ndm_start on the pipeline file, as Run Pipeline does (no
      *  question asked).  The run is its own process: it goes on when
@@ -698,6 +718,17 @@ private:
     /** The note under the parameters: how many do not apply (and the link
      *  that shows them, dimmed). */
     QPushButton* verticalBtn = nullptr;
+    QString stageState;            ///< `ndm status`' stage: running, paused, failed, stopped, finished ...
+    int     stageDone = 0;         ///< steps done
+    bool    planEdited = false;    ///< the pipeline itself differs from the file (not only its layout)
+    bool    editConfirmed = false; ///< the question was answered yes for this state of the file
+    bool    lockShown = false;
+    bool    askingEdit = false;    ///< the question is open (a field losing focus to it is not a second edit)
+    std::function<bool()> askEdit;
+    void onLayoutModified();
+    void applyLockState();
+    void revertInspector();
+    QPushButton* clearBtnPtr = nullptr;
     QPushButton* runBtn = nullptr;
     class QPlainTextEdit* console = nullptr;
     QLabel*      consoleTitle = nullptr;
