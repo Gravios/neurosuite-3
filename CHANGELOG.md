@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [template: ndm_fiber-kit parameters of fiber-kit 0.106.2](#2026-12-10--template-ndm_fiber-kit-parameters-of-fiber-kit-01062) |
 | 2026-12-10 | [template: ndm_extractspikes supersample and interp](#2026-12-10--template-ndm_extractspikes-supersample-and-interp) |
 | 2026-12-10 | [ndm_start: a step is told the parameters of the steps before it](#2026-12-10--ndm_start-a-step-is-told-the-parameters-of-the-steps-before-it) |
 | 2026-12-10 | [ndm init: a new session file from the project template, flat or hierarchy](#2026-12-10--ndm-init-a-new-session-file-from-the-project-template-flat-or-hierarchy) |
@@ -586,6 +587,15 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — template: ndm_fiber-kit parameters of fiber-kit 0.106.2
+
+The `ndm_fiber-kit` block of `templates/template.yaml` is brought up to
+fiber-kit 0.106.2: 44 parameters (it had the 18 of 0.105.0; the amplitude-band
+gate, the re-cut and the KlustaKwik fold of the intrachunk stage were missing),
+and `intrachunk.gate` defaults to `band` (was `cfiber`). A new session file and
+a new fiber-kit node in the Pipeline tab start with these.
+
 
 ## 2026-12-10 — template: ndm_extractspikes supersample and interp
 

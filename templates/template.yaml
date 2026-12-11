@@ -4262,7 +4262,7 @@ programs:
 
   # == fiber-kit pipeline (external ndmanager plugin; ndm plugin protocol v2) ==================
   # Discovered at runtime via `ndm_fiber-kit --ndm-describe`.  profile* write the session's
-  # fiber-kit.yaml from a fiber-kit profile (fiber-kit 0.105.0); knobs flatten as <stage>.<knob>;
+  # fiber-kit.yaml from a fiber-kit profile (fiber-kit 0.106.2); knobs flatten as <stage>.<knob>;
   # values are the recommended tuned baseline.  Edit here or in the Programs tab.
   - name: ndm_fiber-kit
     parameters:
@@ -4279,7 +4279,7 @@ programs:
         value: auto
         status: Optional
       - name: intrachunk.gate
-        value: cfiber
+        value: band
         status: Optional
       - name: intrachunk.cos_thr
         value: 0.85
@@ -4293,14 +4293,77 @@ programs:
       - name: intrachunk.amp_gate
         value: 1.1
         status: Optional
+      - name: intrachunk.amp_band_gap
+        value: 0.4
+        status: Optional
+      - name: intrachunk.amp_band_top
+        value: 0.2
+        status: Optional
+      - name: intrachunk.amp_band_min
+        value: 25
+        status: Optional
+      - name: intrachunk.recut_gate
+        value: giqr
+        status: Optional
+      - name: intrachunk.recut_dims
+        value: 4
+        status: Optional
+      - name: intrachunk.recut_rounds
+        value: 2
+        status: Optional
+      - name: intrachunk.recut_min_n
+        value: 40
+        status: Optional
+      - name: intrachunk.recut_min_spk
+        value: 60
+        status: Optional
+      - name: intrachunk.recut_alpha
+        value: 0.01
+        status: Optional
+      - name: intrachunk.recut_giqr
+        value: 0.4
+        status: Optional
       - name: intrachunk.refrac_ceiling
         value: 1.0
         status: Optional
       - name: intrachunk.pre_merge_cos
         value: 0.97
         status: Optional
+      - name: intrachunk.n_iter
+        value: 1
+        status: Optional
       - name: intrachunk.linkage
         value: complete
+        status: Optional
+      - name: intrachunk.kk_dims
+        value: 5
+        status: Optional
+      - name: intrachunk.kk_mw_thr
+        value: 0.1
+        status: Optional
+      - name: intrachunk.kk_win
+        value: 10
+        status: Optional
+      - name: intrachunk.kk_min_size
+        value: 20
+        status: Optional
+      - name: intrachunk.kk_big
+        value: 20
+        status: Optional
+      - name: intrachunk.kk_fold_thr
+        value: 0.9
+        status: Optional
+      - name: intrachunk.kk_strip
+        value: 1
+        status: Optional
+      - name: intrachunk.kk_strip_deg
+        value: 4
+        status: Optional
+      - name: intrachunk.kk_strip_z
+        value: 4.0
+        status: Optional
+      - name: intrachunk.kk_strip_maxbad
+        value: 1
         status: Optional
       - name: intrachunk.align_lag
         value: 6
@@ -4314,9 +4377,24 @@ programs:
       - name: intrachunk.cfiber_null
         value: order
         status: Optional
+      - name: intrachunk.band_thr
+        value: ''
+        status: Optional
       - name: intrachunk.cfiber_thr_floor
         value: 0.0
         status: Optional
       - name: intrachunk.sig_cap
         value: 8000
+        status: Optional
+      - name: intrachunk.warp_thr
+        value: ''
+        status: Optional
+      - name: intrachunk.warp_resid_thr
+        value: ''
+        status: Optional
+      - name: intrachunk.off_thr_int
+        value: ''
+        status: Optional
+      - name: intrachunk.off_thr_pyr
+        value: ''
         status: Optional
