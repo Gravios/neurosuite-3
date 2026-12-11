@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [Template: a fiber-kit node starts with the klusters profile](#2026-12-10--template-a-fiber-kit-node-starts-with-the-klusters-profile) |
 | 2026-12-10 | [Pipeline tab: the style sheets name their colours, one palette says what they are](#2026-12-10--pipeline-tab-the-style-sheets-name-their-colours-one-palette-says-what-they-are) |
 | 2026-12-10 | [Pipeline tab: its commands without a window as one table](#2026-12-10--pipeline-tab-its-commands-without-a-window-as-one-table) |
 | 2026-12-10 | [Pipeline tab: the inspector as a widget of its own](#2026-12-10--pipeline-tab-the-inspector-as-a-widget-of-its-own) |
@@ -630,6 +631,13 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — Template: a fiber-kit node starts with the klusters profile
+
+- A new fiber-kit node starts with the profile **klusters** (it started with none): the profile
+  the ground-truth sorts were made with. Pipeline files that exist keep what they say; a node
+  with an empty profile still writes nothing and reads the session's `fiber-kit.yaml`.
+
 
 ## 2026-12-10 — Pipeline tab: the style sheets name their colours, one palette says what they are
 

@@ -293,7 +293,7 @@
      { "curationLog", "", "Optional", "mode = train" }},
     {{ "mode", "apply" }} },
 { "ndm_fiber-kit", "fiber-kit", "External fiber-kit sorter (ndm_fiber-kit must be on PATH)", "sorting", "spikes",
-    {{ "profile", "", "Optional" },
+    {{ "profile", "klusters", "Optional" },
      { "profileOverrides", "", "Optional", "profile !=" },
      { "profileFile", "fiber-kit.yaml", "Optional", "profile !=" },
      { "profileUpdate", "auto", "Optional", "profile !=" },
