@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
 # ndm_start and ndm_clean on YAML only (their XML branches are gone).
 #
-# ndm_start, a template with every step off, a dated folder:
+# ndm_start, a pipeline with no step (ndm_start alone), a dated folder:
 #   * the template's generalInfo date is set from the folder name;
 #   * run again on the folder: the folder's YAML differs only in its date line, so no "modified"
 #     warning -- the diff that checks it split its pattern and always failed, so every re-run warned
 #     and stopped on `mv -i`;
 #   * NEGATIVE CONTROL: the folder's YAML edited (nChannels) -> the warning;
-#   * a template with only TPL.xml is refused with "ndm xml2yaml TPL.xml".
+#   * a template with only TPL.xml is refused with "ndm xml2yaml TPL.xml";
+#   * NEGATIVE CONTROL: without a pipeline file nothing is run or set up: exit 11, the file
+#     named, no folder YAML -- the session file's programs: list is not a pipeline.
 # ndm_clean in a folder of per-session files:
 #   * parameterFiles (default true) deletes the per-session .yaml/.yml, keeps SESSION.yaml, and
 #     leaves a legacy .xml alone;
@@ -27,15 +29,11 @@ generalInfo:
 acquisitionSystem: {nBits: 16, nChannels: 4, samplingRate: 20000}
 programs:
   - name: ndm_start
-    parameters:
-      - {name: wideband, value: false}
-      - {name: events, value: false}
-      - {name: video, value: false}
-      - {name: concatenation, value: false}
-      - {name: spikes, value: false}
-      - {name: lfp, value: false}
-      - {name: log, value: false}
+    parameters: []
 EOF
+# ndm_start runs a pipeline and nothing else: one with ndm_start alone has no
+# step, and still sets up the folder
+printf 'nodes:\n  - {id: n1, type: ndm_start}\nedges: []\n' > tpl.ndm.default.pipeline
 mkdir rat-20120316
 out=$(run . "$SCRIPTS/ndm_start" tpl.yaml rat-20120316); rc=$?
 [ $rc = 0 ] && grep -q "^  date: 2012-03-16$" rat-20120316/rat-20120316.yaml
@@ -47,6 +45,12 @@ f=rat-20120316/rat-20120316.yaml; sed 's/nChannels: 4/nChannels: 8/' "$f" > "$f.
 out=$(run . "$SCRIPTS/ndm_start" tpl.yaml rat-20120316)
 echo "$out" | grep -q "modified since last batch processing"
 check $? "NEGATIVE CONTROL: the folder's YAML edited: the warning" "$out"
+mkdir np && cp tpl.yaml np/np.yaml && mkdir np/rat-20120317
+printf '  - name: ndm_lfp\n    parameters: []\n' >> np/np.yaml
+out=$(run np "$SCRIPTS/ndm_start" np.yaml rat-20120317); rc=$?
+[ $rc = 11 ] && echo "$out" | grep -q "no pipeline to run: 'np.ndm.default.pipeline'" && [ ! -e np/rat-20120317/rat-20120317.yaml ]
+check $? "NEGATIVE CONTROL: without a pipeline file nothing is run or set up (exit 11, the file named)" "rc=$rc
+$out"
 mkdir x && echo '<parameters/>' > x/old.xml
 out=$(run x "$SCRIPTS/ndm_start" old.xml); rc=$?
 [ $rc = 1 ] && echo "$out" | grep -q "ndm xml2yaml old.xml"

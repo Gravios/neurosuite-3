@@ -3,7 +3,7 @@
 Status: **plan** (2026-12-10). Nothing in "Planned features" is built yet; "State" lists what is.
 
 The Pipeline tab of ndmanager edits a pipeline file (`<session>.ndm.<name>.pipeline`) that
-[`ndm_start`](../ndmanager-plugins/commands/ndm_start.md#modes) runs. This note records what
+[`ndm_start`](../ndmanager-plugins/commands/ndm_start.md#the-pipeline-file) runs. This note records what
 the tab does today, what a first pass in a window showed, and which features would make the
 [standard path](../workflows/README.md) (raw `.dat` → spike ELT → multi-round curation) easy to
 set up and to follow while it runs.

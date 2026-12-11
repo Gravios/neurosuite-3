@@ -73,8 +73,8 @@ NOT_IN_PALETTE = {
 #  category.
 META = [
     # ── Orchestrator (root) ──
-    ("ndm_start", "ndm_start ★", "Pipeline orchestrator (root node)", "orchestrator", "",
-     ["wideband", "events", "video", "concatenation", "spikes", "lfp", "clean"], False),
+    ("ndm_start", "ndm_start ★", "Runs the pipeline (root node; no parameters)", "orchestrator", "",
+     [], False),
     # ── Control ──
     ("ndm_gate", "Gate ⏸", "Stop point: pause the run until curation is done (ndm_gate --release)",
      "control", "", [], False),

@@ -344,7 +344,7 @@ Node parameters in the file reach the plugins: `ndm_start` runs each node
 with `NDM_NODE_PARAMS`, its own values, which win over the plugin's entry in
 the session file's `programs:` block (an empty value does not).  The file
 can also hold multi-node `rows:`, `loops:` and gates; see
-[`ndm_start`](../ndmanager-plugins/commands/ndm_start.md#modes).
+[`ndm_start`](../ndmanager-plugins/commands/ndm_start.md#the-pipeline-file).
 
 ### Why a separate file?
 

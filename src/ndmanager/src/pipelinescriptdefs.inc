@@ -2,16 +2,7 @@
 // templates/template.yaml — edit those, then regenerate.  Included by
 // pipelinedesignerpage.cpp inside the ndmScriptDefs() initializer.
 // ── orchestrator ──
-{ "ndm_start", "ndm_start ★", "Pipeline orchestrator (root node)", "orchestrator", "",
-    {{ "suffixes", "nlx", "Mandatory" },
-     { "log", "false", "Mandatory" },
-     { "wideband", "true", "Optional" },
-     { "video", "true", "Optional" },
-     { "events", "true", "Optional" },
-     { "concatenation", "true", "Optional" },
-     { "spikes", "true", "Optional" },
-     { "lfp", "true", "Optional" },
-     { "clean", "false", "Optional" }} },
+{ "ndm_start", "ndm_start ★", "Runs the pipeline (root node; no parameters)", "orchestrator", "", {} },
 // ── control ──
 { "ndm_gate", "Gate ⏸", "Stop point: pause the run until curation is done (ndm_gate --release)", "control", "",
     {{ "waitFor", "manual", "Optional" },

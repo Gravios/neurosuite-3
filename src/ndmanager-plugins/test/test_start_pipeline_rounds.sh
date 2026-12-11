@@ -311,19 +311,21 @@ lout=$(PATH="$SCRIPTS:$PATH" bash "$SCRIPTS/ndm_gate" --list rat01 2>&1)
 echo "$lout" | grep -q "n11@r1.*released"
 check $? "ndm_gate --list rat01 from there shows the gate released" "$lout"
 # NEGATIVE CONTROL: no directory of that name and no suffix: refused, the directory named
-cp tpl.yaml nodir.yaml
+cp tpl.yaml nodir.yaml; cp tpl.ndm.default.pipeline nodir.ndm.default.pipeline
 out=$(PATH="$TMP/bin:$SCRIPTS:$PATH" bash "$SCRIPTS/ndm_start" nodir 2>&1 </dev/null); rc=$?
 [ $rc = 1 ] && echo "$out" | grep -q "no session directory 'nodir'" && [ ! -d nodir ]
 check $? "NEGATIVE CONTROL: no directory named like the parameter file: exit 1, named, nothing made" "rc=$rc
 $out"
-rm -rf rat01 rat01.yaml rat01.ndm.default.pipeline nodir.yaml
+rm -rf rat01 rat01.yaml rat01.ndm.default.pipeline nodir.yaml nodir.ndm.default.pipeline
 
-# NEGATIVE CONTROL: no pipeline file, the in-YAML graph: programs: values
+# NEGATIVE CONTROL: no pipeline file: nothing is run -- the session file's
+# programs: list (ndm_start first, ndm_detectspikes with 9.9) is not a pipeline
 rm -rf s && mkdir s && : > s/s.dat && rm tpl.ndm.default.pipeline
 : > "$LOG"
-out=$(start)
-grep -q "none ndm_detectspikes s method= thr=9.9" "$LOG"
-check $? "NEGATIVE CONTROL: the in-YAML graph: ndm_detectspikes reads its programs: value (9.9)" "$out
+out=$(start); rc=$?
+[ $rc = 11 ] && echo "$out" | grep -q "no pipeline to run" && [ ! -s "$LOG" ]
+check $? "NEGATIVE CONTROL: no pipeline file: ndm_start stops (exit 11); the programs: list is not run" "rc=$rc
+$out
 $(cat "$LOG")"
 
 [ $fails = 0 ] && echo PASSED || { echo "FAILED ($fails)"; exit 1; }

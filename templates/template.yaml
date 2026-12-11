@@ -227,83 +227,21 @@ programs:
 
   # == Master orchestrator ======================================================
   - name: ndm_start
-    parameters:
-      - name: suffixes
-        value: nlx
-        status: Mandatory
-      - name: log
-        value: 'false'
-        status: Mandatory
-    # Optional flags -- all default true except clean.
-    # Uncomment to override:
-      # - name: wideband
-      #   value: 'true'
-      #   status: Optional
-      # - name: video
-      #   value: 'true'
-      #   status: Optional
-      # - name: events
-      #   value: 'true'
-      #   status: Optional
-      # - name: concatenation
-      #   value: 'true'
-      #   status: Optional
-      # - name: spikes
-      #   value: 'true'
-      #   status: Optional
-      # - name: lfp
-      #   value: 'true'
-      #   status: Optional
-      # - name: clean
-      #   value: 'false'
-      #   status: Optional
+    parameters: []
     help: |-
-      Perform all processing steps for a multiple sets of multiple-session
-      recordings: format conversion, channel extraction and reordering, video
-      transcoding and tracking, data concatenation, spike detection and
-      extraction, etc.
+      Run the session's pipeline: the graph saved in ndmanager's Pipeline tab as
+      <session>.ndm.default.pipeline (NDM_PIPELINE=<name> runs
+      <session>.ndm.<name>.pipeline).
 
-      PARAMETERS
+      ndm_start has no parameters.  What is run, in which order and with which
+      values is the pipeline's: every step is a node of it, with its own
+      parameters.  The raw files of a session are found by the `suffixes` of the
+      pipeline's conversion nodes (ndm_ncs2dat, ndm_smr2dat, ...); removing
+      intermediate files is the node ndm_clean.  Without a pipeline file nothing
+      is run.
 
-      # suffixes
-
-      List of suffixes for the individual files to convert
-
-      OPTIONAL PARAMETERS
-
-      # wideband
-
-      Process the wideband data files: convert to .dat, resample, merge, extract
-      and reorder channels (default = true)
-
-      # video
-
-      Process video files: transcode and extract LEDs (default = true)
-
-      # events
-
-      Process event files: convert to .evt and rename events (default = true)
-
-      # concatenation
-
-      Concatenate sessions from the same day (default = true)
-
-      # spikes
-
-      Detect and extract spike waveforms, perform PCA (default = true)
-
-      # lfp
-
-      Downsample wideband signals to produce LFP files (default = true)
-
-      # clean
-
-      Remove intermediate files after pre-processing is complete (default = false)
-
-      # log
-
-      Save progress information to log files for later review
-      (use 'cat' or 'less -R' for correct formatting, default = false)
+      ndm_start --log also writes what is printed to <session>-<date>.log
+      (use 'cat' or 'less -R' for correct formatting).
 
   - name: ndm_gate
     parameters:

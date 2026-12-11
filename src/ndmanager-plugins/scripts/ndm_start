@@ -3,29 +3,23 @@
 # // ndm_start — pipeline orchestrator (YAML-driven)
 # /////////////////////////////////////////////////////////////////////////////////////////////////
 #
-# Reads a list of pipeline plugins from `programs:` in the session YAML and
-# dispatches each in graph order.  The first program is expected to be the
-# `ndm_start` orchestrator entry itself, which carries the legacy flag set
-# (wideband/events/video/concatenation/spikes/lfp/clean) for backward-
-# compat fallback to the old hard-coded dispatch path.
+# Runs a session's pipeline: the graph ndmanager's Pipeline tab saves beside
+# the session file as <session>.ndm.<name>.pipeline (<name> is `default`, or
+# $NDM_PIPELINE).  It does nothing else and has no parameters of its own: what
+# is run, in which order and with which values is the pipeline's.
 #
-# Two execution phases are run for each session directory:
+#   - The steps are the pipeline's nodes (ndm_pipeline.py plans them: rows,
+#     loops, gates, signal bases); each node's parameters reach its plugin.
+#   - A conversion node (PER_SESSION_PLUGINS below) runs once per raw piece of
+#     the session.  The pieces are found by the `suffixes` of the conversion
+#     nodes themselves (../<session>-<suffix>/).
+#   - Removing intermediate files is a node (ndm_clean), as every other step.
+#   - Without a pipeline file there is nothing to run: ndm_start says so and
+#     stops.  It does not fall back on the session file's `programs:` list,
+#     which holds the plugins' parameters, nor on flags.
 #
-#     PER-SESSION  — plugins that operate on individual session files
-#                    inside a directory (wideband detection, events, video)
-#     PER-DIRECTORY — plugins that operate on the directory as a whole
-#                    after per-session work is done (concatenation,
-#                    spikes, sorting, LFP, post-processing, cleanup)
-#
-# Per-session plugin types are listed in PER_SESSION_PLUGINS below; everything
-# else is per-directory.  This split was implicit in the old bash; making it
-# data-driven by classification keeps the single-script-per-node graph
-# convention while preserving existing behaviour.
-#
-# Backward compat: if `programs[0]` is not `ndm_start`, this script falls
-# through to the legacy flag-driven dispatch (do_sessions/do_concatenation/
-# do_spikes/do_lfp/do_clean) so existing session YAMLs continue to work
-# without any graph data.
+# --log (or NDM_START_LOG=1) also writes what is printed to
+# <session>-<date>.log.
 # /////////////////////////////////////////////////////////////////////////////////////////////////
 
 # /////////////////////////////////////////////////////////////////////////////////////////////////
@@ -39,14 +33,18 @@ NDM_OWN_HELP=1   # its help text is below
 # Set program help message
 help_message="
 Usage:
-    $program [parameter_file] [session1 session2 ...]
+    $program [--log] [parameter_file] [session1 session2 ...]
     $program --unlock [parameter_file] [session1 ...]   remove the run lock of a run that is over
 
 Description:
-    Pipeline orchestrator.  Reads the program list from the session YAML
-    and dispatches each plugin in order.  When the first program is
-    ndm_start, its parameter block holds the orchestration flags (used as
-    a fallback if no graph data is present).
+    Runs the session's pipeline: <parameter_file>.ndm.default.pipeline, the
+    graph saved by ndmanager's Pipeline tab (NDM_PIPELINE=<name> runs
+    <parameter_file>.ndm.<name>.pipeline instead).  $program has no parameters
+    of its own; the steps and their values are the pipeline's.  Without a
+    pipeline file it stops: build one in ndmanager's Pipeline tab.
+
+    --log   also write what is printed to <session>-<date>.log
+            (NDM_START_LOG=1 does the same)
 "
 
 # Help requested?
@@ -60,6 +58,15 @@ if [ "${1:-}" = "--unlock" ]
 then
 	shift
 	NDM_UNLOCK=1
+fi
+
+# --log: also write the output to a log file (it was the parameter `log`)
+log=false
+[ "${NDM_START_LOG:-0}" = 1 ] && log=true
+if [ "${1:-}" = "--log" ]
+then
+	shift
+	log=true
 fi
 
 # Parameter file
@@ -91,59 +98,11 @@ ndm_refuse_blanks "$template_file"
 inputs_missing "$template_file" && exit $INPUTS_MISSING
 
 # /////////////////////////////////////////////////////////////////////////////////////////////////
-# // Read orchestration flags (legacy fallback path)
-# /////////////////////////////////////////////////////////////////////////////////////////////////
-
-# Brain signals, video and events
-wideband=$(read_script_parameter $template wideband)
-check_optional_variable $wideband || wideband=true
-video=$(read_script_parameter $template video)
-check_optional_variable $video || video=true
-events=$(read_script_parameter $template events)
-check_optional_variable $events || events=true
-
-# Suffixes
-suffixes=($(read_script_parameter $template suffixes))
-if $wideband || $events
-then
-	check_mandatory_variable ${suffixes[0]} "missing suffixes"
-fi
-
-# Concatenation, spikes and LFPs
-concatenation=$(read_script_parameter $template concatenation)
-check_optional_variable $concatenation || concatenation=true
-spikes=$(read_script_parameter $template spikes)
-check_optional_variable $spikes || spikes=true
-lfp=$(read_script_parameter $template lfp)
-check_optional_variable $lfp || lfp=true
-
-# Cleaning of intermediate files
-clean=$(read_script_parameter $template clean)
-check_optional_variable $clean || clean=false
-
-# Logging
-log=$(read_script_parameter $template log)
-check_optional_variable $log || log=true
-
-# Make sure spike groups have been defined when spike-related work might run
-if $spikes
-then
-	nGroups=$(yaml_count $template "//spikeDetection/channelGroups/group")
-	if [ $nGroups -eq 0 ]
-	then
-		# Don't hard-fail here — the graph may not include any spike-related
-		# nodes.  We re-check at dispatch time per-plugin.
-		echo_warning "no spike groups defined; spike-related plugins will be skipped"
-	fi
-fi
-
-# /////////////////////////////////////////////////////////////////////////////////////////////////
 # // YAML-driven plugin discovery
 # /////////////////////////////////////////////////////////////////////////////////////////////////
 
 # Plugins that run inside the session loop, against individual session files,
-# rather than once per directory.  Keep this list aligned with how the legacy
-# do_sessions block invoked these.
+# rather than once per directory: the conversion steps, run once per raw piece.
 PER_SESSION_PLUGINS=(
 	ndm_ncs2dat
 	ndm_smr2dat
@@ -229,225 +188,41 @@ for t in emitted:
 PYEOF
 }
 
-# read_program_list — extract the names of plugins from the YAML's
-# programs: list, in order, skipping ndm_start itself (the orchestrator
-# entry doesn't dispatch itself).  Returns one plugin name per line on
-# stdout.  Empty output if no programs: list or only ndm_start present.
-read_program_list()
+# pipeline_suffixes — the suffixes of the raw pieces a pipeline file converts:
+# those of its conversion nodes (the per-session plugins above), each node's
+# own `suffixes`, or -- a node that sets none -- its plugin's entry in the
+# session file.  In the pipeline's order, each once, on one line.
+pipeline_suffixes()
 {
-	local file="$1.$param_ext"
-	python3 - "$file" << 'PYEOF' 2>/dev/null
+	local pipefile="$1" type value out="" w
+	while IFS=$'\t' read -r type value
+	do
+		[ -n "$type" ] || continue
+		if [ -z "$value" ]
+		then
+			value=$(read_script_parameter -s "$type" -a "" "$template" suffixes)
+			param_read_failed "$value" && value=""
+		fi
+		for w in $value
+		do
+			case " $out " in *" $w "*) ;; *) out="$out $w" ;; esac
+		done
+	done < <(python3 - "$pipefile" "${PER_SESSION_PLUGINS[@]}" << 'PYEOF' 2>/dev/null
 import sys, yaml
 try:
     with open(sys.argv[1]) as f:
-        doc = yaml.safe_load(f)
+        doc = yaml.safe_load(f) or {}
 except Exception:
     sys.exit(0)
-programs = (doc or {}).get('programs', []) or []
-for p in programs:
-    if not isinstance(p, dict):
+kinds = set(sys.argv[2:])
+for n in doc.get('nodes', []) or []:
+    if not isinstance(n, dict) or n.get('type') not in kinds or not n.get('enabled', True):
         continue
-    name = p.get('name', '')
-    if not isinstance(name, str):
-        continue
-    name = name.strip()
-    if name and name != 'ndm_start':
-        print(name)
+    v = (n.get('params') or {}).get('suffixes')
+    print("%s\t%s" % (n['type'], "" if v is None else " ".join(str(v).split())))
 PYEOF
-}
-
-# Test whether the program list begins with ndm_start.  When false, the
-# YAML pre-dates the graph design and we fall through to the legacy path.
-graph_has_root()
-{
-	local file="$1.$param_ext"
-	python3 - "$file" << 'PYEOF' 2>/dev/null
-import sys, yaml
-try:
-    with open(sys.argv[1]) as f:
-        doc = yaml.safe_load(f)
-except Exception:
-    sys.exit(1)
-programs = (doc or {}).get('programs', []) or []
-if not programs:
-    sys.exit(1)
-first = programs[0]
-if isinstance(first, dict) and str(first.get('name', '')).strip() == 'ndm_start':
-    sys.exit(0)
-sys.exit(1)
-PYEOF
-	return $?
-}
-
-# /////////////////////////////////////////////////////////////////////////////////////////////////
-# // Legacy do_* helpers (used by the fallback path AND by graph dispatch
-# // when the corresponding flag-named plugin isn't on the graph but the
-# // user wants the wide-band shortcut)
-# /////////////////////////////////////////////////////////////////////////////////////////////////
-
-do_wideband()
-{
-	$wideband || return
-	local i
-	for ((i=0; i<${#suffixes[@]}; i++))
-	do
-		local suffix
-		suffix=$(get_suffix $i ${suffixes[*]})
-		local session
-		session=$(basename "$(pwd)")-$suffix
-		[ ! -f "$session.dat" ] && continue
-		ndm_resample $session
-		step_completed ndm_resample || return
-	done
-	ndm_mergedat $(basename `pwd`)
-	step_completed ndm_mergedat || return
-	ndm_extractchannels $(basename `pwd`)
-	step_completed ndm_extractchannels || return
-}
-
-do_events()
-{
-	$events || return
-	local i
-	for ((i=0; i<${#suffixes[@]}; i++))
-	do
-		local suffix
-		suffix=$(get_suffix $i ${suffixes[*]})
-		local session
-		session=$(basename "$(pwd)")-$suffix
-		[ ! -f "$session.smr" ] && [ ! -f "$session.nev" ] && continue
-		if [ -f "$session.smr" ]; then
-			ndm_smr2evt $session
-			step_completed ndm_smr2evt || return
-		fi
-		if [ -f "$session.nev" ]; then
-			ndm_nev2evt $session
-			step_completed ndm_nev2evt || return
-		fi
-	done
-}
-
-do_video()
-{
-	$video || return
-	ndm_transcodevideo $(basename `pwd`)
-	step_completed ndm_transcodevideo || return
-	ndm_extractleds $(basename `pwd`)
-	step_completed ndm_extractleds || return
-}
-
-do_sessions()
-{
-	# Process each set of session files (legacy per-session phase)
-	for session in $(list_sessions $directory ${suffixes[*]})
-	do
-		# Copy parameter template to session file
-		local session_file="$session.$param_ext"
-		local dir_file="$directory.$param_ext"
-		if [ -f "$session_file" ]
-		then
-			if ! diff -q "$dir_file" "$session_file" >/dev/null
-			then
-				echo_warning "'$session_file' was modified since last batch processing"
-				cp -i "$dir_file" "$session_file"
-			fi
-		else
-			cp "$dir_file" "$session_file"
-		fi
-		do_wideband
-		do_events
-		do_video
-	done
-}
-
-do_concatenation()
-{
-	$concatenation || return
-	n_wideband_files=$(ls *dat 2>/dev/null | grep -v $directory.dat | wc -l)
-	[ $n_wideband_files -lt 1 ] && return
-	print_header "$directory - Concatenating data files"
-	ndm_concatenate $directory
-	step_completed ndm_concatenate || return
-}
-
-do_spikes()
-{
-	$spikes || return
-	ndm_hipass $directory
-	step_completed ndm_hipass || return
-	ndm_detectspikes $directory
-	step_completed ndm_detectspikes || return
-	ndm_extractspikes $directory
-	step_completed ndm_extractspikes || return
-	ndm_pca $directory
-	step_completed ndm_pca || return
-}
-
-do_lfp()
-{
-	$lfp || return
-	ndm_lfp $directory
-	step_completed ndm_lfp || return
-}
-
-do_clean()
-{
-	$clean || return
-	ndm_clean $directory
-	step_completed ndm_clean || return
-}
-
-# /////////////////////////////////////////////////////////////////////////////////////////////////
-# // Graph-driven dispatcher
-# /////////////////////////////////////////////////////////////////////////////////////////////////
-
-# dispatch_graph_per_session — runs all per-session plugins in graph order
-# against the current $session inside the directory loop.
-dispatch_graph_per_session()
-{
-	local plugin
-	for plugin in "${GRAPH_PLUGINS[@]}"
-	do
-		is_per_session_plugin "$plugin" || continue
-		# Skip plugins whose inputs aren't present rather than failing the
-		# whole pipeline; individual plugins also self-report via
-		# inputs_missing.
-		local t0 status
-		t0=$(ndm_now)
-		"$plugin" $session
-		status=$?
-		echo_info "$plugin ($session): $(ndm_elapsed $t0)"
-		step_completed "$plugin" $status || {
-			echo_warning "'$plugin' failed for session '$session'; continuing"
-		}
-	done
-}
-
-# dispatch_graph_per_directory — runs all per-directory plugins in graph
-# order against the current $directory.
-dispatch_graph_per_directory()
-{
-	local plugin
-	for plugin in "${GRAPH_PLUGINS[@]}"
-	do
-		is_per_session_plugin "$plugin" && continue
-		# Resolve plugin via PATH; if not found, warn and continue rather
-		# than fail-out.  Common case: a stale graph references a renamed
-		# or external plugin.
-		if ! command -v "$plugin" >/dev/null 2>&1
-		then
-			echo_warning "plugin '$plugin' not found on PATH; skipping"
-			continue
-		fi
-		local t0 status
-		t0=$(ndm_now)
-		"$plugin" $directory
-		status=$?
-		echo_info "$plugin ($directory): $(ndm_elapsed $t0)"
-		step_completed "$plugin" $status || {
-			echo_warning "'$plugin' failed for '$directory'; continuing"
-		}
-	done
+	)
+	echo $out
 }
 
 # /////////////////////////////////////////////////////////////////////////////////////////////////
@@ -1005,6 +780,64 @@ then
 	exit $rc
 fi
 
+# The pipeline to run:
+#   <template>.ndm.<NDM_PIPELINE>.pipeline   when the variable is set (a CI
+#                                            runner chooses a named variant)
+#   <template>.ndm.default.pipeline          otherwise: what ndmanager's
+#                                            Pipeline tab saves
+# Nothing else is run: no pipeline file, no run.
+GRAPH_PLUGINS=()
+PIPELINE_FILE=""
+
+# Resolve a candidate pipeline file path: beside the parameter file, or -- for
+# one session, where ndmanager saves it when the session is opened from its
+# own directory -- in the directory named like the parameter file.
+pipeline_default="$template.ndm.${NDM_PIPELINE:-default}.pipeline"
+pipeline_inside="$template/$pipeline_default"
+if [ -f "$pipeline_default" ] && [ -f "$pipeline_inside" ] && ! cmp -s "$pipeline_default" "$pipeline_inside"
+then
+	echo_warning "two pipeline files differ: '$pipeline_default' (used) and '$pipeline_inside' (not used)"
+elif [ ! -f "$pipeline_default" ] && [ -f "$pipeline_inside" ]
+then
+	pipeline_default=$pipeline_inside
+fi
+
+# A pipeline named with NDM_PIPELINE is an explicit choice: if its file is
+# missing (a typo, the wrong directory) running another pipeline instead would
+# go unnoticed, so stop.
+if [ -n "$NDM_PIPELINE" ] && [ ! -f "$pipeline_default" ]
+then
+	echo_error "NDM_PIPELINE=$NDM_PIPELINE but '$pipeline_default' does not exist in $(pwd) (nor in $template/)"
+	echo_error "  (unset NDM_PIPELINE to run $template.ndm.default.pipeline)"
+	exit $GENERAL_ERROR
+fi
+
+if [ ! -f "$pipeline_default" ]
+then
+	echo_error "no pipeline to run: '$template.ndm.default.pipeline' does not exist in $(pwd) (nor in $template/)"
+	echo_info "  $program runs the pipeline of a session and nothing else."
+	echo_info "  Build one in ndmanager's Pipeline tab (ndmanager $template_file) and save it,"
+	echo_info "  or copy one: templates/pipelines/ holds examples."
+	exit $INPUTS_MISSING
+fi
+while IFS= read -r line
+do
+	[ -n "$line" ] && GRAPH_PLUGINS+=("$line")
+done < <(read_pipeline_file "$pipeline_default")
+PIPELINE_FILE=$(realpath "$pipeline_default")
+if [ ${#GRAPH_PLUGINS[@]} -eq 0 ]
+then
+	# ndm_start alone: the session directories are still set up (the parameter
+	# file copied in, its date set); there is no step to run in them.
+	echo_info "$program: pipeline file '$pipeline_default' has no steps behind ndm_start: nothing to run"
+else
+	echo_info "$program: pipeline file '$pipeline_default' (${#GRAPH_PLUGINS[@]} plugin(s))"
+fi
+
+# The raw pieces of a session are found by the suffixes of the pipeline's
+# conversion nodes (none: the session has no pieces to convert).
+suffixes=($(pipeline_suffixes "$pipeline_default"))
+
 # List of directories
 suffix=$(get_suffix 0 ${suffixes[*]})
 if [ $# -eq 0 ]
@@ -1024,7 +857,7 @@ then
 	fi
 	if [ -z "$directories" ] && [ -z "$suffix" ]
 	then
-		echo_error "no session directory '$template' in $(pwd), and no suffix in the parameter file to find the directories by"
+		echo_error "no session directory '$template' in $(pwd), and no conversion node with suffixes in the pipeline to find the directories by"
 		echo_info "  Run $program from the directory that holds $template_file and the session directory,"
 		echo_info "  or name the directories: $program $template_file dir1 dir2 ..."
 		exit $GENERAL_ERROR
@@ -1040,75 +873,6 @@ then
 	fi
 else
 	directories=$*
-fi
-
-# Decide once at top which dispatch source to use.  Priority:
-#   1. `<template>.ndm.<NDM_PIPELINE>.pipeline`  if env var is set
-#      (lets a CI runner choose between named variants without
-#      touching files)
-#   2. `<template>.ndm.default.pipeline`         the standard
-#      auto-loaded pipeline file produced by ndmanager
-#   3. YAML `programs:` block with ndm_start at position 0
-#      (legacy in-YAML pipeline form, kept for backward compat)
-#   4. Fall through to flag-driven legacy mode (no graph at all)
-USE_GRAPH=false
-GRAPH_PLUGINS=()
-PIPELINE_FILE=""
-
-# Resolve a candidate pipeline file path: beside the parameter file, or -- for
-# one session, where ndmanager saves it when the session is opened from its
-# own directory -- in the directory named like the parameter file.
-pipeline_default="$template.ndm.${NDM_PIPELINE:-default}.pipeline"
-pipeline_inside="$template/$pipeline_default"
-if [ -f "$pipeline_default" ] && [ -f "$pipeline_inside" ] && ! cmp -s "$pipeline_default" "$pipeline_inside"
-then
-	echo_warning "two pipeline files differ: '$pipeline_default' (used) and '$pipeline_inside' (not used)"
-elif [ ! -f "$pipeline_default" ] && [ -f "$pipeline_inside" ]
-then
-	pipeline_default=$pipeline_inside
-fi
-
-# A pipeline named with NDM_PIPELINE is an explicit choice: if its file is
-# missing (a typo, the wrong directory) running another pipeline instead would
-# go unnoticed, so stop.  The default file is optional.
-if [ -n "$NDM_PIPELINE" ] && [ ! -f "$pipeline_default" ]
-then
-	echo_error "NDM_PIPELINE=$NDM_PIPELINE but '$pipeline_default' does not exist in $(pwd) (nor in $template/)"
-	echo_error "  (unset NDM_PIPELINE to use $template.ndm.default.pipeline or the session's programs:)"
-	exit $GENERAL_ERROR
-fi
-
-if [ -f "$pipeline_default" ]
-then
-	# Named-pipeline mode.  Plugin order comes from the topological
-	# sort of the .pipeline file's nodes/edges, not from the YAML.
-	while IFS= read -r line
-	do
-		[ -n "$line" ] && GRAPH_PLUGINS+=("$line")
-	done < <(read_pipeline_file "$pipeline_default")
-	if [ ${#GRAPH_PLUGINS[@]} -gt 0 ]
-	then
-		USE_GRAPH=true
-		PIPELINE_FILE=$(realpath "$pipeline_default")
-		echo_info "ndm_start: pipeline file '$pipeline_default' (${#GRAPH_PLUGINS[@]} plugin(s))"
-	else
-		echo_warning "pipeline file '$pipeline_default' parsed empty; falling back to YAML"
-	fi
-fi
-
-if ! $USE_GRAPH && graph_has_root "$template"
-then
-	USE_GRAPH=true
-	while IFS= read -r line
-	do
-		[ -n "$line" ] && GRAPH_PLUGINS+=("$line")
-	done < <(read_program_list "$template")
-	echo_info "ndm_start: in-YAML graph mode (${#GRAPH_PLUGINS[@]} plugin(s) in programs:)"
-fi
-
-if ! $USE_GRAPH
-then
-	echo_info "ndm_start: legacy flag mode (no ndm_start node in programs:)"
 fi
 
 # Loop over directories
@@ -1205,53 +969,32 @@ do
 		else
 			mv "$template_file" "$dir_file"
 		fi
-		# Process — graph mode dispatches the YAML's program list; legacy
-		# mode dispatches the hard-coded do_* sequence using the orchestration
-		# flags above.
-		if $USE_GRAPH
-		then
-			# Per-session phase: each raw piece gets its copy of the parameter
-			# file.  The in-YAML graph runs its per-session plugins here; a
-			# pipeline file runs them as steps of its plan (run_pieces).
-			PLAN_SESSIONS=""
-			for session in $([ -n "$suffix" ] && list_sessions $directory ${suffixes[*]} 2>/dev/null)
-			do
-				PLAN_SESSIONS="$PLAN_SESSIONS $session"
-				local_session_file="$session.$param_ext"
-				dir_file="$directory.$param_ext"
-				if [ -f "$local_session_file" ]
-				then
-					if ! diff -q "$dir_file" "$local_session_file" >/dev/null
-					then
-						echo_warning "'$local_session_file' was modified since last batch processing"
-						cp -i "$dir_file" "$local_session_file"
-					fi
-				else
-					cp "$dir_file" "$local_session_file"
-				fi
-				[ -n "$PIPELINE_FILE" ] || dispatch_graph_per_session
-			done
-			# Per-directory phase: a pipeline file runs node by node (rows,
-			# loops, gates, run state); the in-YAML graph plugin by plugin
-			if [ -n "$PIPELINE_FILE" ]
+		# The raw pieces: each gets its copy of the parameter file, and the
+		# conversion nodes run on each (run_pieces).
+		PLAN_SESSIONS=""
+		for session in $([ -n "$suffix" ] && list_sessions $directory ${suffixes[*]} 2>/dev/null)
+		do
+			PLAN_SESSIONS="$PLAN_SESSIONS $session"
+			local_session_file="$session.$param_ext"
+			dir_file="$directory.$param_ext"
+			if [ -f "$local_session_file" ]
 			then
-				run_plan "$directory"
-				case $? in
-					0) ;;
-					$PAUSED) paused_any=true ;;
-					*) failed_any=true ;;
-				esac
+				if ! diff -q "$dir_file" "$local_session_file" >/dev/null
+				then
+					echo_warning "'$local_session_file' was modified since last batch processing"
+					cp -i "$dir_file" "$local_session_file"
+				fi
 			else
-				dispatch_graph_per_directory
+				cp "$dir_file" "$local_session_file"
 			fi
-		else
-			# Legacy fallback
-			do_sessions
-			do_concatenation
-			do_spikes
-			do_lfp
-			do_clean
-		fi
+		done
+		# The pipeline, node by node (rows, loops, gates, run state)
+		run_plan "$directory"
+		case $? in
+			0) ;;
+			$PAUSED) paused_any=true ;;
+			*) failed_any=true ;;
+		esac
 		cd ..
 	fi
 done

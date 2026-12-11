@@ -89,7 +89,7 @@ the path has a blank; 2 for a wrong command line.
 ndm status [--pipeline NAME] [--short | --json] [SESSION [DIRECTORY ...]]
 ```
 
-Where the run of a [pipeline file](ndm_start.md#modes) is. It reads the pipeline file, the
+Where the run of a [pipeline file](ndm_start.md#the-pipeline-file) is. It reads the pipeline file, the
 run's `.state` and its `.gates`, and changes nothing. Run it where you run `ndm_start`
 (beside the parameter file, with the same arguments), or inside the session directory with
 no argument.
@@ -136,7 +136,7 @@ Progress: 9 of 24 steps done
 | `failed` / `missing` | `x` | it failed / lacked its inputs; the next run tries it again |
 | `blocked` | `x` | a step it needs did not complete |
 | `changed` | `~` | done, but its parameters or base changed in the file: the next run runs it again |
-| `stale` | `~` | done from what is no longer there: a step before it changed or ran again, or its recording was replaced ([`ndm_start`](ndm_start.md#modes), *Stale steps*); the next run does not redo it (`NDM_RERUN=1` runs all) |
+| `stale` | `~` | done from what is no longer there: a step before it changed or ran again, or its recording was replaced ([`ndm_start`](ndm_start.md#the-pipeline-file), *Stale steps*); the next run does not redo it (`NDM_RERUN=1` runs all) |
 | `interrupted` | `~` | recorded as running by an `ndm_start` that is gone; the next run runs it again |
 
 A conversion step (`ncs2dat`, `mergedat`, …) runs once per raw piece of the session; its pieces
@@ -153,10 +153,10 @@ beside the parameter file in which a run of the pipeline left its state is repor
 
 A **Warning** line appears when a step's parameters changed since it ran: the next `ndm_start`
 runs it again and **replaces its outputs** (files that can be made again are removed; a sort is
-kept as `<file>.prev`; see [`ndm_start`](ndm_start.md#modes), *A step run again makes its outputs
+kept as `<file>.prev`; see [`ndm_start`](ndm_start.md#the-pipeline-file), *A step run again makes its outputs
 again*). `--json` gives it as `text.warning`.
 
-A **Lock** line appears when the session's [run lock](ndm_start.md#modes) is what holds the next
+A **Lock** line appears when the session's [run lock](ndm_start.md#the-pipeline-file) is what holds the next
 run back: it is held on another host, an `ndm_start` that is gone left its step running, or it is
 stale (the next run removes it). `--json` gives it as `lock` (`state`: `alive`, `step`, `stale`,
 `other-host`; `pid`, `host`, `since`, `pipeline`).

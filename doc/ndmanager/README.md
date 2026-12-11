@@ -227,7 +227,7 @@ does not match is still added, with the details on the console. The `ndm_*` step
 neurosuite-3 decline `--ndm-version` (they exit with an error and run nothing), so Discover
 does not list them; NDManager describes them from its own files.
 
-**Protocol 2** (this build) adds what [`ndm_start`](../ndmanager-plugins/commands/ndm_start.md#modes)
+**Protocol 2** (this build) adds what [`ndm_start`](../ndmanager-plugins/commands/ndm_start.md#the-pipeline-file)
 gives a plugin when it runs a pipeline file node by node. A protocol-1 plugin still runs; it
 reads its `programs:` entry as before.
 
@@ -445,7 +445,7 @@ cd /data/Rat && ndm_start Rat.yaml   # the whole pipeline, in the order of the P
 ```
 
 `ndm_start` follows the saved pipeline graph (see
-[Runtime behavior](#runtime-behavior-ndm_start-reads-its-own-program-list) below); each step
+[Runtime behavior](#runtime-behavior-ndm_start-runs-the-pipeline-file) below); each step
 reads its parameters from its `programs:` entry in the session file. The parameters of every
 step are in the [ndmanager-plugins reference](../ndmanager-plugins/README.md).
 
@@ -544,8 +544,8 @@ moved stay where they are. The choice is kept between sessions; it is not part o
 
 The toolbar carries a preset combo (Pipeline A / C / D / Full), **Top-down**, **Snap**, **Fit** and the zoom, **Save** / **Save As**
 buttons, an **Apply Pipeline** button (pushes the graph's order into the Plugins list, see
-below), and a **Clear** button, which empties the graph back to a fresh `ndm_start` root (its
-flags reset to their defaults) and counts as an unsaved edit.
+below), and a **Clear** button, which empties the graph back to a fresh `ndm_start` root
+and counts as an unsaved edit.
 
 ```
    ┌─────────────┐    ┌────────────┐    ┌───────────────────┐    ┌─────────┐    ┌────────────────┐
@@ -604,7 +604,7 @@ stands (`follows`, `differs`, `unclear`, `open`) after the edits given, made as 
 (`set:<node>.<param>=<value>`, `connect:<node>><node>`, `follow:<node>.<param>`, `save:<file>`).
 
 The inspector's **Run flow** and **Loop** sections, under a node's parameters, say how `ndm_start` runs the
-node ([mode 1](../ndmanager-plugins/commands/ndm_start.md#modes)). Each node's own parameters
+node ([`ndm_start`](../ndmanager-plugins/commands/ndm_start.md#the-pipeline-file)). Each node's own parameters
 reach its plugin, so two nodes of one plugin can differ (two *PCA* nodes, `stderiv` and
 `stderivex`). Under its name a node shows what tells it apart: its `method`, or its `profile` and
 `profileOverrides` (the template's three *fiber-kit* nodes read `best`, `rounds · FK_ROUNDS_DO=assign; …`
@@ -656,10 +656,10 @@ The graph must also be acyclic: the canvas refuses an edge that closes a cycle, 
 hand-edited file drops, in file order, each edge that would (`ndm_start` would otherwise skip
 every node on or after the cycle).
 
-Selecting the root in the inspector exposes its seven legacy flag parameters (`wideband`,
-`events`, `video`, `concatenation`, `spikes`, `lfp`, `clean`). These are no longer used to
-gate dispatch — the graph order is authoritative — but they survive as a compatibility hint
-for the bash `ndm_start` falling back to legacy mode (see below).
+The root has no parameters: `ndm_start` runs the pipeline and nothing else. A pipeline file
+whose `ndm_start` node still has some (`suffixes`, `log`, the step flags of earlier versions)
+loses them when it is loaded, and the load says so. The raw files of a session are found by
+the `suffixes` of the conversion nodes, and removing intermediate files is the node *Clean*.
 
 ### Saving the graph
 
@@ -729,7 +729,7 @@ only the designer's copy. So: change parameters in the Plugins list (or edit the
 inspector and **Apply**), and save the session; design the order in the graph and **Save
 Pipeline**.
 
-### Runtime behavior: `ndm_start` reads its own program list
+### Runtime behavior: `ndm_start` runs the pipeline file
 
 ```sh
 cd /data/Rat               # the directory holding Rat.yaml and the session directories
@@ -743,46 +743,27 @@ and `<stem>.yaml` or `.yml` must exist **in the current directory** (a legacy `<
 refused, naming `ndm xml2yaml`) — `ndm_start
 /elsewhere/Rat.yaml` does not read `/elsewhere`. Without arguments the stem is the current
 directory's name. Without directory arguments, the directories are discovered as `*-<suffix>`
-entries (first suffix of `ndm_start`'s `suffixes` parameter) with that suffix stripped; each is
+entries (the first suffix of the pipeline's conversion nodes) with that suffix stripped; each is
 created if needed and gets a copy of the parameter file as `<directory>.yaml`.
 
-It chooses its source of plugin order once, in this priority:
+It runs one thing, the session's pipeline file:
+`<stem>.ndm.${NDM_PIPELINE:-default}.pipeline` in the current directory, the file ndmanager's
+Save Pipeline writes beside the same parameter file. The `NDM_PIPELINE` env var selects a named
+variant:
 
-1. `<stem>.ndm.${NDM_PIPELINE:-default}.pipeline` in the current directory — the file
-   ndmanager's Save Pipeline writes beside the same parameter file. The `NDM_PIPELINE` env
-   var selects a named variant:
+```sh
+NDM_PIPELINE=best ndm_start Rat.yaml           # uses Rat.ndm.best.pipeline
+NDM_PIPELINE=experimental ndm_start Rat.yaml   # uses Rat.ndm.experimental.pipeline
+ndm_start Rat.yaml                             # uses Rat.ndm.default.pipeline
+```
 
-   ```sh
-   NDM_PIPELINE=best ndm_start Rat.yaml           # uses Rat.ndm.best.pipeline
-   NDM_PIPELINE=experimental ndm_start Rat.yaml   # uses Rat.ndm.experimental.pipeline
-   ndm_start Rat.yaml                             # uses Rat.ndm.default.pipeline
-   ```
+Without that file `ndm_start` stops and names it (exit 11). It does not run the session
+file's `programs:` list, which holds the plugins' parameters, and it has no parameters of its
+own: no flags, no `suffixes`. A pipeline with `ndm_start` alone runs nothing.
 
-   A missing `default` file falls through to 2 without a message; a missing file named with
-   `NDM_PIPELINE` is an error (ndm_start stops rather than run another pipeline). A file that
-   yields no plugins (empty, unreadable) falls through with a warning.
-
-2. **In-YAML graph** (`programs[0]` is `ndm_start`) — the plugins after it, in list order. A
-   session file saved by ndmanager after Apply Pipeline has this form; older ndmanager builds
-   saved the programs in alphabetical order, which puts `ndm_start` after `ndm_a…` – `ndm_s…`
-   plugins, so such files usually take path 3 until re-saved after Apply.
-
-3. **Hard-coded flag-driven `do_*` sequence** — original ndm_start, kept for sessions
-   with no graph at all. The seven flag parameters (`wideband`, `events`, `video`,
-   `concatenation`, `spikes`, `lfp`, `clean`) on the `ndm_start` entry still gate this
-   path.
-
-Plugins are classified per-session or per-directory inside the bash. In the in-YAML graph the
-per-session plugins run inside the directory loop (one invocation per session file) and the
-per-directory plugins once per directory after it; in a pipeline file both are steps of the
-plan, a per-session node running once per raw piece.
-
-Existing session YAMLs continue to work without any changes — they take path 2 or 3.
-
-Per-plugin failures inside graph mode are logged as warnings and the next plugin still
-runs; this matches the user expectation that one bad sort shouldn't stop LFP downsampling.
-A plugin name in the graph that isn't on PATH (typo, deleted, external) is also a warning,
-not a fatal error.
+Plugins are classified per-session or per-directory inside the bash: a per-session
+(conversion) node runs once per raw piece, every other node once per directory. A step that
+fails stops the steps that depend on it; the others still run.
 
 ### Notes
 

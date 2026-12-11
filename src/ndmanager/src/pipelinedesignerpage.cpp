@@ -2285,113 +2285,12 @@ QImage PipelineDesignerPage::renderCanvas(const QSize& size)
 
 void PipelineDesignerPage::setPrograms(const QList<ProgramInformation>& programs)
 {
-    nodes.clear();
-    edges.clear();
-    loops.clear();
-    fileHeader.clear();
-    if (canvas) canvas->resetInteraction();
-    inspectedId.clear();
-    clearInspector();
-
-    const float startX = 60.f, startY = 80.f, stepX = PipelineCanvas::NW + 60.f;
-
-    // ── When does the YAML carry a pipeline? ─────────────────────────────
-    // The session YAML's programs: list is primarily a parameter store —
-    // historically every plugin in the toolchain has had an entry there,
-    // independent of which subset is actually wired into the pipeline.
-    // To distinguish "this is a saved graph" from "this is just a parameter
-    // pool", we use a single signal: programs[0].name == "ndm_start".
-    //
-    //  * Yes → treat the list as a graph in legacy in-YAML form.  Hoist
-    //          ndm_start to position 0 (it should already be there) and
-    //          load every other entry as a node, chained linearly.
-    //  * No  → start with an empty graph containing only the synthesised
-    //          ndm_start root.  The user's pipeline lives in a separate
-    //          .pipeline file (loaded via loadPipelineFile) or is yet to
-    //          be built; the YAML's other programs: entries hold per-plugin
-    //          parameter overrides, not graph membership.
-    bool yamlCarriesPipeline = false;
-    if (!programs.isEmpty() && programs.first().getProgramName() == kRootType) {
-        yamlCarriesPipeline = true;
-    }
-
-    if (!yamlCarriesPipeline) {
-        // Empty graph + synthesised root.  Same code path as
-        // clearGraphToRoot() — share the implementation by delegating.
-        clearGraphToRoot();
-        return;
-    }
-
-    // ── Legacy in-YAML pipeline: load every entry, root first ────────────
-    QList<const ProgramInformation*> ordered;
-    const ProgramInformation* rootProg = nullptr;
-    for (const ProgramInformation& p : programs) {
-        if (p.getProgramName() == kRootType) {
-            rootProg = &p;
-            break;
-        }
-    }
-    // (yamlCarriesPipeline guarantees rootProg != nullptr, but keep the
-    // synthesise path for safety against a future schema change.)
-    ProgramInformation synthesisedRoot;
-    if (!rootProg) {
-        synthesisedRoot.setProgramName(kRootType);
-        QMap<int, QStringList> defParams;
-        if (const NdmScriptDef* def = ndmScriptDef(kRootType)) {
-            int row = 0;
-            for (const NdmParamDef& pd : def->params) {
-                defParams[row++] = QStringList{ pd.name, pd.defaultValue, pd.status };
-            }
-        }
-        synthesisedRoot.setParameterInformation(defParams);
-        rootProg = &synthesisedRoot;
-    }
-    // Only the root, with the session's flags.  The other entries of the
-    // list are the plugins' parameters, not steps of a graph: a session file
-    // made from the template lists every plugin, and chaining them all gave a
-    // pipeline nobody built.  The graph is what a pipeline file holds, or
-    // what is built on the canvas from here.
-    ordered.append(rootProg);
-
-    int i = 0;
-    for (const ProgramInformation* progPtr : ordered) {
-        const ProgramInformation& prog = *progPtr;
-        PipelineNode n;
-        n.id      = canvas->allocateId();
-        n.type    = prog.getProgramName();
-        n.pos     = QPointF(startX + i * stepX, startY);
-        if (canvas->isVertical()) n.pos = PipelineCanvas::transposed(n.pos);
-        n.enabled = true;
-
-        // Load params from ProgramInformation (QMap<int,QStringList>{name,value,status})
-        const QMap<int,QStringList>& pmap = prog.getParameterInformation();
-        for (auto it = pmap.begin(); it != pmap.end(); ++it) {
-            const QStringList& row = it.value();
-            if (row.size() >= 2)
-                n.params.append({ row[0], row[1] });
-        }
-
-        // Fall back to defaults for any missing params
-        if (const NdmScriptDef* def = ndmScriptDef(n.type)) {
-            QSet<QString> have;
-            for (const auto& pv : n.params) have.insert(pv.first);
-            for (const NdmParamDef& pd : def->params)
-                if (!have.contains(pd.name))
-                    n.params.append({ pd.name, pd.defaultValue });
-        }
-
-        nodes.append(n);
-        ++i;
-    }
-
-    // Chain everything
-    for (int j = 0; j + 1 < nodes.size(); ++j)
-        edges.append({ nodes[j].id, nodes[j+1].id });
-
-    if (canvas) canvas->update();
-    applyPending = false;
-    unsaved = false;
-    refreshApplyState();
+    // A session's `programs:` list holds the plugins' parameters, not the
+    // steps of a graph, and ndm_start takes no parameters: whatever the list
+    // holds, the graph starts with the root alone.  The pipeline is what a
+    // pipeline file holds (loadPipelineFile), or what is built on the canvas.
+    Q_UNUSED(programs);
+    clearGraphToRoot();
 }
 
 void PipelineDesignerPage::clearGraphToRoot()
@@ -2404,7 +2303,7 @@ void PipelineDesignerPage::clearGraphToRoot()
     inspectedId.clear();
     clearInspector();
 
-    // Synthesise a single root node with default flag values.
+    // A single root node (ndm_start has no parameters).
     PipelineNode root;
     root.id      = canvas->allocateId();
     root.type    = kRootType;
@@ -3843,6 +3742,7 @@ bool PipelineDesignerPage::readPipelineFile(const QString& path, QString* error)
     QHash<QString, int> nodeIdx;  // id → index in newNodes
     QStringList unknownTypes;
     QStringList renamedIds;
+    QString rootParamsDropped;
     QStringList extraRoots;
     QStringList rootInEdges;
     bool haveRoot = false;
@@ -3898,6 +3798,14 @@ bool PipelineDesignerPage::readPipelineFile(const QString& path, QString* error)
             const QJsonArray kv = pv.toArray();
             if (kv.size() == 2)
                 n.params.append({ kv.at(0).toString(), kv.at(1).toString() });
+        }
+        // ndm_start takes no parameters any more: a file of before (suffixes,
+        // log, the step flags) loses them here, and the load says so.
+        if (type == kRootType && !n.params.isEmpty()) {
+            QStringList had;
+            for (const auto& pv : n.params) had << (pv.second.isEmpty() ? pv.first : pv.first + QLatin1Char('=') + pv.second);
+            rootParamsDropped = had.join(QStringLiteral(", "));
+            n.params.clear();
         }
         // The plugin's parameters as they are now: one the file does not
         // list (the file is older than the parameter) is offered too, empty.
@@ -4056,6 +3964,12 @@ bool PipelineDesignerPage::readPipelineFile(const QString& path, QString* error)
     }
     if (!haveRoot) {
         warnings << QStringLiteral("The file has no ndm_start node; a root was added.");
+    }
+    if (!rootParamsDropped.isEmpty()) {
+        warnings << QStringLiteral("ndm_start takes no parameters any more; the file's were dropped (%1). "
+                                   "The raw files are found by the suffixes of the conversion nodes, "
+                                   "and removing intermediate files is the node ndm_clean.")
+                    .arg(rootParamsDropped);
     }
     if (!extraRoots.isEmpty()) {
         warnings << QStringLiteral("Extra ndm_start node(s) dropped (only one root is "

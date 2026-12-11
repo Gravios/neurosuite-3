@@ -231,8 +231,21 @@ def main():
         check(pa == pb and len(pa) == 1, "and its step is planned the same (the digest does not change)")
         r = run(out, out2)
         check(yaml.safe_load(open(out2))["nodes"] == yaml.safe_load(open(out))["nodes"], "saved again: the same")
-        full = next((l for l in r.stdout.split("\n") if l.startswith("n1 ndm_start:")), "")
-        check("suffixes" in full, "NEGATIVE CONTROL: a node with no parameters in the file gets the whole list", full)
+        open(src, "w").write(old.replace(", params: {method: standard, gone: '7'}", ""))
+        r = run(src, out)
+        full = next((l for l in r.stdout.split("\n") if l.startswith("n2 ndm_extractspikes:")), "")
+        check("supersample" in full and "inputExtension" in full and "gone" not in full,
+              "NEGATIVE CONTROL: a node with no parameters in the file gets the whole list", full)
+        # ndm_start has no parameters: a file of before loses its root's, and the load says so
+        open(src, "w").write(old.replace("type: ndm_start}", "type: ndm_start, params: {suffixes: nlx, log: 'false'}}"))
+        r = run(src, out)
+        root = next((l for l in r.stdout.split("\n") if l.startswith("n1 ndm_start:")), "x")
+        check(root.strip() == "n1 ndm_start:" and "suffixes=nlx" in r.stderr and "no parameters" in r.stderr
+              and "suffixes" not in open(out).read(),
+              "the root of a file of before loses its parameters (suffixes, log), the load names them", r.stderr + root)
+        open(src, "w").write(old)
+        r = run(src, out)
+        check("no parameters any more" not in r.stderr, "NEGATIVE CONTROL: a root without parameters gives no such warning", r.stderr)
 
         # NEGATIVE CONTROL
         open(src, "w").write(GRAPH.replace("['4.5', '3.5']", "['4.5', '3.0']"))

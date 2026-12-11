@@ -1,28 +1,31 @@
-# `ndm_start` — batch pipeline orchestrator (template → per-directory runs)
+# `ndm_start` — runs a session's pipeline
 
 ## Synopsis
 
 ```bash
-ndm_start [template.yaml] [base1 base2 ...]
+ndm_start [--log] [template.yaml] [base1 base2 ...]
 NDM_PIPELINE=<name> ndm_start [template.yaml] [base1 ...]
 ndm_start --unlock [template.yaml] [base1 ...]     # remove the run lock of a run that is over
 ```
 
 **Input:** a template parameter file (`.yaml` or `.yml`) in the
-current directory, the data directories `<base>-<suffix>/` beside it, and
-optionally a pipeline file `<template>.ndm.<name>.pipeline`
+current directory, the pipeline file `<template>.ndm.<name>.pipeline`, and the
+data directories `<base>-<suffix>/` beside them
 
 **Output:** one directory `<base>/` per recording day holding `<base>.yaml`,
 one `<session>.yaml` per session, every file the dispatched plugins write, and
-(with `log`) a log file `<base>-YYYY-MM-DD-HH:MM:SS.log` in the current
+(with `--log`) a log file `<base>-YYYY-MM-DD-HH:MM:SS.log` in the current
 directory
 
 ## Description
 
-`ndm_start` runs a list of `ndm_*` plugins over every recording directory under
-the current directory. It does no processing itself: it prepares each
-directory, decides which plugins to run and in which order, and calls them one
-after another.
+`ndm_start` runs a session's pipeline: the graph saved in ndmanager's Pipeline
+tab, over every recording directory under the current directory. It does
+nothing else and has no parameters of its own. What is run, in which order and
+with which values is the pipeline's: every step is a node, with its own
+parameters. `ndm_start` prepares each directory and calls the steps one after
+another. Without a pipeline file it stops (exit 11): the session file's
+`programs:` list holds the plugins' parameters and is not run.
 
 Run it from the directory that holds the template and the data directories.
 Only the base name of the first argument is used (`.yaml`, `.yml` are
@@ -36,8 +39,10 @@ converts it ([`ndm xml2yaml`](ndm_xml2yaml.md)).
 
 Data directories are named `<prefix>-YYYYMMDD[-description]-<suffix>`, one
 per acquisition system recording in parallel; the files inside are named
-`<prefix>-YYYYMMDD-nn-<description>-<suffix>[-NNN].<ext>`. The suffixes come
-from the `suffixes` parameter (a leading `-` is ignored).
+`<prefix>-YYYYMMDD-nn-<description>-<suffix>[-NNN].<ext>`. The suffixes are
+those of the pipeline's conversion nodes (`ndm_ncs2dat`, `ndm_smr2dat`, …): each
+node's own `suffixes`, or, for a node that sets none, its plugin's entry in the
+session file; a leading `-` is ignored. The first one finds the bases.
 
 ```
 RadialMaze.yaml                          template
@@ -67,27 +72,15 @@ warning):
 4. List the sessions: the file names in every `../B-<suffix>/`, cut before
    `-<suffix>`. For each session `S`, copy `B.yaml` to `S.yaml`; if `S.yaml`
    exists and differs, warn and ask (`cp -i`).
-5. Run the plugins (see [Modes](#modes)), then return to the parent directory.
+5. Run the pipeline (see [The pipeline file](#the-pipeline-file)), then return to the parent directory.
 
 Edit the template, not `B.yaml`: a re-run offers to overwrite `B.yaml` with the
 template. Answer `n` to keep changes made inside `B/` — including the channel
 groups that [`ndm_setupgroups`](ndm_setupgroups.md) writes into `B.yaml`.
 
-### Modes
+### The pipeline file
 
-The source of the plugin list is chosen once, before the directory loop, in
-this order:
-
-| # | Mode | Used when | Plugin order |
-|---|---|---|---|
-| 1 | Pipeline file | `<template>.ndm.<name>.pipeline` exists in the current directory (or, for one session, in `<template>/`) and lists at least one plugin | Topological sort of the file's graph |
-| 2 | In-YAML graph | `programs[0]` of the template is `ndm_start` | Order of `programs:` |
-| 3 | Legacy flags | neither of the above | Fixed sequence gated by the flag parameters |
-
-The chosen mode is printed (`ndm_start: pipeline file '…'`, `in-YAML graph
-mode`, or `legacy flag mode`).
-
-**1 — Pipeline file.** `<name>` is `$NDM_PIPELINE`, or `default` when the
+`<name>` is `$NDM_PIPELINE`, or `default` when the
 variable is unset. The file is looked for beside the parameter file first,
 then in the directory named like it (`rat01/rat01.ndm.default.pipeline`,
 where ndmanager saves it when the session is opened from its own directory).
@@ -282,66 +275,36 @@ loops:
   - {id: L1, rounds: 2, nodes: [n4, n5, n7, n9], table: {n4.thresholdFactor: ['4.5', '3.5']}}
 ```
 
-Edges to unknown ids are ignored. If the file parses to an empty list,
-`ndm_start` warns and falls back to mode 2/3. When `NDM_PIPELINE` names a file that does
-not exist, `ndm_start` stops with an error instead of running another
-pipeline; a missing `default` file just selects mode 2/3.
+Edges to unknown ids are ignored. A file with `ndm_start` alone has no step:
+the directories are still set up (the parameter file copied in, its date set)
+and nothing is run. When the pipeline file does not exist, `ndm_start` stops
+with an error (exit 11) and names it; with `NDM_PIPELINE` set it names that
+file, and never runs another pipeline instead.
 
 ```bash
 ndm_start RadialMaze.yaml                          # RadialMaze.ndm.default.pipeline
 NDM_PIPELINE=best ndm_start RadialMaze.yaml        # RadialMaze.ndm.best.pipeline
 ```
 
-**2 — In-YAML graph.** Every `programs:` entry after `ndm_start` is run, in
-file order. There is no
-`enabled` field here: an entry in the list is run. `templates/template.yaml`
-starts with `ndm_start` and lists every plugin, so a session copied from it
-unchanged runs all of them; trim `programs:` or use a pipeline file. A
-`general` entry is not a plugin and is skipped with a "not found on PATH"
-warning.
+Each plugin is classed as per-session or per-directory:
 
-In modes 1 and 2, each plugin is classed as per-session or per-directory:
+- **Per-session** — the conversion steps `ndm_ncs2dat`, `ndm_smr2dat`,
+  `ndm_aom2dat`, `ndm_smr2evt`, `ndm_nev2evt`, `ndm_extractleds`,
+  `ndm_transcodevideo`, `ndm_extractchannels`, `ndm_mergedat`, `ndm_resample`.
+  A node of one of them runs as `plugin S` once per raw piece of the session.
+- **Per-directory** — everything else. Run as `plugin B` once per directory.
+  A plugin that is not on `PATH` fails its step.
 
-- **Per-session** — `ndm_ncs2dat`, `ndm_smr2dat`, `ndm_aom2dat`,
-  `ndm_smr2evt`, `ndm_nev2evt`, `ndm_extractleds`, `ndm_transcodevideo`,
-  `ndm_extractchannels`, `ndm_mergedat`, `ndm_resample`. Run as `plugin S`
-  once per session, in graph order, inside the session loop (step 4).
-- **Per-directory** — everything else. Run as `plugin B` once per directory
-  after all sessions. A plugin that is not on `PATH` is skipped with a warning.
-
-The flag parameters do not gate anything in these modes; only `suffixes` and
-`log` are used.
-
-**3 — Legacy flags.** The fixed sequence of the original `ndm_start`:
-
-| Flag | Steps |
-|---|---|
-| `wideband` | per session: `ndm_resample` for each `B-<suffix>.dat` present, then `ndm_mergedat`, `ndm_extractchannels` |
-| `events` | per session: `ndm_smr2evt` / `ndm_nev2evt` for each `B-<suffix>.smr` / `.nev` present |
-| `video` | per session: `ndm_transcodevideo`, `ndm_extractleds` |
-| `concatenation` | `ndm_concatenate`, when `.dat` files other than `B.dat` exist |
-| `spikes` | `ndm_hipass`, `ndm_detectspikes`, `ndm_extractspikes`, `ndm_pca` |
-| `lfp` | `ndm_lfp` |
-| `clean` | [`ndm_clean`](ndm_clean.md) |
-
-In this mode the per-session steps are called with the directory base `B`, not
-the session name `S`, and no format conversion (`ndm_smr2dat`,
-`ndm_ncs2dat`) is run; for per-session work, use mode 1 or 2.
+Removing intermediate files is a node too: [`ndm_clean`](ndm_clean.md).
 
 ### Failures and re-runs
 
 Each plugin is judged with `step_completed`: exit 0, 10 (outputs exist) and 11
 (inputs missing) count as success, anything else as failure.
 
-- **Mode 1:** a step that fails (or exits 11) stops the steps that depend on
-  it (`<key> (<plugin>): not run, <key> did not complete`); the others run.
-  A gate that pauses ends the directory's run; `ndm_start` then exits 12.
-- **Mode 2:** a failure prints `'<plugin>' failed for '<B or S>';
-  continuing` and the next plugin runs. A failed `ndm_pca` does not stop
-  `ndm_lfp`, but later steps that need its output will skip with exit 11.
-- **Mode 3:** a failure ends the current flag's block (e.g. a failed
-  `ndm_detectspikes` skips `ndm_extractspikes` and `ndm_pca`); the next block
-  still runs.
+A step that fails (or exits 11) stops the steps that depend on it
+(`<key> (<plugin>): not run, <key> did not complete`); the others run. A gate
+that pauses ends the directory's run; `ndm_start` then exits 12.
 
 `ndm_start` is safe to re-run. Every plugin checks for its outputs first and
 exits 10 if they exist, so a second run skips what is done and resumes at the
@@ -351,42 +314,29 @@ exits 12 when a gate paused a run, else 0; read the log for the steps.
 
 ### Logging
 
-With `log: true`, all output of each directory (stdout and stderr) is copied
+With `--log` (or `NDM_START_LOG=1`), all output of each directory (stdout and stderr) is copied
 with `tee` to `B-YYYY-MM-DD-HH:MM:SS.log` in the current directory. The file
 holds terminal colour codes; read it with `less -R` or `cat`.
 
 ## Parameters
 
-Set in the template's `ndm_start` program block (see
-[parameters](../parameters.md)). In a pipeline file, the `ndm_start` node's
-`params` are not read.
+None. The `ndm_start` entry of a session file has an empty parameter list, and
+the `ndm_start` node of a pipeline has no parameters. What used to be set here:
 
-| Name | Default | Meaning |
-|---|---|---|
-| `suffixes` | — | Space-separated directory suffixes, e.g. `wideband filtered`. The first one finds the bases. Mandatory while `wideband` or `events` is true (the default); needed in every mode to list sessions and find bases. |
-| `log` | `true` | Copy each directory's output to a log file. The template sets `false`. |
-| `wideband` | `true` | Mode 3: resample, merge and extract channels. |
-| `events` | `true` | Mode 3: convert `.smr` / `.nev` events. |
-| `video` | `true` | Mode 3: transcode video, extract LEDs. |
-| `concatenation` | `true` | Mode 3: concatenate the day's sessions. |
-| `spikes` | `true` | Mode 3: high-pass, detect, extract, PCA. In every mode, `true` with no `spikeDetection.channelGroups` prints a warning. |
-| `lfp` | `true` | Mode 3: create the `.lfp`. |
-| `clean` | `false` | Mode 3: run `ndm_clean`. |
+| Was | Now |
+|---|---|
+| `suffixes` | the `suffixes` of the pipeline's conversion nodes |
+| `log` | `ndm_start --log`, or `NDM_START_LOG=1` |
+| `clean` | a [`ndm_clean`](ndm_clean.md) node |
+| `wideband`, `events`, `video`, `concatenation`, `spikes`, `lfp` | the steps are the pipeline's nodes: leave a node out, or disable it |
 
-```yaml
-- name: ndm_start
-  parameters:
-    - name: suffixes
-      value: nlx
-      status: Mandatory
-    - name: log
-      value: 'false'
-      status: Mandatory
-```
+A session file that still sets them is read without complaint; they are not
+used. ndmanager drops them from the `ndm_start` node of a pipeline file it
+loads, and says so.
 
 **Environment:** `NDM_PIPELINE` selects the pipeline file
 `<template>.ndm.$NDM_PIPELINE.pipeline` (default `default`); `NDM_RERUN=1`
-starts the run state and the gates over. Set for each step in mode 1:
+starts the run state and the gates over; `NDM_START_LOG=1` is `--log`. Set for each step:
 `NDM_NODE`, `NDM_NODE_PARAMS`, `NDM_UPSTREAM_PARAMS`, `NDM_ROUND`, `NDM_BASE`, `NDM_GATES`.
 
 ## See also

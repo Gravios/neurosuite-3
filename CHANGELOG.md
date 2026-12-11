@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [ndm_start runs the pipeline only and has no parameters](#2026-12-10--ndm_start-runs-the-pipeline-only-and-has-no-parameters) |
 | 2026-12-10 | [Pipeline tab: a session starts with ndm_start alone](#2026-12-10--pipeline-tab-a-session-starts-with-ndm_start-alone) |
 | 2026-12-10 | [Pipeline tab: snap to grid](#2026-12-10--pipeline-tab-snap-to-grid) |
 | 2026-12-10 | [Template: detect spikes with cmstd at thresholdFactor 1.3](#2026-12-10--template-detect-spikes-with-cmstd-at-thresholdfactor-13) |
@@ -602,6 +603,30 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — ndm_start runs the pipeline only and has no parameters
+
+`ndm_start` runs the session's pipeline and nothing else; it has no parameters.
+
+**This changes how sessions are run.** A session needs a pipeline file
+(`<session>.ndm.default.pipeline`, saved in ndmanager's Pipeline tab). Without one `ndm_start`
+stops (exit 11) and names the file.
+
+- **Removed:** the two ways of running without a pipeline file: the session file's `programs:`
+  list as a chain, and the fixed sequence gated by `wideband`, `events`, `video`,
+  `concatenation`, `spikes`, `lfp`, `clean`.
+- **No parameters:** the template's `ndm_start` entry is empty and the root node of the Pipeline
+  tab has none. What they did:
+  - `suffixes`: the raw files of a session are found by the `suffixes` of the pipeline's
+    conversion nodes (`ndm_ncs2dat`, `ndm_smr2dat`, ...): a node's own value, else its plugin's
+    entry in the session file;
+  - `log`: `ndm_start --log`, or `NDM_START_LOG=1` (off otherwise);
+  - `clean`: the node `ndm_clean`;
+  - the step flags: a step is in the pipeline, or it is not run.
+- A session file that still sets them is read without complaint. A pipeline file whose
+  `ndm_start` node has parameters loses them when ndmanager loads it, with a warning that names them.
+- A pipeline with `ndm_start` alone sets up the session directories and runs nothing.
+
 
 ## 2026-12-10 — Pipeline tab: a session starts with ndm_start alone
 

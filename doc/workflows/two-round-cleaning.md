@@ -72,7 +72,7 @@ ndm_start rat01                           # merge the rounds, strip round 2, the
 > and the like are removed and made anew, and a sort is made anew with the one that was there
 > (also a curated one) kept as `<file>.prev`. `NDM_RERUN=1` does this for every step. `ndm_start`
 > and `ndm status` warn before it happens
-> ([`ndm_start`](../ndmanager-plugins/commands/ndm_start.md#modes)).
+> ([`ndm_start`](../ndmanager-plugins/commands/ndm_start.md#the-pipeline-file)).
 
 Each run skips the steps the earlier runs finished (`rat01/rat01.ndm.default.state`).
 [`ndm status rat01`](../ndmanager-plugins/commands/ndm.md#ndm-status) shows the stage at any
@@ -118,7 +118,7 @@ The guards, the ids and the merge rules are in fiber-kit's `docs/stages.md`
 
 ## See also
 
-[`ndm_start`](../ndmanager-plugins/commands/ndm_start.md#modes) ·
+[`ndm_start`](../ndmanager-plugins/commands/ndm_start.md#the-pipeline-file) ·
 [`ndm_gate`](../ndmanager-plugins/commands/ndm_gate.md) ·
 [`ndm_lineage`](../ndmanager-plugins/commands/ndm_lineage.md) ·
 [`ndm_stripdat`](../ndmanager-plugins/commands/ndm_stripdat.md) ·

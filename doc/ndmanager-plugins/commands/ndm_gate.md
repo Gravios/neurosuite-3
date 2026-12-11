@@ -11,7 +11,7 @@ ndm_gate --list [session.yaml]          # the gates and their state
 
 ## Description
 
-A gate node in a [pipeline file](ndm_start.md#modes) pauses the run where a
+A gate node in a [pipeline file](ndm_start.md#the-pipeline-file) pauses the run where a
 person has to act: curate a round's sort in Klusters before its units are
 subtracted, check a recording. `ndm_start` stops there with exit 12. On its
 next run it skips the steps done before. It runs the gate again, which then

@@ -6,11 +6,12 @@
 # type and with the programs: values; now each node is a step: its own
 # parameters, a state line per piece, failures that block what depends on it.
 #
-# Layout (a batch): Maze.yaml (suffixes: nlx) beside the data directory
+# Layout (a batch): Maze.yaml beside the data directory
 # Maze-20260101-nlx/ with the raw files of two pieces, and the pipeline file
 # Maze.ndm.default.pipeline: ndm_start -> ndm_ncs2dat (n2) -> ndm_mergedat
 # (n3) -> ndm_hipass (n4), and a second ndm_ncs2dat node (n5) with other
-# parameters.  ndm_ncs2dat, ndm_hipass are stand-ins that log what they were
+# parameters.  ndm_start has no parameters: the raw pieces are found by the
+# suffixes of the conversion nodes (n2: suffixes nlx).  ndm_ncs2dat, ndm_hipass are stand-ins that log what they were
 # given; ndm_mergedat is the stand-in below, which uses the real
 # outputs_exist of ndm_functions; ndm_start, ndm_pipeline.py are the real ones.
 #
@@ -26,6 +27,9 @@
 #   * a piece that fails: the step is failed, the steps after it are not run,
 #     the other node is; the next run runs only that piece again;
 #   * a piece without input of this kind (exit 3) does not fail the step;
+#   * the raw pieces are found by the conversion nodes' suffixes: a node's own,
+#     else its plugin's entry in the session file; NEGATIVE CONTROL: none
+#     anywhere is refused; and without a pipeline file nothing is run;
 #   * overwrite: an output that exists is skipped by default (NEGATIVE
 #     CONTROL) and replaced with overwrite=true on the node (put back when the
 #     conversion then fails); once the step is
@@ -85,15 +89,7 @@ generalInfo:
 acquisitionSystem: {nBits: 16, nChannels: 4, samplingRate: 20000}
 programs:
   - name: ndm_start
-    parameters:
-      - {name: suffixes, value: nlx}
-      - {name: wideband, value: false}
-      - {name: events, value: false}
-      - {name: video, value: false}
-      - {name: concatenation, value: false}
-      - {name: spikes, value: false}
-      - {name: lfp, value: false}
-      - {name: log, value: false}
+    parameters: []
   - name: ndm_ncs2dat
     parameters:
       - {name: reverse, value: zzz}
@@ -101,7 +97,7 @@ EOF
 	cat > Maze.ndm.default.pipeline <<EOF
 nodes:
   - {id: n1, type: ndm_start}
-  - {id: n2, type: ndm_ncs2dat, params: {reverse: 'false'}}
+  - {id: n2, type: ndm_ncs2dat, params: {reverse: 'false'${NODE_SUFFIXES-, suffixes: nlx}}}
   - {id: n3, type: ndm_mergedat, params: {${1:-overwrite: 'false'}}}
   - {id: n4, type: ndm_hipass}
   - {id: n5, type: ndm_ncs2dat, params: {reverse: 'true'}}
@@ -248,12 +244,28 @@ check $? "no raw pieces: the conversion steps do nothing and say so (ndm_start a
 $out
 $st"
 
-# ── the in-YAML graph still runs them per piece with the programs: values ─────
+# ── where the raw pieces come from: the conversion nodes' suffixes ───────────
+# no node sets suffixes, the session file's ndm_ncs2dat entry does: that one is used
+NODE_SUFFIXES= setup
+printf '      - {name: suffixes, value: nlx}\n' >> Maze.yaml
+out=$(start Maze.yaml); rc=$?
+[ $rc = 0 ] && [ "$(grep -c "n2/$B-0[12] ndm_ncs2dat" "$LOG")" = 2 ]
+check $? "a conversion node without suffixes: its plugin's entry in the session file gives them" "rc=$rc
+$(cat "$LOG")
+$out"
+# no suffixes anywhere: the session directories cannot be found, and that is said
+NODE_SUFFIXES= setup
+out=$(start Maze.yaml); rc=$?
+[ $rc != 0 ] && echo "$out" | grep -q "no conversion node with suffixes in the pipeline" && [ ! -s "$LOG" ]
+check $? "NEGATIVE CONTROL: no suffixes on any conversion node: refused, naming that, nothing run" "rc=$rc
+$out"
+
+# ── no pipeline file: nothing is run (the programs: list is not a pipeline) ───
 setup
 rm Maze.ndm.default.pipeline
 out=$(start Maze.yaml); rc=$?
-[ "$(grep -c "none ndm_ncs2dat $B-0[12] reverse=zzz" "$LOG")" = 2 ]
-check $? "no pipeline file (the in-YAML graph): ndm_ncs2dat per piece with the programs: value, as before" "rc=$rc
+[ $rc = 11 ] && echo "$out" | grep -q "no pipeline to run" && [ ! -s "$LOG" ]
+check $? "no pipeline file: ndm_start stops (exit 11) and runs nothing" "rc=$rc
 $(cat "$LOG")
 $out"
 
