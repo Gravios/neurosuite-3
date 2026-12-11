@@ -86,6 +86,42 @@ bool ndmConditionHolds(const QString& when, const std::function<QString(const QS
 bool ndmParamApplies(const NdmScriptDef& def, const QString& name,
                      const std::function<QString(const QString&)>& value, int depth = 0);
 
+// ── Parameters that follow an earlier step ──────────────────────────────────
+
+/** A step a linked parameter follows: its parameter @c param, or -- a step
+ *  without it -- the value it stands for (@c constant).  While @c suffixParam
+ *  of the step is 2 or more, @c suffixText and that number are appended.
+ *  With neither @c param nor @c constant: a step the value is not followed
+ *  through. */
+struct NdmLinkSource {
+    QString type, param, constant, suffixParam, suffixText;
+};
+
+/** A parameter that names what an earlier step wrote: it follows the nearest
+ *  of its sources before the node (tools/parameter_links.yaml). */
+struct NdmParamLink {
+    QString                type, param;
+    QVector<NdmLinkSource> sources;
+};
+
+const QVector<NdmParamLink>& ndmParamLinks();
+const NdmParamLink* ndmParamLink(const QString& type, const QString& param);
+
+/** Where a linked parameter of a node stands. */
+struct NdmLinkState {
+    enum Kind {
+        None,      ///< the parameter follows nothing
+        Open,      ///< no step it follows is before the node
+        Follows,   ///< it has the value the steps before give
+        Differs,   ///< it has another value
+        Unclear    ///< the nearest steps before do not give one value
+    };
+    Kind        kind = None;
+    QString     value;     ///< what the steps before give (Follows, Differs)
+    QStringList sources;   ///< their node ids
+    QStringList values;    ///< what each gives (Unclear: more than one)
+};
+
 /** A condition in words ("filter is butterworth"). */
 QString ndmConditionWords(const QString& when);
 
@@ -258,6 +294,8 @@ signals:
     void graphModified();
     /** An edge drag was refused; @p reason is user-facing. */
     void edgeRejected(const QString& reason);
+    /** An edge was drawn (before graphModified). */
+    void edgeAdded(const QString& from, const QString& to);
     /** The zoom changed (the toolbar shows it). */
     void zoomChanged(double zoom);
 
@@ -443,6 +481,22 @@ public:
      *  inspector, as a click on it does; false when there is none. */
     bool inspectNodeAt(int index);
 
+    /** Where the linked parameter @p param of node @p nodeId stands;
+     *  @p without leaves one edge out of the graph. */
+    NdmLinkState linkState(const QString& nodeId, const QString& param,
+                           const PipelineEdge* without = nullptr) const;
+    /** One line per linked parameter of every node:
+     *  "<id> <type> <param>=<value> <state> [<sources> (<values>)]". */
+    QStringList linkLines() const;
+    /** An edit as the tab makes it, for ndmanager --pipeline-links:
+     *  "set:<id>.<param>=<value>", "connect:<id>><id>", "follow:<id>.<param>";
+     *  and through the inspector: "type:<id>.<param>=<value>" (typed into the
+     *  field and entered), "take:<id>.<param>" (the field's arrow),
+     *  "inspect:<id>" (the rows of the linked parameters).  @p error gets
+     *  what the edit said ("set: ", "row: ", "notice: " lines), or -- false
+     *  -- why it cannot be made. */
+    bool editLinked(const QString& op, QString* error);
+
     /** Read current graph back as an ordered ProgramInformation list.
      *  Emits nothing — purely a data accessor. */
     QList<ProgramInformation> getPrograms() const;
@@ -522,6 +576,7 @@ private slots:
     void onApply();
     void onClear();
     void onEdgeRejected(const QString& reason);
+    void onEdgeAdded(const QString& from, const QString& to);
     void onPresetChanged(int index);
     /** Adds the plugin of a palette entry to the graph (double-click, or
      *  Enter on it); Enter on a purpose branch opens or closes it. */
@@ -574,6 +629,19 @@ private:
     /** The note under the parameters: how many do not apply (and the link
      *  that shows them, dimmed). */
     QLabel* inspHiddenNote = nullptr;
+    /** Per parameter row of the inspector: its label, and the "take the
+     *  value of the step before" action of a linked parameter (else null). */
+    QVector<QLabel*>  paramLabels;
+    QVector<QAction*> linkActions;
+    /** Set a parameter and, with it, the linked parameters of the nodes
+     *  behind that followed it; @p followed collects what was set there. */
+    void changeParam(const QString& nodeId, const QString& name, const QString& value,
+                     QStringList* followed, int depth = 0);
+    QVector<QPair<QString, QString>> followersOf(const QString& nodeId) const;
+    /** After a new edge: the nodes behind it take what now comes before them. */
+    QStringList followAfterEdge(const QString& from, const QString& to);
+    void refreshLinkMarks();
+    void noteFollowed(const QStringList& followed);
     bool showAllParams = false;
     void updateParamApplicability();
     // run-flow fields of the selected node

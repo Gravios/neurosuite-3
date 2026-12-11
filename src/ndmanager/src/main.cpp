@@ -124,6 +124,14 @@ int main(int argc, char **argv)
                        << "                          and print each node's parameters\n"
                        << "                          (no window; the load warnings on stderr;\n"
                        << "                          exit 2 when ndm_pipeline.py check refuses out)\n"
+                       << "  --pipeline-links file [edit ...]  print where each parameter that follows an\n"
+                       << "                          earlier step stands (follows, differs, unclear, open),\n"
+                       << "                          after the edits, made as the Pipeline tab makes them:\n"
+                       << "                          set:<node>.<param>=<value>  connect:<node>><node>\n"
+                       << "                          follow:<node>.<param>  save:<file>; through the\n"
+                       << "                          inspector: type:<node>.<param>=<value>\n"
+                       << "                          take:<node>.<param>  inspect:<node>  grab:<png>\n"
+                       << "                          (no window)\n"
                        << "  --sdiff-pattern file.probe [min max nearest]\n"
                        << "                          print each shank's difference pattern, with the probe\n"
                        << "                          file's default rule or the one given (µm; 0 = no limit);\n"
@@ -206,6 +214,47 @@ int main(int argc, char **argv)
             for (const QString& mark : page.runMarks()) out << mark << "\n";
             if (i + 2 < n && args.at(i + 2).endsWith(QLatin1String(".png"), Qt::CaseInsensitive))
                 page.renderCanvas(QSize(1600, 900)).save(args.at(i + 2));
+            return 0;
+        }
+        if (arg == QLatin1String("--pipeline-links")) {
+            // The parameters that follow an earlier step, without a window:
+            // the file's state, after the edits given (each made as the tab
+            // makes it, the nodes behind following).  "set: ..." lines name
+            // what an edit set on other nodes; then one line per linked
+            // parameter (PipelineDesignerPage::linkLines).
+            if (i + 1 >= n) {
+                qWarning() << "ndmanager: --pipeline-links needs a pipeline file";
+                return 1;
+            }
+            PipelineDesignerPage page;
+            QString message;
+            if (!page.loadPipelineFile(args.at(i + 1), &message)) {
+                qWarning().noquote() << "ndmanager: " + message;
+                return 1;
+            }
+            QTextStream out(stdout);
+            for (int k = i + 2; k < n; ++k) {
+                const QString op = args.at(k);
+                QString said;
+                if (op.startsWith(QLatin1String("save:"))) {
+                    if (!page.savePipelineFile(op.mid(5), &said)) {
+                        qWarning().noquote() << "ndmanager: " + said;
+                        return 1;
+                    }
+                    continue;
+                }
+                if (op.startsWith(QLatin1String("grab:"))) {     // the tab as drawn now, as PNG
+                    page.resize(1500, 900);
+                    page.grab().save(op.mid(5));
+                    continue;
+                }
+                if (!page.editLinked(op, &said)) {
+                    qWarning().noquote() << "ndmanager: " + said;
+                    return 1;
+                }
+                out << said;
+            }
+            for (const QString& line : page.linkLines()) out << line << "\n";
             return 0;
         }
         if (arg == QLatin1String("--pipeline-check")) {

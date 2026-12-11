@@ -560,6 +560,32 @@ kept as they are: the plugin does not read them. An empty deciding parameter cou
 default; the session file's own entry for the plugin is not looked at. The conditions, plugin by
 plugin: [parameter-conditions.md](parameter-conditions.md).
 
+#### Parameters that follow the steps before
+
+Some parameters name what an earlier step wrote: the `method` of *PCA* is the one the
+*Extract Spikes* before it wrote its `.spk` under, *KiloKlustaKwik* reads the `.fet` of that method,
+*Strip DAT*'s `cluStage` is *AutoKlusta*'s `outCluExt`. The tab keeps them in step:
+
+- A change of such a value goes to the nodes behind it that had the same value, along the chain
+  (set `method` to `stderiv_C5` on *Extract Spikes* and the *PCA* and *KiloKlustaKwik* behind it get
+  it). A line above the graph names what was set.
+- A node placed or connected behind another takes that step's value, if its own was never chosen
+  (it is empty or the template's).
+- A node with another value is left alone. Its field is marked **≠** and has an arrow that takes
+  the value of the step before; a field that follows is marked **←**. The tooltip names the step.
+- Where the nearest steps before a node do not give one value (two extractions feeding one node),
+  nothing is followed, and the tooltip says so.
+
+*Extract Spikes* follows nothing for `method`: it may differ from the detection, and several
+extractions may hang on one *Detect Spikes*. A super-sampled extraction (`supersample` 2 or more)
+is followed as `<method>_U<factor>`. The method is not followed through *fiber-kit*. Loading a file
+changes nothing. The rows of a multi-node are read (an edge from a row follows that row) but
+never changed; what the loop table sets per round is not looked at. The links: [parameter-links.md](parameter-links.md).
+
+`ndmanager --pipeline-links FILE [EDIT ...]` prints where each such parameter of a pipeline file
+stands (`follows`, `differs`, `unclear`, `open`) after the edits given, made as the tab makes them
+(`set:<node>.<param>=<value>`, `connect:<node>><node>`, `follow:<node>.<param>`, `save:<file>`).
+
 The inspector's **Run flow** and **Loop** sections, under a node's parameters, say how `ndm_start` runs the
 node ([mode 1](../ndmanager-plugins/commands/ndm_start.md#modes)). Each node's own parameters
 reach its plugin, so two nodes of one plugin can differ (two *PCA* nodes, `stderiv` and

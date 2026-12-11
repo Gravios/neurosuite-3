@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [Pipeline tab: parameters follow the steps before](#2026-12-10--pipeline-tab-parameters-follow-the-steps-before) |
 | 2026-12-10 | [Difference patterns per probe, by distance between sites](#2026-12-10--difference-patterns-per-probe-by-distance-between-sites) |
 | 2026-12-10 | [Spike Groups: a button for ready-made difference patterns](#2026-12-10--spike-groups-a-button-for-ready-made-difference-patterns) |
 | 2026-12-10 | [ndmanager: Tab reaches Cancel in the Add-parameter dialog; the Tab order is tested](#2026-12-10--ndmanager-tab-reaches-cancel-in-the-add-parameter-dialog-the-tab-order-is-tested) |
@@ -597,6 +598,29 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — Pipeline tab: parameters follow the steps before
+
+The Pipeline tab keeps the parameters that name what an earlier step wrote in step with that step.
+
+- **What follows what** is listed in `src/ndmanager/tools/parameter_links.yaml` (generated table:
+  `doc/ndmanager/parameter-links.md`): `method` along Extract Spikes → Align Spikes / PCA /
+  Re-featurize / KiloKlustaKwik / Reextract Spikes / Strip DAT / Apply Drift / Decompose Collisions;
+  `methodOrder` and `extra` likewise; Extract Spikes' `inputExtension` after Detect Spikes; Strip DAT's
+  `cluStage` after AutoKlusta's `outCluExt`; `probeLibrary`.
+- **A change goes to the nodes behind that had the same value**, through the chain; a line above
+  the graph names what was set. A node with another value is left alone.
+- **A node placed or connected behind another** takes that step's value when its own was never
+  chosen (empty, or the template's).
+- **The inspector** marks a field that follows (←) and one that differs (≠, with an arrow that takes
+  the value of the step before); the tooltip names the step.
+- Extract Spikes follows nothing for `method` (it may differ from the detection); a super-sampled
+  extraction is followed as `<method>_U<factor>`; the method is not followed through fiber-kit;
+  where the nearest steps before a node disagree nothing is followed. Loading a file changes nothing.
+- `ndmanager --pipeline-links FILE [EDIT ...]` prints where each such parameter stands, after edits
+  made as the tab makes them.
+- Test: `test_parameter_links.py`.
+
 
 ## 2026-12-10 — Difference patterns per probe, by distance between sites
 

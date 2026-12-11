@@ -5,6 +5,9 @@
 #include "plugincategory.h"
 
 #include <QAbstractItemView>
+#include <QAction>
+#include <QHash>
+#include <QStyle>
 #include <numbers>
 #include <QApplication>
 #include <QCheckBox>
@@ -1104,6 +1107,7 @@ void PipelineCanvas::mouseReleaseEvent(QMouseEvent* ev)
                     break;
                 }
                 edges->append({ connectFrom, n.id, connectRow });
+                emit edgeAdded(connectFrom, n.id);
                 emit graphModified();
                 break;
             }
@@ -1529,6 +1533,7 @@ PipelineDesignerPage::PipelineDesignerPage(QWidget* parent) : QWidget(parent)
     connect(canvas, &PipelineCanvas::selectionCleared, this, &PipelineDesignerPage::onSelectionCleared);
     connect(canvas, &PipelineCanvas::graphModified,  this, &PipelineDesignerPage::onGraphModified);
     connect(canvas, &PipelineCanvas::edgeRejected,   this, &PipelineDesignerPage::onEdgeRejected);
+    connect(canvas, &PipelineCanvas::edgeAdded,      this, &PipelineDesignerPage::onEdgeAdded);
     connect(canvas, &PipelineCanvas::zoomChanged, this, [this](double z) {
         zoomBtn->setText(QStringLiteral("%1 %").arg(qRound(z * 100.0)));
     });
@@ -2440,19 +2445,22 @@ void PipelineDesignerPage::onParamEdited()
     if (inspectedId.isEmpty()) return;
     // editingFinished also fires on a plain focus change: only a value
     // that actually changed is an edit.
-    bool changed = false;
-    for (PipelineNode& n : nodes) {
+    QVector<QPair<QString, QString>> edits;
+    for (const PipelineNode& n : std::as_const(nodes)) {
         if (n.id != inspectedId) continue;
-        for (int i = 0; i < paramEdits.size() && i < n.params.size(); ++i) {
-            const QString v = paramEdits[i]->text();
-            if (n.params[i].second == v) continue;
-            n.params[i].second = v;
-            n.editedParams.insert(n.params[i].first);
-            changed = true;
-        }
+        for (int i = 0; i < paramEdits.size() && i < n.params.size(); ++i)
+            if (n.params[i].second != paramEdits[i]->text())
+                edits.append({ n.params[i].first, paramEdits[i]->text() });
         break;
     }
-    if (changed) onGraphModified();
+    if (edits.isEmpty()) return;
+    // with it, the linked parameters of the nodes behind that followed it
+    QStringList followed;
+    for (const auto& e : std::as_const(edits)) changeParam(inspectedId, e.first, e.second, &followed);
+    noteFollowed(followed);
+    refreshLinkMarks();
+    if (!followed.isEmpty() && canvas) canvas->update();
+    onGraphModified();
 }
 
 bool PipelineDesignerPage::setProgramParameter(const QString& type, const QString& name,
@@ -2592,6 +2600,8 @@ void PipelineDesignerPage::onPaletteActivated(QTreeWidgetItem* item)
         // auto-connect to the previous last node
         const QString prevId = nodes[nodes.size()-2].id;
         edges.append({ prevId, n.id });
+        // the new node takes what the steps before it give
+        noteFollowed(followAfterEdge(prevId, n.id));
     }
     if (canvas) {
         canvas->selectNode(n.id);
@@ -2633,6 +2643,8 @@ void PipelineDesignerPage::populateInspector(const QString& id)
     // Rebuild form
     while (inspForm->rowCount() > 0) inspForm->removeRow(0);
     paramEdits.clear();
+    paramLabels.clear();
+    linkActions.clear();
 
     const QString editStyle =
         "QLineEdit{background:#0a0f18;border:1px solid #1e2736;color:#8fa8c8;"
@@ -2672,6 +2684,32 @@ void PipelineDesignerPage::populateInspector(const QString& id)
                 if (pd.name == pv.first && !pd.when.isEmpty())
                     tip += tr("\nRead when %1.").arg(ndmConditionWords(pd.when));
         ed->setToolTip(tip);
+        ed->setProperty("baseTip", tip);
+        lbl->setProperty("baseText", lbl->text());
+        // a parameter that names what an earlier step wrote: when it differs
+        // from what that step gives, an arrow in the field takes its value
+        QAction* take = nullptr;
+        if (ndmParamLink(node->type, pv.first)) {
+            take = ed->addAction(style()->standardIcon(QStyle::SP_ArrowBack), QLineEdit::TrailingPosition);
+            take->setObjectName(QStringLiteral("takeUpstream_") + pv.first);
+            const QString name = pv.first;
+            connect(take, &QAction::triggered, this, [this, name]() {
+                // what is being typed is entered first; then the fields can
+                // show the node again
+                for (QLineEdit* field : std::as_const(paramEdits)) field->clearFocus();
+                const NdmLinkState st = linkState(inspectedId, name);
+                if (st.kind != NdmLinkState::Differs) return;
+                QStringList followed;
+                changeParam(inspectedId, name, st.value, &followed);
+                noteFollowed(followed);
+                refreshLinkMarks();
+                updateParamApplicability();
+                if (canvas) canvas->update();
+                onGraphModified();
+            });
+        }
+        paramLabels.append(lbl);
+        linkActions.append(take);
         connect(ed, &QLineEdit::editingFinished, this, &PipelineDesignerPage::onParamEdited);
         connect(ed, &QLineEdit::editingFinished, ed, [ed]() { ed->setCursorPosition(0); });
         // the parameters that depend on this one follow it as it is typed
@@ -2731,9 +2769,408 @@ void PipelineDesignerPage::populateInspector(const QString& id)
     inspForm->addRow(inspHiddenNote);
     showAllParams = QSettings().value(QStringLiteral("PipelineDesigner/showAllParameters"), false).toBool();
     updateParamApplicability();
+    refreshLinkMarks();
 
     inspParamArea->setVisible(true);
     populateFlow(*node);
+}
+
+// ── Parameters that follow an earlier step ──────────────────────────────────
+// tools/parameter_links.yaml says which; tools/parameter_links.py resolves a
+// link the same way in Python (test_parameter_links.py compares them).
+
+const QVector<NdmParamLink>& ndmParamLinks()
+{
+    static const QVector<NdmParamLink> s_links = {
+#include "parameterlinks.inc"
+    };
+    return s_links;
+}
+
+const NdmParamLink* ndmParamLink(const QString& type, const QString& param)
+{
+    for (const NdmParamLink& l : ndmParamLinks())
+        if (l.type == type && l.param == param) return &l;
+    return nullptr;
+}
+
+namespace {
+
+/** A value as it is compared: no blanks around it or its list items. */
+QString linkNormal(const QString& value)
+{
+    if (!value.contains(QLatin1Char(','))) return value.trimmed();
+    QStringList parts = value.split(QLatin1Char(','));
+    for (QString& p : parts) p = p.trimmed();
+    return parts.join(QLatin1Char(','));
+}
+
+QString paramDefault(const QString& type, const QString& name)
+{
+    if (const NdmScriptDef* def = ndmScriptDef(type))
+        for (const NdmParamDef& p : def->params)
+            if (p.name == name) return p.defaultValue;
+    return QString();
+}
+
+QString pairValue(const QVector<QPair<QString, QString>>& params, const QString& name)
+{
+    for (const auto& pv : params) if (pv.first == name) return pv.second;
+    return QString();
+}
+
+bool pairHas(const QVector<QPair<QString, QString>>& params, const QString& name)
+{
+    for (const auto& pv : params) if (pv.first == name) return true;
+    return false;
+}
+
+/** A node's own value of a parameter: what it is given, else the default. */
+QString ownValue(const PipelineNode& n, const QString& name)
+{
+    const QString v = pairValue(n.params, name);
+    return linkNormal(v.isEmpty() ? paramDefault(n.type, name) : v);
+}
+
+/** What a source gives at a node reached through its row (0 = the main
+ *  port): one value, or one per row of a multi-node whose rows set it. */
+QStringList linkSourceValues(const NdmLinkSource& src, const PipelineNode& n, int row)
+{
+    if (!src.constant.isEmpty()) return { src.constant };
+    auto pick = [&n](const QVector<QPair<QString, QString>>* rowp, const QString& name) {
+        QString v = rowp ? pairValue(*rowp, name) : QString();
+        if (v.isEmpty()) v = pairValue(n.params, name);
+        if (v.isEmpty()) v = paramDefault(n.type, name);
+        return v;
+    };
+    auto one = [&](const QVector<QPair<QString, QString>>* rowp) {
+        QString v = linkNormal(pick(rowp, src.param));
+        if (!src.suffixParam.isEmpty()) {
+            const QString f = pick(rowp, src.suffixParam).trimmed();
+            static const QRegularExpression digits(QStringLiteral("^\\d+$"));
+            if (digits.match(f).hasMatch() && f.toInt() >= 2) {
+                const QRegularExpression tagged(QRegularExpression::escape(src.suffixText)
+                                                + QStringLiteral("\\d"));
+                QStringList items = v.split(QLatin1Char(','));
+                for (QString& i : items)
+                    if (!i.isEmpty() && !tagged.match(i).hasMatch())
+                        i += src.suffixText + QString::number(f.toInt());
+                v = items.join(QLatin1Char(','));
+            }
+        }
+        return v;
+    };
+    if (row >= 1 && row <= n.rows.size()) return { one(&n.rows[row - 1]) };
+    bool rowsSet = false;
+    for (const auto& r : n.rows)
+        if (pairHas(r, src.param) || (!src.suffixParam.isEmpty() && pairHas(r, src.suffixParam))) rowsSet = true;
+    if (rowsSet) {
+        QStringList out;
+        for (const auto& r : n.rows) out << one(&r);
+        return out;
+    }
+    return { one(nullptr) };
+}
+
+} // namespace
+
+NdmLinkState PipelineDesignerPage::linkState(const QString& nodeId, const QString& param,
+                                             const PipelineEdge* without) const
+{
+    NdmLinkState st;
+    QHash<QString, const PipelineNode*> by;
+    for (const PipelineNode& n : nodes) by.insert(n.id, &n);
+    const PipelineNode* node = by.value(nodeId);
+    const NdmParamLink* link = node ? ndmParamLink(node->type, param) : nullptr;
+    if (!link) return st;
+    auto source = [link](const QString& type) -> const NdmLinkSource* {
+        const NdmLinkSource* hit = nullptr;
+        for (const NdmLinkSource& s : link->sources) if (s.type == type) hit = &s;
+        return hit;
+    };
+    auto into = [this, without](const QString& id) {
+        QVector<QPair<QString, int>> from;
+        for (const PipelineEdge& e : edges) {
+            if (e.to != id) continue;
+            if (without && e.from == without->from && e.to == without->to && e.row == without->row) continue;
+            from.append({ e.from, e.row });
+        }
+        return from;
+    };
+    const QString own = ownValue(*node, param);
+    QSet<QString> seen { nodeId };
+    QVector<QPair<QString, int>> level = into(nodeId);
+    while (!level.isEmpty()) {
+        QVector<QPair<QString, int>> found;
+        QStringList here;
+        for (const auto& lr : std::as_const(level)) {
+            const PipelineNode* n = by.value(lr.first);
+            if (!n) continue;
+            const NdmLinkSource* src = source(n->type);
+            if (src && src->param.isEmpty() && src->constant.isEmpty()) continue;   // not followed through it
+            if (src) found.append(lr);
+            here << lr.first;
+        }
+        if (!found.isEmpty()) {
+            for (const auto& lr : std::as_const(found)) {
+                const PipelineNode* n = by.value(lr.first);
+                for (const QString& v : linkSourceValues(*source(n->type), *n, lr.second))
+                    if (!st.values.contains(v)) st.values << v;
+                if (!st.sources.contains(lr.first)) st.sources << lr.first;
+            }
+            if (st.values.size() != 1) { st.kind = NdmLinkState::Unclear; return st; }
+            st.value = st.values.first();
+            st.kind = own == st.value ? NdmLinkState::Follows : NdmLinkState::Differs;
+            return st;
+        }
+        QVector<QPair<QString, int>> next;
+        for (const QString& id : std::as_const(here)) {
+            if (seen.contains(id)) continue;
+            seen.insert(id);
+            for (const auto& lr : into(id))
+                if (!seen.contains(lr.first)) next.append(lr);
+        }
+        level = next;
+    }
+    st.kind = NdmLinkState::Open;
+    return st;
+}
+
+QStringList PipelineDesignerPage::linkLines() const
+{
+    QStringList lines;
+    for (const PipelineNode& n : nodes)
+        for (const auto& pv : n.params) {
+            if (!ndmParamLink(n.type, pv.first)) continue;
+            const NdmLinkState st = linkState(n.id, pv.first);
+            QString line = QStringLiteral("%1 %2 %3=%4 ").arg(n.id, n.type, pv.first, ownValue(n, pv.first));
+            switch (st.kind) {
+            case NdmLinkState::Follows: line += QStringLiteral("follows ") + st.sources.join(QLatin1Char(',')); break;
+            case NdmLinkState::Differs: line += QStringLiteral("differs %1 (%2)").arg(st.sources.join(QLatin1Char(',')), st.value); break;
+            case NdmLinkState::Unclear: line += QStringLiteral("unclear %1 (%2)").arg(st.sources.join(QLatin1Char(',')), st.values.join(QLatin1Char('|'))); break;
+            default:                    line += QStringLiteral("open"); break;
+            }
+            lines << line;
+        }
+    return lines;
+}
+
+QVector<QPair<QString, QString>> PipelineDesignerPage::followersOf(const QString& nodeId) const
+{
+    QVector<QPair<QString, QString>> out;
+    for (const PipelineNode& n : nodes) {
+        if (n.id == nodeId) continue;
+        for (const auto& pv : n.params) {
+            if (!ndmParamLink(n.type, pv.first)) continue;
+            const NdmLinkState st = linkState(n.id, pv.first);
+            if (st.kind == NdmLinkState::Follows && st.sources.contains(nodeId))
+                out.append({ n.id, pv.first });
+        }
+    }
+    return out;
+}
+
+void PipelineDesignerPage::changeParam(const QString& nodeId, const QString& name, const QString& value,
+                                       QStringList* followed, int depth)
+{
+    if (depth > 64) return;                       // a graph has no cycles; a guard all the same
+    // the nodes behind that have what this node gives now: they keep doing so
+    const QVector<QPair<QString, QString>> behind = followersOf(nodeId);
+    for (PipelineNode& n : nodes) {
+        if (n.id != nodeId) continue;
+        for (auto& pv : n.params)
+            if (pv.first == name) pv.second = value;
+        n.editedParams.insert(name);
+        if (depth > 0 && followed) {
+            const NdmScriptDef* def = ndmScriptDef(n.type);
+            *followed << QStringLiteral("%1 %2 = %3").arg(def ? def->label : n.type, name, value);
+        }
+        break;
+    }
+    for (const auto& f : behind) {
+        const NdmLinkState st = linkState(f.first, f.second);
+        if (st.kind == NdmLinkState::Differs) changeParam(f.first, f.second, st.value, followed, depth + 1);
+    }
+}
+
+QStringList PipelineDesignerPage::followAfterEdge(const QString& from, const QString& to)
+{
+    QStringList followed;
+    const PipelineEdge* edge = nullptr;
+    for (const PipelineEdge& e : edges) if (e.from == from && e.to == to) edge = &e;
+    if (!edge) return followed;
+    const PipelineEdge added = *edge;
+    // the node the edge leads to and every node behind it, nearest first
+    QStringList order { to };
+    for (int i = 0; i < order.size(); ++i)
+        for (const PipelineEdge& e : edges)
+            if (e.from == order[i] && !order.contains(e.to)) order << e.to;
+    for (const QString& id : std::as_const(order)) {
+        QStringList names;
+        QString type;
+        for (const PipelineNode& n : nodes)
+            if (n.id == id) { type = n.type; for (const auto& pv : n.params) names << pv.first; }
+        for (const QString& name : std::as_const(names)) {
+            if (!ndmParamLink(type, name)) continue;
+            const NdmLinkState after = linkState(id, name);
+            if (after.kind != NdmLinkState::Differs) continue;
+            const NdmLinkState before = linkState(id, name, &added);
+            if (before.kind == after.kind && before.value == after.value) continue;   // not this edge's doing
+            QString own;
+            for (const PipelineNode& n : nodes) if (n.id == id) own = ownValue(n, name);
+            // a value that was never chosen (the default), or one that followed
+            // what came before: it takes what comes before now
+            const bool untouched = own == linkNormal(paramDefault(type, name));
+            if (untouched || before.kind == NdmLinkState::Follows)
+                changeParam(id, name, after.value, &followed, 1);
+        }
+    }
+    return followed;
+}
+
+void PipelineDesignerPage::noteFollowed(const QStringList& followed)
+{
+    if (followed.isEmpty()) return;
+    showNotice(tr("Set to follow the steps before: %1").arg(followed.join(QStringLiteral(", "))), false, 8000);
+}
+
+void PipelineDesignerPage::onEdgeAdded(const QString& from, const QString& to)
+{
+    const QStringList followed = followAfterEdge(from, to);
+    noteFollowed(followed);
+    refreshLinkMarks();
+}
+
+bool PipelineDesignerPage::editLinked(const QString& op, QString* error)
+{
+    auto fail = [error](const QString& why) { if (error) *error = why; return false; };
+    auto has = [this](const QString& id) {
+        for (const PipelineNode& n : nodes) if (n.id == id) return true;
+        return false;
+    };
+    QStringList followed;
+    if (op.startsWith(QLatin1String("set:"))) {
+        const QString rest = op.mid(4);
+        const int dot = rest.indexOf(QLatin1Char('.')), eq = rest.indexOf(QLatin1Char('='));
+        if (dot < 1 || eq < dot) return fail(tr("%1: set:<node>.<parameter>=<value>").arg(op));
+        const QString id = rest.left(dot), name = rest.mid(dot + 1, eq - dot - 1);
+        bool known = false;
+        for (const PipelineNode& n : nodes) if (n.id == id && pairHas(n.params, name)) known = true;
+        if (!known) return fail(tr("%1: no such node or parameter").arg(op));
+        changeParam(id, name, rest.mid(eq + 1), &followed);
+    } else if (op.startsWith(QLatin1String("connect:"))) {
+        const QStringList ends = op.mid(8).split(QLatin1Char('>'));
+        if (ends.size() != 2 || !has(ends[0]) || !has(ends[1])) return fail(tr("%1: connect:<node>><node>").arg(op));
+        edges.append({ ends[0], ends[1] });
+        followed = followAfterEdge(ends[0], ends[1]);
+    } else if (op.startsWith(QLatin1String("follow:"))) {
+        const QStringList at = op.mid(7).split(QLatin1Char('.'));
+        if (at.size() != 2 || !has(at[0])) return fail(tr("%1: follow:<node>.<parameter>").arg(op));
+        const NdmLinkState st = linkState(at[0], at[1]);
+        if (st.kind != NdmLinkState::Differs) return fail(tr("%1: nothing to take").arg(op));
+        changeParam(at[0], at[1], st.value, &followed);
+    } else if (op.startsWith(QLatin1String("type:")) || op.startsWith(QLatin1String("take:"))
+               || op.startsWith(QLatin1String("inspect:"))) {
+        // through the inspector: a value typed into a node's field and
+        // entered, the arrow of a field, or what the rows show
+        const QString rest = op.mid(op.indexOf(QLatin1Char(':')) + 1);
+        const int dot = rest.indexOf(QLatin1Char('.')), eq = rest.indexOf(QLatin1Char('='));
+        const QString id = dot < 0 ? rest : rest.left(dot);
+        const QString name = dot < 0 ? QString() : rest.mid(dot + 1, eq < 0 ? -1 : eq - dot - 1);
+        if (!has(id) || !canvas) return fail(tr("%1: no such node").arg(op));
+        if (inspectedId != id) { canvas->selectNode(id); populateInspector(id); }
+        int row = -1;
+        for (const PipelineNode& n : nodes)
+            if (n.id == id)
+                for (int i = 0; i < n.params.size() && i < paramEdits.size(); ++i)
+                    if (n.params[i].first == name) row = i;
+        if (op.startsWith(QLatin1String("inspect:"))) {
+            for (const PipelineNode& n : nodes)
+                if (n.id == id)
+                    for (int i = 0; i < n.params.size() && i < linkActions.size(); ++i)
+                        if (linkActions[i] && error)
+                            *error += QStringLiteral("row: %1 %2 | %3 | arrow %4 | %5\n")
+                                .arg(id, paramLabels[i]->text(), paramEdits[i]->text(),
+                                     linkActions[i]->isVisible() ? QStringLiteral("shown") : QStringLiteral("hidden"),
+                                     paramLabels[i]->toolTip());
+            return true;
+        }
+        if (row < 0) return fail(tr("%1: no such parameter").arg(op));
+        const QString before = noticeLabel ? noticeLabel->text() : QString();
+        if (op.startsWith(QLatin1String("type:"))) {
+            if (eq < 0) return fail(tr("%1: type:<node>.<parameter>=<value>").arg(op));
+            paramEdits[row]->setText(rest.mid(eq + 1));
+            emit paramEdits[row]->editingFinished();
+        } else {
+            if (!linkActions[row] || !linkActions[row]->isVisible()) return fail(tr("%1: no arrow in this field").arg(op));
+            linkActions[row]->trigger();
+        }
+        if (error && noticeLabel && noticeLabel->text() != before)
+            *error += QStringLiteral("notice: ") + noticeLabel->text() + QLatin1Char('\n');
+        return true;
+    } else {
+        return fail(tr("%1: not an edit").arg(op));
+    }
+    unsaved = true;
+    for (const QString& f : std::as_const(followed)) if (error) *error += QStringLiteral("set: ") + f + QLatin1Char('\n');
+    return true;
+}
+
+void PipelineDesignerPage::refreshLinkMarks()
+{
+    const PipelineNode* node = nullptr;
+    for (const PipelineNode& n : nodes)
+        if (n.id == inspectedId) { node = &n; break; }
+    if (!node) return;
+    auto label = [this](const QStringList& ids) {
+        QStringList names;
+        for (const QString& id : ids)
+            for (const PipelineNode& n : nodes)
+                if (n.id == id) {
+                    const NdmScriptDef* def = ndmScriptDef(n.type);
+                    const QString name = def ? def->label : n.type;
+                    if (!names.contains(name)) names << name;
+                }
+        return names.join(QStringLiteral(", "));
+    };
+    for (int i = 0; i < node->params.size() && i < paramEdits.size() && i < paramLabels.size()
+                    && i < linkActions.size(); ++i) {
+        QLineEdit* ed = paramEdits[i];
+        // a value the steps before changed shows in the field
+        if (!ed->hasFocus() && ed->text() != node->params[i].second) {
+            ed->setText(node->params[i].second);
+            ed->setCursorPosition(0);
+        }
+        if (!linkActions[i]) continue;
+        const NdmLinkState st = linkState(node->id, node->params[i].first);
+        QString mark, tip;
+        switch (st.kind) {
+        case NdmLinkState::Follows:
+            mark = QStringLiteral(" ←");
+            tip = tr("Follows %1 before this step (%2): it changes when that does.").arg(label(st.sources), st.value);
+            break;
+        case NdmLinkState::Differs:
+            mark = QStringLiteral(" ≠");
+            tip = tr("%1 before this step gives %2.  While this differs it is left as it is; "
+                     "the arrow in the field takes that value.").arg(label(st.sources), st.value);
+            break;
+        case NdmLinkState::Unclear:
+            tip = tr("The steps before this one (%1) do not give one value (%2): nothing is followed.")
+                      .arg(label(st.sources), st.values.join(QStringLiteral(", ")));
+            break;
+        default: break;
+        }
+        paramLabels[i]->setText(paramLabels[i]->property("baseText").toString() + mark);
+        const QString base = ed->property("baseTip").toString();
+        ed->setToolTip(tip.isEmpty() ? base : base + QLatin1Char('\n') + tip);
+        paramLabels[i]->setToolTip(tip);
+        // an empty field is the plugin's default: shown, faintly, while that
+        // is what the steps before give
+        ed->setPlaceholderText(st.kind == NdmLinkState::Follows ? st.value : QString());
+        linkActions[i]->setVisible(st.kind == NdmLinkState::Differs);
+        linkActions[i]->setToolTip(st.kind == NdmLinkState::Differs
+            ? tr("Take %1, as %2 before this step gives it").arg(st.value, label(st.sources)) : QString());
+    }
 }
 
 QStringList PipelineDesignerPage::nodeParameterLines() const
@@ -2820,6 +3257,8 @@ void PipelineDesignerPage::clearInspector()
     if (inspFlowArea) inspFlowArea->setVisible(false);
     while (inspForm->rowCount() > 0) inspForm->removeRow(0);
     paramEdits.clear();
+    paramLabels.clear();
+    linkActions.clear();
 }
 
 void PipelineDesignerPage::refreshApplyState()

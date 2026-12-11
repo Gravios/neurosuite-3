@@ -1,0 +1,77 @@
+# Which parameters of a step name what an earlier step of the pipeline wrote,
+# and so follow that step's parameter.  The Pipeline tab keeps them in step:
+# a node connected behind another takes its value, and a later change of that
+# value goes to the nodes behind it that still agree with it
+# (pipeline_script_defs.py writes the links into parameterlinks.inc and the
+# table doc/ndmanager/parameter-links.md; parameter_links.py reads them).
+#
+#   - param: <parameter>
+#     same: [<plugin>, ...]      each of these follows the nearest of them
+#                                before it in the pipeline: one value along a
+#                                chain of steps
+#   - param: <parameter>
+#     to: <plugin>               this plugin's parameter follows ...
+#     from: [<plugin>.<parameter>, ...]   ... that of the nearest of these
+#
+#   optional, with either form:
+#     starts: [<plugin>, ...]      steps that are followed but follow nothing:
+#                                  where the value is first chosen
+#     stops: [<plugin>, ...]       steps the value is not followed through:
+#                                  what they write is named otherwise
+#     gives: {<plugin>: <value>}   a step without the parameter that stands
+#                                  for a value (the alias steps)
+#     suffix: {<plugin>: {param: <parameter>, text: <text>}}
+#                                  the value the plugin's files carry has
+#                                  <text><parameter's value> appended while
+#                                  that parameter is 2 or more
+#     why: <where the link is stated>   (for whoever edits this)
+#
+# "Nearest": fewest connections back.  Where several steps are equally near
+# and do not give one value, nothing is followed (ndm_pipeline.py
+# upstream_params reads the pipeline the same way at run time).
+#
+# Only links a script or its help text states are listed.
+
+links:
+  - param: method
+    starts: [ndm_extractspikes]
+    same: [ndm_alignspikes, ndm_pca, ndm_refeaturize, ndm_klustakwik,
+           ndm_reextractspikes, ndm_stripdat, ndm_applydrift, ndm_decomposecollisions]
+    stops: [ndm_fiber-kit]
+    gives: {ndm_extractspikes_sdiff: sdiff, ndm_extractspikes_stderiv: stderiv, ndm_pca_stderiv: stderiv}
+    suffix: {ndm_extractspikes: {param: supersample, text: _U}}
+    why: >-
+      the method token is part of every file name after the extraction
+      (.spk.<method>.N, .fet.<method>.N, .clu.<method>.N; ndm_custody).  Detect
+      Spikes is not in the chain and Extract Spikes follows nothing:
+      ndm_extractspikes -- "the extraction engine may differ from the one used
+      for detection ... and it may be run several times with different
+      methods"; the .res it reads is named from the Detect node at run time
+      (NDM_UPSTREAM_PARAMS).  A super-sampled extraction writes under
+      <method>_U<factor>.  Not followed through ndm_fiber-kit: its profile
+      names the stage and variant of what it reads and writes.
+
+  - param: methodOrder
+    starts: [ndm_extractspikes]
+    same: [ndm_pca, ndm_refeaturize, ndm_reextractspikes]
+    why: the spatial-derivative order of an sdiff space; ndm_pca -- "methodOrder ... (sdiff only)"
+
+  - param: inputExtension
+    starts: [ndm_detectspikes]
+    same: [ndm_extractspikes]
+    why: both read <session>.<inputExtension>; the windows are cut where the spikes were found
+
+  - param: extra
+    same: [ndm_pca, ndm_refeaturize]
+    why: ndm_refeaturize -- "extra ... (must match ndm_pca)"
+
+  - param: cluStage
+    to: ndm_stripdat
+    from: [ndm_autoklusta.outCluExt]
+    why: >-
+      ndm_autoklusta writes <session>.clu.N.<outCluExt>; ndm_stripdat reads
+      <.clu file>.<cluStage>
+
+  - param: probeLibrary
+    same: [ndm_setupgroups, ndm_autoklusta, ndm_estimatedrift, ndm_driftcorrect, ndm_localise]
+    why: one directory of probe files for the whole pipeline
