@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [Pipeline tab: Redo on Ctrl+Shift+Z and on Ctrl+Y](#2026-12-10--pipeline-tab-redo-on-ctrlshiftz-and-on-ctrly) |
 | 2026-12-10 | [Pipeline tab: a run locks the session it runs on, not the window](#2026-12-10--pipeline-tab-a-run-locks-the-session-it-runs-on-not-the-window) |
 | 2026-12-10 | [Template: a fiber-kit node starts with the klusters profile](#2026-12-10--template-a-fiber-kit-node-starts-with-the-klusters-profile) |
 | 2026-12-10 | [Pipeline tab: the style sheets name their colours, one palette says what they are](#2026-12-10--pipeline-tab-the-style-sheets-name-their-colours-one-palette-says-what-they-are) |
@@ -632,6 +633,12 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — Pipeline tab: Redo on Ctrl+Shift+Z and on Ctrl+Y
+
+- Pipeline tab, Redo: both Ctrl+Shift+Z and Ctrl+Y work (only the platform's own did, which is
+  one or the other), as on the Probe Maker page; the buttons' tooltips name the platform's keys.
+
 
 ## 2026-12-10 — Pipeline tab: a run locks the session it runs on, not the window
 

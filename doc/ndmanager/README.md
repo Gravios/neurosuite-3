@@ -819,7 +819,7 @@ what the console shows.
 
 ### Undo and Redo
 
-**Undo** and **Redo** in the toolbar (Ctrl+Z, Ctrl+Shift+Z) take back and make again the edits
+**Undo** and **Redo** in the toolbar (Ctrl+Z; Ctrl+Shift+Z or Ctrl+Y) take back and make again the edits
 of the graph, one step per edit: a value, a connection, a node added or deleted, a move, the
 Top-down switch. An edit that changes several values at once is one step: a profile, a value
 that the nodes behind followed, a preset, **Clear** (Undo brings the graph and the file's leading

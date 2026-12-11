@@ -194,6 +194,15 @@ PipelineDesignerPage::PipelineDesignerPage(QWidget* parent)
     redoKey->setContext(Qt::WidgetWithChildrenShortcut);
     connect(undoKey, &QShortcut::activated, this, [this]() { undo(); });
     connect(redoKey, &QShortcut::activated, this, [this]() { redo(); });
+    // QKeySequence::Redo is one of Ctrl+Shift+Z and Ctrl+Y, by platform: both
+    // work here, as on the Probe Maker page (a sequence bound twice would be
+    // ambiguous, so the platform's own is left out of the two)
+    for (const QKeySequence& alt : { QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_Z), QKeySequence(Qt::CTRL | Qt::Key_Y) }) {
+        if (alt == QKeySequence(QKeySequence::Redo)) continue;
+        auto* key = new QShortcut(alt, this);
+        key->setContext(Qt::WidgetWithChildrenShortcut);
+        connect(key, &QShortcut::activated, this, [this]() { redo(); });
+    }
     connect(graph.history(), &QUndoStack::indexChanged, this, [this]() { refreshHistoryButtons(); });
     connect(&graph, &PipelineGraph::restored, this, [this](int kind) { onGraphRestored(kind); });
     connect(&run, &PipelineRun::statusChanged, this, [this]() { showRunStatus(); });
@@ -1197,8 +1206,10 @@ void PipelineDesignerPage::refreshHistoryButtons()
     // a step of the layout can be taken back while the pipeline runs
     undoBtn->setEnabled(h->canUndo() && (!locked || graph.undoKind() == PipelineGraph::Layout));
     redoBtn->setEnabled(h->canRedo() && (!locked || graph.redoKind() == PipelineGraph::Layout));
-    undoBtn->setToolTip(h->canUndo() ? tr("Undo: %1  (Ctrl+Z)").arg(h->undoText()) : tr("Nothing to undo"));
-    redoBtn->setToolTip(h->canRedo() ? tr("Redo: %1  (Ctrl+Shift+Z)").arg(h->redoText()) : tr("Nothing to redo"));
+    const QString undoKeys = QKeySequence(QKeySequence::Undo).toString(QKeySequence::NativeText);
+    const QString redoKeys = QKeySequence(QKeySequence::Redo).toString(QKeySequence::NativeText);
+    undoBtn->setToolTip(h->canUndo() ? tr("Undo: %1  (%2)").arg(h->undoText(), undoKeys) : tr("Nothing to undo"));
+    redoBtn->setToolTip(h->canRedo() ? tr("Redo: %1  (%2)").arg(h->redoText(), redoKeys) : tr("Nothing to redo"));
 }
 
 // ── Running the pipeline from the tab ───────────────────────────────────────
