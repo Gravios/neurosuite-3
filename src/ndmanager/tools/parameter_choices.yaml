@@ -6,8 +6,9 @@
 #     <parameter>:
 #       values: [..]       the values, in the order they are offered
 #       from:   [command]  optional: a command whose output lines are the values
-#                          (run when the list is first opened, no shell, 5 s at
-#                          most); `values` stands when it fails or prints nothing
+#                          (run once per ndmanager, in the background, no shell,
+#                          stopped after 30 s); `values` stands until it answers,
+#                          and when it fails or prints nothing
 #       about:  text       what the list is, for the list's tooltip
 #
 # pipeline_script_defs.py turns this into parameterchoices.inc and

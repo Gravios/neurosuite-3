@@ -106,7 +106,7 @@ public:
     bool chooseProfile(const QString& name);           ///< false: the node has no such profile
     /** The values the list of a parameter's field offers (none: it has no list);
      *  @p asked: they came from the command of parameter_choices.yaml. */
-    QStringList choicesOf(int row, bool* asked = nullptr) const;
+    QStringList choicesOf(int row, bool* asked = nullptr, int waitMs = 0) const;
     /** An entry of that list chosen; false: no list, or not one of its values. */
     bool pickChoice(int row, const QString& value);
     /** A run-flow or loop field filled in and entered: rows, rounds, base,

@@ -36,7 +36,7 @@ PIPELINE = ("nodes:\n  - {id: n1, type: ndm_start, pos: [40, 40]}\n"
             "  - {id: n3, type: ndm_fiber-kit, pos: [560, 40], params: {profile: klusters}}\n"
             "edges:\n  - {from: n1, to: n2}\n  - {from: n2, to: n3}\n")
 FAKE_FK = """#!/usr/bin/env bash
-[ "$*" = "list profiles --names" ] && printf 'base\\nexp\\nklusters\\ncluster\\nnewone\\n' && exit 0
+[ "$*" = "list profiles --names" ] && sleep "${FK_SLOW:-0}" && printf 'base\\nexp\\nklusters\\ncluster\\nnewone\\n' && exit 0
 exit 2
 """
 STEP = """#!/usr/bin/env bash
@@ -98,6 +98,15 @@ def main():
 
         t = tab("choices:n3.profile", path=os.pathsep.join([fake, bare]))
         check("the profile field offers what the installed fiber-kit lists: the file's order first, then its own",
+              t["choices"] == ["klusters exp base cluster newone (asked)"], t["out"])
+        import time
+        t0 = time.monotonic()
+        t = tab("inspect:n3", "model", path=os.pathsep.join([fake, bare]), env={"FK_SLOW": "8"})
+        took = time.monotonic() - t0
+        check("a slow fiber-kit does not hold the window up: the node is shown at once, fk asked in the background",
+              t["rc"] == 0 and took < 7, f"{took:.1f} s " + t["out"])
+        t = tab("choices:n3.profile", path=os.pathsep.join([fake, bare]), env={"FK_SLOW": "3"})
+        check("... and its answer is used once it comes (a headless command waits for it)",
               t["choices"] == ["klusters exp base cluster newone (asked)"], t["out"])
         t = tab("choices:n3.profile", path=bare)
         check("NEGATIVE CONTROL: without fk on PATH, the values of the file",

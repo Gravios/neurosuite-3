@@ -96,9 +96,13 @@ struct NdmParamChoices {
 };
 const QVector<NdmParamChoices>& ndmParamChoices();
 const NdmParamChoices* ndmParamChoice(const QString& type, const QString& param);
-/** The values to offer: the command's output lines (asked once per run of
- *  ndmanager, at most 5 s), else `values`.  @p asked: whether the command gave them. */
-QStringList ndmChoiceValues(const NdmParamChoices& c, bool* asked = nullptr);
+/** The values to offer: the command's output lines, else `values`.  The command
+ *  is asked once per run of ndmanager, in the background: the first call starts it
+ *  and gets `values` at once (the window never waits on it), a later one its answer.
+ *  @p waitMs: how long to wait for an answer still to come (headless commands).
+ *  A command that has not answered in 30 s is stopped.  @p asked: whether the
+ *  command gave them. */
+QStringList ndmChoiceValues(const NdmParamChoices& c, bool* asked = nullptr, int waitMs = 0);
 
 const QVector<NdmParamLink>& ndmParamLinks();
 const NdmParamLink* ndmParamLink(const QString& type, const QString& param);

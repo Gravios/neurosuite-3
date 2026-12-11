@@ -1808,7 +1808,7 @@ bool PipelineDesignerPage::editLinked(const QString& op, QString* error)
             // what the list of the field offers, and where it came from
             if (row < 0) return fail(tr("%1: no such parameter").arg(op));
             bool asked = false;
-            const QStringList values = inspector->choicesOf(row, &asked);
+            const QStringList values = inspector->choicesOf(row, &asked, 30000);   // headless: wait for the answer
             if (values.isEmpty()) return fail(tr("%1: the field has no list").arg(op));
             if (error) *error += QStringLiteral("choices: %1 (%2)\n")
                                      .arg(values.join(QLatin1Char(' ')), asked ? QStringLiteral("asked") : QStringLiteral("listed"));

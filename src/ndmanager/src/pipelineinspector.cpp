@@ -477,7 +477,7 @@ void PipelineInspector::inspect(const QString& id)
             QAction* list = ed->addAction(style()->standardIcon(QStyle::SP_TitleBarUnshadeButton), QLineEdit::TrailingPosition);
             list->setObjectName(QStringLiteral("choices_") + pv.first);
             list->setToolTip(tr("Choose from the list: %1").arg(choice->about));
-            auto* completer = new QCompleter(choice->values, ed);
+            auto* completer = new QCompleter(ndmChoiceValues(*choice), ed);   // asks the command, in the background
             completer->setCaseSensitivity(Qt::CaseInsensitive);
             ed->setCompleter(completer);
             connect(list, &QAction::triggered, ed, [this, ed, choice]() {
@@ -905,19 +905,19 @@ void PipelineInspector::chooseInField(QLineEdit* ed, const QString& value)
     emit ed->editingFinished();
 }
 
-QStringList PipelineInspector::choicesOf(int row, bool* asked) const
+QStringList PipelineInspector::choicesOf(int row, bool* asked, int waitMs) const
 {
     if (asked) *asked = false;
     for (const PipelineNode& n : graph->nodes)
         if (n.id == inspectedId && row >= 0 && row < n.params.size())
-            if (const NdmParamChoices* c = ndmParamChoice(n.type, n.params[row].first)) return ndmChoiceValues(*c, asked);
+            if (const NdmParamChoices* c = ndmParamChoice(n.type, n.params[row].first)) return ndmChoiceValues(*c, asked, waitMs);
     return {};
 }
 
 bool PipelineInspector::pickChoice(int row, const QString& value)
 {
     // the list's entry chosen: only a value the list offers
-    if (row < 0 || row >= paramEdits.size() || !choicesOf(row).contains(value)) return false;
+    if (row < 0 || row >= paramEdits.size() || !choicesOf(row, nullptr, 30000).contains(value)) return false;   // headless: the answer
     chooseInField(paramEdits[row], value);
     return true;
 }

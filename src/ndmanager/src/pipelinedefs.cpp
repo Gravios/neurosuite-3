@@ -12,6 +12,8 @@
 
 #include <QHash>
 #include <QObject>
+#include <QCoreApplication>
+#include <QTimer>
 #include <QProcess>
 #include <QStandardPaths>
 #include <QRegularExpression>
@@ -256,30 +258,44 @@ const NdmParamChoices* ndmParamChoice(const QString& type, const QString& param)
     return nullptr;
 }
 
-QStringList ndmChoiceValues(const NdmParamChoices& c, bool* asked)
+QStringList ndmChoiceValues(const NdmParamChoices& c, bool* asked, int waitMs)
 {
     if (asked) *asked = false;
     if (c.command.isEmpty()) return c.values;
-    // asked once per run of ndmanager: a new fiber-kit is seen at the next start
-    static QHash<QString, QStringList> s_answers;
+    // asked once per run of ndmanager (a new fiber-kit is seen at the next start),
+    // in the background: `fk list profiles` starts a Python, seconds on a cold disk
+    static QHash<QString, QStringList> s_answers;          // the commands that have answered
+    static QHash<QString, QProcess*>   s_asking;           // and those still asked
     const QString key = c.command.join(QLatin1Char(' '));
-    if (!s_answers.contains(key)) {
-        QStringList got;
+    if (!s_answers.contains(key) && !s_asking.contains(key)) {
         const QString program = QStandardPaths::findExecutable(c.command.first());
-        if (!program.isEmpty()) {
-            QProcess proc;
-            proc.start(program, c.command.mid(1));
-            if (proc.waitForFinished(5000) && proc.exitStatus() == QProcess::NormalExit && proc.exitCode() == 0)
-                for (const QString& line : QString::fromUtf8(proc.readAllStandardOutput()).split(QLatin1Char('\n'))) {
-                    const QString v = line.trimmed();
-                    if (!v.isEmpty() && !v.contains(QLatin1Char(' ')) && !got.contains(v)) got << v;
-                }
-            else
-                proc.kill();
+        if (program.isEmpty()) {
+            s_answers.insert(key, {});
+        } else {
+            auto* proc = new QProcess(QCoreApplication::instance());
+            s_asking.insert(key, proc);
+            const auto done = [key, proc]() {
+                if (!s_asking.contains(key)) return;        // answered already (finished after an error)
+                s_asking.remove(key);
+                QStringList got;
+                if (proc->exitStatus() == QProcess::NormalExit && proc->exitCode() == 0)
+                    for (const QString& line : QString::fromUtf8(proc->readAllStandardOutput()).split(QLatin1Char('\n'))) {
+                        const QString v = line.trimmed();
+                        if (!v.isEmpty() && !v.contains(QLatin1Char(' ')) && !got.contains(v)) got << v;
+                    }
+                s_answers.insert(key, got);
+                proc->deleteLater();
+            };
+            QObject::connect(proc, &QProcess::finished, proc, done);
+            QObject::connect(proc, &QProcess::errorOccurred, proc, [proc, done](QProcess::ProcessError e) {
+                if (e == QProcess::FailedToStart) done();
+            });
+            QTimer::singleShot(30000, proc, [proc]() { proc->kill(); });   // finished follows
+            proc->start(program, c.command.mid(1));
         }
-        s_answers.insert(key, got);
     }
-    const QStringList& got = s_answers.value(key);
+    if (waitMs > 0 && s_asking.contains(key)) s_asking.value(key)->waitForFinished(waitMs);
+    const QStringList got = s_answers.value(key);
     if (got.isEmpty()) return c.values;
     if (asked) *asked = true;
     // the listed order first (the default at the top), then what the command adds

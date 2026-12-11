@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [Pipeline tab: the list of fiber-kit profiles is asked in the background](#2026-12-10--pipeline-tab-the-list-of-fiber-kit-profiles-is-asked-in-the-background) |
 | 2026-12-10 | [Pipeline tab: round view - unset rounds follow the node, a cut loop goes back to all, badges fit](#2026-12-10--pipeline-tab-round-view---unset-rounds-follow-the-node-a-cut-loop-goes-back-to-all-badges-fit) |
 | 2026-12-10 | [Klusters: Cancel Running Job on the main toolbar, with a stop-sign icon](#2026-12-10--klusters-cancel-running-job-on-the-main-toolbar-with-a-stop-sign-icon) |
 | 2026-12-10 | [Themes: ns3-cold, the Pipeline tab's colours for ndmanager, Klusters and NeuroScope](#2026-12-10--themes-ns3-cold-the-pipeline-tabs-colours-for-ndmanager-klusters-and-neuroscope) |
@@ -648,6 +649,21 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — Pipeline tab: the list of fiber-kit profiles is asked in the background
+
+Pipeline code audit 10 (finding 49): the list of a parameter's values (ns-0426).
+
+- **The window no longer waits for `fk list profiles`.** The list was asked when it was first
+  opened, the window waiting up to 5 s; here `fk list profiles --names` took 5.6 s (it starts a
+  Python), so the window froze 5 s and then showed the file's list for the rest of the run. It is
+  asked once per ndmanager in the background when a node with the field is first shown; until it
+  answers the file's list stands; a command silent for 30 s is stopped. Headless `choices:` and
+  `pick:` wait for the answer.
+- Docs: `doc/ndmanager/README.md` (Parameters with a list of values), `parameter_choices.yaml`.
+- Test: `test_parameter_choices.py` (2 more checks: a fiber-kit taking 8 s does not hold the node
+  up; its answer is used once it comes).
+
 
 ## 2026-12-10 — Pipeline tab: round view - unset rounds follow the node, a cut loop goes back to all, badges fit
 

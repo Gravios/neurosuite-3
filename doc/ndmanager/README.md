@@ -631,8 +631,10 @@ A parameter that takes one of a few values has a list button at the end of its f
 in the field completes those values. Another value can still be typed: the fiber-kit node's
 **profile** lists fiber-kit's profiles (`klusters`, `best`, `cluster`, `rounds`, ...), and a
 path to a profile file of your own is taken as it is. That list is asked from the installed
-fiber-kit (`fk list profiles --names`) when it is first opened, so a profile a newer fiber-kit
-ships appears without a new ndmanager; without `fk` on `PATH` the list of the file stands.
+fiber-kit (`fk list profiles --names`), once per ndmanager, in the background when a node with
+the field is first shown, so a profile a newer fiber-kit ships appears without a new ndmanager.
+Until it answers (it starts a Python: seconds on a cold disk), and without `fk` on `PATH`, the
+list of the file stands; the window never waits for it.
 Choosing an entry is an edit like typing it: refused while the pipeline runs, undone by Undo.
 
 The lists are in `src/ndmanager/tools/parameter_choices.yaml`; every one:
