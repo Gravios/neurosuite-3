@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [ndmanager: no crash when the Pipeline tab closes while ndm status is asked](#2026-12-10--ndmanager-no-crash-when-the-pipeline-tab-closes-while-ndm-status-is-asked) |
 | 2026-12-10 | [Pipeline tab: a Profile drop-down fills in the parameters that belong together](#2026-12-10--pipeline-tab-a-profile-drop-down-fills-in-the-parameters-that-belong-together) |
 | 2026-12-10 | [Template: the hybrid detection defaults are written out](#2026-12-10--template-the-hybrid-detection-defaults-are-written-out) |
 | 2026-12-10 | [ndm_detectspikes: stderiv-only options are not used with another method, not refused](#2026-12-10--ndm_detectspikes-stderiv-only-options-are-not-used-with-another-method-not-refused) |
@@ -606,6 +607,15 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — ndmanager: no crash when the Pipeline tab closes while ndm status is asked
+
+ndmanager no longer crashes when a session is closed while the Pipeline tab asks where its run is.
+
+- A pipeline file named `<session>.ndm.<name>.pipeline` makes the tab ask `ndm status` in the
+  background. Closing the session or quitting before the answer came crashed ndmanager.
+- Found with `ndmanager --pipeline-check` writing a file of that name (exit 139, now 0).
+
 
 ## 2026-12-10 — Pipeline tab: a Profile drop-down fills in the parameters that belong together
 

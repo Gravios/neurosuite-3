@@ -1714,6 +1714,21 @@ QString findPipelineTool()
 }
 }  // namespace
 
+PipelineDesignerPage::~PipelineDesignerPage()
+{
+    // A status question still running: its process is a child of this page,
+    // and a child is destroyed after this destructor has run.  Killed there it
+    // reports "finished" to the handlers below, which would then work on a page
+    // that is gone (a crash on closing a session, or on quitting, while
+    // `ndm status` runs).  So it is told to stop reporting, and stopped, here.
+    if (statusProc) {
+        statusProc->disconnect(this);
+        statusProc->kill();
+        statusProc->waitForFinished(1000);
+        statusProc = nullptr;
+    }
+}
+
 void PipelineDesignerPage::refreshRunStatus(bool wait)
 {
     // <session>.ndm.<name>.pipeline, beside the parameter file or in the

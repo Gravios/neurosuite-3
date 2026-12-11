@@ -20,7 +20,9 @@ no window).
   - the comment a file starts with is kept by a save (twice over); a file
     without one gets ndmanager's own header (NEGATIVE CONTROL);
   - NEGATIVE CONTROL: the comparison sees a difference -- the original with
-    one round-table value changed plans differently.
+    one round-table value changed plans differently;
+  - a file named <session>.ndm.<name>.pipeline (the tab then asks `ndm status`)
+    is loaded, drawn and saved without a crash when the page closes at once.
 
 Needs the ndmanager binary (NDMANAGER_BIN, set by ctest, else on PATH) and
 Qt's offscreen platform; SKIPPED without them.
@@ -251,6 +253,22 @@ def main():
         open(src, "w").write(GRAPH.replace("['4.5', '3.5']", "['4.5', '3.0']"))
         _, p2, _ = plan(src)
         check(p2 != p1, "NEGATIVE CONTROL: one round-table value changed plans differently")
+
+    # A file named <session>.ndm.<name>.pipeline is a run's pipeline: the tab asks
+    # `ndm status` about it.  The page closed while that question ran crashed
+    # (exit 139): its process reported back to a page that was gone.
+    with tempfile.TemporaryDirectory() as d:
+        src = os.path.join(d, "in.pipeline")
+        open(src, "w").write(GRAPH)
+        envp = dict(env, PATH=os.pathsep.join([os.path.join(HERE, "..", "scripts"), env.get("PATH", "")]))
+        codes, said = [], ""
+        for name in ("rat01.ndm.default.pipeline", "rat01.ndm.default.pipeline", "plain.pipeline"):
+            r = subprocess.run([nd, "--pipeline-check", src, os.path.join(d, name), os.path.join(d, "o.png")],
+                               capture_output=True, text=True, env=envp, timeout=120)
+            codes.append(r.returncode)
+            said += r.stderr
+        check(codes == [0, 0, 0] and "Destroyed while process" not in said,
+              "a file named as a run's pipeline: closing while `ndm status` is asked does not crash", f"{codes} {said[-300:]}")
 
     print("test_pipeline_designer_roundtrip: " + ("PASS" if fails == 0 else f"FAIL ({fails})"))
     return 1 if fails else 0

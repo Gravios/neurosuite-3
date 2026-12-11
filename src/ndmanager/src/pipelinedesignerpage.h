@@ -439,6 +439,7 @@ class PipelineDesignerPage : public QWidget
     Q_OBJECT
 public:
     explicit PipelineDesignerPage(QWidget* parent = nullptr);
+    ~PipelineDesignerPage() override;
 
     /** Populate the canvas from a programs list (called by initialize()). */
     void setPrograms(const QList<ProgramInformation>& programs);
