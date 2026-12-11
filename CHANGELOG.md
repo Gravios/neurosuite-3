@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [Spike Groups: a button for ready-made difference patterns](#2026-12-10--spike-groups-a-button-for-ready-made-difference-patterns) |
 | 2026-12-10 | [ndmanager: Tab reaches Cancel in the Add-parameter dialog; the Tab order is tested](#2026-12-10--ndmanager-tab-reaches-cancel-in-the-add-parameter-dialog-the-tab-order-is-tested) |
 | 2026-12-10 | [ndmanager: Tab leaves the multi-line text boxes](#2026-12-10--ndmanager-tab-leaves-the-multi-line-text-boxes) |
 | 2026-12-10 | [ndmanager tables: Tab from a cell's own widget leaves the table by its neighbour](#2026-12-10--ndmanager-tables-tab-from-a-cells-own-widget-leaves-the-table-by-its-neighbour) |
@@ -595,6 +596,18 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — Spike Groups: a button for ready-made difference patterns
+
+Spike Groups page: a **Diff pattern** button fills the *Diff pairs* column
+(`sdiffPairs`) with a ready-made pattern, one expression per channel, each site
+minus the mean of some reference sites: the sites two or more positions away,
+all other sites, the second neighbours (its own column on a staggered shank) or
+the nearest neighbours; **No pattern** empties the cells. It goes to the
+selected groups, or to every group when none is selected (asked first when that
+replaces patterns); a group with too few channels is left as it is.
+`ndmanager --sdiff-pattern KIND N` prints a pattern for `N` channels.
+
 
 ## 2026-12-10 — ndmanager: Tab reaches Cancel in the Add-parameter dialog; the Tab order is tested
 

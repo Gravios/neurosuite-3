@@ -58,6 +58,7 @@ check '[ -n "$h" ] && [ -n "$f" ] && [ $((f - h)) -ge 3 ] && ! page "page > Pipe
 	"Pipeline tab: the node's parameter fields are between the Parameters and Run flow headers"
 check 'page "page > PipelineDesignerPage" | sed -n "$((f + 1))p" | grep -q QPlainTextEdit && page "page > PipelineDesignerPage" | sed -n "$((f + 2))p" | grep -q QLineEdit' \
 	"and Tab leaves the rows box"
+check 'page "page > Spike" | grep "^ *[0-9][0-9]*  " | tail -n 1 | grep -q diffPatternButton' "Spike Groups: the Diff pattern button is the last stop"
 check 'page "dialog > Add parameter" | grep -q "\"Cancel\"" && ! page "dialog > Add parameter" | grep -q "^  !"' "the Add-parameter dialog reaches Cancel"
 
 check 'page "selftest > order" | grep -q "^  ! ORDER" && page "selftest > trap" | grep -q "^  ! TRAP" && grep -q "^== selftest: 2 of 2 planted problems found" audit.txt' \

@@ -25,7 +25,12 @@
 #include "tags.h"
 
 // include files for QT
+#include "sdiffpatterns.h"
+#include "ndmanagerutils.h"
 #include <algorithm>
+#include <QMenu>
+#include <QMessageBox>
+#include <QSet>
 #include <QLabel> 
 
 
@@ -101,6 +106,25 @@ SpikePage::SpikePage(QWidget* parent)
     connect(addGroupButton, &QAbstractButton::clicked, this, &SpikePage::addGroup);
     connect(removeGroupButton, &QAbstractButton::clicked, this, &SpikePage::removeGroup);
     connect(applyToAllButton, &QAbstractButton::clicked, this, &SpikePage::applyToAllGroups);
+
+    // Ready-made difference patterns for the "Diff pairs" column.
+    QMenu* patterns = new QMenu(diffPatternButton);
+    patterns->setToolTipsVisible(true);
+    for (const sdiffpattern::Kind& kind : sdiffpattern::kinds()) {
+        QAction* action = patterns->addAction(kind.label);
+        action->setToolTip(kind.tip);
+        const QString id = kind.id;
+        connect(action, &QAction::triggered, this, [this, id]() { setDiffPattern(id); });
+    }
+    patterns->addSeparator();
+    connect(patterns->addAction(tr("No pattern")), &QAction::triggered, this, [this]() { setDiffPattern(QString()); });
+    diffPatternButton->setMenu(patterns);
+    diffPatternButton->setToolTip(tr(
+        "Fill the Diff pairs column with a ready-made pattern: one expression per channel, each site "
+        "minus the mean of some reference sites.  For the selected groups, or for every group when "
+        "none is selected.  The stderiv methods read the pattern."));
+    // Tab: the table, then its buttons from left to right
+    NdManagerUtils::tabChain(this, { groupTable, addGroupButton, removeGroupButton, applyToAllButton, diffPatternButton });
     connect(groupTable, &QTableWidget::cellChanged, this, &SpikePage::groupChanged);
 
 }
@@ -280,6 +304,57 @@ void SpikePage::applyToAllGroups(){
     groupTable->blockSignals(blocked);
     guard.remember();
     modified = true;
+}
+
+void SpikePage::setDiffPattern(const QString& id){
+    const int column = 4;                       // "Diff pairs"
+    // The groups: the rows with a selected cell, else all of them.
+    QList<int> rows;
+    for (const QTableWidgetSelectionRange& r : groupTable->selectedRanges())
+        for (int row = r.topRow(); row <= r.bottomRow(); ++row)
+            if (!rows.contains(row)) rows << row;
+    const bool all = rows.isEmpty();
+    if (all) for (int row = 0; row < groupTable->rowCount(); ++row) rows << row;
+    std::sort(rows.begin(), rows.end());
+
+    // What each group would get; a group too small for the pattern is left as it is.
+    QList<QPair<int, QString>> changes;
+    QStringList tooSmall;
+    int replaced = 0;
+    for (int row : rows) {
+        const QTableWidgetItem* channels = groupTable->item(row, 0);
+        const int n = channels ? channelIds(channels->text()).size() : 0;
+        if (n == 0) continue;                   // a blank row is not a group
+        const QString pattern = id.isEmpty() ? QString() : sdiffpattern::generate(id, n);
+        if (!id.isEmpty() && pattern.isEmpty()) { tooSmall << QString::number(row + 1); continue; }
+        const QTableWidgetItem* cell = groupTable->item(row, column);
+        const QString now = cell ? cell->text().simplified() : QString();
+        if (now == pattern) continue;
+        if (!now.isEmpty()) ++replaced;
+        changes.append({ row, pattern });
+    }
+    // Patterns typed by hand are not replaced for every group without asking.
+    if (all && replaced > 0
+        && QMessageBox::question(this, tr("Diff pattern"),
+               tr("No group is selected, so the pattern goes to every group.  %1  Go on?")
+                   .arg(replaced == 1 ? tr("1 group has a pattern now, which is replaced.")
+                                      : tr("%1 groups have a pattern now; they are replaced.").arg(replaced)))
+           != QMessageBox::Yes)
+        return;
+    if (!changes.isEmpty()) {
+        const bool blocked = groupTable->blockSignals(true);
+        for (const auto& change : changes) {
+            if (QTableWidgetItem* cell = groupTable->item(change.first, column)) cell->setText(change.second);
+            else groupTable->setItem(change.first, column, new QTableWidgetItem(change.second));
+        }
+        groupTable->blockSignals(blocked);
+        guard.remember();
+        modified = true;
+    }
+    if (!tooSmall.isEmpty())
+        QMessageBox::information(this, tr("Diff pattern"),
+            tr("Group(s) %1 have too few channels for this pattern and were left as they are.")
+                .arg(tooSmall.join(QStringLiteral(", "))));
 }
 
 void SpikePage::groupChanged(int row,int column){

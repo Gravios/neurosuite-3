@@ -39,6 +39,7 @@
 #include <QLineEdit>
 #include <QTextEdit>
 #include <QVBoxLayout>
+#include "sdiffpatterns.h"
 #include "addparameterdialog.h"
 #include "parametercatalog.h"
 #include "templatedialogs.h"
@@ -122,6 +123,8 @@ int main(int argc, char **argv)
                        << "                          and print each node's parameters\n"
                        << "                          (no window; the load warnings on stderr;\n"
                        << "                          exit 2 when ndm_pipeline.py check refuses out)\n"
+                       << "  --sdiff-pattern kind n  print the Spike Groups page's ready-made difference pattern\n"
+                       << "                          kind (list: the kinds) for a group of n channels\n"
                        << "  --focus-audit [file]    print what the Tab key does on every page: the stops\n"
                        << "                          in order, and the problems found (no window; exit 2\n"
                        << "                          when there are problems)\n"
@@ -134,6 +137,24 @@ int main(int argc, char **argv)
         if (arg == QLatin1String("--new")) {
             newDocument = true;
             continue;
+        }
+        if (arg == QLatin1String("--sdiff-pattern")) {
+            // The Spike Groups page's ready-made difference patterns: the list,
+            // or one of them for a group of n channels (exit 1 when it has none).
+            QTextStream text(stdout);
+            if (i + 1 < n && args.at(i + 1) == QLatin1String("list")) {
+                for (const sdiffpattern::Kind& kind : sdiffpattern::kinds())
+                    text << kind.id << "\t" << kind.label << "\n";
+                return 0;
+            }
+            if (i + 2 >= n) {
+                qWarning() << "ndmanager: --sdiff-pattern needs a pattern (or list) and a channel count";
+                return 1;
+            }
+            const QString pattern = sdiffpattern::generate(args.at(i + 1), args.at(i + 2).toInt());
+            if (pattern.isEmpty()) return 1;
+            text << pattern << "\n";
+            return 0;
         }
         if (arg == QLatin1String("--focus-audit")) {
             focusAudit = true;

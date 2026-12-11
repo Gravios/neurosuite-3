@@ -51,8 +51,10 @@ ndmanager --model template.yaml   # a template as the model for a new session; S
 # Start a new session from the project template: File ▸ New from Project Template… (Ctrl+Shift+N)
 ```
 
-`ndmanager --focus-audit [session.yaml]` prints, without a window, what the Tab key does on every
-page and in the dialogs ([Keyboard](#keyboard)).
+Two options print and exit, without a window: `ndmanager --focus-audit [session.yaml]` lists what the
+Tab key does on every page and in the dialogs ([Keyboard](#keyboard)), and
+`ndmanager --sdiff-pattern KIND N` prints a ready-made difference pattern for a group of `N`
+channels (`--sdiff-pattern list` names the kinds; [Difference patterns](#difference-patterns)).
 
 On Ubuntu 24.04 systems where Vulkan is present but incomplete, ndmanager can crash in
 MESA/Zink at start-up. `scripts/ndmanager-safe session.yaml` (in the source tree; it is not
@@ -148,6 +150,27 @@ amplification factor, and ADC offset.
 Each group carries its waveform window length (`nSamples`), peak sample index, and the number
 of PCA features per channel (`nFeatures`). Channels can be color-coded; those colors
 propagate to neuroscope's trace display.
+
+#### Difference patterns
+
+The **Diff pairs** column of the Spike Groups page is the group's `sdiffPairs`: one expression per
+channel over the group's positions `c0`, `c1`, …, which the `stderiv` methods apply
+([spike detection](../ndmanager-plugins/commands/spike-detection.md)). The **Diff pattern** button
+fills it with a ready-made pattern, each site minus the mean of some reference sites:
+
+| Pattern | References of a site | For 8 channels, the first two |
+|---|---|---|
+| Sites two or more positions away | every site of the group at least two positions from it | `c0 - (c2 + c3 + c4 + c5 + c6 + c7)/6, c1 - (c3 + c4 + c5 + c6 + c7)/5` |
+| All other sites | every other site of the group | `c0 - (c1 + … + c7)/7, c1 - (c0 + c2 + … + c7)/7` |
+| Second neighbours | two positions before and after (its own column on a staggered shank) | `c0 - (c2 + c4)/2, c1 - (c3 + c5)/2` |
+| Nearest neighbours | one position before and after | `c0 - (c1 + c2)/2, c1 - (c0 + c2)/2` |
+
+Positions are counted in the group's channel list, so the patterns suit a group listed along its
+shank. At an end of the group the two neighbour patterns take the two nearest sites on the one
+side. The pattern goes to the selected groups, or to every group when none is selected (asked first
+when that replaces patterns). A group with too few channels for a pattern is left as it is.
+**No pattern** empties the cells. On the one ground-truth group compared so far, the wider the
+references the better the units separated (the first two rows; project note of 2026-12-11).
 
 **Probes** — which physical probes are connected, what `.probe` configuration file each uses,
 its first recording channel (`channelOffset`), and a user label, plus a geometry editor for each

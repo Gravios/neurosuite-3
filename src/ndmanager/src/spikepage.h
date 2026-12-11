@@ -91,6 +91,11 @@ public slots:
        difference pattern) to every other group, leaving each group's channels.*/
     void applyToAllGroups();
 
+    /**Writes the ready-made difference pattern @p id (sdiffpatterns.h; empty =
+       no pattern) into the "Diff pairs" cell of the selected groups, or of
+       every group when none is selected.*/
+    void setDiffPattern(const QString& id);
+
     /**Validates the current entry in the group table.*/
     void groupChanged(int row,int column);
     /** Will be called when any properties is modified.*/
