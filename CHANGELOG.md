@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [Pipeline tab: the palette and the console as widgets of their own](#2026-12-10--pipeline-tab-the-palette-and-the-console-as-widgets-of-their-own) |
 | 2026-12-10 | [Pipeline tab: the canvas in files of its own](#2026-12-10--pipeline-tab-the-canvas-in-files-of-its-own) |
 | 2026-12-10 | [Pipeline tab: the plugin definitions and the theme helpers in files of their own](#2026-12-10--pipeline-tab-the-plugin-definitions-and-the-theme-helpers-in-files-of-their-own) |
 | 2026-12-10 | [Pipeline tab: the run in a controller of its own (PipelineRun)](#2026-12-10--pipeline-tab-the-run-in-a-controller-of-its-own-pipelinerun) |
@@ -626,6 +627,17 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — Pipeline tab: the palette and the console as widgets of their own
+
+- Pipeline tab: the palette (`PipelinePalette`, `pipelinepalette.h/.cpp`) and the console
+  (`PipelineConsole`, `pipelineconsole.h/.cpp`) are widgets of their own. The palette says which
+  plugin was activated and the page adds the node; the console is given what the run's log
+  gained. No behaviour changes.
+- `ndmanager --pipeline-links FILE ... add:<plugin type>` (an entry of the palette activated).
+- Test: two checks in `test_pipeline_graph_model.py` (adding from the palette was not covered;
+  one is a negative control).
+
 
 ## 2026-12-10 — Pipeline tab: the canvas in files of its own
 

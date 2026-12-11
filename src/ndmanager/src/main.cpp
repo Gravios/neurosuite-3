@@ -142,7 +142,7 @@ int main(int argc, char **argv)
                        << "                          help:<node>.<param> (a field's hover help)\n"
                        << "                          run  run:nowait  stop  wait  console  marks (Run Pipeline)\n"
                        << "                          lock  answer:yes|no  plugin:<type>.<p>=<v>  pause:<ms>  model\n"
-                       << "                          undo  redo  history\n"
+                       << "                          undo  redo  history  clear  add:<plugin type>\n"
                        << "                             (editing a pipeline that runs or has run)\n"
                        << "  --data-management file [action ...]  the Data management page without a window:\n"
                        << "                          the session's directory structure, then each action\n"

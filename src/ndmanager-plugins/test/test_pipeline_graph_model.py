@@ -6,7 +6,7 @@ the guard (ndmanager --pipeline-links FILE ... model).
   - a freshly loaded pipeline has no edits;
   - each way to edit the plan is recorded as one edit of the plan: a
     parameter set, a value typed in the inspector, a profile, a connection, a
-    value carried from a plugin's page;
+    value carried from a plugin's page, a node added from the palette;
   - a moved node and the top-down switch are edits of the layout, not of the
     plan (NEGATIVE CONTROL for the above);
   - NEGATIVE CONTROL: setting a parameter to the value it has records nothing;
@@ -90,6 +90,13 @@ def main():
         got, out = model("set:n2.thresholdFactor=1.3", "model", "move:n5=1080,40", "model")
         check("NEGATIVE CONTROL: a parameter set to the value it has, and a node moved to where it is, record nothing",
               got == [(0, 0, 0), (0, 0, 0)], out)
+
+        got, out = model("add:ndm_lfp", "model", "history", "undo", "model")
+        check("an entry of the palette activated adds a node: one edit of the plan, asked about, named, and undone",
+              got == [(1, 0, 0), (1, 0, 0)] and "undo='add ndm_lfp'" in out
+              and re.findall(r"saved=(\w+)", out) == ["no", "yes"], out)
+        _, out = model("add:ndm_nosuch", "model")
+        check("NEGATIVE CONTROL: a type the palette does not have is refused", "no such plugin in the palette" in out, out)
 
         # ── saved or not, from the model ──
         own = "save:" + os.path.join(d, "rat01.ndm.default.pipeline")

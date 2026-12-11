@@ -110,7 +110,8 @@ unread = sorted(f"{b}.{p}" for b, p in listed
 check("every catalog parameter is read by its plugin", not unread, ", ".join(unread))
 
 cpp = open(CPP, encoding="utf-8").read()
-palette_src = cpp[cpp.index("void PipelineDesignerPage::buildPalette()"):]
+palette_cpp = open(os.path.join(ROOT, "src", "ndmanager", "src", "pipelinepalette.cpp"), encoding="utf-8").read()
+palette_src = palette_cpp[palette_cpp.index("void PipelinePalette::build()"):]
 palette_src = palette_src[:palette_src.index("\n}\n")]
 check("every category is shown in the palette",
       "plugincategory::order(ndmCategoryOrder()" in palette_src and "catOrder" not in palette_src)

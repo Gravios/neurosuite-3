@@ -21,7 +21,7 @@ This note records the parts the code is being taken into, so that each of those 
 | 2 | **History**: undo and redo from the model's record | `pipelinegraph.cpp`, the page | built (step 2) |
 | 3 | **The run**: start, stop, the log, `ndm status`, as a state machine (idle, running, paused, failed, stopped, finished) | `pipelinerun.h/.cpp` | built (step 4) |
 | 4 | **Saved or not** from the model (the plan and the layout against what was saved), in place of the flags | the model | built (step 3) |
-| 5 | **The views**: canvas, inspector, console, palette as widgets of their own that talk to 1 and 3 only | one file each | the canvas is (`pipelinecanvas.h/.cpp`), with what it shares with the page (`pipelinedefs`, `pipelinetheme`); inspector, console and palette are still the page's |
+| 5 | **The views**: canvas, inspector, console, palette as widgets of their own that talk to 1 and 3 only | one file each | the canvas (`pipelinecanvas`), the palette (`pipelinepalette`) and the console (`pipelineconsole`) are, with what they share with the page (`pipelinedefs`, `pipelinetheme`); the inspector is still the page's |
 | 6 | **The headless commands** (`--pipeline-links` operations) as a table of name and handler, which also prints the usage | `pipelinecommands.cpp` | planned |
 | 7 | **Colours** from one palette per theme, in place of the style strings in the code | the theme | planned |
 
@@ -29,7 +29,9 @@ This note records the parts the code is being taken into, so that each of those 
 
 | File | Lines | What |
 |---|---|---|
-| `pipelinedesignerpage.cpp` | 3300 | the page: toolbar, inspector, console, palette, the pipeline file (load, save), the edit guard |
+| `pipelinedesignerpage.cpp` | 3150 | the page: toolbar, inspector, the pipeline file (load, save), the edit guard |
+| `pipelinepalette.cpp` | 160 | the palette |
+| `pipelineconsole.cpp` | 55 | the console |
 | `pipelinecanvas.cpp` | 1100 | the canvas: drawing, the mouse, zoom |
 | `pipelinerun.cpp` | 380 | the run |
 | `pipelinedefs.cpp` | 240 | the plugins: generated definitions, conditions, links, profiles, category styles |
@@ -94,9 +96,10 @@ A load and Clear call `reset()`: the lists as they are become the state to start
    in a terminal or by another ndmanager is the same to it. The page shows `status()` when
    `statusChanged()` comes, and lost ten members and 254 lines.
 5. The views apart (part 5). Done: the plugin definitions and the theme helpers, then the canvas,
-   each in files of their own; the code moved as it was. To do: the inspector (the largest: about
-   1000 lines of the page, with the parameter links, profiles and hover help), the console, the
-   palette.
+   each in files of their own; then the palette (`PipelinePalette`: it says `activated(type)`, the
+   page adds the node) and the console (`PipelineConsole`: it is given what `PipelineRun::readLog`
+   returns). The code moved as it was. To do: the inspector (the largest: about 1000 lines of the
+   page, with the parameter links, profiles and hover help).
 6. Parts 6 and 7.
 
 Each step keeps the headless tests of the tab passing unchanged; they are what says the

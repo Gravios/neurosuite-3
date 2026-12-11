@@ -5,6 +5,8 @@
 #include "parametercatalog.h"
 #include "plugincategory.h"
 #include "pipelinetheme.h"
+#include "pipelinepalette.h"
+#include "pipelineconsole.h"
 
 #include <QAbstractItemView>
 #include <QAction>
@@ -363,21 +365,10 @@ PipelineDesignerPage::PipelineDesignerPage(QWidget* parent)
     splitter->setHandleWidth(2);
     setSheet(splitter, "QSplitter::handle{background:#1e2736;}");
 
-    // ── Palette ───────────────────────────────────────────────────────────
-    buildPalette();
-    auto* palWrapper = new QWidget;
-    palWrapper->setFixedWidth(210);
-    setSheet(palWrapper, "background:#0d1117;border-right:1px solid #1e2736;");
-    auto* palVbox = new QVBoxLayout(palWrapper);
-    palVbox->setContentsMargins(0, 0, 0, 0);
-    palVbox->setSpacing(0);
-    auto* palHeader = new QLabel(tr("  Script Palette"));
-    setSheet(palHeader,
-        "background:#0d1117;color:#4a5568;font-size:10px;font-weight:bold;"
-        "letter-spacing:2px;padding:8px 0 6px;border-bottom:1px solid #1e2736;");
-    palVbox->addWidget(palHeader);
-    palVbox->addWidget(palette);
-    splitter->addWidget(palWrapper);
+    // ── Palette ──────────────────────────────────────────────────────────────
+    palette = new PipelinePalette;
+    connect(palette, &PipelinePalette::activated, this, [this](const QString& type) { addFromPalette(type); });
+    splitter->addWidget(palette);
 
     // ── Canvas ────────────────────────────────────────────────────────────
     canvas = new PipelineCanvas;
@@ -424,30 +415,13 @@ PipelineDesignerPage::PipelineDesignerPage(QWidget* parent)
     splitter->setSizes({ 210, 600, 260 });
 
     // ── Console: what the run prints (the log file, followed) ────────────
-    auto* consoleBox = new QWidget;
-    auto* cbox = new QVBoxLayout(consoleBox);
-    cbox->setContentsMargins(0, 0, 0, 0);
-    cbox->setSpacing(0);
-    consoleTitle = new QLabel;
-    consoleTitle->setObjectName(QStringLiteral("pipelineConsoleTitle"));
-    setSheet(consoleTitle, "background:#0f1826;color:#4a6080;font-size:9px;letter-spacing:1px;"
-                           "padding:3px 10px;border-top:1px solid #1e2736;");
-    console = new QPlainTextEdit;
-    console->setObjectName(QStringLiteral("pipelineConsole"));
-    console->setReadOnly(true);
-    console->setTabChangesFocus(true);
-    console->setMaximumBlockCount(20000);
-    console->setLineWrapMode(QPlainTextEdit::NoWrap);
-    console->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
-    setSheet(console, "QPlainTextEdit{background:#080c12;color:#9fb3cc;border:none;font-size:11px;}");
-    cbox->addWidget(consoleTitle);
-    cbox->addWidget(console, 1);
+    console = new PipelineConsole;
 
     auto* vsplit = new QSplitter(Qt::Vertical);
     vsplit->setObjectName(QStringLiteral("pipelineConsoleSplit"));
     vsplit->setHandleWidth(3);
     vsplit->addWidget(splitter);
-    vsplit->addWidget(consoleBox);
+    vsplit->addWidget(console);
     vsplit->setStretchFactor(0, 1);
     vsplit->setStretchFactor(1, 0);
     vsplit->setSizes({ 620, 170 });
@@ -459,93 +433,6 @@ PipelineDesignerPage::PipelineDesignerPage(QWidget* parent)
     runTimer->start();
     refreshRunButton();
     styledDark = pipelineDark();
-}
-
-void PipelineDesignerPage::buildPalette()
-{
-    palette = new QTreeWidget;
-    palette->setHeaderHidden(true);
-    palette->setRootIsDecorated(true);
-    palette->setIndentation(12);
-    palette->setDragEnabled(true);
-    palette->setDragDropMode(QAbstractItemView::DragOnly);
-    setSheet(palette,
-        "QTreeWidget{background:#0d1117;border:none;outline:none;}"
-        "QTreeWidget::item{padding:4px 6px;}"
-        "QTreeWidget::item:selected{background:#141c2a;color:#e2e8f0;}"
-        "QTreeWidget::item:hover{background:#101624;}");
-    palette->setIconSize(QSize(8, 8));
-
-    // One collapsible branch per purpose, in the built-in table's order
-    // (plugincategory.h); a category without a style is shown, not dropped.
-    // The orchestrator root is never placed from the palette.
-    QMap<QString, QVector<const NdmScriptDef*>> bycat;
-    QStringList present;
-    for (const NdmScriptDef& d : ndmScriptDefs()) {
-        if (d.type == kRootType) continue;
-        const QString cat = plugincategory::normalize(d.category);
-        bycat[cat].append(&d);
-        present << cat;
-    }
-
-    for (const QString& cat : plugincategory::order(ndmCategoryOrder(), present)) {
-        const CategoryStyle cs = catStyle(cat);
-
-        auto* branch = new QTreeWidgetItem(palette, QStringList(ndmCategoryLabel(cat).toUpper()));
-        branch->setFlags(Qt::ItemIsEnabled | Qt::ItemIsSelectable);   // not draggable
-        QFont sepFont = branch->font(0);
-        sepFont.setPointSizeF(8.0);
-        sepFont.setWeight(QFont::Bold);
-        branch->setFont(0, sepFont);
-
-        for (const NdmScriptDef* def : bycat[cat]) {
-            auto* item = new QTreeWidgetItem(branch, QStringList(def->label));
-            item->setData(0, Qt::UserRole, def->type);
-            item->setToolTip(0, def->brief);
-            QFont f = item->font(0);
-            f.setPointSizeF(8.5);
-            item->setFont(0, f);
-        }
-        branch->setExpanded(true);
-    }
-    colourPalette();
-
-    // Double-click adds to the canvas at a default position; so does Enter
-    // (a widget shortcut, so a style that activates on a single click does
-    // not add a node every time an entry is pressed to drag it).
-    connect(palette, &QTreeWidget::itemDoubleClicked, this,
-            [this](QTreeWidgetItem* item, int) { onPaletteActivated(item); });
-    for (const int key : { int(Qt::Key_Return), int(Qt::Key_Enter) }) {
-        auto* enter = new QShortcut(QKeySequence(key), palette);
-        enter->setContext(Qt::WidgetShortcut);
-        connect(enter, &QShortcut::activated, this, [this]() {
-            QTreeWidgetItem* item = palette->currentItem();
-            if (!item) return;
-            if (item->childCount() > 0) item->setExpanded(!item->isExpanded());
-            else onPaletteActivated(item);
-        });
-    }
-
-    // Custom drag: write program type as text mime data
-    connect(palette, &QTreeWidget::itemPressed, this, [this](QTreeWidgetItem* item, int) {
-        const QString type = item->data(0, Qt::UserRole).toString();
-        if (type.isEmpty()) return;
-        auto* drag = new QDrag(palette);
-        auto* mime = new QMimeData;
-        mime->setText(type);
-        drag->setMimeData(mime);
-        // Small drag pixmap
-        QPixmap px(120, 28);
-        px.fill(tc(QColor(0x13, 0x1e, 0x2d)));
-        QPainter pp(&px);
-        pp.setRenderHint(QPainter::Antialiasing);
-        pp.setPen(tc(QColor(0x4a, 0x9e, 0xff)));
-        pp.setFont(palette->font());
-        pp.drawText(QRect(6, 4, 108, 20), Qt::AlignLeft | Qt::AlignVCenter, item->text(0));
-        drag->setPixmap(px);
-        drag->setHotSpot(QPoint(60, 14));
-        drag->exec(Qt::CopyAction);
-    });
 }
 
 // ── The run: stage line and marks ───────────────────────────────────────────
@@ -630,29 +517,6 @@ void PipelineDesignerPage::showEvent(QShowEvent* ev)
     refreshRunStatus();            // the run may have moved on while another page was shown
 }
 
-void PipelineDesignerPage::colourPalette()
-{
-    for (int i = 0; i < palette->topLevelItemCount(); ++i) {
-        QTreeWidgetItem* branch = palette->topLevelItem(i);
-        CategoryStyle cs = catStyle(QStringLiteral("output"));
-        for (int k = 0; k < branch->childCount(); ++k) {
-            QTreeWidgetItem* item = branch->child(k);
-            const NdmScriptDef* def = ndmScriptDef(item->data(0, Qt::UserRole).toString());
-            if (def) cs = catStyle(plugincategory::normalize(def->category));
-            item->setForeground(0, tc(QColor(0xaa, 0xbb, 0xcc)));
-            QPixmap dot(8, 8);
-            dot.fill(Qt::transparent);
-            QPainter dotP(&dot);
-            dotP.setRenderHint(QPainter::Antialiasing);
-            dotP.setBrush(cs.accent);
-            dotP.setPen(Qt::NoPen);
-            dotP.drawEllipse(QRectF(0.5, 0.5, 7, 7));
-            item->setIcon(0, QIcon(dot));
-        }
-        branch->setForeground(0, cs.accent);
-    }
-}
-
 void PipelineDesignerPage::restyle()
 {
     // every widget styled through setSheet() takes its sheet for the theme now
@@ -660,7 +524,7 @@ void PipelineDesignerPage::restyle()
     for (QWidget* w : findChildren<QWidget*>())
         if (w->property(kDarkSheet).isValid())
             w->setStyleSheet(themedSheet(w->property(kDarkSheet).toString()));
-    colourPalette();
+    palette->recolour();
     if (!inspectedId.isEmpty()) populateInspector(inspectedId);
     refreshApplyState();
     canvas->update();
@@ -1315,10 +1179,8 @@ void PipelineDesignerPage::onPresetChanged(int index)
     presetCombo->setCurrentIndex(0); // reset combo after loading
 }
 
-void PipelineDesignerPage::onPaletteActivated(QTreeWidgetItem* item)
+void PipelineDesignerPage::addFromPalette(const QString& type)
 {
-    if (!item) return;
-    const QString type = item->data(0, Qt::UserRole).toString();
     if (type.isEmpty() || !canvas) return;
     if (!mayEdit()) return;
 
@@ -1616,15 +1478,7 @@ void PipelineDesignerPage::tailLog()
 {
     if (!console) return;
     run.setFile(currentFile);
-    const PipelineRun::LogChunk chunk = run.readLog();
-    if (chunk.restarted) {
-        const QString log = run.logFile();
-        console->clear();
-        consoleTitle->setText(log.isEmpty() ? tr("CONSOLE")
-                                            : tr("CONSOLE  ·  %1").arg(QDir::toNativeSeparators(log)));
-    }
-    if (chunk.skippedStart) console->appendPlainText(tr("[... the log's earlier part is in the file ...]"));
-    if (chunk.hasText) console->appendPlainText(chunk.text);
+    console->append(run.readLog(), run.logFile());
 }
 
 bool PipelineDesignerPage::mayEdit()
@@ -1795,7 +1649,7 @@ QStringList PipelineDesignerPage::runningNodes() const
 
 QString PipelineDesignerPage::consoleText() const
 {
-    return console ? console->toPlainText() : QString();
+    return console ? console->text() : QString();
 }
 
 void PipelineDesignerPage::refreshRunButton()
@@ -2236,6 +2090,11 @@ bool PipelineDesignerPage::editLinked(const QString& op, QString* error)
          || op.startsWith(QLatin1String("follow:"))) && !mayEdit())
         return fail(runLocked() ? tr("%1: the pipeline is running; it cannot be edited").arg(op)
                                 : tr("%1: not made (the question was answered no)").arg(op));
+    if (op.startsWith(QLatin1String("add:"))) {    // an entry of the palette activated: add:<plugin type>
+        if (!ndmScriptDef(op.mid(4))) return fail(tr("%1: no such plugin in the palette").arg(op));
+        addFromPalette(op.mid(4));
+        return true;
+    }
     if (op == QLatin1String("clear")) {    // the Clear button
         onClear();
         return true;

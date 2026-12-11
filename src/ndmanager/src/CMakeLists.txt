@@ -32,6 +32,8 @@ set(_srcs
     pipelinegraph.cpp
     pipelinerun.cpp
     pipelinecanvas.cpp
+    pipelinepalette.cpp
+    pipelineconsole.cpp
     pipelinedesignerpage.cpp
     focusaudit.cpp
     datamanagementpage.cpp

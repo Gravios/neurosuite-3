@@ -21,6 +21,7 @@
  *   pipelinegraph  the model: nodes, edges, loops, and the record of edits
  *   pipelinerun    the run: `ndm status`, start, stop, the log
  *   pipelinecanvas the canvas
+ *   pipelinepalette, pipelineconsole   the palette and the console
  *   pipelinedefs   the plugins' definitions, links, profiles, category styles
  *   pipelinetheme  the colours under the theme in use
  *
@@ -317,12 +318,9 @@ private slots:
     void onPresetChanged(int index);
     /** Adds the plugin of a palette entry to the graph (double-click, or
      *  Enter on it); Enter on a purpose branch opens or closes it. */
-    void onPaletteActivated(QTreeWidgetItem* item);
+    void addFromPalette(const QString& type);
 
 private:
-    void buildPalette();
-    /** Colours of the palette entries (category dots, text) for the theme. */
-    void colourPalette();
     /** Every style sheet, the palette, the inspector and the canvas again,
      *  for the theme as it is now. */
     void restyle();
@@ -364,7 +362,7 @@ private:
     PipelineCanvas* canvas;
 
     // palette
-    QTreeWidget* palette;
+    class PipelinePalette* palette = nullptr;
 
     // inspector widgets
     QScrollArea* inspScroll;
@@ -392,8 +390,7 @@ private:
     void onGraphRestored(int kind);
     void refreshHistoryButtons();
     QPushButton* runBtn = nullptr;
-    class QPlainTextEdit* console = nullptr;
-    QLabel*      consoleTitle = nullptr;
+    class PipelineConsole* console = nullptr;
     class QTimer* runTimer = nullptr;
     int     runTicks = 0;
     void onRun();
