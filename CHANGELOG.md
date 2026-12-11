@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [ndmanager: Tab reaches Cancel in the Add-parameter dialog; the Tab order is tested](#2026-12-10--ndmanager-tab-reaches-cancel-in-the-add-parameter-dialog-the-tab-order-is-tested) |
 | 2026-12-10 | [ndmanager: Tab leaves the multi-line text boxes](#2026-12-10--ndmanager-tab-leaves-the-multi-line-text-boxes) |
 | 2026-12-10 | [ndmanager tables: Tab from a cell's own widget leaves the table by its neighbour](#2026-12-10--ndmanager-tables-tab-from-a-cells-own-widget-leaves-the-table-by-its-neighbour) |
 | 2026-12-10 | [ndmanager: Tab goes through each page from the top down](#2026-12-10--ndmanager-tab-goes-through-each-page-from-the-top-down) |
@@ -594,6 +595,15 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — ndmanager: Tab reaches Cancel in the Add-parameter dialog; the Tab order is tested
+
+ndmanager: in the Add-parameter dialog Tab went round *Add* and *Other Name…*
+only; *Cancel*, and the filter and list again, could not be reached with the
+keyboard. Tab now goes through all of it. `doc/ndmanager/README.md` has a
+**Keyboard** section, and `test_focus_audit.sh` keeps the Tab order of every
+page and dialog free of the problems `ndmanager --focus-audit` reports.
+
 
 ## 2026-12-10 — ndmanager: Tab leaves the multi-line text boxes
 

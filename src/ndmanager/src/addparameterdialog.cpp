@@ -97,9 +97,14 @@ AddParameterDialog::AddParameterDialog(const QString& program,
     helpView->setOpenLinks(false);
     layout->addWidget(helpView, 2);
 
-    QDialogButtonBox* buttons = new QDialogButtonBox(QDialogButtonBox::Cancel, this);
+    // The buttons are added to an empty box, Cancel last.  With Cancel given
+    // to the constructor and the other two added afterwards, Tab went round
+    // Add and Other Name… only (Qt 6.4): Cancel and the list could not be
+    // reached again with the keyboard.
+    QDialogButtonBox* buttons = new QDialogButtonBox(this);
     addButton = buttons->addButton(tr("Add"), QDialogButtonBox::AcceptRole);
     QPushButton* otherButton = buttons->addButton(tr("Other Name…"), QDialogButtonBox::ActionRole);
+    buttons->addButton(QDialogButtonBox::Cancel);
     otherButton->setToolTip(tr("Add an empty row and type the parameter's name"));
     layout->addWidget(buttons);
 

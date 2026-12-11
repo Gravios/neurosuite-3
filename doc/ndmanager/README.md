@@ -52,8 +52,7 @@ ndmanager --model template.yaml   # a template as the model for a new session; S
 ```
 
 `ndmanager --focus-audit [session.yaml]` prints, without a window, what the Tab key does on every
-page and in the dialogs: the stops in the order Tab reaches them, pressed key by key, and a line
-starting with `!` for each problem. It exits 2 when there are problems.
+page and in the dialogs ([Keyboard](#keyboard)).
 
 On Ubuntu 24.04 systems where Vulkan is present but incomplete, ndmanager can crash in
 MESA/Zink at start-up. `scripts/ndmanager-safe session.yaml` (in the source tree; it is not
@@ -109,6 +108,28 @@ Quit key.
 | Show Main Toolbar / Show StatusBar | Show or hide them |
 
 **Help** — **Handbook** (F1) opens this manual; **About** shows the program's credits.
+
+---
+
+## Keyboard
+
+Tab goes through a page from the top down and from left to right; Shift+Tab goes back the same way.
+From the list of pages, Tab enters the page that is shown.
+
+- **Tables.** Tab moves from cell to cell and, after the last cell, on to the buttons under or
+  beside the table. A cell with a menu in it (the *Status* column of a plugin's parameters) is a
+  cell like the others.
+- **Text boxes** (Description and Notes; a node's rows and a loop's table in the Pipeline tab): Tab
+  moves on and does not type a tab. The plugin script editor keeps Tab for indenting.
+- **Pipeline tab.** After the tool bar come the palette, the graph and the inspector: *Enabled*,
+  then each section's header followed by its fields.
+- **The calendar.** The arrow keys move by day and week, Page Up and Page Down by month.
+
+`ndmanager --focus-audit [session.yaml]` prints the stops of every page and dialog in the order Tab
+reaches them, pressed key by key, and a line starting with `!` for each problem: a stop above or
+left of the one before it (`ORDER`), a widget Tab does not leave (`TRAP`, `LOOP`), a stop Tab never
+reaches (`SKIPPED`), a control with no keyboard access (`NOFOCUS`), Shift+Tab not mirroring Tab
+(`BACK`), a doubled Alt+letter (`MNEMONIC`). It exits 2 when there are problems.
 
 ---
 
