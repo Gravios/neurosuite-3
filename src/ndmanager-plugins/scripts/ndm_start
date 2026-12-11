@@ -839,6 +839,7 @@ fi
 suffixes=($(pipeline_suffixes "$pipeline_default"))
 
 # List of directories
+own_dir=false
 suffix=$(get_suffix 0 ${suffixes[*]})
 if [ $# -eq 0 ]
 then
@@ -853,6 +854,16 @@ then
 	if [ -z "$directories" ] && [ "$(basename "$(pwd)")" = "$template" ] && [ -f "../$template_file" ]
 	then
 		echo_info "$program: run from $(dirname "$(pwd)") (where $template_file is)"
+		cd .. && directories=$template
+	fi
+	# The session's own directory, and no parameter file beside it: a session
+	# kept in one directory (rat01/rat01.yaml, as ndmanager opens it).  It is
+	# run in place, with its own parameter file: nothing is copied, and the
+	# file is not written to.
+	if [ -z "$directories" ] && [ "$(basename "$(pwd)")" = "$template" ] && [ ! -e "../$template_file" ]
+	then
+		echo_info "$program: the session directory $(pwd), with its own $template_file"
+		own_dir=true
 		cd .. && directories=$template
 	fi
 	if [ -z "$directories" ] && [ -z "$suffix" ]
@@ -903,7 +914,10 @@ do
 		#   only the session's copy changed    -> kept (a step wrote into it)
 		#   both changed                       -> the session's copy is kept, said,
 		#                                         and asked about on a terminal
-		if [ "$directory" = "$template" ] && [ -f "$directory/$template_file" ]
+		if $own_dir
+		then
+			:	# the session's own parameter file: there is no other to copy
+		elif [ "$directory" = "$template" ] && [ -f "$directory/$template_file" ]
 		then
 			sum_file="$directory/$template.ndm.template.sum"
 			sum_here=$(grep -v '^  date: ' "$template_file" | cksum)
@@ -948,7 +962,10 @@ do
 		cd "$directory" || { echo_error "cannot enter '$directory'"; exit $GENERAL_ERROR; }
 		# Update date field (syntax depends on file format)
 		d=$(format_date $(dirname_part date $directory))
-		if [ -z "$d" ]
+		if $own_dir
+		then
+			:	# the session's own file keeps the date it has
+		elif [ -z "$d" ]
 		then
 			echo_warning "directory name '$directory' does not seem to contain a date"
 		else

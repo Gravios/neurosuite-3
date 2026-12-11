@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [ndm_start runs a session kept in one directory, in place](#2026-12-10--ndm_start-runs-a-session-kept-in-one-directory-in-place) |
 | 2026-12-10 | [Pipeline tab: hover help for the parameters in the inspector](#2026-12-10--pipeline-tab-hover-help-for-the-parameters-in-the-inspector) |
 | 2026-12-10 | [Template: help text for the ndm_fiber-kit block](#2026-12-10--template-help-text-for-the-ndm_fiber-kit-block) |
 | 2026-12-10 | [ndmanager: a Data management page (the session's directory structure)](#2026-12-10--ndmanager-a-data-management-page-the-sessions-directory-structure) |
@@ -610,6 +611,20 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — ndm_start runs a session kept in one directory, in place
+
+`ndm_start` runs a session that is kept in one directory.
+
+- A session whose parameter file and pipeline file are only inside its own directory
+  (`rat01/rat01.yaml`, as ndmanager opens and saves it) could not be run: typed inside the
+  directory, `ndm_start` looked for a `rat01/` beside the file, and typed above it found no
+  parameter file.
+- Typed inside such a directory it now runs the session in place, with its own parameter file.
+  Nothing is copied and the file is not written to (its date line included).
+- With a parameter file beside the directory too, that one is the template, as before.
+- Test: `test_start_own_directory.sh`.
+
 
 ## 2026-12-10 — Pipeline tab: hover help for the parameters in the inspector
 

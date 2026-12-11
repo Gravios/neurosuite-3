@@ -58,7 +58,10 @@ removed. If there are none (or the parameter file names no suffix) and a
 directory named like the parameter file is there, that one is processed:
 `ndm_start rat01` beside `rat01.yaml` and `rat01/` runs `rat01/`. Typed inside
 `rat01/` itself (the parameter file one level up), `ndm_start` runs from the
-directory above and says so. Otherwise
+directory above and says so. A session kept in one directory (`rat01/rat01.yaml`
+with its pipeline file, and no `rat01.yaml` beside the directory, as ndmanager
+opens and saves a session) is run in place, typed inside it: the session's own
+parameter file is used, nothing is copied, and the file is not written to. Otherwise
 `ndm_start` stops with an error (exit 1).
 
 For each base `B` (a name that exists as a regular file is skipped with a
