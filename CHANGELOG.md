@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [ndmanager: Tab leaves the multi-line text boxes](#2026-12-10--ndmanager-tab-leaves-the-multi-line-text-boxes) |
 | 2026-12-10 | [ndmanager tables: Tab from a cell's own widget leaves the table by its neighbour](#2026-12-10--ndmanager-tables-tab-from-a-cells-own-widget-leaves-the-table-by-its-neighbour) |
 | 2026-12-10 | [ndmanager: Tab goes through each page from the top down](#2026-12-10--ndmanager-tab-goes-through-each-page-from-the-top-down) |
 | 2026-12-10 | [ndmanager --focus-audit: what the Tab key does on every page](#2026-12-10--ndmanager---focus-audit-what-the-tab-key-does-on-every-page) |
@@ -593,6 +594,13 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — ndmanager: Tab leaves the multi-line text boxes
+
+ndmanager: Tab moves on from the Description and Notes boxes of General
+information and from a node's rows box and a loop's table in the Pipeline tab.
+It typed a tab character there, and the keyboard could not leave the box.
+
 
 ## 2026-12-10 — ndmanager tables: Tab from a cell's own widget leaves the table by its neighbour
 

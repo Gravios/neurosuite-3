@@ -1976,6 +1976,7 @@ void PipelineDesignerPage::buildInspector()
     addHint(tr("Rows (multi-node): one per line, name=value; name=value.  "
                "The node runs once per row; each row gets its own output port."));
     rowsEdit = new QPlainTextEdit;
+    rowsEdit->setTabChangesFocus(true);      // Tab moves on; a row has no tab in it
     rowsEdit->setFixedHeight(58);
     setSheet(rowsEdit, fieldStyle);
     flow->addWidget(rowsEdit);
@@ -1999,6 +2000,7 @@ void PipelineDesignerPage::buildInspector()
     setSheet(loopRoundsEdit, fieldStyle);
     flow->addWidget(loopRoundsEdit);
     loopTableEdit = new QPlainTextEdit;
+    loopTableEdit->setTabChangesFocus(true);
     loopTableEdit->setFixedHeight(58);
     setSheet(loopTableEdit, fieldStyle);
     flow->addWidget(loopTableEdit);
