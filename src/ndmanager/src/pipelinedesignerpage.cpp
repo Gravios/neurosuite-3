@@ -26,6 +26,7 @@
 #include <QPlainTextEdit>
 #include <QFontDatabase>
 #include <QShortcut>
+#include <QUndoStack>
 #include <QTreeWidget>
 #include <QMap>
 #include <QMimeData>
@@ -1385,7 +1386,7 @@ static QList<PipelineNode> topoSort(const QList<PipelineNode>& nodes,
 // ═══════════════════════════════════════════════════════════════════════════
 
 PipelineDesignerPage::PipelineDesignerPage(QWidget* parent)
-    : QWidget(parent), nodes(graph.nodes), edges(graph.edges), loops(graph.loops)
+    : QWidget(parent), fileHeader(graph.header), nodes(graph.nodes), edges(graph.edges), loops(graph.loops)
 {
     setObjectName(QStringLiteral("PipelineDesignerPage"));
 
@@ -1436,8 +1437,35 @@ PipelineDesignerPage::PipelineDesignerPage(QWidget* parent)
     clearBtnPtr = clearBtn;
     connect(clearBtn, &QPushButton::clicked, this, &PipelineDesignerPage::onClear);
 
+    // Undo / Redo: the steps the model records (every edit, Clear and a
+    // preset included).  Ctrl+Z in a field of the inspector stays the field's.
+    undoBtn = new QPushButton(tr("Undo"));
+    redoBtn = new QPushButton(tr("Redo"));
+    undoBtn->setObjectName(QStringLiteral("pipelineUndo"));
+    redoBtn->setObjectName(QStringLiteral("pipelineRedo"));
+    for (QPushButton* b : { undoBtn, redoBtn }) {
+        b->setFixedWidth(52);
+        setSheet(b,
+            "QPushButton{background:#1c2333;border:1px solid #2a3650;color:#cbd5e1;"
+            "font-size:11px;padding:3px 6px;border-radius:3px;}"
+            "QPushButton:hover{background:#263149;}"
+            "QPushButton:disabled{color:#4b5563;border-color:#1f2937;}");
+    }
+    connect(undoBtn, &QPushButton::clicked, this, [this]() { undo(); });
+    connect(redoBtn, &QPushButton::clicked, this, [this]() { redo(); });
+    auto* undoKey = new QShortcut(QKeySequence::Undo, this);
+    auto* redoKey = new QShortcut(QKeySequence::Redo, this);
+    undoKey->setContext(Qt::WidgetWithChildrenShortcut);
+    redoKey->setContext(Qt::WidgetWithChildrenShortcut);
+    connect(undoKey, &QShortcut::activated, this, [this]() { undo(); });
+    connect(redoKey, &QShortcut::activated, this, [this]() { redo(); });
+    connect(graph.history(), &QUndoStack::indexChanged, this, [this]() { refreshHistoryButtons(); });
+    connect(&graph, &PipelineGraph::restored, this, [this](int kind) { onGraphRestored(kind); });
+
     tbox->addWidget(presetLabel);
     tbox->addWidget(presetCombo);
+    tbox->addWidget(undoBtn);
+    tbox->addWidget(redoBtn);
     tbox->addWidget(clearBtn);
 
     // View: fit the graph, and the zoom (a click on it = 100 %).
@@ -2422,7 +2450,7 @@ void PipelineDesignerPage::setPrograms(const QList<ProgramInformation>& programs
     clearGraphToRoot();
 }
 
-void PipelineDesignerPage::clearGraphToRoot()
+void PipelineDesignerPage::clearGraphToRoot(bool startAnew)
 {
     nodes.clear();
     edges.clear();
@@ -2446,7 +2474,7 @@ void PipelineDesignerPage::clearGraphToRoot()
     nodes.append(root);
 
     if (canvas) canvas->update();
-    resetGraph();
+    if (startAnew) resetGraph();
     applyPending = false;
     unsaved = false;
     planEdited = false;
@@ -2641,7 +2669,7 @@ void PipelineDesignerPage::onClear()
     // edit, so flag it after clearGraphToRoot resets the state.
     if (!mayEdit()) return;
     const bool confirmed = editConfirmed;
-    clearGraphToRoot();
+    clearGraphToRoot(/*startAnew=*/false); // an edit: Undo brings the graph back
     editConfirmed = confirmed;             // asked once, not again for the next edit
     onGraphModified();
 }
@@ -3039,6 +3067,7 @@ void PipelineDesignerPage::applyLockState()
                         static_cast<QWidget*>(inspEnabled), static_cast<QWidget*>(palette),
                         static_cast<QWidget*>(presetCombo), static_cast<QWidget*>(clearBtnPtr) })
         if (w) w->setEnabled(!locked);
+    refreshHistoryButtons();
     if (locked != lockShown) {
         lockShown = locked;
         if (locked)
@@ -3047,6 +3076,72 @@ void PipelineDesignerPage::applyLockState()
         else if (noticeLabel && noticeLabel->text().startsWith(tr("The pipeline is running")))
             showNotice(QString(), false, 0);
     }
+}
+
+// ── History: undo and redo ──────────────────────────────────────────────────
+// The model records a step per edit (commitGraph).  Undo and Redo put the
+// state before or after a step back; the views then show the lists anew.  A
+// step that changed the plan is an edit of the plan: it asks the guard (the
+// run lock, the question of a partly run pipeline).  A step of the layout
+// (a move, the top-down switch) does not.
+
+bool PipelineDesignerPage::undo()
+{
+    const PipelineGraph::Change kind = graph.undoKind();
+    if (kind == PipelineGraph::None) return false;
+    if (kind == PipelineGraph::Plan && !mayEdit()) return false;
+    graph.history()->undo();
+    return true;
+}
+
+bool PipelineDesignerPage::redo()
+{
+    const PipelineGraph::Change kind = graph.redoKind();
+    if (kind == PipelineGraph::None) return false;
+    if (kind == PipelineGraph::Plan && !mayEdit()) return false;
+    graph.history()->redo();
+    return true;
+}
+
+QString PipelineDesignerPage::historyLine() const
+{
+    const QUndoStack* h = graph.history();
+    return QStringLiteral("%1/%2 undo='%3' redo='%4'").arg(h->index()).arg(h->count())
+        .arg(h->undoText(), h->redoText());
+}
+
+void PipelineDesignerPage::onGraphRestored(int kind)
+{
+    // the lists are those of another moment: nothing held about them stands
+    if (canvas) {
+        canvas->setVertical(graph.vertical);
+        const QString selected = canvas->selectedNodeId();
+        bool there = false;
+        for (const PipelineNode& n : std::as_const(nodes)) if (n.id == selected) there = true;
+        if (!there) canvas->resetInteraction();
+        canvas->reserveIds();
+    }
+    if (verticalBtn) verticalBtn->setChecked(graph.vertical);
+    bool inspectedThere = false;
+    for (const PipelineNode& n : std::as_const(nodes)) if (n.id == inspectedId) inspectedThere = true;
+    if (inspectedThere) populateInspector(inspectedId);
+    else { inspectedId.clear(); clearInspector(); }
+    if (canvas) canvas->update();
+    // and it is an edit: unsaved, and for the plan the run's marks no longer hold
+    if (kind == PipelineGraph::Plan) onGraphModified();
+    else onLayoutModified();
+}
+
+void PipelineDesignerPage::refreshHistoryButtons()
+{
+    if (!undoBtn || !redoBtn) return;
+    const QUndoStack* h = graph.history();
+    const bool locked = runLocked();
+    // a step of the layout can be taken back while the pipeline runs
+    undoBtn->setEnabled(h->canUndo() && (!locked || graph.undoKind() == PipelineGraph::Layout));
+    redoBtn->setEnabled(h->canRedo() && (!locked || graph.redoKind() == PipelineGraph::Layout));
+    undoBtn->setToolTip(h->canUndo() ? tr("Undo: %1  (Ctrl+Z)").arg(h->undoText()) : tr("Nothing to undo"));
+    redoBtn->setToolTip(h->canRedo() ? tr("Redo: %1  (Ctrl+Shift+Z)").arg(h->redoText()) : tr("Nothing to redo"));
 }
 
 // ── Running the pipeline from the tab ───────────────────────────────────────
@@ -3684,6 +3779,10 @@ bool PipelineDesignerPage::editLinked(const QString& op, QString* error)
          || op.startsWith(QLatin1String("follow:"))) && !mayEdit())
         return fail(runLocked() ? tr("%1: the pipeline is running; it cannot be edited").arg(op)
                                 : tr("%1: not made (the question was answered no)").arg(op));
+    if (op == QLatin1String("clear")) {    // the Clear button
+        onClear();
+        return true;
+    }
     if (op.startsWith(QLatin1String("unguarded:"))) {
         // For the model's test only: a value written without asking the guard,
         // as a way to edit that forgot it would.  The model must count it.
@@ -4383,6 +4482,7 @@ bool PipelineDesignerPage::loadPipelineFile(const QString& path, QString* error)
         lastFailedLoad.clear();
         currentFile = QFileInfo(path).absoluteFilePath();
         fileHeader  = leadingComment(path);
+        resetGraph();                      // the state to start from has this header
         if (canvas) canvas->fitToGraph();
         unsaved = false;
     planEdited = false;

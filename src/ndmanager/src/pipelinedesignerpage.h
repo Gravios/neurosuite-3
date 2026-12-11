@@ -424,7 +424,9 @@ public:
      *  user starts from a clean slate with just the orchestrator entry,
      *  not a graph pre-populated from the YAML's parameter-only
      *  programs: block. */
-    void clearGraphToRoot();
+    /** Back to just the root.  startAnew: as after a load (history dropped);
+     *  otherwise an edit like any other, which Undo takes back. */
+    void clearGraphToRoot(bool startAnew = true);
 
     /** Serialise the current graph to a YAML pipeline file at @p path.
      *  Schema: { nodes: [{id, type, pos, enabled, params{}}],
@@ -496,6 +498,12 @@ public:
     // ── Editing while the pipeline runs, or after part of it ran ─────────
     /** A run of the pipeline is going (and not paused at a gate): the
      *  pipeline cannot be edited.  Nodes can still be moved. */
+    /** Take back the last edit, or make it again.  An edit of the plan asks
+     *  the guard as any other edit does; false when refused or none is left. */
+    bool undo();
+    bool redo();
+    /** "<steps taken back from>/<steps> undo='..' redo='..'" (for tests). */
+    QString historyLine() const;
     /** The model of the pipeline (its record of edits; for tests). */
     const PipelineGraph& model() const { return graph; }
     bool runLocked() const;
@@ -676,7 +684,7 @@ private:
     QString             currentFile;
     /** The comment lines a loaded pipeline file starts with (a template's
      *  explanation, a user's notes): written back at the top by a save. */
-    QStringList         fileHeader;
+    QStringList&        fileHeader;    ///< the model's header (it comes back with an undone Clear)
 
     // canvas
     PipelineCanvas* canvas;
@@ -709,6 +717,10 @@ private:
     void applyLockState();
     void revertInspector();
     QPushButton* clearBtnPtr = nullptr;
+    QPushButton* undoBtn = nullptr;
+    QPushButton* redoBtn = nullptr;
+    void onGraphRestored(int kind);
+    void refreshHistoryButtons();
     QPushButton* runBtn = nullptr;
     class QPlainTextEdit* console = nullptr;
     QLabel*      consoleTitle = nullptr;

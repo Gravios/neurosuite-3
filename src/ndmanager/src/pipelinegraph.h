@@ -87,6 +87,7 @@ struct PipelineState {
     QList<PipelineEdge> edges;
     QList<PipelineLoop> loops;
     bool vertical = false;        ///< drawn top-down
+    QStringList header;           ///< the file's leading comment: carried with a state, not compared
 
     /** The same plan: all that ndm_start reads (not positions, not the
      *  direction, not the bookkeeping of the Plugins list). */
@@ -113,6 +114,7 @@ public:
     QList<PipelineEdge> edges;
     QList<PipelineLoop> loops;
     bool vertical = false;
+    QStringList header;
 
     /** An edit of this kind is about to be made, and may be (the guard passed). */
     void announce(Change kind);
@@ -129,6 +131,9 @@ public:
 
     /** The steps of history (undo / redo). */
     QUndoStack* history() const { return stack; }
+    /** The kind of the step Undo would take back, or Redo make again (None: there is none). */
+    Change undoKind() const;
+    Change redoKind() const;
     /** Put a state back (a step of history does this); emits restored(). */
     void restore(const PipelineState& state, Change kind);
 

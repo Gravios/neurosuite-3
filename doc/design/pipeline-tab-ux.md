@@ -114,7 +114,7 @@ gives the stage, the command to go on and every step's status, also as `--json`.
 
 | # | Feature | Size |
 |---|---|---|
-| D1 | **Undo / redo** (`QUndoStack`) for every edit, including Clear. | M |
+| D1 | *(done 2026-12-11)* **Undo / redo** (`QUndoStack`) for every edit, including Clear. | M |
 | D2 | **Multi-select** (rubber band, Shift+click), copy / paste / duplicate, move together. | M |
 | D3 | **Tidy**: layered left-to-right layout from the graph, loops kept together. | M |
 | D4 | **Check while editing**: `ndm_pipeline.py check` after each edit (debounced); problems in a list, a click selects the node. | S |

@@ -1,6 +1,6 @@
 # Pipeline tab: how the code is laid out, and where it is going
 
-Status: **in progress** (begun 2026-12-11). Step 1 is built; the others are the plan.
+Status: **in progress** (begun 2026-12-11). Steps 1 and 2 are built; the others are the plan.
 
 The Pipeline tab of ndmanager grew as one file (`pipelinedesignerpage.cpp`, about 4700 lines,
 two classes). Most of the faults found in pipeline audit 8 (2026-12-11; its feature gaps are section E of [`pipeline-tab-ux.md`](pipeline-tab-ux.md)) had one of
@@ -18,7 +18,7 @@ This note records the parts the code is being taken into, so that each of those 
 | # | Part | File | State |
 |---|---|---|---|
 | 1 | **The model**: the nodes, edges and loops, and the record of every edit | `pipelinegraph.h/.cpp` | built (step 1) |
-| 2 | **History**: undo and redo from the model's record | `pipelinegraph.cpp`, the page | planned (step 2) |
+| 2 | **History**: undo and redo from the model's record | `pipelinegraph.cpp`, the page | built (step 2) |
 | 3 | **The run**: start, stop, the log, `ndm status`, as a state machine (idle, running, paused, failed, finished) | `pipelinerun.h/.cpp` | planned |
 | 4 | **Saved or not** from the model (the plan and the layout against what was saved), in place of the flags | the model | planned |
 | 5 | **The views**: canvas, inspector, console, palette as widgets of their own that talk to 1 and 3 only | one file each | planned |
@@ -54,7 +54,9 @@ A load and Clear call `reset()`: the lists as they are become the state to start
 ## Order
 
 1. The model (built). No behaviour changes.
-2. History: Undo and Redo, from the steps the model already records.
+2. History (built): Undo and Redo, from the steps the model records. A step holds the state
+   before and after the edit (the graph is small), so nothing has to say how to reverse an edit;
+   `restored()` tells the page to show the lists anew. A step of the plan asks `mayEdit()`.
 3. Saved-or-not from the model (part 4): an undo back to the saved state is then "saved" again.
 4. The run controller (part 3).
 5. The views apart (part 5), then parts 6 and 7.

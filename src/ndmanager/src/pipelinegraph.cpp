@@ -136,6 +136,7 @@ PipelineState PipelineGraph::state() const
     s.edges = edges;
     s.loops = loops;
     s.vertical = vertical;
+    s.header = header;
     return s;
 }
 
@@ -167,6 +168,16 @@ PipelineGraph::Change PipelineGraph::commit()
     return kind;
 }
 
+PipelineGraph::Change PipelineGraph::undoKind() const
+{
+    return stack->canUndo() ? Change(stack->command(stack->index() - 1)->id()) : None;
+}
+
+PipelineGraph::Change PipelineGraph::redoKind() const
+{
+    return stack->canRedo() ? Change(stack->command(stack->index())->id()) : None;
+}
+
 void PipelineGraph::reset()
 {
     last = state();
@@ -181,6 +192,7 @@ void PipelineGraph::restore(const PipelineState& s, Change kind)
     edges = s.edges;
     loops = s.loops;
     vertical = s.vertical;
+    header = s.header;
     last = s;
     open = None;
     emit restored(int(kind));

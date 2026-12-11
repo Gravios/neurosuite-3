@@ -142,6 +142,7 @@ int main(int argc, char **argv)
                        << "                          help:<node>.<param> (a field's hover help)\n"
                        << "                          run  run:nowait  stop  wait  console  marks (Run Pipeline)\n"
                        << "                          lock  answer:yes|no  plugin:<type>.<p>=<v>  pause:<ms>  model\n"
+                       << "                          undo  redo  history\n"
                        << "                             (editing a pipeline that runs or has run)\n"
                        << "  --data-management file [action ...]  the Data management page without a window:\n"
                        << "                          the session's directory structure, then each action\n"
@@ -325,6 +326,16 @@ int main(int argc, char **argv)
                         page.refreshRunStatus(true);
                         out << "running: " << page.runningNodes().join(QLatin1Char(' ')) << "\n";
                     }
+                    continue;
+                }
+                if (op == QLatin1String("undo") || op == QLatin1String("redo") || op == QLatin1String("history")) {
+                    // a step of history taken back or made again (false: refused, or none left)
+                    if (op != QLatin1String("history")) {
+                        page.refreshRunStatus(true);
+                        const bool done = op == QLatin1String("undo") ? page.undo() : page.redo();
+                        out << op << ": " << (done ? "done" : "not done") << "\n";
+                    }
+                    out << "history: " << page.historyLine() << "\n";
                     continue;
                 }
                 if (op == QLatin1String("model")) {

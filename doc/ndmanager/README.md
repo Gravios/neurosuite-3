@@ -808,6 +808,21 @@ file.
 without a window: start the run (and wait for its end), the nodes with a running step, stop it,
 what the console shows.
 
+### Undo and Redo
+
+**Undo** and **Redo** in the toolbar (Ctrl+Z, Ctrl+Shift+Z) take back and make again the edits
+of the graph, one step per edit: a value, a connection, a node added or deleted, a move, the
+Top-down switch. An edit that changes several values at once is one step: a profile, a value
+that the nodes behind followed, a preset, **Clear** (Undo brings the graph and the file's leading
+comment back). The buttons' tooltips name the step (`Undo: n4 thresholdFactor`).
+
+- In a field of the inspector, Ctrl+Z is the field's own undo of what is being typed; click the
+  canvas (or use the button) for the graph's.
+- Taking back a step that changed the pipeline is an edit of the pipeline: refused while it runs,
+  asked about on a pipeline that has run in part. A moved node can be taken back at any time.
+- The steps are kept until another pipeline is loaded (200 at most); saving keeps them. After an
+  Undo back to what was saved the tab still counts as changed.
+
 ### Editing while the pipeline runs, or after part of it ran
 
 While the pipeline is running, it is **locked**: parameters, the Enabled

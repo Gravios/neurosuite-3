@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [Pipeline tab: Undo and Redo](#2026-12-10--pipeline-tab-undo-and-redo) |
 | 2026-12-10 | [Pipeline tab: the graph in a model of its own that records every edit (PipelineGraph)](#2026-12-10--pipeline-tab-the-graph-in-a-model-of-its-own-that-records-every-edit-pipelinegraph) |
 | 2026-12-10 | [Design notes: what is history since ndm_start runs pipeline files only; the gaps audit 8 saw](#2026-12-10--design-notes-what-is-history-since-ndm_start-runs-pipeline-files-only-the-gaps-audit-8-saw) |
 | 2026-12-10 | [Pipeline tab: Run Pipeline asks before running with an unsaved session file](#2026-12-10--pipeline-tab-run-pipeline-asks-before-running-with-an-unsaved-session-file) |
@@ -620,6 +621,18 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — Pipeline tab: Undo and Redo
+
+- **Undo and Redo** in the Pipeline tab (toolbar buttons, Ctrl+Z, Ctrl+Shift+Z): one step per
+  edit of the graph — a value, a connection, a node added or deleted, a move, the Top-down
+  switch. A profile, a followed value, a preset and **Clear** are one step each; Undo of Clear
+  brings the graph and the file's leading comment back. The tooltips name the step.
+- Taking back a step that changed the pipeline is an edit of it: refused while the pipeline
+  runs, asked about on one that has run in part. A moved node can be taken back at any time.
+- `ndmanager --pipeline-links FILE ... undo | redo | history | clear`.
+- Test: `test_pipeline_undo.py` (10 checks, 2 of them negative controls).
+
 
 ## 2026-12-10 — Pipeline tab: the graph in a model of its own that records every edit (PipelineGraph)
 
