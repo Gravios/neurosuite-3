@@ -10,6 +10,10 @@ the guard (ndmanager --pipeline-links FILE ... model).
   - a moved node and the top-down switch are edits of the layout, not of the
     plan (NEGATIVE CONTROL for the above);
   - NEGATIVE CONTROL: setting a parameter to the value it has records nothing;
+  - saved or not is the graph against what its file holds, not a flag: a
+    moved node is a change of the layout, a value changed a change of the
+    plan, and going back (the old value, the old place, Undo) is saved again;
+    after a save the saved state is the new one;
   - none of these edits was made without asking the guard (unannounced=0);
     NEGATIVE CONTROL: one that is (the test's own `unguarded:`) is counted.
 
@@ -59,7 +63,7 @@ def main():
         def model(*ops):
             r = subprocess.run([nd, "--pipeline-links", "rat01.ndm.default.pipeline", *ops], capture_output=True,
                                text=True, env=env, cwd=d, timeout=120)
-            got = [tuple(int(x) for x in re.findall(r"=(\d+)", line)) for line in r.stdout.splitlines()
+            got = [tuple(int(x) for x in re.findall(r"=(\d+)", line)[:3]) for line in r.stdout.splitlines()
                    if line.startswith("model: ")]
             return got, r.stdout + r.stderr
 
@@ -86,6 +90,25 @@ def main():
         got, out = model("set:n2.thresholdFactor=1.3", "model", "move:n5=1080,40", "model")
         check("NEGATIVE CONTROL: a parameter set to the value it has, and a node moved to where it is, record nothing",
               got == [(0, 0, 0), (0, 0, 0)], out)
+
+        # ── saved or not, from the model ──
+        own = "save:" + os.path.join(d, "rat01.ndm.default.pipeline")
+        _, out = model("model", "move:n5=900,300", "model", "set:n2.thresholdFactor=1.5", "model",
+                       "set:n2.thresholdFactor=1.3", "model", "move:n5=1080,40", "model")
+        saved = re.findall(r"saved=(\w+)", out)
+        check("saved or not is the graph against its file: as loaded yes, a moved node 'layout', a value changed no",
+              saved[:3] == ["yes", "layout", "no"], out)
+        check("the old value typed again is the layout change only; the node moved back is saved again",
+              saved[3:] == ["layout", "yes"], out)
+        _, out = model("set:n2.thresholdFactor=1.5", "connect:n4>n5", "model", "undo", "undo", "model")
+        saved = re.findall(r"saved=(\w+)", out)
+        check("Undo back to the pipeline as loaded is saved again", saved == ["no", "yes"], out)
+        keep = open(os.path.join(d, "rat01.ndm.default.pipeline")).read()
+        _, out = model("set:n2.thresholdFactor=1.5", own, "model", "undo", "model", "redo", "model")
+        saved = re.findall(r"saved=(\w+)", out)
+        open(os.path.join(d, "rat01.ndm.default.pipeline"), "w").write(keep)
+        check("after a save the saved state is the new one: Undo from it is unsaved (NEGATIVE CONTROL), Redo saved",
+              saved == ["yes", "no", "yes"], out)
 
         got, out = model("unguarded:n2.thresholdFactor=9", "model")
         check("NEGATIVE CONTROL: an edit of the plan made without asking the guard is counted, and said",

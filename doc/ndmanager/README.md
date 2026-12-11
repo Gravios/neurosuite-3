@@ -824,8 +824,10 @@ comment back). The buttons' tooltips name the step (`Undo: n4 thresholdFactor`).
   canvas (or use the button) for the graph's.
 - Taking back a step that changed the pipeline is an edit of the pipeline: refused while it runs,
   asked about on a pipeline that has run in part. A moved node can be taken back at any time.
-- The steps are kept until another pipeline is loaded (200 at most); saving keeps them. After an
-  Undo back to what was saved the tab still counts as changed.
+- The steps are kept until another pipeline is loaded (200 at most); saving keeps them.
+- Saved or not is the graph compared with its file. Going back to what was saved, by Undo or by
+  typing the old value, is saved again: nothing to save, and the marks of the run are shown again
+  (an edit of the pipeline hides them, since they are of the plan that ran).
 
 ### Editing while the pipeline runs, or after part of it ran
 

@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [Pipeline tab: saved or not is the graph against its file, not a flag](#2026-12-10--pipeline-tab-saved-or-not-is-the-graph-against-its-file-not-a-flag) |
 | 2026-12-10 | [NumPy, PyYAML and SciPy: installed with the dependencies, looked for at configure time and before a step](#2026-12-10--numpy-pyyaml-and-scipy-installed-with-the-dependencies-looked-for-at-configure-time-and-before-a-step) |
 | 2026-12-10 | [Pipeline tab: Undo and Redo](#2026-12-10--pipeline-tab-undo-and-redo) |
 | 2026-12-10 | [Pipeline tab: the graph in a model of its own that records every edit (PipelineGraph)](#2026-12-10--pipeline-tab-the-graph-in-a-model-of-its-own-that-records-every-edit-pipelinegraph) |
@@ -622,6 +623,19 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — Pipeline tab: saved or not is the graph against its file, not a flag
+
+- **Saved or not is the graph compared with its file**, in place of two flags that edits set
+  (`unsaved`, `planEdited`: 22 places). Going back to what was saved — by Undo, or the old value
+  typed again, or a node moved back — is saved again: nothing to save, and the marks of the run
+  come back (an edit of the pipeline hides them).
+- A value carried from a plugin's page onto the nodes now hides the run's marks as any other
+  edit of the pipeline does (it marked the file unsaved but left the marks of the old plan).
+- `ndmanager --pipeline-links FILE ... model` also prints `saved=yes|layout|no` and `marks=<n>`.
+- Tests: four checks in `test_pipeline_graph_model.py`, two in `test_pipeline_undo.py` (two of
+  the six are negative controls).
+
 
 ## 2026-12-10 — NumPy, PyYAML and SciPy: installed with the dependencies, looked for at configure time and before a step
 

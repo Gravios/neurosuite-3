@@ -1912,7 +1912,7 @@ void PipelineDesignerPage::applyRunStatus(const QByteArray& json)
         if (lock.value(QStringLiteral("state")).toString() == QLatin1String("alive"))
             lockPid = lock.value(QStringLiteral("pid")).toString().toLongLong();
     }
-    if (planEdited) {
+    if (graph.planUnsaved()) {
         // The graph on screen is not the file the run was made from: no marks
         // (the stage line says so).  A run that began meanwhile still locks.
         if (!sessions.isEmpty()) {
@@ -2475,10 +2475,8 @@ void PipelineDesignerPage::clearGraphToRoot(bool startAnew)
 
     if (canvas) canvas->update();
     if (startAnew) resetGraph();
+    else editConfirmed = false;
     applyPending = false;
-    unsaved = false;
-    planEdited = false;
-    editConfirmed = false;
     refreshApplyState();
 }
 
@@ -2542,7 +2540,6 @@ void PipelineDesignerPage::onLayoutModified()
     // does not.  The run's marks hold, and the run is still followed.
     commitGraph();
     applyPending = true;
-    unsaved = true;
     refreshApplyState();
     emit graphModified();
 }
@@ -2551,11 +2548,13 @@ void PipelineDesignerPage::onGraphModified()
 {
     commitGraph();
     applyPending = true;
-    unsaved = true;
-    planEdited = true;
     // The marks belong to the plan of the saved file.  The graph on screen is
     // another plan now: say so instead of showing marks that may not hold.
-    if (!runState.isEmpty() || (stageBar && stageBar->isVisible())) {
+    // An edit that brings the saved plan back (an Undo, the old value typed
+    // again) brings the marks back.
+    if (!graph.planUnsaved()) {
+        refreshRunStatus();
+    } else if (!runState.isEmpty() || (stageBar && stageBar->isVisible())) {
         runState.clear();
         if (canvas) canvas->setRunState(runState);
         stageGateNode.clear();
@@ -2612,11 +2611,9 @@ bool PipelineDesignerPage::setProgramParameter(const QString& type, const QStrin
         }
     }
     if (!changed) return false;
-    commitGraph();
-    unsaved = true;
     if (inspected) populateInspector(inspectedId);
     if (canvas) canvas->update();
-    emit graphModified();
+    onGraphModified();                     // recorded; the run's marks are of another plan now
     return true;
 }
 
@@ -3035,7 +3032,15 @@ PipelineGraph::Change PipelineDesignerPage::commitGraph()
 void PipelineDesignerPage::resetGraph()
 {
     graph.vertical = canvas && canvas->isVertical();
-    graph.reset();
+    graph.reset();                         // and it is what the file holds (or will: a new graph)
+    editConfirmed = false;
+}
+
+void PipelineDesignerPage::graphSaved()
+{
+    commitGraph();                         // what was written is what is recorded
+    graph.markSaved();
+    editConfirmed = false;
 }
 
 void PipelineDesignerPage::revertInspector()
@@ -3221,7 +3226,7 @@ bool PipelineDesignerPage::startRun(QString* error)
     if (runGoing()) return fail(tr("The run started here is still going."));
     QString dir, stem, name, why;
     if (!runPlace(&dir, &stem, &name, &why)) return fail(why);
-    if (unsaved) return fail(tr("The pipeline has changes that are not saved: save it first."));
+    if (graph.unsaved()) return fail(tr("The pipeline has changes that are not saved: save it first."));
     const QString tool = QStandardPaths::findExecutable(QStringLiteral("ndm_start"));
     if (tool.isEmpty()) return fail(tr("ndm_start was not found on PATH (it is installed with the ndmanager plugins)."));
     const QString log = runLogFile();
@@ -3376,7 +3381,7 @@ void PipelineDesignerPage::onRun()
         return;
     }
     // what is on screen is what runs: saved first
-    if (unsaved || currentFile.isEmpty()) emit savePipelineRequested();
+    if (graph.unsaved() || currentFile.isEmpty()) emit savePipelineRequested();
     // ... of the pipeline.  The session file (channel groups, sampling rate,
     // the plugins' pages) is read by the run as it was last saved.
     if (sessionModified && sessionModified()
@@ -3875,9 +3880,7 @@ bool PipelineDesignerPage::editLinked(const QString& op, QString* error)
     } else {
         return fail(tr("%1: not an edit").arg(op));
     }
-    commitGraph();
-    unsaved = true;
-    planEdited = true;
+    onGraphModified();                     // recorded, as an edit made in the window is
     for (const QString& f : std::as_const(followed)) if (error) *error += QStringLiteral("set: ") + f + QLatin1Char('\n');
     return true;
 }
@@ -3968,7 +3971,6 @@ bool PipelineDesignerPage::moveNode(const QString& id, const QPointF& to)
             n.pos = QPointF(qMax(0.0, to.x()), qMax(0.0, to.y()));
             if (canvas && canvas->snaps()) n.pos = PipelineCanvas::snapped(n.pos);
             commitGraph();
-            unsaved = true;
             return true;
         }
     return false;
@@ -4349,7 +4351,7 @@ bool PipelineDesignerPage::savePipelineFile(const QString& path, QString* error,
 {
     // Edits made before a run began (in a terminal, say) are not written
     // under it: the run reads the file step by step.  A moved node is.
-    if (markSaved && planEdited && runLocked() && QFileInfo(path) == QFileInfo(currentFile)) {
+    if (markSaved && graph.planUnsaved() && runLocked() && QFileInfo(path) == QFileInfo(currentFile)) {
         if (error) *error = tr("The pipeline is running: the edits can be saved when the run ends or pauses "
                                "at a gate (or under another name with Save As).");
         return false;
@@ -4463,11 +4465,7 @@ bool PipelineDesignerPage::savePipelineFile(const QString& path, QString* error,
         showNotice(QString());
     }
     if (markSaved) {
-        unsaved = false;
-    planEdited = false;
-    editConfirmed = false;
-        planEdited = false;
-        editConfirmed = false;
+        graphSaved();
         currentFile = QFileInfo(path).absoluteFilePath();
         refreshRunStatus();
     }
@@ -4484,11 +4482,6 @@ bool PipelineDesignerPage::loadPipelineFile(const QString& path, QString* error)
         fileHeader  = leadingComment(path);
         resetGraph();                      // the state to start from has this header
         if (canvas) canvas->fitToGraph();
-        unsaved = false;
-    planEdited = false;
-    editConfirmed = false;
-        planEdited = false;
-        editConfirmed = false;
         refreshRunStatus();
     }
     else    lastFailedLoad = QFileInfo(path).absoluteFilePath();
@@ -4772,9 +4765,6 @@ bool PipelineDesignerPage::readPipelineFile(const QString& path, QString* error)
     if (canvas) canvas->update();
     resetGraph();
     applyPending = false;
-    unsaved = false;
-    planEdited = false;
-    editConfirmed = false;
     refreshApplyState();
 
     QStringList warnings;

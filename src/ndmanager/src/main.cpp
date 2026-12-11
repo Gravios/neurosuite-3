@@ -343,7 +343,9 @@ int main(int argc, char **argv)
                     // and edits of the plan that went around the guard (should be 0)
                     const PipelineGraph& g = page.model();
                     out << "model: plan=" << g.planEdits() << " layout=" << g.layoutEdits()
-                        << " unannounced=" << g.unannounced() << "\n";
+                        << " unannounced=" << g.unannounced()
+                        << " saved=" << (!g.unsaved() ? "yes" : g.planUnsaved() ? "no" : "layout")
+                        << " marks=" << page.markedNodes() << "\n";
                     continue;
                 }
                 if (op.startsWith(QLatin1String("pause:"))) {     // let time pass (a run begun elsewhere)

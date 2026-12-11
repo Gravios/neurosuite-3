@@ -178,9 +178,15 @@ PipelineGraph::Change PipelineGraph::redoKind() const
     return stack->canRedo() ? Change(stack->command(stack->index())->id()) : None;
 }
 
+void PipelineGraph::markSaved()
+{
+    saved = last;
+}
+
 void PipelineGraph::reset()
 {
     last = state();
+    saved = last;
     open = None;
     nPlan = nLayout = nUnannounced = 0;
     stack->clear();

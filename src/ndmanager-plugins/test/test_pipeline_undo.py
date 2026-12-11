@@ -11,6 +11,8 @@
     comment back;
   - while the pipeline runs, a step of the plan is not taken back;
     NEGATIVE CONTROL: a moved node is;
+  - an edit of the plan hides the run's marks, and Undo back to the plan
+    that ran shows them again; NEGATIVE CONTROL: a moved node leaves them;
   - on a pipeline that has run, taking back a step of the plan is asked
     about first, as any edit is; answered no, it is not taken back.
 
@@ -18,6 +20,7 @@ Needs the ndmanager binary (NDMANAGER_BIN, set by ctest, else on PATH) and
 Qt's offscreen platform; SKIPPED without them.
 """
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -148,6 +151,20 @@ def main():
         check("on a pipeline that has run, taking back a step of the plan is asked about; answered no, it stays",
               t["did"] == ["undo: not done"] and t["hz"] == "700" and len(t["lock"]) == 2
               and t["lock"][0].endswith("asked=0") and t["lock"][1].endswith("asked=1"), t)
+
+        # ── the run's marks follow the plan ──
+        s = session("d")
+        r = subprocess.run([nd, "--pipeline-links", "rat01.ndm.default.pipeline", "run", "lock", "model",
+                            "answer:yes", "set:n2.highPassHz=700", "model", "undo", "lock", "model"],
+                           capture_output=True, text=True, env=base_env, cwd=s, timeout=240).stdout
+        marks = [int(x) for x in re.findall(r"marks=(\d+)", r)]
+        check("an edit of the plan hides the run's marks (they are of another plan); Undo back to it shows them again",
+              len(marks) == 3 and marks[0] > 0 and marks[1] == 0 and marks[2] == marks[0], r)
+        r = subprocess.run([nd, "--pipeline-links", "rat01.ndm.default.pipeline", "lock", "model",
+                            "move:n3=900,300", "lock", "model"],
+                           capture_output=True, text=True, env=base_env, cwd=s, timeout=240).stdout
+        marks = [int(x) for x in re.findall(r"marks=(\d+)", r)]
+        check("NEGATIVE CONTROL: a moved node leaves the marks", len(marks) == 2 and marks[0] > 0 and marks[1] == marks[0], r)
 
     print("OK (0 failures)" if not fails else f"FAILED ({fails} failures)")
     return 1 if fails else 0

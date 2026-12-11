@@ -18,6 +18,9 @@
  * without being announced is counted (unannounced()), which the tests hold
  * at zero - that is how a new way to edit is kept from going around the lock.
  *
+ * Saved or not is not a flag that edits set: it is the recorded state
+ * compared with the state the file holds (markSaved).
+ *
  * Plan and layout: the *plan* is what ndm_start runs (nodes, parameters,
  * edges, loops); the *layout* is how it is drawn (positions, direction).  A
  * change of layout alone is never locked and never makes a step stale.
@@ -125,6 +128,15 @@ public:
      *  the state to start from, and the history is dropped. */
     void reset();
 
+    /** The state recorded now is what the pipeline file holds (it was just
+     *  written, or just read).  reset() says so too. */
+    void markSaved();
+    /** The recorded state differs from the file: in what ndm_start runs
+     *  (planUnsaved), or at all (unsaved: also positions, the direction).
+     *  Going back to the saved state, by Undo or by hand, is saved again. */
+    bool unsaved() const { return !last.same(saved); }
+    bool planUnsaved() const { return !last.samePlan(saved); }
+
     PipelineState state() const;
     /** The state last recorded (by commit, reset, or a step of history). */
     const PipelineState& recorded() const { return last; }
@@ -150,6 +162,7 @@ signals:
 
 private:
     PipelineState last;
+    PipelineState saved;
     QUndoStack*   stack = nullptr;
     Change        open = None;
     int           nPlan = 0, nLayout = 0, nUnannounced = 0;

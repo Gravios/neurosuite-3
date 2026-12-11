@@ -579,11 +579,14 @@ public:
      *  the parameters edited in the inspector since the last Apply. */
     PipelineParamEdits editedParameterValues() const;
 
-    /** True when the graph has edits not yet written to a pipeline file:
-     *  set by any edit, cleared by a successful savePipelineFile and by
-     *  replacing the graph (load, setPrograms, clearGraphToRoot).  Apply
-     *  does not clear it — Apply does not write the file ndm_start reads. */
-    bool isModified() const { return unsaved; }
+    /** True when the graph differs from what its pipeline file holds (the
+     *  model compares; see pipelinegraph.h): after any edit, until a
+     *  successful savePipelineFile, a load, or going back to the saved state
+     *  (Undo).  Apply does not change it — Apply does not write the file
+     *  ndm_start reads. */
+    bool isModified() const { return graph.unsaved(); }
+    /** Nodes that carry a mark of the run (for tests). */
+    int markedNodes() const { return int(runState.size()); }
 
     /** Render the canvas at @p size into an image (headless checks). */
     QImage renderCanvas(const QSize& size);
@@ -676,10 +679,11 @@ private:
     PipelineGraph::Change commitGraph();
     /** The graph was loaded or cleared: the model starts anew from it. */
     void resetGraph();
+    /** The graph was written to its file. */
+    void graphSaved();
     /** Graph edited since the last Apply (drives the Apply button). */
     bool                applyPending = false;
     /** Graph edited since the last pipeline-file load / save. */
-    bool                unsaved = false;
     QString             lastFailedLoad;
     QString             currentFile;
     /** The comment lines a loaded pipeline file starts with (a template's
@@ -706,7 +710,6 @@ private:
     QPushButton* verticalBtn = nullptr;
     QString stageState;            ///< `ndm status`' stage: running, paused, failed, stopped, finished ...
     int     stageDone = 0;         ///< steps done
-    bool    planEdited = false;    ///< the pipeline itself differs from the file (not only its layout)
     bool    editConfirmed = false; ///< the question was answered yes for this state of the file
     bool    lockShown = false;
     qint64  lockPid = 0;           ///< the ndm_start that holds the run lock on this machine (`ndm status`)
