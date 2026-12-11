@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [Pipeline tab: a node offers every parameter of its plugin](#2026-12-10--pipeline-tab-a-node-offers-every-parameter-of-its-plugin) |
 | 2026-12-10 | [template: ndm_fiber-kit parameters of fiber-kit 0.106.2](#2026-12-10--template-ndm_fiber-kit-parameters-of-fiber-kit-01062) |
 | 2026-12-10 | [template: ndm_extractspikes supersample and interp](#2026-12-10--template-ndm_extractspikes-supersample-and-interp) |
 | 2026-12-10 | [ndm_start: a step is told the parameters of the steps before it](#2026-12-10--ndm_start-a-step-is-told-the-parameters-of-the-steps-before-it) |
@@ -587,6 +588,20 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — Pipeline tab: a node offers every parameter of its plugin
+
+Pipeline tab: a node now offers every parameter its plugin reads. Until now a
+new node listed only the parameters `templates/template.yaml` sets, not the
+ones it mentions commented out (35 parameters, among them the detection's
+`thresholdNoise`, `detectArms`, `recenterMode`, `dedupSamples`, the
+extraction's `supersample` and `interp`, the high-pass filter's `lowPassHz`);
+those start empty, which is the plugin's default. And a node of a pipeline
+file kept the parameter list of the day it was saved: it is now offered the
+parameters its plugin has gained since, empty. Loading and saving such a file
+does not change it, so its steps are not marked as changed.
+`ndmanager --pipeline-check` prints each node's parameters.
+
 
 ## 2026-12-10 — template: ndm_fiber-kit parameters of fiber-kit 0.106.2
 

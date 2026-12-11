@@ -107,6 +107,7 @@ int main(int argc, char **argv)
                        << "  --model file            start a new parameter file from the template file\n"
                        << "  --pipeline-check in out [png]  read the pipeline file in, draw it (to png),\n"
                        << "                          write it to out\n"
+                       << "                          and print each node's parameters\n"
                        << "                          (no window; the load warnings on stderr;\n"
                        << "                          exit 2 when ndm_pipeline.py check refuses out)\n"
                        << "  --pipeline-status file [png]  where the run of the pipeline file is, as the\n"
@@ -159,6 +160,11 @@ int main(int argc, char **argv)
             if (!message.isEmpty()) qWarning().noquote() << message;
             const QImage img = page.renderCanvas(QSize(1600, 900));
             if (img.isNull()) return 1;
+            // the parameters each node offers, one line per node, on stdout
+            {
+                QTextStream params(stdout);
+                for (const QString& line : page.nodeParameterLines()) params << line << "\n";
+            }
             // an optional third file: the drawing, as PNG
             if (i + 3 < n && args.at(i + 3).endsWith(QLatin1String(".png"), Qt::CaseInsensitive))
                 img.save(args.at(i + 3));

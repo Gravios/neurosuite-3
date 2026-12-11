@@ -9,8 +9,9 @@ parameters come from templates/template.yaml — its parameter entries, in
 template order, with the template's value and status — so the designer and
 the template cannot disagree.  This file adds what the template does not
 say: the palette label, tooltip and category of each plugin, in palette
-order, and for a few plugins template parameters that are commented out
-there but are worth showing in the designer.
+order.  A node offers every parameter of its block: those the template sets,
+with its value, and those it only mentions (commented out), empty -- the
+plugin's default -- unless META names one to start with the template's value.
 
 parametercatalog.inc is the parameter catalog the Plugins pages offer when a
 parameter is added: every parameter of every program block of the template,
@@ -52,8 +53,9 @@ NOT_IN_PALETTE = {
 }
 
 # (type, label, tooltip, category, startFlag, extra commented-out template
-#  parameters to show — a name, or (name, value) when the commented value is
-#  an example rather than the default — alias?)  — palette order within each
+#  parameters that start with a value — a name (the template's commented
+#  value), or (name, value) — every other commented-out one starts empty;
+#  alias?)  — palette order within each
 #  category.
 META = [
     # ── Orchestrator (root) ──
@@ -215,9 +217,13 @@ def render() -> str:
         if not alias:
             for name, value, status, commented in tpl[typ]:
                 if commented:
+                    # commented out in the template: the node offers it too.
+                    # Named in META, with the template's value (or META's);
+                    # otherwise empty, which is the plugin's default -- the
+                    # commented value is often an example, not the default.
                     if name not in shown:
-                        continue
-                    if shown[name] is not None:
+                        value = ""
+                    elif shown[name] is not None:
                         value = shown[name]
                 params.append(f"{{ {_c(name)}, {_c(value)}, {_c(status)} }}")
             missing = set(shown) - {n for n, *_ in tpl[typ]}

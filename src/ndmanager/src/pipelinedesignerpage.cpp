@@ -2595,6 +2595,18 @@ void PipelineDesignerPage::populateInspector(const QString& id)
     populateFlow(*node);
 }
 
+QStringList PipelineDesignerPage::nodeParameterLines() const
+{
+    QStringList lines;
+    for (const PipelineNode& n : nodes) {
+        QStringList ps;
+        for (const auto& pv : n.params)
+            ps << (pv.second.isEmpty() ? pv.first : pv.first + QLatin1Char('=') + pv.second);
+        lines << QStringLiteral("%1 %2: %3").arg(n.id, n.type, ps.join(QLatin1Char(' ')));
+    }
+    return lines;
+}
+
 void PipelineDesignerPage::clearInspector()
 {
     inspTitle->setText(tr("Select a node"));
@@ -2918,11 +2930,16 @@ bool PipelineDesignerPage::savePipelineFile(const QString& path, QString* error,
         out << "    pos: ["    << QString::number(n.pos.x(), 'f', 1)
             << ", "            << QString::number(n.pos.y(), 'f', 1) << "]\n";
         out << "    enabled: " << (n.enabled ? "true" : "false") << "\n";
-        if (n.params.isEmpty()) {
+        // a parameter offered on load (not in the file) and left empty is
+        // not written: the file, and its steps' digests, stay as they were
+        QVector<QPair<QString,QString>> written;
+        for (const auto& pv : n.params)
+            if (!(pv.second.isEmpty() && n.offeredParams.contains(pv.first))) written.append(pv);
+        if (written.isEmpty()) {
             out << "    params: {}\n";
         } else {
             out << "    params:\n";
-            for (const auto& pv : n.params) {
+            for (const auto& pv : written) {
                 out << "      " << yamlName(pv.first) << ": " << yamlQuote(pv.second) << "\n";
             }
         }
@@ -3132,6 +3149,18 @@ bool PipelineDesignerPage::readPipelineFile(const QString& path, QString* error)
             const QJsonArray kv = pv.toArray();
             if (kv.size() == 2)
                 n.params.append({ kv.at(0).toString(), kv.at(1).toString() });
+        }
+        // The plugin's parameters as they are now: one the file does not
+        // list (the file is older than the parameter) is offered too, empty.
+        // A node saved long ago otherwise keeps the list of that day.
+        if (const NdmScriptDef* def = ndmScriptDef(type)) {
+            QSet<QString> have;
+            for (const auto& pv : n.params) have.insert(pv.first);
+            for (const NdmParamDef& pd : def->params) {
+                if (have.contains(pd.name)) continue;
+                n.params.append({ pd.name, QString() });
+                n.offeredParams.insert(pd.name);
+            }
         }
         for (const QJsonValue& rv : o.value(QLatin1String("rows")).toArray()) {
             QVector<QPair<QString,QString>> row;

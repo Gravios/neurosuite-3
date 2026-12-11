@@ -481,6 +481,11 @@ The inspector has three sections, **Parameters**, **Run flow** and **Loop**. A c
 section's header folds it away or opens it again (▸ / ▾); what is folded stays so for every
 node and the next time ndmanager starts. *Release gate* stays visible whatever is folded.
 
+**Parameters** lists every parameter the node's plugin reads. A new node starts with the values
+`templates/template.yaml` sets; a parameter the template only mentions (commented out) starts empty,
+which is the plugin's default. A node of a pipeline file saved before its plugin had a parameter is
+offered that parameter too, empty; loading and saving such a file does not change it.
+
 The inspector's **Run flow** and **Loop** sections, under a node's parameters, say how `ndm_start` runs the
 node ([mode 1](../ndmanager-plugins/commands/ndm_start.md#modes)). Each node's own parameters
 reach its plugin, so two nodes of one plugin can differ (two *PCA* nodes, `stderiv` and

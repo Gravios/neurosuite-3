@@ -105,6 +105,11 @@ struct PipelineNode {
      *  Apply.  Apply pushes only these onto a plugin that is already in
      *  the Plugins tab.  Not saved in pipeline files. */
     QSet<QString> editedParams;
+    /** Parameters the plugin has now that the loaded file did not list for
+     *  this node: offered in the inspector, empty (the plugin's default).
+     *  One that is still empty is not written back, so loading and saving a
+     *  file does not change it (nor the digests of its steps). */
+    QSet<QString> offeredParams;
     /** Multi-node rows: the node runs once per row, each row's values
      *  overriding its parameters; empty = an ordinary node. */
     QVector<QVector<QPair<QString,QString>>> rows;
@@ -409,6 +414,10 @@ public:
     QString runStageText() const { return stageText; }
     /** "<node> r<round>:<status>" for every mark drawn, in node order. */
     QStringList runMarks() const;
+    /** One line per node, "<id> <type>: <name>[=<value>] ..." -- the
+     *  parameters the inspector offers (ndmanager --pipeline-check prints
+     *  them). */
+    QStringList nodeParameterLines() const;
 
     /** Read current graph back as an ordered ProgramInformation list.
      *  Emits nothing — purely a data accessor. */

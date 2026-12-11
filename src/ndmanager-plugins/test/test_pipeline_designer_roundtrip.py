@@ -210,6 +210,30 @@ def main():
         r = subprocess.run([nd, "--pipeline-check", src, out], capture_output=True, text=True, env=envp, timeout=120)
         check(r.returncode == 0 and "refuse" not in r.stderr, "NEGATIVE CONTROL: the good file saves with exit 0", r.stderr)
 
+        # a node saved before its plugin had a parameter: the parameter is offered (printed), and
+        # the file is not changed by loading and saving it
+        old = ("nodes:\n  - {id: n1, type: ndm_start}\n"
+               "  - {id: n2, type: ndm_extractspikes, params: {method: standard, gone: '7'}}\n"
+               "edges:\n  - {from: n1, to: n2}\nloops: []\n")
+        open(src, "w").write(old)
+        r = run(src, out)
+        line = next((l for l in r.stdout.split("\n") if l.startswith("n2 ndm_extractspikes:")), "")
+        names = line.split(": ", 1)[-1].split()
+        check(r.returncode == 0 and names[:2] == ["method=standard", "gone=7"] and "supersample" in names
+              and "noiseWindows" in names and "method" not in names[1:],
+              "a node of an older file is offered the parameters its plugin has now, after its own", line)
+        import yaml
+        saved = {n["id"]: n for n in yaml.safe_load(open(out))["nodes"]}
+        check(saved["n2"]["params"] == {"method": "standard", "gone": "7"},
+              "loaded and saved: the node's parameters in the file are as they were", str(saved["n2"].get("params")))
+        _, pa, _ = plan(src)
+        _, pb, _ = plan(out)
+        check(pa == pb and len(pa) == 1, "and its step is planned the same (the digest does not change)")
+        r = run(out, out2)
+        check(yaml.safe_load(open(out2))["nodes"] == yaml.safe_load(open(out))["nodes"], "saved again: the same")
+        full = next((l for l in r.stdout.split("\n") if l.startswith("n1 ndm_start:")), "")
+        check("suffixes" in full, "NEGATIVE CONTROL: a node with no parameters in the file gets the whole list", full)
+
         # NEGATIVE CONTROL
         open(src, "w").write(GRAPH.replace("['4.5', '3.5']", "['4.5', '3.0']"))
         _, p2, _ = plan(src)
