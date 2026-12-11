@@ -39,9 +39,10 @@ What the pass showed, still open:
    A node's subtitle shows `method`, not what tells these apart (the profile and its overrides).
 3. The loop table and the rows are typed as text (`n4.thresholdFactor = 4.5 | 3.5`,
    `method=standard; ...`). The node ids in the table (`n4`, `n12`) are not shown on the nodes.
-4. Parameters are plain text fields: no list of allowed values, no default shown (an empty
+4. *(partly done 2026-12-11: help on hover, a list of values for the fiber-kit profile)*
+   Parameters are plain text fields: no list of allowed values, no default shown (an empty
    field means "the plugin's default", which the field does not say), no help.
-5. No undo. Delete is immediate. No copy, no multi-select, no tidy-up of positions.
+5. *(undo done 2026-12-11)* No undo. Delete is immediate. No copy, no multi-select, no tidy-up of positions.
 6. The presets (Pipeline A / C / D / Full) are hard-coded lists that use the deprecated
    aliases; the shipped template is not offered. A new session starts with a lone root.
 7. The check of the file (`ndm_pipeline.py check`) runs on save only.
@@ -68,8 +69,9 @@ person several times, and each time they need to know what to open and what to t
    "Tidy" action restores it.
 2. **The next action is always on screen.** A stage line says where the run is and carries
    the one button that goes on (Run, Release gate, Continue).
-3. **One place per fact.** A per-round value is edited in the loop's table and shown
-   (read-only) on the node; never typed in two places.
+3. **One place per fact.** A per-round value is kept in the loop's table. It is edited there,
+   or on the node in a round's view (the round badges), which writes the same entry; under
+   *all* the node shows it read-only.
 4. **Defaults are visible.** An unset parameter shows the plugin's default in grey.
 5. **Nothing is lost by a slip.** Every edit can be undone; a save keeps the file's comment.
 6. **The command line and the tab say the same.** The tab reads `ndm status --json`; it does
@@ -98,14 +100,14 @@ gives the stage, the command to go on and every step's status, also as `--json`.
 |---|---|---|
 | B1 | **Templates instead of presets.** The combo lists `templates/pipelines/*.pipeline` (first comment line as tooltip); a session without a pipeline file opens on "Start from a template". The hard-coded presets go. | S |
 | B2 | *(done 2026-12-10)* **Node subtitles that tell nodes apart**: method, or profile and overrides (as `ndm status` shows), plus a round badge (`r1`, `r2`) and the node id. | S |
-| B3 | *(partly, 2026-12-11: the catalog's help on hover; profiles that fill a plugin's parameters, for Detect Spikes; parameters that follow the steps before. Fields are still text: no choices, no checkboxes, no Add parameter)* **Typed parameters.** A choice for enumerated values (`method`, `subtractionMode`, `waitFor`), a checkbox for booleans, the default as grey placeholder, the catalog's help as tooltip, and *Add parameter* from the catalog (`parametercatalog.inc` has all of this). | M |
+| B3 | *(partly, 2026-12-11: the catalog's help on hover; profiles that fill a plugin's parameters, for Detect Spikes; parameters that follow the steps before; a list of values for a parameter that has one, the fiber-kit node's `profile` first ([parameter-choices.md](../ndmanager/parameter-choices.md)). Still to do: choices for `method`, `subtractionMode`, `waitFor`, checkboxes, Add parameter)* **Typed parameters.** A choice for enumerated values (`method`, `subtractionMode`, `waitFor`), a checkbox for booleans, the default as grey placeholder, the catalog's help as tooltip, and *Add parameter* from the catalog (`parametercatalog.inc` has all of this). | M |
 | B4 | **Workflow lanes.** Three light bands behind the nodes (Raw `.dat`, Spike ELT, Curation rounds), named as in `doc/workflows/`; the palette gets a search field. | M |
 
 ### C. Loops and rows as tables (part 3)
 
 | # | Feature | Size |
 |---|---|---|
-| C1 | **Loop table as a grid**: one row per parameter, one column per round; a cell is edited in place. *Vary per round* on a node's parameter (the ⟳ mark becomes a button) adds its row. | M |
+| C1 | *(partly, 2026-12-11: the round badges on a loop's frame show one round's values in the inspector, where a value entered is that round's own, as an entry of the loop table)* **Loop table as a grid**: one row per parameter, one column per round; a cell is edited in place. *Vary per round* on a node's parameter (the ⟳ mark becomes a button) adds its row. | M |
 | C2 | **Make a loop by hand**: select nodes, *Make loop*; the frame carries the rounds stepper and can be dragged as a whole. | M |
 | C3 | **Rows as a grid** on a multi-node, with *Add row*. | S |
 | C4 | **Fold a loop on the canvas**: the frame collapses to one element ("L1 · 2 rounds · 12 nodes") with the edges that cross it; a wide pipeline then fits at a readable zoom. | M |
@@ -135,7 +137,7 @@ see. Most valuable first.
 | E5 | **From a node to its log**: selecting a node scrolls the console to that step's lines; a failed node shows its last error line in the tooltip and opens the console there. | A failure is found today by reading the console from the end | S |
 | E6 | **Why is this step stale**: the node's tooltip names the parameter (and the node) whose change made it stale, with the old and new value. | "changed" is shown; what changed is not | S |
 | E7 | **Changed values stand out** in the inspector (a mark where the value differs from the profile or the default, *Reset* per parameter, *Show changed only*). | A node holds 20 to 40 parameters; what was tuned is not visible | S |
-| E8 | **Profiles for the other plugins** (fiber-kit's shipped profiles, Extract Spikes' waveform lengths, KlustaKwik) and *Save as profile* for one's own. | One plugin has them | S |
+| E8 | *(partly, 2026-12-11: the fiber-kit node's `profile` field lists fiber-kit's shipped profiles)* **Profiles for the other plugins** (fiber-kit's shipped profiles, Extract Spikes' waveform lengths, KlustaKwik) and *Save as profile* for one's own. | One plugin has them | S |
 | E9 | **Use this pipeline for other sessions**: copy the pipeline file to sessions picked from the database, and run them one after the other (a queue with a line per session). | A pipeline file is per session; a day's recordings are several sessions | M |
 | E10 | **Disk space before the run**: what the run will write (from the recording's size and the steps), against what is free; *Remove intermediates* on the Data management page (working copies, `.prev`, stripped bases that a later round replaced). | A two-round run multiplies the recording; a full disk fails a step hours in | M |
 | E11 | **A run on another machine**: the tab shows it (the lock names the host) but can neither stop it nor read its console unless the log is on a shared disk; say which, and offer the command for that host. | Sorting runs on g7/g8, editing on a desk | S |

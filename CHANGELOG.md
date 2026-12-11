@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [Docs: the Pipeline tab's notes brought up to date with the day's additions](#2026-12-10--docs-the-pipeline-tabs-notes-brought-up-to-date-with-the-days-additions) |
 | 2026-12-10 | [INSTALL: fiber-kit from GitHub, not PyPI; conda run without holding back output](#2026-12-10--install-fiber-kit-from-github-not-pypi-conda-run-without-holding-back-output) |
 | 2026-12-10 | [Pipeline tab: round badges on a loop to view and edit each round's values](#2026-12-10--pipeline-tab-round-badges-on-a-loop-to-view-and-edit-each-rounds-values) |
 | 2026-12-10 | [Pipeline tab: parameters with a list of values; the fiber-kit profile lists fiber-kit's profiles](#2026-12-10--pipeline-tab-parameters-with-a-list-of-values-the-fiber-kit-profile-lists-fiber-kits-profiles) |
@@ -644,6 +645,23 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — Docs: the Pipeline tab's notes brought up to date with the day's additions
+
+A review of the documentation of the day's Pipeline tab additions.
+
+- `doc/ndmanager/README.md`: the run paragraph said Stop ends a run started in a terminal, then
+  that only a run started here can be stopped from here. It now says what holds (Stop ends a
+  terminal run on this machine; only a run started from ndmanager writes the log the console
+  shows), and the session lock is a paragraph of its own.
+- `doc/design/pipeline-tab-ux.md`: B3 no longer says "no choices" (the fiber-kit profile has a
+  list); C1 and E8 are marked partly done (round badges; fiber-kit's profiles listed); principle
+  3 says a per-round value is kept in the loop table and can be edited there or in a round's
+  view; the state list marks undo done and parameter help and lists partly done.
+- `doc/design/pipeline-tab-architecture.md`: the file table's line counts and roles brought up to
+  date (round badges, lists of values, the progress line); the inspector section says how a
+  round's view works and how a value picked from a list reaches the page.
+
 
 ## 2026-12-10 — INSTALL: fiber-kit from GitHub, not PyPI; conda run without holding back output
 

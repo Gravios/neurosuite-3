@@ -29,16 +29,16 @@ This note records the parts the code is being taken into, so that each of those 
 
 | File | Lines | What |
 |---|---|---|
-| `pipelinedesignerpage.cpp` | 2550 | the page: toolbar, the edit handlers and the guard, parameter links and profiles, the pipeline file (load, save), the headless commands |
-| `pipelineinspector.cpp` | 850 | the inspector |
-| `pipelinepalette.cpp` | 160 | the palette |
-| `pipelineconsole.cpp` | 55 | the console |
-| `pipelinecanvas.cpp` | 1100 | the canvas: drawing, the mouse, zoom |
-| `pipelinerun.cpp` | 380 | the run |
-| `pipelinedefs.cpp` | 240 | the plugins: generated definitions, conditions, links, profiles, category styles |
-| `pipelinegraph.cpp` | 200 | the model and its history |
-| `pipelinecommands.cpp` | 270 | the commands of the tab without a window |
-| `pipelinetheme.cpp` | 75 | dark colours mapped to the theme in use |
+| `pipelinedesignerpage.cpp` | 2650 | the page: toolbar, the edit handlers and the guard, parameter links and profiles, the pipeline file (load, save), the headless commands |
+| `pipelineinspector.cpp` | 950 | the inspector, with a round's view of a node in a loop |
+| `pipelinepalette.cpp` | 155 | the palette |
+| `pipelineconsole.cpp` | 75 | the console, and the line a running step is at |
+| `pipelinecanvas.cpp` | 1150 | the canvas: drawing, the mouse, zoom, the loops' round badges (which round each shows) |
+| `pipelinerun.cpp` | 430 | the run, and the wrapper that keeps a step's last progress line |
+| `pipelinedefs.cpp` | 290 | the plugins: generated definitions, conditions, links, profiles, lists of values, category styles |
+| `pipelinegraph.cpp` | 220 | the model and its history |
+| `pipelinecommands.cpp` | 310 | the commands of the tab without a window |
+| `pipelinetheme.cpp` | 130 | dark colours mapped to the theme in use |
 
 The page was 4850 lines before step 4.
 
@@ -84,9 +84,16 @@ the log's name, the run's state. Its three questions are what the page's guard a
 | toggles Enabled | `enabledToggled(on)` | the guard, the node |
 | enters a run-flow or loop field | `flowEdited()` | `rows()`, `roundsText()`, `loopId()` ..., the guard, the node and the loops |
 | picks a profile | `profileChosen(name)` | the guard, the profile's values |
+| picks a value from a field's list | `paramsEdited()` (the field is filled in, as typed) | as for a typed value |
 | clicks a linked field's arrow | `takeUpstream(param)` | the guard, the value of the step before |
 
 A refused edit ends in `revert()` (or `populateFlow`): the fields show the node again.
+
+**A round's view.** When the canvas shows round *r* of a loop (its badges: `loopRound()`,
+`loopRoundChanged`), the inspector asks it for that round (`setRoundSource`) and its fields show
+`valueShown()`: the loop table's value for round *r*, else the node's. `pendingEdits()`,
+`revert()` and the link marks compare with those. The page writes an edit made there into the
+loop table (`setRoundValue`), not the node, through the same guard and `onGraphModified()`.
 
 **Adding a way to edit**: call `mayEdit()`, return when it says no, change the lists, then call
 `onGraphModified()` (the plan) or `onLayoutModified()` (positions only). Both commit. Add the
