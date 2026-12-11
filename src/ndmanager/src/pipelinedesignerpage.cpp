@@ -1876,13 +1876,20 @@ void PipelineDesignerPage::refreshRunStatus(bool wait)
 
 void PipelineDesignerPage::applyRunStatus(const QByteArray& json)
 {
+    const QJsonArray sessions = QJsonDocument::fromJson(json).array();
+    lockPid = 0;
+    if (!sessions.isEmpty()) {
+        // the ndm_start that holds the run lock here: what Stop ends, when the run is not this window's
+        const QJsonObject lock = sessions.first().toObject().value(QStringLiteral("lock")).toObject();
+        if (lock.value(QStringLiteral("state")).toString() == QLatin1String("alive"))
+            lockPid = lock.value(QStringLiteral("pid")).toString().toLongLong();
+    }
     runState.clear();
     stageState.clear();
     stageDone = 0;
     stageText.clear();
     stageGateNode.clear();
     QString goOn;
-    const QJsonArray sessions = QJsonDocument::fromJson(json).array();
     if (!sessions.isEmpty()) {
         const QJsonObject o = sessions.first().toObject();
         for (const QJsonValue& v : o.value(QStringLiteral("steps")).toArray()) {
@@ -1917,6 +1924,7 @@ void PipelineDesignerPage::applyRunStatus(const QByteArray& json)
     }
     if (canvas) canvas->setRunState(runState);
     applyLockState();
+    refreshRunButton();
     if (!stageBar) return;
     stageLabel->setText(tr("Stage:  %1").arg(stageText));
     goOnLabel->setText(goOn.isEmpty() ? QString() : tr("Go on:  %1").arg(goOn));
@@ -2928,6 +2936,15 @@ bool PipelineDesignerPage::runLocked() const
     return runGoing() || stageState == QLatin1String("running");
 }
 
+bool PipelineDesignerPage::otherRunGoing() const
+{
+#ifdef Q_OS_UNIX
+    return !runGoing() && lockPid > 0 && ::kill(pid_t(lockPid), 0) == 0;
+#else
+    return false;
+#endif
+}
+
 bool PipelineDesignerPage::partlyRun() const
 {
     if (runLocked()) return false;
@@ -3127,8 +3144,14 @@ bool PipelineDesignerPage::startRun(QString* error)
 void PipelineDesignerPage::stopRun()
 {
 #ifdef Q_OS_UNIX
-    // to the shell around ndm_start, which passes it on (startRun's script)
+    // to the shell around ndm_start, which passes it on (startRun's script);
+    // a run that is not this window's: to its ndm_start, which ends its step
+    // and releases the lock the same way
     if (runGoing()) ::kill(pid_t(runPid), SIGTERM);
+    else if (otherRunGoing()) {
+        ::kill(pid_t(lockPid), SIGTERM);
+        QTimer::singleShot(1500, this, [this]() { refreshRunStatus(); });
+    }
 #endif
 }
 
@@ -3172,7 +3195,7 @@ void PipelineDesignerPage::tailLog()
 void PipelineDesignerPage::refreshRunButton()
 {
     if (!runBtn) return;
-    const bool going = runGoing();
+    const bool going = runGoing() || otherRunGoing();
     runBtn->setText(going ? tr("■  Stop the run") : tr("▶  Run Pipeline"));
     setSheet(runBtn, going
         ? "QPushButton{background:#3a1010;border:1px solid #ef4444;color:#fca5a5;"
@@ -3215,7 +3238,7 @@ void PipelineDesignerPage::onRunTick()
 
 void PipelineDesignerPage::onRun()
 {
-    if (runGoing()) {
+    if (runGoing() || otherRunGoing()) {
         if (QMessageBox::question(this, tr("Stop the run"),
                 tr("Stop the run?\n\nThe step that is running is ended; what it was writing is incomplete. "
                    "The steps done stay done, and Run Pipeline goes on from there."),

@@ -121,6 +121,22 @@ def main():
               not left and not os.path.exists(os.path.join(s, "rat01.ndm.lock"))
               and "ndm_lfp" not in open(steplog).read(), f"{left} {os.listdir(s)} {open(steplog).read()}")
 
+        # ── a stop from another window (ndmanager closed and opened again, or a second one) ──
+        s = session("b2")
+        tab(s, "run:nowait", env={"HIPASS_SLEEP": "70"})          # this ndmanager ends; the run goes on
+        going = os.path.isdir(os.path.join(s, "rat01.ndm.lock"))
+        t0 = time.time()
+        rc, console, running, err = tab(s, "marks", "stop", "marks", "console")
+        took = time.time() - t0
+        left = subprocess.run(["pgrep", "-f", "sleep 70"], capture_output=True, text=True).stdout.split()
+        check("a run started by another ndmanager is shown as running, and Stop ends it there too",
+              rc == 0 and going and len(running) == 2 and running[0] == ["n2"] and running[1] == [] and took < 40
+              and not left and not os.path.exists(os.path.join(s, "rat01.ndm.lock"))
+              and any("ended: exit 130 ====" in x for x in console), f"{took:.0f} s {running} {left}\n" + "\n".join(console) + err)
+        rc, console, running, err = tab(s, "stop", "marks")
+        check("NEGATIVE CONTROL: with no run going, stop does nothing and ends at once",
+              rc == 0 and running == [[]], f"{running} {err}")
+
         # ── a failing step ──
         s = session("c")
         rc, console, _, err = tab(s, "run", "console", env={"FAIL_STEP": "ndm_hipass"})

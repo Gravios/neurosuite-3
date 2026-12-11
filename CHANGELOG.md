@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [Pipeline tab: Stop ends a run that another window or a terminal started](#2026-12-10--pipeline-tab-stop-ends-a-run-that-another-window-or-a-terminal-started) |
 | 2026-12-10 | [ndm_databank: no files moved while a run holds the session](#2026-12-10--ndm_databank-no-files-moved-while-a-run-holds-the-session) |
 | 2026-12-10 | [Pipeline tab: locked while the pipeline runs, asked before editing a partly run one](#2026-12-10--pipeline-tab-locked-while-the-pipeline-runs-asked-before-editing-a-partly-run-one) |
 | 2026-12-10 | [Pipeline tab: Run Pipeline, with a console, a log and the running node outlined](#2026-12-10--pipeline-tab-run-pipeline-with-a-console-a-log-and-the-running-node-outlined) |
@@ -614,6 +615,15 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — Pipeline tab: Stop ends a run that another window or a terminal started
+
+- **Stop the run** also ends a run this window did not start: one begun in a terminal, by another
+  ndmanager, or by this one before it was closed. The button reads Stop for such a run, and Stop
+  ends its `ndm_start` (the step ended, the lock released). Before, the button read Run Pipeline,
+  and pressing it only got the lock's refusal. A run on another machine is shown, not stopped.
+- Test: two checks in `test_pipeline_run_console.py` (one a negative control).
+
 
 ## 2026-12-10 — ndm_databank: no files moved while a run holds the session
 

@@ -535,6 +535,9 @@ public:
     /** A run of the pipeline is going (and not paused at a gate): the
      *  pipeline cannot be edited.  Nodes can still be moved. */
     bool runLocked() const;
+    /** A run not started from this window (a terminal, another ndmanager, or
+     *  this one before it was closed) is going on this machine. */
+    bool otherRunGoing() const;
     /** Steps of the pipeline have run and none is running: an edit is asked
      *  about first (once, until the pipeline is saved). */
     bool partlyRun() const;
@@ -723,6 +726,7 @@ private:
     bool    planEdited = false;    ///< the pipeline itself differs from the file (not only its layout)
     bool    editConfirmed = false; ///< the question was answered yes for this state of the file
     bool    lockShown = false;
+    qint64  lockPid = 0;           ///< the ndm_start that holds the run lock on this machine (`ndm status`)
     bool    askingEdit = false;    ///< the question is open (a field losing focus to it is not a second edit)
     std::function<bool()> askEdit;
     void onLayoutModified();

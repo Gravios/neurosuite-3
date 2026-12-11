@@ -303,7 +303,11 @@ int main(int argc, char **argv)
                     }
                     if (op == QLatin1String("stop")) page.stopRun();
                     if (op == QLatin1String("run") || op == QLatin1String("wait") || op == QLatin1String("stop")) {
-                        for (int k2 = 0; k2 < 600 && page.runGoing(); ++k2) spin(200);
+                        // the run of this window, or (stop) the one the lock names
+                        for (int k2 = 0; k2 < 600 && (page.runGoing() || page.otherRunGoing()); ++k2) {
+                            spin(200);
+                            if (!page.runGoing() && k2 % 3 == 2) page.refreshRunStatus(true);
+                        }
                         spin(1600);                        // the console's timer reads the last lines
                     }
                     if (op == QLatin1String("run:nowait")) spin(2500);
