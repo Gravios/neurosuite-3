@@ -20,6 +20,7 @@
  *   59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.             *
  ***************************************************************************/
 //include files for the application
+#include "ndmanagerutils.h"
 #include "unitlistpage.h"
 #include "unittable.h"
 #include <QPushButton>
@@ -51,6 +52,9 @@ UnitListPage::UnitListPage(QWidget* parent) :
 {
     unitTable->horizontalHeader()->setSectionResizeMode( QHeaderView::ResizeToContents );
     unitTable->setSortingEnabled(true);
+    // Tab: the table, then its buttons (the layout's own setTabOrder calls
+    // order the three but leave the buttons, created first, as the entry).
+    NdManagerUtils::tabChain(this, { unitTable, addUnitButton, removeUnitButton });
 
     connect(unitTable, &QTableWidget::cellChanged, this, &UnitListPage::unitChanged);
 

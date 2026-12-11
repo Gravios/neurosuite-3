@@ -20,9 +20,12 @@
 #include "generalinfopage.h"
 #include <QLineEdit>
 #include <QPushButton>
+#include "ndmanagerutils.h"
 
 GeneralInfoPage::GeneralInfoPage(QWidget *parent)
     : GeneralInfoLayout(parent),modified(false),isInit(true){
+    // Tab from the top down (the .ui creates the notes box first)
+    NdManagerUtils::tabChain(this, { kDatePicker, experimentersLineEdit, descriptionTextEdit, notesTextEdit });
     descriptionTextEdit->setAcceptRichText(false);
     notesTextEdit->setAcceptRichText(false);
 

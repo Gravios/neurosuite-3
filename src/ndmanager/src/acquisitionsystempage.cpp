@@ -23,6 +23,7 @@
 #include <QComboBox>
 #include <QSpinBox>
 #include <QMessageBox>
+#include "ndmanagerutils.h"
 
 AcquisitionSystemPage::AcquisitionSystemPage(QWidget *parent)
     : AcquisitionSystemLayout(parent),
@@ -35,6 +36,9 @@ AcquisitionSystemPage::AcquisitionSystemPage(QWidget *parent)
       modified(false),
       isCheckAsked(false)
 {
+    // Tab from the top down
+    NdManagerUtils::tabChain(this, { nbChannelsLineEdit, samplingRateLineEdit, resolutionComboBox,
+                                     offsetLineEdit, voltageRangeLineEdit, amplificationLineEdit });
 
     //Set a validator on the line edits, the values have to be integers.
     nbChannelsLineEdit->setValidator(&intValidator);

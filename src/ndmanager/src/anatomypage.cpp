@@ -35,6 +35,7 @@
 #include <QRegularExpression>
 #include <QMessageBox>
 #include <QSignalBlocker>
+#include "ndmanagerutils.h"
 
 // The attribute table's column headers are user-facing labels ("Skip", set in
 // anatomylayout.ui); the attribute map exchanged with ParameterView and the
@@ -112,6 +113,8 @@ AnatomyPage::AnatomyPage(QWidget* parent)
       modified(false),
       nbChannels(0)
 {
+    // Tab: left to right, then the group table's buttons
+    NdManagerUtils::tabChain(this, { attributesTable, groupTable, addGroupButton, removeGroupButton });
     attributesTable->horizontalHeader()->setSectionResizeMode( QHeaderView::ResizeToContents );
     groupTable->horizontalHeader()->setSectionResizeMode( QHeaderView::ResizeToContents );
 

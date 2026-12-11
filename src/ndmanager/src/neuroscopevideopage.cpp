@@ -27,9 +27,13 @@
 #include <QIcon>
 
 #include <QPixmap>
+#include "ndmanagerutils.h"
 
 NeuroscopeVideoPage::NeuroscopeVideoPage(QWidget* parent)
     : NeuroscopeVideoLayout(parent),height(100),width(100),modified(false),isInit(true){
+    // Tab from the top down
+    NdManagerUtils::tabChain(this, { backgroundLineEdit, backgroundButton, checkBoxBackground,
+                                     rotateComboBox, filpComboBox });
 
     connect(backgroundButton, &QAbstractButton::clicked, this, static_cast<void(NeuroscopeVideoPage::*)()>(&NeuroscopeVideoPage::updateBackgroundImage));
     connect(backgroundLineEdit, &QLineEdit::textChanged, this, static_cast<void(NeuroscopeVideoPage::*)(const QString&)>(&NeuroscopeVideoPage::updateBackgroundImage));

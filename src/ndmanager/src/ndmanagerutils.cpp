@@ -23,6 +23,7 @@
 /* code from Qt5 qstandardpaths.cpp */
 
 #include "ndmanagerutils.h"
+#include <QWidget>
 #include <QFileInfo>
 #include <QDir>
 #include <QDebug>
@@ -121,4 +122,14 @@ QString NdManagerUtils::findExecutable(const QString &executableName, const QStr
     }
 #endif
     return searchExecutable(searchPaths, executableName);
+}
+
+void NdManagerUtils::tabChain(QWidget* page, const QList<QWidget*>& stops)
+{
+    if (!page || stops.size() < 2) return;
+    QWidget sentinel(page);
+    sentinel.setFocusPolicy(Qt::TabFocus);
+    sentinel.hide();
+    for (int i = stops.size() - 1; i >= 1; --i)
+        QWidget::setTabOrder(stops.first(), stops[i]);
 }

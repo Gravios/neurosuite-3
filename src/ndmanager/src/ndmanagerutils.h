@@ -25,9 +25,22 @@
 
 #include <QString>
 #include <QStringList>
+#include <QList>
+class QWidget;
 namespace NdManagerUtils
 {
 QString findExecutable(const QString &executableName, const QStringList &paths = QStringList());
+
+/** Makes Tab go through @p stops, children of @p page, in that order, and
+ *  enter the page at the first of them.
+ *
+ *  A run of QWidget::setTabOrder(a, b) calls (what a .ui file's tabstops
+ *  become) orders the stops among themselves but not against the page:
+ *  setTabOrder(last, x) does nothing when x is the page's first child and
+ *  last its last one, so the stop created first stays the one Tab enters
+ *  at, wherever it is on screen.  Here every stop is moved behind the first
+ *  one, with a hidden widget at the end of the page while it is done. */
+void tabChain(QWidget* page, const QList<QWidget*>& stops);
 }
 
 

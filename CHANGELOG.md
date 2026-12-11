@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [ndmanager: Tab goes through each page from the top down](#2026-12-10--ndmanager-tab-goes-through-each-page-from-the-top-down) |
 | 2026-12-10 | [ndmanager --focus-audit: what the Tab key does on every page](#2026-12-10--ndmanager---focus-audit-what-the-tab-key-does-on-every-page) |
 | 2026-12-10 | [ndm_pca: dropLastChannel is off by default](#2026-12-10--ndm_pca-droplastchannel-is-off-by-default) |
 | 2026-12-10 | [Pipeline tab: parameters that depend on others are shown when they apply](#2026-12-10--pipeline-tab-parameters-that-depend-on-others-are-shown-when-they-apply) |
@@ -591,6 +592,17 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — ndmanager: Tab goes through each page from the top down
+
+ndmanager: Tab now goes through each page from the top down. On six pages it
+entered at the wrong field and jumped about: General information started at
+Notes (the last box), Acquisition System at the voltage range, a file's page
+went to the sampling rate after the table and its buttons, Anatomical Groups
+and Units started at the Add button under the table, Neuroscope's Video tab at
+the Flip menu. In the Pipeline tab a node's parameter fields came after Run
+flow and Loop; they now follow the Parameters header.
+
 
 ## 2026-12-10 — ndmanager --focus-audit: what the Tab key does on every page
 

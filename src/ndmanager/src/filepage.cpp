@@ -34,6 +34,7 @@
 #include <QTableWidgetItem>
 #include <QRegularExpression>
 #include <QVariant>
+#include "ndmanagerutils.h"
 
 FilePage::FilePage(QWidget *parent)
     : FileLayout(parent),
@@ -44,6 +45,9 @@ FilePage::FilePage(QWidget *parent)
       modified(false),
       isInit(true)
 {
+    // Tab: the two fields, the table, its buttons
+    NdManagerUtils::tabChain(this, { extensionLineEdit, samplingRateLineEdit, mappingTable,
+                                     addChannelButton, removeChannelButton });
     mappingTable->horizontalHeader()->setSectionResizeMode( QHeaderView::ResizeToContents );
     connect(extensionLineEdit, &QLineEdit::returnPressed, this, &FilePage::changeCaption);
     connect(extensionLineEdit, &QLineEdit::editingFinished, this, &FilePage::changeCaption);

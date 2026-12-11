@@ -2705,6 +2705,15 @@ void PipelineDesignerPage::populateInspector(const QString& id)
         inspForm->addRow(noParam);
     }
 
+    // Tab: the fields follow the section's header.  They are made anew for
+    // every node, which puts them at the end of the window's Tab order, after
+    // Run flow and Loop.
+    if (QWidget* before = findChild<QPushButton*>(QStringLiteral("inspectorSection_parameters")))
+        for (QLineEdit* field : std::as_const(paramEdits)) {
+            setTabOrder(before, field);
+            before = field;
+        }
+
     // The note on the parameters that do not apply with the current values
     // (removeRow deleted the last one with the form's rows).
     inspHiddenNote = new QLabel;
