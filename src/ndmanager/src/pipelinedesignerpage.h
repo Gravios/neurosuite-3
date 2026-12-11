@@ -23,6 +23,7 @@
 #pragma once
 
 #include <QWidget>
+#include <functional>
 #include <QPointF>
 #include <QRectF>
 #include <QColor>
@@ -57,6 +58,10 @@ struct NdmParamDef {
     QString name;
     QString defaultValue;
     QString status;       ///< "Mandatory" or "Optional"
+    /** The condition under which the plugin reads the parameter, over its
+     *  other parameters ("filter = butterworth"; the grammar is described in
+     *  tools/parameter_conditions.yaml); empty = always. */
+    QString when;
 };
 
 struct NdmScriptDef {
@@ -66,7 +71,23 @@ struct NdmScriptDef {
     QString              category;   ///< "detection"
     QString              startFlag;  ///< "spikes" / "wideband" / ""
     QVector<NdmParamDef> params;
+    /** What an empty value of a parameter that conditions look at means:
+     *  the plugin's default. */
+    QVector<QPair<QString,QString>> assume;
 };
+
+/** Whether the condition @p when (NdmParamDef::when) holds; @p value gives a
+ *  parameter's value. */
+bool ndmConditionHolds(const QString& when, const std::function<QString(const QString&)>& value);
+
+/** Whether the plugin reads parameter @p name with the values @p value gives:
+ *  its condition holds -- an empty deciding parameter counting as the
+ *  plugin's default -- and every parameter that decides it applies too. */
+bool ndmParamApplies(const NdmScriptDef& def, const QString& name,
+                     const std::function<QString(const QString&)>& value, int depth = 0);
+
+/** A condition in words ("filter is butterworth"). */
+QString ndmConditionWords(const QString& when);
 
 /** Returns the full list of known ndm_ script definitions (static). */
 const QVector<NdmScriptDef>& ndmScriptDefs();
@@ -547,6 +568,11 @@ private:
     QFormLayout* inspForm;
     /** Parallel to the selected node's params: one QLineEdit per row. */
     QVector<QLineEdit*> paramEdits;
+    /** The note under the parameters: how many do not apply (and the link
+     *  that shows them, dimmed). */
+    QLabel* inspHiddenNote = nullptr;
+    bool showAllParams = false;
+    void updateParamApplicability();
     // run-flow fields of the selected node
     QWidget*        inspFlowArea = nullptr;
     QPlainTextEdit* rowsEdit = nullptr;       ///< "name=value; name=value" per row

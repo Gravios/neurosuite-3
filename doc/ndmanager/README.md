@@ -486,6 +486,18 @@ node and the next time ndmanager starts. *Release gate* stays visible whatever i
 which is the plugin's default. A node of a pipeline file saved before its plugin had a parameter is
 offered that parameter too, empty; loading and saving such a file does not change it.
 
+#### Parameters that depend on others
+
+Some parameters are read only under a setting of another one: the Butterworth corners when
+`filter` is `butterworth`, the re-centring options when the detection `method` is a stderiv one,
+`pairMaxLag` when `pairFit` is `yes` in model mode. The inspector shows such a parameter only while
+its condition holds and follows the deciding parameter as you type; a line under the parameters
+says how many are not shown, and **Show all** lists them dimmed (**Hide them** goes back; the choice
+is kept). A field's tooltip names its condition. Values of parameters that are not shown are
+kept as they are: the plugin does not read them. An empty deciding parameter counts as the plugin's
+default; the session file's own entry for the plugin is not looked at. The conditions, plugin by
+plugin: [parameter-conditions.md](parameter-conditions.md).
+
 The inspector's **Run flow** and **Loop** sections, under a node's parameters, say how `ndm_start` runs the
 node ([mode 1](../ndmanager-plugins/commands/ndm_start.md#modes)). Each node's own parameters
 reach its plugin, so two nodes of one plugin can differ (two *PCA* nodes, `stderiv` and

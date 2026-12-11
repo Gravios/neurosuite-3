@@ -1,0 +1,205 @@
+# Which parameters of a plugin apply only under a setting of another of its
+# parameters.  The Pipeline tab's inspector shows a parameter only while its
+# condition holds (pipeline_script_defs.py writes the conditions into
+# pipelinescriptdefs.inc and the table doc/ndmanager/parameter-conditions.md).
+#
+#   <plugin>:
+#     assume: {<parameter>: <value>}   what an empty value of a deciding
+#                                      parameter means: the plugin's default
+#     rules:
+#       - when: <condition>
+#         params: [<parameter>, ...]   the parameters the condition decides
+#         why: <where the rule is stated>   (not shown; for whoever edits this)
+#
+# A condition:
+#   name = a|b       the value is a or b.  * and ? match as in file names
+#                    (stderiv* is stderiv, stderiv_C5, stderiv_C5_D34 ...).  A
+#                    value that is a list (method: stderiv_C5,standard) meets
+#                    the condition when one of its items does.
+#   name != a|b      it is neither (for a list: none of its items is); an empty
+#                    alternative stands for "not set":  recut_gate !=
+#   name > 0         a number over 0          name <= 0     0, or not a number
+#   c1 && c2         both                     c1 || c2      either (&& first)
+#
+# A parameter whose deciding parameter is itself not shown is not shown either.
+# Only rules a script or its help text states are listed: a parameter left out
+# here is always shown.
+
+ndm_hipass:
+  assume: {filter: butterworth}
+  rules:
+    - when: filter = butterworth
+      params: [highPassHz, lowPassHz, order, precision]
+      why: help -- "butterworth:" parameters; ndm_hipass passes them to process_butterworth only
+    - when: filter = median
+      params: [windowHalfLength, chunkSize]
+      why: help -- "median:" parameters
+
+ndm_detectspikes:
+  assume: {method: standard}
+  rules:
+    - when: method = sdiff*
+      params: [methodOrder]
+      why: help -- methodOrder applies to sdiff; every stderiv token states its order
+    - when: method = stderiv*|cmstd
+      params: [thresholdNoise, recenterMode, recenterHalfWidth, recenterTopChannels, detectArms, flatRunMax, dedupSamples]
+      why: help -- "stderiv engine only"
+
+ndm_extractspikes:
+  assume: {method: standard, noiseWindows: '20000'}
+  rules:
+    - when: method = sdiff*
+      params: [methodOrder]
+      why: help -- methodOrder applies to sdiff
+    - when: supersample > 0 && supersample != 1 || method = *_U*
+      params: [interp]
+      why: help -- the interpolator of super-sampled extraction (supersample 2-9, or a _U token in method)
+    - when: noiseWindows > 0
+      params: [noiseRejectZ, noiseGuard]
+      why: help -- noiseWindows 0 = no .nst; both shape the noise windows
+
+ndm_pca:
+  assume: {method: standard, varimax: 'true'}
+  rules:
+    - when: method = sdiff*
+      params: [methodOrder]
+      why: help -- sdiff only
+    - when: method = sdiff*|stderiv*|cmstd
+      params: [dropLastChannel]
+      why: ndm_pca -- only a spatial derivative leaves a channel to drop
+    - when: varimax = true|1|yes
+      params: [varimaxMaxIter, varimaxTol]
+      why: the rotation's own settings
+
+ndm_refeaturize:
+  assume: {method: standard}
+  rules:
+    - when: method = sdiff*
+      params: [methodOrder]
+      why: help -- for sdiff
+
+ndm_reextractspikes:
+  assume: {method: standard}
+  rules:
+    - when: method = sdiff*
+      params: [methodOrder]
+      why: help -- for sdiff
+
+ndm_klustakwik:
+  assume: {chunkMinutes: '10', templateMatchScore: '0.0'}
+  rules:
+    - when: chunkMinutes > 0
+      params: [chunkOverlapMinutes, chunkPreseedFraction, nRuns]
+      why: help -- chunkMinutes 0 disables chunking; nRuns are per-chunk restarts
+    - when: templateMatchScore > 0
+      params: [templateMatchIters]
+      why: help -- templateMatchScore 0.0 = off
+
+ndm_subcluster_unmatched:
+  assume: {chunkMinutes: '10', templateMatchScore: '0.85'}
+  rules:
+    - when: chunkMinutes > 0
+      params: [chunkOverlapMinutes, chunkPreseedFraction, nRuns]
+      why: as ndm_klustakwik
+    - when: templateMatchScore > 0
+      params: [templateMatchIters]
+      why: as ndm_klustakwik
+
+ndm_stripdat:
+  assume: {subtractionMode: raw, pairFit: 'no', autoStrip: 'true', naming: lineage, inPlace: auto}
+  rules:
+    - when: subtractionMode = botm
+      params: [botmRidge]
+      why: help -- only read when subtractionMode = botm
+    - when: subtractionMode = model
+      params: [cleanedSpk, pairFit]
+      why: help -- model mode only
+    - when: pairFit = yes
+      params: [pairMaxLag, pairFpr]
+      why: help -- for pairFit
+    - when: autoStrip = true|1|yes
+      params: [qualityTags]
+      why: help -- the labels autoStrip matches
+    - when: naming = lineage
+      params: [round, inPlace]
+      why: ndm_stripdat -- legacy naming writes <session>-spkclean.dat; inPlace=yes needs naming=lineage
+    - when: inPlace != no
+      params: [retireFil]
+      why: help -- after an in-place run
+
+ndm_autoklusta:
+  assume: {mode: apply}
+  rules:
+    - when: mode = train|eval
+      params: [curatedCluExt]
+      why: help -- raw and curated select the inputs for train/eval
+    - when: mode = apply
+      params: [outCluExt]
+      why: help -- out is where apply writes
+    - when: mode = train
+      params: [splitPurity, curationLog, reset, force]
+      why: help -- during train; the log supervises split training; reset / force act on the model store
+
+ndm_applydrift:
+  assume: {runKlustaKwik: 'false'}
+  rules:
+    - when: runKlustaKwik = true|1
+      params: [minClusters, maxClusters, mergeThresh, globalMergeIter, timeMergeIter]
+      why: help -- when true, these are forwarded to KlustaKwik
+
+ndm_extractemg:
+  assume: {method: bands}
+  rules:
+    - when: method = ica
+      params: [hpFreq, traceHpFreq, thresholdFactor, envelopeWindowMs, refractoryPeriod, peakSearchLength,
+               downsample, idStart, idDuration, icaSearch, traceMethod, backend]
+      why: help -- "are ica's"
+    - when: method = bands
+      params: [emgBand, bandEdges, envelopeFrom, gain, gainWindowMs, burstFactor, minRankOne]
+      why: help -- "emgBand to minRankOne are bands'"
+
+ndm_estimategeometry:
+  assume: {calibrate: '1'}
+  rules:
+    - when: calibrate = 1|true
+      params: [calibrationGroups]
+      why: help -- restricts the calibration
+
+ndm_fiber-kit:
+  assume: {intrachunk.gate: band, intrachunk.linkage: complete, intrachunk.kk_strip: '1',
+           intrachunk.amp_band_gap: '0.0', intrachunk.align_lag: '6'}
+  rules:
+    - when: profile !=
+      params: [profileOverrides, profileFile, profileUpdate]
+      why: ndm_fiber-kit -- an empty profile writes nothing; ./fiber-kit.yaml is read
+    - when: intrachunk.gate = cfiber
+      params: [intrachunk.cfiber_q, intrachunk.cfiber_null, intrachunk.cfiber_thr_floor]
+      why: fiber-kit config.py -- the cfiber gate's calibration
+    - when: intrachunk.gate = band
+      params: [intrachunk.band_thr]
+      why: fiber-kit config.py -- "gate='band'"
+    - when: intrachunk.amp_band_gap > 0
+      params: [intrachunk.amp_band_top, intrachunk.amp_band_min]
+      why: fiber-kit config.py -- amp_band_gap 0 = off
+    - when: intrachunk.recut_gate !=
+      params: [intrachunk.recut_dims, intrachunk.recut_rounds, intrachunk.recut_min_n, intrachunk.recut_min_spk]
+      why: fiber-kit config.py -- recut_gate '' = off
+    - when: intrachunk.recut_gate = dip
+      params: [intrachunk.recut_alpha]
+      why: fiber-kit config.py -- "gate 'dip'"
+    - when: intrachunk.recut_gate = giqr
+      params: [intrachunk.recut_giqr]
+      why: fiber-kit config.py -- "gate 'giqr'"
+    - when: intrachunk.linkage = kk
+      params: [intrachunk.kk_dims, intrachunk.kk_mw_thr, intrachunk.kk_win, intrachunk.kk_min_size,
+               intrachunk.kk_big, intrachunk.kk_fold_thr, intrachunk.kk_strip]
+      why: fiber-kit config.py -- "kk linkage:"
+    - when: intrachunk.linkage = kk && intrachunk.kk_strip > 0
+      params: [intrachunk.kk_strip_deg, intrachunk.kk_strip_z, intrachunk.kk_strip_maxbad]
+      why: fiber-kit config.py -- the strip's own settings
+    - when: intrachunk.align_lag > 0
+      params: [intrachunk.align_upsample]
+      why: fiber-kit config.py -- align_lag 0 = off
+    - when: intrachunk.warp_thr !=
+      params: [intrachunk.warp_resid_thr]
+      why: fiber-kit config.py -- a sub-gate that layers on warp_thr

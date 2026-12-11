@@ -82,6 +82,113 @@ const NdmScriptDef* ndmScriptDef(const QString& type)
     return nullptr;
 }
 
+// ── Parameters that depend on other parameters ──────────────────────────────
+// tools/parameter_conditions.yaml says which; tools/parameter_conditions.py is
+// the same evaluation in Python (test_parameter_conditions.py compares them).
+
+namespace {
+
+struct CondTerm { QString name; QString op; QStringList values; };
+
+// A condition as alternatives (||) of conjunctions (&&) of terms.
+QVector<QVector<CondTerm>> parseCondition(const QString& when)
+{
+    static const QRegularExpression term(QStringLiteral("^([A-Za-z][\\w.]*)\\s*(!=|<=|=|>)\\s*(.*)$"));
+    QVector<QVector<CondTerm>> alts;
+    for (const QString& alt : when.split(QStringLiteral("||"))) {
+        QVector<CondTerm> terms;
+        for (const QString& t : alt.split(QStringLiteral("&&"))) {
+            const QRegularExpressionMatch m = term.match(t.trimmed());
+            if (!m.hasMatch()) continue;
+            CondTerm c{ m.captured(1), m.captured(2), {} };
+            if (c.op == QLatin1String(">") || c.op == QLatin1String("<=")) c.op += QLatin1Char('0');
+            else for (const QString& v : m.captured(3).split(QLatin1Char('|'))) c.values << v.trimmed();
+            terms.append(c);
+        }
+        alts.append(terms);
+    }
+    return alts;
+}
+
+// * = anything, ? = one character, the rest literally (fnmatch without sets).
+bool globMatches(const QString& pattern, const QString& text)
+{
+    QString re = QRegularExpression::escape(pattern);
+    re.replace(QLatin1String("\\*"), QLatin1String(".*")).replace(QLatin1String("\\?"), QLatin1String("."));
+    return QRegularExpression(QLatin1String("\\A(?:") + re + QLatin1String(")\\z"),
+                              QRegularExpression::DotMatchesEverythingOption).match(text).hasMatch();
+}
+
+}  // namespace
+
+bool ndmConditionHolds(const QString& when, const std::function<QString(const QString&)>& value)
+{
+    static const QRegularExpression sep(QStringLiteral("[,\\s]+"));
+    for (const QVector<CondTerm>& terms : parseCondition(when)) {
+        bool ok = !terms.isEmpty();
+        for (const CondTerm& c : terms) {
+            const QString v = value(c.name);
+            if (c.op == QLatin1String(">0") || c.op == QLatin1String("<=0")) {
+                bool isNumber = false;
+                const double d = v.trimmed().toDouble(&isNumber);
+                const bool positive = isNumber && d > 0;
+                ok = (c.op == QLatin1String(">0")) ? positive : !positive;
+            } else {
+                QStringList items = v.trimmed().split(sep, Qt::SkipEmptyParts);
+                if (items.isEmpty()) items << QString();
+                bool hit = false;
+                for (const QString& item : items)
+                    for (const QString& pattern : c.values)
+                        if (globMatches(pattern, item)) hit = true;
+                ok = (c.op == QLatin1String("=")) ? hit : !hit;
+            }
+            if (!ok) break;
+        }
+        if (ok) return true;
+    }
+    return false;
+}
+
+bool ndmParamApplies(const NdmScriptDef& def, const QString& name,
+                     const std::function<QString(const QString&)>& value, int depth)
+{
+    QString when;
+    for (const NdmParamDef& p : def.params)
+        if (p.name == name) { when = p.when; break; }
+    if (when.isEmpty() || depth > 8) return true;
+    auto effective = [&](const QString& n) {
+        const QString v = value(n).trimmed();
+        if (!v.isEmpty()) return v;
+        for (const auto& a : def.assume)
+            if (a.first == n) return a.second;
+        return QString();
+    };
+    if (!ndmConditionHolds(when, effective)) return false;
+    for (const QVector<CondTerm>& terms : parseCondition(when))
+        for (const CondTerm& c : terms)
+            if (!ndmParamApplies(def, c.name, value, depth + 1)) return false;
+    return true;
+}
+
+QString ndmConditionWords(const QString& when)
+{
+    QStringList alts;
+    for (const QVector<CondTerm>& terms : parseCondition(when)) {
+        QStringList parts;
+        for (const CondTerm& c : terms) {
+            QStringList shown;
+            for (const QString& v : c.values) shown << (v.isEmpty() ? QObject::tr("empty") : v);
+            const QString values = shown.join(QObject::tr(" or "));
+            if (c.op == QLatin1String("="))       parts << QObject::tr("%1 is %2").arg(c.name, values);
+            else if (c.op == QLatin1String("!=")) parts << QObject::tr("%1 is not %2").arg(c.name, values);
+            else if (c.op == QLatin1String(">0")) parts << QObject::tr("%1 is over 0").arg(c.name);
+            else                                  parts << QObject::tr("%1 is 0").arg(c.name);
+        }
+        alts << parts.join(QObject::tr(" and "));
+    }
+    return alts.join(QObject::tr("; or "));
+}
+
 // Sticky-root identifier.  ndm_start is the pipeline entry point: always
 // present in the graph, always position 0 of the exported program list,
 // undeletable, and rejects incoming edges.
@@ -2557,9 +2664,16 @@ void PipelineDesignerPage::populateInspector(const QString& id)
                 lbl->setText(pv.first.toUpper() + QStringLiteral(" ⟳"));
                 tip = tr("%1\nSet per round by the loop table: %2").arg(pv.second, roundValues(t.second));
             }
+        // a parameter the plugin reads only under a setting of another one
+        if (def)
+            for (const NdmParamDef& pd : def->params)
+                if (pd.name == pv.first && !pd.when.isEmpty())
+                    tip += tr("\nRead when %1.").arg(ndmConditionWords(pd.when));
         ed->setToolTip(tip);
         connect(ed, &QLineEdit::editingFinished, this, &PipelineDesignerPage::onParamEdited);
         connect(ed, &QLineEdit::editingFinished, ed, [ed]() { ed->setCursorPosition(0); });
+        // the parameters that depend on this one follow it as it is typed
+        connect(ed, &QLineEdit::textEdited, this, [this]() { updateParamApplicability(); });
         inspForm->addRow(lbl, ed);
         paramEdits.append(ed);
     }
@@ -2591,6 +2705,22 @@ void PipelineDesignerPage::populateInspector(const QString& id)
         inspForm->addRow(noParam);
     }
 
+    // The note on the parameters that do not apply with the current values
+    // (removeRow deleted the last one with the form's rows).
+    inspHiddenNote = new QLabel;
+    inspHiddenNote->setWordWrap(true);
+    inspHiddenNote->setTextFormat(Qt::RichText);
+    inspHiddenNote->setObjectName(QStringLiteral("paramsNotApplying"));
+    setSheet(inspHiddenNote, "color:#4a6080;font-size:10px;font-style:italic;padding:4px 0;");
+    connect(inspHiddenNote, &QLabel::linkActivated, this, [this](const QString&) {
+        showAllParams = !showAllParams;
+        QSettings().setValue(QStringLiteral("PipelineDesigner/showAllParameters"), showAllParams);
+        updateParamApplicability();
+    });
+    inspForm->addRow(inspHiddenNote);
+    showAllParams = QSettings().value(QStringLiteral("PipelineDesigner/showAllParameters"), false).toBool();
+    updateParamApplicability();
+
     inspParamArea->setVisible(true);
     populateFlow(*node);
 }
@@ -2599,12 +2729,67 @@ QStringList PipelineDesignerPage::nodeParameterLines() const
 {
     QStringList lines;
     for (const PipelineNode& n : nodes) {
+        const NdmScriptDef* def = ndmScriptDef(n.type);
+        auto value = [&n](const QString& name) {
+            for (const auto& pv : n.params) if (pv.first == name) return pv.second;
+            return QString();
+        };
         QStringList ps;
-        for (const auto& pv : n.params)
-            ps << (pv.second.isEmpty() ? pv.first : pv.first + QLatin1Char('=') + pv.second);
+        for (const auto& pv : n.params) {
+            QString p = pv.second.isEmpty() ? pv.first : pv.first + QLatin1Char('=') + pv.second;
+            // in brackets: not read with the node's values, so not shown
+            if (def && !ndmParamApplies(*def, pv.first, value)) p = QLatin1Char('(') + p + QLatin1Char(')');
+            ps << p;
+        }
         lines << QStringLiteral("%1 %2: %3").arg(n.id, n.type, ps.join(QLatin1Char(' ')));
     }
     return lines;
+}
+
+void PipelineDesignerPage::updateParamApplicability()
+{
+    const PipelineNode* node = nullptr;
+    for (const PipelineNode& n : nodes)
+        if (n.id == inspectedId) { node = &n; break; }
+    if (!node || !inspHiddenNote) return;
+    const NdmScriptDef* def = ndmScriptDef(node->type);
+    // the values as they stand in the fields (a value being typed counts)
+    auto value = [this, node](const QString& name) {
+        for (int i = 0; i < node->params.size() && i < paramEdits.size(); ++i)
+            if (node->params[i].first == name) return paramEdits[i]->text();
+        return QString();
+    };
+    const QString editStyle =
+        "QLineEdit{background:#0a0f18;border:1px solid #1e2736;color:#8fa8c8;"
+        "padding:3px 6px;font-size:11px;font-family:monospace;border-radius:3px;}"
+        "QLineEdit:focus{border-color:#4a9eff;}";
+    const QString dimStyle =
+        "QLineEdit{background:#0a0f18;border:1px dotted #1e2736;color:#44536a;"
+        "padding:3px 6px;font-size:11px;font-family:monospace;border-radius:3px;}"
+        "QLineEdit:focus{border-color:#4a9eff;}";
+    int notApplying = 0;
+    for (int i = 0; i < node->params.size() && i < paramEdits.size(); ++i) {
+        const bool applies = !def || ndmParamApplies(*def, node->params[i].first, value);
+        if (!applies) ++notApplying;
+        // the field being typed in stays, whatever its own condition says
+        const bool visible = applies || showAllParams || paramEdits[i]->hasFocus();
+        inspForm->setRowVisible(paramEdits[i], visible);
+        if (paramEdits[i]->property("paramApplies").toBool() != applies
+            || !paramEdits[i]->property("paramApplies").isValid()) {
+            paramEdits[i]->setProperty("paramApplies", applies);
+            setSheet(paramEdits[i], applies ? editStyle : dimStyle);
+        }
+    }
+    inspHiddenNote->setVisible(notApplying > 0);
+    if (notApplying > 0)
+        inspHiddenNote->setText(themedSheet(
+            (notApplying == 1
+                 ? (showAllParams ? tr("1 parameter (dimmed) is not read with these values.")
+                                  : tr("1 parameter is not shown: it is not read with these values."))
+                 : (showAllParams ? tr("%1 parameters (dimmed) are not read with these values.").arg(notApplying)
+                                  : tr("%1 parameters are not shown: they are not read with these values.").arg(notApplying)))
+            + QStringLiteral(" <a href='toggle' style='color:#4a9eff;'>%1</a>")
+                  .arg(showAllParams ? tr("Hide them") : tr("Show all"))));
 }
 
 void PipelineDesignerPage::clearInspector()

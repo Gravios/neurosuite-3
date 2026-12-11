@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [Pipeline tab: parameters that depend on others are shown when they apply](#2026-12-10--pipeline-tab-parameters-that-depend-on-others-are-shown-when-they-apply) |
 | 2026-12-10 | [Pipeline tab: a node offers every parameter of its plugin](#2026-12-10--pipeline-tab-a-node-offers-every-parameter-of-its-plugin) |
 | 2026-12-10 | [template: ndm_fiber-kit parameters of fiber-kit 0.106.2](#2026-12-10--template-ndm_fiber-kit-parameters-of-fiber-kit-01062) |
 | 2026-12-10 | [template: ndm_extractspikes supersample and interp](#2026-12-10--template-ndm_extractspikes-supersample-and-interp) |
@@ -588,6 +589,23 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — Pipeline tab: parameters that depend on others are shown when they apply
+
+Pipeline tab: parameters that a plugin reads only under a setting of another
+parameter are now shown only while that setting holds, and follow it as it is
+typed. With `filter: butterworth` the high-pass node shows the Butterworth
+corners and not the median window; a detection node shows the re-centring
+options only for a stderiv method; `pairMaxLag` appears with `pairFit: yes` in
+model mode. A line under the parameters says how many are not shown; **Show
+all** lists them dimmed. A field's tooltip names its condition. Values of
+parameters that are not shown are kept. 99 parameters of 14 plugins have a
+condition; they are written down in
+`src/ndmanager/tools/parameter_conditions.yaml` and listed in
+[parameter-conditions.md](doc/ndmanager/parameter-conditions.md). An empty
+deciding parameter counts as the plugin's default (the session file's entry is
+not looked at). The Plugins pages are unchanged.
+
 
 ## 2026-12-10 — Pipeline tab: a node offers every parameter of its plugin
 
