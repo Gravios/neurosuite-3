@@ -1,6 +1,6 @@
 # Pipeline tab: how the code is laid out, and where it is going
 
-Status: **in progress** (begun 2026-12-11). Steps 1 to 5 are built; parts 6 and 7 are the plan.
+Status: **in progress** (begun 2026-12-11). Parts 1 to 6 are built; part 7 is the plan.
 
 The Pipeline tab of ndmanager grew as one file (`pipelinedesignerpage.cpp`, about 4700 lines,
 two classes). Most of the faults found in pipeline audit 8 (2026-12-11; its feature gaps are section E of [`pipeline-tab-ux.md`](pipeline-tab-ux.md)) had one of
@@ -22,7 +22,7 @@ This note records the parts the code is being taken into, so that each of those 
 | 3 | **The run**: start, stop, the log, `ndm status`, as a state machine (idle, running, paused, failed, stopped, finished) | `pipelinerun.h/.cpp` | built (step 4) |
 | 4 | **Saved or not** from the model (the plan and the layout against what was saved), in place of the flags | the model | built (step 3) |
 | 5 | **The views**: canvas, inspector, console, palette as widgets of their own that talk to 1 and 3 only | one file each | the canvas (`pipelinecanvas`), the palette (`pipelinepalette`) and the console (`pipelineconsole`) and the inspector (`pipelineinspector`) are, with what they share with the page (`pipelinedefs`, `pipelinetheme`) |
-| 6 | **The headless commands** (`--pipeline-links` operations) as a table of name and handler, which also prints the usage | `pipelinecommands.cpp` | planned |
+| 6 | **The headless commands** (`--pipeline-links` operations) as a table of name and handler, which also prints the usage | `pipelinecommands.h/.cpp` | built |
 | 7 | **Colours** from one palette per theme, in place of the style strings in the code | the theme | planned |
 
 ## The files
@@ -37,6 +37,7 @@ This note records the parts the code is being taken into, so that each of those 
 | `pipelinerun.cpp` | 380 | the run |
 | `pipelinedefs.cpp` | 240 | the plugins: generated definitions, conditions, links, profiles, category styles |
 | `pipelinegraph.cpp` | 200 | the model and its history |
+| `pipelinecommands.cpp` | 270 | the commands of the tab without a window |
 | `pipelinetheme.cpp` | 75 | dark colours mapped to the theme in use |
 
 The page was 4850 lines before step 4.
@@ -115,7 +116,12 @@ A load and Clear call `reset()`: the lists as they are become the state to start
    the selected node and says what was entered with a signal; the page, which holds the edit
    guard, reads what was entered and changes the model. It asks the page two things the model's
    lists do not say: where a linked parameter stands, and which profile a node has.
-6. Parts 6 and 7.
+6. The headless commands (part 6, built): one table in `pipelinecommands.cpp` — name, how it is
+   written, what it does, the function that runs it. `ndmanager --pipeline-commands` prints it.
+   The edits themselves are still made by `PipelineDesignerPage::editLinked`, which the table's
+   edit commands call. **A new command**: a row in the table; an edit also needs its branch in
+   `editLinked`.
+7. Part 7.
 
 Each step keeps the headless tests of the tab passing unchanged; they are what says the
 behaviour is the same.

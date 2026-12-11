@@ -33,6 +33,7 @@
 //Application specific include files
 #include "ndmanager.h"
 #include "pipelinedesignerpage.h"
+#include "pipelinecommands.h"
 #include <QEventLoop>
 #include <QTimer>
 #include "focusaudit.h"
@@ -129,22 +130,11 @@ int main(int argc, char **argv)
                        << "                          and print each node's parameters\n"
                        << "                          (no window; the load warnings on stderr;\n"
                        << "                          exit 2 when ndm_pipeline.py check refuses out)\n"
-                       << "  --pipeline-links file [edit ...]  print where each parameter that follows an\n"
-                       << "                          earlier step stands (follows, differs, unclear, open),\n"
-                       << "                          after the edits, made as the Pipeline tab makes them:\n"
-                       << "                          set:<node>.<param>=<value>  connect:<node>><node>\n"
-                       << "                          follow:<node>.<param>  save:<file>; through the\n"
-                       << "                          inspector: type:<node>.<param>=<value>\n"
-                       << "                          take:<node>.<param>  inspect:<node>  grab:<png>\n"
-                       << "                          vertical:on|off (the Top-down switch)\n"
-                       << "                          snap:on|off  move:<node>=<x>,<y> (Snap, and a drag)\n"
-                       << "                          profile:<node>=<name> (the inspector's Profile)\n"
-                       << "                          help:<node>.<param> (a field's hover help)\n"
-                       << "                          run  run:nowait  stop  wait  console  marks (Run Pipeline)\n"
-                       << "                          lock  answer:yes|no  plugin:<type>.<p>=<v>  pause:<ms>  model\n"
-                       << "                          undo  redo  history  clear  add:<plugin type>\n"
-                       << "                          flow:<n>.<rows|rounds|base|loop|looprounds|table>=<v>\n"
-                       << "                             (editing a pipeline that runs or has run)\n"
+                       << "  --pipeline-links file [command ...]  the Pipeline tab without a window: run\n"
+                       << "                          each command as the tab would for a person, print what\n"
+                       << "                          it shows, then where each parameter that follows an\n"
+                       << "                          earlier step stands (follows, differs, unclear, open)\n"
+                       << "  --pipeline-commands     list those commands\n"
                        << "  --data-management file [action ...]  the Data management page without a window:\n"
                        << "                          the session's directory structure, then each action\n"
                        << "                          (show, preview:<layout>, migrate:<layout>, preview-sync,\n"
@@ -253,6 +243,11 @@ int main(int argc, char **argv)
                 page.renderCanvas(QSize(1600, 900)).save(args.at(i + 2));
             return 0;
         }
+        if (arg == QLatin1String("--pipeline-commands")) {
+            QTextStream out(stdout);
+            for (const QString& line : pipelineCommandLines()) out << line << "\n";
+            return 0;
+        }
         if (arg == QLatin1String("--pipeline-links")) {
             // The parameters that follow an earlier step, without a window:
             // the file's state, after the edits given (each made as the tab
@@ -270,146 +265,7 @@ int main(int argc, char **argv)
                 return 1;
             }
             QTextStream out(stdout);
-            int asked = 0;
-            // no window to ask in: the question about a pipeline that has run is
-            // answered no unless answer:yes was given
-            page.setEditQuestion([&asked]() { ++asked; return false; });
-            page.refreshRunStatus(true);           // where the run is, before the first edit
-            for (int k = i + 2; k < n; ++k) {
-                const QString op = args.at(k);
-                QString said;
-                if (op.startsWith(QLatin1String("save:"))) {
-                    if (!page.savePipelineFile(op.mid(5), &said)) {
-                        if (said.contains(QLatin1String("is running"))) {   // a result, not an error of the call
-                            out << "refused: save: " << said << "\n";
-                            continue;
-                        }
-                        qWarning().noquote() << "ndmanager: " + said;
-                        return 1;
-                    }
-                    continue;
-                }
-                if (op.startsWith(QLatin1String("grab:"))) {     // the tab as drawn now, as PNG
-                    page.resize(1500, 900);
-                    page.grab().save(op.mid(5));
-                    continue;
-                }
-                if (op == QLatin1String("run") || op == QLatin1String("run:nowait") || op == QLatin1String("stop")
-                    || op == QLatin1String("wait") || op == QLatin1String("console") || op == QLatin1String("marks")) {
-                    // Run Pipeline without a window: run (start and wait for the end),
-                    // run:nowait, stop, wait, console (what the console shows), marks
-                    // (the nodes with a running step)
-                    QEventLoop loop;
-                    auto spin = [&loop](int ms) { QTimer::singleShot(ms, &loop, &QEventLoop::quit); loop.exec(); };
-                    if (op.startsWith(QLatin1String("run"))) {
-                        QString why;
-                        if (!page.startRun(&why)) {
-                            qWarning().noquote() << "ndmanager: " + why;
-                            return 1;
-                        }
-                    }
-                    if (op == QLatin1String("stop")) page.stopRun();
-                    if (op == QLatin1String("run") || op == QLatin1String("wait") || op == QLatin1String("stop")) {
-                        // the run of this window, or (stop) the one the lock names
-                        for (int k2 = 0; k2 < 600 && (page.runGoing() || page.otherRunGoing()); ++k2) {
-                            spin(200);
-                            if (!page.runGoing() && k2 % 3 == 2) page.refreshRunStatus(true);
-                        }
-                        spin(1600);                        // the console's timer reads the last lines
-                    }
-                    if (op == QLatin1String("run:nowait")) spin(2500);
-                    if (op == QLatin1String("console")) {
-                        page.tailLog();
-                        for (const QString& line : page.consoleText().split(QLatin1Char('\n')))
-                            out << "console: " << line << "\n";
-                    }
-                    if (op == QLatin1String("marks")) {
-                        page.refreshRunStatus(true);
-                        out << "running: " << page.runningNodes().join(QLatin1Char(' ')) << "\n";
-                    }
-                    continue;
-                }
-                if (op == QLatin1String("undo") || op == QLatin1String("redo") || op == QLatin1String("history")) {
-                    // a step of history taken back or made again (false: refused, or none left)
-                    if (op != QLatin1String("history")) {
-                        page.refreshRunStatus(true);
-                        const bool done = op == QLatin1String("undo") ? page.undo() : page.redo();
-                        out << op << ": " << (done ? "done" : "not done") << "\n";
-                    }
-                    out << "history: " << page.historyLine() << "\n";
-                    continue;
-                }
-                if (op == QLatin1String("model")) {
-                    // the model's record: edits of the plan and of the layout since the load,
-                    // and edits of the plan that went around the guard (should be 0)
-                    const PipelineGraph& g = page.model();
-                    out << "model: plan=" << g.planEdits() << " layout=" << g.layoutEdits()
-                        << " unannounced=" << g.unannounced()
-                        << " saved=" << (!g.unsaved() ? "yes" : g.planUnsaved() ? "no" : "layout")
-                        << " marks=" << page.markedNodes() << " run=" << page.runStateName() << "\n";
-                    continue;
-                }
-                if (op.startsWith(QLatin1String("pause:"))) {     // let time pass (a run begun elsewhere)
-                    QEventLoop loop;
-                    QTimer::singleShot(op.mid(6).toInt(), &loop, &QEventLoop::quit);
-                    loop.exec();
-                    continue;
-                }
-                if (op.startsWith(QLatin1String("plugin:"))) {
-                    // a value set on a plugin's page, carried onto the nodes of that plugin: <type>.<param>=<value>
-                    const QString spec = op.mid(7);
-                    const int dot = spec.indexOf(QLatin1Char('.')), eq = spec.indexOf(QLatin1Char('='));
-                    page.refreshRunStatus(true);
-                    const bool took = dot > 0 && eq > dot
-                        && page.setProgramParameter(spec.left(dot), spec.mid(dot + 1, eq - dot - 1), spec.mid(eq + 1));
-                    out << "plugin: " << (took ? "taken" : "not taken") << "\n";
-                    continue;
-                }
-                if (op == QLatin1String("answer:yes") || op == QLatin1String("answer:no")) {
-                    // the answer to "edit a pipeline that has run?", and how often it was asked
-                    const bool yes = op.endsWith(QLatin1String("yes"));
-                    page.setEditQuestion([yes, &asked]() { ++asked; return yes; });
-                    continue;
-                }
-                if (op == QLatin1String("lock")) {
-                    // whether the pipeline may be edited now, as the tab sees the run
-                    page.refreshRunStatus(true);
-                    out << "lock: " << (page.runLocked() ? "locked" : page.partlyRun() ? "asks" : "free")
-                        << " asked=" << asked << "\n";
-                    continue;
-                }
-                if (op == QLatin1String("snap:on") || op == QLatin1String("snap:off")) {
-                    page.setSnapToGrid(op.endsWith(QLatin1String("on")));        // the toolbar's Snap
-                    continue;
-                }
-                if (op.startsWith(QLatin1String("move:"))) {
-                    // move:<node>=<x>,<y>: where a drag would leave the node
-                    const QStringList at = op.mid(5).split(QLatin1Char('='));
-                    const QStringList xy = at.value(1).split(QLatin1Char(','));
-                    if (xy.size() != 2 || !page.moveNode(at.value(0), QPointF(xy[0].toDouble(), xy[1].toDouble()))) {
-                        qWarning().noquote() << "ndmanager: " + op + ": move:<node>=<x>,<y>";
-                        return 1;
-                    }
-                    continue;
-                }
-                if (op == QLatin1String("vertical:on") || op == QLatin1String("vertical:off")) {
-                    // the toolbar's Top-down switch: the connectors, and the layout with them
-                    page.setVerticalConnectors(op.endsWith(QLatin1String("on")), true);
-                    continue;
-                }
-                if (!page.editLinked(op, &said)) {
-                    // refused:<edit> goes on (an edit the run's state refuses is a result too)
-                    if (said.contains(QLatin1String("cannot be edited")) || said.contains(QLatin1String("answered no"))) {
-                        out << "refused: " << said << "\n";
-                        continue;
-                    }
-                    qWarning().noquote() << "ndmanager: " + said;
-                    return 1;
-                }
-                out << said;
-            }
-            for (const QString& line : page.linkLines()) out << line << "\n";
-            return 0;
+            return runPipelineCommands(page, args.mid(i + 2), out);      // pipelinecommands.cpp
         }
         if (arg == QLatin1String("--pipeline-check")) {
             // Headless check of the Pipeline tab's file handling: load,

@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [Pipeline tab: its commands without a window as one table](#2026-12-10--pipeline-tab-its-commands-without-a-window-as-one-table) |
 | 2026-12-10 | [Pipeline tab: the inspector as a widget of its own](#2026-12-10--pipeline-tab-the-inspector-as-a-widget-of-its-own) |
 | 2026-12-10 | [Pipeline tab: the palette and the console as widgets of their own](#2026-12-10--pipeline-tab-the-palette-and-the-console-as-widgets-of-their-own) |
 | 2026-12-10 | [Pipeline tab: the canvas in files of its own](#2026-12-10--pipeline-tab-the-canvas-in-files-of-its-own) |
@@ -628,6 +629,17 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — Pipeline tab: its commands without a window as one table
+
+- The Pipeline tab's commands without a window (`ndmanager --pipeline-links FILE [command ...]`)
+  are one table in `pipelinecommands.cpp`: name, how it is written, what it does, the function
+  that runs it. `main.cpp` lost its chain of 17 branches (120 lines).
+- `ndmanager --pipeline-commands` lists them; `--help` points there in place of its own list,
+  which had to be kept up by hand.
+- A command that is not in the table is refused by name (`...: no such command`).
+- Test: `test_pipeline_commands.py` (5 checks, one a negative control).
+
 
 ## 2026-12-10 — Pipeline tab: the inspector as a widget of its own
 

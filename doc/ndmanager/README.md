@@ -661,6 +661,10 @@ never changed; what the loop table sets per round is not looked at. The links: [
 `ndmanager --pipeline-links FILE [EDIT ...]` prints where each such parameter of a pipeline file
 stands (`follows`, `differs`, `unclear`, `open`) after the edits given, made as the tab makes them
 (`set:<node>.<param>=<value>`, `connect:<node>><node>`, `follow:<node>.<param>`, `save:<file>`).
+These are commands of the tab without a window: `--pipeline-links` runs each as the tab would for
+a person and prints what it shows. `ndmanager --pipeline-commands` lists them all (edits, the
+layout, undo and redo, the run, the edit guard, what the inspector shows); the tab's tests are
+written in them.
 
 The inspector's **Run flow** and **Loop** sections, under a node's parameters, say how `ndm_start` runs the
 node ([`ndm_start`](../ndmanager-plugins/commands/ndm_start.md#the-pipeline-file)). Each node's own parameters
