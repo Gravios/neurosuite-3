@@ -22,6 +22,7 @@
  *   pipelinerun    the run: `ndm status`, start, stop, the log
  *   pipelinecanvas the canvas
  *   pipelinepalette, pipelineconsole   the palette and the console
+ *   pipelineinspector  the inspector: it shows a node and says what was entered
  *   pipelinedefs   the plugins' definitions, links, profiles, category styles
  *   pipelinetheme  the colours under the theme in use
  *
@@ -268,7 +269,6 @@ public:
     void showNotice(const QString& text, bool isError = false, int timeoutMs = 0);
 
 protected:
-    bool eventFilter(QObject* watched, QEvent* event) override;
     /** Follows Settings > Theme: a palette change that turns the theme from
      *  dark to light (or back) restyles the page. */
     void changeEvent(QEvent* event) override;
@@ -326,7 +326,6 @@ private:
     void restyle();
     bool styledDark = true;      ///< the theme the page is styled for
     bool restyling = false;
-    void buildInspector();
     bool readPipelineFile(const QString& path, QString* error);
     void populateInspector(const QString& id);
     void clearInspector();
@@ -363,18 +362,12 @@ private:
 
     // palette
     class PipelinePalette* palette = nullptr;
+    /** The inspector (pipelineinspector.h): it shows the selected node and
+     *  says what was entered; the handlers here change the model. */
+    class PipelineInspector* inspector = nullptr;
+    void onTakeUpstream(const QString& param);
 
     // inspector widgets
-    QScrollArea* inspScroll;
-    QWidget*     inspWidget;
-    QLabel*      inspTitle;
-    QCheckBox*   inspEnabled;
-    QWidget*     inspParamArea;
-    QFormLayout* inspForm;
-    /** Parallel to the selected node's params: one QLineEdit per row. */
-    QVector<QLineEdit*> paramEdits;
-    /** The note under the parameters: how many do not apply (and the link
-     *  that shows them, dimmed). */
     QPushButton* verticalBtn = nullptr;
     bool    editConfirmed = false; ///< the question was answered yes for this state of the file
     bool    lockShown = false;
@@ -397,22 +390,10 @@ private:
     void onRunTick();
     void refreshRunButton();
     QPushButton* snapBtn = nullptr;
-    QLabel* inspHiddenNote = nullptr;
-    /** Per parameter row of the inspector: its label, and the "take the
-     *  value of the step before" action of a linked parameter (else null). */
-    /** The hover help of a parameter: its status and starting value, then its
-     *  section of the plugin's help (ParameterCatalog). */
-    static QString paramHelpText(const QString& type, const QString& name);
-    /** Set a parameter's hover help on its field and its label. */
-    static void setParamTip(QWidget* field, QWidget* label, const QString& text);
-    /** The inspector's Profile drop-down (null: the plugin has no profiles). */
-    QComboBox* inspProfile = nullptr;
     /** The profile whose every value the node has, or "". */
     QString profileOf(const PipelineNode& node) const;
     void applyProfile(const QString& name);
     void refreshProfile();
-    QVector<QLabel*>  paramLabels;
-    QVector<QAction*> linkActions;
     /** Set a parameter and, with it, the linked parameters of the nodes
      *  behind that followed it; @p followed collects what was set there. */
     void changeParam(const QString& nodeId, const QString& name, const QString& value,
@@ -422,17 +403,7 @@ private:
     QStringList followAfterEdge(const QString& from, const QString& to);
     void refreshLinkMarks();
     void noteFollowed(const QStringList& followed);
-    bool showAllParams = false;
     void updateParamApplicability();
-    // run-flow fields of the selected node
-    QWidget*        inspFlowArea = nullptr;
-    QPlainTextEdit* rowsEdit = nullptr;       ///< "name=value; name=value" per row
-    QLineEdit*      roundsEdit = nullptr;
-    QLineEdit*      baseEdit = nullptr;
-    QLineEdit*      loopEdit = nullptr;       ///< the loop id the node is in
-    QLineEdit*      loopRoundsEdit = nullptr;
-    QPlainTextEdit* loopTableEdit = nullptr;  ///< "node.param = v1 | v2" per line
-    QPushButton*    releaseBtn = nullptr;
     void populateFlow(const PipelineNode& n);
     void removeNodeFromLoops(const QString& id);
 

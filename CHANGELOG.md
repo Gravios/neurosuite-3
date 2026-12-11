@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [Pipeline tab: the inspector as a widget of its own](#2026-12-10--pipeline-tab-the-inspector-as-a-widget-of-its-own) |
 | 2026-12-10 | [Pipeline tab: the palette and the console as widgets of their own](#2026-12-10--pipeline-tab-the-palette-and-the-console-as-widgets-of-their-own) |
 | 2026-12-10 | [Pipeline tab: the canvas in files of its own](#2026-12-10--pipeline-tab-the-canvas-in-files-of-its-own) |
 | 2026-12-10 | [Pipeline tab: the plugin definitions and the theme helpers in files of their own](#2026-12-10--pipeline-tab-the-plugin-definitions-and-the-theme-helpers-in-files-of-their-own) |
@@ -627,6 +628,19 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — Pipeline tab: the inspector as a widget of its own
+
+- Pipeline tab: the inspector (`PipelineInspector`, `pipelineinspector.h/.cpp`, 850 lines) is a
+  widget of its own. It shows the selected node and says what was entered; the page, which holds
+  the edit guard, changes the model. No behaviour changes. The page's file is 2550 lines, from
+  4850 before the refactor.
+- `ndmanager --pipeline-links FILE ... flow:<node>.<rows|rounds|base|loop|looprounds|table>=<value>`:
+  a run-flow or loop field filled in and entered.
+- Test: `test_pipeline_run_flow.py` (12 checks, 4 of them negative controls). The run-flow and
+  loop fields had no test: rounds and base, a bad rounds entry, making and leaving a loop, the
+  loop's rounds and table, rows and the edge of a removed row, the lock.
+
 
 ## 2026-12-10 — Pipeline tab: the palette and the console as widgets of their own
 

@@ -7,6 +7,7 @@
 #include "pipelinetheme.h"
 #include "pipelinepalette.h"
 #include "pipelineconsole.h"
+#include "pipelineinspector.h"
 
 #include <QAbstractItemView>
 #include <QAction>
@@ -406,8 +407,18 @@ PipelineDesignerPage::PipelineDesignerPage(QWidget* parent)
     splitter->addWidget(canvas);
 
     // ── Inspector ─────────────────────────────────────────────────────────
-    buildInspector();
-    splitter->addWidget(inspScroll);
+    inspector = new PipelineInspector(&graph);
+    inspector->setSources([this](const QString& nodeId, const QString& param) { return linkState(nodeId, param); },
+                          [this](const PipelineNode& n) { return profileOf(n); });
+    connect(inspector, &PipelineInspector::paramsEdited,   this, &PipelineDesignerPage::onParamEdited);
+    connect(inspector, &PipelineInspector::enabledToggled, this, &PipelineDesignerPage::onEnabledToggled);
+    connect(inspector, &PipelineInspector::flowEdited,     this, &PipelineDesignerPage::onFlowEdited);
+    connect(inspector, &PipelineInspector::profileChosen,  this, [this](const QString& name) { applyProfile(name); });
+    connect(inspector, &PipelineInspector::takeUpstream,   this, [this](const QString& param) { onTakeUpstream(param); });
+    connect(inspector, &PipelineInspector::releaseGate,    this, [this]() {
+        if (!inspectedId.isEmpty()) emit releaseGateRequested(inspectedId);
+    });
+    splitter->addWidget(inspector);
 
     splitter->setStretchFactor(0, 0);
     splitter->setStretchFactor(1, 1);
@@ -545,246 +556,8 @@ void PipelineDesignerPage::changeEvent(QEvent* ev)
     }
 }
 
-void PipelineDesignerPage::buildInspector()
-{
-    inspScroll = new QScrollArea;
-    inspScroll->setFixedWidth(265);
-    inspScroll->setFrameShape(QFrame::NoFrame);
-    inspScroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-    inspScroll->setWidgetResizable(true);
-    setSheet(inspScroll,
-        "QScrollArea{background:#0d1117;border-left:1px solid #1e2736;}"
-        "QScrollBar:vertical{background:#0d1117;width:6px;border:none;}"
-        "QScrollBar::handle:vertical{background:#2a3650;border-radius:3px;}"
-        "QScrollBar::add-line,QScrollBar::sub-line{height:0;}");
 
-    inspWidget = new QWidget;
-    setSheet(inspWidget, "background:#0d1117;");
-    inspScroll->setWidget(inspWidget);
 
-    auto* ivbox = new QVBoxLayout(inspWidget);
-    ivbox->setContentsMargins(12, 12, 12, 20);
-    ivbox->setSpacing(8);
-
-    // Header
-    auto* hdrLabel = new QLabel(tr("INSPECTOR"));
-    setSheet(hdrLabel,
-        "color:#4a5568;font-size:10px;font-weight:bold;letter-spacing:3px;"
-        "padding-bottom:4px;border-bottom:1px solid #1e2736;");
-    ivbox->addWidget(hdrLabel);
-
-    inspTitle = new QLabel(tr("Select a node to inspect"));
-    inspTitle->setWordWrap(true);
-    setSheet(inspTitle, "color:#6b7280;font-size:11px;padding:8px 0;");
-    ivbox->addWidget(inspTitle);
-
-    inspEnabled = new QCheckBox(tr("Enabled"));
-    inspEnabled->setVisible(false);
-    setSheet(inspEnabled,
-        "QCheckBox{color:#a0b0c0;font-size:11px;spacing:6px;}"
-        "QCheckBox::indicator{width:14px;height:14px;"
-        "border:1px solid #2a3650;border-radius:3px;background:#0a0f18;}"
-        "QCheckBox::indicator:checked{background:#4a9eff;border-color:#4a9eff;}");
-    connect(inspEnabled, &QCheckBox::toggled, this, &PipelineDesignerPage::onEnabledToggled);
-    ivbox->addWidget(inspEnabled);
-
-    // A section of the inspector: a header that folds its body away.  Whether
-    // it is open is kept (QSettings), for every node and the next session.
-    auto addSection = [this](QVBoxLayout* into, const QString& title, const QString& key) {
-        auto* head = new QPushButton;
-        head->setObjectName(QStringLiteral("inspectorSection_") + key);
-        head->setCheckable(true);
-        head->setFlat(true);
-        head->setCursor(Qt::PointingHandCursor);
-        head->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
-        head->setToolTip(tr("Click to fold or unfold this section"));
-        setSheet(head,
-            "QPushButton{color:#6b7c93;font-size:9px;font-weight:bold;letter-spacing:2px;"
-            "padding:6px 0 4px;border:none;border-top:1px solid #1e2736;text-align:left;"
-            "background:transparent;}"
-            "QPushButton:checked,QPushButton:pressed{background:transparent;border:none;border-top:1px solid #1e2736;}"
-            "QPushButton:hover{color:#a0b4cc;}"
-            "QPushButton:focus{color:#7bc8ff;}");
-        auto* body = new QWidget;
-        body->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Maximum);   // no slack when a neighbour is folded
-        auto* lay = new QVBoxLayout(body);
-        lay->setContentsMargins(0, 0, 0, 0);
-        lay->setSpacing(3);
-        const QString setting = QStringLiteral("pipelineInspector/open_") + key;
-        auto show = [head, body, title](bool open) {
-            head->setText((open ? QStringLiteral("▾  ") : QStringLiteral("▸  ")) + title);
-            body->setVisible(open);
-        };
-        const bool open = QSettings().value(setting, true).toBool();
-        head->setChecked(open);
-        show(open);
-        connect(head, &QPushButton::toggled, body, [show, setting](bool on) {
-            show(on);
-            QSettings().setValue(setting, on);
-        });
-        into->addWidget(head);
-        into->addWidget(body);
-        return lay;
-    };
-
-    // Parameter form area
-    inspParamArea = new QWidget;
-    inspParamArea->setVisible(false);
-    auto* paramOuter = new QVBoxLayout(inspParamArea);
-    paramOuter->setContentsMargins(0, 6, 0, 0);
-    paramOuter->setSpacing(2);
-    QVBoxLayout* paramVbox = addSection(paramOuter, tr("PARAMETERS"), QStringLiteral("parameters"));
-    auto* formWidget = new QWidget;
-    inspForm = new QFormLayout(formWidget);
-    inspForm->setContentsMargins(0, 0, 0, 0);
-    inspForm->setSpacing(6);
-    inspForm->setLabelAlignment(Qt::AlignLeft);
-    paramVbox->addWidget(formWidget);
-    ivbox->addWidget(inspParamArea);
-
-    // Run flow: rows of a multi-node, the rounds and base, the loop
-    inspFlowArea = new QWidget;
-    inspFlowArea->setVisible(false);
-    auto* flowOuter = new QVBoxLayout(inspFlowArea);
-    flowOuter->setContentsMargins(0, 6, 0, 0);
-    flowOuter->setSpacing(3);
-    QVBoxLayout* flow = addSection(flowOuter, tr("RUN FLOW"), QStringLiteral("runflow"));
-    const QString hintStyle = "color:#4a6080;font-size:9px;";
-    const QString fieldStyle =
-        "QLineEdit,QPlainTextEdit{background:#0a0f18;border:1px solid #1e2736;color:#8fa8c8;"
-        "padding:3px 6px;font-size:11px;font-family:monospace;border-radius:3px;}"
-        "QLineEdit:focus,QPlainTextEdit:focus{border-color:#4a9eff;}";
-    auto addHint = [&](const QString& t) {
-        auto* l = new QLabel(t);
-        l->setWordWrap(true);
-        setSheet(l, hintStyle);
-        flow->addWidget(l);
-    };
-    addHint(tr("Rows (multi-node): one per line, name=value; name=value.  "
-               "The node runs once per row; each row gets its own output port."));
-    rowsEdit = new QPlainTextEdit;
-    rowsEdit->setTabChangesFocus(true);      // Tab moves on; a row has no tab in it
-    rowsEdit->setFixedHeight(58);
-    setSheet(rowsEdit, fieldStyle);
-    flow->addWidget(rowsEdit);
-    addHint(tr("Rounds (in a loop): e.g. 2 or 1,3; empty = every round."));
-    roundsEdit = new QLineEdit;
-    setSheet(roundsEdit, fieldStyle);
-    flow->addWidget(roundsEdit);
-    addHint(tr("Base: root, current or a lineage (e, es1); empty = the step's default."));
-    baseEdit = new QLineEdit;
-    setSheet(baseEdit, fieldStyle);
-    flow->addWidget(baseEdit);
-    // the loop the node is in: a section of its own
-    flow = addSection(flowOuter, tr("LOOP"), QStringLiteral("loop"));
-    addHint(tr("Loop: the id of the loop the node is in (empty = none).  "
-               "Nodes with the same id form one loop."));
-    loopEdit = new QLineEdit;
-    setSheet(loopEdit, fieldStyle);
-    flow->addWidget(loopEdit);
-    addHint(tr("The loop's rounds, and its per-round values: node.param = v1 | v2"));
-    loopRoundsEdit = new QLineEdit;
-    setSheet(loopRoundsEdit, fieldStyle);
-    flow->addWidget(loopRoundsEdit);
-    loopTableEdit = new QPlainTextEdit;
-    loopTableEdit->setTabChangesFocus(true);
-    loopTableEdit->setFixedHeight(58);
-    setSheet(loopTableEdit, fieldStyle);
-    flow->addWidget(loopTableEdit);
-    for (QLineEdit* e : { roundsEdit, baseEdit, loopEdit, loopRoundsEdit })
-        connect(e, &QLineEdit::editingFinished, this, &PipelineDesignerPage::onFlowEdited);
-    // QPlainTextEdit has no editingFinished: its text is taken when the
-    // focus leaves it (eventFilter), not on every keystroke, so a row being
-    // retyped does not move the edges of the row it replaces.
-    rowsEdit->installEventFilter(this);
-    loopTableEdit->installEventFilter(this);
-    releaseBtn = new QPushButton(tr("Release gate"));
-    releaseBtn->setToolTip(tr("Let the next ndm_start run go past this gate "
-                              "(ndm_gate --release for each of its waiting keys)"));
-    setSheet(releaseBtn,
-        "QPushButton{background:#0d2240;border:1px solid #4a9eff;color:#4a9eff;"
-        "font-size:11px;padding:4px 10px;border-radius:3px;}"
-        "QPushButton:hover{background:#143060;}");
-    connect(releaseBtn, &QPushButton::clicked, this, [this]() {
-        if (!inspectedId.isEmpty()) emit releaseGateRequested(inspectedId);
-    });
-    flowOuter->addWidget(releaseBtn);            // outside the sections: never folded away
-    ivbox->addWidget(inspFlowArea);
-    ivbox->addStretch();
-}
-
-namespace {
-
-QString rowsToText(const QVector<QVector<QPair<QString,QString>>>& rows)
-{
-    QStringList lines;
-    for (const auto& row : rows) {
-        QStringList kv;
-        for (const auto& pv : row) kv << pv.first + QLatin1Char('=') + pv.second;
-        lines << kv.join(QStringLiteral("; "));
-    }
-    return lines.join(QLatin1Char('\n'));
-}
-
-QVector<QVector<QPair<QString,QString>>> rowsFromText(const QString& text)
-{
-    QVector<QVector<QPair<QString,QString>>> rows;
-    for (const QString& line : text.split(QLatin1Char('\n'))) {
-        if (line.trimmed().isEmpty()) continue;
-        QVector<QPair<QString,QString>> row;
-        for (const QString& part : line.split(QLatin1Char(';'))) {
-            const int eq = part.indexOf(QLatin1Char('='));
-            if (eq <= 0) continue;
-            row.append({ part.left(eq).trimmed(), part.mid(eq + 1).trimmed() });
-        }
-        if (!row.isEmpty()) rows.append(row);
-    }
-    return rows;
-}
-
-QString tableToText(const QVector<QPair<QString, QStringList>>& table)
-{
-    QStringList lines;
-    for (const auto& t : table) lines << t.first + QStringLiteral(" = ") + t.second.join(QStringLiteral(" | "));
-    return lines.join(QLatin1Char('\n'));
-}
-
-QVector<QPair<QString, QStringList>> tableFromText(const QString& text)
-{
-    QVector<QPair<QString, QStringList>> table;
-    for (const QString& line : text.split(QLatin1Char('\n'))) {
-        const int eq = line.indexOf(QLatin1Char('='));
-        if (eq <= 0) continue;
-        QStringList vals;
-        for (const QString& v : line.mid(eq + 1).split(QLatin1Char('|'))) vals << v.trimmed();
-        table.append({ line.left(eq).trimmed(), vals });
-    }
-    return table;
-}
-
-}  // namespace
-
-void PipelineDesignerPage::populateFlow(const PipelineNode& n)
-{
-    const bool isRoot = (n.type == kRootType);
-    inspFlowArea->setVisible(!isRoot);
-    if (isRoot) return;
-    const PipelineLoop* lp = nullptr;
-    for (const PipelineLoop& l : loops)
-        if (l.nodes.contains(n.id)) { lp = &l; break; }
-    const QList<QWidget*> fields{ rowsEdit, roundsEdit, baseEdit, loopEdit, loopRoundsEdit, loopTableEdit };
-    for (QWidget* w : fields) w->blockSignals(true);
-    rowsEdit->setPlainText(rowsToText(n.rows));
-    roundsEdit->setText(n.rounds);
-    baseEdit->setText(n.base);
-    loopEdit->setText(lp ? lp->id : QString());
-    loopRoundsEdit->setText(lp ? QString::number(lp->rounds) : QString());
-    loopRoundsEdit->setEnabled(lp != nullptr);
-    loopTableEdit->setPlainText(lp ? tableToText(lp->table) : QString());
-    loopTableEdit->setEnabled(lp != nullptr);
-    for (QWidget* w : fields) w->blockSignals(false);
-    releaseBtn->setVisible(n.type == QLatin1String("ndm_gate"));
-}
 
 void PipelineDesignerPage::removeNodeFromLoops(const QString& id)
 {
@@ -798,15 +571,37 @@ void PipelineDesignerPage::removeNodeFromLoops(const QString& id)
     loops.removeIf([](const PipelineLoop& l) { return l.nodes.isEmpty(); });
 }
 
-// markField: a red border on a flow field whose entry was not taken (the
-// field's own style sheet is kept in a property and put back once it is)
-static void markField(QLineEdit* e, bool ok)
+
+
+// ── The inspector (pipelineinspector.h): what the page asks of it ───────────────
+
+void PipelineDesignerPage::populateInspector(const QString& id)
 {
-    // (the sheet for the dark theme, as setSheet keeps it: the widget's own
-    // styleSheet() is already mapped to the theme and must not be mapped twice)
-    if (!e->property("ndmStyle").isValid()) e->setProperty("ndmStyle", e->property(kDarkSheet));
-    const QString base = e->property("ndmStyle").toString();
-    setSheet(e, ok ? base : base + QStringLiteral("QLineEdit{border-color:#e05252;}"));
+    inspectedId = id;
+    inspector->inspect(id);
+}
+
+void PipelineDesignerPage::clearInspector()            { inspector->clear(); }
+void PipelineDesignerPage::revertInspector()           { inspector->revert(); }
+void PipelineDesignerPage::refreshLinkMarks()          { inspector->refreshLinkMarks(); }
+void PipelineDesignerPage::refreshProfile()            { inspector->refreshProfile(); }
+void PipelineDesignerPage::updateParamApplicability()  { inspector->updateParamApplicability(); }
+void PipelineDesignerPage::populateFlow(const PipelineNode& n) { inspector->populateFlow(n); }
+
+void PipelineDesignerPage::onTakeUpstream(const QString& name)
+{
+    // what is being typed is entered first; then the fields can show the node again
+    inspector->releaseFocus();
+    const NdmLinkState st = linkState(inspectedId, name);
+    if (st.kind != NdmLinkState::Differs) return;
+    if (!mayEdit()) return;
+    QStringList followed;
+    changeParam(inspectedId, name, st.value, &followed);
+    noteFollowed(followed);
+    refreshLinkMarks();
+    updateParamApplicability();
+    if (canvas) canvas->update();
+    onGraphModified();
 }
 
 void PipelineDesignerPage::onFlowEdited()
@@ -819,7 +614,7 @@ void PipelineDesignerPage::onFlowEdited()
     if (!mayEdit()) { populateFlow(*node); return; }
     bool changed = false;
 
-    const auto rows = rowsFromText(rowsEdit->toPlainText());
+    const auto rows = inspector->rows();
     if (rows != node->rows) {
         node->rows = rows;
         // an edge from a row that no longer exists hangs on the main port:
@@ -839,16 +634,16 @@ void PipelineDesignerPage::onFlowEdited()
     // rounds: whole numbers >= 1, by blanks or commas (ndm_pipeline.py
     // refuses anything else); a bad entry is shown, not taken
     static const QRegularExpression roundsRe(QStringLiteral("^\\s*([1-9]\\d*([\\s,]+[1-9]\\d*)*)?\\s*$"));
-    const QString roundsText = roundsEdit->text().trimmed();
+    const QString roundsText = inspector->roundsText();
     const bool roundsOk = roundsRe.match(roundsText).hasMatch();
-    markField(roundsEdit, roundsOk);
+    inspector->markRounds(roundsOk);
     if (!roundsOk)
         showNotice(tr("Rounds of %1: '%2' is not a list of rounds (e.g. 2 or 1,3); not taken.")
                        .arg(node->id, roundsText), true, 8000);
     else if (roundsText != node->rounds) { node->rounds = roundsText; changed = true; }
-    if (baseEdit->text().trimmed() != node->base)     { node->base = baseEdit->text().trimmed(); changed = true; }
+    if (inspector->baseText() != node->base)          { node->base = inspector->baseText(); changed = true; }
 
-    const QString loopId = loopEdit->text().trimmed();
+    const QString loopId = inspector->loopId();
     PipelineLoop* cur = nullptr;
     for (PipelineLoop& l : loops)
         if (l.nodes.contains(node->id)) { cur = &l; break; }
@@ -865,13 +660,13 @@ void PipelineDesignerPage::onFlowEdited()
         populateFlow(*node);   // the loop's rounds and table
     } else if (cur) {
         bool ok = false;
-        const int r = loopRoundsEdit->text().trimmed().toInt(&ok);
-        markField(loopRoundsEdit, ok && r >= 1);
+        const int r = inspector->loopRoundsText().toInt(&ok);
+        inspector->markLoopRounds(ok && r >= 1);
         if (!(ok && r >= 1))
             showNotice(tr("Loop %1: rounds '%2' is not a whole number of at least 1; not taken.")
-                           .arg(cur->id, loopRoundsEdit->text().trimmed()), true, 8000);
+                           .arg(cur->id, inspector->loopRoundsText()), true, 8000);
         else if (r != cur->rounds) { cur->rounds = r; changed = true; }
-        const auto table = tableFromText(loopTableEdit->toPlainText());
+        const auto table = inspector->loopTable();
         if (table != cur->table) {
             cur->table = table;
             changed = true;
@@ -887,12 +682,6 @@ void PipelineDesignerPage::onFlowEdited()
     }
 }
 
-bool PipelineDesignerPage::eventFilter(QObject* watched, QEvent* event)
-{
-    if (event->type() == QEvent::FocusOut && (watched == rowsEdit || watched == loopTableEdit))
-        onFlowEdited();
-    return QWidget::eventFilter(watched, event);
-}
 
 QImage PipelineDesignerPage::renderCanvas(const QSize& size)
 {
@@ -1042,16 +831,7 @@ void PipelineDesignerPage::onGraphModified()
 void PipelineDesignerPage::onParamEdited()
 {
     if (inspectedId.isEmpty()) return;
-    // editingFinished also fires on a plain focus change: only a value
-    // that actually changed is an edit.
-    QVector<QPair<QString, QString>> edits;
-    for (const PipelineNode& n : std::as_const(nodes)) {
-        if (n.id != inspectedId) continue;
-        for (int i = 0; i < paramEdits.size() && i < n.params.size(); ++i)
-            if (n.params[i].second != paramEdits[i]->text())
-                edits.append({ n.params[i].first, paramEdits[i]->text() });
-        break;
-    }
+    const QVector<QPair<QString, QString>> edits = inspector->pendingEdits();
     if (edits.isEmpty()) return;
     if (askingEdit) return;                // the field lost focus to the question itself
     if (!mayEdit()) { revertInspector(); return; }
@@ -1227,208 +1007,6 @@ void PipelineDesignerPage::addFromPalette(const QString& type)
 
 // ── Inspector helpers ─────────────────────────────────────────────────────────
 
-void PipelineDesignerPage::populateInspector(const QString& id)
-{
-    inspectedId = id;
-    PipelineNode* node = nullptr;
-    for (PipelineNode& n : nodes)
-        if (n.id == id) { node = &n; break; }
-    if (!node) { clearInspector(); return; }
-
-    const NdmScriptDef* def = ndmScriptDef(node->type);
-    const CategoryStyle cs  = catStyle(def ? def->category : "output");
-
-    inspTitle->setText(themedSheet(
-        QStringLiteral("<span style='color:%1;font-weight:bold;font-size:12px;'>%2</span>"
-                       "<br/><span style='color:#4a6080;font-size:9px;'>%3</span>"
-                       "%4"))
-        .arg(cs.accent.name())
-        .arg(def ? def->label : node->type)
-        .arg(node->type)
-        .arg(def && !def->brief.isEmpty() ?
-             QStringLiteral("<br/><span style='color:#334455;font-size:9px;'>%1</span>").arg(def->brief) :
-             QString()));
-
-    inspEnabled->blockSignals(true);
-    inspEnabled->setChecked(node->enabled);
-    inspEnabled->blockSignals(false);
-    // The orchestrator root is never disable-able — toggling it has no
-    // semantic meaning (the abstraction layer is always part of the run).
-    inspEnabled->setVisible(node->type != kRootType);
-
-    // Rebuild form
-    while (inspForm->rowCount() > 0) inspForm->removeRow(0);
-    paramEdits.clear();
-    paramLabels.clear();
-    linkActions.clear();
-    inspProfile = nullptr;             // deleted with the form's rows
-
-    const QString editStyle =
-        "QLineEdit{background:#0a0f18;border:1px solid #1e2736;color:#8fa8c8;"
-        "padding:3px 6px;font-size:11px;font-family:monospace;border-radius:3px;}"
-        "QLineEdit:focus{border-color:#4a9eff;}";
-    const QString lblStyle = "color:#4a6080;font-size:9px;letter-spacing:1px;";
-
-    // What the loop table sets for this node, per round ("<id>.<param>").
-    QVector<QPair<QString, QStringList>> perRound;
-    for (const PipelineLoop& l : loops) {
-        if (!l.nodes.contains(node->id)) continue;
-        const QString prefix = node->id + QLatin1Char('.');
-        for (const auto& t : l.table)
-            if (t.first.startsWith(prefix)) perRound.append({ t.first.mid(prefix.size()), t.second });
-    }
-    auto roundValues = [](const QStringList& vals) {
-        QStringList shown;
-        for (const QString& v : vals) shown << (v.isEmpty() ? QStringLiteral("''") : v);
-        return shown.join(QStringLiteral(" | "));
-    };
-
-    // Profile: named sets of values for the parameters that belong together
-    inspProfile = nullptr;
-    {
-        QVector<const NdmParamProfile*> offered;
-        for (const NdmParamProfile& p : ndmParamProfiles()) if (p.type == node->type) offered.append(&p);
-        if (!offered.isEmpty()) {
-            auto* lbl = new QLabel(tr("PROFILE"));
-            setSheet(lbl, lblStyle);
-            inspProfile = new QComboBox;
-            inspProfile->setObjectName(QStringLiteral("paramProfile"));
-            inspProfile->setProperty("profileType", node->type);
-            setSheet(inspProfile,
-                "QComboBox{background:#0a0f18;border:1px solid #1e2736;color:#8fa8c8;"
-                "padding:3px 6px;font-size:11px;border-radius:3px;}"
-                "QComboBox:focus{border-color:#4a9eff;}"
-                "QComboBox QAbstractItemView{background:#0d1117;color:#94a3b8;"
-                "selection-background-color:#1e3a5f;}");
-            inspProfile->addItem(tr("custom"), QString());
-            for (const NdmParamProfile* p : std::as_const(offered)) {
-                inspProfile->addItem(p->name, p->name);
-                inspProfile->setItemData(inspProfile->count() - 1, p->about, Qt::ToolTipRole);
-            }
-            connect(inspProfile, QOverload<int>::of(&QComboBox::activated), this, [this](int index) {
-                if (inspProfile) applyProfile(inspProfile->itemData(index).toString());
-            });
-            inspForm->addRow(lbl, inspProfile);
-        }
-    }
-
-    for (const auto& pv : node->params) {
-        auto* lbl = new QLabel(pv.first.toUpper());
-        setSheet(lbl, lblStyle);
-        auto* ed = new QLineEdit(pv.second);
-        setSheet(ed, editStyle);
-        ed->setCursorPosition(0);           // a long value shows its start, not its end
-        // Hover help: the parameter's section of its plugin's help (the text
-        // the Plugins page shows, from the session template), then what the
-        // inspector knows about it here.
-        QString tip = paramHelpText(node->type, pv.first);
-        for (const auto& t : perRound)
-            if (t.first == pv.first) {
-                lbl->setText(pv.first.toUpper() + QStringLiteral(" ⟳"));
-                tip += tr("\n\nSet per round by the loop table: %1").arg(roundValues(t.second));
-            }
-        // a parameter the plugin reads only under a setting of another one
-        if (def)
-            for (const NdmParamDef& pd : def->params)
-                if (pd.name == pv.first && !pd.when.isEmpty())
-                    tip += tr("\n\nRead when %1.").arg(ndmConditionWords(pd.when));
-        setParamTip(ed, lbl, tip);
-        ed->setProperty("baseTip", tip);
-        lbl->setProperty("baseText", lbl->text());
-        // a parameter that names what an earlier step wrote: when it differs
-        // from what that step gives, an arrow in the field takes its value
-        QAction* take = nullptr;
-        if (ndmParamLink(node->type, pv.first)) {
-            take = ed->addAction(style()->standardIcon(QStyle::SP_ArrowBack), QLineEdit::TrailingPosition);
-            take->setObjectName(QStringLiteral("takeUpstream_") + pv.first);
-            const QString name = pv.first;
-            connect(take, &QAction::triggered, this, [this, name]() {
-                // what is being typed is entered first; then the fields can
-                // show the node again
-                for (QLineEdit* field : std::as_const(paramEdits)) field->clearFocus();
-                const NdmLinkState st = linkState(inspectedId, name);
-                if (st.kind != NdmLinkState::Differs) return;
-                if (!mayEdit()) return;
-                QStringList followed;
-                changeParam(inspectedId, name, st.value, &followed);
-                noteFollowed(followed);
-                refreshLinkMarks();
-                updateParamApplicability();
-                if (canvas) canvas->update();
-                onGraphModified();
-            });
-        }
-        paramLabels.append(lbl);
-        linkActions.append(take);
-        connect(ed, &QLineEdit::editingFinished, this, &PipelineDesignerPage::onParamEdited);
-        connect(ed, &QLineEdit::editingFinished, ed, [ed]() { ed->setCursorPosition(0); });
-        // the parameters that depend on this one follow it as it is typed
-        connect(ed, &QLineEdit::textEdited, this, [this]() { updateParamApplicability(); });
-        inspForm->addRow(lbl, ed);
-        paramEdits.append(ed);
-    }
-
-    // Parameters the node does not list but the loop table sets: shown
-    // (read-only; they are edited in the loop table below), not hidden.
-    int tableOnly = 0;
-    for (const auto& t : perRound) {
-        bool listed = false;
-        for (const auto& pv : node->params) if (pv.first == t.first) { listed = true; break; }
-        if (listed) continue;
-        ++tableOnly;
-        auto* lbl = new QLabel(t.first.toUpper() + QStringLiteral(" ⟳"));
-        setSheet(lbl, lblStyle);
-        auto* ed = new QLineEdit(roundValues(t.second));
-        ed->setObjectName(QStringLiteral("loopTableParam"));
-        ed->setReadOnly(true);
-        setSheet(ed,
-            "QLineEdit{background:#0d1117;border:1px dashed #2a3650;color:#94a3b8;"
-            "padding:3px 6px;font-size:11px;font-family:monospace;border-radius:3px;}");
-        ed->setCursorPosition(0);
-        ed->setToolTip(tr("One value per round, set by the loop table (Run flow, below)."));
-        inspForm->addRow(lbl, ed);
-    }
-
-    if (node->params.isEmpty() && tableOnly == 0) {
-        auto* noParam = new QLabel(tr("No configurable parameters"));
-        setSheet(noParam, "color:#2a3a4a;font-size:10px;font-style:italic;padding:4px 0;");
-        inspForm->addRow(noParam);
-    }
-
-    // Tab: the fields follow the section's header.  They are made anew for
-    // every node, which puts them at the end of the window's Tab order, after
-    // Run flow and Loop.
-    if (QWidget* before = findChild<QPushButton*>(QStringLiteral("inspectorSection_parameters"))) {
-        if (inspProfile) {
-            setTabOrder(before, inspProfile);
-            before = inspProfile;
-        }
-        for (QLineEdit* field : std::as_const(paramEdits)) {
-            setTabOrder(before, field);
-            before = field;
-        }
-    }
-
-    // The note on the parameters that do not apply with the current values
-    // (removeRow deleted the last one with the form's rows).
-    inspHiddenNote = new QLabel;
-    inspHiddenNote->setWordWrap(true);
-    inspHiddenNote->setTextFormat(Qt::RichText);
-    inspHiddenNote->setObjectName(QStringLiteral("paramsNotApplying"));
-    setSheet(inspHiddenNote, "color:#4a6080;font-size:10px;font-style:italic;padding:4px 0;");
-    connect(inspHiddenNote, &QLabel::linkActivated, this, [this](const QString&) {
-        showAllParams = !showAllParams;
-        QSettings().setValue(QStringLiteral("PipelineDesigner/showAllParameters"), showAllParams);
-        updateParamApplicability();
-    });
-    inspForm->addRow(inspHiddenNote);
-    showAllParams = QSettings().value(QStringLiteral("PipelineDesigner/showAllParameters"), false).toBool();
-    updateParamApplicability();
-    refreshLinkMarks();
-
-    inspParamArea->setVisible(true);
-    populateFlow(*node);
-}
 
 // ── Editing while the pipeline runs, or after part of it ran ────────────────
 
@@ -1526,34 +1104,15 @@ void PipelineDesignerPage::graphSaved()
     editConfirmed = false;
 }
 
-void PipelineDesignerPage::revertInspector()
-{
-    // the fields and the switch show the node again, as it is
-    for (const PipelineNode& n : std::as_const(nodes)) {
-        if (n.id != inspectedId) continue;
-        for (int i = 0; i < paramEdits.size() && i < n.params.size(); ++i)
-            if (paramEdits[i]->text() != n.params[i].second) {
-                paramEdits[i]->setText(n.params[i].second);
-                paramEdits[i]->setCursorPosition(0);
-            }
-        if (inspEnabled) {
-            inspEnabled->blockSignals(true);
-            inspEnabled->setChecked(n.enabled);
-            inspEnabled->blockSignals(false);
-        }
-    }
-    updateParamApplicability();
-    refreshProfile();
-}
 
 void PipelineDesignerPage::applyLockState()
 {
     // While the pipeline runs, what would edit it is greyed: the inspector,
     // the palette, the presets and Clear.  The canvas stays, for moving nodes.
     const bool locked = runLocked();
-    for (QWidget* w : { static_cast<QWidget*>(inspParamArea), static_cast<QWidget*>(inspFlowArea),
-                        static_cast<QWidget*>(inspEnabled), static_cast<QWidget*>(palette),
-                        static_cast<QWidget*>(presetCombo), static_cast<QWidget*>(clearBtnPtr) })
+    if (inspector) inspector->setLocked(locked);
+    for (QWidget* w : { static_cast<QWidget*>(palette), static_cast<QWidget*>(presetCombo),
+                        static_cast<QWidget*>(clearBtnPtr) })
         if (w) w->setEnabled(!locked);
     refreshHistoryButtons();
     if (locked != lockShown) {
@@ -1719,50 +1278,7 @@ void PipelineDesignerPage::onRun()
 
 // ── Hover help of a parameter ───────────────────────────────────────────────
 
-QString PipelineDesignerPage::paramHelpText(const QString& type, const QString& name)
-{
-    // "<name>   Mandatory; starts with 1.3", then its section of the help
-    QString status, value;
-    if (const NdmScriptDef* def = ndmScriptDef(type))
-        for (const NdmParamDef& pd : def->params)
-            if (pd.name == name) { status = pd.status; value = pd.defaultValue; }
-    QString head = name;
-    QStringList facts;
-    if (!status.isEmpty()) facts << (status == QLatin1String("Mandatory") ? tr("mandatory") : tr("optional"));
-    facts << (value.isEmpty() ? tr("a new node leaves it empty (the plugin's default)")
-                              : tr("a new node starts with %1").arg(value));
-    head += QStringLiteral("  —  ") + facts.join(QStringLiteral("; "));
-    const QString help = ParameterCatalog::help(type, name).trimmed();
-    return help.isEmpty() ? head + QStringLiteral("\n\n") + tr("(The plugin's help has no section for this parameter.)")
-                          : head + QStringLiteral("\n\n") + help;
-}
 
-void PipelineDesignerPage::setParamTip(QWidget* field, QWidget* label, const QString& text)
-{
-    // As rich text with the line breaks kept: help text names files as
-    // <session>.res.<method>.N, which a plain tooltip may take for markup.
-    // Wrapped here, at about 78 characters: the help of a parameter is one
-    // long line per paragraph, and a tooltip as wide as the screen cannot be read.
-    QStringList lines;
-    for (const QString& paragraph : text.split(QLatin1Char('\n'))) {
-        QString line;
-        for (const QString& word : paragraph.split(QLatin1Char(' '))) {
-            if (!line.isEmpty() && line.size() + 1 + word.size() > 78) {
-                lines << line;
-                line.clear();
-            }
-            line += (line.isEmpty() ? QString() : QStringLiteral(" ")) + word;
-        }
-        lines << line;
-    }
-    const QString html = QStringLiteral("<div style='white-space:pre;'>")
-                       + lines.join(QLatin1Char('\n')).toHtmlEscaped() + QStringLiteral("</div>");
-    for (QWidget* w : { field, label })
-        if (w) {
-            w->setToolTip(html);
-            w->setProperty("tipText", lines.join(QLatin1Char('\n')));     // as shown
-        }
-}
 
 // ── Profiles: named sets of values (tools/parameter_profiles.yaml) ──────────
 
@@ -1792,7 +1308,7 @@ void PipelineDesignerPage::applyProfile(const QString& name)
     if (!profile) { refreshProfile(); return; }      // "custom": the values stay
     if (profileOf(*node) != name && !mayEdit()) { refreshProfile(); return; }
     // what is being typed is entered first; then the fields can show the node
-    for (QLineEdit* field : std::as_const(paramEdits)) field->clearFocus();
+    inspector->releaseFocus();
     const QString id = inspectedId;
     QStringList followed;
     bool changed = false;
@@ -1813,22 +1329,6 @@ void PipelineDesignerPage::applyProfile(const QString& name)
     if (changed) onGraphModified();
 }
 
-void PipelineDesignerPage::refreshProfile()
-{
-    if (!inspProfile) return;
-    QString current;
-    for (const PipelineNode& n : nodes) if (n.id == inspectedId) current = profileOf(n);
-    const int at = current.isEmpty() ? 0 : inspProfile->findData(current);
-    inspProfile->blockSignals(true);
-    inspProfile->setCurrentIndex(at < 0 ? 0 : at);
-    inspProfile->blockSignals(false);
-    QString about;
-    for (const NdmParamProfile& p : ndmParamProfiles())
-        if (p.name == current && inspProfile->property("profileType").toString() == p.type) about = p.about;
-    inspProfile->setToolTip(current.isEmpty()
-        ? tr("The values below are those of no profile.  Choosing a profile fills in its values.")
-        : tr("%1: %2.\nChoosing another profile fills in its values.").arg(current, about));
-}
 
 
 namespace {
@@ -2090,6 +1590,21 @@ bool PipelineDesignerPage::editLinked(const QString& op, QString* error)
          || op.startsWith(QLatin1String("follow:"))) && !mayEdit())
         return fail(runLocked() ? tr("%1: the pipeline is running; it cannot be edited").arg(op)
                                 : tr("%1: not made (the question was answered no)").arg(op));
+    if (op.startsWith(QLatin1String("flow:"))) {
+        // flow:<node>.<field>=<value>: a run-flow or loop field of the inspector filled in and entered
+        const QString rest = op.mid(5);
+        const int dot = rest.indexOf(QLatin1Char('.')), eq = rest.indexOf(QLatin1Char('='));
+        if (dot < 1 || eq < dot || !has(rest.left(dot)) || !canvas)
+            return fail(tr("%1: flow:<node>.<rows|rounds|base|loop|looprounds|table>=<value>").arg(op));
+        const QString id = rest.left(dot);
+        if (inspectedId != id) { canvas->selectNode(id); populateInspector(id); }
+        const QString before = noticeLabel ? noticeLabel->text() : QString();
+        if (!inspector->enterFlow(rest.mid(dot + 1, eq - dot - 1), rest.mid(eq + 1)))
+            return fail(tr("%1: no such field").arg(op));
+        if (error && noticeLabel && noticeLabel->text() != before)
+            *error += QStringLiteral("notice: ") + noticeLabel->text() + QLatin1Char('\n');
+        return true;
+    }
     if (op.startsWith(QLatin1String("add:"))) {    // an entry of the palette activated: add:<plugin type>
         if (!ndmScriptDef(op.mid(4))) return fail(tr("%1: no such plugin in the palette").arg(op));
         addFromPalette(op.mid(4));
@@ -2135,10 +1650,7 @@ bool PipelineDesignerPage::editLinked(const QString& op, QString* error)
         const QStringList at = op.mid(8).split(QLatin1Char('='));
         if (at.size() != 2 || !has(at[0]) || !canvas) return fail(tr("%1: profile:<node>=<name>").arg(op));
         if (inspectedId != at[0]) { canvas->selectNode(at[0]); populateInspector(at[0]); }
-        const int index = inspProfile ? inspProfile->findData(at[1]) : -1;
-        if (index < 1) return fail(tr("%1: no such profile for this node").arg(op));
-        inspProfile->setCurrentIndex(index);
-        emit inspProfile->activated(index);
+        if (!inspector->chooseProfile(at[1])) return fail(tr("%1: no such profile for this node").arg(op));
         return true;
     } else if (op.startsWith(QLatin1String("type:")) || op.startsWith(QLatin1String("take:"))
                || op.startsWith(QLatin1String("inspect:")) || op.startsWith(QLatin1String("help:"))) {
@@ -2150,40 +1662,29 @@ bool PipelineDesignerPage::editLinked(const QString& op, QString* error)
         const QString name = dot < 0 ? QString() : rest.mid(dot + 1, eq < 0 ? -1 : eq - dot - 1);
         if (!has(id) || !canvas) return fail(tr("%1: no such node").arg(op));
         if (inspectedId != id) { canvas->selectNode(id); populateInspector(id); }
-        int row = -1;
-        for (const PipelineNode& n : nodes)
-            if (n.id == id)
-                for (int i = 0; i < n.params.size() && i < paramEdits.size(); ++i)
-                    if (n.params[i].first == name) row = i;
+        const int row = inspector->rowOf(name);
         if (op.startsWith(QLatin1String("help:"))) {
             // the hover help of the parameter's field, as text
             if (row < 0) return fail(tr("%1: no such parameter").arg(op));
-            if (error) *error += QStringLiteral("help: ") + paramEdits[row]->property("tipText").toString()
+            if (error) *error += QStringLiteral("help: ") + inspector->tipText(row)
                                      .replace(QLatin1Char('\n'), QStringLiteral("\nhelp: ")) + QLatin1Char('\n');
             return true;
         }
         if (op.startsWith(QLatin1String("inspect:"))) {
-            if (inspProfile && error)
-                *error += QStringLiteral("profile: %1 %2\n").arg(id, inspProfile->currentText());
-            for (const PipelineNode& n : nodes)
-                if (n.id == id)
-                    for (int i = 0; i < n.params.size() && i < linkActions.size(); ++i)
-                        if (linkActions[i] && error)
-                            *error += QStringLiteral("row: %1 %2 | %3 | arrow %4 | %5\n")
-                                .arg(id, paramLabels[i]->text(), paramEdits[i]->text(),
-                                     linkActions[i]->isVisible() ? QStringLiteral("shown") : QStringLiteral("hidden"),
-                                     paramLabels[i]->property("linkTip").toString());
+            if (inspector->hasProfiles() && error)
+                *error += QStringLiteral("profile: %1 %2\n").arg(id, inspector->profileText());
+            if (error)
+                for (const QString& line : inspector->linkRows())
+                    *error += QStringLiteral("row: %1 %2\n").arg(id, line);
             return true;
         }
         if (row < 0) return fail(tr("%1: no such parameter").arg(op));
         const QString before = noticeLabel ? noticeLabel->text() : QString();
         if (op.startsWith(QLatin1String("type:"))) {
             if (eq < 0) return fail(tr("%1: type:<node>.<parameter>=<value>").arg(op));
-            paramEdits[row]->setText(rest.mid(eq + 1));
-            emit paramEdits[row]->editingFinished();
+            inspector->typeValue(row, rest.mid(eq + 1));
         } else {
-            if (!linkActions[row] || !linkActions[row]->isVisible()) return fail(tr("%1: no arrow in this field").arg(op));
-            linkActions[row]->trigger();
+            if (!inspector->takeArrow(row)) return fail(tr("%1: no arrow in this field").arg(op));
         }
         if (error && noticeLabel && noticeLabel->text() != before)
             *error += QStringLiteral("notice: ") + noticeLabel->text() + QLatin1Char('\n');
@@ -2196,63 +1697,6 @@ bool PipelineDesignerPage::editLinked(const QString& op, QString* error)
     return true;
 }
 
-void PipelineDesignerPage::refreshLinkMarks()
-{
-    const PipelineNode* node = nullptr;
-    for (const PipelineNode& n : nodes)
-        if (n.id == inspectedId) { node = &n; break; }
-    if (!node) return;
-    refreshProfile();
-    auto label = [this](const QStringList& ids) {
-        QStringList names;
-        for (const QString& id : ids)
-            for (const PipelineNode& n : nodes)
-                if (n.id == id) {
-                    const NdmScriptDef* def = ndmScriptDef(n.type);
-                    const QString name = def ? def->label : n.type;
-                    if (!names.contains(name)) names << name;
-                }
-        return names.join(QStringLiteral(", "));
-    };
-    for (int i = 0; i < node->params.size() && i < paramEdits.size() && i < paramLabels.size()
-                    && i < linkActions.size(); ++i) {
-        QLineEdit* ed = paramEdits[i];
-        // a value the steps before changed shows in the field
-        if (!ed->hasFocus() && ed->text() != node->params[i].second) {
-            ed->setText(node->params[i].second);
-            ed->setCursorPosition(0);
-        }
-        if (!linkActions[i]) continue;
-        const NdmLinkState st = linkState(node->id, node->params[i].first);
-        QString mark, tip;
-        switch (st.kind) {
-        case NdmLinkState::Follows:
-            mark = QStringLiteral(" ←");
-            tip = tr("Follows %1 before this step (%2): it changes when that does.").arg(label(st.sources), st.value);
-            break;
-        case NdmLinkState::Differs:
-            mark = QStringLiteral(" ≠");
-            tip = tr("%1 before this step gives %2.  While this differs it is left as it is; "
-                     "the arrow in the field takes that value.").arg(label(st.sources), st.value);
-            break;
-        case NdmLinkState::Unclear:
-            tip = tr("The steps before this one (%1) do not give one value (%2): nothing is followed.")
-                      .arg(label(st.sources), st.values.join(QStringLiteral(", ")));
-            break;
-        default: break;
-        }
-        paramLabels[i]->setText(paramLabels[i]->property("baseText").toString() + mark);
-        const QString base = ed->property("baseTip").toString();
-        setParamTip(ed, paramLabels[i], tip.isEmpty() ? base : base + QStringLiteral("\n\n") + tip);
-        paramLabels[i]->setProperty("linkTip", tip);
-        // an empty field is the plugin's default: shown, faintly, while that
-        // is what the steps before give
-        ed->setPlaceholderText(st.kind == NdmLinkState::Follows ? st.value : QString());
-        linkActions[i]->setVisible(st.kind == NdmLinkState::Differs);
-        linkActions[i]->setToolTip(st.kind == NdmLinkState::Differs
-            ? tr("Take %1, as %2 before this step gives it").arg(st.value, label(st.sources)) : QString());
-    }
-}
 
 void PipelineDesignerPage::setVerticalConnectors(bool on, bool moveNodes)
 {
@@ -2321,65 +1765,7 @@ bool PipelineDesignerPage::inspectNodeAt(int index)
     return true;
 }
 
-void PipelineDesignerPage::updateParamApplicability()
-{
-    const PipelineNode* node = nullptr;
-    for (const PipelineNode& n : nodes)
-        if (n.id == inspectedId) { node = &n; break; }
-    if (!node || !inspHiddenNote) return;
-    const NdmScriptDef* def = ndmScriptDef(node->type);
-    // the values as they stand in the fields (a value being typed counts)
-    auto value = [this, node](const QString& name) {
-        for (int i = 0; i < node->params.size() && i < paramEdits.size(); ++i)
-            if (node->params[i].first == name) return paramEdits[i]->text();
-        return QString();
-    };
-    const QString editStyle =
-        "QLineEdit{background:#0a0f18;border:1px solid #1e2736;color:#8fa8c8;"
-        "padding:3px 6px;font-size:11px;font-family:monospace;border-radius:3px;}"
-        "QLineEdit:focus{border-color:#4a9eff;}";
-    const QString dimStyle =
-        "QLineEdit{background:#0a0f18;border:1px dotted #1e2736;color:#44536a;"
-        "padding:3px 6px;font-size:11px;font-family:monospace;border-radius:3px;}"
-        "QLineEdit:focus{border-color:#4a9eff;}";
-    int notApplying = 0;
-    for (int i = 0; i < node->params.size() && i < paramEdits.size(); ++i) {
-        const bool applies = !def || ndmParamApplies(*def, node->params[i].first, value);
-        if (!applies) ++notApplying;
-        // the field being typed in stays, whatever its own condition says
-        const bool visible = applies || showAllParams || paramEdits[i]->hasFocus();
-        inspForm->setRowVisible(paramEdits[i], visible);
-        if (paramEdits[i]->property("paramApplies").toBool() != applies
-            || !paramEdits[i]->property("paramApplies").isValid()) {
-            paramEdits[i]->setProperty("paramApplies", applies);
-            setSheet(paramEdits[i], applies ? editStyle : dimStyle);
-        }
-    }
-    inspHiddenNote->setVisible(notApplying > 0);
-    if (notApplying > 0)
-        inspHiddenNote->setText(themedSheet(
-            (notApplying == 1
-                 ? (showAllParams ? tr("1 parameter (dimmed) is not read with these values.")
-                                  : tr("1 parameter is not shown: it is not read with these values."))
-                 : (showAllParams ? tr("%1 parameters (dimmed) are not read with these values.").arg(notApplying)
-                                  : tr("%1 parameters are not shown: they are not read with these values.").arg(notApplying)))
-            + QStringLiteral(" <a href='toggle' style='color:#4a9eff;'>%1</a>")
-                  .arg(showAllParams ? tr("Hide them") : tr("Show all"))));
-}
 
-void PipelineDesignerPage::clearInspector()
-{
-    inspTitle->setText(tr("Select a node"));
-    setSheet(inspTitle, "color:#6b7280;font-size:11px;padding:8px 0;");
-    inspEnabled->setVisible(false);
-    inspParamArea->setVisible(false);
-    if (inspFlowArea) inspFlowArea->setVisible(false);
-    while (inspForm->rowCount() > 0) inspForm->removeRow(0);
-    paramEdits.clear();
-    paramLabels.clear();
-    linkActions.clear();
-    inspProfile = nullptr;             // deleted with the form's rows
-}
 
 void PipelineDesignerPage::refreshApplyState()
 {
