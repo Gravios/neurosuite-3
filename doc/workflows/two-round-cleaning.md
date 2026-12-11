@@ -50,7 +50,8 @@ and open it in ndmanager's
 - The **loop** `L1` runs two rounds:
   - *Detect Spikes* takes `thresholdFactor` 4.5 in round 1 and 3.5 in round 2 (the loop's table);
   - KiloKlustaKwik sorts in round 1, fiber-kit in round 2 (`rounds:` on each node);
-  - fiber-kit writes `fiber-kit-r2.yaml` from its `best` profile (`profile`, `profileFile`) and runs with it;
+  - fiber-kit writes `fiber-kit-r2.yaml` from its `klusters` profile (`profile`, `profileFile`; the profile
+    the ground-truth sorts were made with) and runs with it;
   - in round 2, fiber-kit's `rounds` profile gives the new spikes to round 1's units before the gate and merges the rounds after it ([below](#merging-the-rounds)).
 - The **gate** pauses each round for curation. *Strip DAT* subtracts the curated units (`subtractionMode: model`, `method: stderiv`).
 

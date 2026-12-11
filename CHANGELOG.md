@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [Two-round template: round 2 sorts with the klusters profile](#2026-12-10--two-round-template-round-2-sorts-with-the-klusters-profile) |
 | 2026-12-10 | [process_spikegrouper: the Python duplicate is removed, the C++ program is the one](#2026-12-10--process_spikegrouper-the-python-duplicate-is-removed-the-c-program-is-the-one) |
 | 2026-12-10 | [Design note: the audit of the Pipeline tab refactor](#2026-12-10--design-note-the-audit-of-the-pipeline-tab-refactor) |
 | 2026-12-10 | [Pipeline tab: a value taken back by Undo is pending for the Plugins list again](#2026-12-10--pipeline-tab-a-value-taken-back-by-undo-is-pending-for-the-plugins-list-again) |
@@ -636,6 +637,13 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — Two-round template: round 2 sorts with the klusters profile
+
+- The two-round template (`templates/pipelines/two-round-cleaning.pipeline`): round 2's sort uses
+  fiber-kit's **klusters** profile (it used `best`), as a new fiber-kit node does since ns-0415:
+  the profile the ground-truth sorts were made with.
+
 
 ## 2026-12-10 — process_spikegrouper: the Python duplicate is removed, the C++ program is the one
 

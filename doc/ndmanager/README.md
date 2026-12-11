@@ -670,7 +670,7 @@ The inspector's **Run flow** and **Loop** sections, under a node's parameters, s
 node ([`ndm_start`](../ndmanager-plugins/commands/ndm_start.md#the-pipeline-file)). Each node's own parameters
 reach its plugin, so two nodes of one plugin can differ (two *PCA* nodes, `stderiv` and
 `stderivex`). Under its name a node shows what tells it apart: its `method`, or its `profile` and
-`profileOverrides` (the template's three *fiber-kit* nodes read `best`, `rounds · FK_ROUNDS_DO=assign; …`
+`profileOverrides` (the template's three *fiber-kit* nodes read `klusters`, `rounds · FK_ROUNDS_DO=assign; …`
 and `rounds · FK_ROUNDS_DO=merge`), a gate its `waitFor`. Right of the name are the node's id
 (`n14`, as the loop table and `ndm status` call it) and the rounds it runs in (`· r2`).
 
