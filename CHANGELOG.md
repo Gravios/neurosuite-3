@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [INSTALL: fiber-kit from GitHub, not PyPI; conda run without holding back output](#2026-12-10--install-fiber-kit-from-github-not-pypi-conda-run-without-holding-back-output) |
 | 2026-12-10 | [Pipeline tab: round badges on a loop to view and edit each round's values](#2026-12-10--pipeline-tab-round-badges-on-a-loop-to-view-and-edit-each-rounds-values) |
 | 2026-12-10 | [Pipeline tab: parameters with a list of values; the fiber-kit profile lists fiber-kit's profiles](#2026-12-10--pipeline-tab-parameters-with-a-list-of-values-the-fiber-kit-profile-lists-fiber-kits-profiles) |
 | 2026-12-10 | [Template: the fiber-kit node's help names every profile, cluster among them](#2026-12-10--template-the-fiber-kit-nodes-help-names-every-profile-cluster-among-them) |
@@ -643,6 +644,16 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — INSTALL: fiber-kit from GitHub, not PyPI; conda run without holding back output
+
+fiber-kit is not on PyPI: `pip install fiber-kit` and `pipx install fiber-kit` in the conda section
+found nothing. They install from GitHub now (`pip install git+https://github.com/Gravios/fiber-kit.git`,
+or `pip install .` in a checkout). The menu-entry command is `conda run --no-capture-output -n ns3
+ndmanager`: without the flag conda holds back what ndmanager prints until it ends.
+
+- Docs: `doc/INSTALL.md`.
+
 
 ## 2026-12-10 — Pipeline tab: round badges on a loop to view and edit each round's values
 

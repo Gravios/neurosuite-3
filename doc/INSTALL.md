@@ -108,7 +108,7 @@ versions, and what they need is in fiber-kit's list.
 ```bash
 conda create -n ns3 python=3.13 numpy scipy pyyaml scikit-learn
 conda activate ns3
-pip install fiber-kit            # or: pip install .   in a fiber-kit checkout
+pip install git+https://github.com/Gravios/fiber-kit.git   # or: pip install .   in a fiber-kit checkout
 python3 -c "import numpy, yaml, scipy, fiber_kit"     # prints nothing when all is there
 ```
 
@@ -118,7 +118,8 @@ Then, every time:
   (`conda activate ns3`, then `ndmanager`). Run Pipeline gives the steps
   ndmanager's environment; started from the desktop menu, ndmanager finds the
   system `python3`, without the packages. For a menu entry, the command
-  `conda run -n ns3 ndmanager` starts it inside the environment.
+  `conda run --no-capture-output -n ns3 ndmanager` starts it inside the environment
+  (without `--no-capture-output`, conda holds back what ndmanager prints until it ends).
 - **Build neurosuite-3 with the environment not active**
   ([above](#before-you-build-leave-conda-and-other-environments)): the
   environment is for running the steps, not for compiling.
@@ -131,7 +132,7 @@ That is about that package: fiber-kit is installed when the line before says
 Without conda the two need not share anything: `ndm_fiber-kit` always runs
 with the Python fiber-kit was installed into, and the other steps with the
 `python3` on `PATH`. So the system packages above for the steps, and fiber-kit
-in an environment of its own (`pipx install fiber-kit`, or a venv whose
+in an environment of its own (`pipx install git+https://github.com/Gravios/fiber-kit.git`, or a venv whose
 `ndm_fiber-kit` is linked into `/usr/local/bin`), work as well.
 
 The programs land in `~/.local/bin`, which Ubuntu puts on `PATH` for new
