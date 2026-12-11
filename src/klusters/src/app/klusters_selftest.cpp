@@ -124,6 +124,7 @@
 #include "klustersdoc.h"
 #include "klustersview.h"
 #include <qextendtabwidget.h>
+#include <QToolBar>
 #include <QDir>
 #include <QElapsedTimer>
 #include <QThread>
@@ -1752,9 +1753,13 @@ bool KlustersApp::selfTestRunStep(const QJsonObject& step, QJsonObject& result)
                 QCoreApplication::processEvents(QEventLoop::AllEvents, 5);
             what.clear();
         }
+        refreshEditLock();                                   // the action's state now, not at the next tick
         result.insert(QStringLiteral("cancellable"), cancellableJobRuns(&what));
         result.insert(QStringLiteral("job"), what);
         result.insert(QStringLiteral("actionEnabled"), mCancelJob && mCancelJob->isEnabled());
+        // the toolbar button: the main toolbar holds the action, with its stop-sign icon
+        result.insert(QStringLiteral("onToolBar"), mCancelJob && mMainToolBar && mMainToolBar->actions().contains(mCancelJob));
+        result.insert(QStringLiteral("hasIcon"), mCancelJob && !mCancelJob->icon().isNull());
         cancelRunningJob();
         return true;
     }

@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [Klusters: Cancel Running Job on the main toolbar, with a stop-sign icon](#2026-12-10--klusters-cancel-running-job-on-the-main-toolbar-with-a-stop-sign-icon) |
 | 2026-12-10 | [Themes: ns3-cold, the Pipeline tab's colours for ndmanager, Klusters and NeuroScope](#2026-12-10--themes-ns3-cold-the-pipeline-tabs-colours-for-ndmanager-klusters-and-neuroscope) |
 | 2026-12-10 | [Docs: the Pipeline tab's notes brought up to date with the day's additions](#2026-12-10--docs-the-pipeline-tabs-notes-brought-up-to-date-with-the-days-additions) |
 | 2026-12-10 | [INSTALL: fiber-kit from GitHub, not PyPI; conda run without holding back output](#2026-12-10--install-fiber-kit-from-github-not-pypi-conda-run-without-holding-back-output) |
@@ -646,6 +647,22 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — Klusters: Cancel Running Job on the main toolbar, with a stop-sign icon
+
+**Edit → Cancel Running Job** is on Klusters' main toolbar, after Undo and Redo: a red stop sign
+with a white cross, greyed while no job runs. It stops a running recluster, drift or plugin job, or
+a realignment of several clusters after the cluster in progress (as the menu command, `Ctrl+.`, and
+the status bar's **Cancel job** button do).
+
+- The icon is drawn (`process-stop` in `actionicons.cpp`): no bundled icon set has a stop sign. The
+  red is fixed; its rim is the palette's text colour, so it keeps its edge on any theme.
+- The cancel self-test reads the action's state at that moment (it waited for the edit lock's next
+  150 ms tick before).
+- Docs: `doc/klusters/README.md` (the edit lock while a job runs).
+- Test: `test_cancel_job.py` (2 more checks: on the toolbar with its icon, enabled while the job
+  runs; NEGATIVE CONTROL: there and greyed with none running); `actionicons_test` (26 rows).
+
 
 ## 2026-12-10 — Themes: ns3-cold, the Pipeline tab's colours for ndmanager, Klusters and NeuroScope
 

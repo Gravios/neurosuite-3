@@ -60,6 +60,10 @@ def main():
               "... and the same commands are enabled as before; Cancel is off again",
               sorted(set(ae[0]["enabled"]) ^ set(ae[1]["enabled"])) if len(ae) == 2 else None)
         check(len(can) == 2 and not can[1].get("cancellable") and not can[1].get("actionEnabled"), "with no job running there is nothing to cancel", can[1:])
+        check(len(can) == 2 and can[0].get("onToolBar") and can[0].get("hasIcon") and can[0].get("actionEnabled"),
+              "the main toolbar's stop sign is on while the job runs", can[:1])
+        check(len(can) == 2 and can[1].get("onToolBar") and not can[1].get("actionEnabled"),
+              "NEGATIVE CONTROL: with no job running it is there, greyed", can[1:])
 
     # ---- the realign of several clusters after an edit
     done = {}

@@ -11,8 +11,10 @@
 #include <QPainterPath>
 #include <QPalette>
 #include <QPixmap>
+#include <QPolygonF>
 
 #include <array>
+#include <cmath>
 
 namespace actionicons {
 
@@ -21,7 +23,7 @@ using S = ActionIconSpec::Source;
 
 // Grouped by menu, in menu order.  Standard rows give the freedesktop name first;
 // a fallback is listed only where the bundled copy has another name.
-constexpr std::array<ActionIconSpec, 25> kTable{{
+constexpr std::array<ActionIconSpec, 26> kTable{{
     // File
     { "file.open",            S::Standard, "document-open" },
     { "file.save",            S::Standard, "document-save" },
@@ -33,6 +35,7 @@ constexpr std::array<ActionIconSpec, 25> kTable{{
     // Edit
     { "edit.undo",            S::Standard, "edit-undo" },
     { "edit.redo",            S::Standard, "edit-redo" },
+    { "edit.cancelJob",       S::Drawn,    "process-stop" },
     // Actions
     { "action.deleteArtifact",    S::Bundled, "delete-artifact-clusters" },
     { "action.deleteNoisy",       S::Bundled, "delete-noisy-clusters" },
@@ -85,6 +88,34 @@ QIcon paintLassos(bool filled, const QPalette& palette)
     ip.drawEllipse(b);
     return QIcon(pm);
 }
+
+// Cancel Running Job: a stop sign -- a red octagon with a white cross, the
+// look of the desktop's process-stop (which no bundled icon set of ours has).
+// The red is fixed (it means stop); the rim is the palette's text colour, so the
+// sign keeps its edge on a red-ish or dark toolbar.  Greyed by Qt when no job runs.
+QIcon paintStop(const QPalette& palette)
+{
+    QPixmap pm(44, 44);
+    pm.fill(Qt::transparent);
+    QPainter ip(&pm);
+    ip.setRenderHint(QPainter::Antialiasing);
+    const double c = 22.0, r = 17.5;
+    QPolygonF oct;
+    for (int k = 0; k < 8; ++k) {
+        const double a = (22.5 + 45.0 * k) * 3.14159265358979 / 180.0;   // no M_PI: MSVC
+        oct << QPointF(c + r * std::cos(a), c + r * std::sin(a));
+    }
+    QColor rim = palette.color(QPalette::Active, QPalette::WindowText);
+    rim.setAlpha(150);
+    ip.setPen(QPen(rim, 1.5));
+    ip.setBrush(QColor(214, 48, 49));
+    ip.drawPolygon(oct);
+    QPen cross(Qt::white, 4.0, Qt::SolidLine, Qt::RoundCap);
+    ip.setPen(cross);
+    ip.drawLine(QPointF(15.5, 15.5), QPointF(28.5, 28.5));
+    ip.drawLine(QPointF(28.5, 15.5), QPointF(15.5, 28.5));
+    return QIcon(pm);
+}
 } // namespace
 
 std::span<const ActionIconSpec> table()
@@ -96,6 +127,7 @@ QIcon drawnIcon(const QString& key, const QPalette& palette)
 {
     if (key == QLatin1String("multi-lasso"))     return paintLassos(false, palette);
     if (key == QLatin1String("split-by-lassos")) return paintLassos(true, palette);
+    if (key == QLatin1String("process-stop"))    return paintStop(palette);
     return QIcon();
 }
 

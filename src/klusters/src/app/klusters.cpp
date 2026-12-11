@@ -1134,6 +1134,8 @@ void KlustersApp::createToolBar()
     mMainToolBar->addSeparator();
     mMainToolBar->addAction(mUndo);
     mMainToolBar->addAction(mRedo);
+    mMainToolBar->addSeparator();
+    mMainToolBar->addAction(mCancelJob);   // on only while a recluster, drift, plugin or realign job runs
 
     addToolBar(mMainToolBar);
 

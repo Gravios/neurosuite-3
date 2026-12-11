@@ -2087,7 +2087,8 @@ menu, the split, strip and sort commands, Recluster and Realign, the
 feature-space switch, Undo and Redo, Save.  Looking stays possible: selecting
 clusters, the displays, the views, the trace navigation.
 
-- **Edit → Cancel Running Job** (`Ctrl+.`, and the **Cancel job** button that
+- **Edit → Cancel Running Job** (`Ctrl+.`, the red stop sign on the main toolbar
+  after Undo and Redo, greyed while nothing runs, and the **Cancel job** button that
   appears in the status bar) is the one command that works meanwhile:
   - a recluster, drift or plugin program is stopped; its result is discarded
     and the clustering is as it was;

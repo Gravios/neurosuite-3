@@ -61,7 +61,7 @@ QIcon load(const ActionIconSpec& spec, const QPalette& palette);
  *  for a Standard row's fallback); empty for a drawn icon. */
 QString resourcePath(const ActionIconSpec& spec);
 
-/** The painted icons ("multi-lasso", "split-by-lassos"); a null icon for an
+/** The painted icons ("multi-lasso", "split-by-lassos", "process-stop"); a null icon for an
  *  unknown key. */
 QIcon drawnIcon(const QString& key, const QPalette& palette);
 
