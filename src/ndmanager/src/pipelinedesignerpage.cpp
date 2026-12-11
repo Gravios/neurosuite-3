@@ -2608,6 +2608,7 @@ void PipelineDesignerPage::populateInspector(const QString& id)
     paramEdits.clear();
     paramLabels.clear();
     linkActions.clear();
+    inspProfile = nullptr;             // deleted with the form's rows
 
     const QString editStyle =
         "QLineEdit{background:#0a0f18;border:1px solid #1e2736;color:#8fa8c8;"
@@ -2628,6 +2629,35 @@ void PipelineDesignerPage::populateInspector(const QString& id)
         for (const QString& v : vals) shown << (v.isEmpty() ? QStringLiteral("''") : v);
         return shown.join(QStringLiteral(" | "));
     };
+
+    // Profile: named sets of values for the parameters that belong together
+    inspProfile = nullptr;
+    {
+        QVector<const NdmParamProfile*> offered;
+        for (const NdmParamProfile& p : ndmParamProfiles()) if (p.type == node->type) offered.append(&p);
+        if (!offered.isEmpty()) {
+            auto* lbl = new QLabel(tr("PROFILE"));
+            setSheet(lbl, lblStyle);
+            inspProfile = new QComboBox;
+            inspProfile->setObjectName(QStringLiteral("paramProfile"));
+            inspProfile->setProperty("profileType", node->type);
+            setSheet(inspProfile,
+                "QComboBox{background:#0a0f18;border:1px solid #1e2736;color:#8fa8c8;"
+                "padding:3px 6px;font-size:11px;border-radius:3px;}"
+                "QComboBox:focus{border-color:#4a9eff;}"
+                "QComboBox QAbstractItemView{background:#0d1117;color:#94a3b8;"
+                "selection-background-color:#1e3a5f;}");
+            inspProfile->addItem(tr("custom"), QString());
+            for (const NdmParamProfile* p : std::as_const(offered)) {
+                inspProfile->addItem(p->name, p->name);
+                inspProfile->setItemData(inspProfile->count() - 1, p->about, Qt::ToolTipRole);
+            }
+            connect(inspProfile, QOverload<int>::of(&QComboBox::activated), this, [this](int index) {
+                if (inspProfile) applyProfile(inspProfile->itemData(index).toString());
+            });
+            inspForm->addRow(lbl, inspProfile);
+        }
+    }
 
     for (const auto& pv : node->params) {
         auto* lbl = new QLabel(pv.first.toUpper());
@@ -2711,11 +2741,16 @@ void PipelineDesignerPage::populateInspector(const QString& id)
     // Tab: the fields follow the section's header.  They are made anew for
     // every node, which puts them at the end of the window's Tab order, after
     // Run flow and Loop.
-    if (QWidget* before = findChild<QPushButton*>(QStringLiteral("inspectorSection_parameters")))
+    if (QWidget* before = findChild<QPushButton*>(QStringLiteral("inspectorSection_parameters"))) {
+        if (inspProfile) {
+            setTabOrder(before, inspProfile);
+            before = inspProfile;
+        }
         for (QLineEdit* field : std::as_const(paramEdits)) {
             setTabOrder(before, field);
             before = field;
         }
+    }
 
     // The note on the parameters that do not apply with the current values
     // (removeRow deleted the last one with the form's rows).
@@ -2748,6 +2783,79 @@ const QVector<NdmParamLink>& ndmParamLinks()
 #include "parameterlinks.inc"
     };
     return s_links;
+}
+
+// ── Profiles: named sets of values (tools/parameter_profiles.yaml) ──────────
+
+const QVector<NdmParamProfile>& ndmParamProfiles()
+{
+    static const QVector<NdmParamProfile> s_profiles = {
+#include "parameterprofiles.inc"
+    };
+    return s_profiles;
+}
+
+QString PipelineDesignerPage::profileOf(const PipelineNode& node) const
+{
+    for (const NdmParamProfile& p : ndmParamProfiles()) {
+        if (p.type != node.type) continue;
+        bool all = true;
+        for (const auto& want : p.values) {
+            QString have;
+            for (const auto& pv : node.params) if (pv.first == want.first) have = pv.second;
+            if (have.trimmed() != want.second) { all = false; break; }
+        }
+        if (all) return p.name;
+    }
+    return QString();
+}
+
+void PipelineDesignerPage::applyProfile(const QString& name)
+{
+    const PipelineNode* node = nullptr;
+    for (const PipelineNode& n : nodes) if (n.id == inspectedId) node = &n;
+    if (!node) return;
+    const NdmParamProfile* profile = nullptr;
+    for (const NdmParamProfile& p : ndmParamProfiles())
+        if (p.type == node->type && p.name == name) profile = &p;
+    if (!profile) { refreshProfile(); return; }      // "custom": the values stay
+    // what is being typed is entered first; then the fields can show the node
+    for (QLineEdit* field : std::as_const(paramEdits)) field->clearFocus();
+    const QString id = inspectedId;
+    QStringList followed;
+    bool changed = false;
+    for (const auto& want : profile->values) {
+        QString have;
+        bool has = false;
+        for (const PipelineNode& n : nodes)
+            if (n.id == id)
+                for (const auto& pv : n.params) if (pv.first == want.first) { have = pv.second; has = true; }
+        if (!has || have == want.second) continue;
+        changeParam(id, want.first, want.second, &followed);
+        changed = true;
+    }
+    noteFollowed(followed);
+    refreshLinkMarks();                // the fields show the node; the drop-down its profile
+    updateParamApplicability();
+    if (canvas) canvas->update();
+    if (changed) onGraphModified();
+}
+
+void PipelineDesignerPage::refreshProfile()
+{
+    if (!inspProfile) return;
+    QString current;
+    for (const PipelineNode& n : nodes) if (n.id == inspectedId) current = profileOf(n);
+    const int at = current.isEmpty() ? 0 : inspProfile->findData(current);
+    inspProfile->blockSignals(true);
+    inspProfile->setCurrentIndex(at < 0 ? 0 : at);
+    inspProfile->blockSignals(false);
+    QString about;
+    for (const NdmParamProfile& p : ndmParamProfiles())
+        if (p.name == current && inspProfile->property("profileType").toString() == p.type) about = p.about;
+    inspProfile->setToolTip(current.isEmpty()
+        ? tr("The values below are those of no profile.  Choosing a profile fills in its values.")
+        : tr("%1: %2.\nChoosing another profile fills in its values.").arg(current, about));
 }
 
 const NdmParamLink* ndmParamLink(const QString& type, const QString& param)
@@ -3032,6 +3140,16 @@ bool PipelineDesignerPage::editLinked(const QString& op, QString* error)
         const NdmLinkState st = linkState(at[0], at[1]);
         if (st.kind != NdmLinkState::Differs) return fail(tr("%1: nothing to take").arg(op));
         changeParam(at[0], at[1], st.value, &followed);
+    } else if (op.startsWith(QLatin1String("profile:"))) {
+        // profile:<node>=<name>: chosen in the inspector's Profile drop-down
+        const QStringList at = op.mid(8).split(QLatin1Char('='));
+        if (at.size() != 2 || !has(at[0]) || !canvas) return fail(tr("%1: profile:<node>=<name>").arg(op));
+        if (inspectedId != at[0]) { canvas->selectNode(at[0]); populateInspector(at[0]); }
+        const int index = inspProfile ? inspProfile->findData(at[1]) : -1;
+        if (index < 1) return fail(tr("%1: no such profile for this node").arg(op));
+        inspProfile->setCurrentIndex(index);
+        emit inspProfile->activated(index);
+        return true;
     } else if (op.startsWith(QLatin1String("type:")) || op.startsWith(QLatin1String("take:"))
                || op.startsWith(QLatin1String("inspect:"))) {
         // through the inspector: a value typed into a node's field and
@@ -3048,6 +3166,8 @@ bool PipelineDesignerPage::editLinked(const QString& op, QString* error)
                 for (int i = 0; i < n.params.size() && i < paramEdits.size(); ++i)
                     if (n.params[i].first == name) row = i;
         if (op.startsWith(QLatin1String("inspect:"))) {
+            if (inspProfile && error)
+                *error += QStringLiteral("profile: %1 %2\n").arg(id, inspProfile->currentText());
             for (const PipelineNode& n : nodes)
                 if (n.id == id)
                     for (int i = 0; i < n.params.size() && i < linkActions.size(); ++i)
@@ -3085,6 +3205,7 @@ void PipelineDesignerPage::refreshLinkMarks()
     for (const PipelineNode& n : nodes)
         if (n.id == inspectedId) { node = &n; break; }
     if (!node) return;
+    refreshProfile();
     auto label = [this](const QStringList& ids) {
         QStringList names;
         for (const QString& id : ids)
@@ -3259,6 +3380,7 @@ void PipelineDesignerPage::clearInspector()
     paramEdits.clear();
     paramLabels.clear();
     linkActions.clear();
+    inspProfile = nullptr;             // deleted with the form's rows
 }
 
 void PipelineDesignerPage::refreshApplyState()

@@ -1,0 +1,29 @@
+# Profiles: named sets of values for the parameters of a plugin that belong
+# together.  The Pipeline tab's inspector offers them in a drop-down at the top
+# of a node's parameters; choosing one fills in its values
+# (pipeline_script_defs.py writes them into parameterprofiles.inc and the table
+# doc/ndmanager/parameter-profiles.md; parameter_profiles.py reads them).
+#
+#   <plugin>:
+#     - name: <what the drop-down shows>
+#       about: <one line: what the profile is for>
+#       set: {<parameter>: <value>, ...}     '' = left to the plugin
+#
+# The profiles of one plugin set the same parameters, so choosing one leaves
+# nothing of another behind; parameters none of them names are not touched.
+# One profile of each plugin is what templates/template.yaml sets: a new node
+# shows it (test_parameter_profiles.py).
+
+ndm_detectspikes:
+  - name: standard
+    about: threshold on the filtered signal of each channel
+    set: {method: standard, thresholdFactor: '1.5', thresholdNoise: '', detectArms: '',
+          recenterMode: '', recenterHalfWidth: '', recenterTopChannels: '', dedupSamples: ''}
+  - name: cmstd
+    about: threshold on the spatial and temporal derivative (stderiv_S3), spikes re-centred on the raw trough
+    set: {method: cmstd, thresholdFactor: '1.3', thresholdNoise: stderiv, detectArms: stderiv,
+          recenterMode: raw, recenterHalfWidth: '8', recenterTopChannels: '2', dedupSamples: '3'}
+  - name: cmstd-hybrid
+    about: cmstd with a second pass on the group-referenced raw signal, for spikes the derivative attenuates
+    set: {method: cmstd, thresholdFactor: '1.3', thresholdNoise: stderiv, detectArms: hybrid,
+          recenterMode: raw, recenterHalfWidth: '8', recenterTopChannels: '2', dedupSamples: '3'}

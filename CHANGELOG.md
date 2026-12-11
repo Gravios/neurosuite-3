@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [Pipeline tab: a Profile drop-down fills in the parameters that belong together](#2026-12-10--pipeline-tab-a-profile-drop-down-fills-in-the-parameters-that-belong-together) |
 | 2026-12-10 | [Template: the hybrid detection defaults are written out](#2026-12-10--template-the-hybrid-detection-defaults-are-written-out) |
 | 2026-12-10 | [ndm_detectspikes: stderiv-only options are not used with another method, not refused](#2026-12-10--ndm_detectspikes-stderiv-only-options-are-not-used-with-another-method-not-refused) |
 | 2026-12-10 | [ndm_start runs the pipeline only and has no parameters](#2026-12-10--ndm_start-runs-the-pipeline-only-and-has-no-parameters) |
@@ -605,6 +606,22 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — Pipeline tab: a Profile drop-down fills in the parameters that belong together
+
+The Pipeline tab's inspector has a Profile drop-down that fills in the parameters that belong together.
+
+- A *Detect Spikes* node offers **standard**, **cmstd** and **cmstd-hybrid**. Choosing one sets
+  `method`, `thresholdFactor` and the six stderiv options (`thresholdNoise`, `detectArms`,
+  `recenterMode`, `recenterHalfWidth`, `recenterTopChannels`, `dedupSamples`) to its values; the
+  node's other parameters are not touched.
+- The drop-down shows the profile whose values the node has, and **custom** when they are those
+  of none. A new node shows `cmstd-hybrid`, the template's values.
+- Profiles are data: `src/ndmanager/tools/parameter_profiles.yaml` (generated table:
+  `doc/ndmanager/parameter-profiles.md`). Another plugin gets a drop-down by an entry there.
+- `ndmanager --pipeline-links` takes `profile:<node>=<name>`.
+- Test: `test_parameter_profiles.py`.
+
 
 ## 2026-12-10 — Template: the hybrid detection defaults are written out
 

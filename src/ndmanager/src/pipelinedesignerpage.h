@@ -105,6 +105,16 @@ struct NdmParamLink {
     QVector<NdmLinkSource> sources;
 };
 
+/** A named set of values for parameters of a plugin that belong together
+ *  (tools/parameter_profiles.yaml); an empty value leaves the parameter to
+ *  the plugin. */
+struct NdmParamProfile {
+    QString type, name, about;
+    QVector<QPair<QString, QString>> values;
+};
+
+const QVector<NdmParamProfile>& ndmParamProfiles();
+
 const QVector<NdmParamLink>& ndmParamLinks();
 const NdmParamLink* ndmParamLink(const QString& type, const QString& param);
 
@@ -665,6 +675,12 @@ private:
     QLabel* inspHiddenNote = nullptr;
     /** Per parameter row of the inspector: its label, and the "take the
      *  value of the step before" action of a linked parameter (else null). */
+    /** The inspector's Profile drop-down (null: the plugin has no profiles). */
+    QComboBox* inspProfile = nullptr;
+    /** The profile whose every value the node has, or "". */
+    QString profileOf(const PipelineNode& node) const;
+    void applyProfile(const QString& name);
+    void refreshProfile();
     QVector<QLabel*>  paramLabels;
     QVector<QAction*> linkActions;
     /** Set a parameter and, with it, the linked parameters of the nodes

@@ -134,6 +134,7 @@ int main(int argc, char **argv)
                        << "                          take:<node>.<param>  inspect:<node>  grab:<png>\n"
                        << "                          vertical:on|off (the Top-down switch)\n"
                        << "                          snap:on|off  move:<node>=<x>,<y> (Snap, and a drag)\n"
+                       << "                          profile:<node>=<name> (the inspector's Profile)\n"
                        << "  --pipeline-of file      print the nodes of the graph the Pipeline tab shows for\n"
                        << "                          the session file (no window)\n"
                        << "                          (no window)\n"

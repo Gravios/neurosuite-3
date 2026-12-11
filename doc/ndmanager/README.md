@@ -565,6 +565,24 @@ node and the next time ndmanager starts. *Release gate* stays visible whatever i
 which is the plugin's default. A node of a pipeline file saved before its plugin had a parameter is
 offered that parameter too, empty; loading and saving such a file does not change it.
 
+#### Profiles
+
+Some parameters belong together: the detection method, its threshold and the options of its
+engine. A node of such a plugin has a **Profile** drop-down above its parameters. Choosing a
+profile fills in its values; the other parameters of the node are not touched. The drop-down
+shows the profile whose values the node has, and **custom** when they are those of none (after
+you change one by hand). *Detect Spikes* has three:
+
+| Profile | What it is |
+|---|---|
+| `standard` | threshold on the filtered signal of each channel (`thresholdFactor` 1.5) |
+| `cmstd` | threshold on the spatial and temporal derivative, spikes re-centred on the raw trough (1.3) |
+| `cmstd-hybrid` | `cmstd` with a second pass on the group-referenced raw signal; what a new node starts with |
+
+Every value of every profile: [parameter-profiles.md](parameter-profiles.md). The profiles are
+listed in `src/ndmanager/tools/parameter_profiles.yaml`; a profile is a set of values, not a
+parameter, and nothing of it is saved but the values.
+
 #### Parameters that depend on others
 
 Some parameters are read only under a setting of another one: the Butterworth corners when
