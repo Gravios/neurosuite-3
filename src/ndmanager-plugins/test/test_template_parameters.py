@@ -27,6 +27,7 @@ from __future__ import annotations
 import glob
 import os
 import re
+import subprocess
 import sys
 
 import yaml
@@ -227,6 +228,21 @@ def main(argv: list[str]) -> int:
         known = set(code.get(b, {}))
         have = set(active[b]) | commented.get(b, set())
         check(f"{b}: no stale entries", have <= known, ", ".join(sorted(have - known)))
+    # What a new session detects with: cmstd at 1.3 (the cmstd preset's scale).
+    det = active.get("ndm_detectspikes", {})
+    check("the template detects with method cmstd at thresholdFactor 1.3",
+          det.get("method") == "cmstd" and str(det.get("thresholdFactor")) == "1.3", str(det))
+    tok = subprocess.run(["bash", "-c", 'cd "$1" && source ./ndm_functions >/dev/null 2>&1; '
+                          'ndm_check_method_token "$2" && echo "$NDM_M_STEM"', "_", SCRIPTS,
+                          str(det.get("method"))], capture_output=True, text=True)
+    check("ndm_detectspikes takes that method token", tok.returncode == 0 and tok.stdout.strip() == "cmstd",
+          tok.stdout + tok.stderr)
+    bad = subprocess.run(["bash", "-c", 'cd "$1" && source ./ndm_functions >/dev/null 2>&1; '
+                          'ndm_check_method_token cmstdx', "_", SCRIPTS], capture_output=True, text=True)
+    check("NEGATIVE CONTROL: a token that is no method is refused", bad.returncode != 0)
+    check("NEGATIVE CONTROL: only the detection changed: the extraction and PCA stay standard",
+          active.get("ndm_extractspikes", {}).get("method") == "standard"
+          and active.get("ndm_pca", {}).get("method") == "standard")
     print("FAILED" if fails else "OK", f"({fails} failure{'s' * (fails != 1)})")
     return 1 if fails else 0
 

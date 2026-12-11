@@ -91,6 +91,11 @@ the `stderiv` family is an error, not ignored.  Missing mandatory parameters sto
 (exit 1).  Resolution order, the `general` block and `inputExtension` handling
 are described in [parameters](../parameters.md).
 
+The session template (`templates/template.yaml`, what `ndm init` and a new session start from)
+sets `method: cmstd` with `thresholdFactor: 1.3`: [the `cmstd` preset](#the-cmstd-preset). A
+session file that sets no `method` still detects with `standard`, and `thresholdFactor` has no
+built-in value. With `standard`:
+
 ```yaml
 - name: ndm_detectspikes
   parameters:

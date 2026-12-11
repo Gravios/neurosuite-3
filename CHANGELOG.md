@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [Template: detect spikes with cmstd at thresholdFactor 1.3](#2026-12-10--template-detect-spikes-with-cmstd-at-thresholdfactor-13) |
 | 2026-12-10 | [Pipeline tab: connectors on top and bottom (Top-down)](#2026-12-10--pipeline-tab-connectors-on-top-and-bottom-top-down) |
 | 2026-12-10 | [Pipeline tab: parameters follow the steps before](#2026-12-10--pipeline-tab-parameters-follow-the-steps-before) |
 | 2026-12-10 | [Difference patterns per probe, by distance between sites](#2026-12-10--difference-patterns-per-probe-by-distance-between-sites) |
@@ -599,6 +600,18 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — Template: detect spikes with cmstd at thresholdFactor 1.3
+
+New sessions detect spikes with `cmstd` at `thresholdFactor` 1.3.
+
+- `templates/template.yaml`: the `ndm_detectspikes` block sets `method: cmstd` (was `standard`) and
+  `thresholdFactor: 1.3` (was 1.5). That is what `ndm init`, a new session in ndmanager and a new
+  *Detect Spikes* node in the Pipeline tab start with; the spike times are written as `.res.cmstd.N`.
+- Extract Spikes and PCA stay `standard`: the extraction reads the `.res` named by the detection.
+- Existing session files are not changed. A session file that sets no `method` still detects with
+  `standard`, and `thresholdFactor` has no built-in value.
+
 
 ## 2026-12-10 — Pipeline tab: connectors on top and bottom (Top-down)
 
