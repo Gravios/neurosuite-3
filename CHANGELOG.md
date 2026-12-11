@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [Pipeline tab: snap to grid](#2026-12-10--pipeline-tab-snap-to-grid) |
 | 2026-12-10 | [Template: detect spikes with cmstd at thresholdFactor 1.3](#2026-12-10--template-detect-spikes-with-cmstd-at-thresholdfactor-13) |
 | 2026-12-10 | [Pipeline tab: connectors on top and bottom (Top-down)](#2026-12-10--pipeline-tab-connectors-on-top-and-bottom-top-down) |
 | 2026-12-10 | [Pipeline tab: parameters follow the steps before](#2026-12-10--pipeline-tab-parameters-follow-the-steps-before) |
@@ -600,6 +601,17 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — Pipeline tab: snap to grid
+
+The Pipeline tab has a snap-to-grid switch.
+
+- **Snap** in the toolbar: a node that is dragged, dropped from the palette or added lands on the
+  grid, a multiple of 20 each way (half a grid square). Nodes that are not moved stay where they
+  are. The choice is kept in the settings; it is not part of the pipeline file.
+- `ndmanager --pipeline-links` takes `snap:on|off` and `move:<node>=<x>,<y>`.
+- Test: `test_pipeline_snap.py`.
+
 
 ## 2026-12-10 — Template: detect spikes with cmstd at thresholdFactor 1.3
 

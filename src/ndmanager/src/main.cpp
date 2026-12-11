@@ -132,6 +132,8 @@ int main(int argc, char **argv)
                        << "                          inspector: type:<node>.<param>=<value>\n"
                        << "                          take:<node>.<param>  inspect:<node>  grab:<png>\n"
                        << "                          vertical:on|off (the Top-down switch)\n"
+                       << "                          snap:on|off  move:<node>=<x>,<y> (Snap, and a drag)\n"
+
                        << "                          (no window)\n"
                        << "  --sdiff-pattern file.probe [min max nearest]\n"
                        << "                          print each shank's difference pattern, with the probe\n"
@@ -247,6 +249,20 @@ int main(int argc, char **argv)
                 if (op.startsWith(QLatin1String("grab:"))) {     // the tab as drawn now, as PNG
                     page.resize(1500, 900);
                     page.grab().save(op.mid(5));
+                    continue;
+                }
+                if (op == QLatin1String("snap:on") || op == QLatin1String("snap:off")) {
+                    page.setSnapToGrid(op.endsWith(QLatin1String("on")));        // the toolbar's Snap
+                    continue;
+                }
+                if (op.startsWith(QLatin1String("move:"))) {
+                    // move:<node>=<x>,<y>: where a drag would leave the node
+                    const QStringList at = op.mid(5).split(QLatin1Char('='));
+                    const QStringList xy = at.value(1).split(QLatin1Char(','));
+                    if (xy.size() != 2 || !page.moveNode(at.value(0), QPointF(xy[0].toDouble(), xy[1].toDouble()))) {
+                        qWarning().noquote() << "ndmanager: " + op + ": move:<node>=<x>,<y>";
+                        return 1;
+                    }
                     continue;
                 }
                 if (op == QLatin1String("vertical:on") || op == QLatin1String("vertical:off")) {

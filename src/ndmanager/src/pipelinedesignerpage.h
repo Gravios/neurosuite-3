@@ -23,6 +23,7 @@
 #pragma once
 
 #include <QWidget>
+#include <cmath>
 #include <functional>
 #include <QPointF>
 #include <QRectF>
@@ -267,6 +268,15 @@ public:
      *  right end of its bottom edge, numbered. */
     void setVertical(bool on) { vertical = on; update(); }
     bool isVertical() const { return vertical; }
+    /** Snap to grid: a node that is dragged or dropped lands on a multiple
+     *  of GRID / 2 (the grid's squares are GRID wide at 100 %). */
+    void setSnap(bool on) { snap = on; }
+    bool snaps() const { return snap; }
+    static constexpr double GRID = 40.0;
+    static QPointF snapped(const QPointF& pos) {
+        const double s = GRID / 2.0;
+        return QPointF(std::round(pos.x() / s) * s, std::round(pos.y() / s) * s);
+    }
     /** A node position of the left-to-right layout as its place in the
      *  top-to-bottom one, and back (the same mapping both ways): a node is
      *  wider than high, so steps across shrink and steps down widen. */
@@ -409,6 +419,7 @@ private:
     // edge bezier path (drawn in world coords, under the painter's transform)
     QPainterPath edgePath(const QPointF& p1, const QPointF& p2) const;
     bool vertical = false;
+    bool snap = false;
 };
 
 // ── PipelineDesignerPage ──────────────────────────────────────────────────────
@@ -496,6 +507,11 @@ public:
      *  file (`connectors: vertical`) and, for new graphs, in the settings. */
     void setVerticalConnectors(bool on, bool moveNodes);
     bool verticalConnectors() const;
+    /** Snap to grid (the toolbar's Snap; kept in the settings). */
+    void setSnapToGrid(bool on);
+    bool snapToGrid() const;
+    /** Put a node where a drag would leave it: on the grid with Snap on. */
+    bool moveNode(const QString& id, const QPointF& to);
 
     /** Where the linked parameter @p param of node @p nodeId stands;
      *  @p without leaves one edge out of the graph. */
@@ -645,6 +661,7 @@ private:
     /** The note under the parameters: how many do not apply (and the link
      *  that shows them, dimmed). */
     QPushButton* verticalBtn = nullptr;
+    QPushButton* snapBtn = nullptr;
     QLabel* inspHiddenNote = nullptr;
     /** Per parameter row of the inspector: its label, and the "take the
      *  value of the step before" action of a linked parameter (else null). */

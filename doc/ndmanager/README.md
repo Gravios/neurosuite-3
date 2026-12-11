@@ -534,7 +534,11 @@ bottom edge, numbered as the rows are. The file keeps the choice (`connectors: v
 graph that runs sideways has no such line), and a new graph starts the way the switch was last
 set. `ndm_start` does not read it.
 
-The toolbar carries a preset combo (Pipeline A / C / D / Full), **Top-down**, **Fit** and the zoom, **Save** / **Save As**
+**Snap.** With **Snap** on in the toolbar, a node that is dragged, dropped from the palette or
+added lands on the grid: on a multiple of 20 each way, half a grid square. Nodes that are not
+moved stay where they are. The choice is kept between sessions; it is not part of the file.
+
+The toolbar carries a preset combo (Pipeline A / C / D / Full), **Top-down**, **Snap**, **Fit** and the zoom, **Save** / **Save As**
 buttons, an **Apply Pipeline** button (pushes the graph's order into the Plugins list, see
 below), and a **Clear** button, which empties the graph back to a fresh `ndm_start` root (its
 flags reset to their defaults) and counts as an unsaved edit.

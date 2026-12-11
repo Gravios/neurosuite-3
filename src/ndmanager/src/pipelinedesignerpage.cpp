@@ -1073,6 +1073,7 @@ void PipelineCanvas::mouseMoveEvent(QMouseEvent* ev)
                 n.pos = world - dragOffset;
                 n.pos.setX(qMax(0.0, n.pos.x()));
                 n.pos.setY(qMax(0.0, n.pos.y()));
+                if (snap) n.pos = snapped(n.pos);
                 update();
                 return;
             }
@@ -1286,6 +1287,7 @@ void PipelineCanvas::dropEvent(QDropEvent* ev)
     n.type    = type;
     n.pos     = QPointF(qMax(0.0, world.x() - NW / 2.0),
                          qMax(0.0, world.y() - NH / 2.0));
+    if (snap) n.pos = snapped(n.pos);
     n.enabled = true;
     if (def)
         for (const NdmParamDef& p : def->params)
@@ -1419,6 +1421,14 @@ PipelineDesignerPage::PipelineDesignerPage(QWidget* parent) : QWidget(parent)
     setSheet(verticalBtn, QString::fromLatin1(viewStyle)
         + QStringLiteral("QPushButton:checked{background:#143060;border-color:#4a9eff;color:#7bc8ff;}"));
     tbox->addWidget(verticalBtn);
+    snapBtn = new QPushButton(tr("Snap"));
+    snapBtn->setObjectName(QStringLiteral("pipelineSnap"));
+    snapBtn->setCheckable(true);
+    snapBtn->setToolTip(tr("Snap to grid: a node that is dragged or dropped lands on the grid\n"
+                           "(every half square).  Nodes that are not moved stay where they are."));
+    setSheet(snapBtn, QString::fromLatin1(viewStyle)
+        + QStringLiteral("QPushButton:checked{background:#143060;border-color:#4a9eff;color:#7bc8ff;}"));
+    tbox->addWidget(snapBtn);
     tbox->addWidget(fitBtn);
     tbox->addWidget(zoomBtn);
 
@@ -1574,6 +1584,12 @@ PipelineDesignerPage::PipelineDesignerPage(QWidget* parent) : QWidget(parent)
         canvas->setFocus();
         onGraphModified();
     });
+    connect(snapBtn, &QPushButton::clicked, this, [this](bool on) {
+        setSnapToGrid(on);
+        QSettings().setValue(QStringLiteral("PipelineDesigner/snapToGrid"), on);
+        canvas->setFocus();
+    });
+    setSnapToGrid(QSettings().value(QStringLiteral("PipelineDesigner/snapToGrid"), false).toBool());
     // a new graph starts the way the last one was switched
     setVerticalConnectors(QSettings().value(QStringLiteral("PipelineDesigner/verticalConnectors"), false).toBool(), false);
     connect(zoomBtn, &QPushButton::clicked, canvas, [this]() {
@@ -2638,6 +2654,7 @@ void PipelineDesignerPage::onPaletteActivated(QTreeWidgetItem* item)
             if (o.pos.y() >= maxY) { maxY = o.pos.y(); atX = o.pos.x(); }
         n.pos = nodes.isEmpty() ? PipelineCanvas::transposed(n.pos) : QPointF(atX, maxY + PipelineCanvas::NH + 64.0);
     }
+    if (canvas->snaps()) n.pos = PipelineCanvas::snapped(n.pos);
     n.enabled = true;
     if (def)
         for (const NdmParamDef& p : def->params)
@@ -3227,6 +3244,29 @@ void PipelineDesignerPage::setVerticalConnectors(bool on, bool moveNodes)
         for (PipelineNode& n : nodes) n.pos = PipelineCanvas::transposed(n.pos);
     canvas->setVertical(on);
     if (verticalBtn) verticalBtn->setChecked(on);
+}
+
+void PipelineDesignerPage::setSnapToGrid(bool on)
+{
+    if (canvas) canvas->setSnap(on);
+    if (snapBtn) snapBtn->setChecked(on);
+}
+
+bool PipelineDesignerPage::snapToGrid() const
+{
+    return canvas && canvas->snaps();
+}
+
+bool PipelineDesignerPage::moveNode(const QString& id, const QPointF& to)
+{
+    for (PipelineNode& n : nodes)
+        if (n.id == id) {
+            n.pos = QPointF(qMax(0.0, to.x()), qMax(0.0, to.y()));
+            if (canvas && canvas->snaps()) n.pos = PipelineCanvas::snapped(n.pos);
+            unsaved = true;
+            return true;
+        }
+    return false;
 }
 
 bool PipelineDesignerPage::verticalConnectors() const
