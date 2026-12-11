@@ -162,6 +162,13 @@ ParameterView::ParameterView(ndManager*,ndManagerDoc& doc_,QWidget* parent, cons
     mStackWidget->addWidget(unitList);
     mParameterTree->addPage(":/icons/units", tr("Units"), unitList);
 
+    //adding page "Data management": where the session's files are kept
+    dataManagement = new DataManagementPage;
+    dataManagement->setSession([this]() { return doc.url(); },
+                               [this]() { return isModified(); });
+    mStackWidget->addWidget(dataManagement);
+    mParameterTree->addPage(":/icons/files", tr("Data management"), dataManagement);
+
     //adding page "Neuroscope"
 
     QTabWidget* tabWidget = new QTabWidget;

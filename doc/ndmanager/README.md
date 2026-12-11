@@ -304,6 +304,42 @@ program:
 
 ---
 
+## The Data management page
+
+Where the session's files are kept, and what is done with them as a whole. The page is made of
+sections; the first one is the session's **directory structure**, its databank layout
+([databank.md](../ndmanager-plugins/formats/databank.md)):
+
+| Layout | Where the files are |
+|---|---|
+| `flat` | every file in the session directory |
+| `units` | each spike group's files in `units/probe_<PPPP>/spk_group_<GGGG>/`; the recording (`.dat`, `.fil`, `.lfp`) and the session file stay in the session directory |
+
+The layout is one line of the session file (`databank: {layout: units, version: 1}`; a file
+without it is flat). Every step of a pipeline, Klusters and NeuroScope read it there, each time
+they look for a file, which is why it is a setting of the session and not a step of the
+pipeline: set it before the first run and the files are written in the right place.
+
+The page shows the layout and, for each spike group, its directory and how many files it has.
+
+- **Preview** lists the files that would be moved to the layout chosen. Nothing is changed.
+- **Move the files** moves them, after showing the preview and asking, then writes the layout
+  into the session file. A session with no spike files yet only gets the line.
+- **Follow the probes** (units): moves each group's files into the probe directory the session
+  file names for it now, after a group's probe was set or changed.
+- **Refresh** reads the layout and counts the files again.
+
+The page does none of this itself: it runs [`ndm databank`](../ndmanager-plugins/commands/ndm.md)
+(`show`, `migrate`, `sync`), so the page and the command line cannot disagree, and what that
+command refuses is shown as it says it: a destination file that exists already, a session open
+in Klusters, a spike group without a probe in a session with several. It works on the session
+file as saved, so the page asks you to save first when there are unsaved changes. Close the
+session in Klusters and let no pipeline run while files are moved.
+
+`ndmanager --data-management FILE [ACTION ...]` is the page without a window: the layout and the
+groups, then each action (`show`, `preview:<layout>`, `migrate:<layout>`, `preview-sync`, `sync`)
+with the command's answer; it exits 2 when the last action did not succeed.
+
 ## The Probes page
 
 The Probes page exposes the `probes:` section of the session YAML and is the starting point for

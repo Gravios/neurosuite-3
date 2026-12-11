@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [ndmanager: a Data management page (the session's directory structure)](#2026-12-10--ndmanager-a-data-management-page-the-sessions-directory-structure) |
 | 2026-12-10 | [ndmanager: no crash when the Pipeline tab closes while ndm status is asked](#2026-12-10--ndmanager-no-crash-when-the-pipeline-tab-closes-while-ndm-status-is-asked) |
 | 2026-12-10 | [Pipeline tab: a Profile drop-down fills in the parameters that belong together](#2026-12-10--pipeline-tab-a-profile-drop-down-fills-in-the-parameters-that-belong-together) |
 | 2026-12-10 | [Template: the hybrid detection defaults are written out](#2026-12-10--template-the-hybrid-detection-defaults-are-written-out) |
@@ -607,6 +608,22 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — ndmanager: a Data management page (the session's directory structure)
+
+ndmanager has a Data management page.
+
+- **Directory structure**: the page shows the session's databank layout (`flat`, or `units`:
+  each spike group's files in `units/probe_<PPPP>/spk_group_<GGGG>/`) and, per spike group, its
+  directory and file count. **Preview** lists the files a move to the other layout would touch;
+  **Move the files** moves them, after asking, and writes the layout into the session file;
+  **Follow the probes** moves groups to the probe directory the session file names now.
+- The page runs `ndm databank` (show, migrate, sync) and shows what it answers, refusals included.
+  It works on the session file as saved and asks for a save first when there are changes.
+- The page is made of sections, so more can be added (`DataManagementPage::addSection`).
+- `ndmanager --data-management FILE [ACTION ...]` is the page without a window.
+- Test: `test_data_management_page.py`.
+
 
 ## 2026-12-10 — ndmanager: no crash when the Pipeline tab closes while ndm status is asked
 

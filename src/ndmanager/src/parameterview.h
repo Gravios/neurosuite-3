@@ -37,6 +37,7 @@
 #include "acquisitionsystempage.h"
 #include "anatomypage.h"
 #include "unitlistpage.h"
+#include "datamanagementpage.h"
 #include "generalinfopage.h"
 #include "lfppage.h"
 #include "spikepage.h"
@@ -416,6 +417,7 @@ private:
 
     /**Pointer on the page containing information for the units.*/
     UnitListPage* unitList;
+    DataManagementPage* dataManagement = nullptr;
 
     /**Pointer on the page containing the miscellaneous information for NeuroScope.*/
     MiscellaneousPage* miscellaneous;

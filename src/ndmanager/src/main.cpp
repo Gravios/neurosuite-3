@@ -107,6 +107,8 @@ int main(int argc, char **argv)
     bool newDocument = false;
     bool focusAudit = false;
     bool pipelineOf = false;
+    QStringList dataActions;
+    bool dataManagementMode = false;
     // --model FILE: start a new document from FILE (File > Use Template); FILE
     // itself is never written.
     QString modelFile;
@@ -135,6 +137,10 @@ int main(int argc, char **argv)
                        << "                          vertical:on|off (the Top-down switch)\n"
                        << "                          snap:on|off  move:<node>=<x>,<y> (Snap, and a drag)\n"
                        << "                          profile:<node>=<name> (the inspector's Profile)\n"
+                       << "  --data-management file [action ...]  the Data management page without a window:\n"
+                       << "                          the session's directory structure, then each action\n"
+                       << "                          (show, preview:<layout>, migrate:<layout>, preview-sync,\n"
+                       << "                          sync) with ndm_databank's answer\n"
                        << "  --pipeline-of file      print the nodes of the graph the Pipeline tab shows for\n"
                        << "                          the session file (no window)\n"
                        << "                          (no window)\n"
@@ -201,6 +207,19 @@ int main(int argc, char **argv)
         if (arg == QLatin1String("--pipeline-of")) {
             pipelineOf = true;
             continue;
+        }
+        if (arg == QLatin1String("--data-management")) {
+            // --data-management FILE [action ...]: the Data management page's
+            // actions on the session, without a window (the file is taken as
+            // the session to open; the actions follow it)
+            dataManagementMode = true;
+            if (i + 1 >= n) {
+                qWarning() << "ndmanager: --data-management needs a session file";
+                return 1;
+            }
+            argsList.push_back(args.at(i + 1));
+            for (int k = i + 2; k < n; ++k) dataActions << args.at(k);
+            break;
         }
         if (arg == QLatin1String("--pipeline-status")) {
             // Headless check of the Pipeline tab's run display: load the
@@ -384,6 +403,24 @@ int main(int argc, char **argv)
         }
     }
 
+    if (dataManagementMode) {
+        // Headless: what the Data management page shows for the session, then
+        // each action as its buttons run it (show, preview:<layout>,
+        // migrate:<layout>, preview-sync, sync), with ndm_databank's answer.
+        // Exits with the last action's status.
+        QApplication::processEvents();
+        auto* page = manager->findChild<DataManagementPage*>();
+        if (!page) return 1;
+        QTextStream out(stdout);
+        int status = page->run(QStringLiteral("show"));
+        out << "layout: " << (page->layout().isEmpty() ? QStringLiteral("?") : page->layout()) << "\n" << page->report() << "\n";
+        for (const QString& action : std::as_const(dataActions)) {
+            status = page->run(action);
+            out << "== " << action << " (" << status << ")\n" << page->report() << "\n";
+            out << "layout: " << (page->layout().isEmpty() ? QStringLiteral("?") : page->layout()) << "\n";
+        }
+        return status == 0 ? 0 : 2;
+    }
     if (pipelineOf) {
         // Headless: the graph the Pipeline tab shows for the session file
         // opened (its default pipeline file, or what it starts with), one
