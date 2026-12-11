@@ -1,5 +1,6 @@
 # bash completion for ndm (installed as share/bash-completion/completions/ndm)
-#   ndm <TAB>                 help, configure, list, status and every step
+#   ndm <TAB>                 help, init, configure, list, status and every step
+#   ndm init <TAB>            flat hierarchy, then folders; after - its options
 #   ndm list <TAB>            probes spikegroups programs steps
 #   ndm help <TAB>            the steps
 #   ndm <step> -<TAB>         the step's options, from its usage line
@@ -151,7 +152,7 @@ _ndm()
     local cur=${COMP_WORDS[COMP_CWORD]} prev=${COMP_WORDS[COMP_CWORD-1]} steps IFS=$'\n'
     steps=$(ndm list steps 2>/dev/null | awk '/^  / { print $1 }')
     if [ "$COMP_CWORD" -eq 1 ]; then
-        COMPREPLY=($(_ndm_words "help configure list status"$'\n'"$steps" "$cur"))
+        COMPREPLY=($(_ndm_words "help init configure list status"$'\n'"$steps" "$cur"))
         return
     fi
     case "${COMP_WORDS[1]}" in
@@ -165,6 +166,16 @@ _ndm()
             [ "$COMP_CWORD" -eq 2 ] && COMPREPLY=($(_ndm_words "$steps" "$cur")) ;;
         configure|config)
             [ "$COMP_CWORD" -eq 2 ] && COMPREPLY=($(_ndm_sessions "$cur")) ;;
+        init)
+            case "$cur" in
+                -*) COMPREPLY=($(_ndm_words "--flat --hierarchy --template --force --help" "$cur")) ;;
+                *)  if [ "$prev" = --template ]; then COMPREPLY=($(compgen -f -- "$cur"))
+                    else
+                        local w=""
+                        [ "$COMP_CWORD" -eq 2 ] && w="flat"$'\n'"hierarchy"
+                        COMPREPLY=($(_ndm_words "$w" "$cur") $(compgen -d -- "$cur"))
+                    fi ;;
+            esac ;;
         status)
             case "$cur" in
                 -*) COMPREPLY=($(_ndm_words "--pipeline --short --json --help" "$cur")) ;;

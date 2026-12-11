@@ -4,6 +4,9 @@
 #     (except the helpers and the deprecated aliases), and only those;
 #   - `ndm <step> ...` runs ndm_<step> with the arguments; `ndm help <step>`
 #     prints the step's own help; a mistyped step is refused with suggestions;
+#   - `ndm init [flat|hierarchy] [session]` writes SESSION.yaml from the project
+#     template, with the units databank key for hierarchy; an existing file,
+#     a missing directory and a blank in the path are refused;
 #   - `ndm configure [session]` starts ndmanager with the session;
 #   - `ndm list probes|spikegroups|programs` read the session named after the
 #     folder (or given), find probe files as ndm_setupgroups does, and show
@@ -51,6 +54,57 @@ ndm functions >/dev/null 2>&1; rc=$?
 check '[ $rc -eq 2 ]' "a helper is not a step"
 ndm list foo >/dev/null 2>&1; rc=$?
 check '[ $rc -eq 2 ]' "ndm list foo: refused"
+
+# ── init ──
+TPL="$SCRIPTS/../../../templates/template.yaml"
+today=$(date +%Y-%m-%d)
+mkdir -p "$TMP/init/rat01" "$TMP/init/sub"
+(
+cd "$TMP/init" || exit 1
+ndm init rat01 >o1 2>&1; echo $? >rc1
+grep -v '^  date:' "$TPL" >tpl.nodate; grep -v '^  date:' rat01.yaml >r1.nodate
+ndm init rat01 >o2 2>&1; echo $? >rc2
+cp rat01.yaml first.copy
+ndm init hierarchy --force rat01 >o3 2>&1; echo $? >rc3
+ndm init flat sub/day1.yaml >o4 2>&1; echo $? >rc4
+cd rat01 && ndm init --hierarchy >../o5 2>&1; echo $? >../rc5
+)
+I="$TMP/init"
+check '[ "$(cat $I/rc1)" = 0 ] && [ -f $I/first.copy ] && grep -q "wrote rat01.yaml" $I/o1' "ndm init rat01 writes rat01.yaml into the current folder, beside rat01/"
+check 'cmp -s $I/tpl.nodate $I/r1.nodate && grep -qx "  date: $today" $I/rat01.yaml' "init: the template as it is, comments included, with today's date"
+check '! grep -q "^databank:" $I/first.copy && grep -q "layout: flat" $I/o1' "init: flat by default (no databank key)"
+check '[ "$(cat $I/rc2)" = 1 ] && grep -q "exists already" $I/o2 && cmp -s $I/first.copy $I/rat01.yaml.prev' "init: an existing file is refused; --force keeps it as .prev"
+check '[ "$(cat $I/rc3)" = 0 ] && [ "$(grep -c "^databank: {layout: units, version: 1}$" $I/rat01.yaml)" = 1 ]' "init hierarchy: the units databank key, once"
+check '[ "$(python3 "$SCRIPTS/ndm_databank" show "$I/rat01" 2>&1 | head -1 | grep -c "layout units, version 1")" = 1 ]' "init hierarchy: ndm_databank reads the session as units"
+check 'python3 -c "import yaml,sys; d=yaml.safe_load(open(sys.argv[1])); assert list(d)[:2]==[\"parameters\",\"databank\"] and d[\"parameters\"][\"version\"]" $I/rat01.yaml' "init hierarchy: the key is after the parameters block, and the file parses"
+check '[ "$(cat $I/rc4)" = 0 ] && [ -f $I/sub/day1.yaml ] && ! grep -q "^databank:" $I/sub/day1.yaml && [ ! -e $I/flat.yaml ]' "init flat PATH.yaml: written where the path says, no key"
+check '[ "$(cat $I/rc5)" = 0 ] && grep -q "^databank: {layout: units" $I/rat01/rat01.yaml' "init --hierarchy alone: named after the current folder"
+# a session called like a layout; refusals
+( cd "$TMP/init/sub" && ndm init flat hierarchy >o 2>&1 && ndm init ./flat >>o 2>&1 )
+check '[ -f $I/sub/hierarchy.yaml ] && ! grep -q "^databank:" $I/sub/hierarchy.yaml && [ -f $I/sub/flat.yaml ]' "init flat hierarchy / init ./flat: a session named like a layout"
+( cd "$TMP/init" && ndm init nodir/x >e1 2>&1; echo $? >erc1; ndm init a b >e2 2>&1; echo $? >erc2
+  ndm init --bogus >e3 2>&1; echo $? >erc3; ndm init hierarchy --flat z >e4 2>&1; echo $? >erc4
+  ndm init --template none.yaml z >e5 2>&1; echo $? >erc5; : >y.yml; ndm init --force y >e6 2>&1; echo $? >erc6
+  mkdir "a b"; cd "a b" && ndm init >../e7 2>&1; echo $? >../erc7 )
+check '[ "$(cat $I/erc1)" = 1 ] && [ "$(cat $I/erc2)" = 2 ] && [ "$(cat $I/erc3)" = 2 ] && [ "$(cat $I/erc4)" = 2 ] && [ "$(cat $I/erc5)" = 1 ]' "init: no directory, two sessions, unknown option, two layouts, missing template are refused"
+check '[ "$(cat $I/erc6)" = 1 ] && [ ! -e $I/y.yaml ] && [ "$(cat $I/erc7)" = 1 ] && grep -q blank $I/e7 && [ -z "$(ls "$I/a b")" ]' "init: an existing .yml and a path with a blank are refused, nothing written"
+check '[ ! -e $I/z.yaml ] && [ -z "$(find $I -name "*.ndmtmp")" ]' "init: a refusal leaves no file"
+# a template of one's own: its databank key is kept, or replaced by the layout named
+printf 'parameters:\n  version: 1\ndatabank:\n  layout: units\n  version: 1\ngeneralInfo:\n  date: 2020-01-02\n' >"$I/own.yaml"
+( cd "$TMP/init" && ndm init --template own.yaml k1 >/dev/null 2>&1; ndm init flat --template own.yaml k2 >/dev/null 2>&1
+  NEUROSUITE_SESSION_TEMPLATE=$I/own.yaml ndm init hierarchy k3 >/dev/null 2>&1
+  NEUROSUITE_SESSION_TEMPLATE=$I/nope.yaml ndm init k4 >e8 2>&1; echo $? >erc8 )
+check 'cmp -s $I/own.yaml $I/k1.yaml' "init --template: a template with a key and a date is copied unchanged"
+check '[ "$(grep -c "^databank" $I/k2.yaml)" = 1 ] && grep -qx "databank: {layout: flat, version: 1}" $I/k2.yaml && ! grep -q "^  layout" $I/k2.yaml' "init flat: the template's block-form key becomes flat"
+check 'grep -qx "databank: {layout: units, version: 1}" $I/k3.yaml && [ "$(grep -c "^databank" $I/k3.yaml)" = 1 ] && grep -q "date: 2020-01-02" $I/k3.yaml' "init: NEUROSUITE_SESSION_TEMPLATE names the template"
+check '[ "$(cat $I/erc8)" = 1 ] && [ ! -e $I/k4.yaml ]' "init: NEUROSUITE_SESSION_TEMPLATE naming no file is refused"
+# an install: the template beside ndm under share/
+mkdir -p "$TMP/inst2/bin" "$TMP/inst2/share/ndmanager/templates" "$TMP/inst2/w"
+cp "$SCRIPTS/ndm" "$TMP/inst2/bin/"; printf 'parameters:\n  version: 1\n# installed\n' >"$TMP/inst2/share/ndmanager/templates/session-template.yaml"
+( cd "$TMP/inst2/w" && env -u NEUROSUITE_SESSION_TEMPLATE XDG_DATA_HOME=/nonexistent XDG_DATA_DIRS=/nonexistent bash ../bin/ndm init hierarchy s >/dev/null 2>&1 )
+check 'grep -q "^# installed" $TMP/inst2/w/s.yaml && [ "$(sed -n 3p $TMP/inst2/w/s.yaml)" = "databank: {layout: units, version: 1}" ]' "init: an install's template (share/ beside ndm) is found"
+grep -q 'RENAME session-template.yaml' "$SCRIPTS/CMakeLists.txt"
+check '[ $? -eq 0 ]' "the plugins install the project template for ndm init"
 
 # ── configure ──
 mkdir -p "$TMP/bin"
@@ -156,7 +210,12 @@ x=$(comp ndm estimategeometry --inputExtension "")
 check 'printf "%s\n" $x | grep -qx fil && printf "%s\n" $x | grep -qx lfp && ! printf "%s\n" $x | grep -qx yaml' \
       "completion: --inputExtension from the session's files (not the parameter file)"
 check '[ "$(comp ndm help locali)" = "localise " ]' "completion: help <step>"
+check '[ "$(comp ndm ini)" = "init " ]' "completion: init"
+mkdir -p "$S/dayfolder"
+check '[ "$(comp ndm init "" | tr " " "\n" | grep -cxE "flat|hierarchy|dayfolder")" = 3 ]' "completion: init offers the layouts and the folders"
+check '[ "$(comp ndm init flat "" | tr " " "\n" | grep -cxE "flat|hierarchy")" = 0 ] && comp ndm init flat "" | grep -qw dayfolder' "completion: after the layout, the folders only"
 check '[ "$(comp ndm conf)" = "configure " ] && [ "$(comp ndm list sp)" = "spikegroups " ] && [ "$(comp ndm status --s)" = "--short " ]' "completion: the fixed words (configure, list targets, status options)"
+check '[ "$(comp ndm init --h)" = "--help --hierarchy " ]' "completion: init's options"
 
 [ $fails -eq 0 ] && { echo "OK (0 failures)"; exit 0; }
 echo "FAILED ($fails)"; exit 1

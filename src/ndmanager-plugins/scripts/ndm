@@ -3,6 +3,8 @@
 #//  ndm — one command for the NDManager plugins
 #//
 #//    ndm <step> [arguments]     run ndm_<step> (ndm detectspikes = ndm_detectspikes)
+#//    ndm init [flat|hierarchy] [session]
+#//                               new SESSION.yaml from the project template
 #//    ndm status [session]       where the run of a pipeline file is
 #//    ndm configure [session]    open the session in NDManager
 #//    ndm list probes [session]       the probes: entries and their files
@@ -120,6 +122,9 @@ list_steps() {
 usage() {
     cat <<EOF
 usage: ndm <step> [arguments]          run a step: ndm detectspikes = ndm_detectspikes
+       ndm init [flat | hierarchy] [session]
+                                       new SESSION.yaml from the project template; hierarchy:
+                                       each spike group's files in their own directory
        ndm status [session]            where a pipeline run is: stage, gate, every step
        ndm configure [session]         open the session in NDManager
        ndm list probes [session]       probes: entries, their files and the groups on them
@@ -184,6 +189,139 @@ run_list() {
     esac
 }
 
+# The project template: --template, then $NEUROSUITE_SESSION_TEMPLATE, then
+# where an install puts it (as ndmanager's File > New from Project Template
+# finds it), then templates/template.yaml of a source tree.
+find_template() {
+    local rel=ndmanager/templates/session-template.yaml d IFS=:
+    if [ -n "${NEUROSUITE_SESSION_TEMPLATE:-}" ]; then
+        [ -f "$NEUROSUITE_SESSION_TEMPLATE" ] && { echo "$NEUROSUITE_SESSION_TEMPLATE"; return 0; }
+        err "NEUROSUITE_SESSION_TEMPLATE names '$NEUROSUITE_SESSION_TEMPLATE', which is not a file"
+        return 1
+    fi
+    for d in "$HERE/../share" "${XDG_DATA_HOME:-${HOME:-/nonexistent}/.local/share}" \
+             ${XDG_DATA_DIRS:-/usr/local/share:/usr/share}; do
+        [ -f "$d/$rel" ] && { echo "$d/$rel"; return 0; }
+    done
+    [ -f "$HERE/../../../templates/template.yaml" ] && { echo "$HERE/../../../templates/template.yaml"; return 0; }
+    err "the project template (session-template.yaml) was not found; name it with --template FILE"
+    return 1
+}
+
+init_usage() {
+    cat <<EOF
+usage: ndm init [flat | hierarchy] [--template FILE] [--force] [SESSION]
+
+Writes SESSION.yaml, a copy of the project template with today's date filled
+in.  SESSION is a name or a path (rat01, rat01.yaml, data/rat01); the file is
+written where it says, by default into the current folder.  Without SESSION
+the file is named after the current folder.
+
+  flat              every file of the session in the session directory (the
+                    default; the databank layout "flat")
+  hierarchy         each spike group's files in units/probe_NNNN/spk_group_NNNN/
+                    (the databank layout "units": the file gets the line
+                    "databank: {layout: units, version: 1}")
+  --template FILE   copy FILE instead of the installed project template
+  --force           replace an existing SESSION.yaml (kept as SESSION.yaml.prev)
+
+--flat and --hierarchy do the same as the words.  A session that is itself
+called flat or hierarchy: ndm init flat flat, or ndm init ./flat.
+EOF
+}
+
+run_init() {
+    local layout="" force=0 template="" session="" given=0 npos=0
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            --hierarchy|--flat)
+                [ -z "$layout" ] || { err "init: the layout is given twice"; exit 2; }
+                layout=${1#--} ;;
+            --force) force=1 ;;
+            --template) [ $# -ge 2 ] || { err "--template needs a file"; exit 2; }
+                        template=$2; shift ;;
+            --template=*) template=${1#--template=} ;;
+            -h|--help) init_usage; exit 0 ;;
+            -*) err "init: unknown option: $1"; init_usage >&2; exit 2 ;;
+            flat|hierarchy)
+                # The first word is the layout; after it, a session of that name.
+                if [ $npos -eq 0 ] && [ -z "$layout" ]; then layout=$1
+                elif [ $given -eq 0 ]; then session=$1; given=1
+                else err "init takes one session"; init_usage >&2; exit 2; fi
+                npos=$((npos + 1)) ;;
+            *) [ $given -eq 0 ] || { err "init takes one session"; init_usage >&2; exit 2; }
+               session=$1; given=1; npos=$((npos + 1)) ;;
+        esac
+        shift
+    done
+    if [ $given -eq 0 ]; then session=$(basename "$(pwd)"); fi
+    while [ "${session%/}" != "$session" ]; do session=${session%/}; done
+    case "$session" in
+        *.yaml) session=${session%.yaml} ;;
+        *.yml)  session=${session%.yml} ;;
+        *.xml)  err "'$session': session files are .yaml (ndm_xml2yaml converts an .xml)"; exit 2 ;;
+    esac
+    case "$(basename -- "$session")" in ""|.|..|/) err "init: '$session' is not a session name"; exit 2 ;; esac
+    local target=$session.yaml dir full
+    dir=$(dirname -- "$target")
+    case "$target" in /*) full=$target ;; *) full=$(pwd)/$target ;; esac
+    case "$full" in *[[:space:]]*)
+        err "'$full' has a blank in it; the ndm steps do not support blanks in paths"; exit 1 ;;
+    esac
+    [ -d "$dir" ] || { err "no directory '$dir' (init does not make it)"; exit 1; }
+    if [ -n "$template" ]; then
+        [ -f "$template" ] || { err "no template file '$template'"; exit 1; }
+    else
+        template=$(find_template) || exit 1
+    fi
+    if [ -e "$session.yml" ]; then
+        err "'$session.yml' exists already; nothing written"; exit 1
+    fi
+    if [ -e "$target" ]; then
+        [ $force -eq 1 ] || { err "'$target' exists already; nothing written (--force replaces it and keeps it as $target.prev)"; exit 1; }
+        [ -f "$target" ] || { err "'$target' is not a file"; exit 1; }
+    fi
+    # The copy: today's date into an empty generalInfo date, and the databank
+    # key where ndm_databank puts it: hierarchy writes the units key (in place
+    # of the template's own, else after the parameters block); flat writes
+    # none, and makes a key the template has say flat.
+    local tmp=$target.ndmtmp has key=""
+    has=$(grep -c '^databank:' "$template")
+    case "$layout" in
+        hierarchy) key="databank: {layout: units, version: 1}" ;;
+        flat)      [ "$has" -gt 0 ] && key="databank: {layout: flat, version: 1}" ;;
+    esac
+    awk -v today="$(date +%Y-%m-%d)" -v key="$key" -v has="$has" '
+        function place() { if (key != "" && !placed) { print key; placed = 1 } }
+        { sub(/\r$/, "") }
+        skip && /^[ \t]/ { next }
+        { skip = 0 }
+        key != "" && /^databank:/ { place(); skip = 1; next }
+        inpar && !/^[ \t]/ { inpar = 0; if (has == 0) place() }
+        /^parameters:/ { inpar = 1 }
+        /^[^ \t#]/ { top = $0; sub(/:.*/, "", top) }
+        top == "generalInfo" && /^  date:[ \t]*(#.*)?$/ { print "  date: " today; next }
+        { print }
+        END { if (inpar && has == 0) place() }
+    ' "$template" > "$tmp" || { rm -f "$tmp"; err "could not write '$target'"; exit 1; }
+    if [ -n "$key" ] && ! grep -qxF "$key" "$tmp"; then
+        rm -f "$tmp"
+        err "'$template' has no parameters: block to put the databank key after; nothing written"
+        exit 1
+    fi
+    if [ -f "$target" ]; then mv -f "$target" "$target.prev" || { rm -f "$tmp"; exit 1; }; fi
+    mv "$tmp" "$target" || { err "could not write '$target'"; exit 1; }
+    echo "$program: wrote $target (from $template)"
+    if grep -q '^databank: {layout: units, version: 1}$' "$target"; then
+        echo "  layout: hierarchy (each spike group's files in units/probe_NNNN/spk_group_NNNN/)"
+    elif [ "$layout" = flat ] || ! grep -q '^databank:' "$target"; then
+        echo "  layout: flat (every file in the session directory)"
+    else
+        echo "  layout: as the template says ($(grep -m1 '^databank:' "$target"))"
+    fi
+    echo "  next: fill in the empty fields: ndm configure $target"
+}
+
 cmd=${1:-help}
 [ $# -gt 0 ] && shift
 case "$cmd" in
@@ -198,6 +336,8 @@ case "$cmd" in
         exec "$gui" "$@" ;;
     list)
         run_list "$@" ;;
+    init)
+        run_init "$@" ;;
     status)
         helper="$HERE/ndm_pipeline.py"
         [ -f "$helper" ] || helper=$(command -v ndm_pipeline.py 2>/dev/null)

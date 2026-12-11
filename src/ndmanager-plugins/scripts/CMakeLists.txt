@@ -88,6 +88,16 @@ else()
         RENAME ndm)
 endif()
 
+# The project template `ndm init` copies.  ndmanager installs the same file
+# for File > New from Project Template; installed here as well so that a build
+# without ndmanager has it.
+set(_session_template "${CMAKE_CURRENT_SOURCE_DIR}/../../../templates/template.yaml")
+if(EXISTS "${_session_template}")
+    install(FILES "${_session_template}"
+        DESTINATION "${CMAKE_INSTALL_DATADIR}/ndmanager/templates"
+        RENAME session-template.yaml)
+endif()
+
 # Python helpers installed alongside their bash drivers so each script can
 # find its helper via its own directory; also land on PATH for direct use.
 install(PROGRAMS

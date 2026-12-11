@@ -4,6 +4,7 @@
 
 ```bash
 ndm <step> [arguments]            # run ndm_<step>: ndm detectspikes = ndm_detectspikes
+ndm init [flat|hierarchy] [session]  # a new SESSION.yaml from the project template
 ndm status [session]              # where the run of a pipeline file is
 ndm configure [session]           # open the session in ndmanager
 ndm list probes [session]         # probes: entries, their files, the groups on them
@@ -19,8 +20,8 @@ for every step: in `rat01-20261015/` it is `rat01-20261015.yaml`.
 
 ## Description
 
-`ndm` is a front end to the `ndm_*` steps and to ndmanager; it changes nothing
-itself.
+`ndm` is a front end to the `ndm_*` steps and to ndmanager; apart from
+`ndm init`, it changes nothing itself.
 
 - **`ndm <step> [arguments]`** runs `ndm_<step>` with the arguments unchanged,
   so `ndm pca 3 --method stderiv` is `ndm_pca 3 --method stderiv`. The full name
@@ -29,12 +30,58 @@ itself.
   with the closest names ("did you mean: detectspikes …"), exit status 2. The
   deprecated aliases (`extractspikes_sdiff`, `extractspikes_stderiv`,
   `pca_stderiv`) still run but are not listed.
+- **`ndm init [flat | hierarchy] [session]`** writes a new `SESSION.yaml` from the
+  project template ([below](#ndm-init)).
 - **`ndm status [session]`** shows where a pipeline run is ([below](#ndm-status)).
 - **`ndm configure [session]`** starts `ndmanager` with the session; without one,
   ndmanager opens the current folder's session itself.
 - **`ndm help`** (or `ndm` alone) prints the usage and every step by stage, with
   one line each. **`ndm help <step>`** prints the step's own `--help`.
 - **`ndm list steps`** prints the same step table.
+
+### `ndm init`
+
+```bash
+ndm init [flat | hierarchy] [--template FILE] [--force] [SESSION]
+```
+
+Writes `SESSION.yaml`: a copy of the project template (`templates/template.yaml`,
+the file ndmanager's *File > New from Project Template* uses), comments included,
+with today's date in `generalInfo.date`.
+
+```console
+$ ndm init hierarchy rat01
+ndm: wrote rat01.yaml (from /home/me/.local/share/ndmanager/templates/session-template.yaml)
+  layout: hierarchy (each spike group's files in units/probe_NNNN/spk_group_NNNN/)
+  next: fill in the empty fields: ndm configure rat01.yaml
+```
+
+- **`SESSION`** is a name or a path (`rat01`, `rat01.yaml`, `data/rat01`). The file
+  is written where that says: `ndm init rat01` writes `rat01.yaml` into the current
+  folder, beside a session directory `rat01/`, which is where
+  [`ndm_start`](ndm_start.md) expects it. Without `SESSION`, the file is named after
+  the current folder and written into it. The directory must exist.
+- **`flat`** (the default): every file of the session is in the session directory.
+  The file gets no `databank:` key, which is what flat means.
+- **`hierarchy`**: each spike group's files are in
+  `units/probe_<PPPP>/spk_group_<GGGG>/`. The file gets
+  `databank: {layout: units, version: 1}` after its `parameters:` block
+  ([databank layout](../formats/databank.md)). The programs make the directories
+  when they write into them. A session that has files already is moved with
+  [`ndm_databank migrate`](ndm_databank.md), not with `init`.
+- `--flat` and `--hierarchy` do the same as the words. The word is the layout only
+  as the first argument, so a session called `flat` is `ndm init flat flat` or
+  `ndm init ./flat`.
+- **`--template FILE`** copies `FILE` instead. Without it the template is
+  `$NEUROSUITE_SESSION_TEMPLATE`, else `share/ndmanager/templates/session-template.yaml`
+  of the install (beside `ndm`, then `$XDG_DATA_HOME`, `$XDG_DATA_DIRS`), else
+  `templates/template.yaml` of the source tree `ndm` is run from. A template that has
+  a `databank:` key keeps it, unless a layout is named.
+- **An existing `SESSION.yaml`** (or `.yml`) is kept and the command exits 1.
+  `--force` replaces a `.yaml` and keeps the old one as `SESSION.yaml.prev`.
+
+Exit status: 0; 1 when the file exists, the directory or the template is missing, or
+the path has a blank; 2 for a wrong command line.
 
 ### `ndm status`
 
@@ -160,7 +207,8 @@ In bash, Tab completes:
 
 | After | Completes |
 |---|---|
-| `ndm ` | `help`, `configure`, `list`, `status` and every step |
+| `ndm ` | `help`, `init`, `configure`, `list`, `status` and every step |
+| `ndm init ` | `flat`, `hierarchy` and the folders; after `-` its options |
 | `ndm status ` | the sessions; after `-` its options |
 | `ndm list ` / `ndm help ` | the `list` targets / the steps |
 | `ndm <step> -` | the step's options, and `--help` |

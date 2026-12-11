@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [ndm init: a new session file from the project template, flat or hierarchy](#2026-12-10--ndm-init-a-new-session-file-from-the-project-template-flat-or-hierarchy) |
 | 2026-12-10 | [ndm completion: configure, list targets and status options complete](#2026-12-10--ndm-completion-configure-list-targets-and-status-options-complete) |
 | 2026-12-10 | [docs: build outside conda and other virtual environments](#2026-12-10--docs-build-outside-conda-and-other-virtual-environments) |
 | 2026-12-10 | [NS_INSTALL_DEPS installs what the man pages need (xsltproc, docbook-xsl-ns)](#2026-12-10--ns_install_deps-installs-what-the-man-pages-need-xsltproc-docbook-xsl-ns) |
@@ -583,6 +584,23 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — ndm init: a new session file from the project template, flat or hierarchy
+
+New command `ndm init [flat | hierarchy] [SESSION]`: writes `SESSION.yaml`, a
+copy of the project template (`templates/template.yaml`, comments included)
+with today's date filled in. `SESSION` is a name or a path; without it the file
+is named after the current folder. `ndm init hierarchy` also writes
+`databank: {layout: units, version: 1}`, so each spike group's files go into
+`units/probe_NNNN/spk_group_NNNN/`; `ndm init flat` (the default) writes no
+key. `--flat` and `--hierarchy` do the same as the words. An existing file is
+kept (exit 1) unless `--force` is given, which keeps it as `.prev`.
+`--template FILE` or `$NEUROSUITE_SESSION_TEMPLATE` name another template. The
+plugins now install the project template themselves
+(`share/ndmanager/templates/session-template.yaml`), so a build without
+ndmanager has it. Tab completion, `man ndm` and the command reference cover
+the new command.
+
 
 ## 2026-12-10 — ndm completion: configure, list targets and status options complete
 

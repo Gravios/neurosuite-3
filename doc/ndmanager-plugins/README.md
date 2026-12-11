@@ -25,7 +25,7 @@ their parameters and arranges them into pipelines.
 
 ```bash
 cd /data/rat01-20261015                      # session directory
-cp ~/src/neurosuite-3/templates/template.yaml rat01-20261015.yaml   # or create it in ndmanager
+ndm init                                     # → rat01-20261015.yaml from the project template (or create it in ndmanager)
 # convert the recording, e.g. Plexon:
 #   set ndm_plx2dat → plexonFile in the YAML, then
 ndm_plx2dat       rat01-20261015.yaml        # → .dat (+ .evt, metadata)
