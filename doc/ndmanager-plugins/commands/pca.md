@@ -40,7 +40,7 @@ runs.
 |---|---|---|
 | `standard` | `.spk.standard.N` | PCA on the raw waveforms. |
 | `sdiff` | `.spk.sdiff.N` | PCA on the stored waveforms; `methodOrder` must be 1–3. |
-| `stderiv`, `stderiv_S<order>`, `stderiv_C<order>` | `.spk.<token>.N` | The `.spk` already holds the transformed waveform. `process_pca_stderiv -d 4` only drops the linearly dependent channel (see `dropLastChannel`), then `process_pca` runs on the reduced set. |
+| `stderiv`, `stderiv_S<order>`, `stderiv_C<order>` | `.spk.<token>.N` | The `.spk` already holds the transformed waveform. `process_pca_stderiv -d 4` passes it through, dropping the linearly dependent channel when `dropLastChannel` is `true`; `process_pca` runs on the result. |
 
 A suffixed token states the order itself (`stderiv_S3` is order 3,
 `stderiv_C5` is order 5) and overrides `methodOrder`; every `stderiv` token
@@ -115,7 +115,7 @@ ndm_pca session.yaml 3 -- --varimax-max-iter 50
       value: ''
       status: Optional
     - name: dropLastChannel
-      value: true
+      value: false
       status: Optional
     - name: varimax
       value: true
@@ -139,7 +139,7 @@ ndm_pca session.yaml 3 -- --varimax-max-iter 50
 | `varimaxMaxIter` | 30 | Maximum rotation iterations; only passed when set. |
 | `varimaxTol` | 1e-6 | Relative convergence tolerance; only passed when set. |
 | `excludeClusters` | empty | Comma-separated cluster ids (e.g. `"5,12"`) left out of the PCA **fit**. All spikes are still projected, so the `.fet` keeps one row per spike; only the basis changes. Requires `session.clu.<method>.N` from an earlier clustering pass (error if missing). Use it on a second pass to stop high-rate units such as interneurons from dominating the basis. |
-| `dropLastChannel` | `true` | Stderiv only. Drop the channel the spatial derivative leaves redundant (orders 1, 3, 4, 5), so the basis has `nChannels − 1` channels. `false` keeps every channel (`process_pca_stderiv -k`). Order 2 always keeps every channel. |
+| `dropLastChannel` | `false` | Stderiv only. `true` drops the channel the spatial derivative leaves redundant (orders 1, 3, 4, 5), so the basis has `nChannels − 1` channels. `false` keeps every channel (`process_pca_stderiv -k`). Order 2 always keeps every channel. The default was `true` until 2026-12-11; a session file that sets the value keeps it. |
 | `threadsPerGroup` | ⌊nCores / nGroups⌋, min 1 | OpenMP threads per `process_pca` when all groups run in parallel. Read only from the `ndm_pca` block (no `general` fallback). |
 
 `varimax` is on by default. A session whose block omits the key gets the
@@ -273,7 +273,7 @@ finds no input. Re-run `ndm_pca` for a lag feature space instead.
 | `method` | `standard` | Method token, as in `ndm_pca`. `--method` overrides it. |
 | `methodOrder` | 3 | Spatial-derivative order 1–3 for `sdiff`; a `stderiv` token's own order wins. Deprecated name `sdiffOrder` is still read. `--methodOrder` overrides it. |
 | `extra` | `false` | Append per-channel peak values. Must match the `extra` used by `ndm_pca` when it fit the basis, or the column count disagrees. |
-| `dropLastChannel` | value of the `ndm_pca` block, else `true` | Stderiv channel drop. Read from this block first, then from `ndm_pca`. It must match the fit; a different width projects wrongly without an error. |
+| `dropLastChannel` | value of the `ndm_pca` block, else the width of the `.pca` basis | Stderiv channel drop. Read from this block first, then from `ndm_pca`; where neither sets it, the drop is made when the basis is one channel narrower than the group. A set value must match the fit; a different width projects wrongly without an error. |
 
 See [parameters](../parameters.md) for how values are looked up.
 

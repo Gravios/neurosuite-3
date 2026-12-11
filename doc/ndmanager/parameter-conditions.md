@@ -56,7 +56,7 @@ parameter as it is typed ([Pipeline tab](README.md#parameters-that-depend-on-oth
 | Parameters | Shown when | Empty means |
 |---|---|---|
 | `methodOrder` | `method` is `sdiff*` | `method` = `standard` |
-| `dropLastChannel` | `method` is `sdiff*` or `stderiv*` or `cmstd` | `method` = `standard` |
+| `dropLastChannel` | `method` is `stderiv*` or `cmstd` | `method` = `standard` |
 | `varimaxMaxIter`, `varimaxTol` | `varimax` is `true` or `1` or `yes` | `varimax` = `true` |
 
 ## Re-featurize (`ndm_refeaturize`)

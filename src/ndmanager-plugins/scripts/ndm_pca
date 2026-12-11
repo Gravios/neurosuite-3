@@ -152,9 +152,10 @@ methodOrder=${methodOrder:-3}
 # orders 1 and 3 it is a genuine linear combination of the others, so the drop costs
 # nothing.  For a custom pattern (4/5) it may be full rank, and PCA here is fit PER
 # CHANNEL and truncated to nFeatures -- so the dropped channel's features are not
-# exactly reproducible from the kept ones.  dropLastChannel=false keeps it.
+# exactly reproducible from the kept ones.  The channel is kept unless
+# dropLastChannel=true asks for the drop (the default was true until 2026-12-11).
 dropLastChannel=$(read_script_parameter $session dropLastChannel)
-check_optional_variable $dropLastChannel || dropLastChannel=true
+check_optional_variable $dropLastChannel || dropLastChannel=false
 
 # ── Flatten (method, methodOrder) into the neurosuite::core::Method enum int ──
 # baked into the PCAE basis header by process_pca (--pca-method), so every

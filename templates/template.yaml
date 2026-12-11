@@ -2989,10 +2989,10 @@ programs:
     # where it is an exact combination of the others; for a custom pattern
     # (stderiv_C4 / stderiv_C5) the transform may be full rank, and PCA here is fit
     # per channel and truncated to nFeatures, so the dropped channel's features are
-    # not exactly reproducible.  false keeps it.  ndm_refeaturize follows THIS node's
-    # value.  Changing it invalidates existing .fet/.pca -- refit.
+    # not exactly reproducible.  false (the default) keeps it.  ndm_refeaturize
+    # follows THIS node's value.  Changing it invalidates existing .fet/.pca -- refit.
       - name: dropLastChannel
-        value: true
+        value: false
         status: Optional
     # varimax: rotate the retained components so each aligns with a spike-shape
     # source rather than a variance-ordered mixture.  Makes the feature axes legible
@@ -3112,12 +3112,12 @@ programs:
 
       # dropLastChannel
 
-      The spatial derivative leaves one channel that is dropped before PCA (N
-      channels give N-1 feature groups).  For orders 1 and 3 it is an exact
-      combination of the others, so dropping it costs nothing; for a custom
-      pattern (stderiv_C4 / stderiv_C5) it may carry information.  true
-      (default) drops it, false keeps it.  ndm_refeaturize reads it from here
-      unless its own block sets it.
+      true drops the one channel the spatial derivative leaves over before PCA
+      (N channels give N-1 feature groups); false (default) keeps every channel.
+      For orders 1 and 3 the channel is an exact combination of the others, so
+      dropping it costs nothing; for a custom pattern (stderiv_C4 / stderiv_C5)
+      it may carry information.  ndm_refeaturize reads it from here unless its
+      own block sets it; where neither does, it follows the width of the basis.
 
       # varimax
 
@@ -3154,7 +3154,8 @@ programs:
       Reads .spk.<method>.N and the eigenvectors in .pca.<method>.N (written by
       ndm_pca) and overwrites .fet.<method>.N.  A fast alternative to re-running
       ndm_pca when the spikes moved but the basis still holds, e.g. after a
-      realign.  dropLastChannel comes from ndm_pca unless set here.
+      realign.  dropLastChannel comes from ndm_pca unless set here; where
+      neither sets it, the width of the .pca basis decides.
 
       OPTIONAL PARAMETERS
 

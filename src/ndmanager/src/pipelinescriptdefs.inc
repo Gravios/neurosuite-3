@@ -232,7 +232,7 @@
      { "after", "12", "Mandatory" },
      { "extra", "false", "Mandatory" },
      { "excludeClusters", "", "Optional" },
-     { "dropLastChannel", "true", "Optional", "method = sdiff*|stderiv*|cmstd" },
+     { "dropLastChannel", "false", "Optional", "method = stderiv*|cmstd" },
      { "varimax", "true", "Optional" },
      { "varimaxMaxIter", "", "Optional", "varimax = true|1|yes" },
      { "varimaxTol", "", "Optional", "varimax = true|1|yes" },

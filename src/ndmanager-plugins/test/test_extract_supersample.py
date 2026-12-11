@@ -200,7 +200,7 @@ programs:
             check(rc == 0 and os.path.exists(base + ".fet.stderiv_S1_U4.1"),
                   f"ndm_pca --method stderiv_S1_U4 exits 0 and writes its .fet\n{out[-2000:] if rc else ''}")
             ndD = int(np.fromfile(base + ".fet.stderiv_S1_U4.1", np.int32, 1)[0])
-            check(ndD == 1 * 3 + 2, f"the stderiv_S1_U4 .fet drops the dependent channel: 1 ch x 3 + phase + time ({ndD})")
+            check(ndD == 2 * 3 + 2, f"the stderiv_S1_U4 .fet keeps every channel (dropLastChannel is off by default): 2 ch x 3 + phase + time ({ndD})")
             # a non-zero phase in the tick .res lands in the column
             (res * 4 + np.array([0, 1, 2, 3], np.int64)).tofile(resU)
             rc, out = run("ndm_pca", "1", "--method", "standard_U4", "--force")

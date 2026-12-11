@@ -64,9 +64,9 @@ ndm_pca:
     - when: method = sdiff*
       params: [methodOrder]
       why: help -- sdiff only
-    - when: method = sdiff*|stderiv*|cmstd
+    - when: method = stderiv*|cmstd
       params: [dropLastChannel]
-      why: ndm_pca -- only a spatial derivative leaves a channel to drop
+      why: ndm_pca -- read in the stderiv branch only (process_pca_stderiv -k)
     - when: varimax = true|1|yes
       params: [varimaxMaxIter, varimaxTol]
       why: the rotation's own settings

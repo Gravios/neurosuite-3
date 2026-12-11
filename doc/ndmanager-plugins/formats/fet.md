@@ -27,8 +27,9 @@ channels PCA ran on and `P` the group's `nFeatures`:
 | 1 | spike time (sample index) |
 
 `nDimensions = C × P [+ C] + 1`. `C` is the group's channel count, or one less
-for a `stderiv` method of order 1, 3, 4 or 5, where `ndm_pca` drops the last
-channel before PCA (`dropLastChannel`, default `true`).
+for a `stderiv` method of order 1, 3, 4 or 5 when `ndm_pca` drops the last
+channel before PCA (`dropLastChannel: true`; the default is `false`, and was
+`true` until 2026-12-11).
 
 A **lagged feature space** (method `<token>_D<lag><dims>`) has, per channel,
 PC1 at −lag, 0 and +lag samples, then PC2 at 0 when `dims` is 4, and the time

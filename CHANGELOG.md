@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [ndm_pca: dropLastChannel is off by default](#2026-12-10--ndm_pca-droplastchannel-is-off-by-default) |
 | 2026-12-10 | [Pipeline tab: parameters that depend on others are shown when they apply](#2026-12-10--pipeline-tab-parameters-that-depend-on-others-are-shown-when-they-apply) |
 | 2026-12-10 | [Pipeline tab: a node offers every parameter of its plugin](#2026-12-10--pipeline-tab-a-node-offers-every-parameter-of-its-plugin) |
 | 2026-12-10 | [template: ndm_fiber-kit parameters of fiber-kit 0.106.2](#2026-12-10--template-ndm_fiber-kit-parameters-of-fiber-kit-01062) |
@@ -589,6 +590,19 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — ndm_pca: dropLastChannel is off by default
+
+`dropLastChannel` is now off by default: for a stderiv method `ndm_pca` keeps
+every channel (N feature groups) unless `dropLastChannel: true` asks it to drop
+the one the spatial derivative leaves over (N-1). The template, a new PCA node
+in the Pipeline tab and the script's own default all say `false`. A session
+file that sets the value keeps it, and files written from the template until
+now set `true`; change it there and refit (`ndm_pca --force`) to get the full
+width. `ndm_refeaturize`, when neither its block nor `ndm_pca`'s sets the
+value, now follows the width of the `.pca` basis, so a basis fit under the old
+default is still projected onto correctly.
+
 
 ## 2026-12-10 — Pipeline tab: parameters that depend on others are shown when they apply
 
