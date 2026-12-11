@@ -339,7 +339,7 @@
 { "ndm_extractspikes", "interp", "smooth", "Optional", false,
   "The interpolator of super-sampled extraction: smooth (default), spline or lanczos3." },
 { "ndm_fiber-kit", "profile", "klusters", "Optional", true,
-  "base, exp, best, klusters, or the path of a profile file: the session's fiber-kit configuration is written from that profile, as profileFile, and the run reads it. Empty: nothing is written, and fiber-kit.yaml in the session directory is read if it is there. A new node starts with klusters: the profile the ground-truth sorts of the reference sessions were made with." },
+  "base, exp, best, klusters, cluster, rounds, klusters-manifold, or the path of a profile file: the session's fiber-kit configuration is written from that profile, as profileFile, and the run reads it. Empty: nothing is written, and fiber-kit.yaml in the session directory is read if it is there. A new node starts with klusters: the profile the ground-truth sorts of the reference sessions were made with. cluster (fiber-kit 0.107) sorts in overlapping energy bands from the top down (fiber-cluster alone, into the stage fc_cluster): the better first sort on the one group measured against a curated truth, and the whole group at once (no chunks)." },
 { "ndm_fiber-kit", "profileOverrides", "", "Optional", true,
   "Settings applied on top of the profile, NAME=value separated by semicolons (FK_SESSION_RKK_DIMS=9; FK_AUTO_TUNE=off)." },
 { "ndm_fiber-kit", "profileFile", "fiber-kit.yaml", "Optional", true,

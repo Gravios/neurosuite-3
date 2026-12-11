@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [Template: the fiber-kit node's help names every profile, cluster among them](#2026-12-10--template-the-fiber-kit-nodes-help-names-every-profile-cluster-among-them) |
 | 2026-12-10 | [INSTALL: one conda environment for the Python steps and fiber-kit](#2026-12-10--install-one-conda-environment-for-the-python-steps-and-fiber-kit) |
 | 2026-12-10 | [process_decomposecollisions: the leftover Python version is removed](#2026-12-10--process_decomposecollisions-the-leftover-python-version-is-removed) |
 | 2026-12-10 | [Pipeline tab: the run log keeps the last progress line, the console shows the current one](#2026-12-10--pipeline-tab-the-run-log-keeps-the-last-progress-line-the-console-shows-the-current-one) |
@@ -640,6 +641,13 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — Template: the fiber-kit node's help names every profile, cluster among them
+
+- The fiber-kit node's help names every shipped profile (it named four), among them the new
+  `cluster` (fiber-kit 0.107): fiber-cluster alone, sorting in overlapping energy bands from the
+  top down into the stage `fc_cluster`, for the whole group at once.
+
 
 ## 2026-12-10 — INSTALL: one conda environment for the Python steps and fiber-kit
 
