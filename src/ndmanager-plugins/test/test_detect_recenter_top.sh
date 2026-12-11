@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # ndm_detectspikes recenterTopChannels: the session parameter reaches the stderiv
-# engine as -k N, is refused with another method or a bad value, and is not
-# passed when unset (negative control).  Runs the real ndm_detectspikes with a
+# engine as -k N, is refused with a bad value, and is not passed when unset
+# (negative control).  With another method the stderiv options are not used:
+# named in one warning, none reaches the engine, the detection runs (NEGATIVE
+# CONTROL: none set, no warning).  Runs the real ndm_detectspikes with a
 # stand-in engine that logs its arguments.
 #
 # Run from anywhere:  bash src/ndmanager-plugins/test/test_detect_recenter_top.sh
@@ -70,7 +72,18 @@ run; st=$?
 check '[ $st -ne 0 ] && [ ! -e "$ARGLOG" ] && grep -q "non-negative integer" out.log' "a bad value is refused before the engine"
 yaml standard "      - {name: recenterTopChannels, value: 2, status: Optional}"
 run; st=$?
-check '[ $st -ne 0 ] && [ ! -e "$ARGLOG" ] && grep -q "stderiv only" out.log' "with method standard: refused"
+check '[ $st -eq 0 ] && [ -s "$ARGLOG" ] && ! grep -q -- " -k " "$ARGLOG" && grep -q "not used with method .standard. (stderiv methods only): recenterTopChannels" out.log' "with method standard: not used, said by name, the detection runs without -k"
+yaml standard "      - {name: thresholdNoise, value: stderiv, status: Optional}
+      - {name: detectArms, value: hybrid, status: Optional}
+      - {name: recenterMode, value: raw, status: Optional}
+      - {name: recenterHalfWidth, value: 8, status: Optional}
+      - {name: recenterTopChannels, value: 2, status: Optional}
+      - {name: dedupSamples, value: 3, status: Optional}"
+run; st=$?
+check '[ $st -eq 0 ] && [ -s "$ARGLOG" ] && ! grep -q -- " -k \| -T \| -U " "$ARGLOG" && grep -q "stderiv methods only): thresholdNoise recenterMode recenterHalfWidth recenterTopChannels detectArms dedupSamples" out.log' "the stderiv options of the template with method standard: all named as not used, none reaches the engine"
+yaml standard ""
+run; st=$?
+check '[ $st -eq 0 ] && ! grep -q "not used with method" out.log' "NEGATIVE CONTROL: method standard with none of them set: no such warning"
 
 echo
 [ $fails -eq 0 ] && echo "test_detect_recenter_top: PASS" || echo "test_detect_recenter_top: $fails FAIL"

@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [ndm_detectspikes: stderiv-only options are not used with another method, not refused](#2026-12-10--ndm_detectspikes-stderiv-only-options-are-not-used-with-another-method-not-refused) |
 | 2026-12-10 | [ndm_start runs the pipeline only and has no parameters](#2026-12-10--ndm_start-runs-the-pipeline-only-and-has-no-parameters) |
 | 2026-12-10 | [Pipeline tab: a session starts with ndm_start alone](#2026-12-10--pipeline-tab-a-session-starts-with-ndm_start-alone) |
 | 2026-12-10 | [Pipeline tab: snap to grid](#2026-12-10--pipeline-tab-snap-to-grid) |
@@ -603,6 +604,17 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — ndm_detectspikes: stderiv-only options are not used with another method, not refused
+
+Spike detection no longer stops when a stderiv-only option is set with another method.
+
+- `thresholdNoise`, `recenterMode`, `recenterHalfWidth`, `recenterTopChannels`, `detectArms`,
+  `flatRunMax` and `dedupSamples` are the stderiv engine's. With `method: standard` or `sdiff`
+  `ndm_detectspikes` refused to run when one was set. It now says once which of them are not used
+  (`not used with method 'standard' (stderiv methods only): ...`) and detects without them.
+- This lets a session keep its stderiv settings when its method is changed.
+
 
 ## 2026-12-10 — ndm_start runs the pipeline only and has no parameters
 

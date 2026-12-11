@@ -85,9 +85,10 @@ steps read the one this node's `method` names (below).
 | `dedupSamples` | `0` | `stderiv` only — drop a spike within N samples of the previous kept one; `-1` = off |
 | `memCapGB` | `2` | memory cap for the engine (GB) |
 
-Setting any of `thresholdNoise`, `recenterMode`, `recenterHalfWidth`,
-`recenterTopChannels`, `detectArms: hybrid`, `flatRunMax` or `dedupSamples` with a method other than
-the `stderiv` family is an error, not ignored.  Missing mandatory parameters stop the step
+`thresholdNoise`, `recenterMode`, `recenterHalfWidth`, `recenterTopChannels`,
+`detectArms`, `flatRunMax` and `dedupSamples` are the `stderiv` engine's. With another method
+they are not used: the step says so once, naming those that are set (`not used with method
+'standard' (stderiv methods only): …`), and detects without them.  Missing mandatory parameters stop the step
 (exit 1).  Resolution order, the `general` block and `inputExtension` handling
 are described in [parameters](../parameters.md).
 
