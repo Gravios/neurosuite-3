@@ -1014,6 +1014,19 @@ read_yaml_script_parameter()
 			param_read_failed "$value" || { echo "$value"; return; }
 		done
 		value=""
+	# Another step's parameter (-s): what the step of that type before this
+	# one in the pipeline was given -- NDM_UPSTREAM_PARAMS, sections of the
+	# same form, one per step type (ndm_pipeline.py upstream_params).  The
+	# Detect Spikes node's method names the .res for the Extract Spikes nodes
+	# after it, whatever the session file's ndm_detectspikes entry says.
+	elif [ -n "${NDM_UPSTREAM_PARAMS:-}" ] && [ -s "$NDM_UPSTREAM_PARAMS" ]; then
+		for name in "$@"; do
+			value=$(awk -F'\t' -v n="$name" -v p="program: $script" '
+			        /^program: / { on = ($0 == p); next }
+			        on && $1 == n { print substr($0, length(n) + 2); exit }' "$NDM_UPSTREAM_PARAMS")
+			param_read_failed "$value" || { echo "$value"; return; }
+		done
+		value=""
 	fi
 
 	# Try current script name

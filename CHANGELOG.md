@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [ndm_start: a step is told the parameters of the steps before it](#2026-12-10--ndm_start-a-step-is-told-the-parameters-of-the-steps-before-it) |
 | 2026-12-10 | [ndm init: a new session file from the project template, flat or hierarchy](#2026-12-10--ndm-init-a-new-session-file-from-the-project-template-flat-or-hierarchy) |
 | 2026-12-10 | [ndm completion: configure, list targets and status options complete](#2026-12-10--ndm-completion-configure-list-targets-and-status-options-complete) |
 | 2026-12-10 | [docs: build outside conda and other virtual environments](#2026-12-10--docs-build-outside-conda-and-other-virtual-environments) |
@@ -584,6 +585,20 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — ndm_start: a step is told the parameters of the steps before it
+
+A pipeline step that asks for another step's parameter now gets what that
+step's node was given. `ndm_extractspikes` names the `.res` it cuts at from
+`ndm_detectspikes`' method; with a Detect Spikes node that set its own method
+(say `stderiv_C5` while the session file's entry said `standard`), the Extract
+Spikes nodes after it looked for the session file's `.res`, found none and
+stopped the run. `ndm_start` now gives each step the parameters of the steps
+before it (`NDM_UPSTREAM_PARAMS`): for each plugin, those of the nearest node
+before the step; where two are equally near, only what both set to one value.
+A value not set on the node, and a plugin with no node before the step, are
+answered by the session file as before. Steps run on their own are unchanged.
+
 
 ## 2026-12-10 — ndm init: a new session file from the project template, flat or hierarchy
 

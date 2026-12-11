@@ -128,6 +128,16 @@ file; nodes are sorted with Kahn's algorithm, ties in file order):
   set there wins over the plugin's `programs:` entry (an empty one does not).
   Two nodes of one plugin (two `ndm_pca`, a second `ndm_detectspikes` with
   other thresholds) therefore differ. `NDM_NODE` is the step's key.
+- **The parameters of the steps before it** reach a plugin as well
+  (`NDM_UPSTREAM_PARAMS`). A step that asks for another step's parameter gets
+  what that step's node was given: `ndm_extractspikes` names the `.res` it cuts
+  at from `ndm_detectspikes`' `method`, so the Extract Spikes nodes after a
+  Detect Spikes node with its own method find its `.res`, whatever the session
+  file's `ndm_detectspikes` entry says. For each plugin the nearest node
+  before the step counts (fewest edges back); where two are equally near, a
+  parameter counts only when both set it to the same value. A value that is
+  not set there, and a plugin with no node before the step, are answered by the
+  session file as before.
 - **Multi-nodes.** A node with `rows:` (a list of parameter sets) runs once
   per row. An edge with `row: k` hangs its child on row *k* only; an edge
   without one runs the child once per row. A child inherits the row as its
@@ -377,7 +387,7 @@ Set in the template's `ndm_start` program block (see
 **Environment:** `NDM_PIPELINE` selects the pipeline file
 `<template>.ndm.$NDM_PIPELINE.pipeline` (default `default`); `NDM_RERUN=1`
 starts the run state and the gates over. Set for each step in mode 1:
-`NDM_NODE`, `NDM_NODE_PARAMS`, `NDM_ROUND`, `NDM_BASE`, `NDM_GATES`.
+`NDM_NODE`, `NDM_NODE_PARAMS`, `NDM_UPSTREAM_PARAMS`, `NDM_ROUND`, `NDM_BASE`, `NDM_GATES`.
 
 ## See also
 

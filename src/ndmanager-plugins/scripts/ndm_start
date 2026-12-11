@@ -694,7 +694,7 @@ run_pieces()
 		t0=$(ndm_now)
 		printf '%s\trunning\t%s\t%s\t%s\t%s\n' "$pk" "$(date -Is)" "$dig" "$chain" "$$@$(hostname)" >> "$state"
 		set -m
-		NDM_NODE=$pk NDM_ROUND="" NDM_NODE_PARAMS=$pfile NDM_BASE=$piece NDM_OVERWRITE=${pagain:-0} \
+		NDM_NODE=$pk NDM_ROUND="" NDM_NODE_PARAMS=$pfile NDM_UPSTREAM_PARAMS=${pfile%.params}.upstream NDM_BASE=$piece NDM_OVERWRITE=${pagain:-0} \
 			NDM_REPLACED=$NDM_REPLACED "$type" "$piece" < /dev/null &
 		STEP_PGID=$!
 		set +m
@@ -923,7 +923,7 @@ run_plan()
 		# in a process group of its own (job control), its input not the terminal's:
 		# a step that asks a question gets no answer instead of holding the run
 		set -m
-		NDM_NODE=$key NDM_ROUND=$([ "$rnd" = 0 ] || echo "$rnd") NDM_NODE_PARAMS=$pfile NDM_BASE=$base \
+		NDM_NODE=$key NDM_ROUND=$([ "$rnd" = 0 ] || echo "$rnd") NDM_NODE_PARAMS=$pfile NDM_UPSTREAM_PARAMS=${pfile%.params}.upstream NDM_BASE=$base \
 			NDM_GATES=$gates NDM_OVERWRITE=${again:-0} NDM_REPLACED=$NDM_REPLACED "$type" "$base" < /dev/null &
 		STEP_PGID=$!
 		set +m

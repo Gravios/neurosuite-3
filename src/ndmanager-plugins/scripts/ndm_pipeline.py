@@ -43,7 +43,9 @@ designer refuses cycles); a loop is the only repetition.
   ndm_pipeline.py check FILE         the problems found, one per line (exit 1 if any)
   ndm_pipeline.py emit FILE DIR      for ndm_start: each step's parameters to
       DIR/<n>.params ("program: <type>", then "<name><TAB><value>" per line;
-      NDM_NODE_PARAMS), and one tab-separated line per step on stdout:
+      NDM_NODE_PARAMS), the parameters of the steps before it to
+      DIR/<n>.upstream (one such section per step type; upstream_params;
+      NDM_UPSTREAM_PARAMS), and one tab-separated line per step on stdout:
       key, type, round, base, params file, deps (comma-separated), loop,
       digest (step_digest: what the step does; ndm_start re-runs a step done
       before when it changed), chain digest (chain_digests)
@@ -393,15 +395,54 @@ def chain_digests(steps):
     return chain
 
 
+def upstream_params(steps):
+    """{key: {type: [[name, value], ...]}}: for each step, the parameters the
+    steps before it were given, by step type -- what a step sees when it asks
+    for another step's parameter (ndm_extractspikes asks ndm_detectspikes for
+    its method, to name the .res).  For each type, the nearest steps before it
+    (fewest edges back) count; where several are equally near, a parameter
+    counts only when they all set it to one value.  Values that are not set
+    (empty) are left out: the session file's entry answers, as it does for a
+    type with no step before.  The step's own type is not listed."""
+    by = {st["key"]: st for st in steps}
+    out = {}
+    for st in steps:
+        found, seen, level = {}, {st["key"]}, [d for d in st["deps"] if d in by]
+        while level:
+            here, nxt = {}, []
+            for k in level:
+                if k in seen:
+                    continue
+                seen.add(k)
+                here.setdefault(by[k]["type"], []).append(by[k])
+                nxt.extend(d for d in by[k]["deps"] if d in by)
+            for typ, group in here.items():
+                if typ in found or typ == st["type"]:
+                    continue
+                sets = [{n: v for n, v in g["params"] if v != ""} for g in group]
+                found[typ] = [[n, v] for n, v in sets[0].items()
+                              if all(s.get(n) == v for s in sets[1:])]
+            level = nxt
+        out[st["key"]] = {t: p for t, p in found.items() if p}
+    return out
+
+
 def emit(steps, outdir, out=sys.stdout):
     os.makedirs(outdir, exist_ok=True)
     chain = chain_digests(steps)
+    upstream = upstream_params(steps)
+    clean = lambda v: v.replace(chr(10), ' ').replace(chr(9), ' ')
     for k, st in enumerate(steps, 1):
         pf = os.path.join(outdir, f"{k}.params")
         with open(pf, "w", encoding="utf-8") as fh:
             fh.write(f"program: {st['type']}\n")
             for name, val in st["params"]:
-                fh.write(f"{name}\t{val.replace(chr(10), ' ').replace(chr(9), ' ')}\n")
+                fh.write(f"{name}\t{clean(val)}\n")
+        with open(os.path.join(outdir, f"{k}.upstream"), "w", encoding="utf-8") as fh:
+            for typ, params in upstream[st["key"]].items():
+                fh.write(f"program: {typ}\n")
+                for name, val in params:
+                    fh.write(f"{name}\t{clean(val)}\n")
         out.write("\t".join([st["key"], st["type"], str(st["round"]), st["base"] or "-", pf,
                               ",".join(st["deps"]) or "-", st["loop"] or "-", step_digest(st),
                               chain[st["key"]]]) + "\n")

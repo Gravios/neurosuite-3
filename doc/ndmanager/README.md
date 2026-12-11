@@ -174,6 +174,7 @@ reads its `programs:` entry as before.
 | | |
 |---|---|
 | `NDM_NODE_PARAMS` | a file: `program: <name>`, then `<parameter><TAB><value>` per line — the node's own parameters, to be read before the plugin's `programs:` entry (an empty value does not count); only when the name matches the plugin |
+| `NDM_UPSTREAM_PARAMS` | a file of the same form, one `program: <name>` section per plugin: the parameters of the nearest node of each plugin before this step. `read_script_parameter -s <plugin>` reads it before that plugin's `programs:` entry; a plugin that reads no other plugin's parameters can ignore it |
 | `NDM_NODE` | the step's key, `<node>[@r<round>][#<rows>]` |
 | `NDM_ROUND` | the loop round, empty outside a loop |
 | `NDM_BASE` | the [signal base](../ndmanager-plugins/commands/ndm_lineage.md) it runs on; the plugin is called with `<base>.yaml`, a link to the session's parameter file |
