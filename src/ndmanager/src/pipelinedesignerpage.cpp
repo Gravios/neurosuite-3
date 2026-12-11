@@ -3130,7 +3130,8 @@ bool PipelineDesignerPage::startRun(QString* error)
         "  while kill -0 \"$run\" 2>/dev/null; do wait \"$run\"; rc=$?; done\n"
         "  wait \"$filter\"\n"
         "  rm -rf \"$tmp\"\n"
-        "  printf '==== %s  ended: exit %s ====\\n\\n' \"$(date '+%Y-%m-%d %H:%M:%S')\" \"$rc\"\n"
+        "  case $rc in 0) how=' (done)';; 12) how=' (paused at a gate, not a failure)';; 130|143) how=' (stopped)';; *) how=' (failed)';; esac\n"
+        "  printf '==== %s  ended: exit %s%s ====\\n\\n' \"$(date '+%Y-%m-%d %H:%M:%S')\" \"$rc\" \"$how\"\n"
         "} >> \"$2\" 2>&1\n";
     QProcess process;
     process.setProgram(QStringLiteral("bash"));
@@ -3227,7 +3228,7 @@ void PipelineDesignerPage::onRunTick()
         // it ended: how, from the log's last line; the marks as they are now
         wasGoing = false;
         runPid = 0;
-        static const QRegularExpression ended(QStringLiteral("ended: exit (\\d+) ===="));
+        static const QRegularExpression ended(QStringLiteral("ended: exit (\\d+)[^=\\n]* ===="));
         QRegularExpressionMatch last;
         auto it = ended.globalMatch(consoleText());
         while (it.hasNext()) last = it.next();

@@ -93,7 +93,7 @@ def main():
         check("the console shows the start, what the steps print, and the exit status",
               any(x.startswith("====") and "ndm_start rat01  (pipeline default)" in x for x in console)
               and "ndm_hipass on rat01" in console and "ndm_lfp on rat01" in console
-              and any("ended: exit 0 ====" in x for x in console), "\n".join(console))
+              and any("ended: exit 0 (done) ====" in x for x in console), "\n".join(console))
         check("the same is in <session>.ndm.default.log beside the pipeline file",
               text and [x for x in text.split("\n") if x.strip()] == [x for x in console if x.strip()], text)
         raw = subprocess.run(["bash", os.path.join(SCRIPTS, "ndm_start"), "rat01"], capture_output=True, text=True,
@@ -114,7 +114,7 @@ def main():
         check("while a step runs its node is the running one",
               rc == 0 and len(running) == 2 and running[0] == ["n2"], f"{running} {err}")
         check("stop: the step is ended, the run ends with exit 130, well before the step would have",
-              any("ended: exit 130 ====" in x for x in console) and any("interrupted" in x for x in console)
+              any("ended: exit 130 (stopped) ====" in x for x in console) and any("interrupted" in x for x in console)
               and took < 40 and running[1] == [], f"{took:.0f} s\n" + "\n".join(console))
         left = subprocess.run(["pgrep", "-f", "sleep 60"], capture_output=True, text=True).stdout.split()
         check("nothing of it is left: no step process, no run lock, the step after it not started",
@@ -132,7 +132,7 @@ def main():
         check("a run started by another ndmanager is shown as running, and Stop ends it there too",
               rc == 0 and going and len(running) == 2 and running[0] == ["n2"] and running[1] == [] and took < 40
               and not left and not os.path.exists(os.path.join(s, "rat01.ndm.lock"))
-              and any("ended: exit 130 ====" in x for x in console), f"{took:.0f} s {running} {left}\n" + "\n".join(console) + err)
+              and any("ended: exit 130 (stopped) ====" in x for x in console), f"{took:.0f} s {running} {left}\n" + "\n".join(console) + err)
         rc, console, running, err = tab(s, "stop", "marks")
         check("NEGATIVE CONTROL: with no run going, stop does nothing and ends at once",
               rc == 0 and running == [[]], f"{running} {err}")
@@ -141,7 +141,7 @@ def main():
         s = session("c")
         rc, console, _, err = tab(s, "run", "console", env={"FAIL_STEP": "ndm_hipass"})
         check("a step that fails: the last line gives exit 1, and the step after it is not run",
-              any("ended: exit 1 ====" in x for x in console) and "ndm_lfp" not in open(steplog).read(), "\n".join(console))
+              any("ended: exit 1 (failed) ====" in x for x in console) and "ndm_lfp" not in open(steplog).read(), "\n".join(console))
 
         # ── refusals ──
         s = session("d")

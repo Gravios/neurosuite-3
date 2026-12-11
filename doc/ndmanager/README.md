@@ -769,7 +769,8 @@ file.
   from where it would be typed. What it prints is shown in the **console** under the canvas and
   kept in `<session>.ndm.<name>.log` beside the pipeline file (`<name>` is `default` for the
   session's pipeline); every run is added to that file, between a line with the time it began
-  and one with the time and exit status it ended with. While it runs:
+  and one with the time, the exit status and what it means (`ended: exit 12 (paused at a gate,
+  not a failure)`; `(done)`, `(stopped)`, `(failed)`). While it runs:
   - the node whose step is running has a bright outline, and the stage line and the marks on
     the nodes follow the run;
   - the button reads **Stop the run**. Stopping ends the step that is running (what it was

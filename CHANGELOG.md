@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [Pipeline tab: the run log says what the exit status means](#2026-12-10--pipeline-tab-the-run-log-says-what-the-exit-status-means) |
 | 2026-12-10 | [Pipeline tab: the lock of a running pipeline also holds for plugin pages and unsaved edits](#2026-12-10--pipeline-tab-the-lock-of-a-running-pipeline-also-holds-for-plugin-pages-and-unsaved-edits) |
 | 2026-12-10 | [Pipeline tab: Stop ends a run that another window or a terminal started](#2026-12-10--pipeline-tab-stop-ends-a-run-that-another-window-or-a-terminal-started) |
 | 2026-12-10 | [ndm_databank: no files moved while a run holds the session](#2026-12-10--ndm_databank-no-files-moved-while-a-run-holds-the-session) |
@@ -616,6 +617,12 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — Pipeline tab: the run log says what the exit status means
+
+- The run log's last line says what the exit status means: `ended: exit 12 (paused at a gate,
+  not a failure)`, and `(done)`, `(stopped)`, `(failed)`. A pause at a gate read as an error.
+
 
 ## 2026-12-10 — Pipeline tab: the lock of a running pipeline also holds for plugin pages and unsaved edits
 
