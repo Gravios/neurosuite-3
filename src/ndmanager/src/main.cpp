@@ -141,7 +141,7 @@ int main(int argc, char **argv)
                        << "                          profile:<node>=<name> (the inspector's Profile)\n"
                        << "                          help:<node>.<param> (a field's hover help)\n"
                        << "                          run  run:nowait  stop  wait  console  marks (Run Pipeline)\n"
-                       << "                          lock  answer:yes|no  plugin:<type>.<p>=<v>  pause:<ms>\n"
+                       << "                          lock  answer:yes|no  plugin:<type>.<p>=<v>  pause:<ms>  model\n"
                        << "                             (editing a pipeline that runs or has run)\n"
                        << "  --data-management file [action ...]  the Data management page without a window:\n"
                        << "                          the session's directory structure, then each action\n"
@@ -325,6 +325,14 @@ int main(int argc, char **argv)
                         page.refreshRunStatus(true);
                         out << "running: " << page.runningNodes().join(QLatin1Char(' ')) << "\n";
                     }
+                    continue;
+                }
+                if (op == QLatin1String("model")) {
+                    // the model's record: edits of the plan and of the layout since the load,
+                    // and edits of the plan that went around the guard (should be 0)
+                    const PipelineGraph& g = page.model();
+                    out << "model: plan=" << g.planEdits() << " layout=" << g.layoutEdits()
+                        << " unannounced=" << g.unannounced() << "\n";
                     continue;
                 }
                 if (op.startsWith(QLatin1String("pause:"))) {     // let time pass (a run begun elsewhere)

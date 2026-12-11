@@ -38,6 +38,7 @@
 #include <QHash>
 
 #include <klustersshared/programinformation.h>
+#include "pipelinegraph.h"
 
 // ── Forward declarations ─────────────────────────────────────────────────────
 class QTreeWidget;
@@ -162,50 +163,11 @@ QString ndmCategoryLabel(const QString& category);
 
 // ── Pipeline data model ────────────────────────────────────────────────────────
 
-struct PipelineNode {
-    QString                    id;
-    QString                    type;         ///< ndm_ program name
-    QPointF                    pos;          ///< world coords (top-left)
-    bool                       enabled = true;
-    /** name → value, ordered. Index in vector = row in ProgramInformation. */
-    QVector<QPair<QString,QString>> params;
-    /** Names of the parameters edited in the inspector since the last
-     *  Apply.  Apply pushes only these onto a plugin that is already in
-     *  the Plugins tab.  Not saved in pipeline files. */
-    QSet<QString> editedParams;
-    /** Parameters the plugin has now that the loaded file did not list for
-     *  this node: offered in the inspector, empty (the plugin's default).
-     *  One that is still empty is not written back, so loading and saving a
-     *  file does not change it (nor the digests of its steps). */
-    QSet<QString> offeredParams;
-    /** Multi-node rows: the node runs once per row, each row's values
-     *  overriding its parameters; empty = an ordinary node. */
-    QVector<QVector<QPair<QString,QString>>> rows;
-    /** In a loop: the rounds the node runs in ("2", "1,3"); empty = all. */
-    QString rounds;
-    /** The signal base it runs on: "" (the step's default), root, current
-     *  or a lineage (e, es1). */
-    QString base;
-};
-
-/** A loop frame: its nodes run round after round (ndm_start unrolls it). */
-struct PipelineLoop {
-    QString     id;
-    int         rounds = 2;
-    QStringList nodes;
-    /** "<node>.<param>" -> one value per round. */
-    QVector<QPair<QString, QStringList>> table;
-};
+// The nodes, edges and loops, and the model that owns them: pipelinegraph.h
 
 /** Per plugin type, the (name, value) parameters edited in the inspector
  *  since the last Apply — see PipelineDesignerPage::applyRequested. */
 using PipelineParamEdits = QHash<QString, QVector<QPair<QString,QString>>>;
-
-struct PipelineEdge {
-    QString from;  ///< source node id
-    QString to;    ///< destination node id
-    int     row = 0;  ///< from that row of a multi-node (1-based); 0 = the node's main port
-};
 
 /** What a run says of one step of a node (`ndm status --json`). */
 struct PipelineStepState {
@@ -534,6 +496,8 @@ public:
     // ── Editing while the pipeline runs, or after part of it ran ─────────
     /** A run of the pipeline is going (and not paused at a gate): the
      *  pipeline cannot be edited.  Nodes can still be moved. */
+    /** The model of the pipeline (its record of edits; for tests). */
+    const PipelineGraph& model() const { return graph; }
     bool runLocked() const;
     /** A run not started from this window (a terminal, another ndmanager, or
      *  this one before it was closed) is going on this machine. */
@@ -693,9 +657,17 @@ private:
     void refreshApplyState();
 
     // data
-    QList<PipelineNode> nodes;
-    QList<PipelineEdge> edges;
-    QList<PipelineLoop> loops;
+    /** The pipeline being edited.  Its lists are read through the three
+     *  references below; an edit is announced (mayEdit) and then recorded
+     *  (commitGraph) - see pipelinegraph.h. */
+    PipelineGraph graph;
+    QList<PipelineNode>& nodes;
+    QList<PipelineEdge>& edges;
+    QList<PipelineLoop>& loops;
+    /** The edit just made, recorded in the model (with the canvas's direction). */
+    PipelineGraph::Change commitGraph();
+    /** The graph was loaded or cleared: the model starts anew from it. */
+    void resetGraph();
     /** Graph edited since the last Apply (drives the Apply button). */
     bool                applyPending = false;
     /** Graph edited since the last pipeline-file load / save. */

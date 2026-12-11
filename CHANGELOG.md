@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [Pipeline tab: the graph in a model of its own that records every edit (PipelineGraph)](#2026-12-10--pipeline-tab-the-graph-in-a-model-of-its-own-that-records-every-edit-pipelinegraph) |
 | 2026-12-10 | [Design notes: what is history since ndm_start runs pipeline files only; the gaps audit 8 saw](#2026-12-10--design-notes-what-is-history-since-ndm_start-runs-pipeline-files-only-the-gaps-audit-8-saw) |
 | 2026-12-10 | [Pipeline tab: Run Pipeline asks before running with an unsaved session file](#2026-12-10--pipeline-tab-run-pipeline-asks-before-running-with-an-unsaved-session-file) |
 | 2026-12-10 | [Pipeline tab: the run log says what the exit status means](#2026-12-10--pipeline-tab-the-run-log-says-what-the-exit-status-means) |
@@ -619,6 +620,21 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — Pipeline tab: the graph in a model of its own that records every edit (PipelineGraph)
+
+- **`PipelineGraph`** (`pipelinegraph.h/.cpp`): the Pipeline tab's nodes, edges and loops now
+  belong to a model of their own, which records every edit: `announce()` when the guard has
+  passed (the page's `mayEdit()`), `commit()` after the edit, which says whether the plan or only
+  the layout changed and names the step from the difference. No behaviour changes.
+- An edit of the plan made without asking the guard is counted and warned about; the tests hold
+  that count at zero, so a new way to edit cannot go around the run lock unnoticed (findings 36
+  and 37 of audit 8 were of that kind).
+- `ndmanager --pipeline-links FILE ... model` prints the record.
+- `doc/design/pipeline-tab-architecture.md`: the parts the tab's code is being taken into, what
+  is built, how to add a way to edit.
+- Test: `test_pipeline_graph_model.py` (6 checks, 3 of them negative controls).
+
 
 ## 2026-12-10 — Design notes: what is history since ndm_start runs pipeline files only; the gaps audit 8 saw
 

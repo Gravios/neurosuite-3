@@ -27,6 +27,7 @@ set(_srcs
     parameterview.cpp
     programspage.cpp
     programpage.cpp
+    pipelinegraph.cpp
     pipelinedesignerpage.cpp
     focusaudit.cpp
     datamanagementpage.cpp

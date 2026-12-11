@@ -1,0 +1,63 @@
+# Pipeline tab: how the code is laid out, and where it is going
+
+Status: **in progress** (begun 2026-12-11). Step 1 is built; the others are the plan.
+
+The Pipeline tab of ndmanager grew as one file (`pipelinedesignerpage.cpp`, about 4700 lines,
+two classes). Most of the faults found in pipeline audit 8 (2026-12-11; its feature gaps are section E of [`pipeline-tab-ux.md`](pipeline-tab-ux.md)) had one of
+three causes:
+
+- a way to edit the graph that forgot one of the things every edit must do (ask the run lock,
+  mark the file unsaved, tell the views);
+- the state of a run kept in about ten variables of the page;
+- four flags (`unsaved`, `planEdited`, `applyPending`, `editConfirmed`) set in 22 places.
+
+This note records the parts the code is being taken into, so that each of those has one place.
+
+## The parts
+
+| # | Part | File | State |
+|---|---|---|---|
+| 1 | **The model**: the nodes, edges and loops, and the record of every edit | `pipelinegraph.h/.cpp` | built (step 1) |
+| 2 | **History**: undo and redo from the model's record | `pipelinegraph.cpp`, the page | planned (step 2) |
+| 3 | **The run**: start, stop, the log, `ndm status`, as a state machine (idle, running, paused, failed, finished) | `pipelinerun.h/.cpp` | planned |
+| 4 | **Saved or not** from the model (the plan and the layout against what was saved), in place of the flags | the model | planned |
+| 5 | **The views**: canvas, inspector, console, palette as widgets of their own that talk to 1 and 3 only | one file each | planned |
+| 6 | **The headless commands** (`--pipeline-links` operations) as a table of name and handler, which also prints the usage | `pipelinecommands.cpp` | planned |
+| 7 | **Colours** from one palette per theme, in place of the style strings in the code | the theme | planned |
+
+## The model (step 1)
+
+`PipelineGraph` owns the three lists. The page and the canvas read them directly. An edit has
+two ends:
+
+- **`announce(Plan)`** before it. The page's `mayEdit()` calls it once its guard has passed: the
+  run lock, and the question of a partly run pipeline. A way to edit asks `mayEdit()` first, as
+  before; that is now also what announces the edit.
+- **`commit()`** after it. It compares the lists with the state last recorded and returns what
+  kind of change was made: `Plan` (what `ndm_start` runs: nodes, parameters, edges, loops),
+  `Layout` (positions, the direction), or `None`. The change is recorded as one step, named from
+  the difference (`n4 thresholdFactor`, `delete ndm_pca`, `move`).
+
+`commit()` works from the difference, so an edit cannot be left out of the record by forgetting
+to describe it. An edit of the plan that was recorded **without having been announced** is
+counted and warned about: it is a way to edit that did not ask the guard. `ndmanager
+--pipeline-links FILE ... model` prints the record (`model: plan=3 layout=1 unannounced=0`), and
+`test_pipeline_graph_model.py` holds `unannounced` at 0 over every way to edit that can be
+driven without a window.
+
+**Adding a way to edit**: call `mayEdit()`, return when it says no, change the lists, then call
+`onGraphModified()` (the plan) or `onLayoutModified()` (positions only). Both commit. Add the
+edit to the test.
+
+A load and Clear call `reset()`: the lists as they are become the state to start from.
+
+## Order
+
+1. The model (built). No behaviour changes.
+2. History: Undo and Redo, from the steps the model already records.
+3. Saved-or-not from the model (part 4): an undo back to the saved state is then "saved" again.
+4. The run controller (part 3).
+5. The views apart (part 5), then parts 6 and 7.
+
+Each step keeps the headless tests of the tab passing unchanged; they are what says the
+behaviour is the same.

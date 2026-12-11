@@ -1384,7 +1384,8 @@ static QList<PipelineNode> topoSort(const QList<PipelineNode>& nodes,
 // PipelineDesignerPage
 // ═══════════════════════════════════════════════════════════════════════════
 
-PipelineDesignerPage::PipelineDesignerPage(QWidget* parent) : QWidget(parent)
+PipelineDesignerPage::PipelineDesignerPage(QWidget* parent)
+    : QWidget(parent), nodes(graph.nodes), edges(graph.edges), loops(graph.loops)
 {
     setObjectName(QStringLiteral("PipelineDesignerPage"));
 
@@ -2445,6 +2446,7 @@ void PipelineDesignerPage::clearGraphToRoot()
     nodes.append(root);
 
     if (canvas) canvas->update();
+    resetGraph();
     applyPending = false;
     unsaved = false;
     planEdited = false;
@@ -2510,6 +2512,7 @@ void PipelineDesignerPage::onLayoutModified()
 {
     // A node was moved (or the layout turned): the file differs, the pipeline
     // does not.  The run's marks hold, and the run is still followed.
+    commitGraph();
     applyPending = true;
     unsaved = true;
     refreshApplyState();
@@ -2518,6 +2521,7 @@ void PipelineDesignerPage::onLayoutModified()
 
 void PipelineDesignerPage::onGraphModified()
 {
+    commitGraph();
     applyPending = true;
     unsaved = true;
     planEdited = true;
@@ -2566,6 +2570,9 @@ bool PipelineDesignerPage::setProgramParameter(const QString& type, const QStrin
 {
     bool changed = false, inspected = false;
     if (runLocked()) return false;         // the nodes of a running pipeline stay as they run
+    // Not asked about on a partly run pipeline (the value was set on the
+    // plugin's own page, which is the edit the person made): announced as is.
+    graph.announce(PipelineGraph::Plan);
     for (PipelineNode& n : nodes) {
         if (n.type != type) continue;
         for (auto& pv : n.params) {
@@ -2577,6 +2584,7 @@ bool PipelineDesignerPage::setProgramParameter(const QString& type, const QStrin
         }
     }
     if (!changed) return false;
+    commitGraph();
     unsaved = true;
     if (inspected) populateInspector(inspectedId);
     if (canvas) canvas->update();
@@ -2986,7 +2994,20 @@ bool PipelineDesignerPage::mayEdit()
         if (!yes) return false;
         editConfirmed = true;              // not asked again until the pipeline is saved
     }
+    graph.announce(PipelineGraph::Plan);   // the edit that follows was asked about
     return true;
+}
+
+PipelineGraph::Change PipelineDesignerPage::commitGraph()
+{
+    graph.vertical = canvas && canvas->isVertical();
+    return graph.commit();
+}
+
+void PipelineDesignerPage::resetGraph()
+{
+    graph.vertical = canvas && canvas->isVertical();
+    graph.reset();
 }
 
 void PipelineDesignerPage::revertInspector()
@@ -3663,7 +3684,18 @@ bool PipelineDesignerPage::editLinked(const QString& op, QString* error)
          || op.startsWith(QLatin1String("follow:"))) && !mayEdit())
         return fail(runLocked() ? tr("%1: the pipeline is running; it cannot be edited").arg(op)
                                 : tr("%1: not made (the question was answered no)").arg(op));
-    if (op.startsWith(QLatin1String("set:"))) {
+    if (op.startsWith(QLatin1String("unguarded:"))) {
+        // For the model's test only: a value written without asking the guard,
+        // as a way to edit that forgot it would.  The model must count it.
+        const QString rest = op.mid(10);
+        const int dot = rest.indexOf(QLatin1Char('.')), eq = rest.indexOf(QLatin1Char('='));
+        if (dot < 1 || eq < dot) return fail(tr("%1: unguarded:<node>.<parameter>=<value>").arg(op));
+        graph.commit();                    // whatever was announced before is closed
+        for (PipelineNode& n : nodes)
+            if (n.id == rest.left(dot))
+                for (auto& pv : n.params)
+                    if (pv.first == rest.mid(dot + 1, eq - dot - 1)) pv.second = rest.mid(eq + 1);
+    } else if (op.startsWith(QLatin1String("set:"))) {
         const QString rest = op.mid(4);
         const int dot = rest.indexOf(QLatin1Char('.')), eq = rest.indexOf(QLatin1Char('='));
         if (dot < 1 || eq < dot) return fail(tr("%1: set:<node>.<parameter>=<value>").arg(op));
@@ -3744,6 +3776,7 @@ bool PipelineDesignerPage::editLinked(const QString& op, QString* error)
     } else {
         return fail(tr("%1: not an edit").arg(op));
     }
+    commitGraph();
     unsaved = true;
     planEdited = true;
     for (const QString& f : std::as_const(followed)) if (error) *error += QStringLiteral("set: ") + f + QLatin1Char('\n');
@@ -3815,6 +3848,7 @@ void PipelineDesignerPage::setVerticalConnectors(bool on, bool moveNodes)
         for (PipelineNode& n : nodes) n.pos = PipelineCanvas::transposed(n.pos);
     canvas->setVertical(on);
     if (verticalBtn) verticalBtn->setChecked(on);
+    if (moveNodes) commitGraph();          // a change of the layout (a load resets instead)
 }
 
 void PipelineDesignerPage::setSnapToGrid(bool on)
@@ -3834,6 +3868,7 @@ bool PipelineDesignerPage::moveNode(const QString& id, const QPointF& to)
         if (n.id == id) {
             n.pos = QPointF(qMax(0.0, to.x()), qMax(0.0, to.y()));
             if (canvas && canvas->snaps()) n.pos = PipelineCanvas::snapped(n.pos);
+            commitGraph();
             unsaved = true;
             return true;
         }
@@ -4635,6 +4670,7 @@ bool PipelineDesignerPage::readPipelineFile(const QString& path, QString* error)
     clearInspector();
 
     if (canvas) canvas->update();
+    resetGraph();
     applyPending = false;
     unsaved = false;
     planEdited = false;
