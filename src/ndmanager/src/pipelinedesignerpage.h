@@ -39,6 +39,7 @@
 
 #include <klustersshared/programinformation.h>
 #include "pipelinegraph.h"
+#include "pipelinerun.h"
 
 // ── Forward declarations ─────────────────────────────────────────────────────
 class QTreeWidget;
@@ -414,7 +415,6 @@ class PipelineDesignerPage : public QWidget
     Q_OBJECT
 public:
     explicit PipelineDesignerPage(QWidget* parent = nullptr);
-    ~PipelineDesignerPage() override;
 
     /** Populate the canvas from a programs list (called by initialize()). */
     void setPrograms(const QList<ProgramInformation>& programs);
@@ -585,6 +585,8 @@ public:
      *  (Undo).  Apply does not change it — Apply does not write the file
      *  ndm_start reads. */
     bool isModified() const { return graph.unsaved(); }
+    /** The run's state by name: idle, running, paused, failed, stopped, finished (for tests). */
+    QString runStateName() const;
     /** Nodes that carry a mark of the run (for tests). */
     int markedNodes() const { return int(runState.size()); }
 
@@ -672,6 +674,9 @@ private:
      *  references below; an edit is announced (mayEdit) and then recorded
      *  (commitGraph) - see pipelinegraph.h. */
     PipelineGraph graph;
+    /** The run of the pipeline file: where it is, starting and stopping it,
+     *  its log (pipelinerun.h).  The page shows what it says. */
+    PipelineRun run;
     QList<PipelineNode>& nodes;
     QList<PipelineEdge>& edges;
     QList<PipelineLoop>& loops;
@@ -708,11 +713,8 @@ private:
     /** The note under the parameters: how many do not apply (and the link
      *  that shows them, dimmed). */
     QPushButton* verticalBtn = nullptr;
-    QString stageState;            ///< `ndm status`' stage: running, paused, failed, stopped, finished ...
-    int     stageDone = 0;         ///< steps done
     bool    editConfirmed = false; ///< the question was answered yes for this state of the file
     bool    lockShown = false;
-    qint64  lockPid = 0;           ///< the ndm_start that holds the run lock on this machine (`ndm status`)
     bool    askingEdit = false;    ///< the question is open (a field losing focus to it is not a second edit)
     std::function<bool()> askEdit;
     std::function<bool()> sessionModified;
@@ -728,17 +730,10 @@ private:
     class QPlainTextEdit* console = nullptr;
     QLabel*      consoleTitle = nullptr;
     class QTimer* runTimer = nullptr;
-    qint64  runPid = 0;
-    QString shownLog;          ///< the log file the console shows
-    qint64  logOffset = 0;     ///< how much of it was read
-    bool    wasGoing = false;
     int     runTicks = 0;
     void onRun();
     void onRunTick();
     void refreshRunButton();
-    /** Where ndm_start is typed for the pipeline file: the directory of the
-     *  session's parameter file; and its session name and pipeline name. */
-    bool runPlace(QString* dir, QString* stem, QString* name, QString* error) const;
     QPushButton* snapBtn = nullptr;
     QLabel* inspHiddenNote = nullptr;
     /** Per parameter row of the inspector: its label, and the "take the
@@ -793,11 +788,7 @@ private:
     QString      stageText;
     QString      stageGateNode;          ///< the node of the gate the run waits at
     PipelineRunState runState;
-    class QProcess* statusProc = nullptr;
-    class QFileSystemWatcher* runWatcher = nullptr;
-    class QTimer* runRefreshTimer = nullptr;
-    void applyRunStatus(const QByteArray& json);
-    void watchRunFiles(const QString& directory, const QString& stem);
+    void showRunStatus();
 
     QString inspectedId;
 };

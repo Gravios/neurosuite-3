@@ -28,6 +28,7 @@ set(_srcs
     programspage.cpp
     programpage.cpp
     pipelinegraph.cpp
+    pipelinerun.cpp
     pipelinedesignerpage.cpp
     focusaudit.cpp
     datamanagementpage.cpp

@@ -1,6 +1,6 @@
 # Pipeline tab: how the code is laid out, and where it is going
 
-Status: **in progress** (begun 2026-12-11). Steps 1 to 3 are built; the others are the plan.
+Status: **in progress** (begun 2026-12-11). Steps 1 to 4 are built; the others are the plan.
 
 The Pipeline tab of ndmanager grew as one file (`pipelinedesignerpage.cpp`, about 4700 lines,
 two classes). Most of the faults found in pipeline audit 8 (2026-12-11; its feature gaps are section E of [`pipeline-tab-ux.md`](pipeline-tab-ux.md)) had one of
@@ -19,7 +19,7 @@ This note records the parts the code is being taken into, so that each of those 
 |---|---|---|---|
 | 1 | **The model**: the nodes, edges and loops, and the record of every edit | `pipelinegraph.h/.cpp` | built (step 1) |
 | 2 | **History**: undo and redo from the model's record | `pipelinegraph.cpp`, the page | built (step 2) |
-| 3 | **The run**: start, stop, the log, `ndm status`, as a state machine (idle, running, paused, failed, finished) | `pipelinerun.h/.cpp` | planned |
+| 3 | **The run**: start, stop, the log, `ndm status`, as a state machine (idle, running, paused, failed, stopped, finished) | `pipelinerun.h/.cpp` | built (step 4) |
 | 4 | **Saved or not** from the model (the plan and the layout against what was saved), in place of the flags | the model | built (step 3) |
 | 5 | **The views**: canvas, inspector, console, palette as widgets of their own that talk to 1 and 3 only | one file each | planned |
 | 6 | **The headless commands** (`--pipeline-links` operations) as a table of name and handler, which also prints the usage | `pipelinecommands.cpp` | planned |
@@ -45,6 +45,19 @@ counted and warned about: it is a way to edit that did not ask the guard. `ndman
 `test_pipeline_graph_model.py` holds `unannounced` at 0 over every way to edit that can be
 driven without a window.
 
+## The run (step 4)
+
+`PipelineRun` is given the pipeline file and knows the rest from it: where `ndm_start` is typed,
+the log's name, the run's state. Its three questions are what the page's guard asks:
+
+| Question | Yes when | The page then |
+|---|---|---|
+| `locked()` | a run it started is going, or `ndm status` says running | refuses edits of the plan |
+| `partlyRun()` | steps are done, or the run is paused, failed, stopped or finished | asks before the first edit |
+| `mine()` / `other()` | the run going is its own / another's on this machine | shows Stop; `stop()` ends either |
+
+`ndmanager --pipeline-links FILE ... model` prints `run=<state>`.
+
 **Adding a way to edit**: call `mayEdit()`, return when it says no, change the lists, then call
 `onGraphModified()` (the plan) or `onLayoutModified()` (positions only). Both commit. Add the
 edit to the test.
@@ -62,7 +75,11 @@ A load and Clear call `reset()`: the lists as they are become the state to start
    are gone (they were set in 12 and 10 places). Going back to the saved state is saved again,
    and the run's marks, which an edit of the plan hides, come back. Left as flags of the page:
    `applyPending` (the Plugins list) and `editConfirmed` (the question was answered).
-4. The run controller (part 3).
+4. The run controller (part 3, built): `PipelineRun` has no widgets. It asks `ndm status`,
+   watches the run's files, starts and stops `ndm_start`, reads the log, and answers `locked()`,
+   `partlyRun()`, `state()`. The state is read from the run's files, never kept, so a run begun
+   in a terminal or by another ndmanager is the same to it. The page shows `status()` when
+   `statusChanged()` comes, and lost ten members and 254 lines.
 5. The views apart (part 5), then parts 6 and 7.
 
 Each step keeps the headless tests of the tab passing unchanged; they are what says the

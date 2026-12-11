@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [Pipeline tab: the run in a controller of its own (PipelineRun)](#2026-12-10--pipeline-tab-the-run-in-a-controller-of-its-own-pipelinerun) |
 | 2026-12-10 | [Pipeline tab: saved or not is the graph against its file, not a flag](#2026-12-10--pipeline-tab-saved-or-not-is-the-graph-against-its-file-not-a-flag) |
 | 2026-12-10 | [NumPy, PyYAML and SciPy: installed with the dependencies, looked for at configure time and before a step](#2026-12-10--numpy-pyyaml-and-scipy-installed-with-the-dependencies-looked-for-at-configure-time-and-before-a-step) |
 | 2026-12-10 | [Pipeline tab: Undo and Redo](#2026-12-10--pipeline-tab-undo-and-redo) |
@@ -623,6 +624,17 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — Pipeline tab: the run in a controller of its own (PipelineRun)
+
+- **`PipelineRun`** (`pipelinerun.h/.cpp`): the run of a pipeline file — asking `ndm status`,
+  watching the run's files, starting and stopping `ndm_start`, reading the log — moved out of
+  the Pipeline tab's page into a class without widgets, with one state (idle, running, paused,
+  failed, stopped, finished) and the three questions the edit guard asks (`locked`, `partlyRun`,
+  whose run it is). The page shows what it says. No behaviour changes.
+- `ndmanager --pipeline-links FILE ... model` also prints `run=<state>`.
+- Test: the five states in `test_pipeline_run_console.py`.
+
 
 ## 2026-12-10 — Pipeline tab: saved or not is the graph against its file, not a flag
 

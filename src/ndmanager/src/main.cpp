@@ -345,7 +345,7 @@ int main(int argc, char **argv)
                     out << "model: plan=" << g.planEdits() << " layout=" << g.layoutEdits()
                         << " unannounced=" << g.unannounced()
                         << " saved=" << (!g.unsaved() ? "yes" : g.planUnsaved() ? "no" : "layout")
-                        << " marks=" << page.markedNodes() << "\n";
+                        << " marks=" << page.markedNodes() << " run=" << page.runStateName() << "\n";
                     continue;
                 }
                 if (op.startsWith(QLatin1String("pause:"))) {     // let time pass (a run begun elsewhere)

@@ -143,6 +143,22 @@ def main():
         check("a step that fails: the last line gives exit 1, and the step after it is not run",
               any("ended: exit 1 (failed) ====" in x for x in console) and "ndm_lfp" not in open(steplog).read(), "\n".join(console))
 
+        # ── the run's state, as the controller reads it from the run's files ──
+        def state(s, *ops, env=None):
+            r = subprocess.run([nd, "--pipeline-links", "rat01.ndm.default.pipeline", *ops, "lock", "model"],
+                               capture_output=True, text=True, env=dict(base_env, **(env or {})), cwd=s, timeout=240)
+            return [x.split("run=")[1] for x in r.stdout.splitlines() if x.startswith("model: ")]
+        got = {"new": state(session("s1")), "over": state(session("s2"), "run"),
+               "failed": state(session("s3"), "run", env={"FAIL_STEP": "ndm_hipass"}),
+               "going": state(session("s4"), "run:nowait", env={"HIPASS_SLEEP": "60"})}
+        tab(os.path.join(d, "s4", "rat01"), "stop")               # nothing of it goes on into the checks below
+        s5 = session("s5")
+        tab(s5, "run:nowait", "stop", env={"HIPASS_SLEEP": "60"})
+        got["stopped"] = state(s5)
+        check("the run's state: idle before a run, finished after it, failed, running, stopped (read from the run's files)",
+              got == {"new": ["idle"], "over": ["finished"], "failed": ["failed"], "going": ["running"],
+                      "stopped": ["stopped"]}, got)
+
         # ── refusals ──
         s = session("d")
         shutil.copy(os.path.join(s, "rat01.ndm.default.pipeline"), os.path.join(s, "other.pipeline"))
