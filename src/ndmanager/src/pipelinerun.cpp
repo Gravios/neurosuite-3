@@ -288,6 +288,7 @@ bool PipelineRun::start(QString* error)
     static const char script[] = R"SH(shopt -s extglob
 {
   printf '==== %s  ndm_start %s  (pipeline %s) ====\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$1" "$3"
+  rm -f "$2.progress"          # a run killed outright (no trap) may have left one
   tmp=$(mktemp -d) && mkfifo "$tmp/out" || exit 1
   ( trap '' TERM INT HUP
     held= ; key=

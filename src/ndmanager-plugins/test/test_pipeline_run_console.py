@@ -206,6 +206,16 @@ def main():
               shown == ["rat01 [FILTER] 40%", ""] and not during and "rat01 [FILTER] 40%" in text
               and "[FILTER] 20%" not in text, r + text)
 
+        s = session("g3")
+        with open(os.path.join(s, "rat01.ndm.default.log.progress"), "w") as f:
+            f.write("rat01 [OLD] 99%\n")      # left by a run killed outright
+        r = subprocess.run([nd, "--pipeline-links", "rat01.ndm.default.pipeline", "run:nowait", "pause:1500", "progress",
+                            "stop"], capture_output=True, text=True,
+                           env=dict(base_env, HIPASS_SLEEP="60"), cwd=s, timeout=240).stdout
+        shown = [x[10:] for x in r.splitlines() if x.startswith("progress: ")]
+        check("a progress file a killed run left is not shown by the next run (it shows nothing until a step counts)",
+              shown == [""], r)
+
         # ── refusals ──
         s = session("d")
         shutil.copy(os.path.join(s, "rat01.ndm.default.pipeline"), os.path.join(s, "other.pipeline"))

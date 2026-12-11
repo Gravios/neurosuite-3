@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [Pipeline tab: a killed run's progress line is not shown by the next run](#2026-12-10--pipeline-tab-a-killed-runs-progress-line-is-not-shown-by-the-next-run) |
 | 2026-12-10 | [Pipeline tab: the list of fiber-kit profiles is asked in the background](#2026-12-10--pipeline-tab-the-list-of-fiber-kit-profiles-is-asked-in-the-background) |
 | 2026-12-10 | [Pipeline tab: round view - unset rounds follow the node, a cut loop goes back to all, badges fit](#2026-12-10--pipeline-tab-round-view---unset-rounds-follow-the-node-a-cut-loop-goes-back-to-all-badges-fit) |
 | 2026-12-10 | [Klusters: Cancel Running Job on the main toolbar, with a stop-sign icon](#2026-12-10--klusters-cancel-running-job-on-the-main-toolbar-with-a-stop-sign-icon) |
@@ -649,6 +650,17 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — Pipeline tab: a killed run's progress line is not shown by the next run
+
+Pipeline code audit 10 (finding 50): the progress line (ns-0422).
+
+- **A run killed outright no longer leaves its progress line for the next run.** The wrapper
+  removes `<log>.progress` when it ends; a run killed with no chance to (`kill -9`, a crash, the
+  machine off) left it, and the next run showed that old line under the console until its first
+  step counted. The wrapper removes it when it starts too.
+- Test: `test_pipeline_run_console.py` (1 more check).
+
 
 ## 2026-12-10 — Pipeline tab: the list of fiber-kit profiles is asked in the background
 
