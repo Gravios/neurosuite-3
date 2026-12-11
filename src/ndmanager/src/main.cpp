@@ -33,6 +33,17 @@
 //Application specific include files
 #include "ndmanager.h"
 #include "pipelinedesignerpage.h"
+#include "focusaudit.h"
+#include <QDialog>
+#include <QDialogButtonBox>
+#include <QLineEdit>
+#include <QTextEdit>
+#include <QVBoxLayout>
+#include "addparameterdialog.h"
+#include "parametercatalog.h"
+#include "templatedialogs.h"
+#include "queryinputdialog.h"
+#include "queryoutputdialog.h"
 #include <QImage>
 
 #include <klustersshared/appicon.h>
@@ -92,6 +103,7 @@ int main(int argc, char **argv)
     // already holds a session starts another instance with it), instead of
     // opening <cwd>/<dir>.yaml.
     bool newDocument = false;
+    bool focusAudit = false;
     // --model FILE: start a new document from FILE (File > Use Template); FILE
     // itself is never written.
     QString modelFile;
@@ -110,6 +122,9 @@ int main(int argc, char **argv)
                        << "                          and print each node's parameters\n"
                        << "                          (no window; the load warnings on stderr;\n"
                        << "                          exit 2 when ndm_pipeline.py check refuses out)\n"
+                       << "  --focus-audit [file]    print what the Tab key does on every page: the stops\n"
+                       << "                          in order, and the problems found (no window; exit 2\n"
+                       << "                          when there are problems)\n"
                        << "  --pipeline-status file [png]  where the run of the pipeline file is, as the\n"
                        << "                          Pipeline tab shows it: the stage line and each node's\n"
                        << "                          marks (no window; the drawing to png)\n"
@@ -118,6 +133,10 @@ int main(int argc, char **argv)
         }
         if (arg == QLatin1String("--new")) {
             newDocument = true;
+            continue;
+        }
+        if (arg == QLatin1String("--focus-audit")) {
+            focusAudit = true;
             continue;
         }
         if (arg == QLatin1String("--pipeline-status")) {
@@ -242,6 +261,83 @@ int main(int argc, char **argv)
         }
     }
 
+    if (focusAudit) {
+        // Headless: the window as it stands with the file open, page by page.
+        manager->resize(1500, 950);
+        manager->activateWindow();
+        QApplication::processEvents();
+        QTextStream audit(stdout);
+        // a node in the inspector, so the Pipeline page is audited with its fields
+        if (auto* designer = manager->findChild<PipelineDesignerPage*>())
+            designer->inspectNodeAt(1);
+        int problems = runFocusAudit(manager, audit);
+        // the dialogs, each with something in it
+        {
+            AddParameterDialog d(QStringLiteral("ndm_hipass"), ParameterCatalog::forProgram(QStringLiteral("ndm_hipass")), manager);
+            problems += runFocusAuditDialog(&d, QStringLiteral("dialog > Add parameter"), audit);
+        }
+        {
+            ExportTemplateDialog d({ QStringLiteral("Acquisition System"), QStringLiteral("Spike Groups") },
+                                   QStringLiteral("rat01"), manager);
+            problems += runFocusAuditDialog(&d, QStringLiteral("dialog > Save as project template"), audit);
+        }
+        {
+            ApplyTemplateDialog d(64, manager);
+            problems += runFocusAuditDialog(&d, QStringLiteral("dialog > Apply project template"), audit);
+        }
+        {
+            QueryInputDialog d(manager, QStringLiteral("Query"), QDir::tempPath());
+            problems += runFocusAuditDialog(&d, QStringLiteral("dialog > Query"), audit);
+        }
+        {
+            QueryOutputDialog d(QStringLiteral("<p>result</p>"), QStringLiteral("result"), manager);
+            problems += runFocusAuditDialog(&d, QStringLiteral("dialog > Query result"), audit);
+        }
+        audit << "== in all: " << problems << " problem(s)\n";
+        // The check of the check (NDM_FOCUS_AUDIT_SELFTEST): three dialogs made
+        // wrong on purpose -- a stop above the one before it, a text box that
+        // keeps Tab, a button row Tab goes round in -- must each be reported.
+        if (qEnvironmentVariableIsSet("NDM_FOCUS_AUDIT_SELFTEST")) {
+            int found = 0;
+            {
+                QDialog d(manager);
+                auto* l = new QVBoxLayout(&d);
+                auto* lower = new QLineEdit(&d);
+                auto* upper = new QLineEdit(&d);
+                l->addWidget(upper);
+                l->addWidget(lower);            // created first, shown second
+                lower->setFocus();
+                found += runFocusAuditDialog(&d, QStringLiteral("selftest > order"), audit) > 0;
+            }
+            {
+                QDialog d(manager);
+                auto* l = new QVBoxLayout(&d);
+                auto* text = new QTextEdit(&d);
+                l->addWidget(text);
+                l->addWidget(new QLineEdit(&d));
+                text->setFocus();
+                found += runFocusAuditDialog(&d, QStringLiteral("selftest > trap"), audit) > 0;
+            }
+            {
+                QDialog d(manager);
+                auto* l = new QVBoxLayout(&d);
+                auto* edit = new QLineEdit(&d);
+                l->addWidget(edit);
+                auto* box = new QDialogButtonBox(QDialogButtonBox::Cancel, &d);
+                box->addButton(QStringLiteral("Add"), QDialogButtonBox::AcceptRole);
+                box->addButton(QStringLiteral("Other"), QDialogButtonBox::ActionRole);
+                l->addWidget(box);
+                edit->setFocus();
+                // Qt 6.4 goes round Add and Other only; a Qt that does not is not a failure of the audit
+                const int loops = runFocusAuditDialog(&d, QStringLiteral("selftest > button row"), audit);
+                audit << "== selftest: the button row " << (loops > 0 ? "loops" : "does not loop") << " with this Qt\n";
+            }
+            audit << "== selftest: " << found << " of 2 planted problems found\n";
+            return found == 2 ? (problems ? 2 : 0) : 3;
+        }
+        audit.flush();
+        return problems ? 2 : 0;
+    }
     const int ret = app.exec();
     delete manager;
     return ret;

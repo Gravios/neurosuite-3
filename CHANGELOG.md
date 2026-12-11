@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [ndmanager --focus-audit: what the Tab key does on every page](#2026-12-10--ndmanager---focus-audit-what-the-tab-key-does-on-every-page) |
 | 2026-12-10 | [ndm_pca: dropLastChannel is off by default](#2026-12-10--ndm_pca-droplastchannel-is-off-by-default) |
 | 2026-12-10 | [Pipeline tab: parameters that depend on others are shown when they apply](#2026-12-10--pipeline-tab-parameters-that-depend-on-others-are-shown-when-they-apply) |
 | 2026-12-10 | [Pipeline tab: a node offers every parameter of its plugin](#2026-12-10--pipeline-tab-a-node-offers-every-parameter-of-its-plugin) |
@@ -590,6 +591,18 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — ndmanager --focus-audit: what the Tab key does on every page
+
+New: `ndmanager --focus-audit [session.yaml]` prints what the Tab key does on
+every page and in the dialogs, without a window. It presses Tab through each
+page (from the list of pages or the tab bar), lists the stops in the order they
+are reached, then goes back with Shift+Tab, and marks each problem with `!`: a
+stop above or left of the one before it, a widget Tab does not leave, a stop
+Tab never reaches, a control the keyboard cannot reach, Shift+Tab not mirroring
+Tab, a doubled Alt+letter. It exits 2 when there are problems. The fixes for
+what it found follow in the next entries.
+
 
 ## 2026-12-10 — ndm_pca: dropLastChannel is off by default
 

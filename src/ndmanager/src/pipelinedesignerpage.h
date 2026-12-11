@@ -439,6 +439,9 @@ public:
      *  parameters the inspector offers (ndmanager --pipeline-check prints
      *  them). */
     QStringList nodeParameterLines() const;
+    /** Selects node number @p index (in file order) and shows it in the
+     *  inspector, as a click on it does; false when there is none. */
+    bool inspectNodeAt(int index);
 
     /** Read current graph back as an ordered ProgramInformation list.
      *  Emits nothing — purely a data accessor. */

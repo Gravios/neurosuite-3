@@ -51,6 +51,10 @@ ndmanager --model template.yaml   # a template as the model for a new session; S
 # Start a new session from the project template: File ▸ New from Project Template… (Ctrl+Shift+N)
 ```
 
+`ndmanager --focus-audit [session.yaml]` prints, without a window, what the Tab key does on every
+page and in the dialogs: the stops in the order Tab reaches them, pressed key by key, and a line
+starting with `!` for each problem. It exits 2 when there are problems.
+
 On Ubuntu 24.04 systems where Vulkan is present but incomplete, ndmanager can crash in
 MESA/Zink at start-up. `scripts/ndmanager-safe session.yaml` (in the source tree; it is not
 installed) forces software OpenGL and then starts `/usr/bin/ndmanager`. That path is fixed in

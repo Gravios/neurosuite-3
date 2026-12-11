@@ -28,6 +28,7 @@ set(_srcs
     programspage.cpp
     programpage.cpp
     pipelinedesignerpage.cpp
+    focusaudit.cpp
     probemakerpage.cpp
     probemakeritems.cpp
     probemakerviews.cpp

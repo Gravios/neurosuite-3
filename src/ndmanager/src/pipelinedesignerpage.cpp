@@ -2746,6 +2746,14 @@ QStringList PipelineDesignerPage::nodeParameterLines() const
     return lines;
 }
 
+bool PipelineDesignerPage::inspectNodeAt(int index)
+{
+    if (index < 0 || index >= nodes.size() || !canvas) return false;
+    canvas->selectNode(nodes[index].id);
+    populateInspector(nodes[index].id);
+    return true;
+}
+
 void PipelineDesignerPage::updateParamApplicability()
 {
     const PipelineNode* node = nullptr;
