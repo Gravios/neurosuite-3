@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [template: ndm_extractspikes supersample and interp](#2026-12-10--template-ndm_extractspikes-supersample-and-interp) |
 | 2026-12-10 | [ndm_start: a step is told the parameters of the steps before it](#2026-12-10--ndm_start-a-step-is-told-the-parameters-of-the-steps-before-it) |
 | 2026-12-10 | [ndm init: a new session file from the project template, flat or hierarchy](#2026-12-10--ndm-init-a-new-session-file-from-the-project-template-flat-or-hierarchy) |
 | 2026-12-10 | [ndm completion: configure, list targets and status options complete](#2026-12-10--ndm-completion-configure-list-targets-and-status-options-complete) |
@@ -585,6 +586,17 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — template: ndm_extractspikes supersample and interp
+
+`templates/template.yaml` now lists `supersample` and `interp` for
+`ndm_extractspikes` (commented out, with their help sections). The script has
+read them since super-sampled extraction was added, but the template did not
+mention them, so ndmanager's parameter catalog did not offer them. The test
+that compares the template with the scripts kept a hand-written list for the
+detection and extraction steps and now checks that list against what
+`ndm_process_spikes` reads.
+
 
 ## 2026-12-10 — ndm_start: a step is told the parameters of the steps before it
 

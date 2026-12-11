@@ -1939,6 +1939,14 @@ programs:
       # - name: noiseGuard
       #   value: 32
       #   status: Optional
+    # -- Super-sampled extraction: windows interpolated on the raw signal, written
+    # under the _U<factor> token (standard_U4) -- see help.
+      # - name: supersample
+      #   value: 4
+      #   status: Optional
+      # - name: interp
+      #   value: smooth
+      #   status: Optional
     help: |-
       Extract spike waveforms (creates .spk files) at previously-detected spike
       times.  Requires the shared .res written by ndm_detectspikes; it never detects
@@ -1993,6 +2001,21 @@ programs:
 
       Clearance in samples added around every spike window before a noise window
       may be drawn (default: the waveform length, nSamples).
+
+      SUPER-SAMPLED EXTRACTION
+
+      # supersample
+
+      1 or unset = off.  2-9: the windows are cut with a margin, interpolated on
+      the raw signal to nSamples x supersample ticks and only then transformed;
+      the waveforms are written under the _U<factor> token (standard_U4,
+      stderiv_C5_U4), beside the group's tick .res.  The same as --supersample, or
+      a _U token in method.
+
+      # interp
+
+      The interpolator of super-sampled extraction: smooth (default), spline or
+      lanczos3.
 
       OPTIONAL PARAMETERS
 

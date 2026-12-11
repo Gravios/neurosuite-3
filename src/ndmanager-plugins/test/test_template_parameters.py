@@ -48,7 +48,8 @@ PROCESS_SPIKES = {
                          "flatRunMax", "dedupSamples", "memCapGB"],
     "ndm_extractspikes": ["method", "methodOrder", "inputExtension", "memCapGB",
                           "flatRunMax", "dedupSamples",
-                          "noiseWindows", "noiseRejectZ", "noiseGuard"],
+                          "noiseWindows", "noiseRejectZ", "noiseGuard",
+                          "supersample", "interp"],
 }
 
 RSP = re.compile(r'(?:(\w+)=\$\(\s*)?read_script_parameter\s+([^)|;`]*)')
@@ -195,6 +196,24 @@ def main(argv: list[str]) -> int:
         if not cond:
             fails += 1
         print(f"  [{'PASS' if cond else 'FAIL'}] {name}{'' if cond else ': ' + detail}")
+
+    # PROCESS_SPIKES is written by hand: every name ndm_process_spikes reads
+    # under $program must be in it, or a new parameter goes unnoticed here
+    # (supersample and interp did).
+    fn = re.search(r"^ndm_process_spikes\(\)\n\{.*?^\}", open(os.path.join(SCRIPTS, "ndm_functions")).read(),
+                   re.S | re.M)
+    read = set()
+    for ln in logical_lines(fn.group(0) if fn else ""):
+        if ln.lstrip().startswith("#"):
+            continue
+        for m in RSP.finditer(ln):
+            read |= {t for t in _tokens(m.group(2))[1:] if re.fullmatch(r"[A-Za-z]\w*", t)}
+        m = re.search(r"detPreset=\(([^)]*)", ln)
+        if m:
+            read |= set(re.findall(r"\[(\w+)\]=", m.group(1)))
+    listed = {n for names in PROCESS_SPIKES.values() for n in names} | {"sdiffOrder"}   # the old name of methodOrder
+    check("ndm_process_spikes: every parameter it reads is in PROCESS_SPIKES", bool(read) and read <= listed,
+          ", ".join(sorted(read - listed)) or "the function was not found")
 
     for b in sorted(code):
         need = {p for p, e in code[b].items() if e["own"]}
