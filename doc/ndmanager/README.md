@@ -473,6 +473,10 @@ none beside the parameter file but one in the directory named like the session
 (`rat01/rat01.ndm.default.pipeline` beside `rat01.yaml`), that one is loaded, and **Save** writes
 back to it; `ndm_start` looks in the same two places.
 
+A session without a pipeline file starts with `ndm_start` alone. The plugins the session file
+lists are their parameters, not steps: they are not put on the canvas (a session made from the
+template lists every plugin).
+
 The palette lists every `ndm_*` plugin that reads parameters from the session (except
 `ndm_xml2yaml` and `ndm_recolorchannels`, which edit the parameter file rather than process
 data) as a tree with a collapsible branch per purpose (see [Plugins by purpose](#plugins-by-purpose));

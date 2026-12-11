@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [Pipeline tab: a session starts with ndm_start alone](#2026-12-10--pipeline-tab-a-session-starts-with-ndm_start-alone) |
 | 2026-12-10 | [Pipeline tab: snap to grid](#2026-12-10--pipeline-tab-snap-to-grid) |
 | 2026-12-10 | [Template: detect spikes with cmstd at thresholdFactor 1.3](#2026-12-10--template-detect-spikes-with-cmstd-at-thresholdfactor-13) |
 | 2026-12-10 | [Pipeline tab: connectors on top and bottom (Top-down)](#2026-12-10--pipeline-tab-connectors-on-top-and-bottom-top-down) |
@@ -601,6 +602,18 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — Pipeline tab: a session starts with ndm_start alone
+
+The Pipeline tab starts with `ndm_start` alone.
+
+- A session that has no pipeline file showed every plugin of its `programs:` list as one long
+  chain whenever the list began with `ndm_start`, which a session made from the template does: 50
+  nodes nobody connected. The tab now starts with the `ndm_start` node only; the pipeline is
+  what a pipeline file holds or what is built on the canvas.
+- `ndmanager --pipeline-of FILE` prints the nodes the tab shows for a session file.
+- Test: `test_pipeline_starts_with_root.py`.
+
 
 ## 2026-12-10 — Pipeline tab: snap to grid
 

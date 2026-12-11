@@ -2346,12 +2346,12 @@ void PipelineDesignerPage::setPrograms(const QList<ProgramInformation>& programs
         synthesisedRoot.setParameterInformation(defParams);
         rootProg = &synthesisedRoot;
     }
+    // Only the root, with the session's flags.  The other entries of the
+    // list are the plugins' parameters, not steps of a graph: a session file
+    // made from the template lists every plugin, and chaining them all gave a
+    // pipeline nobody built.  The graph is what a pipeline file holds, or
+    // what is built on the canvas from here.
     ordered.append(rootProg);
-    for (const ProgramInformation& p : programs) {
-        if (&p == rootProg) continue;
-        if (p.getProgramName() == kRootType) continue;
-        ordered.append(&p);
-    }
 
     int i = 0;
     for (const ProgramInformation* progPtr : ordered) {

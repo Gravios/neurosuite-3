@@ -106,6 +106,7 @@ int main(int argc, char **argv)
     // opening <cwd>/<dir>.yaml.
     bool newDocument = false;
     bool focusAudit = false;
+    bool pipelineOf = false;
     // --model FILE: start a new document from FILE (File > Use Template); FILE
     // itself is never written.
     QString modelFile;
@@ -133,7 +134,8 @@ int main(int argc, char **argv)
                        << "                          take:<node>.<param>  inspect:<node>  grab:<png>\n"
                        << "                          vertical:on|off (the Top-down switch)\n"
                        << "                          snap:on|off  move:<node>=<x>,<y> (Snap, and a drag)\n"
-
+                       << "  --pipeline-of file      print the nodes of the graph the Pipeline tab shows for\n"
+                       << "                          the session file (no window)\n"
                        << "                          (no window)\n"
                        << "  --sdiff-pattern file.probe [min max nearest]\n"
                        << "                          print each shank's difference pattern, with the probe\n"
@@ -193,6 +195,10 @@ int main(int argc, char **argv)
         }
         if (arg == QLatin1String("--focus-audit")) {
             focusAudit = true;
+            continue;
+        }
+        if (arg == QLatin1String("--pipeline-of")) {
+            pipelineOf = true;
             continue;
         }
         if (arg == QLatin1String("--pipeline-status")) {
@@ -377,6 +383,17 @@ int main(int argc, char **argv)
         }
     }
 
+    if (pipelineOf) {
+        // Headless: the graph the Pipeline tab shows for the session file
+        // opened (its default pipeline file, or what it starts with), one
+        // line per node with its parameters.
+        QApplication::processEvents();
+        auto* designer = manager->findChild<PipelineDesignerPage*>();
+        if (!designer) return 1;
+        QTextStream out(stdout);
+        for (const QString& line : designer->nodeParameterLines()) out << line << "\n";
+        return 0;
+    }
     if (focusAudit) {
         // Headless: the window as it stands with the file open, page by page.
         manager->resize(1500, 950);
