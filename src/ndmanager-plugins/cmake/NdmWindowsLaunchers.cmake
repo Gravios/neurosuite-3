@@ -19,13 +19,13 @@
 #                   own directory, which only the launchers put on PATH.
 #
 # Libraries that are sourced, not run (ndm_functions, ndm_custody), get no
-# launcher, nor does process_spikegrouper, whose .exe has the same name.
+# launcher.
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 include_guard(GLOBAL)
 
 function(ndm_windows_launchers)
-    set(_no_launcher ndm_functions ndm_custody process_spikegrouper)
+    set(_no_launcher ndm_functions ndm_custody)
     set(_out "${CMAKE_CURRENT_BINARY_DIR}/windows-scripts")
     file(MAKE_DIRECTORY "${_out}")
     set(_installed "")

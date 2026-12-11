@@ -69,7 +69,7 @@ set(_ndm_scripts
     # Show a session's databank layout, or move its files to another (formats/databank.md).
     ndm_databank
     pad process_renameevents_SPWR process_renameevents_TMaze
-    process_reorderclusters process_spikegrouper rn
+    process_reorderclusters rn
     # Spike subtraction pipeline (Python executables without .py extension)
     process_subtractspikes
     process_mergespikes

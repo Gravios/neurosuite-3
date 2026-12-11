@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [process_spikegrouper: the Python duplicate is removed, the C++ program is the one](#2026-12-10--process_spikegrouper-the-python-duplicate-is-removed-the-c-program-is-the-one) |
 | 2026-12-10 | [Design note: the audit of the Pipeline tab refactor](#2026-12-10--design-note-the-audit-of-the-pipeline-tab-refactor) |
 | 2026-12-10 | [Pipeline tab: a value taken back by Undo is pending for the Plugins list again](#2026-12-10--pipeline-tab-a-value-taken-back-by-undo-is-pending-for-the-plugins-list-again) |
 | 2026-12-10 | [Pipeline tab: Redo on Ctrl+Shift+Z and on Ctrl+Y](#2026-12-10--pipeline-tab-redo-on-ctrlshiftz-and-on-ctrly) |
@@ -635,6 +636,18 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — process_spikegrouper: the Python duplicate is removed, the C++ program is the one
+
+- Removed the Python `process_spikegrouper` from `scripts/`. It and the C++ program of the same
+  name were installed into the same directory, so one replaced the other by install order, and
+  before an install whichever `PATH` found first ran. The Python one does not take the arguments
+  `ndm_spikegrouper` passes (`--max-merged-size`, `--channel-overlap`, `--exclude-channels`):
+  with it the plugin stopped at "unrecognized arguments". The C++ program is the one the docs
+  name and the one worked on since (GPU paths, the refusal of a channel it cannot read).
+- Test: `test_program_names.py` — no script has the name of a compiled program (with a negative
+  control).
+
 
 ## 2026-12-10 — Design note: the audit of the Pipeline tab refactor
 
