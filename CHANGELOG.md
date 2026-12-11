@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [process_decomposecollisions: the leftover Python version is removed](#2026-12-10--process_decomposecollisions-the-leftover-python-version-is-removed) |
 | 2026-12-10 | [Pipeline tab: the run log keeps the last progress line, the console shows the current one](#2026-12-10--pipeline-tab-the-run-log-keeps-the-last-progress-line-the-console-shows-the-current-one) |
 | 2026-12-10 | [Two-round template: round 2 sorts with the klusters profile](#2026-12-10--two-round-template-round-2-sorts-with-the-klusters-profile) |
 | 2026-12-10 | [process_spikegrouper: the Python duplicate is removed, the C++ program is the one](#2026-12-10--process_spikegrouper-the-python-duplicate-is-removed-the-c-program-is-the-one) |
@@ -638,6 +639,13 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — process_decomposecollisions: the leftover Python version is removed
+
+- Removed `scripts/process_decomposecollisions.py`, the Python version of a program that was
+  ported to C++ in April: not installed, called by nothing (`ndm_decomposecollisions` runs the
+  C++ `process_decomposecollisions`).
+
 
 ## 2026-12-10 — Pipeline tab: the run log keeps the last progress line, the console shows the current one
 

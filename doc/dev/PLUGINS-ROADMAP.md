@@ -173,9 +173,9 @@ needed.
 **`process_*` Python plugins → C++ rewrite policy.**
 Python plugins include `process_applydrift.py`, `process_estimatedrift.py`,
 `process_localise.py` and `process_setupgroups.py`.
-`process_decomposecollisions` was already ported to C++; the old
-`process_decomposecollisions.py` is still in `scripts/` but is no longer
-installed.  Should the others follow?  Considerations:
+`process_decomposecollisions` and `process_spikegrouper` were ported to C++;
+their old Python versions were removed from `scripts/` on 2026-12-11.  Should
+the others follow?  Considerations:
 - `applydrift` and `estimatedrift` are I/O-bound; Python is fine
 - `localise` involves matrix work; C++ would be faster
 - `setupgroups` is config plumbing; Python is appropriate
