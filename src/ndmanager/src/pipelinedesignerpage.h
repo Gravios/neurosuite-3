@@ -544,6 +544,9 @@ public:
     /** Whether an edit may be made now: false while locked (said in the
      *  notice line) or when the question was answered no. */
     bool mayEdit();
+    /** Whether the session file has changes that are not saved (the other
+     *  pages): Run Pipeline asks first then, since the run reads the file. */
+    void setSessionModifiedCheck(std::function<bool()> check) { sessionModified = std::move(check); }
     /** The question of a partly run pipeline; a QMessageBox unless set. */
     void setEditQuestion(std::function<bool()> ask) { askEdit = std::move(ask); }
 
@@ -729,6 +732,7 @@ private:
     qint64  lockPid = 0;           ///< the ndm_start that holds the run lock on this machine (`ndm status`)
     bool    askingEdit = false;    ///< the question is open (a field losing focus to it is not a second edit)
     std::function<bool()> askEdit;
+    std::function<bool()> sessionModified;
     void onLayoutModified();
     void applyLockState();
     void revertInspector();

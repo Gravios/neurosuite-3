@@ -777,6 +777,10 @@ file.
     writing is incomplete) and releases the run's lock; the steps done stay done, and the next
     Run Pipeline goes on from there.
 
+  Run Pipeline saves the pipeline, not the session file. When the session file has unsaved
+  changes (channel groups, the sampling rate, a plugin's page), it asks first: the run reads
+  the file as it was last saved.
+
   The run is a process of its own: it goes on when ndmanager is closed, and the console of a
   session opened later shows the log as far as it has got. The button reads **Stop the run**
   there too, and for a run started in a terminal or by another ndmanager on this machine: Stop

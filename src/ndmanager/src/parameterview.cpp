@@ -210,6 +210,7 @@ ParameterView::ParameterView(ndManager*,ndManagerDoc& doc_,QWidget* parent, cons
     mParameterTree->addPage(":/icons/programs", tr("Pipeline"), pipelineDesigner);
     connect(pipelineDesigner, &PipelineDesignerPage::applyRequested,
             this,             &ParameterView::setProgramList);
+    pipelineDesigner->setSessionModifiedCheck([this]() { return isModified(); });
     connect(pipelineDesigner, &PipelineDesignerPage::savePipelineRequested,
             this,             &ParameterView::savePipelineDefault);
     connect(pipelineDesigner, &PipelineDesignerPage::saveAsPipelineRequested,

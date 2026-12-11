@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [Pipeline tab: Run Pipeline asks before running with an unsaved session file](#2026-12-10--pipeline-tab-run-pipeline-asks-before-running-with-an-unsaved-session-file) |
 | 2026-12-10 | [Pipeline tab: the run log says what the exit status means](#2026-12-10--pipeline-tab-the-run-log-says-what-the-exit-status-means) |
 | 2026-12-10 | [Pipeline tab: the lock of a running pipeline also holds for plugin pages and unsaved edits](#2026-12-10--pipeline-tab-the-lock-of-a-running-pipeline-also-holds-for-plugin-pages-and-unsaved-edits) |
 | 2026-12-10 | [Pipeline tab: Stop ends a run that another window or a terminal started](#2026-12-10--pipeline-tab-stop-ends-a-run-that-another-window-or-a-terminal-started) |
@@ -617,6 +618,13 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — Pipeline tab: Run Pipeline asks before running with an unsaved session file
+
+- **Run Pipeline asks first when the session file has unsaved changes** (channel groups, the
+  sampling rate, a plugin's page): the run reads the file as it was last saved, and nothing said
+  so. Run saves the pipeline file only.
+
 
 ## 2026-12-10 — Pipeline tab: the run log says what the exit status means
 

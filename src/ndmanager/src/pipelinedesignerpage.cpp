@@ -3261,6 +3261,15 @@ void PipelineDesignerPage::onRun()
     }
     // what is on screen is what runs: saved first
     if (unsaved || currentFile.isEmpty()) emit savePipelineRequested();
+    // ... of the pipeline.  The session file (channel groups, sampling rate,
+    // the plugins' pages) is read by the run as it was last saved.
+    if (sessionModified && sessionModified()
+        && QMessageBox::question(this, tr("Run Pipeline"),
+               tr("The session file has changes that are not saved (made on the other pages).\n\n"
+                  "The run reads the file as it was last saved: those changes are not in it. "
+                  "Save the session first (Ctrl+S) to run with them.\n\nRun with the saved file?"),
+               QMessageBox::Yes | QMessageBox::Cancel, QMessageBox::Cancel) != QMessageBox::Yes)
+        return;
     QString why;
     if (!startRun(&why)) { showNotice(why, true, 0); return; }
     showNotice(tr("Running: %1").arg(QFileInfo(currentFile).fileName()), false, 6000);
