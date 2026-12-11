@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [ndm_databank: no files moved while a run holds the session](#2026-12-10--ndm_databank-no-files-moved-while-a-run-holds-the-session) |
 | 2026-12-10 | [Pipeline tab: locked while the pipeline runs, asked before editing a partly run one](#2026-12-10--pipeline-tab-locked-while-the-pipeline-runs-asked-before-editing-a-partly-run-one) |
 | 2026-12-10 | [Pipeline tab: Run Pipeline, with a console, a log and the running node outlined](#2026-12-10--pipeline-tab-run-pipeline-with-a-console-a-log-and-the-running-node-outlined) |
 | 2026-12-10 | [ndm_start runs a session kept in one directory, in place](#2026-12-10--ndm_start-runs-a-session-kept-in-one-directory-in-place) |
@@ -613,6 +614,16 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — ndm_databank: no files moved while a run holds the session
+
+- `ndm_databank migrate` and `sync` refuse a session that a run of `ndm_start` holds (its lock
+  with an owner that is alive, on another host, or being written): they moved the files a running
+  step was reading and writing, and rewrote the YAML under it. `--dry-run` says so and still
+  lists the moves; the lock of a run that is gone does not refuse. The Data management page shows
+  the refusal.
+- Test: three checks in `test_databank_migrate.py` (one a negative control).
+
 
 ## 2026-12-10 — Pipeline tab: locked while the pipeline runs, asked before editing a partly run one
 

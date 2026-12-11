@@ -30,6 +30,8 @@ sync     (units) moves each spike group's files into the probe directory the ses
          spikeDetection.channelGroups.  The same refusals as migrate; emptied
          directories are removed.
 
+migrate and sync refuse a session a run of ndm_start holds (its lock, SESSION.ndm.lock, with a
+live owner): a step is reading or writing the files where they are.  --dry-run says so and lists.
 migrate and sync refuse a YAML that does not read, and a session with more than one probe
 (the YAML's probes:, or <session>.probe.<id>.probe files) while a spike group has no probeId:
 such a group would go under probe 0.
@@ -47,6 +49,20 @@ import ndm_resolve_io as nio
 def die(msg, code=1):
     print("ndm_databank: " + msg, file=sys.stderr)
     sys.exit(code)
+
+
+def run_holding(base):
+    """What holds the session against a move: a run of ndm_start (its lock, <base>.ndm.lock, with
+    an owner that is alive, on another host, or just being written), else ""."""
+    import ndm_pipeline
+    lock = ndm_pipeline.lock_status(base + ".ndm.lock")
+    if not lock or lock["state"] == "stale":
+        return ""
+    if lock["state"] == "making":
+        return "a run of the pipeline is starting on this session"
+    if lock["state"] == "other-host":
+        return "a run of the pipeline holds this session on %s (since %s)" % (lock["host"], lock["since"])
+    return "a run of the pipeline holds this session (ndm_start, process %s, since %s)" % (lock["pid"], lock["since"])
 
 
 def session_base(arg):
@@ -320,9 +336,17 @@ def main(argv):
     if len(args) != 1:
         print(__doc__.strip(), file=sys.stderr)
         return 2
-    s = nio.session_of_base(session_base(args[0]))
+    base = session_base(args[0])
+    s = nio.session_of_base(base)
     if cmd == "show":
         return show(s)
+    held = run_holding(base)
+    if held:
+        # a step of the run is reading or writing these files where they are
+        if not dry:
+            die("%s; files are not moved while it runs. Wait for the run (ndm status), or, if it is gone, "
+                "remove its lock with ndm_start --unlock" % held)
+        print("ndm_databank: note: %s; nothing can be moved while it runs" % held, file=sys.stderr)
     return sync(s, dry) if cmd == "sync" else migrate(s, to, dry)
 
 

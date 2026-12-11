@@ -50,6 +50,12 @@ YAML names for it now: run it after a group's `probeId` was added or changed.
 A group directory it empties is removed. The same refusals as `migrate` apply,
 and `--dry-run` lists the moves.
 
+**While the pipeline runs.** `migrate` and `sync` refuse, and move nothing, when a run of
+`ndm_start` holds the session (its lock `<session>.ndm.lock`, with an owner that is alive or on
+another host): a step is reading or writing the files where they are. `--dry-run` says so and
+still lists the moves. A lock left by a run that is gone does not refuse; a run paused at a gate
+holds no lock. The Data management page of ndmanager shows the refusal.
+
 **Probes.** `migrate` to `units` and `sync` refuse, and move nothing, when the
 YAML does not read, or when the session has more than one probe (the YAML's
 `probes:`, or `<session>.probe.<id>.probe` files beside it) and a spike group has

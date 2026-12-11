@@ -244,6 +244,28 @@ def main():
               "sync: group 2's 7 files to probe_0002, its old directory removed; NEGATIVE CONTROL: group 1 stays", r.stdout + r.stderr)
         s2 = nio.locate_session(os.path.join(d, "units/probe_0002/spk_group_0002/s.clu.standard.2"))
         check(s2.ok and s2.resolve("res", 2, "standard").found, "after sync the group resolves where the YAML puts it")
+    # ── a run of ndm_start holds the session ──
+    with tempfile.TemporaryDirectory() as d:
+        import socket
+        make(d)
+        lock = os.path.join(d, "s.ndm.lock")
+        os.mkdir(lock)
+        started = " ".join(subprocess.run(["ps", "-o", "lstart=", "-p", str(os.getpid())], capture_output=True,
+                                          text=True, env=dict(os.environ, LC_ALL="C")).stdout.split())
+        with open(os.path.join(lock, "owner"), "w") as fh:        # as ndm_start writes it; this test is the "run"
+            fh.write("\t".join([str(os.getpid()), socket.gethostname(), started, "2026-12-11T12:00:00+01:00", "default"]) + "\n")
+        before = tree(d)
+        r = run("migrate", os.path.join(d, "s"))
+        check(r.returncode == 1 and "holds this session" in r.stderr and tree(d) == before,
+              "migrate while a run holds the session: refused, nothing moved, the YAML as it was", r.stdout + r.stderr)
+        r = run("migrate", os.path.join(d, "s"), "--dry-run")
+        check(r.returncode == 0 and "nothing can be moved while it runs" in r.stderr and "->" in r.stdout and tree(d) == before,
+              "a dry run says so and still lists the moves", r.stdout + r.stderr)
+        with open(os.path.join(lock, "owner"), "w") as fh:        # a run that is gone: no such process
+            fh.write("\t".join(["999999999", socket.gethostname(), started, "2026-12-11T12:00:00+01:00", "default"]) + "\n")
+        r = run("migrate", os.path.join(d, "s"))
+        check(r.returncode == 0 and tree(d) != before,
+              "NEGATIVE CONTROL: the lock of a run that is gone does not refuse", r.stdout + r.stderr)
     print("FAILED" if fails else "PASSED", f"({fails} failure(s))" if fails else "")
     return 1 if fails else 0
 
