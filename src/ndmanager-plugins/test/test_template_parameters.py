@@ -240,6 +240,17 @@ def main(argv: list[str]) -> int:
     bad = subprocess.run(["bash", "-c", 'cd "$1" && source ./ndm_functions >/dev/null 2>&1; '
                           'ndm_check_method_token cmstdx', "_", SCRIPTS], capture_output=True, text=True)
     check("NEGATIVE CONTROL: a token that is no method is refused", bad.returncode != 0)
+    # ... with the hybrid arms, re-centred on the raw trough: the values of the
+    # cmstd preset (ndm_functions, detPreset), written out so that they show.
+    fn = open(os.path.join(SCRIPTS, "ndm_functions"), encoding="utf-8").read()
+    m = re.search(r"detPreset=\(((?:\[\w+\]=\S+\s*)+)\)", fn)
+    preset = dict(re.findall(r"\[(\w+)\]=(\w+)", m.group(1))) if m else {}
+    shown = {k: str(det.get(k)) for k in preset}
+    check("the template writes out the cmstd preset: hybrid arms, raw re-centring (%d values)" % len(preset),
+          len(preset) == 6 and shown == preset and preset.get("detectArms") == "hybrid"
+          and preset.get("recenterMode") == "raw", "template %s, preset %s" % (shown, preset))
+    check("NEGATIVE CONTROL: flatRunMax, which removes real spikes on a median-filtered .fil, is not set",
+          "flatRunMax" not in det and "flatRunMax" in commented.get("ndm_detectspikes", set()))
     check("NEGATIVE CONTROL: only the detection changed: the extraction and PCA stay standard",
           active.get("ndm_extractspikes", {}).get("method") == "standard"
           and active.get("ndm_pca", {}).get("method") == "standard")

@@ -1683,33 +1683,37 @@ programs:
       # - name: inputExtension
       #   value: fil
       #   status: Optional
+    # The stderiv options below are set to what the template's method, cmstd,
+    # runs with anyway (its preset): the hybrid arms, re-centred on the raw
+    # trough.  Written out so that they show, and can be changed, where the
+    # method is.  With method standard or sdiff they are not used.
     # thresholdNoise (stderiv only): sdiff (default, historical) | stderiv.  Which
     # signal the noise sigma behind the threshold is measured on -- see help.
-      # - name: thresholdNoise
-      #   value: stderiv
-      #   status: Optional
+      - name: thresholdNoise
+        value: stderiv
+        status: Optional
     # recenterMode / recenterHalfWidth / recenterTopChannels (stderiv only): where each detection is
     # placed before .res is written -- see help.
-      # - name: recenterMode
-      #   value: raw
-      #   status: Optional
-      # - name: recenterHalfWidth
-      #   value: 8
-      #   status: Optional
-      # - name: recenterTopChannels
-      #   value: 2
-      #   status: Optional
+      - name: recenterMode
+        value: raw
+        status: Optional
+      - name: recenterHalfWidth
+        value: 8
+        status: Optional
+      - name: recenterTopChannels
+        value: 2
+        status: Optional
     # detectArms (stderiv only): stderiv (default) | hybrid -- see help.
-      # - name: detectArms
-      #   value: hybrid
-      #   status: Optional
+      - name: detectArms
+        value: hybrid
+        status: Optional
     # flatRunMax / dedupSamples (stderiv only): post-detection clean-up -- see help.
       # - name: flatRunMax
       #   value: 5
       #   status: Optional
-      # - name: dedupSamples
-      #   value: 0
-      #   status: Optional
+      - name: dedupSamples
+        value: 3
+        status: Optional
       - name: memCapGB
         status: Optional
     help: |-

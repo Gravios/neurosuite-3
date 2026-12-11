@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [Template: the hybrid detection defaults are written out](#2026-12-10--template-the-hybrid-detection-defaults-are-written-out) |
 | 2026-12-10 | [ndm_detectspikes: stderiv-only options are not used with another method, not refused](#2026-12-10--ndm_detectspikes-stderiv-only-options-are-not-used-with-another-method-not-refused) |
 | 2026-12-10 | [ndm_start runs the pipeline only and has no parameters](#2026-12-10--ndm_start-runs-the-pipeline-only-and-has-no-parameters) |
 | 2026-12-10 | [Pipeline tab: a session starts with ndm_start alone](#2026-12-10--pipeline-tab-a-session-starts-with-ndm_start-alone) |
@@ -604,6 +605,18 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — Template: the hybrid detection defaults are written out
+
+New sessions detect with the hybrid arms, re-centred on the raw trough, and say so.
+
+- The template's `ndm_detectspikes` block now writes out what its method `cmstd` runs with:
+  `detectArms: hybrid`, `thresholdNoise: stderiv`, `recenterMode: raw`, `recenterHalfWidth: 8`,
+  `recenterTopChannels: 2`, `dedupSamples: 3`. These are the values of the `cmstd` preset, so
+  the detection is the same; they were not shown before (the fields of a Detect Spikes node were
+  empty) and can now be changed where the method is.
+- `flatRunMax` stays unset: on a median-filtered `.fil` it removes real spikes.
+
 
 ## 2026-12-10 — ndm_detectspikes: stderiv-only options are not used with another method, not refused
 
