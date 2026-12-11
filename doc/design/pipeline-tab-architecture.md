@@ -1,6 +1,6 @@
 # Pipeline tab: how the code is laid out, and where it is going
 
-Status: **in progress** (begun 2026-12-11). Steps 1 to 4 are built; the others are the plan.
+Status: **in progress** (begun 2026-12-11). Steps 1 to 4 are built and step 5 in part; the rest is the plan.
 
 The Pipeline tab of ndmanager grew as one file (`pipelinedesignerpage.cpp`, about 4700 lines,
 two classes). Most of the faults found in pipeline audit 8 (2026-12-11; its feature gaps are section E of [`pipeline-tab-ux.md`](pipeline-tab-ux.md)) had one of
@@ -21,9 +21,22 @@ This note records the parts the code is being taken into, so that each of those 
 | 2 | **History**: undo and redo from the model's record | `pipelinegraph.cpp`, the page | built (step 2) |
 | 3 | **The run**: start, stop, the log, `ndm status`, as a state machine (idle, running, paused, failed, stopped, finished) | `pipelinerun.h/.cpp` | built (step 4) |
 | 4 | **Saved or not** from the model (the plan and the layout against what was saved), in place of the flags | the model | built (step 3) |
-| 5 | **The views**: canvas, inspector, console, palette as widgets of their own that talk to 1 and 3 only | one file each | planned |
+| 5 | **The views**: canvas, inspector, console, palette as widgets of their own that talk to 1 and 3 only | one file each | the canvas is (`pipelinecanvas.h/.cpp`), with what it shares with the page (`pipelinedefs`, `pipelinetheme`); inspector, console and palette are still the page's |
 | 6 | **The headless commands** (`--pipeline-links` operations) as a table of name and handler, which also prints the usage | `pipelinecommands.cpp` | planned |
 | 7 | **Colours** from one palette per theme, in place of the style strings in the code | the theme | planned |
+
+## The files
+
+| File | Lines | What |
+|---|---|---|
+| `pipelinedesignerpage.cpp` | 3300 | the page: toolbar, inspector, console, palette, the pipeline file (load, save), the edit guard |
+| `pipelinecanvas.cpp` | 1100 | the canvas: drawing, the mouse, zoom |
+| `pipelinerun.cpp` | 380 | the run |
+| `pipelinedefs.cpp` | 240 | the plugins: generated definitions, conditions, links, profiles, category styles |
+| `pipelinegraph.cpp` | 200 | the model and its history |
+| `pipelinetheme.cpp` | 75 | dark colours mapped to the theme in use |
+
+The page was 4850 lines before step 4.
 
 ## The model (step 1)
 
@@ -80,7 +93,11 @@ A load and Clear call `reset()`: the lists as they are become the state to start
    `partlyRun()`, `state()`. The state is read from the run's files, never kept, so a run begun
    in a terminal or by another ndmanager is the same to it. The page shows `status()` when
    `statusChanged()` comes, and lost ten members and 254 lines.
-5. The views apart (part 5), then parts 6 and 7.
+5. The views apart (part 5). Done: the plugin definitions and the theme helpers, then the canvas,
+   each in files of their own; the code moved as it was. To do: the inspector (the largest: about
+   1000 lines of the page, with the parameter links, profiles and hover help), the console, the
+   palette.
+6. Parts 6 and 7.
 
 Each step keeps the headless tests of the tab passing unchanged; they are what says the
 behaviour is the same.

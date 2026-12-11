@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [Pipeline tab: the canvas in files of its own](#2026-12-10--pipeline-tab-the-canvas-in-files-of-its-own) |
 | 2026-12-10 | [Pipeline tab: the plugin definitions and the theme helpers in files of their own](#2026-12-10--pipeline-tab-the-plugin-definitions-and-the-theme-helpers-in-files-of-their-own) |
 | 2026-12-10 | [Pipeline tab: the run in a controller of its own (PipelineRun)](#2026-12-10--pipeline-tab-the-run-in-a-controller-of-its-own-pipelinerun) |
 | 2026-12-10 | [Pipeline tab: saved or not is the graph against its file, not a flag](#2026-12-10--pipeline-tab-saved-or-not-is-the-graph-against-its-file-not-a-flag) |
@@ -625,6 +626,12 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — Pipeline tab: the canvas in files of its own
+
+- Pipeline tab: the canvas (`PipelineCanvas`: drawing, the mouse, zoom; 1100 lines) is in
+  `pipelinecanvas.h/.cpp`. No behaviour changes. The page's file is 3300 lines, from 4850.
+
 
 ## 2026-12-10 — Pipeline tab: the plugin definitions and the theme helpers in files of their own
 
