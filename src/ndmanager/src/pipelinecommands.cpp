@@ -8,6 +8,7 @@
  ***************************************************************************/
 #include "pipelinecommands.h"
 #include "pipelinedesignerpage.h"
+#include "pipelinetheme.h"
 
 #include <QDebug>
 #include <QEventLoop>
@@ -204,6 +205,17 @@ const QVector<Command>& commands()
                     << " unannounced=" << g.unannounced()
                     << " saved=" << (!g.unsaved() ? "yes" : g.planUnsaved() ? "no" : "layout")
                     << " marks=" << c.page.markedNodes() << " run=" << c.page.runStateName() << "\n";
+              return kGoOn;
+          } },
+        { "sheets", "sheets", "print every styled widget with its style sheet of the dark design",
+          [](Context& c, const QString&, const QString&) {
+              for (const QString& line : c.page.styleLines()) c.out << "sheet: " << line << "\n";
+              return kGoOn;
+          } },
+        { "colours", "colours", "print the colours the style sheets name: @name, #rrggbb in the dark design, its use",
+          [](Context& c, const QString&, const QString&) {
+              for (const pipelinetheme::PaletteColour& colour : pipelinetheme::paletteColours())
+                  c.out << "colour: @" << colour.name << " " << colour.dark << " " << colour.use << "\n";
               return kGoOn;
           } },
         { "grab:", "grab:<png>", "draw the tab as it is now",

@@ -1,6 +1,6 @@
 # Pipeline tab: how the code is laid out, and where it is going
 
-Status: **in progress** (begun 2026-12-11). Parts 1 to 6 are built; part 7 is the plan.
+Status: **built** (2026-12-11): the seven parts below. What each leaves to do is said with it.
 
 The Pipeline tab of ndmanager grew as one file (`pipelinedesignerpage.cpp`, about 4700 lines,
 two classes). Most of the faults found in pipeline audit 8 (2026-12-11; its feature gaps are section E of [`pipeline-tab-ux.md`](pipeline-tab-ux.md)) had one of
@@ -23,7 +23,7 @@ This note records the parts the code is being taken into, so that each of those 
 | 4 | **Saved or not** from the model (the plan and the layout against what was saved), in place of the flags | the model | built (step 3) |
 | 5 | **The views**: canvas, inspector, console, palette as widgets of their own that talk to 1 and 3 only | one file each | the canvas (`pipelinecanvas`), the palette (`pipelinepalette`) and the console (`pipelineconsole`) and the inspector (`pipelineinspector`) are, with what they share with the page (`pipelinedefs`, `pipelinetheme`) |
 | 6 | **The headless commands** (`--pipeline-links` operations) as a table of name and handler, which also prints the usage | `pipelinecommands.h/.cpp` | built |
-| 7 | **Colours** from one palette per theme, in place of the style strings in the code | the theme | planned |
+| 7 | **Colours** from one palette, in place of the colours written into the style strings | `pipelinetheme.h/.cpp` | built for the style sheets; the canvas still writes its colours out |
 
 ## The files
 
@@ -121,7 +121,24 @@ A load and Clear call `reset()`: the lists as they are become the state to start
    The edits themselves are still made by `PipelineDesignerPage::editLinked`, which the table's
    edit commands call. **A new command**: a row in the table; an edit also needs its branch in
    `editLinked`.
-7. Part 7.
+7. Colours (part 7, built for the style sheets): a sheet names a colour (`@accent`, `@line`,
+   `@text-caption`) and `pipelinetheme`'s palette says what it is in the dark design; the light
+   theme is derived from that by one rule, as before. 21 colours are named, for 115 of the 154
+   places a style sheet gave a colour. No widget's sheet changed: `sheets` printed the same 490
+   lines before and after, in six states of the tab.
 
 Each step keeps the headless tests of the tab passing unchanged; they are what says the
 behaviour is the same.
+
+## Left to do
+
+- **The edit commands** are still branches of `PipelineDesignerPage::editLinked`; each could be a
+  function of its own that the command table calls.
+- **Parameter links and profiles** (`linkState`, `changeParam`, `followAfterEdge`, `applyProfile`:
+  about 350 lines) are logic on the model and still live in the page.
+- **The pipeline file** (load, save, the check by `ndm_pipeline.py`: about 600 lines) likewise.
+- **Colours used once** (39 places, 31 colours) are still written out in the style sheets, and
+  the canvas paints with about 30 colours of its own (`tc(QColor(...))`). Many are near
+  duplicates (six greys for text). Folding them into the palette changes the look slightly, so
+  it wants a window to judge it in.
+- **`applyPending` and `editConfirmed`** are still flags of the page.

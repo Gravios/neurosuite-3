@@ -25,14 +25,14 @@ PipelinePalette::PipelinePalette(QWidget* parent) : QWidget(parent)
 {
     setFixedWidth(210);
     setAttribute(Qt::WA_StyledBackground, true);   // a QWidget subclass draws its sheet's background only so
-    setSheet(this, "background:#0d1117;border-right:1px solid #1e2736;");
+    setSheet(this, "background:@panel;border-right:1px solid @line;");
     auto* box = new QVBoxLayout(this);
     box->setContentsMargins(0, 0, 0, 0);
     box->setSpacing(0);
     auto* header = new QLabel(tr("  Script Palette"));
     setSheet(header,
-        "background:#0d1117;color:#4a5568;font-size:10px;font-weight:bold;"
-        "letter-spacing:2px;padding:8px 0 6px;border-bottom:1px solid #1e2736;");
+        "background:@panel;color:@text-heading;font-size:10px;font-weight:bold;"
+        "letter-spacing:2px;padding:8px 0 6px;border-bottom:1px solid @line;");
     box->addWidget(header);
     build();
     box->addWidget(tree);
@@ -54,7 +54,7 @@ void PipelinePalette::build()
     tree->setDragEnabled(true);
     tree->setDragDropMode(QAbstractItemView::DragOnly);
     setSheet(tree,
-        "QTreeWidget{background:#0d1117;border:none;outline:none;}"
+        "QTreeWidget{background:@panel;border:none;outline:none;}"
         "QTreeWidget::item{padding:4px 6px;}"
         "QTreeWidget::item:selected{background:#141c2a;color:#e2e8f0;}"
         "QTreeWidget::item:hover{background:#101624;}");

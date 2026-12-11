@@ -133,21 +133,21 @@ PipelineDesignerPage::PipelineDesignerPage(QWidget* parent)
     // ── Toolbar ───────────────────────────────────────────────────────────
     auto* toolbar = new QWidget;
     toolbar->setFixedHeight(40);
-    setSheet(toolbar, "background:#0d1117;border-bottom:1px solid #1e2736;");
+    setSheet(toolbar, "background:@panel;border-bottom:1px solid @line;");
     auto* tbox = new QHBoxLayout(toolbar);
     tbox->setContentsMargins(8, 0, 8, 0);
     tbox->setSpacing(8);
 
     auto* presetLabel = new QLabel(tr("Preset:"));
-    setSheet(presetLabel, "color:#6b7280;font-size:11px;");
+    setSheet(presetLabel, "color:@text-muted;font-size:11px;");
 
     presetCombo = new QComboBox;
     presetCombo->setFixedWidth(220);
     setSheet(presetCombo,
-        "QComboBox{background:#131e2d;border:1px solid #2a3650;"
-        "color:#8899aa;padding:2px 6px;font-size:11px;border-radius:3px;}"
+        "QComboBox{background:@raised;border:1px solid @line-strong;"
+        "color:@text-button;padding:2px 6px;font-size:11px;border-radius:3px;}"
         "QComboBox::drop-down{border:none;}"
-        "QComboBox QAbstractItemView{background:#131e2d;color:#8899aa;border:1px solid #2a3650;}");
+        "QComboBox QAbstractItemView{background:@raised;color:@text-button;border:1px solid @line-strong;}");
     presetCombo->addItem(tr("— select preset —"), QVariant());
     presetCombo->addItem(tr("Pipeline A  (raw → align → PCA → KK)"),
         QVariant(QStringList{"ndm_hipass","ndm_detectspikes","ndm_extractspikes","ndm_alignspikes","ndm_pca","ndm_klustakwik"}));
@@ -166,7 +166,7 @@ PipelineDesignerPage::PipelineDesignerPage(QWidget* parent)
     auto* clearBtn = new QPushButton(tr("Clear"));
     clearBtn->setFixedWidth(60);
     setSheet(clearBtn,
-        "QPushButton{background:#1e0a0a;border:1px solid #5c1a1a;color:#ef4444;"
+        "QPushButton{background:#1e0a0a;border:1px solid #5c1a1a;color:@danger;"
         "font-size:11px;padding:3px 8px;border-radius:3px;}"
         "QPushButton:hover{background:#2d1010;}");
     clearBtnPtr = clearBtn;
@@ -181,7 +181,7 @@ PipelineDesignerPage::PipelineDesignerPage(QWidget* parent)
     for (QPushButton* b : { undoBtn, redoBtn }) {
         b->setFixedWidth(52);
         setSheet(b,
-            "QPushButton{background:#1c2333;border:1px solid #2a3650;color:#cbd5e1;"
+            "QPushButton{background:#1c2333;border:1px solid @line-strong;color:#cbd5e1;"
             "font-size:11px;padding:3px 6px;border-radius:3px;}"
             "QPushButton:hover{background:#263149;}"
             "QPushButton:disabled{color:#4b5563;border-color:#1f2937;}");
@@ -206,7 +206,7 @@ PipelineDesignerPage::PipelineDesignerPage(QWidget* parent)
 
     // View: fit the graph, and the zoom (a click on it = 100 %).
     const char* viewStyle =
-        "QPushButton{background:#131e2d;border:1px solid #2a3650;color:#8899aa;"
+        "QPushButton{background:@raised;border:1px solid @line-strong;color:@text-button;"
         "font-size:11px;padding:3px 8px;border-radius:3px;}"
         "QPushButton:hover{background:#1a2840;}";
     auto* fitBtn = new QPushButton(tr("Fit"));
@@ -224,7 +224,7 @@ PipelineDesignerPage::PipelineDesignerPage(QWidget* parent)
     verticalBtn->setToolTip(tr("Connectors on the top and bottom of the nodes, for a tree that runs downwards.\n"
                                "Switching turns the layout with them; switching back restores it."));
     setSheet(verticalBtn, QString::fromLatin1(viewStyle)
-        + QStringLiteral("QPushButton:checked{background:#143060;border-color:#4a9eff;color:#7bc8ff;}"));
+        + QStringLiteral("QPushButton:checked{background:@accent-bg-hover;border-color:@accent;color:@accent-light;}"));
     tbox->addWidget(verticalBtn);
     snapBtn = new QPushButton(tr("Snap"));
     snapBtn->setObjectName(QStringLiteral("pipelineSnap"));
@@ -232,7 +232,7 @@ PipelineDesignerPage::PipelineDesignerPage(QWidget* parent)
     snapBtn->setToolTip(tr("Snap to grid: a node that is dragged or dropped lands on the grid\n"
                            "(every half square).  Nodes that are not moved stay where they are."));
     setSheet(snapBtn, QString::fromLatin1(viewStyle)
-        + QStringLiteral("QPushButton:checked{background:#143060;border-color:#4a9eff;color:#7bc8ff;}"));
+        + QStringLiteral("QPushButton:checked{background:@accent-bg-hover;border-color:@accent;color:@accent-light;}"));
     tbox->addWidget(snapBtn);
     tbox->addWidget(fitBtn);
     tbox->addWidget(zoomBtn);
@@ -242,7 +242,7 @@ PipelineDesignerPage::PipelineDesignerPage(QWidget* parent)
         tr("Drag from the palette · connect output→input ports · click an edge to "
            "select · Delete removes · drag the background or wheel to pan · "
            "Ctrl+wheel zooms"));
-    setSheet(helpLabel, "color:#4a6080;font-size:10px;");
+    setSheet(helpLabel, "color:@text-caption;font-size:10px;");
     helpLabel->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
     helpLabel->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
     helpLabel->setMinimumWidth(0);
@@ -259,7 +259,7 @@ PipelineDesignerPage::PipelineDesignerPage(QWidget* parent)
     auto* saveBtn = new QPushButton(tr("💾 Save"));
     saveBtn->setToolTip(tr("Save pipeline as <session>.ndm.default.pipeline (Ctrl+Alt+P)"));
     setSheet(saveBtn,
-        "QPushButton{background:#102a18;border:1px solid #2dd4bf;color:#2dd4bf;"
+        "QPushButton{background:#102a18;border:1px solid @ok;color:@ok;"
         "font-size:11px;padding:3px 10px;border-radius:3px;}"
         "QPushButton:hover{background:#163d20;}");
     connect(saveBtn, &QPushButton::clicked,
@@ -269,7 +269,7 @@ PipelineDesignerPage::PipelineDesignerPage(QWidget* parent)
     auto* saveAsBtn = new QPushButton(tr("Save As…"));
     saveAsBtn->setToolTip(tr("Save pipeline under a custom name (Ctrl+Alt+Shift+P)"));
     setSheet(saveAsBtn,
-        "QPushButton{background:#102a18;border:1px solid #2dd4bf;color:#2dd4bf;"
+        "QPushButton{background:#102a18;border:1px solid @ok;color:@ok;"
         "font-size:11px;padding:3px 10px;border-radius:3px;}"
         "QPushButton:hover{background:#163d20;}");
     connect(saveAsBtn, &QPushButton::clicked,
@@ -294,10 +294,10 @@ PipelineDesignerPage::PipelineDesignerPage(QWidget* parent)
     applyBtn->setFixedWidth(120);
     applyBtn->setEnabled(false);
     setSheet(applyBtn,
-        "QPushButton{background:#0d2240;border:1px solid #4a9eff;color:#4a9eff;"
+        "QPushButton{background:@accent-bg;border:1px solid @accent;color:@accent;"
         "font-size:11px;font-weight:bold;padding:4px 10px;border-radius:3px;}"
-        "QPushButton:hover{background:#143060;}"
-        "QPushButton:disabled{background:#0a0f18;border-color:#2a3650;color:#2a3650;}");
+        "QPushButton:hover{background:@accent-bg-hover;}"
+        "QPushButton:disabled{background:@field;border-color:@line-strong;color:@line-strong;}");
     connect(applyBtn, &QPushButton::clicked, this, &PipelineDesignerPage::onApply);
     tbox->addWidget(applyBtn);
 
@@ -308,7 +308,7 @@ PipelineDesignerPage::PipelineDesignerPage(QWidget* parent)
     // ── Stage line: where the run of this pipeline is, and how to go on ──────
     stageBar = new QWidget;
     stageBar->setObjectName(QStringLiteral("pipelineStageBar"));
-    setSheet(stageBar, "QWidget#pipelineStageBar{background:#0f1826;border-bottom:1px solid #1e2736;}");
+    setSheet(stageBar, "QWidget#pipelineStageBar{background:@bar;border-bottom:1px solid @line;}");
     auto* sbox = new QHBoxLayout(stageBar);
     sbox->setContentsMargins(10, 4, 8, 4);
     sbox->setSpacing(10);
@@ -325,7 +325,7 @@ PipelineDesignerPage::PipelineDesignerPage(QWidget* parent)
     goOnLabel->setTextFormat(Qt::PlainText);
     goOnLabel->setWordWrap(true);
     goOnLabel->setTextInteractionFlags(Qt::TextSelectableByMouse);
-    setSheet(goOnLabel, "color:#6b7c93;font-size:10px;font-family:monospace;background:transparent;");
+    setSheet(goOnLabel, "color:@text-section;font-size:10px;font-family:monospace;background:transparent;");
     stageText2->addWidget(stageLabel);
     stageText2->addWidget(goOnLabel);
     sbox->addLayout(stageText2, 1);
@@ -333,7 +333,7 @@ PipelineDesignerPage::PipelineDesignerPage(QWidget* parent)
     stageReleaseBtn->setObjectName(QStringLiteral("pipelineStageRelease"));
     stageReleaseBtn->setToolTip(tr("Curation is done: let the next ndm_start run go past this gate"));
     setSheet(stageReleaseBtn,
-        "QPushButton{background:#2a1d05;border:1px solid #fbbf24;color:#fbbf24;"
+        "QPushButton{background:#2a1d05;border:1px solid @warn;color:@warn;"
         "font-size:11px;font-weight:bold;padding:3px 12px;border-radius:3px;}"
         "QPushButton:hover{background:#3a2a08;}");
     connect(stageReleaseBtn, &QPushButton::clicked, this, [this]() {
@@ -346,7 +346,7 @@ PipelineDesignerPage::PipelineDesignerPage(QWidget* parent)
     stageRefresh->setFixedWidth(26);
     stageRefresh->setToolTip(tr("Ask again where the run is (it is asked whenever the run's files change)"));
     setSheet(stageRefresh,
-        "QPushButton{background:#131e2d;border:1px solid #2a3650;color:#8899aa;"
+        "QPushButton{background:@raised;border:1px solid @line-strong;color:@text-button;"
         "font-size:12px;padding:1px 0;border-radius:3px;}"
         "QPushButton:hover{background:#1a2840;}");
     connect(stageRefresh, &QPushButton::clicked, this, [this]() { refreshRunStatus(); });
@@ -364,7 +364,7 @@ PipelineDesignerPage::PipelineDesignerPage(QWidget* parent)
     // ── Main splitter ─────────────────────────────────────────────────────
     auto* splitter = new QSplitter(Qt::Horizontal);
     splitter->setHandleWidth(2);
-    setSheet(splitter, "QSplitter::handle{background:#1e2736;}");
+    setSheet(splitter, "QSplitter::handle{background:@line;}");
 
     // ── Palette ──────────────────────────────────────────────────────────────
     palette = new PipelinePalette;
@@ -933,7 +933,7 @@ void PipelineDesignerPage::showNotice(const QString& text, bool isError, int tim
     if (!noticeLabel) return;
     noticeLabel->setText(text);
     setSheet(noticeLabel, isError
-        ? "background:#2d1010;color:#fca5a5;border-bottom:1px solid #5c1a1a;"
+        ? "background:#2d1010;color:@danger-light;border-bottom:1px solid #5c1a1a;"
           "font-size:11px;padding:4px 10px;"
         : "background:#2a1d05;color:#fac15c;border-bottom:1px solid #5c4a1a;"
           "font-size:11px;padding:4px 10px;");
@@ -1014,6 +1014,16 @@ bool PipelineDesignerPage::runLocked() const    { return run.locked(); }
 bool PipelineDesignerPage::otherRunGoing() const { return run.other(); }
 bool PipelineDesignerPage::partlyRun() const    { return run.partlyRun(); }
 bool PipelineDesignerPage::runGoing() const     { return run.mine(); }
+
+QStringList PipelineDesignerPage::styleLines() const
+{
+    QStringList lines;
+    for (const QWidget* w : findChildren<QWidget*>())
+        if (w->property(kDarkSheet).isValid())
+            lines << QStringLiteral("%1 %2 | %3").arg(QString::fromLatin1(w->metaObject()->className()), w->objectName(),
+                                                     w->property(kDarkSheet).toString().simplified());
+    return lines;
+}
 
 QString PipelineDesignerPage::runStateName() const
 {
@@ -1217,12 +1227,12 @@ void PipelineDesignerPage::refreshRunButton()
     const bool going = runGoing() || otherRunGoing();
     runBtn->setText(going ? tr("■  Stop the run") : tr("▶  Run Pipeline"));
     setSheet(runBtn, going
-        ? "QPushButton{background:#3a1010;border:1px solid #ef4444;color:#fca5a5;"
+        ? "QPushButton{background:#3a1010;border:1px solid @danger;color:@danger-light;"
           "font-size:11px;font-weight:bold;padding:4px 10px;border-radius:3px;}"
           "QPushButton:hover{background:#4a1515;}"
-        : "QPushButton{background:#0d2240;border:1px solid #4a9eff;color:#7bc8ff;"
+        : "QPushButton{background:@accent-bg;border:1px solid @accent;color:@accent-light;"
           "font-size:11px;font-weight:bold;padding:4px 10px;border-radius:3px;}"
-          "QPushButton:hover{background:#143060;}");
+          "QPushButton:hover{background:@accent-bg-hover;}");
 }
 
 void PipelineDesignerPage::onRunTick()
@@ -1771,13 +1781,13 @@ void PipelineDesignerPage::refreshApplyState()
 {
     applyBtn->setEnabled(!nodes.isEmpty());
     setSheet(applyBtn, applyPending && !nodes.isEmpty() ?
-        "QPushButton{background:#143060;border:1px solid #4a9eff;color:#7bc8ff;"
+        "QPushButton{background:@accent-bg-hover;border:1px solid @accent;color:@accent-light;"
         "font-size:11px;font-weight:bold;padding:4px 10px;border-radius:3px;}"
         "QPushButton:hover{background:#1a3a70;}" :
-        "QPushButton{background:#0d2240;border:1px solid #4a9eff;color:#4a9eff;"
+        "QPushButton{background:@accent-bg;border:1px solid @accent;color:@accent;"
         "font-size:11px;font-weight:bold;padding:4px 10px;border-radius:3px;}"
-        "QPushButton:hover{background:#143060;}"
-        "QPushButton:disabled{background:#0a0f18;border-color:#2a3650;color:#2a3650;}");
+        "QPushButton:hover{background:@accent-bg-hover;}"
+        "QPushButton:disabled{background:@field;border-color:@line-strong;color:@line-strong;}");
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

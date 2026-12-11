@@ -13,6 +13,7 @@
 
 #include <QColor>
 #include <QString>
+#include <QVector>
 
 class QWidget;
 
@@ -26,7 +27,19 @@ QColor tc(const QColor& dark);
 QString themedSheet(const QString& dark);
 /** The property a widget keeps its dark sheet in (setSheet), so it can be restyled when the theme changes. */
 extern const char* const kDarkSheet;
-/** Style a widget with a sheet of the dark design, mapped to the theme in use. */
+/** One colour of the dark design, by what it is for. */
+struct PaletteColour {
+    const char* name;      ///< as a style sheet names it: "@accent"
+    const char* dark;      ///< #rrggbb in the dark design
+    const char* use;       ///< what it is for
+};
+/** The colours the tab's style sheets name.  A colour is changed here, once. */
+const QVector<PaletteColour>& paletteColours();
+/** A style sheet with its named colours (@accent, @line ...) written out. */
+QString withColours(const QString& sheet);
+
+/** Style a widget with a sheet of the dark design - its colours named
+ *  (@accent) or written out (#4a9eff) - mapped to the theme in use. */
 void setSheet(QWidget* w, const QString& dark);
 
 }  // namespace pipelinetheme

@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [Pipeline tab: the style sheets name their colours, one palette says what they are](#2026-12-10--pipeline-tab-the-style-sheets-name-their-colours-one-palette-says-what-they-are) |
 | 2026-12-10 | [Pipeline tab: its commands without a window as one table](#2026-12-10--pipeline-tab-its-commands-without-a-window-as-one-table) |
 | 2026-12-10 | [Pipeline tab: the inspector as a widget of its own](#2026-12-10--pipeline-tab-the-inspector-as-a-widget-of-its-own) |
 | 2026-12-10 | [Pipeline tab: the palette and the console as widgets of their own](#2026-12-10--pipeline-tab-the-palette-and-the-console-as-widgets-of-their-own) |
@@ -629,6 +630,18 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — Pipeline tab: the style sheets name their colours, one palette says what they are
+
+- Pipeline tab: its style sheets name their colours (`@accent`, `@line`, `@text-caption` ...) and
+  one palette in `pipelinetheme.cpp` says what each is; 21 colours, for 115 of the 154 places a
+  sheet gave a colour. A colour is changed in one place. The look is unchanged: every styled
+  widget has the sheet it had.
+- The parameter field's style, written out twice in the inspector, has one definition.
+- `ndmanager --pipeline-links FILE ... sheets | colours`: every styled widget with its sheet;
+  the palette.
+- Test: `test_pipeline_theme.py` (6 checks, one a negative control).
+
 
 ## 2026-12-10 — Pipeline tab: its commands without a window as one table
 

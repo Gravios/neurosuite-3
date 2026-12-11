@@ -24,8 +24,8 @@ PipelineConsole::PipelineConsole(QWidget* parent) : QWidget(parent)
     box->setSpacing(0);
     title = new QLabel;
     title->setObjectName(QStringLiteral("pipelineConsoleTitle"));
-    setSheet(title, "background:#0f1826;color:#4a6080;font-size:9px;letter-spacing:1px;"
-                    "padding:3px 10px;border-top:1px solid #1e2736;");
+    setSheet(title, "background:@bar;color:@text-caption;font-size:9px;letter-spacing:1px;"
+                    "padding:3px 10px;border-top:1px solid @line;");
     view = new QPlainTextEdit;
     view->setObjectName(QStringLiteral("pipelineConsole"));
     view->setReadOnly(true);

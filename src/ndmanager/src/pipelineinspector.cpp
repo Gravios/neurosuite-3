@@ -82,6 +82,19 @@
 using namespace pipelinetheme;
 
 namespace {
+// A parameter's field; and the field of a parameter the plugin does not read
+// with the node's values (shown dimmed under "Show all").
+const char* const kFieldSheet =
+    "QLineEdit{background:@field;border:1px solid @line;color:@text-field;"
+    "padding:3px 6px;font-size:11px;font-family:monospace;border-radius:3px;}"
+    "QLineEdit:focus{border-color:@accent;}";
+const char* const kDimFieldSheet =
+    "QLineEdit{background:@field;border:1px dotted @line;color:#44536a;"
+    "padding:3px 6px;font-size:11px;font-family:monospace;border-radius:3px;}"
+    "QLineEdit:focus{border-color:@accent;}";
+}  // namespace
+
+namespace {
 
 QString rowsToText(const QVector<QVector<QPair<QString,QString>>>& rows)
 {
@@ -151,13 +164,13 @@ PipelineInspector::PipelineInspector(const PipelineGraph* graph_, QWidget* paren
     setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     setWidgetResizable(true);
     setSheet(this,
-        "QScrollArea{background:#0d1117;border-left:1px solid #1e2736;}"
-        "QScrollBar:vertical{background:#0d1117;width:6px;border:none;}"
-        "QScrollBar::handle:vertical{background:#2a3650;border-radius:3px;}"
+        "QScrollArea{background:@panel;border-left:1px solid @line;}"
+        "QScrollBar:vertical{background:@panel;width:6px;border:none;}"
+        "QScrollBar::handle:vertical{background:@line-strong;border-radius:3px;}"
         "QScrollBar::add-line,QScrollBar::sub-line{height:0;}");
 
     inspWidget = new QWidget;
-    setSheet(inspWidget, "background:#0d1117;");
+    setSheet(inspWidget, "background:@panel;");
     setWidget(inspWidget);
 
     auto* ivbox = new QVBoxLayout(inspWidget);
@@ -167,13 +180,13 @@ PipelineInspector::PipelineInspector(const PipelineGraph* graph_, QWidget* paren
     // Header
     auto* hdrLabel = new QLabel(tr("INSPECTOR"));
     setSheet(hdrLabel,
-        "color:#4a5568;font-size:10px;font-weight:bold;letter-spacing:3px;"
-        "padding-bottom:4px;border-bottom:1px solid #1e2736;");
+        "color:@text-heading;font-size:10px;font-weight:bold;letter-spacing:3px;"
+        "padding-bottom:4px;border-bottom:1px solid @line;");
     ivbox->addWidget(hdrLabel);
 
     inspTitle = new QLabel(tr("Select a node to inspect"));
     inspTitle->setWordWrap(true);
-    setSheet(inspTitle, "color:#6b7280;font-size:11px;padding:8px 0;");
+    setSheet(inspTitle, "color:@text-muted;font-size:11px;padding:8px 0;");
     ivbox->addWidget(inspTitle);
 
     inspEnabled = new QCheckBox(tr("Enabled"));
@@ -181,8 +194,8 @@ PipelineInspector::PipelineInspector(const PipelineGraph* graph_, QWidget* paren
     setSheet(inspEnabled,
         "QCheckBox{color:#a0b0c0;font-size:11px;spacing:6px;}"
         "QCheckBox::indicator{width:14px;height:14px;"
-        "border:1px solid #2a3650;border-radius:3px;background:#0a0f18;}"
-        "QCheckBox::indicator:checked{background:#4a9eff;border-color:#4a9eff;}");
+        "border:1px solid @line-strong;border-radius:3px;background:@field;}"
+        "QCheckBox::indicator:checked{background:@accent;border-color:@accent;}");
     connect(inspEnabled, &QCheckBox::toggled, this, &PipelineInspector::enabledToggled);
     ivbox->addWidget(inspEnabled);
 
@@ -197,12 +210,12 @@ PipelineInspector::PipelineInspector(const PipelineGraph* graph_, QWidget* paren
         head->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
         head->setToolTip(tr("Click to fold or unfold this section"));
         setSheet(head,
-            "QPushButton{color:#6b7c93;font-size:9px;font-weight:bold;letter-spacing:2px;"
-            "padding:6px 0 4px;border:none;border-top:1px solid #1e2736;text-align:left;"
+            "QPushButton{color:@text-section;font-size:9px;font-weight:bold;letter-spacing:2px;"
+            "padding:6px 0 4px;border:none;border-top:1px solid @line;text-align:left;"
             "background:transparent;}"
-            "QPushButton:checked,QPushButton:pressed{background:transparent;border:none;border-top:1px solid #1e2736;}"
+            "QPushButton:checked,QPushButton:pressed{background:transparent;border:none;border-top:1px solid @line;}"
             "QPushButton:hover{color:#a0b4cc;}"
-            "QPushButton:focus{color:#7bc8ff;}");
+            "QPushButton:focus{color:@accent-light;}");
         auto* body = new QWidget;
         body->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Maximum);   // no slack when a neighbour is folded
         auto* lay = new QVBoxLayout(body);
@@ -247,11 +260,11 @@ PipelineInspector::PipelineInspector(const PipelineGraph* graph_, QWidget* paren
     flowOuter->setContentsMargins(0, 6, 0, 0);
     flowOuter->setSpacing(3);
     QVBoxLayout* flow = addSection(flowOuter, tr("RUN FLOW"), QStringLiteral("runflow"));
-    const QString hintStyle = "color:#4a6080;font-size:9px;";
+    const QString hintStyle = "color:@text-caption;font-size:9px;";
     const QString fieldStyle =
-        "QLineEdit,QPlainTextEdit{background:#0a0f18;border:1px solid #1e2736;color:#8fa8c8;"
+        "QLineEdit,QPlainTextEdit{background:@field;border:1px solid @line;color:@text-field;"
         "padding:3px 6px;font-size:11px;font-family:monospace;border-radius:3px;}"
-        "QLineEdit:focus,QPlainTextEdit:focus{border-color:#4a9eff;}";
+        "QLineEdit:focus,QPlainTextEdit:focus{border-color:@accent;}";
     auto addHint = [&](const QString& t) {
         auto* l = new QLabel(t);
         l->setWordWrap(true);
@@ -300,9 +313,9 @@ PipelineInspector::PipelineInspector(const PipelineGraph* graph_, QWidget* paren
     releaseBtn->setToolTip(tr("Let the next ndm_start run go past this gate "
                               "(ndm_gate --release for each of its waiting keys)"));
     setSheet(releaseBtn,
-        "QPushButton{background:#0d2240;border:1px solid #4a9eff;color:#4a9eff;"
+        "QPushButton{background:@accent-bg;border:1px solid @accent;color:@accent;"
         "font-size:11px;padding:4px 10px;border-radius:3px;}"
-        "QPushButton:hover{background:#143060;}");
+        "QPushButton:hover{background:@accent-bg-hover;}");
     connect(releaseBtn, &QPushButton::clicked, this, [this]() {
         if (!inspectedId.isEmpty()) emit releaseGate();
     });
@@ -356,11 +369,7 @@ void PipelineInspector::inspect(const QString& id)
     linkActions.clear();
     inspProfile = nullptr;             // deleted with the form's rows
 
-    const QString editStyle =
-        "QLineEdit{background:#0a0f18;border:1px solid #1e2736;color:#8fa8c8;"
-        "padding:3px 6px;font-size:11px;font-family:monospace;border-radius:3px;}"
-        "QLineEdit:focus{border-color:#4a9eff;}";
-    const QString lblStyle = "color:#4a6080;font-size:9px;letter-spacing:1px;";
+    const QString lblStyle = "color:@text-caption;font-size:9px;letter-spacing:1px;";
 
     // What the loop table sets for this node, per round ("<id>.<param>").
     QVector<QPair<QString, QStringList>> perRound;
@@ -388,10 +397,10 @@ void PipelineInspector::inspect(const QString& id)
             inspProfile->setObjectName(QStringLiteral("paramProfile"));
             inspProfile->setProperty("profileType", node->type);
             setSheet(inspProfile,
-                "QComboBox{background:#0a0f18;border:1px solid #1e2736;color:#8fa8c8;"
+                "QComboBox{background:@field;border:1px solid @line;color:@text-field;"
                 "padding:3px 6px;font-size:11px;border-radius:3px;}"
-                "QComboBox:focus{border-color:#4a9eff;}"
-                "QComboBox QAbstractItemView{background:#0d1117;color:#94a3b8;"
+                "QComboBox:focus{border-color:@accent;}"
+                "QComboBox QAbstractItemView{background:@panel;color:@text-note;"
                 "selection-background-color:#1e3a5f;}");
             inspProfile->addItem(tr("custom"), QString());
             for (const NdmParamProfile* p : std::as_const(offered)) {
@@ -409,7 +418,7 @@ void PipelineInspector::inspect(const QString& id)
         auto* lbl = new QLabel(pv.first.toUpper());
         setSheet(lbl, lblStyle);
         auto* ed = new QLineEdit(pv.second);
-        setSheet(ed, editStyle);
+        setSheet(ed, kFieldSheet);
         ed->setCursorPosition(0);           // a long value shows its start, not its end
         // Hover help: the parameter's section of its plugin's help (the text
         // the Plugins page shows, from the session template), then what the
@@ -461,7 +470,7 @@ void PipelineInspector::inspect(const QString& id)
         ed->setObjectName(QStringLiteral("loopTableParam"));
         ed->setReadOnly(true);
         setSheet(ed,
-            "QLineEdit{background:#0d1117;border:1px dashed #2a3650;color:#94a3b8;"
+            "QLineEdit{background:@panel;border:1px dashed @line-strong;color:@text-note;"
             "padding:3px 6px;font-size:11px;font-family:monospace;border-radius:3px;}");
         ed->setCursorPosition(0);
         ed->setToolTip(tr("One value per round, set by the loop table (Run flow, below)."));
@@ -494,7 +503,7 @@ void PipelineInspector::inspect(const QString& id)
     inspHiddenNote->setWordWrap(true);
     inspHiddenNote->setTextFormat(Qt::RichText);
     inspHiddenNote->setObjectName(QStringLiteral("paramsNotApplying"));
-    setSheet(inspHiddenNote, "color:#4a6080;font-size:10px;font-style:italic;padding:4px 0;");
+    setSheet(inspHiddenNote, "color:@text-caption;font-size:10px;font-style:italic;padding:4px 0;");
     connect(inspHiddenNote, &QLabel::linkActivated, this, [this](const QString&) {
         showAllParams = !showAllParams;
         QSettings().setValue(QStringLiteral("PipelineDesigner/showAllParameters"), showAllParams);
@@ -555,7 +564,7 @@ void PipelineInspector::clear()
 {
     inspectedId.clear();
     inspTitle->setText(tr("Select a node"));
-    setSheet(inspTitle, "color:#6b7280;font-size:11px;padding:8px 0;");
+    setSheet(inspTitle, "color:@text-muted;font-size:11px;padding:8px 0;");
     inspEnabled->setVisible(false);
     inspParamArea->setVisible(false);
     if (inspFlowArea) inspFlowArea->setVisible(false);
@@ -701,14 +710,6 @@ void PipelineInspector::updateParamApplicability()
             if (node->params[i].first == name) return paramEdits[i]->text();
         return QString();
     };
-    const QString editStyle =
-        "QLineEdit{background:#0a0f18;border:1px solid #1e2736;color:#8fa8c8;"
-        "padding:3px 6px;font-size:11px;font-family:monospace;border-radius:3px;}"
-        "QLineEdit:focus{border-color:#4a9eff;}";
-    const QString dimStyle =
-        "QLineEdit{background:#0a0f18;border:1px dotted #1e2736;color:#44536a;"
-        "padding:3px 6px;font-size:11px;font-family:monospace;border-radius:3px;}"
-        "QLineEdit:focus{border-color:#4a9eff;}";
     int notApplying = 0;
     for (int i = 0; i < node->params.size() && i < paramEdits.size(); ++i) {
         const bool applies = !def || ndmParamApplies(*def, node->params[i].first, value);
@@ -719,7 +720,7 @@ void PipelineInspector::updateParamApplicability()
         if (paramEdits[i]->property("paramApplies").toBool() != applies
             || !paramEdits[i]->property("paramApplies").isValid()) {
             paramEdits[i]->setProperty("paramApplies", applies);
-            setSheet(paramEdits[i], applies ? editStyle : dimStyle);
+            setSheet(paramEdits[i], applies ? kFieldSheet : kDimFieldSheet);
         }
     }
     inspHiddenNote->setVisible(notApplying > 0);

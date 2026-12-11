@@ -66,8 +66,60 @@ QString themedSheet(const QString& dark)
 
 const char* const kDarkSheet = "pipelineDarkSheet";
 
-void setSheet(QWidget* w, const QString& dark)
+const QVector<PaletteColour>& paletteColours()
 {
+    // The dark design's colours that the style sheets use more than once, by
+    // role.  Colours used in one place only are still written out there
+    // (#rrggbb); they join this table when the look is next gone over.
+    static const QVector<PaletteColour> s_colours = {
+        { "accent", "#4a9eff", "what can be acted on, and the focus: borders, links, the primary button" },
+        { "accent-light", "#7bc8ff", "text on an accent background, a focused section header" },
+        { "accent-bg", "#0d2240", "the primary button" },
+        { "accent-bg-hover", "#143060", "... under the pointer" },
+        { "panel", "#0d1117", "the background of the toolbar, the palette and the inspector" },
+        { "field", "#0a0f18", "the background of a field one types in" },
+        { "bar", "#0f1826", "the stage line and the console title" },
+        { "raised", "#131e2d", "a quiet button (Fit, Top-down, Snap)" },
+        { "line", "#1e2736", "thin separating lines and field borders" },
+        { "line-strong", "#2a3650", "borders of buttons and boxes, the scroll handle" },
+        { "text-field", "#8fa8c8", "what is typed in a field" },
+        { "text-caption", "#4a6080", "small captions: parameter names, hints" },
+        { "text-muted", "#6b7280", "secondary text" },
+        { "text-button", "#8899aa", "text on a quiet button" },
+        { "text-heading", "#4a5568", "the headings INSPECTOR and Script Palette" },
+        { "text-section", "#6b7c93", "a section header of the inspector" },
+        { "text-note", "#94a3b8", "notes" },
+        { "ok", "#2dd4bf", "done, saved" },
+        { "danger", "#ef4444", "Clear, Stop" },
+        { "danger-light", "#fca5a5", "text on a danger background" },
+        { "warn", "#fbbf24", "a notice" },
+    };
+    return s_colours;
+}
+
+QString withColours(const QString& sheet)
+{
+    if (!sheet.contains(QLatin1Char('@'))) return sheet;
+    static const QRegularExpression name(QStringLiteral("@([a-z]+(?:-[a-z]+)*)"));
+    QString out;
+    out.reserve(sheet.size());
+    int last = 0;
+    auto it = name.globalMatch(sheet);
+    while (it.hasNext()) {
+        const QRegularExpressionMatch m = it.next();
+        const char* hex = nullptr;
+        for (const PaletteColour& c : paletteColours())
+            if (m.captured(1) == QLatin1String(c.name)) hex = c.dark;
+        out += sheet.mid(last, m.capturedStart() - last);
+        out += hex ? QString::fromLatin1(hex) : m.captured(0);     // not a colour's name: left as it is
+        last = m.capturedEnd();
+    }
+    return out + sheet.mid(last);
+}
+
+void setSheet(QWidget* w, const QString& sheet)
+{
+    const QString dark = withColours(sheet);
     w->setProperty(kDarkSheet, dark);
     w->setStyleSheet(themedSheet(dark));
 }

@@ -254,6 +254,8 @@ public:
     bool isModified() const { return graph.unsaved(); }
     /** The run's state by name: idle, running, paused, failed, stopped, finished (for tests). */
     QString runStateName() const;
+    /** Every styled widget of the tab: "<class> <name> | <its sheet of the dark design>" (for tests). */
+    QStringList styleLines() const;
     /** Nodes that carry a mark of the run (for tests). */
     int markedNodes() const { return int(runState.size()); }
 
