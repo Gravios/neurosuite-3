@@ -11,6 +11,13 @@ separate pipeline files, which `ndm_start` reads first — see
 [Pipeline files](#pipeline-files-sessionndmnpipeline); the in-YAML
 form below remains its second source.)
 
+> **Since 2026-12-11 this note is history in three places.** `ndm_start` runs the pipeline file
+> only: the in-YAML `programs:` graph and the flag mode described below are gone, and without a
+> pipeline file it stops (exit 11). `ndm_start` has no parameters of its own. The button called
+> *Apply Pipeline* below is **To Plugins list**; the main button is **Run Pipeline**. What holds
+> now: [`ndm_start`](../ndmanager-plugins/commands/ndm_start.md#the-pipeline-file) and the
+> [Pipeline tab](../ndmanager/README.md#run-pipeline-save-to-plugins-list).
+
 For the operational walkthrough, see
 [`../ndmanager/README.md` → Pipeline tab](../ndmanager/README.md#pipeline-tab--editable-node-graph).
 
@@ -254,7 +261,7 @@ fi
 | Edit graph (add/remove/connect/move, inspector edit, Clear) | Apply is highlighted; the document counts as modified until Save Pipeline |
 | Click **Apply Pipeline** | `getPrograms()` topo-sorts → `applyRequested` → `setProgramList` reorders the Plugins tab (existing pages kept, inspector edits applied, new plugins added, others kept after) |
 | Save document (Ctrl+S) | `programs:` written in Plugins-tab order, `ndm_start` first after Apply; the pipeline file is *not* written |
-| Run `ndm_start session.yaml` in the session file's directory | Bash takes the pipeline file if present, else the in-YAML list, and dispatches per-session and per-directory phases |
+| Run `ndm_start session.yaml` in the session file's directory | Bash runs the pipeline file (since 2026-12-11 there is no in-YAML fallback: without the file it stops, exit 11) |
 
 ---
 

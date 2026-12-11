@@ -1,6 +1,7 @@
 # Pipeline tab: state, and a plan for ease of use
 
-Status: **plan** (2026-12-10). Nothing in "Planned features" is built yet; "State" lists what is.
+Status: **plan** (2026-12-10; last brought up to date 2026-12-11 after pipeline audit 8). Built
+items are marked *(done ...)* in "Planned features"; section E lists the gaps that audit saw.
 
 The Pipeline tab of ndmanager edits a pipeline file (`<session>.ndm.<name>.pipeline`) that
 [`ndm_start`](../ndmanager-plugins/commands/ndm_start.md#the-pipeline-file) runs. This note records what
@@ -25,7 +26,7 @@ Checked in a window (the real binary under Xvfb, 1600 x 1000, driven by mouse an
 | A bad *Rounds* value: red field, notice, value not taken | done (`x9`) |
 | Save: same plan, the file's leading comment kept | done; `test_pipeline_designer_roundtrip.py` |
 | Release gate (no waiting run: said so in the notice bar) | done |
-| Apply Pipeline (plugins appear in the Plugins tree) | done |
+| To Plugins list, then called Apply Pipeline (plugins appear in the Plugins tree) | done |
 
 Not checked in a window: Save As, the presets, deleting nodes and edges, a release of a gate
 that is waiting (covered on the command line by `test_ndm_status.sh`).
@@ -87,7 +88,7 @@ gives the stage, the command to go on and every step's status, also as `--json`.
 |---|---|---|
 | A1 | *(done 2026-12-10; the round switch on the loop frame is not: every round has its own mark)* **Run state on the nodes.** Each node takes a mark from `ndm status --json`: done, running, waiting, failed, stale, pending. A loop node shows the round the run is in, with a round switch on the loop frame. The tab watches the `.state` and `.gates` files and refreshes. | M |
 | A2 | *(done 2026-12-10 for the stage text, the command to go on and Release gate; Run / Continue come with A3)* **Stage line** in the toolbar: the `Stage:` text of `ndm status`, and one button: *Run*, *Continue*, or *Release gate* (on the waiting gate; today it is in the inspector of whichever gate node is selected). | S |
-| A3 | **Run from the tab.** *Run* starts `ndm_start` as a process with a log pane; exit 12 is shown as "paused at gate", not as an error. | M |
+| A3 | *(done 2026-12-11: Run Pipeline, Stop, a console, the log `<session>.ndm.<name>.log`, the running node outlined, the pipeline locked while it runs)* **Run from the tab.** *Run* starts `ndm_start` as a process with a log pane; exit 12 is shown as "paused at gate", not as an error. | M |
 | A4 | **Gate → Klusters.** A waiting gate offers *Open in Klusters* for the signal base and the stage to curate (round 1: `<base>.clu.<method>.N`; round 2: the `.r1` stage). | S |
 | A5 | **Plan preview.** A panel with the unrolled steps (the table `ndm status` prints) before the first run: which step runs on which signal base in which round. | S |
 
@@ -97,7 +98,7 @@ gives the stage, the command to go on and every step's status, also as `--json`.
 |---|---|---|
 | B1 | **Templates instead of presets.** The combo lists `templates/pipelines/*.pipeline` (first comment line as tooltip); a session without a pipeline file opens on "Start from a template". The hard-coded presets go. | S |
 | B2 | *(done 2026-12-10)* **Node subtitles that tell nodes apart**: method, or profile and overrides (as `ndm status` shows), plus a round badge (`r1`, `r2`) and the node id. | S |
-| B3 | **Typed parameters.** A choice for enumerated values (`method`, `subtractionMode`, `waitFor`), a checkbox for booleans, the default as grey placeholder, the catalog's help as tooltip, and *Add parameter* from the catalog (`parametercatalog.inc` has all of this). | M |
+| B3 | *(partly, 2026-12-11: the catalog's help on hover; profiles that fill a plugin's parameters, for Detect Spikes; parameters that follow the steps before. Fields are still text: no choices, no checkboxes, no Add parameter)* **Typed parameters.** A choice for enumerated values (`method`, `subtractionMode`, `waitFor`), a checkbox for booleans, the default as grey placeholder, the catalog's help as tooltip, and *Add parameter* from the catalog (`parametercatalog.inc` has all of this). | M |
 | B4 | **Workflow lanes.** Three light bands behind the nodes (Raw `.dat`, Spike ELT, Curation rounds), named as in `doc/workflows/`; the palette gets a search field. | M |
 
 ### C. Loops and rows as tables (part 3)
@@ -120,12 +121,38 @@ gives the stage, the command to go on and every step's status, also as `--json`.
 | D5 | *(done 2026-12-10)* Follow Settings → Theme (light and dark), as the other pages do. | — |
 | D6 | **Minimap** for graphs that are small when fitted; unsaved mark in the tree entry. | S |
 
+### E. Gaps seen in pipeline audit 8 (2026-12-11)
+
+What a person setting up and following the standard path still has to do by hand, or cannot
+see. Most valuable first.
+
+| # | Feature | Why | Size |
+|---|---|---|---|
+| E1 | **Rounds made for you.** *Add a curation round* on a sort node: makes the loop, the gate, and the fiber-kit `assign` and `merge` nodes with the `rounds` profile and the per-round stage names. | The loop of the two-round path was the one thing that could not be set up from the tab without help: nothing says that round 2 needs the assign and merge nodes to take round 1's clusters, or what `cluStage` to name | M |
+| E2 | **What the next run will do**, before it does it: on Run Pipeline, the steps that will run, the ones run again because they changed, and the files they replace (a sort is kept as `.prev`, one generation). The table of A5 with a "replaces" column. | A changed parameter upstream reruns hours of work and replaces a curated sort; today the warning is one line in the stage bar | S |
+| E3 | **Run from here / only this step / up to here** on a node (context menu), instead of the whole pipeline. | Trying a threshold means running Detect and Extract, not the three steps after them | M |
+| E4 | **Time on the nodes**: how long each step took (the run already records it), how long the running one has been going, and a notification (desktop, optional sound) when the run ends, fails or reaches a gate. | Runs take hours; the person is not looking at the tab | S |
+| E5 | **From a node to its log**: selecting a node scrolls the console to that step's lines; a failed node shows its last error line in the tooltip and opens the console there. | A failure is found today by reading the console from the end | S |
+| E6 | **Why is this step stale**: the node's tooltip names the parameter (and the node) whose change made it stale, with the old and new value. | "changed" is shown; what changed is not | S |
+| E7 | **Changed values stand out** in the inspector (a mark where the value differs from the profile or the default, *Reset* per parameter, *Show changed only*). | A node holds 20 to 40 parameters; what was tuned is not visible | S |
+| E8 | **Profiles for the other plugins** (fiber-kit's shipped profiles, Extract Spikes' waveform lengths, KlustaKwik) and *Save as profile* for one's own. | One plugin has them | S |
+| E9 | **Use this pipeline for other sessions**: copy the pipeline file to sessions picked from the database, and run them one after the other (a queue with a line per session). | A pipeline file is per session; a day's recordings are several sessions | M |
+| E10 | **Disk space before the run**: what the run will write (from the recording's size and the steps), against what is free; *Remove intermediates* on the Data management page (working copies, `.prev`, stripped bases that a later round replaced). | A two-round run multiplies the recording; a full disk fails a step hours in | M |
+| E11 | **A run on another machine**: the tab shows it (the lock names the host) but can neither stop it nor read its console unless the log is on a shared disk; say which, and offer the command for that host. | Sorting runs on g7/g8, editing on a desk | S |
+
+Already in the plan and more wanted since the audit: **D1 undo** (a profile, a followed parameter
+and Clear each change many values at once, and none can be taken back), **A4 Open in Klusters**
+at a gate, **D4 check while editing** (it would have said that a node inside the loop runs once
+per round, and that an LFP step belongs after it), **B1 templates** (a new session opens on a
+lone `ndm_start`).
+
 ## Order
 
 1. **A2, A1, B2** first — built 2026-12-10 (about two sessions were planned): with `ndm status` in place they are mostly
    display, and they answer the question the person has most often in part 3: where is it,
    what do I do now.
-2. **A3, A4**: the tab then covers a whole round without a terminal.
+2. **A3** (built 2026-12-11), **A4**: the tab then covers a whole round without a terminal.
+   Then **E1, E2**: the round can be set up, and run again, without knowing the file format.
 3. **B1, B3**: setting up a new session.
 4. **D1** before any of C: the table editors change several values at once and need undo.
 5. **C1 to C4, D2 to D6, B4, A5** as they are wanted.

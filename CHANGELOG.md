@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [Design notes: what is history since ndm_start runs pipeline files only; the gaps audit 8 saw](#2026-12-10--design-notes-what-is-history-since-ndm_start-runs-pipeline-files-only-the-gaps-audit-8-saw) |
 | 2026-12-10 | [Pipeline tab: Run Pipeline asks before running with an unsaved session file](#2026-12-10--pipeline-tab-run-pipeline-asks-before-running-with-an-unsaved-session-file) |
 | 2026-12-10 | [Pipeline tab: the run log says what the exit status means](#2026-12-10--pipeline-tab-the-run-log-says-what-the-exit-status-means) |
 | 2026-12-10 | [Pipeline tab: the lock of a running pipeline also holds for plugin pages and unsaved edits](#2026-12-10--pipeline-tab-the-lock-of-a-running-pipeline-also-holds-for-plugin-pages-and-unsaved-edits) |
@@ -618,6 +619,14 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — Design notes: what is history since ndm_start runs pipeline files only; the gaps audit 8 saw
+
+- Design notes brought up to date after pipeline audit 8: `ndm-start-root.md` says at its top what
+  is history since 2026-12-11 (the in-YAML graph, the flag mode, Apply Pipeline);
+  `pipeline-tab-ux.md` marks A3 done and B3 partly done, and has a new section E: eleven feature
+  gaps the audit saw, most valuable first.
+
 
 ## 2026-12-10 — Pipeline tab: Run Pipeline asks before running with an unsaved session file
 
