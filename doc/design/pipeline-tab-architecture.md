@@ -58,7 +58,8 @@ two ends:
 `commit()` works from the difference, so an edit cannot be left out of the record by forgetting
 to describe it. An edit of the plan that was recorded **without having been announced** is
 counted and warned about: it is a way to edit that did not ask the guard. `ndmanager
---pipeline-links FILE ... model` prints the record (`model: plan=3 layout=1 unannounced=0`), and
+--pipeline-links FILE ... model` prints the record (`model: plan=3 layout=1 unannounced=0 saved=no
+marks=0 run=idle`), and
 `test_pipeline_graph_model.py` holds `unannounced` at 0 over every way to edit that can be
 driven without a window.
 
@@ -142,3 +143,13 @@ behaviour is the same.
   duplicates (six greys for text). Folding them into the palette changes the look slightly, so
   it wants a window to judge it in.
 - **`applyPending` and `editConfirmed`** are still flags of the page.
+- **The count of unannounced edits** can miss one: the guard announces before the edit, and an
+  edit path that asks the guard and then changes nothing leaves the announcement standing for
+  the next commit.
+
+## Audited (2026-12-11, pipeline audit 9)
+
+The refactor was audited with the criteria of the pipeline audits. Three faults were found and
+fixed: a run locked the window, not the session (older than the refactor; `PipelineRun::mineHere`);
+Redo was bound to one of its two usual keys; a value taken back by Undo after To Plugins list
+stayed on the plugin's page.

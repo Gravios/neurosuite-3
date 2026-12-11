@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [Design note: the audit of the Pipeline tab refactor](#2026-12-10--design-note-the-audit-of-the-pipeline-tab-refactor) |
 | 2026-12-10 | [Pipeline tab: a value taken back by Undo is pending for the Plugins list again](#2026-12-10--pipeline-tab-a-value-taken-back-by-undo-is-pending-for-the-plugins-list-again) |
 | 2026-12-10 | [Pipeline tab: Redo on Ctrl+Shift+Z and on Ctrl+Y](#2026-12-10--pipeline-tab-redo-on-ctrlshiftz-and-on-ctrly) |
 | 2026-12-10 | [Pipeline tab: a run locks the session it runs on, not the window](#2026-12-10--pipeline-tab-a-run-locks-the-session-it-runs-on-not-the-window) |
@@ -634,6 +635,12 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — Design note: the audit of the Pipeline tab refactor
+
+- `doc/design/pipeline-tab-architecture.md`: the audit of the refactor (pipeline audit 9) and
+  what it found; the `model` line as it is printed now; one more thing left to do.
+
 
 ## 2026-12-10 — Pipeline tab: a value taken back by Undo is pending for the Plugins list again
 
