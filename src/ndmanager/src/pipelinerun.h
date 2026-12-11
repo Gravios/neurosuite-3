@@ -58,8 +58,14 @@ public:
     State state() const;
 
     // ── what that allows ──
-    /** A run started by this object is still going. */
+    /** A run started by this object is still going - of whatever pipeline
+     *  file it was started on (startedOn()). */
     bool mine() const;
+    /** The pipeline file the run started here is of ("" when none is going). */
+    QString startedOn() const { return mine() ? startedFile : QString(); }
+    /** The run started here is of the session of the file now set: the
+     *  session is what a run holds, whichever of its pipelines it runs. */
+    bool mineHere() const;
     /** A run not started by this object is going on this machine. */
     bool other() const;
     /** A run is going (and not paused at a gate): the pipeline must not be edited. */
@@ -102,6 +108,7 @@ private:
     QFileSystemWatcher* runWatcher = nullptr;
     QTimer*            runRefreshTimer = nullptr;
     qint64             runPid = 0;
+    QString            startedFile;    ///< the pipeline file start() was called on
     bool               wasGoing = false;
     QString            shownLog;       ///< the log readLog() is in
     qint64             logOffset = 0;  ///< how much of it was read

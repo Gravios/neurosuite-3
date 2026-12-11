@@ -159,6 +159,19 @@ def main():
               got == {"new": ["idle"], "over": ["finished"], "failed": ["failed"], "going": ["running"],
                       "stopped": ["stopped"]}, got)
 
+        # ── a run started in this window, and the window goes on to another session ──
+        sa, sb = session("w1"), session("w2")
+        fa, fb = (os.path.join(x, "rat01.ndm.default.pipeline") for x in (sa, sb))
+        r = subprocess.run([nd, "--pipeline-links", fa, "run:nowait", "lock", "load:" + fb, "lock", "model",
+                            "set:n2.highPassHz=700", "load:" + fa, "lock", "stop"],
+                           capture_output=True, text=True, env=dict(base_env, HIPASS_SLEEP="60"), cwd=sa, timeout=240)
+        locks = [x[6:].split()[0] for x in r.stdout.splitlines() if x.startswith("lock: ")]
+        check("a run locks the session it runs on; another session opened in the same window is free "
+              "(NEGATIVE CONTROL: back on the first, locked again)",
+              r.returncode == 0 and locks == ["locked", "free", "locked"] and "run=idle" in r.stdout
+              and "refused" not in r.stdout and not os.path.exists(os.path.join(sa, "rat01.ndm.lock")),
+              r.stdout + r.stderr)
+
         # ── refusals ──
         s = session("d")
         shutil.copy(os.path.join(s, "rat01.ndm.default.pipeline"), os.path.join(s, "other.pipeline"))

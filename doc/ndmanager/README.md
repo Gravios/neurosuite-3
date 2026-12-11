@@ -792,7 +792,8 @@ file.
   The run is a process of its own: it goes on when ndmanager is closed, and the console of a
   session opened later shows the log as far as it has got. The button reads **Stop the run**
   there too, and for a run started in a terminal or by another ndmanager on this machine: Stop
-  ends that run's `ndm_start` the same way. A run on another machine is shown, not stopped. A run that pauses at a gate ends
+  ends that run's `ndm_start` the same way. A run on another machine is shown, not stopped. A run locks the session it runs on:
+  when the window goes on to another session while it runs, that one can be edited and run. A run that pauses at a gate ends
   (the line above the canvas says so): do what the gate waits for, **Release gate**, and Run
   Pipeline again. A run started in a terminal is shown by the marks and the outline too, but
   only a run started here writes the log, and only that one can be stopped from here.

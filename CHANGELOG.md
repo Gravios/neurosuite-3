@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [Pipeline tab: a run locks the session it runs on, not the window](#2026-12-10--pipeline-tab-a-run-locks-the-session-it-runs-on-not-the-window) |
 | 2026-12-10 | [Template: a fiber-kit node starts with the klusters profile](#2026-12-10--template-a-fiber-kit-node-starts-with-the-klusters-profile) |
 | 2026-12-10 | [Pipeline tab: the style sheets name their colours, one palette says what they are](#2026-12-10--pipeline-tab-the-style-sheets-name-their-colours-one-palette-says-what-they-are) |
 | 2026-12-10 | [Pipeline tab: its commands without a window as one table](#2026-12-10--pipeline-tab-its-commands-without-a-window-as-one-table) |
@@ -631,6 +632,16 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — Pipeline tab: a run locks the session it runs on, not the window
+
+- A run started from the Pipeline tab locked whatever the window showed next: with another
+  session opened while it ran, that session's pipeline could not be edited, its button read
+  Stop, and Stop would have ended the first session's run. A run now locks the session it runs
+  on (`PipelineRun::mineHere`), and how it ended is read from its own log.
+- `ndmanager --pipeline-links FILE ... load:<file>`.
+- Test: one check in `test_pipeline_run_console.py` (with its negative control).
+
 
 ## 2026-12-10 — Template: a fiber-kit node starts with the klusters profile
 

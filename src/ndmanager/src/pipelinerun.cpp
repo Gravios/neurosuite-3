@@ -175,10 +175,21 @@ bool PipelineRun::mine() const
 #endif
 }
 
+bool PipelineRun::mineHere() const
+{
+    if (!mine()) return false;
+    // the same session: the same directory and the same name before ".ndm."
+    static const QRegularExpression nameRe(QStringLiteral("^(.+)\\.ndm\\.[^.]+\\.pipeline$"));
+    const QFileInfo a(startedFile), b(pipelineFile);
+    const QRegularExpressionMatch ma = nameRe.match(a.fileName()), mb = nameRe.match(b.fileName());
+    return ma.hasMatch() && mb.hasMatch() && ma.captured(1) == mb.captured(1)
+        && a.absolutePath() == b.absolutePath();
+}
+
 bool PipelineRun::other() const
 {
 #ifdef Q_OS_UNIX
-    return !mine() && current.lockPid > 0 && ::kill(pid_t(current.lockPid), 0) == 0;
+    return !mineHere() && current.lockPid > 0 && ::kill(pid_t(current.lockPid), 0) == 0;
 #else
     return false;
 #endif
@@ -186,9 +197,11 @@ bool PipelineRun::other() const
 
 bool PipelineRun::locked() const
 {
-    // a run started here that is still going, or one that `ndm status` reports
-    // (started in a terminal).  A run paused at a gate has ended: not locked.
-    return mine() || current.stage == QLatin1String("running");
+    // a run started here, on this session, that is still going, or one that
+    // `ndm status` reports (started in a terminal).  A run paused at a gate
+    // has ended: not locked.  A run started here on another session (the
+    // window went on to another file) does not lock this one.
+    return mineHere() || current.stage == QLatin1String("running");
 }
 
 bool PipelineRun::partlyRun() const
@@ -302,6 +315,7 @@ bool PipelineRun::start(QString* error)
     qint64 pid = 0;
     if (!process.startDetached(&pid) || pid <= 0) return fail(tr("The run could not be started (bash)."));
     runPid = pid;
+    startedFile = pipelineFile;
     wasGoing = true;
     return true;
 #endif
@@ -313,7 +327,7 @@ void PipelineRun::stop()
     // to the shell around ndm_start, which passes it on (startRun's script);
     // a run that is not this window's: to its ndm_start, which ends its step
     // and releases the lock the same way
-    if (mine()) ::kill(pid_t(runPid), SIGTERM);
+    if (mineHere()) ::kill(pid_t(runPid), SIGTERM);
     else if (other()) {
         ::kill(pid_t(current.lockPid), SIGTERM);
         QTimer::singleShot(1500, this, [this]() { refresh(); });
@@ -326,9 +340,14 @@ bool PipelineRun::takeEnded(int* exitCode)
     if (!wasGoing || mine()) return false;
     wasGoing = false;
     runPid = 0;
-    // how it ended: the last line the wrapper wrote to the log
+    // how it ended: the last line the wrapper wrote to the log - of the file
+    // it was started on, which need not be the one set now
     int code = -1;
-    QFile f(logFile());
+    const QString now = pipelineFile;
+    pipelineFile = startedFile;
+    const QString log = logFile();
+    pipelineFile = now;
+    QFile f(log);
     if (f.open(QIODevice::ReadOnly)) {
         if (f.size() > 4000) f.seek(f.size() - 4000);
         static const QRegularExpression ended(QStringLiteral("ended: exit (\\d+)[^=\\n]* ===="));

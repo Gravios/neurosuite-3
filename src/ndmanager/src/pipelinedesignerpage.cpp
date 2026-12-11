@@ -1224,7 +1224,7 @@ QString PipelineDesignerPage::consoleText() const
 void PipelineDesignerPage::refreshRunButton()
 {
     if (!runBtn) return;
-    const bool going = runGoing() || otherRunGoing();
+    const bool going = run.mineHere() || run.other();     // a run of this session
     runBtn->setText(going ? tr("■  Stop the run") : tr("▶  Run Pipeline"));
     setSheet(runBtn, going
         ? "QPushButton{background:#3a1010;border:1px solid @danger;color:@danger-light;"
@@ -1261,7 +1261,8 @@ void PipelineDesignerPage::onRunTick()
 
 void PipelineDesignerPage::onRun()
 {
-    if (runGoing() || otherRunGoing()) {
+    run.setFile(currentFile);
+    if (run.mineHere() || run.other()) {
         if (QMessageBox::question(this, tr("Stop the run"),
                 tr("Stop the run?\n\nThe step that is running is ended; what it was writing is incomplete. "
                    "The steps done stay done, and Run Pipeline goes on from there."),

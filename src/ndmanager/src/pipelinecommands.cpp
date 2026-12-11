@@ -225,6 +225,13 @@ const QVector<Command>& commands()
               return kGoOn;
           } },
         // ── the file ──
+        { "load:", "load:<file>", "load another pipeline file into the tab (File > Load Pipeline)",
+          [](Context& c, const QString&, const QString& file) {
+              QString said;
+              if (!c.page.loadPipelineFile(file, &said)) return fail(said);
+              c.page.refreshRunStatus(true);
+              return kGoOn;
+          } },
         { "save:", "save:<file>", "write the graph to a pipeline file",
           [](Context& c, const QString&, const QString& file) {
               QString said;
