@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [ndmanager tables: Tab from a cell's own widget leaves the table by its neighbour](#2026-12-10--ndmanager-tables-tab-from-a-cells-own-widget-leaves-the-table-by-its-neighbour) |
 | 2026-12-10 | [ndmanager: Tab goes through each page from the top down](#2026-12-10--ndmanager-tab-goes-through-each-page-from-the-top-down) |
 | 2026-12-10 | [ndmanager --focus-audit: what the Tab key does on every page](#2026-12-10--ndmanager---focus-audit-what-the-tab-key-does-on-every-page) |
 | 2026-12-10 | [ndm_pca: dropLastChannel is off by default](#2026-12-10--ndm_pca-droplastchannel-is-off-by-default) |
@@ -592,6 +593,14 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — ndmanager tables: Tab from a cell's own widget leaves the table by its neighbour
+
+ndmanager: in a plugin's parameter table, Tab from the last row's *Status* menu
+now goes on to the Add, Remove, Move Up and Move Down buttons. It went straight
+out of the page, so those buttons could not be reached with the keyboard from
+the table.
+
 
 ## 2026-12-10 — ndmanager: Tab goes through each page from the top down
 

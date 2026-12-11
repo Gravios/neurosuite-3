@@ -5,6 +5,7 @@
 // unit that includes the header, but automoc only runs on .cpp files.
 #include "safetablewidget.h"
 
+#include <QApplication>
 #include <QHeaderView>
 #include <QPair>
 
@@ -43,4 +44,30 @@ void SafeTableWidget::closeEditor(QWidget* editor, QAbstractItemDelegate::EndEdi
     QTableWidget::closeEditor(editor, leave ? QAbstractItemDelegate::NoHint : hint);
     if (leave)
         QWidget::focusNextPrevChild(next);
+}
+
+bool SafeTableWidget::leaveTable(bool forward)
+{
+    for (QWidget* w = forward ? nextInFocusChain() : previousInFocusChain(); w && w != this;
+         w = forward ? w->nextInFocusChain() : w->previousInFocusChain()) {
+        if (isAncestorOf(w) || !(w->focusPolicy() & Qt::TabFocus) || w->focusProxy()) continue;
+        if (!w->isEnabled() || !w->isVisibleTo(window()) || w->window() != window()) continue;
+        w->setFocus(forward ? Qt::TabFocusReason : Qt::BacktabFocusReason);
+        return true;
+    }
+    return false;
+}
+
+bool SafeTableWidget::focusNextPrevChild(bool next)
+{
+    // Tab pressed in a cell's own widget (the key reaches the table through
+    // the widget's parents).  From the last or first cell, or with no cell
+    // current, the table is left for its neighbour in the Tab order, not for
+    // the cell widget's.
+    const QWidget* focused = QApplication::focusWidget();
+    if (tabKeyNavigation() && focused && focused != this && isAncestorOf(focused)
+            && state() != EditingState
+            && (!currentIndex().isValid() || atEdge(next)) && leaveTable(next))
+        return true;
+    return QTableWidget::focusNextPrevChild(next);
 }

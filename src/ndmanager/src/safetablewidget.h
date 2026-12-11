@@ -36,6 +36,11 @@ protected:
     QModelIndex moveCursor(CursorAction cursorAction, Qt::KeyboardModifiers modifiers) override;
     /** The same when Tab ends an edit in the last (or Shift+Tab in the first) cell. */
     void closeEditor(QWidget* editor, QAbstractItemDelegate::EndEditHint hint) override;
+    /** And when the focus is in a widget placed in the last (first) cell -- a
+     *  combo box set with setCellWidget.  Such a widget is at the end of the
+     *  window's Tab order, wherever the table is, so Tab from it would skip
+     *  the controls that follow the table. */
+    bool focusNextPrevChild(bool next) override;
 
     void inputMethodEvent(QInputMethodEvent *event) override
     {
@@ -56,6 +61,9 @@ private:
     /** True when the current cell is the last (@p forward) or first cell
      *  Tab visits: moving on from it would wrap around. */
     bool atEdge(bool forward);
+    /** Gives the focus to the Tab stop after (@p forward) or before the
+     *  table; false when there is none. */
+    bool leaveTable(bool forward);
 
     bool editingInProgress;
 };
