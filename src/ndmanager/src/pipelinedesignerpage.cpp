@@ -2,6 +2,7 @@
  * pipelinedesignerpage.cpp
  ***************************************************************************/
 #include "pipelinedesignerpage.h"
+#include "parametercatalog.h"
 #include "plugincategory.h"
 
 #include <QAbstractItemView>
@@ -2680,18 +2681,21 @@ void PipelineDesignerPage::populateInspector(const QString& id)
         auto* ed = new QLineEdit(pv.second);
         setSheet(ed, editStyle);
         ed->setCursorPosition(0);           // a long value shows its start, not its end
-        QString tip = pv.second;
+        // Hover help: the parameter's section of its plugin's help (the text
+        // the Plugins page shows, from the session template), then what the
+        // inspector knows about it here.
+        QString tip = paramHelpText(node->type, pv.first);
         for (const auto& t : perRound)
             if (t.first == pv.first) {
                 lbl->setText(pv.first.toUpper() + QStringLiteral(" ⟳"));
-                tip = tr("%1\nSet per round by the loop table: %2").arg(pv.second, roundValues(t.second));
+                tip += tr("\n\nSet per round by the loop table: %1").arg(roundValues(t.second));
             }
         // a parameter the plugin reads only under a setting of another one
         if (def)
             for (const NdmParamDef& pd : def->params)
                 if (pd.name == pv.first && !pd.when.isEmpty())
-                    tip += tr("\nRead when %1.").arg(ndmConditionWords(pd.when));
-        ed->setToolTip(tip);
+                    tip += tr("\n\nRead when %1.").arg(ndmConditionWords(pd.when));
+        setParamTip(ed, lbl, tip);
         ed->setProperty("baseTip", tip);
         lbl->setProperty("baseText", lbl->text());
         // a parameter that names what an earlier step wrote: when it differs
@@ -2798,6 +2802,53 @@ const QVector<NdmParamLink>& ndmParamLinks()
 #include "parameterlinks.inc"
     };
     return s_links;
+}
+
+// ── Hover help of a parameter ───────────────────────────────────────────────
+
+QString PipelineDesignerPage::paramHelpText(const QString& type, const QString& name)
+{
+    // "<name>   Mandatory; starts with 1.3", then its section of the help
+    QString status, value;
+    if (const NdmScriptDef* def = ndmScriptDef(type))
+        for (const NdmParamDef& pd : def->params)
+            if (pd.name == name) { status = pd.status; value = pd.defaultValue; }
+    QString head = name;
+    QStringList facts;
+    if (!status.isEmpty()) facts << (status == QLatin1String("Mandatory") ? tr("mandatory") : tr("optional"));
+    facts << (value.isEmpty() ? tr("a new node leaves it empty (the plugin's default)")
+                              : tr("a new node starts with %1").arg(value));
+    head += QStringLiteral("  —  ") + facts.join(QStringLiteral("; "));
+    const QString help = ParameterCatalog::help(type, name).trimmed();
+    return help.isEmpty() ? head + QStringLiteral("\n\n") + tr("(The plugin's help has no section for this parameter.)")
+                          : head + QStringLiteral("\n\n") + help;
+}
+
+void PipelineDesignerPage::setParamTip(QWidget* field, QWidget* label, const QString& text)
+{
+    // As rich text with the line breaks kept: help text names files as
+    // <session>.res.<method>.N, which a plain tooltip may take for markup.
+    // Wrapped here, at about 78 characters: the help of a parameter is one
+    // long line per paragraph, and a tooltip as wide as the screen cannot be read.
+    QStringList lines;
+    for (const QString& paragraph : text.split(QLatin1Char('\n'))) {
+        QString line;
+        for (const QString& word : paragraph.split(QLatin1Char(' '))) {
+            if (!line.isEmpty() && line.size() + 1 + word.size() > 78) {
+                lines << line;
+                line.clear();
+            }
+            line += (line.isEmpty() ? QString() : QStringLiteral(" ")) + word;
+        }
+        lines << line;
+    }
+    const QString html = QStringLiteral("<div style='white-space:pre;'>")
+                       + lines.join(QLatin1Char('\n')).toHtmlEscaped() + QStringLiteral("</div>");
+    for (QWidget* w : { field, label })
+        if (w) {
+            w->setToolTip(html);
+            w->setProperty("tipText", lines.join(QLatin1Char('\n')));     // as shown
+        }
 }
 
 // ── Profiles: named sets of values (tools/parameter_profiles.yaml) ──────────
@@ -3166,7 +3217,7 @@ bool PipelineDesignerPage::editLinked(const QString& op, QString* error)
         emit inspProfile->activated(index);
         return true;
     } else if (op.startsWith(QLatin1String("type:")) || op.startsWith(QLatin1String("take:"))
-               || op.startsWith(QLatin1String("inspect:"))) {
+               || op.startsWith(QLatin1String("inspect:")) || op.startsWith(QLatin1String("help:"))) {
         // through the inspector: a value typed into a node's field and
         // entered, the arrow of a field, or what the rows show
         const QString rest = op.mid(op.indexOf(QLatin1Char(':')) + 1);
@@ -3180,6 +3231,13 @@ bool PipelineDesignerPage::editLinked(const QString& op, QString* error)
             if (n.id == id)
                 for (int i = 0; i < n.params.size() && i < paramEdits.size(); ++i)
                     if (n.params[i].first == name) row = i;
+        if (op.startsWith(QLatin1String("help:"))) {
+            // the hover help of the parameter's field, as text
+            if (row < 0) return fail(tr("%1: no such parameter").arg(op));
+            if (error) *error += QStringLiteral("help: ") + paramEdits[row]->property("tipText").toString()
+                                     .replace(QLatin1Char('\n'), QStringLiteral("\nhelp: ")) + QLatin1Char('\n');
+            return true;
+        }
         if (op.startsWith(QLatin1String("inspect:"))) {
             if (inspProfile && error)
                 *error += QStringLiteral("profile: %1 %2\n").arg(id, inspProfile->currentText());
@@ -3190,7 +3248,7 @@ bool PipelineDesignerPage::editLinked(const QString& op, QString* error)
                             *error += QStringLiteral("row: %1 %2 | %3 | arrow %4 | %5\n")
                                 .arg(id, paramLabels[i]->text(), paramEdits[i]->text(),
                                      linkActions[i]->isVisible() ? QStringLiteral("shown") : QStringLiteral("hidden"),
-                                     paramLabels[i]->toolTip());
+                                     paramLabels[i]->property("linkTip").toString());
             return true;
         }
         if (row < 0) return fail(tr("%1: no such parameter").arg(op));
@@ -3261,8 +3319,8 @@ void PipelineDesignerPage::refreshLinkMarks()
         }
         paramLabels[i]->setText(paramLabels[i]->property("baseText").toString() + mark);
         const QString base = ed->property("baseTip").toString();
-        ed->setToolTip(tip.isEmpty() ? base : base + QLatin1Char('\n') + tip);
-        paramLabels[i]->setToolTip(tip);
+        setParamTip(ed, paramLabels[i], tip.isEmpty() ? base : base + QStringLiteral("\n\n") + tip);
+        paramLabels[i]->setProperty("linkTip", tip);
         // an empty field is the plugin's default: shown, faintly, while that
         // is what the steps before give
         ed->setPlaceholderText(st.kind == NdmLinkState::Follows ? st.value : QString());

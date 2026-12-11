@@ -137,6 +137,7 @@ int main(int argc, char **argv)
                        << "                          vertical:on|off (the Top-down switch)\n"
                        << "                          snap:on|off  move:<node>=<x>,<y> (Snap, and a drag)\n"
                        << "                          profile:<node>=<name> (the inspector's Profile)\n"
+                       << "                          help:<node>.<param> (a field's hover help)\n"
                        << "  --data-management file [action ...]  the Data management page without a window:\n"
                        << "                          the session's directory structure, then each action\n"
                        << "                          (show, preview:<layout>, migrate:<layout>, preview-sync,\n"

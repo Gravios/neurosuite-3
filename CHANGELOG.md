@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [Pipeline tab: hover help for the parameters in the inspector](#2026-12-10--pipeline-tab-hover-help-for-the-parameters-in-the-inspector) |
 | 2026-12-10 | [Template: help text for the ndm_fiber-kit block](#2026-12-10--template-help-text-for-the-ndm_fiber-kit-block) |
 | 2026-12-10 | [ndmanager: a Data management page (the session's directory structure)](#2026-12-10--ndmanager-a-data-management-page-the-sessions-directory-structure) |
 | 2026-12-10 | [ndmanager: no crash when the Pipeline tab closes while ndm status is asked](#2026-12-10--ndmanager-no-crash-when-the-pipeline-tab-closes-while-ndm-status-is-asked) |
@@ -609,6 +610,18 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — Pipeline tab: hover help for the parameters in the inspector
+
+The Pipeline tab's inspector shows help for a parameter on hover.
+
+- Resting the pointer on a parameter's name or field shows whether it is mandatory, what a new
+  node starts with, and its section of the plugin's help, wrapped to a readable width.
+- Under it, where they apply: the condition the parameter is read under, what the loop table sets
+  for it per round, and the earlier step it follows.
+- `ndmanager --pipeline-links` takes `help:<node>.<param>` and prints that text.
+- Test: `test_pipeline_parameter_help.py` (every palette parameter has help).
+
 
 ## 2026-12-10 — Template: help text for the ndm_fiber-kit block
 

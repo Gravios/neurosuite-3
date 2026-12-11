@@ -601,6 +601,11 @@ node and the next time ndmanager starts. *Release gate* stays visible whatever i
 which is the plugin's default. A node of a pipeline file saved before its plugin had a parameter is
 offered that parameter too, empty; loading and saving such a file does not change it.
 
+**Hover help.** Resting the pointer on a parameter's name or field shows what it is: whether it
+is mandatory, what a new node starts with, and its section of the plugin's help (the text the
+Plugins page shows). Under it: the condition it is read under, what the loop table sets for it,
+and the step it follows, where these apply.
+
 #### Profiles
 
 Some parameters belong together: the detection method, its threshold and the options of its

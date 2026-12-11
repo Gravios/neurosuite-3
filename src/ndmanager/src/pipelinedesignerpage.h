@@ -676,6 +676,11 @@ private:
     QLabel* inspHiddenNote = nullptr;
     /** Per parameter row of the inspector: its label, and the "take the
      *  value of the step before" action of a linked parameter (else null). */
+    /** The hover help of a parameter: its status and starting value, then its
+     *  section of the plugin's help (ParameterCatalog). */
+    static QString paramHelpText(const QString& type, const QString& name);
+    /** Set a parameter's hover help on its field and its label. */
+    static void setParamTip(QWidget* field, QWidget* label, const QString& text);
     /** The inspector's Profile drop-down (null: the plugin has no profiles). */
     QComboBox* inspProfile = nullptr;
     /** The profile whose every value the node has, or "". */
