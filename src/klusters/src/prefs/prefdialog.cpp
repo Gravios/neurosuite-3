@@ -107,12 +107,8 @@ PrefDialog::PrefDialog(QWidget *parent, int nbChannels, const PluginRegistry* pl
     QHBoxLayout* themeRow = new QHBoxLayout;
     QLabel* themeLabel = new QLabel(tr("Theme:"), appearance);
     themeCombo = new QComboBox(appearance);
-    themeCombo->addItem(neurosuite::themeDisplayName(neurosuite::Theme::System),
-                        static_cast<int>(neurosuite::Theme::System));
-    themeCombo->addItem(neurosuite::themeDisplayName(neurosuite::Theme::Light),
-                        static_cast<int>(neurosuite::Theme::Light));
-    themeCombo->addItem(neurosuite::themeDisplayName(neurosuite::Theme::Dark),
-                        static_cast<int>(neurosuite::Theme::Dark));
+    for (const neurosuite::Theme t : neurosuite::allThemes())
+        themeCombo->addItem(neurosuite::themeDisplayName(t), static_cast<int>(t));
     themeRow->addWidget(themeLabel);
     themeRow->addWidget(themeCombo);
     themeRow->addStretch(1);

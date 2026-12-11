@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [Themes: ns3-cold, the Pipeline tab's colours for ndmanager, Klusters and NeuroScope](#2026-12-10--themes-ns3-cold-the-pipeline-tabs-colours-for-ndmanager-klusters-and-neuroscope) |
 | 2026-12-10 | [Docs: the Pipeline tab's notes brought up to date with the day's additions](#2026-12-10--docs-the-pipeline-tabs-notes-brought-up-to-date-with-the-days-additions) |
 | 2026-12-10 | [INSTALL: fiber-kit from GitHub, not PyPI; conda run without holding back output](#2026-12-10--install-fiber-kit-from-github-not-pypi-conda-run-without-holding-back-output) |
 | 2026-12-10 | [Pipeline tab: round badges on a loop to view and edit each round's values](#2026-12-10--pipeline-tab-round-badges-on-a-loop-to-view-and-edit-each-rounds-values) |
@@ -645,6 +646,25 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — Themes: ns3-cold, the Pipeline tab's colours for ndmanager, Klusters and NeuroScope
+
+A fourth suite-wide theme, **ns3-cold**: the dark blue-grey design of ndmanager's Pipeline tab for
+ndmanager, Klusters and NeuroScope. Chosen like the others (ndmanager: Settings → Theme; Klusters and
+NeuroScope: Preferences → Appearance), shared by the three programs, stored as `theme=ns3-cold`.
+
+- The palette is the tab's: panel `#0d1117`, fields `#0a0f18`, bars `#0f1826`, buttons `#131e2d`,
+  lines `#1e2736` / `#2a3650`, text `#cbd5e1`, captions `#4a6080`, accent `#4a9eff`.
+- A small application style sheet adds what a palette cannot: the thin borders and 3 px corners of
+  buttons, fields, text boxes and lists, the accent on focus, the slim scroll bars, the tooltips.
+  Combo boxes and spin boxes are left to the style (a border there drops their arrows). Another
+  theme removes the sheet again.
+- The Pipeline tab draws its dark design under it (`isDark(Ns3Cold)` is true).
+- The views' own background (Klusters and NeuroScope, *Background color*) stays a setting of its own.
+- `neurosuite::allThemes()` lists the themes; the three pickers are built from it.
+- Docs: the settings tables of `doc/ndmanager/README.md`, `doc/klusters/README.md`, `doc/neuroscope/README.md`.
+- Test: `theme_test` (14 more checks; NEGATIVE CONTROL: Dark after ns3-cold leaves no style sheet and not its colours).
+
 
 ## 2026-12-10 — Docs: the Pipeline tab's notes brought up to date with the day's additions
 

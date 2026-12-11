@@ -420,7 +420,7 @@ neuroscope:
 |---|---|
 | General | Background color; palette tab labels; *Align events at* / *Align units at … % of the view*; *Use white background when printing* |
 | Defaults | *Channels*: acquisition defaults (channels, sampling rates, resolution, offset, voltage range, amplification, screen gain, trace background image); *Units*: default waveform samples and peak index; *Positions*: video defaults |
-| Appearance | Theme (System / Light / Dark) — applies to all NeuroSuite programs |
+| Appearance | Theme (System / Light / Dark / ns3-cold, the blue-grey colours of ndmanager's Pipeline tab) — applies to all NeuroSuite programs |
 | Input | Keyboard and mouse bindings, with named keymap layouts |
 
 ---

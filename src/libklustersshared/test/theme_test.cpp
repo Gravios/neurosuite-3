@@ -69,9 +69,37 @@ int main(int argc, char** argv)
         chk(std::abs(hl - hlt) > 60.0, "light: highlighted text contrasts highlight");
     }
 
+    // ns3-cold: the Pipeline tab's colours for the whole suite.
+    chk(themeFromString("ns3-cold") == Theme::Ns3Cold, "parse ns3-cold");
+    chk(themeToString(Theme::Ns3Cold) == "ns3-cold", "emit ns3-cold token");
+    chk(allThemes().size() == 4 && allThemes().contains(Theme::Ns3Cold), "allThemes offers ns3-cold");
+    applyTheme(Theme::Ns3Cold);
+    chk(isDark(Theme::Ns3Cold), "isDark(Ns3Cold): the Pipeline tab draws its dark design");
+    chk(currentTheme() == Theme::Ns3Cold, "currentTheme tracks ns3-cold");
+    {
+        const QPalette c = app.palette();
+        chk(c.color(QPalette::Window) == QColor("#0d1117"), "ns3-cold: window is the Pipeline tab's panel colour");
+        chk(c.color(QPalette::Base) == QColor("#0a0f18"), "ns3-cold: base is its field colour");
+        chk(c.color(QPalette::Link) == QColor("#4a9eff"), "ns3-cold: link is its accent");
+        const QColor w = c.color(QPalette::Window);
+        chk(w.blue() > w.red(), "ns3-cold: the ground is blue-grey (cold), not neutral");
+        chk(lum(c.color(QPalette::WindowText)) > 128.0, "ns3-cold: window text is light");
+        chk(lum(c.color(QPalette::ButtonText)) > 128.0, "ns3-cold: button text is light");
+        const double dis = lum(c.color(QPalette::Disabled, QPalette::Text));
+        chk(dis > lum(w) && dis < lum(c.color(QPalette::Text)), "ns3-cold: disabled text sits between bg and text");
+        chk(app.styleSheet().contains("QPushButton") && app.styleSheet().contains("#4a9eff"),
+            "ns3-cold: the style sheet is installed");
+    }
+    // NEGATIVE CONTROL: another theme takes the style sheet and the colours away again
+    applyTheme(Theme::Dark);
+    chk(app.styleSheet().isEmpty(), "dark after ns3-cold: no style sheet left");
+    chk(app.palette().color(QPalette::Window) != QColor("#0d1117"), "dark after ns3-cold: the plain dark palette");
+
     // Preference persistence (shared settings scope).
     saveThemePreference(Theme::Dark);
     chk(loadThemePreference() == Theme::Dark, "persist/load dark");
+    saveThemePreference(Theme::Ns3Cold);
+    chk(loadThemePreference() == Theme::Ns3Cold, "persist/load ns3-cold");
     saveThemePreference(Theme::System);
     chk(loadThemePreference() == Theme::System, "persist/load system");
 

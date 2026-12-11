@@ -121,7 +121,80 @@ QPalette buildPalette(bool dark)
     return p;
 }
 
+// ns3-cold: the colours of ndmanager's Pipeline tab (ndmanager/src/pipelinetheme.cpp
+// names them: panel, field, bar, raised, line, line-strong, accent ...).
+QPalette buildNs3ColdPalette()
+{
+    const QColor panel("#0d1117"), field("#0a0f18"), bar("#0f1826"), raised("#131e2d"),
+        line("#1e2736"), lineStrong("#2a3650"), text("#cbd5e1"), textButton("#94a3b8"),
+        caption("#4a6080"), heading("#4a5568"), accent("#4a9eff"), selection("#1e4a80"),
+        bright("#e2e8f0"), danger("#ef4444");
+    QPalette p;
+    p.setColor(QPalette::Window,          panel);
+    p.setColor(QPalette::WindowText,      text);
+    p.setColor(QPalette::Base,            field);
+    p.setColor(QPalette::AlternateBase,   bar);
+    p.setColor(QPalette::ToolTipBase,     raised);
+    p.setColor(QPalette::ToolTipText,     text);
+    p.setColor(QPalette::Text,            text);
+    p.setColor(QPalette::Button,          raised);
+    p.setColor(QPalette::ButtonText,      textButton);
+    p.setColor(QPalette::BrightText,      danger);
+    p.setColor(QPalette::Link,            accent);
+    p.setColor(QPalette::LinkVisited,     QColor("#7bc8ff"));
+    p.setColor(QPalette::Highlight,       selection);
+    p.setColor(QPalette::HighlightedText, bright);
+    p.setColor(QPalette::PlaceholderText, caption);
+    // Fusion's bevels and frames
+    p.setColor(QPalette::Light,    lineStrong);
+    p.setColor(QPalette::Midlight, line);
+    p.setColor(QPalette::Mid,      QColor("#1a2433"));
+    p.setColor(QPalette::Dark,     QColor("#080c12"));
+    p.setColor(QPalette::Shadow,   QColor("#000000"));
+#if QT_VERSION >= QT_VERSION_CHECK(6, 6, 0)
+    p.setColor(QPalette::Accent,   accent);
+#endif
+    p.setColor(QPalette::Disabled, QPalette::WindowText,      heading);
+    p.setColor(QPalette::Disabled, QPalette::Text,            heading);
+    p.setColor(QPalette::Disabled, QPalette::ButtonText,      heading);
+    p.setColor(QPalette::Disabled, QPalette::Highlight,       line);
+    p.setColor(QPalette::Disabled, QPalette::HighlightedText, textButton);
+    return p;
+}
+
+// What the palette alone cannot give: the Pipeline tab's thin borders (also
+// round text boxes and lists, which the dark ground would otherwise hide), the
+// rounded corners, the accent on focus.  Kept to widgets a style sheet does not
+// take apart (no combo boxes or spin boxes: a border there drops their arrows).
+const char* const kNs3ColdSheet =
+    "QPushButton{background:#131e2d;color:#94a3b8;border:1px solid #2a3650;border-radius:3px;"
+    "padding:3px 10px;}"
+    "QPushButton:hover{background:#1a2740;color:#cbd5e1;}"
+    "QPushButton:pressed,QPushButton:checked{background:#143060;border-color:#4a9eff;color:#e2e8f0;}"
+    "QPushButton:default{background:#0d2240;border-color:#4a9eff;color:#7bc8ff;}"
+    "QPushButton:focus{border-color:#4a9eff;}"
+    "QPushButton:disabled{color:#4a5568;border-color:#1e2736;background:#0f1826;}"
+    "QLineEdit{background:#0a0f18;color:#cbd5e1;border:1px solid #1e2736;border-radius:3px;"
+    "padding:2px 4px;selection-background-color:#1e4a80;}"
+    "QLineEdit:focus{border-color:#4a9eff;}"
+    "QLineEdit:disabled{color:#4a5568;}"
+    "QTextEdit,QPlainTextEdit,QListView,QTreeView,QTableView{border:1px solid #1e2736;border-radius:3px;}"
+    "QTextEdit:focus,QPlainTextEdit:focus,QListView:focus,QTreeView:focus,QTableView:focus{border-color:#2a3650;}"
+    "QToolTip{background:#131e2d;color:#cbd5e1;border:1px solid #2a3650;padding:3px;}"
+    "QScrollBar:vertical{background:#0d1117;width:10px;margin:0;}"
+    "QScrollBar:horizontal{background:#0d1117;height:10px;margin:0;}"
+    "QScrollBar::handle:vertical{background:#2a3650;border-radius:4px;min-height:24px;margin:1px;}"
+    "QScrollBar::handle:horizontal{background:#2a3650;border-radius:4px;min-width:24px;margin:1px;}"
+    "QScrollBar::handle:hover{background:#4a6080;}"
+    "QScrollBar::add-line,QScrollBar::sub-line{width:0;height:0;}"
+    "QScrollBar::add-page,QScrollBar::sub-page{background:none;}";
+
 } // namespace
+
+QList<Theme> allThemes()
+{
+    return { Theme::System, Theme::Light, Theme::Dark, Theme::Ns3Cold };
+}
 
 bool systemIsDark()
 {
@@ -137,6 +210,7 @@ bool isDark(Theme theme)
 {
     switch (theme) {
         case Theme::Dark:  return true;
+        case Theme::Ns3Cold: return true;
         case Theme::Light: return false;
         case Theme::System:
         default:           return systemIsDark();
@@ -150,7 +224,9 @@ void applyTheme(Theme theme)
     // Fusion honours a custom QPalette uniformly across platforms, where the
     // native styles may ignore it (notably for dark mode).
     QApplication::setStyle(QStyleFactory::create(QStringLiteral("Fusion")));
-    QApplication::setPalette(buildPalette(dark));
+    QApplication::setPalette(theme == Theme::Ns3Cold ? buildNs3ColdPalette() : buildPalette(dark));
+    // the style sheet is the theme's alone: another theme takes it away again
+    qApp->setStyleSheet(theme == Theme::Ns3Cold ? QString::fromLatin1(kNs3ColdSheet) : QString());
     g_current = theme;
 }
 
@@ -164,6 +240,7 @@ QString themeToString(Theme theme)
     switch (theme) {
         case Theme::Light: return QStringLiteral("light");
         case Theme::Dark:  return QStringLiteral("dark");
+        case Theme::Ns3Cold: return QStringLiteral("ns3-cold");
         case Theme::System:
         default:           return QStringLiteral("system");
     }
@@ -174,6 +251,7 @@ Theme themeFromString(const QString& token)
     const QString t = token.trimmed().toLower();
     if (t == QLatin1String("light")) return Theme::Light;
     if (t == QLatin1String("dark"))  return Theme::Dark;
+    if (t == QLatin1String("ns3-cold")) return Theme::Ns3Cold;
     return Theme::System;
 }
 
@@ -182,6 +260,7 @@ QString themeDisplayName(Theme theme)
     switch (theme) {
         case Theme::Light: return QCoreApplication::translate("neurosuite::Theme", "Light");
         case Theme::Dark:  return QCoreApplication::translate("neurosuite::Theme", "Dark");
+        case Theme::Ns3Cold: return QCoreApplication::translate("neurosuite::Theme", "ns3-cold");
         case Theme::System:
         default:           return QCoreApplication::translate("neurosuite::Theme", "Match system");
     }

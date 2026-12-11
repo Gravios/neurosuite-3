@@ -23,13 +23,20 @@
 
 #include "libklustersshared_export.h"
 
+#include <QList>
 #include <QString>
 
 namespace neurosuite {
 
-/** The three user-selectable appearances. System follows the OS where that can
- * be determined, falling back to the desktop's startup palette otherwise. */
-enum class Theme { System = 0, Light = 1, Dark = 2 };
+/** The user-selectable appearances. System follows the OS where that can
+ * be determined, falling back to the desktop's startup palette otherwise.
+ * Ns3Cold is the dark, blue-grey look of ndmanager's Pipeline tab for the whole
+ * suite: its palette, and a small style sheet for buttons, fields, tooltips and
+ * scroll bars (token "ns3-cold"). */
+enum class Theme { System = 0, Light = 1, Dark = 2, Ns3Cold = 3 };
+
+/** Every theme, in the order a menu or a combo box offers them. */
+KLUSTERSSHARED_EXPORT QList<Theme> allThemes();
 
 /** True when the operating system is currently using a dark appearance
  * (best effort: Qt's colour scheme on Qt >= 6.5, else the startup palette
@@ -47,7 +54,7 @@ KLUSTERSSHARED_EXPORT void applyTheme(Theme theme);
 /** The theme last passed to applyTheme() (defaults to System). */
 KLUSTERSSHARED_EXPORT Theme currentTheme();
 
-/** Stable tokens ("system"/"light"/"dark") for settings and command lines. */
+/** Stable tokens ("system"/"light"/"dark"/"ns3-cold") for settings and command lines. */
 KLUSTERSSHARED_EXPORT QString themeToString(Theme theme);
 KLUSTERSSHARED_EXPORT Theme   themeFromString(const QString& token);
 

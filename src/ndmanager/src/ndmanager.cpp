@@ -270,9 +270,7 @@ void ndManager::setupActions()
     QActionGroup* themeGroup = new QActionGroup(this);
     themeGroup->setExclusive(true);
     const neurosuite::Theme currentTheme = neurosuite::loadThemePreference();
-    const neurosuite::Theme themeChoices[] = {
-        neurosuite::Theme::System, neurosuite::Theme::Light, neurosuite::Theme::Dark };
-    for (const neurosuite::Theme t : themeChoices) {
+    for (const neurosuite::Theme t : neurosuite::allThemes()) {
         QAction* themeAction = themeMenu->addAction(neurosuite::themeDisplayName(t));
         themeAction->setCheckable(true);
         themeAction->setActionGroup(themeGroup);

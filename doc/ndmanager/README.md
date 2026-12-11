@@ -107,7 +107,7 @@ Quit key.
 | Entry | What it does |
 |---|---|
 | Expert Mode | Shows the Files, Probes, Anatomical Groups and Spike Groups pages, the NeuroScope Channel Colors and Channel Offsets tabs, and lets you add, remove and reorder plugin parameters. On by default; the choice is kept between runs. Switching it reopens the document (unsaved changes are offered for saving first). |
-| Theme | System, Light or Dark, shared by all NeuroSuite programs |
+| Theme | System, Light, Dark or ns3-cold (the Pipeline tab's blue-grey colours for the whole program), shared by all NeuroSuite programs |
 | Show Main Toolbar / Show StatusBar | Show or hide them |
 
 **Help** — **Handbook** (F1) opens this manual; **About** shows the program's credits.
@@ -556,7 +556,8 @@ It needs `ndm_pipeline.py` on `PATH` (as the save check does); without it there 
 choice is shared by Klusters, NeuroScope and ndmanager), like every other page, and changes with
 it while it is open. The tab's colours are defined once, for the dark theme; the light ones are
 derived from them (same hue, mirrored lightness), so a node's category colour is the same hue in
-both.
+both. Under **ns3-cold** the tab looks as under *Dark*, and the rest of the programs take its
+colours: the panel, field and button grounds, the thin borders and the blue accent on focus.
 
 **The view.** A pipeline file opens with the whole graph on the canvas (zoomed out as far as
 needed, never in beyond 100 %), and stays fitted when the window is resized until you move the

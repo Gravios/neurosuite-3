@@ -2544,7 +2544,7 @@ described by its tooltip.
 
 | Group | Page | What it sets |
 |---|---|---|
-| General | Appearance | Light, dark or system theme, shared by all NeuroSuite programs |
+| General | Appearance | Light, dark, system or ns3-cold theme (the blue-grey colours of ndmanager's Pipeline tab), shared by all NeuroSuite programs |
 | | Session | Autosave interval, undo steps, re-extracting waveforms on save, the curation log |
 | | Input | Keyboard and mouse bindings, keymap layouts |
 | | Radial menu | The right-click wheel |
