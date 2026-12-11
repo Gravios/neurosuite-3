@@ -7,6 +7,9 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  ***************************************************************************/
 #include "pipelineinspector.h"
+
+#include <QCompleter>
+#include <QMenu>
 #include "parametercatalog.h"
 #include "plugincategory.h"
 #include "pipelinetheme.h"
@@ -439,6 +442,26 @@ void PipelineInspector::inspect(const QString& id)
         lbl->setProperty("baseText", lbl->text());
         // a parameter that names what an earlier step wrote: when it differs
         // from what that step gives, an arrow in the field takes its value
+        // a parameter with choices: a list button in the field, and completion
+        if (const NdmParamChoices* choice = ndmParamChoice(node->type, pv.first)) {
+            QAction* list = ed->addAction(style()->standardIcon(QStyle::SP_TitleBarUnshadeButton), QLineEdit::TrailingPosition);
+            list->setObjectName(QStringLiteral("choices_") + pv.first);
+            list->setToolTip(tr("Choose from the list: %1").arg(choice->about));
+            auto* completer = new QCompleter(choice->values, ed);
+            completer->setCaseSensitivity(Qt::CaseInsensitive);
+            ed->setCompleter(completer);
+            connect(list, &QAction::triggered, ed, [this, ed, choice]() {
+                QMenu menu(ed);
+                for (const QString& v : ndmChoiceValues(*choice)) {
+                    QAction* a = menu.addAction(v.isEmpty() ? tr("(empty: the plugin's default)") : v);
+                    a->setCheckable(true);
+                    a->setChecked(v == ed->text());
+                    a->setData(v);
+                }
+                if (QAction* chosen = menu.exec(ed->mapToGlobal(QPoint(ed->width() - 4, ed->height()))))
+                    chooseInField(ed, chosen->data().toString());
+            });
+        }
         QAction* take = nullptr;
         if (ndmParamLink(node->type, pv.first)) {
             take = ed->addAction(style()->standardIcon(QStyle::SP_ArrowBack), QLineEdit::TrailingPosition);
@@ -820,6 +843,32 @@ QStringList PipelineInspector::linkRows() const
                             linkActions[i]->isVisible() ? QStringLiteral("shown") : QStringLiteral("hidden"),
                             paramLabels[i]->property("linkTip").toString());
     return out;
+}
+
+void PipelineInspector::chooseInField(QLineEdit* ed, const QString& value)
+{
+    // as if typed and entered: the page takes it (asking the guard) or puts the field back
+    if (ed->text() == value) return;
+    ed->setText(value);
+    ed->setCursorPosition(0);
+    emit ed->editingFinished();
+}
+
+QStringList PipelineInspector::choicesOf(int row, bool* asked) const
+{
+    if (asked) *asked = false;
+    for (const PipelineNode& n : graph->nodes)
+        if (n.id == inspectedId && row >= 0 && row < n.params.size())
+            if (const NdmParamChoices* c = ndmParamChoice(n.type, n.params[row].first)) return ndmChoiceValues(*c, asked);
+    return {};
+}
+
+bool PipelineInspector::pickChoice(int row, const QString& value)
+{
+    // the list's entry chosen: only a value the list offers
+    if (row < 0 || row >= paramEdits.size() || !choicesOf(row).contains(value)) return false;
+    chooseInField(paramEdits[row], value);
+    return true;
 }
 
 bool PipelineInspector::hasProfiles() const { return inspProfile != nullptr; }

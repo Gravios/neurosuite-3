@@ -84,6 +84,22 @@ struct NdmParamProfile {
 
 const QVector<NdmParamProfile>& ndmParamProfiles();
 
+/** The values a parameter can take, offered in the inspector (a list in its
+ *  field); tools/parameter_choices.yaml.  `command`, when given, is asked for
+ *  the values (one per output line) the first time they are wanted. */
+struct NdmParamChoices {
+    QString     type;       ///< "ndm_fiber-kit"
+    QString     param;      ///< "profile"
+    QStringList values;     ///< the values when the command is not given or fails
+    QStringList command;    ///< program and arguments ("fk list profiles --names"); empty = none
+    QString     about;      ///< what the list is
+};
+const QVector<NdmParamChoices>& ndmParamChoices();
+const NdmParamChoices* ndmParamChoice(const QString& type, const QString& param);
+/** The values to offer: the command's output lines (asked once per run of
+ *  ndmanager, at most 5 s), else `values`.  @p asked: whether the command gave them. */
+QStringList ndmChoiceValues(const NdmParamChoices& c, bool* asked = nullptr);
+
 const QVector<NdmParamLink>& ndmParamLinks();
 const NdmParamLink* ndmParamLink(const QString& type, const QString& param);
 

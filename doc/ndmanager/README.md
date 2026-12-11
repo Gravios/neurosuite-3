@@ -624,6 +624,19 @@ Every value of every profile: [parameter-profiles.md](parameter-profiles.md). Th
 listed in `src/ndmanager/tools/parameter_profiles.yaml`; a profile is a set of values, not a
 parameter, and nothing of it is saved but the values.
 
+#### Parameters with a list of values
+
+A parameter that takes one of a few values has a list button at the end of its field, and typing
+in the field completes those values. Another value can still be typed: the fiber-kit node's
+**profile** lists fiber-kit's profiles (`klusters`, `best`, `cluster`, `rounds`, ...), and a
+path to a profile file of your own is taken as it is. That list is asked from the installed
+fiber-kit (`fk list profiles --names`) when it is first opened, so a profile a newer fiber-kit
+ships appears without a new ndmanager; without `fk` on `PATH` the list of the file stands.
+Choosing an entry is an edit like typing it: refused while the pipeline runs, undone by Undo.
+
+The lists are in `src/ndmanager/tools/parameter_choices.yaml`; every one:
+[parameter-choices.md](parameter-choices.md).
+
 #### Parameters that depend on others
 
 Some parameters are read only under a setting of another one: the Butterworth corners when

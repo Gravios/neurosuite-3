@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [Pipeline tab: parameters with a list of values; the fiber-kit profile lists fiber-kit's profiles](#2026-12-10--pipeline-tab-parameters-with-a-list-of-values-the-fiber-kit-profile-lists-fiber-kits-profiles) |
 | 2026-12-10 | [Template: the fiber-kit node's help names every profile, cluster among them](#2026-12-10--template-the-fiber-kit-nodes-help-names-every-profile-cluster-among-them) |
 | 2026-12-10 | [INSTALL: one conda environment for the Python steps and fiber-kit](#2026-12-10--install-one-conda-environment-for-the-python-steps-and-fiber-kit) |
 | 2026-12-10 | [process_decomposecollisions: the leftover Python version is removed](#2026-12-10--process_decomposecollisions-the-leftover-python-version-is-removed) |
@@ -641,6 +642,19 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — Pipeline tab: parameters with a list of values; the fiber-kit profile lists fiber-kit's profiles
+
+- **Parameters with a list of values** in the Pipeline tab's inspector: a list button at the end
+  of the field, and completion while typing; another value can still be typed. The first is the
+  fiber-kit node's **profile**: fiber-kit's profiles, asked from the installed fiber-kit
+  (`fk list profiles --names`) when the list is first opened, so a profile a newer fiber-kit ships
+  appears without a new ndmanager; without `fk` on `PATH`, the file's list. A path is still taken.
+- The lists are in `src/ndmanager/tools/parameter_choices.yaml` (generated:
+  `parameterchoices.inc`, `doc/ndmanager/parameter-choices.md`).
+- `ndmanager --pipeline-links FILE ... choices:<node>.<param> | pick:<node>.<param>=<value>`.
+- Test: `test_parameter_choices.py` (10 checks, 4 of them negative controls).
+
 
 ## 2026-12-10 — Template: the fiber-kit node's help names every profile, cluster among them
 

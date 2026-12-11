@@ -1681,7 +1681,8 @@ bool PipelineDesignerPage::editLinked(const QString& op, QString* error)
         if (!inspector->chooseProfile(at[1])) return fail(tr("%1: no such profile for this node").arg(op));
         return true;
     } else if (op.startsWith(QLatin1String("type:")) || op.startsWith(QLatin1String("take:"))
-               || op.startsWith(QLatin1String("inspect:")) || op.startsWith(QLatin1String("help:"))) {
+               || op.startsWith(QLatin1String("inspect:")) || op.startsWith(QLatin1String("help:"))
+               || op.startsWith(QLatin1String("choices:")) || op.startsWith(QLatin1String("pick:"))) {
         // through the inspector: a value typed into a node's field and
         // entered, the arrow of a field, or what the rows show
         const QString rest = op.mid(op.indexOf(QLatin1Char(':')) + 1);
@@ -1698,6 +1699,16 @@ bool PipelineDesignerPage::editLinked(const QString& op, QString* error)
                                      .replace(QLatin1Char('\n'), QStringLiteral("\nhelp: ")) + QLatin1Char('\n');
             return true;
         }
+        if (op.startsWith(QLatin1String("choices:"))) {
+            // what the list of the field offers, and where it came from
+            if (row < 0) return fail(tr("%1: no such parameter").arg(op));
+            bool asked = false;
+            const QStringList values = inspector->choicesOf(row, &asked);
+            if (values.isEmpty()) return fail(tr("%1: the field has no list").arg(op));
+            if (error) *error += QStringLiteral("choices: %1 (%2)\n")
+                                     .arg(values.join(QLatin1Char(' ')), asked ? QStringLiteral("asked") : QStringLiteral("listed"));
+            return true;
+        }
         if (op.startsWith(QLatin1String("inspect:"))) {
             if (inspector->hasProfiles() && error)
                 *error += QStringLiteral("profile: %1 %2\n").arg(id, inspector->profileText());
@@ -1711,6 +1722,9 @@ bool PipelineDesignerPage::editLinked(const QString& op, QString* error)
         if (op.startsWith(QLatin1String("type:"))) {
             if (eq < 0) return fail(tr("%1: type:<node>.<parameter>=<value>").arg(op));
             inspector->typeValue(row, rest.mid(eq + 1));
+        } else if (op.startsWith(QLatin1String("pick:"))) {
+            if (eq < 0 || !inspector->pickChoice(row, rest.mid(eq + 1)))
+                return fail(tr("%1: not a value of the field's list").arg(op));
         } else {
             if (!inspector->takeArrow(row)) return fail(tr("%1: no arrow in this field").arg(op));
         }

@@ -1,0 +1,23 @@
+# The values a parameter of a plugin can take, offered in the Pipeline tab's
+# inspector: a list button in the parameter's field opens them, and typing in
+# the field completes them.  Another value can still be typed (a path, say).
+#
+#   <plugin>:
+#     <parameter>:
+#       values: [..]       the values, in the order they are offered
+#       from:   [command]  optional: a command whose output lines are the values
+#                          (run when the list is first opened, no shell, 5 s at
+#                          most); `values` stands when it fails or prints nothing
+#       about:  text       what the list is, for the list's tooltip
+#
+# pipeline_script_defs.py turns this into parameterchoices.inc and
+# doc/ndmanager/parameter-choices.md; edit this file, then regenerate.
+
+ndm_fiber-kit:
+  profile:
+    values: [klusters, best, exp, base, cluster, rounds, klusters-manifold]
+    from: [fk, list, profiles, --names]
+    about: >-
+      fiber-kit's shipped profiles, as the installed fiber-kit lists them
+      (fk list profiles --names); a path to a profile file of your own can be
+      typed instead.

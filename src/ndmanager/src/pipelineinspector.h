@@ -95,6 +95,11 @@ public:
     bool hasProfiles() const;
     QString profileText() const;
     bool chooseProfile(const QString& name);           ///< false: the node has no such profile
+    /** The values the list of a parameter's field offers (none: it has no list);
+     *  @p asked: they came from the command of parameter_choices.yaml. */
+    QStringList choicesOf(int row, bool* asked = nullptr) const;
+    /** An entry of that list chosen; false: no list, or not one of its values. */
+    bool pickChoice(int row, const QString& value);
     /** A run-flow or loop field filled in and entered: rows, rounds, base,
      *  loop, looprounds, table ("\n" in @p value is a line break).  False: no such field. */
     bool enterFlow(const QString& field, const QString& value);
@@ -113,6 +118,9 @@ signals:
 
 protected:
     bool eventFilter(QObject* watched, QEvent* event) override;
+
+private:
+    void chooseInField(QLineEdit* field, const QString& value);
 
 private:
     const PipelineGraph* graph;

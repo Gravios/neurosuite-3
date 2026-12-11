@@ -10,7 +10,10 @@
 #include "pipelinetheme.h"
 #include "plugincategory.h"
 
+#include <QHash>
 #include <QObject>
+#include <QProcess>
+#include <QStandardPaths>
 #include <QRegularExpression>
 
 using namespace pipelinetheme;
@@ -234,4 +237,54 @@ const QVector<NdmParamProfile>& ndmParamProfiles()
 #include "parameterprofiles.inc"
     };
     return s_profiles;
+}
+
+// ── Choices: the values a parameter can take (tools/parameter_choices.yaml) ──
+
+const QVector<NdmParamChoices>& ndmParamChoices()
+{
+    static const QVector<NdmParamChoices> s_choices = {
+#include "parameterchoices.inc"
+    };
+    return s_choices;
+}
+
+const NdmParamChoices* ndmParamChoice(const QString& type, const QString& param)
+{
+    for (const NdmParamChoices& c : ndmParamChoices())
+        if (c.type == type && c.param == param) return &c;
+    return nullptr;
+}
+
+QStringList ndmChoiceValues(const NdmParamChoices& c, bool* asked)
+{
+    if (asked) *asked = false;
+    if (c.command.isEmpty()) return c.values;
+    // asked once per run of ndmanager: a new fiber-kit is seen at the next start
+    static QHash<QString, QStringList> s_answers;
+    const QString key = c.command.join(QLatin1Char(' '));
+    if (!s_answers.contains(key)) {
+        QStringList got;
+        const QString program = QStandardPaths::findExecutable(c.command.first());
+        if (!program.isEmpty()) {
+            QProcess proc;
+            proc.start(program, c.command.mid(1));
+            if (proc.waitForFinished(5000) && proc.exitStatus() == QProcess::NormalExit && proc.exitCode() == 0)
+                for (const QString& line : QString::fromUtf8(proc.readAllStandardOutput()).split(QLatin1Char('\n'))) {
+                    const QString v = line.trimmed();
+                    if (!v.isEmpty() && !v.contains(QLatin1Char(' ')) && !got.contains(v)) got << v;
+                }
+            else
+                proc.kill();
+        }
+        s_answers.insert(key, got);
+    }
+    const QStringList& got = s_answers.value(key);
+    if (got.isEmpty()) return c.values;
+    if (asked) *asked = true;
+    // the listed order first (the default at the top), then what the command adds
+    QStringList out;
+    for (const QString& v : c.values) if (got.contains(v)) out << v;
+    for (const QString& v : got) if (!out.contains(v)) out << v;
+    return out;
 }
