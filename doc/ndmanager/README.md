@@ -53,8 +53,9 @@ ndmanager --model template.yaml   # a template as the model for a new session; S
 
 Two options print and exit, without a window: `ndmanager --focus-audit [session.yaml]` lists what the
 Tab key does on every page and in the dialogs ([Keyboard](#keyboard)), and
-`ndmanager --sdiff-pattern KIND N` prints a ready-made difference pattern for a group of `N`
-channels (`--sdiff-pattern list` names the kinds; [Difference patterns](#difference-patterns)).
+`ndmanager --sdiff-pattern FILE.probe [MIN MAX NEAREST]` prints each shank's difference pattern, with
+the probe file's default rule or the one given in µm (`--sdiff-pattern list` names the ready-made
+rules; [Difference patterns](#difference-patterns)).
 
 On Ubuntu 24.04 systems where Vulkan is present but incomplete, ndmanager can crash in
 MESA/Zink at start-up. `scripts/ndmanager-safe session.yaml` (in the source tree; it is not
@@ -155,22 +156,33 @@ propagate to neuroscope's trace display.
 
 The **Diff pairs** column of the Spike Groups page is the group's `sdiffPairs`: one expression per
 channel over the group's positions `c0`, `c1`, …, which the `stderiv` methods apply
-([spike detection](../ndmanager-plugins/commands/spike-detection.md)). The **Diff pattern** button
-fills it with a ready-made pattern, each site minus the mean of some reference sites:
+([spike detection](../ndmanager-plugins/commands/spike-detection.md)). A pattern is each site minus
+the mean of its reference sites, and a rule picks the references by their distance from the site in
+µm, from the probe's site positions:
 
-| Pattern | References of a site | For 8 channels, the first two |
-|---|---|---|
-| Sites two or more positions away | every site of the group at least two positions from it | `c0 - (c2 + c3 + c4 + c5 + c6 + c7)/6, c1 - (c3 + c4 + c5 + c6 + c7)/5` |
-| All other sites | every other site of the group | `c0 - (c1 + … + c7)/7, c1 - (c0 + c2 + … + c7)/7` |
-| Second neighbours | two positions before and after (its own column on a staggered shank) | `c0 - (c2 + c4)/2, c1 - (c3 + c5)/2` |
-| Nearest neighbours | one position before and after | `c0 - (c1 + c2)/2, c1 - (c0 + c2)/2` |
+| Rule | References of a site |
+|---|---|
+| Sites 40 µm or more away | every site of its group at least 40 µm from it |
+| All other sites | every other site of its group (needs no positions) |
+| The two nearest sites 30 µm or more away | the immediate neighbours passed over |
+| The two nearest sites | its two nearest neighbours |
 
-Positions are counted in the group's channel list, so the patterns suit a group listed along its
-shank. At an end of the group the two neighbour patterns take the two nearest sites on the one
-side. The pattern goes to the selected groups, or to every group when none is selected (asked first
-when that replaces patterns). A group with too few channels for a pattern is left as it is.
-**No pattern** empties the cells. On the one ground-truth group compared so far, the wider the
-references the better the units separated (the first two rows; project note of 2026-12-11).
+Going by distance, a rule gives each group the pattern for the sites it has: shanks with different
+numbers of sites each get their own, and so does a group that has lost a channel.
+
+- **Per probe.** *Diff pattern* on the [Probes page](#the-probes-page) sets a probe's default rule,
+  kept in its probe file ([`sdiff`](../ndmanager-plugins/formats/probe.md#default-difference-pattern-sdiff);
+  a rule written by hand there shows as *From the file*). The spike groups made for that probe from
+  then on get its pattern; groups that exist keep theirs.
+- **The Diff pattern button** on the Spike Groups page fills the column for the selected groups, or
+  for every group when none is selected (asked first when that replaces patterns): *The probe's
+  default* gives each group its own probe's rule (40 µm or more for a probe that has none), the
+  other entries one rule for all, **No pattern** empties the cells.
+- A group is left as it is, and named, when its channels are not all on one probe with site
+  positions, or when a site of it has no reference under the rule.
+
+On the one ground-truth group compared so far, the wider the references the better the units
+separated (the first two rules; project note of 2026-12-11).
 
 **Probes** — which physical probes are connected, what `.probe` configuration file each uses,
 its first recording channel (`channelOffset`), and a user label, plus a geometry editor for each
@@ -306,6 +318,7 @@ any silicon probe session. It has three panes: the probe list (with **+**, **−
 | Label | `probes[].label` | Free text; defaults to the probe file's `model` |
 | Probe file | `probes[].probeFile` | Read-only here; set by **+** and **Replace…** (see below) |
 | Channel offset | `probes[].channelOffset` | The probe's first recording channel, absolute and 0-based. Follows the previous probe (its offset + its channel count) unless you type a value, which is then kept; typing the automatic value makes it follow again |
+| Diff pattern | `sdiff` in the probe file | The probe's default difference pattern: which sites of a group are a site's references, by distance ([Difference patterns](#difference-patterns)). Written to the session's copy of the probe file, like a geometry edit |
 | Anatomical groups / Spike groups | `probes[].anatomicalGroups` | Read-only: the groups generated for the probe's shanks |
 
 There is no library field on the page: `probeLibraryPath` is a top-level key of the session YAML
@@ -370,7 +383,8 @@ Whenever the probes, their offsets or their geometry change the channel layout, 
 the **Anatomical Groups** and **Spike Groups** pages: one group per shank, channels in file
 order, plus one anatomical group holding every channel no probe uses. A group whose channels
 were already a group keeps its channel order, skip flags and spike parameters (`nSamples`,
-`peakSampleIndex`, `nFeatures`, `sdiffPairs`); new groups get 52 / 26 / 3. Edits that leave the
+`peakSampleIndex`, `nFeatures`, `sdiffPairs`); new groups get 52 / 26 / 3 and, when the probe has a
+default difference pattern, that pattern for their sites. Edits that leave the
 layout unchanged (moving a site, a label) leave both pages alone. If a probe's file cannot be
 read, the other probes keep their channels and the pages are not touched; the status line says
 which file is missing.

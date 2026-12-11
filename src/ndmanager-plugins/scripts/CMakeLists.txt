@@ -118,6 +118,7 @@ install(PROGRAMS
     ndm_resolve_io.py
     ndm_pipeline.py
     probe_geometry.py
+    ndm_sdiffpattern.py
     process_spikefilter.py
     process_fet_phase.py
     DESTINATION "${CMAKE_INSTALL_BINDIR}")

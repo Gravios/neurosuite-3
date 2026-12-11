@@ -107,22 +107,30 @@ SpikePage::SpikePage(QWidget* parent)
     connect(removeGroupButton, &QAbstractButton::clicked, this, &SpikePage::removeGroup);
     connect(applyToAllButton, &QAbstractButton::clicked, this, &SpikePage::applyToAllGroups);
 
-    // Ready-made difference patterns for the "Diff pairs" column.
+    // Difference patterns for the "Diff pairs" column, from the sites' positions.
     QMenu* patterns = new QMenu(diffPatternButton);
     patterns->setToolTipsVisible(true);
-    for (const sdiffpattern::Kind& kind : sdiffpattern::kinds()) {
-        QAction* action = patterns->addAction(kind.label);
-        action->setToolTip(kind.tip);
-        const QString id = kind.id;
+    QAction* fromProbe = patterns->addAction(tr("The probe's default"));
+    fromProbe->setToolTip(tr("For each group, the pattern its probe's file asks for (Diff pattern on the "
+                             "Probes page); for a probe that asks for none: %1.")
+                              .arg(sdiffpattern::describe(sdiffpattern::builtinDefault())));
+    connect(fromProbe, &QAction::triggered, this, [this]() { setDiffPattern(QStringLiteral("probe")); });
+    patterns->addSeparator();
+    for (const sdiffpattern::Preset& preset : sdiffpattern::presets()) {
+        QAction* action = patterns->addAction(preset.label);
+        action->setToolTip(preset.tip);
+        const QString id = preset.id;
         connect(action, &QAction::triggered, this, [this, id]() { setDiffPattern(id); });
     }
     patterns->addSeparator();
     connect(patterns->addAction(tr("No pattern")), &QAction::triggered, this, [this]() { setDiffPattern(QString()); });
     diffPatternButton->setMenu(patterns);
     diffPatternButton->setToolTip(tr(
-        "Fill the Diff pairs column with a ready-made pattern: one expression per channel, each site "
-        "minus the mean of some reference sites.  For the selected groups, or for every group when "
-        "none is selected.  The stderiv methods read the pattern."));
+        "Fill the Diff pairs column with a pattern: one expression per channel, each site minus the "
+        "mean of its reference sites.  The references are chosen by their distance from the site, "
+        "from the probe's site positions, so each group gets the pattern for the sites it has.  For "
+        "the selected groups, or for every group when none is selected.  The stderiv methods read "
+        "the pattern."));
     // Tab: the table, then its buttons from left to right
     NdManagerUtils::tabChain(this, { groupTable, addGroupButton, removeGroupButton, applyToAllButton, diffPatternButton });
     connect(groupTable, &QTableWidget::cellChanged, this, &SpikePage::groupChanged);
@@ -317,16 +325,31 @@ void SpikePage::setDiffPattern(const QString& id){
     if (all) for (int row = 0; row < groupTable->rowCount(); ++row) rows << row;
     std::sort(rows.begin(), rows.end());
 
-    // What each group would get; a group too small for the pattern is left as it is.
+    // What each group would get.  A group whose sites have no known positions,
+    // or in which a site would have no reference, is left as it is.
+    sdiffpattern::Rule preset;
+    for (const sdiffpattern::Preset& p : sdiffpattern::presets())
+        if (p.id == id) preset = p.rule;
     QList<QPair<int, QString>> changes;
-    QStringList tooSmall;
+    QStringList noPositions, noReference;
     int replaced = 0;
     for (int row : rows) {
-        const QTableWidgetItem* channels = groupTable->item(row, 0);
-        const int n = channels ? channelIds(channels->text()).size() : 0;
-        if (n == 0) continue;                   // a blank row is not a group
-        const QString pattern = id.isEmpty() ? QString() : sdiffpattern::generate(id, n);
-        if (!id.isEmpty() && pattern.isEmpty()) { tooSmall << QString::number(row + 1); continue; }
+        const QTableWidgetItem* channelCell = groupTable->item(row, 0);
+        const QList<int> channels = channelCell ? channelIds(channelCell->text()) : QList<int>();
+        if (channels.isEmpty()) continue;       // a blank row is not a group
+        QString pattern;
+        if (!id.isEmpty()) {
+            QList<QPointF> positions;
+            sdiffpattern::Rule probeDefault;
+            const bool placed = geometry && geometry(channels, &positions, &probeDefault);
+            sdiffpattern::Rule rule = preset;
+            if (id == QLatin1String("probe"))
+                rule = (placed && probeDefault.set) ? probeDefault : sdiffpattern::builtinDefault();
+            if (!rule.needsGeometry()) pattern = sdiffpattern::generateWithoutGeometry(rule, channels.size());
+            else if (!placed) { noPositions << QString::number(row + 1); continue; }
+            else pattern = sdiffpattern::generate(rule, positions);
+            if (pattern.isEmpty()) { noReference << QString::number(row + 1); continue; }
+        }
         const QTableWidgetItem* cell = groupTable->item(row, column);
         const QString now = cell ? cell->text().simplified() : QString();
         if (now == pattern) continue;
@@ -351,10 +374,17 @@ void SpikePage::setDiffPattern(const QString& id){
         guard.remember();
         modified = true;
     }
-    if (!tooSmall.isEmpty())
+    QStringList notes;
+    if (!noPositions.isEmpty())
+        notes << tr("Group(s) %1: the channels are not all on one probe with site positions (Probes page), "
+                    "so there are no distances to go by.  \"All other sites\" needs none.")
+                     .arg(noPositions.join(QStringLiteral(", ")));
+    if (!noReference.isEmpty())
+        notes << tr("Group(s) %1: a site has no reference under this rule (too few sites in range).")
+                     .arg(noReference.join(QStringLiteral(", ")));
+    if (!notes.isEmpty())
         QMessageBox::information(this, tr("Diff pattern"),
-            tr("Group(s) %1 have too few channels for this pattern and were left as they are.")
-                .arg(tooSmall.join(QStringLiteral(", "))));
+                                 tr("Left as they are:\n\n%1").arg(notes.join(QStringLiteral("\n\n"))));
 }
 
 void SpikePage::groupChanged(int row,int column){

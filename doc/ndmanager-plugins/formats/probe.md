@@ -29,6 +29,10 @@ probeFile:
     - [-20.7, 162]
     - …
   channelMap: {description: null, map: null}
+  sdiff:                    # optional: the default difference pattern — see below
+    minDistance_um: 40
+    maxDistance_um: null
+    nearest: null
   notes: '…'
 ```
 
@@ -68,6 +72,34 @@ keep them on a save).
 a list when the shanks differ. A one-shank probe may leave it out (or null):
 every geometry entry is then a site of that shank. A multi-shank probe needs
 it.
+
+## Default difference pattern (`sdiff`)
+
+A spike group's `sdiffPairs` is one expression per channel, a site minus the mean of
+its reference sites ([spike detection](../commands/spike-detection.md)). `sdiff` says,
+for this probe, which sites of a group are a site's references, by their distance from
+it in µm (between the positions in `sites.geometry`):
+
+| Key | Meaning |
+|---|---|
+| `minDistance_um` | references are at least this far from the site (`null` or 0: any distance) |
+| `maxDistance_um` | and at most this far (`null` or 0: no limit) |
+| `nearest` | of those, only this many nearest; of two equally far, the one earlier in the group (`null` or 0: all) |
+
+`sdiff: {}` makes every other site of the group a reference. A file without the key
+has no default pattern.
+
+Because the rule goes by distance, it gives each group the pattern for the sites it
+has: shanks with different numbers of sites, and a group that has lost channels, each
+get their own. A group in which some site has no reference under the rule (a tetrode's
+wires, 15 µm apart, under `minDistance_um: 40`) gets no pattern.
+
+The rule is set on ndmanager's Probes page (*Diff pattern*), which writes it to the
+session's copy of the file. New spike groups get the pattern from it: those the Probes
+page makes for the probe's shanks, and those [`ndm_setupgroups`](../commands/ndm_setupgroups.md)
+writes. Groups that exist keep what they have; the Spike Groups page's **Diff pattern**
+button applies the probe's default, or another rule, to them. The library files carry no
+`sdiff` key.
 
 ## NeuroNexus library
 

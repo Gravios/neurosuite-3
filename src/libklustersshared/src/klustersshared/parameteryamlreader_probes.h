@@ -47,6 +47,13 @@ struct ProbeEntry {
     bool                layoutKnown = false;  ///< the fields below are valid
     QList<QList<int>>   shankChannels;        ///< absolute channels, per shank
     QMap<int, QPointF>  channelPositions;     ///< absolute channel -> (x, y above tip) µm
+    // The file's default difference pattern (probeFile.sdiff): which sites of
+    // a group are a site's references, by distance.  sdiffSet is false when
+    // the file has none.
+    bool                sdiffSet     = false;
+    double              sdiffMinUm   = 0.0;   ///< at least this far away (0: any)
+    double              sdiffMaxUm   = 0.0;   ///< at most this far away (0: no limit)
+    int                 sdiffNearest = 0;     ///< only this many nearest (0: all)
 };
 
 /**
@@ -125,6 +132,11 @@ struct ProbeConnector {
     /// ProbeChannel::hardwareId and rebuilds the file's map from those.
     QList<int> channelMap;
     QString notes;
+    /// The default difference pattern (probeFile.sdiff), as in ProbeEntry.
+    bool    sdiffSet     = false;
+    double  sdiffMinUm   = 0.0;
+    double  sdiffMaxUm   = 0.0;
+    int     sdiffNearest = 0;
 };
 
 // ---------------------------------------------------------------------------

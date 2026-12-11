@@ -18,6 +18,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  ***************************************************************************/
 
+#include "sdiffpatterns.h"
 #include "probemakerpage.h"
 #include "probemakeritems.h"
 #include "probemakerviews.h"
@@ -1676,6 +1677,14 @@ bool ProbeMakerPage::loadFromFile(const QString& path, QString* error)
             c.substrateThicknessUm = probeDouble(substrate["thickness_um"], 0.0);
         }
         c.notes = probeString(pf["notes"]);
+        // The default difference pattern (see sdiffpatterns.h): kept so that
+        // a geometry save does not drop it.
+        if (const YAML::Node sd = pf["sdiff"]; sd && sd.IsMap()) {
+            c.sdiffSet     = true;
+            c.sdiffMinUm   = qMax(0.0, probeDouble(sd["minDistance_um"], 0.0));
+            c.sdiffMaxUm   = qMax(0.0, probeDouble(sd["maxDistance_um"], 0.0));
+            c.sdiffNearest = qMax(0, static_cast<int>(probeDouble(sd["nearest"], 0.0)));
+        }
 
         // Sites per shank, the rule every reader shares
         // (scripts/probe_geometry.py): count_per_shank is one integer for
@@ -2039,6 +2048,9 @@ bool ProbeMakerPage::saveToFile(const QString& path, QString* error) const
         }
         out << "]\n";
     }
+
+    out << sdiffpattern::probeFileText(sdiffpattern::Rule{ data.sdiffSet, data.sdiffMinUm,
+                                                           data.sdiffMaxUm, data.sdiffNearest });
 
     if (!data.notes.isEmpty()) {
         out << "  notes: " << yamlEscape(data.notes) << "\n";

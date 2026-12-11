@@ -74,6 +74,7 @@ import yaml
 # Shared channel → site binding (probe_geometry.py, next to this script).
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import probe_geometry
+import ndm_sdiffpattern
 import ndm_resolve_io
 
 
@@ -150,6 +151,14 @@ def parse_probe(probe_path: Path,
     return shanks, geometries
 
 
+def probe_sdiff_rule(probe_path: Path) -> dict | None:
+    """The file's default difference pattern (probeFile.sdiff;
+    ndm_sdiffpattern.py), None when it has none."""
+    with open(probe_path) as fh:
+        pf = yaml.safe_load(fh) or {}
+    return ndm_sdiffpattern.rule_from_probe(pf.get("probeFile") or {})
+
+
 def stranded_groups(param_file: Path, spike_groups: list[dict]) -> list[str]:
     """In a units session (doc/ndmanager-plugins/formats/databank.md) a group's files are in
     units/probe_<probeId+1>/spk_group_<g>/.  Groups whose files are in a directory the new
@@ -191,7 +200,8 @@ def build_spike_group(channels: list[int],
                       n_features: int,
                       probe_id: int = -1,
                       shank_index: int = 0,
-                      site_positions: list | None = None) -> dict:
+                      site_positions: list | None = None,
+                      sdiff_rule: dict | None = None) -> dict:
     """Build a spikeDetection.channelGroups entry.
 
     probeId and shankIndex are written alongside the waveform parameters
@@ -214,6 +224,12 @@ def build_spike_group(channels: list[int],
         # Consumers (process_estimatedrift, process_localise, KlustaKwik) read this
         # field if present, falling back to the probe file for backward compat.
         grp["sitePositions_um"] = site_positions
+        # The probe's default difference pattern for this shank's sites
+        # (probeFile.sdiff): absent when the file has no rule or a site has
+        # no reference under it.
+        pattern = ndm_sdiffpattern.generate(sdiff_rule, site_positions)
+        if pattern:
+            grp["sdiffPairs"] = pattern
     return grp
 
 
@@ -307,6 +323,7 @@ def main() -> None:
 
         try:
             shanks, geometries = parse_probe(probe_path, channel_off)
+            sdiff_rule = probe_sdiff_rule(probe_path)
         except Exception as exc:
             print(f"ERROR parsing {probe_path}: {exc}", file=sys.stderr)
             sys.exit(1)
@@ -336,6 +353,7 @@ def main() -> None:
                 probe_id=probe_id,
                 shank_index=shank_idx,
                 site_positions=site_pos,
+                sdiff_rule=sdiff_rule,
             ))
 
         # Update probes[].anatomicalGroups in-place

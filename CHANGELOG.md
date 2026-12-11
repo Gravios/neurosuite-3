@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [Difference patterns per probe, by distance between sites](#2026-12-10--difference-patterns-per-probe-by-distance-between-sites) |
 | 2026-12-10 | [Spike Groups: a button for ready-made difference patterns](#2026-12-10--spike-groups-a-button-for-ready-made-difference-patterns) |
 | 2026-12-10 | [ndmanager: Tab reaches Cancel in the Add-parameter dialog; the Tab order is tested](#2026-12-10--ndmanager-tab-reaches-cancel-in-the-add-parameter-dialog-the-tab-order-is-tested) |
 | 2026-12-10 | [ndmanager: Tab leaves the multi-line text boxes](#2026-12-10--ndmanager-tab-leaves-the-multi-line-text-boxes) |
@@ -596,6 +597,22 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — Difference patterns per probe, by distance between sites
+
+Difference patterns are now per probe and go by distance. A probe file may
+carry a default rule (`sdiff`: which sites of a group are a site's references,
+by distance in µm; *Diff pattern* on the Probes page sets it), and the pattern
+is worked out from each group's own site positions, so shanks with different
+numbers of sites, and a group that has lost channels, each get the pattern for
+the sites they have. New spike groups made for a probe get its pattern, from
+the Probes page and from `ndm_setupgroups`; groups that exist keep theirs. The
+Spike Groups page's **Diff pattern** button now offers *The probe's default*
+and four rules by distance (sites 40 µm or more away, all other sites, the two
+nearest 30 µm or more away, the two nearest) in place of the patterns counted
+by position in the channel list. `ndmanager --sdiff-pattern FILE.probe` prints
+each shank's pattern. The library's probe files carry no default.
+
 
 ## 2026-12-10 — Spike Groups: a button for ready-made difference patterns
 

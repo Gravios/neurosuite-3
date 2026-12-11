@@ -37,6 +37,11 @@ Each **anatomical group** gets `channels` (`{id, skip: 0}`), `probeId` and
 same channels, in the same order, plus `nSamples`, `peakSampleIndex`,
 `nFeatures`, `probeId`, `shankIndex` and `sitePositions_um` — one
 `[x_um, y_um]` per channel (`null` where the probe file has no geometry).
+A probe file with a default difference pattern
+([`sdiff`](../formats/probe.md#default-difference-pattern-sdiff)) also gives each of
+its groups `sdiffPairs`, worked out from the group's own site positions, so shanks
+with different numbers of sites each get theirs; a group in which a site has no
+reference under the rule gets none.
 `ndm_estimatedrift`, `ndm_driftcorrect` and `ndm_localise` read
 `sitePositions_um` and fall back to the probe file when it is absent.
 

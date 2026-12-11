@@ -34,6 +34,8 @@
 #ifndef PROBEPAGE_H
 #define PROBEPAGE_H
 
+#include "sdiffpatterns.h"
+#include <QPointF>
 #include <klustersshared/parameteryamlreader_probes.h>
 
 #include <QList>
@@ -45,6 +47,7 @@
 
 #include <functional>
 
+class QComboBox;
 class QListWidget;
 class QListWidgetItem;
 class QLineEdit;
@@ -217,6 +220,23 @@ private:
     /** Channels a .probe file occupies from its offset (sites, or the
      *  highest mapped channel + 1), or 0 when it cannot be read. */
     static int probeChannelCount(const QString& probePath);
+
+public:
+    /** The sites of a .probe file, shank by shank in file order: their
+     *  positions (µm) into @p shankPositions, and the file's default
+     *  difference pattern into @p rule (not set when it has none).  False,
+     *  with the reason in @p error, when the file cannot be read or a site
+     *  has no position. */
+    static bool probeSites(const QString& probePath, QList<QList<QPointF>>* shankPositions,
+                           sdiffpattern::Rule* rule, QString* error = nullptr);
+
+private slots:
+    void onDiffPatternChosen(int index);
+    void refreshDiffPattern();
+
+private:
+    /** The default difference pattern of the probe in the editor. */
+    QComboBox* inspDiff = nullptr;
 
     /** Channel count of @p e's probe, or the span remembered for it when
      *  its file cannot be read now. */

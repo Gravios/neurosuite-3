@@ -40,6 +40,7 @@
 #include <QTextEdit>
 #include <QVBoxLayout>
 #include "sdiffpatterns.h"
+#include "probepage.h"
 #include "addparameterdialog.h"
 #include "parametercatalog.h"
 #include "templatedialogs.h"
@@ -123,8 +124,10 @@ int main(int argc, char **argv)
                        << "                          and print each node's parameters\n"
                        << "                          (no window; the load warnings on stderr;\n"
                        << "                          exit 2 when ndm_pipeline.py check refuses out)\n"
-                       << "  --sdiff-pattern kind n  print the Spike Groups page's ready-made difference pattern\n"
-                       << "                          kind (list: the kinds) for a group of n channels\n"
+                       << "  --sdiff-pattern file.probe [min max nearest]\n"
+                       << "                          print each shank's difference pattern, with the probe\n"
+                       << "                          file's default rule or the one given (µm; 0 = no limit);\n"
+                       << "                          --sdiff-pattern list names the ready-made rules\n"
                        << "  --focus-audit [file]    print what the Tab key does on every page: the stops\n"
                        << "                          in order, and the problems found (no window; exit 2\n"
                        << "                          when there are problems)\n"
@@ -139,21 +142,42 @@ int main(int argc, char **argv)
             continue;
         }
         if (arg == QLatin1String("--sdiff-pattern")) {
-            // The Spike Groups page's ready-made difference patterns: the list,
-            // or one of them for a group of n channels (exit 1 when it has none).
+            // The difference patterns the pages make, without a window:
+            //   --sdiff-pattern list                         the presets
+            //   --sdiff-pattern FILE.probe [min max nearest [without]]
+            // one line per shank, "<shank>\t<sites>\t<pattern or ->", with the
+            // file's own rule or the one given (0 = no limit); `without` K leaves
+            // out site K of every shank.  As scripts/ndm_sdiffpattern.py prints.
             QTextStream text(stdout);
-            if (i + 1 < n && args.at(i + 1) == QLatin1String("list")) {
-                for (const sdiffpattern::Kind& kind : sdiffpattern::kinds())
-                    text << kind.id << "\t" << kind.label << "\n";
-                return 0;
-            }
-            if (i + 2 >= n) {
-                qWarning() << "ndmanager: --sdiff-pattern needs a pattern (or list) and a channel count";
+            if (i + 1 >= n) {
+                qWarning() << "ndmanager: --sdiff-pattern needs list or a .probe file";
                 return 1;
             }
-            const QString pattern = sdiffpattern::generate(args.at(i + 1), args.at(i + 2).toInt());
-            if (pattern.isEmpty()) return 1;
-            text << pattern << "\n";
+            if (args.at(i + 1) == QLatin1String("list")) {
+                for (const sdiffpattern::Preset& p : sdiffpattern::presets())
+                    text << p.id << "\t" << p.label << "\t" << sdiffpattern::describe(p.rule) << "\n";
+                return 0;
+            }
+            QList<QList<QPointF>> shanks;
+            sdiffpattern::Rule rule;
+            QString error;
+            if (!ProbePage::probeSites(args.at(i + 1), &shanks, &rule, &error)) {
+                qWarning().noquote() << "ndmanager: " + args.at(i + 1) + ": " + error;
+                return 1;
+            }
+            if (i + 4 < n) {
+                rule.set = true;
+                rule.minUm = qMax(0.0, args.at(i + 2).toDouble());
+                rule.maxUm = qMax(0.0, args.at(i + 3).toDouble());
+                rule.nearest = qMax(0, args.at(i + 4).toInt());
+            }
+            const int without = i + 5 < n ? args.at(i + 5).toInt() : -1;
+            for (int s = 0; s < shanks.size(); ++s) {
+                QList<QPointF> positions = shanks[s];
+                if (without >= 0 && without < positions.size()) positions.removeAt(without);
+                const QString pattern = sdiffpattern::generate(rule, positions);
+                text << s << "\t" << positions.size() << "\t" << (pattern.isEmpty() ? QStringLiteral("-") : pattern) << "\n";
+            }
             return 0;
         }
         if (arg == QLatin1String("--focus-audit")) {

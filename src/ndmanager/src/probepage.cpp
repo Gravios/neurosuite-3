@@ -38,6 +38,7 @@
 #include <QToolButton>
 #include <QVBoxLayout>
 #include <QSignalBlocker>
+#include <QComboBox>
 
 #include <exception>
 
@@ -58,7 +59,30 @@ struct ProbeLayout {
     int                   nSites = 0;
     int                   span   = 0;      ///< channels used from the offset: max(sites, max(map) + 1)
     QString               model;
+    sdiffpattern::Rule    sdiff;           ///< probeFile.sdiff; not set without the key
 };
+
+// probeFile.sdiff: {minDistance_um, maxDistance_um, nearest}; null, 0 or
+// absent = no limit.  The key itself makes the rule (an empty map: all
+// other sites).
+sdiffpattern::Rule readSdiffRule(const YAML::Node& pf)
+{
+    sdiffpattern::Rule rule;
+    const YAML::Node node = pf["sdiff"];
+    if (!node || !node.IsMap()) return rule;
+    rule.set = true;
+    auto positive = [&node](const char* key) {
+        double v = 0.0;
+        const YAML::Node n = node[key];
+        if (!n || !n.IsScalar()) return 0.0;
+        try { v = n.as<double>(); } catch (...) { return 0.0; }
+        return v > 0.0 ? v : 0.0;
+    };
+    rule.minUm   = positive("minDistance_um");
+    rule.maxUm   = positive("maxDistance_um");
+    rule.nearest = static_cast<int>(positive("nearest"));
+    return rule;
+}
 
 int yamlInt(const YAML::Node& n, int def)
 {
@@ -91,6 +115,7 @@ bool readProbeLayout(const QString& path, ProbeLayout& out, QString* err)
         }
         if (pf["model"] && pf["model"].IsScalar())
             out.model = QString::fromStdString(pf["model"].Scalar());
+        out.sdiff = readSdiffRule(pf);
 
         const YAML::Node shanks = pf["shanks"];
         const YAML::Node sites  = pf["sites"];
@@ -308,6 +333,17 @@ void ProbePage::buildUi()
     inspForm->addRow(tr("Probe file:"),     inspFile);
     inspForm->addRow(tr("Channel offset:"), inspOffset);
 
+    inspDiff = new QComboBox;
+    inspDiff->addItem(tr("None"), QStringLiteral("none"));
+    for (const sdiffpattern::Preset& p : sdiffpattern::presets())
+        inspDiff->addItem(p.label, p.id);
+    inspDiff->setToolTip(tr(
+        "The probe's default difference pattern, kept in its probe file: which sites of a spike "
+        "group are a site's references, by their distance from it.  New spike groups made for "
+        "this probe get the pattern (Diff pairs on the Spike Groups page), worked out for each "
+        "group's own sites; the Diff pattern button there applies it to groups that exist."));
+    inspForm->addRow(tr("Diff pattern:"), inspDiff);
+
     inspAnatomy = new QLabel;
     inspSpike   = new QLabel;
     inspAnatomy->setTextFormat(Qt::PlainText);
@@ -369,6 +405,8 @@ void ProbePage::buildUi()
     // inspFile is read-only — no editingFinished connection.
     connect(inspOffset, QOverload<int>::of(&QSpinBox::valueChanged),
             this, [this](int){ onOffsetEdited(); });
+    connect(inspDiff, QOverload<int>::of(&QComboBox::activated),
+            this, &ProbePage::onDiffPatternChosen);
 
     // Every maker edit is written to the session's probe file at once;
     // the maker's Save button writes it again on demand.
@@ -409,6 +447,10 @@ void ProbePage::setProbes(const QList<ProbeEntry>& probes_)
             this->probes[i].layoutKnown      = copy[i].layoutKnown;
             this->probes[i].shankChannels    = copy[i].shankChannels;
             this->probes[i].channelPositions = copy[i].channelPositions;
+            this->probes[i].sdiffSet         = copy[i].sdiffSet;
+            this->probes[i].sdiffMinUm       = copy[i].sdiffMinUm;
+            this->probes[i].sdiffMaxUm       = copy[i].sdiffMaxUm;
+            this->probes[i].sdiffNearest     = copy[i].sdiffNearest;
         }
     }
 
@@ -781,6 +823,33 @@ bool ProbePage::probeIsUntouched(const QString& path) const
 // Inspector wiring
 // ═══════════════════════════════════════════════════════════════════════════
 
+// The Diff pattern menu shows the rule of the probe in the geometry editor.
+void ProbePage::refreshDiffPattern()
+{
+    if (!inspDiff) return;
+    const bool hasSel = (currentIndex >= 0 && currentIndex < probes.size());
+    // the rule of the probe in the editor; one that is no preset shows as it is
+    inspDiff->setEnabled(hasSel && makerHasProbe);
+    QSignalBlocker bD(inspDiff);
+    const int custom = inspDiff->findData(QStringLiteral("custom"));
+    if (custom >= 0) inspDiff->removeItem(custom);
+    int at = 0;
+    if (hasSel && makerHasProbe) {
+        const ProbeConnector c = maker->connector();
+        const sdiffpattern::Rule rule{ c.sdiffSet, c.sdiffMinUm, c.sdiffMaxUm, c.sdiffNearest };
+        if (rule.set) {
+            at = -1;
+            for (const sdiffpattern::Preset& p : sdiffpattern::presets())
+                if (p.rule == rule) at = inspDiff->findData(p.id);
+            if (at < 0) {
+                inspDiff->addItem(tr("From the file: %1").arg(sdiffpattern::describe(rule)), QStringLiteral("custom"));
+                at = inspDiff->count() - 1;
+            }
+        }
+    }
+    inspDiff->setCurrentIndex(at);
+}
+
 void ProbePage::refreshInspector()
 {
     const bool hasSel = (currentIndex >= 0 && currentIndex < probes.size());
@@ -792,6 +861,7 @@ void ProbePage::refreshInspector()
     maker     ->setEnabled(hasSel && makerHasProbe);
     inspFile  ->setEnabled(hasSel);
     inspOffset->setEnabled(hasSel);
+    refreshDiffPattern();
     browseBtn ->setEnabled(hasSel);
     removeBtn ->setEnabled(hasSel);
 
@@ -891,6 +961,7 @@ void ProbePage::loadProbeIntoMaker(int probeIndex)
     }
     makerHasProbe = true;
     maker->setEnabled(true);
+    refreshDiffPattern();
 }
 
 void ProbePage::onMakerEdited()
@@ -1284,6 +1355,7 @@ bool ProbePage::computeLayout(QList<ProbeEntry>&    list_,
         e.layoutKnown = false;
         e.shankChannels.clear();
         e.channelPositions.clear();
+        e.sdiffSet = false;
 
         const QString resolved = resolveProbePath(e.probeFile);
         ProbeLayout layout;
@@ -1320,7 +1392,11 @@ bool ProbePage::computeLayout(QList<ProbeEntry>&    list_,
                     if (layout.shankHasPos[s][k])
                         e.channelPositions.insert(chs[k], layout.shankPositions[s][k]);
             }
-            e.layoutKnown = true;
+            e.layoutKnown  = true;
+            e.sdiffSet     = layout.sdiff.set;
+            e.sdiffMinUm   = layout.sdiff.minUm;
+            e.sdiffMaxUm   = layout.sdiff.maxUm;
+            e.sdiffNearest = layout.sdiff.nearest;
         } else if (err.isEmpty()) {
             err = tr("%1 has no sites").arg(e.probeFile);
         }
@@ -1372,6 +1448,43 @@ void ProbePage::recalculateAll()
     lastAnatomy = outAnatomy;
     lastSpike   = outSpike;
     emit probeLayoutImported(probes, outAnatomy, outSpike, 1);
+}
+
+bool ProbePage::probeSites(const QString& probePath, QList<QList<QPointF>>* shankPositions,
+                           sdiffpattern::Rule* rule, QString* error)
+{
+    ProbeLayout layout;
+    if (!readProbeLayout(probePath, layout, error)) return false;
+    for (const QList<bool>& shank : layout.shankHasPos)
+        if (shank.contains(false)) {
+            if (error) *error = QStringLiteral("a site has no position");
+            return false;
+        }
+    if (shankPositions) *shankPositions = layout.shankPositions;
+    if (rule) *rule = layout.sdiff;
+    return true;
+}
+
+// The probe's default difference pattern: kept in its file, so it goes the
+// way of a geometry edit (the session's copy of the file is written).
+void ProbePage::onDiffPatternChosen(int index)
+{
+    if (loadingMaker || !makerHasProbe || !inspDiff) return;
+    if (currentIndex < 0 || currentIndex >= probes.size()) return;
+    const QString id = inspDiff->itemData(index).toString();
+    if (id == QLatin1String("custom")) return;           // what the file says: nothing to change
+    sdiffpattern::Rule rule;
+    for (const sdiffpattern::Preset& p : sdiffpattern::presets())
+        if (p.id == id) rule = p.rule;
+    ProbeConnector c = maker->connector();
+    const sdiffpattern::Rule now{ c.sdiffSet, c.sdiffMinUm, c.sdiffMaxUm, c.sdiffNearest };
+    if (now == rule) return;
+    c.sdiffSet = rule.set; c.sdiffMinUm = rule.minUm; c.sdiffMaxUm = rule.maxUm; c.sdiffNearest = rule.nearest;
+    loadingMaker = true;
+    maker->setConnector(c);
+    loadingMaker = false;
+    saveCurrentProbeFile();
+    refreshInspector();
 }
 
 int ProbePage::probeChannelCount(const QString& probePath)

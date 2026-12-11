@@ -23,6 +23,9 @@
 //include files for the application
 #include <spikelayout.h>
 #include "cellguard.h"
+#include "sdiffpatterns.h"
+#include <functional>
+#include <QPointF>
 
 // include files for QT
 #include <QWidget>
@@ -77,6 +80,14 @@ public:
     /**Sets the number of channels, used to reject channel ids that do not exist.*/
     void setNbChannels(int nb){nbChannels = nb;}
 
+    /**Where a group's sites are: called with the group's channels, fills their
+       positions (µm, in the channels' order) and the default rule of the
+       probe they are on; false when they are not all on one probe with known
+       site positions.  Set by the parameter view; the Diff pattern button
+       works on distances between sites.*/
+    typedef std::function<bool(const QList<int>&, QList<QPointF>*, sdiffpattern::Rule*)> GeometryProvider;
+    void setGeometryProvider(GeometryProvider provider){ geometry = std::move(provider); }
+
 signals:
     void nbGroupsModified(int nbGroups);
 
@@ -91,9 +102,11 @@ public slots:
        difference pattern) to every other group, leaving each group's channels.*/
     void applyToAllGroups();
 
-    /**Writes the ready-made difference pattern @p id (sdiffpatterns.h; empty =
-       no pattern) into the "Diff pairs" cell of the selected groups, or of
-       every group when none is selected.*/
+    /**Writes a difference pattern into the "Diff pairs" cell of the selected
+       groups, or of every group when none is selected: each group's probe's
+       default (@p id "probe"), a preset (sdiffpatterns.h), or none (empty
+       @p id).  The pattern is worked out from the positions of the group's
+       own sites.*/
     void setDiffPattern(const QString& id);
 
     /**Validates the current entry in the group table.*/
@@ -113,6 +126,7 @@ private:
     bool modified;
     /**Number of channels, for validating channel lists (0 = unknown).*/
     int nbChannels;
+    GeometryProvider geometry;
 };
 
 #endif

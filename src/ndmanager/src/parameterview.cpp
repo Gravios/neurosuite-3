@@ -19,6 +19,7 @@
  ***************************************************************************/
 
 // include files for QT
+#include "sdiffpatterns.h"
 #include <QPushButton>
 
 #include <QLineEdit>
@@ -241,6 +242,26 @@ ParameterView::ParameterView(ndManager*,ndManagerDoc& doc_,QWidget* parent, cons
         connect(probe, &ProbePage::probeLayoutImported,
                 this,  &ParameterView::applyProbeLayout);
     }
+
+    // The Spike Groups page's Diff pattern button asks where a group's sites
+    // are, and for the default rule of the probe they are on.
+    spike->setGeometryProvider([this](const QList<int>& channels, QList<QPointF>* positions,
+                                      sdiffpattern::Rule* probeDefault) {
+        QList<ProbeEntry> entries;
+        probe->getProbes(entries);
+        for (const ProbeEntry& e : entries) {
+            if (!e.layoutKnown || channels.isEmpty() || !e.channelPositions.contains(channels.first())) continue;
+            QList<QPointF> found;
+            for (int ch : channels) {
+                if (!e.channelPositions.contains(ch)) return false;      // across probes, or no position
+                found << e.channelPositions.value(ch);
+            }
+            if (positions) *positions = found;
+            if (probeDefault) *probeDefault = sdiffpattern::Rule{ e.sdiffSet, e.sdiffMinUm, e.sdiffMaxUm, e.sdiffNearest };
+            return true;
+        }
+        return false;
+    });
 }
 
 ParameterView::~ParameterView()
@@ -1054,7 +1075,7 @@ void ParameterView::getProbeData(QList<ProbeEntry>& probes,
 // applyProbeLayout
 // ---------------------------------------------------------------------------
 
-void ParameterView::applyProbeLayout(QList<ProbeEntry>     /*probes*/,
+void ParameterView::applyProbeLayout(QList<ProbeEntry>     probes,
                                      QMap<int,QList<int>>  newAnatomy,
                                      QMap<int,QList<int>>  newSpike,
                                      int                   /*firstNewGroupId*/)
@@ -1128,6 +1149,23 @@ void ParameterView::applyProbeLayout(QList<ProbeEntry>     /*probes*/,
         if (info.value(NB_SAMPLES).isEmpty())        info[NB_SAMPLES]        = QStringLiteral("52");
         if (info.value(PEAK_SAMPLE_INDEX).isEmpty()) info[PEAK_SAMPLE_INDEX] = QStringLiteral("26");
         if (info.value(NB_FEATURES).isEmpty())       info[NB_FEATURES]       = QStringLiteral("3");
+        // A new group gets its probe's default difference pattern, worked
+        // out for the sites it has (probeFile.sdiff; sdiffpatterns.h).  A
+        // group that was there keeps what it had, an empty cell included.
+        if (k < 0) {
+            for (const ProbeEntry& e : probes) {
+                if (!e.sdiffSet || !e.layoutKnown || it.value().isEmpty()
+                    || !e.channelPositions.contains(it.value().first())) continue;
+                QList<QPointF> positions;
+                for (int ch : it.value())
+                    if (e.channelPositions.contains(ch)) positions << e.channelPositions.value(ch);
+                if (positions.size() != it.value().size()) break;
+                const QString pattern = sdiffpattern::generate(
+                    sdiffpattern::Rule{ true, e.sdiffMinUm, e.sdiffMaxUm, e.sdiffNearest }, positions);
+                if (!pattern.isEmpty()) info[SDIFF_PAIRS] = pattern;
+                break;
+            }
+        }
         spikeInfo[it.key()] = info;
     }
     spike->setGroups(newSpike, spikeInfo);
