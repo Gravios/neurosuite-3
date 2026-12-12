@@ -23,8 +23,15 @@ With FK_ROOT pointing at a fiber-kit checkout, also:
 
     FK_ROOT=/path/to/fiber-kit python3 src/libneurosuite-core/test/test_shared_contract.py
 
+With NB_ROOT pointing at a neurobox checkout, also: the tables neurobox lists
+in its contract.yaml (a subset, in its tests/contract/) are identical to these,
+its contract records the same hashes, number and session schema, and for every
+format both list, each side reads the version the other writes.  neurobox is
+no ndm plugin and states no plugin protocol.
+
 Under ctest it is core_shared_contract; -DNS_FIBER_KIT_ROOT=/path/to/fiber-kit
-sets FK_ROOT.  fiber-kit carries the mirror-image script (NS3_ROOT).
+sets FK_ROOT, -DNS_NEUROBOX_ROOT=/path/to/neurobox NB_ROOT.  fiber-kit and
+neurobox carry the mirror-image scripts (NS3_ROOT).
 contract.yaml is kept flat and read here without a YAML library.
 """
 import hashlib
@@ -144,8 +151,41 @@ def main():
                 report(tr >= mw, f"{name}: fiber-kit reads up to v{tr}, neurosuite-3 writes v{mw}")
                 report(mr >= tw, f"{name}: neurosuite-3 reads up to v{mr}, fiber-kit writes v{tw}")
 
+    nb = os.environ.get("NB_ROOT")
+    if not nb:
+        print("\nNB_ROOT not set: neurobox not compared.")
+    else:
+        check_neurobox(mine, nb)
+
     print(f"\n{'FAIL' if bad else 'PASS'}: {bad} problem(s)")
     return 1 if bad else 0
+
+
+def check_neurobox(mine, nb):
+    """neurobox ships a subset of the tables, in tests/contract/."""
+    print(f"\nAgainst neurobox at {nb}:")
+    theirs_path = os.path.join(nb, "contract.yaml")
+    if not os.path.exists(theirs_path):
+        report(False, f"neurobox has no contract.yaml at {theirs_path}")
+        return
+    theirs = read_contract(theirs_path)
+    report(bool(theirs["vectors"]), "neurobox lists shared tables")
+    for name, h in sorted(theirs["vectors"].items()):
+        report(mine["vectors"].get(name) == h,
+               f"{name}: neurobox records {h}, this contract {mine['vectors'].get(name)}")
+        copy = os.path.join(nb, "tests", "contract", name)
+        mine_file = os.path.join(HERE, name)
+        if not os.path.exists(copy):
+            report(False, f"{name}: not at {copy}")
+        elif os.path.exists(mine_file):
+            report(md5(mine_file) == md5(copy), f"{name}: identical in neurobox")
+    for key in ("contract", "session_schema"):
+        report(mine.get(key) is not None and mine.get(key) == theirs.get(key),
+               f"{key}: {mine.get(key)} here, {theirs.get(key)} in neurobox")
+    for name in sorted(set(mine["formats"]) & set(theirs["formats"])):
+        (mr, mw), (tr, tw) = mine["formats"][name], theirs["formats"][name]
+        report(tr >= mw, f"{name}: neurobox reads up to v{tr}, neurosuite-3 writes v{mw}")
+        report(mr >= tw, f"{name}: neurosuite-3 reads up to v{mr}, neurobox writes v{tw}")
 
 
 if __name__ == "__main__":

@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-12 | [Shared contract: compare neurobox's tables and contract.yaml (NB_ROOT)](#2026-12-12--shared-contract-compare-neuroboxs-tables-and-contractyaml-nb_root) |
 | 2026-12-10 | [Klusters: a cleaned round's files (rat01-es1) read the session's parameters; shared signal-base table](#2026-12-10--klusters-a-cleaned-rounds-files-rat01-es1-read-the-sessions-parameters-shared-signal-base-table) |
 | 2026-12-10 | [ndm_start: a step partly done (exit 13) lets the steps after it run and is retried next run](#2026-12-10--ndm_start-a-step-partly-done-exit-13-lets-the-steps-after-it-run-and-is-retried-next-run) |
 | 2026-12-10 | [Template: the fiber-kit node's overwrite parameter (skip sorted groups unless yes)](#2026-12-10--template-the-fiber-kit-nodes-overwrite-parameter-skip-sorted-groups-unless-yes) |
@@ -653,6 +654,21 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-12 — Shared contract: compare neurobox's tables and contract.yaml (NB_ROOT)
+
+neurobox now carries a `contract.yaml` and three of the shared tables
+(databank, lineage, PCAE methods) in its `tests/contract/`.
+
+- `core_shared_contract` (`test_shared_contract.py`) compares them when
+  `NB_ROOT` is set (CMake `-DNS_NEUROBOX_ROOT=/path/to/neurobox`): each table
+  neurobox lists is identical to this copy and has the same hash, the contract
+  number and session schema match, and each side reads the `.pca` version the
+  other writes.  neurobox states no plugin protocol.
+- Docs name neurobox among the mirrors: STANDARDIZATION.md §2.10,
+  `formats/databank.md` (and its add-a-layout recipe), `ndm_lineage.md`,
+  RECIPES.md §2.5, tests/README.md, BUILD.md.
+
 
 ## 2026-12-10 — Klusters: a cleaned round's files (rat01-es1) read the session's parameters; shared signal-base table
 

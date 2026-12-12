@@ -146,6 +146,7 @@ All are passed with `-D` at configure time.
 | `NS_ZEN_OPT` | `ON` | host tuning from `cmake/ZenOptimizations.cmake` for Release/RelWithDebInfo: `-funroll-loops` and LTO (where the toolchain supports it) globally, and `-ffast-math -fno-finite-math-only` (NaN and infinity kept, so `std::isfinite` guards work) through the `ns_fast_math` interface target, which only the targets that link it get (KiloKlustaKwik); `OFF` disables all of it |
 | `NS_NATIVE_ARCH` | `ON` | with `NS_ZEN_OPT`, compile Release/RelWithDebInfo for the build host's ISA (`-march=native`); pass `OFF` for a portable or cross build |
 | `NS_FIBER_KIT_ROOT` | — | path to a fiber-kit checkout; `core_shared_contract` then also compares the shared vector tables and `contract.yaml` with it (§6) |
+| `NS_NEUROBOX_ROOT` | — | path to a neurobox checkout; `core_shared_contract` then also compares the tables neurobox keeps and its `contract.yaml` (§6) |
 
 ---
 

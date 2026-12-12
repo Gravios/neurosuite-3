@@ -373,12 +373,23 @@ endif()
 # the two contract.yaml files.  CI checks fiber-kit out next to this repository.
 set(NS_FIBER_KIT_ROOT "" CACHE PATH
     "fiber-kit checkout core_shared_contract compares against (empty: local checks only)")
+# neurobox ships a subset of the tables (its contract.yaml lists them):
+# -DNS_NEUROBOX_ROOT=/path/to/neurobox compares those too.
+set(NS_NEUROBOX_ROOT "" CACHE PATH
+    "neurobox checkout core_shared_contract compares against (empty: not compared)")
 if(Python3_Interpreter_FOUND)
     add_test(NAME core_shared_contract
              COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/test_shared_contract.py")
+    set(_ns_contract_env "")
     if(NS_FIBER_KIT_ROOT)
+        list(APPEND _ns_contract_env "FK_ROOT=${NS_FIBER_KIT_ROOT}")
+    endif()
+    if(NS_NEUROBOX_ROOT)
+        list(APPEND _ns_contract_env "NB_ROOT=${NS_NEUROBOX_ROOT}")
+    endif()
+    if(_ns_contract_env)
         set_tests_properties(core_shared_contract PROPERTIES
-            ENVIRONMENT "FK_ROOT=${NS_FIBER_KIT_ROOT}")
+            ENVIRONMENT "${_ns_contract_env}")
     endif()
 endif()
 

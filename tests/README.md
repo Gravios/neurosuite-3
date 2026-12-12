@@ -34,7 +34,7 @@ Test names start with their subproject, so `-R` selects a part:
 | Prefix | Subproject | Needs |
 |---|---|---|
 | `core_test_`, `custody_conformance_` | libneurosuite-core | C++ compiler; Python 3 and bash for the custody runners |
-| `core_shared_contract` | libneurosuite-core ↔ fiber-kit | Python 3; `-DNS_FIBER_KIT_ROOT=/path/to/fiber-kit` for the comparison with fiber-kit |
+| `core_shared_contract` | libneurosuite-core ↔ fiber-kit, neurobox | Python 3; `-DNS_FIBER_KIT_ROOT=/path/to/fiber-kit` / `-DNS_NEUROBOX_ROOT=/path/to/neurobox` for the comparisons |
 | `ndm_test_` | ndmanager-plugins scripts | Python 3 (numpy, PyYAML), bash; a few use the built plugin binaries |
 | `kk_test_` | kiloklustakwik | C++ compiler, OpenMP (GPU backends optional) |
 | `klustersshared_` | libklustersshared | Qt 6, yaml-cpp |
@@ -57,7 +57,8 @@ cmake -B build-tests -S . -DNS_BUILD_TESTS=ON \
       -DUSE_CUDA=OFF -DUSE_HIP=OFF -DUSE_SYCL=OFF \
       -DNS_SKIP_KLUSTERS=ON -DNS_SKIP_NEUROSCOPE=ON -DNS_SKIP_NDMANAGER=ON \
       -DNS_SKIP_LIBKLUSTERSSHARED=ON \
-      -DNS_FIBER_KIT_ROOT=/path/to/fiber-kit      # optional: core_shared_contract
+      -DNS_FIBER_KIT_ROOT=/path/to/fiber-kit \
+      -DNS_NEUROBOX_ROOT=/path/to/neurobox   # both optional: core_shared_contract
 cmake --build build-tests --parallel
 ctest --test-dir build-tests --output-on-failure
 ```
@@ -99,10 +100,14 @@ include its cross-check.
 hashes along with the plugin protocol, the session schema and the format
 versions. `core_shared_contract` always checks the tables against those
 hashes. With `-DNS_FIBER_KIT_ROOT` set it also compares the tables and the two
-`contract.yaml` files with fiber-kit's. Standalone:
+`contract.yaml` files with fiber-kit's. neurobox keeps three of the tables
+(databank, lineage, PCAE methods) in `tests/contract/` and its own
+`contract.yaml`; with `-DNS_NEUROBOX_ROOT` set those are compared too.
+Standalone:
 
 ```sh
-FK_ROOT=/path/to/fiber-kit python3 src/libneurosuite-core/test/test_shared_contract.py
+FK_ROOT=/path/to/fiber-kit NB_ROOT=/path/to/neurobox \
+    python3 src/libneurosuite-core/test/test_shared_contract.py
 ```
 
 A file missing on either side fails. `core_test_contract` checks

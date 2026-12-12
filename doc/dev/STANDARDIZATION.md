@@ -199,15 +199,17 @@ mirrors in the same change.
 | sdiffPairs expressions (order 6) | `core/channel_expr.hpp` | fiber-kit `fiber_stderiv` | `sdiff_expr_vectors.tsv` |
 | sdiffPairs pairs / sets (orders 4, 5), pattern → order | `libklustersshared/sdiff_pairs.h` | fiber-kit `fiber_stderiv`; `ndm_custody` (order) | `sdiff_grammar_vectors.tsv` |
 | file naming, method tokens, waveform token, dropped channel | `core/custody.hpp` | `ndm_resolve_io.py`, `ndm_custody`, fiber-kit `neuro_io` | `custody_vectors.tsv` |
-| databank layout (which directory a file is in) | `core/databank.hpp` | `ndm_resolve_io.py`, `ndm_custody` (through it), fiber-kit `neuro_io` | `databank_vectors.tsv` |
-| signal bases (`rat01-es1` = session `rat01` cleaned: which part is the session, which the codes) | `core/lineage.hpp` (Klusters and NeuroScope through `databank.hpp`) | `ndm_lineage`, fiber-kit `neuro_io.parse_signal_base` | `lineage_vectors.tsv` |
-| PCAE `Method` values and helpers | `core/pca_projection.hpp` | fiber-kit `fiber_pca` | `pca_method_vectors.tsv` |
+| databank layout (which directory a file is in) | `core/databank.hpp` | `ndm_resolve_io.py`, `ndm_custody` (through it), fiber-kit `neuro_io`, neurobox `neurobox.io.databank` | `databank_vectors.tsv` |
+| signal bases (`rat01-es1` = session `rat01` cleaned: which part is the session, which the codes) | `core/lineage.hpp` (Klusters and NeuroScope through `databank.hpp`) | `ndm_lineage`, fiber-kit `neuro_io.parse_signal_base`, neurobox `neurobox.dtype.lineage` | `lineage_vectors.tsv` |
+| PCAE `Method` values and helpers | `core/pca_projection.hpp` | fiber-kit `fiber_pca`, neurobox `neurobox.io.load_pca` | `pca_method_vectors.tsv` |
 | on-disk formats | `core/neurofileio.{h,cpp}` | fiber-kit `neuro_io` | format tests on each side (`.wtl` v2: a writer-made fixture in fiber-kit) |
 | plugin protocol, session schema, format versions | `core/version_contract.hpp` and `contract.yaml` | fiber-kit `contract.yaml` (`neuro_io`, `fiber_pca`, `ndm_fiber_kit` constants) | `core_test_contract`, `test_contract.py`; the two contracts by `test_shared_contract.py` |
 
 The tables live in `src/libneurosuite-core/test/` and, byte for byte, in
-fiber-kit's `test/`; `test_shared_contract.py` (both repositories, and
-`core_shared_contract` in ctest) fails when the copies differ.  The procedure
+fiber-kit's `test/`; neurobox keeps the three it runs (databank, lineage,
+PCAE methods) in its `tests/contract/`.  `test_shared_contract.py` (each
+repository, and `core_shared_contract` in ctest, with `FK_ROOT` / `NB_ROOT`)
+fails when the copies differ.  The procedure
 for changing one is in [CORE_API.md](../../src/libneurosuite-core/docs/CORE_API.md)
 §4.3; adding a row, or a PCAE method, is a recipe in [RECIPES.md](RECIPES.md).
 

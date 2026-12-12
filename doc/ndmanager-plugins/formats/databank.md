@@ -7,12 +7,13 @@ apart: a new directory structure is one layout class, and a program asks the
 session for its paths rather than building them.
 
 The layout code is in **`databank.hpp`**
-(`src/libneurosuite-core/src/neurosuite/core/databank.hpp`). It has three
+(`src/libneurosuite-core/src/neurosuite/core/databank.hpp`). It has four
 mirrors: **`ndm_resolve_io.py`** (`Session`, `locate_session`, `group_files`),
-**`ndm_custody`** (`ndm_group_base` and friends, through `ndm_resolve_io.py`)
-and fiber-kit's **`neuro_io`**. All of them are tested against one table,
-`src/libneurosuite-core/test/databank_vectors.tsv`, which fiber-kit also has
-(`contract.yaml` records its hash).
+**`ndm_custody`** (`ndm_group_base` and friends, through `ndm_resolve_io.py`),
+fiber-kit's **`neuro_io`** and neurobox's **`neurobox.io.databank`**. All of
+them are tested against one table,
+`src/libneurosuite-core/test/databank_vectors.tsv`, which fiber-kit and
+neurobox also have (each `contract.yaml` records its hash).
 
 ## The key in the session YAML
 
@@ -246,11 +247,11 @@ the session's files. `ndm_group_dir_ensure` fails for it.
 1. Write a `Layout` subclass in `databank.hpp` with `groupDir`,
    `existingGroupDirs` and `sessionDirOf`. Add it to `makeLayout`, and to
    `knownLayouts` if its group directories can be recognised.
-2. Write the same class in `ndm_resolve_io.py` (`_LAYOUTS`, `known_layouts`)
-   and in fiber-kit's `neuro_io`.
+2. Write the same class in `ndm_resolve_io.py` (`_LAYOUTS`, `known_layouts`),
+   in fiber-kit's `neuro_io` and in neurobox's `neurobox.io.databank`.
 3. Add rows to `databank_vectors.tsv` (`group_dir`, `session_dir_of`, `locate`,
-   `group_base`) and copy the table to fiber-kit. Update both `contract.yaml`
-   hashes.
+   `group_base`) and copy the table to fiber-kit and neurobox. Update the three
+   `contract.yaml` hashes.
 
 Programs do not change. Moving a session to another layout lists each group's
 files in the old layout (`groupFiles`), asks the new layout where each one

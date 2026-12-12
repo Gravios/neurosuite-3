@@ -358,6 +358,10 @@ release.
 - fiber-kit: `test/test_contract.py`.
 - Both, with the other checkout: `core_shared_contract` / fiber-kit's
   `test_shared_contract.py`.
+- neurobox reads and writes `.pca` and runs three of the tables; its
+  `contract.yaml` (no plugin protocol) changes with a `pca` version, the
+  session schema or one of those tables, and `core_shared_contract` with
+  `-DNS_NEUROBOX_ROOT` (`NB_ROOT`) compares it.
 
 ndmanager warns when a plugin's `--ndm-version` format lines do not match this
 build (`contract::formatMismatches`), so a mismatch that reaches users is

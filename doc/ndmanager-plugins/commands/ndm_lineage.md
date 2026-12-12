@@ -52,8 +52,8 @@ The programs that open a round's files read the session's parameters from the
 root's file, with or without the `<base>.yaml` link: Klusters (a cleaned
 round's `.clu`), and every reader through `databank.hpp` (`lineage.hpp`).
 The grammar is one table, `lineage_vectors.tsv` (libneurosuite-core's tests,
-`contract.yaml`), that `ndm_lineage`, `lineage.hpp` and fiber-kit's
-`neuro_io.parse_signal_base` all run.
+`contract.yaml`), that `ndm_lineage`, `lineage.hpp`, fiber-kit's
+`neuro_io.parse_signal_base` and neurobox's `neurobox.dtype.lineage` all run.
 
 ## Two recordings at most
 
