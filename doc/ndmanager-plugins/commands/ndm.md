@@ -138,6 +138,7 @@ Progress: 9 of 24 steps done
 | `changed` | `~` | done, but its parameters or base changed in the file: the next run runs it again |
 | `stale` | `~` | done from what is no longer there: a step before it changed or ran again, or its recording was replaced ([`ndm_start`](ndm_start.md#the-pipeline-file), *Stale steps*); the next run does not redo it (`NDM_RERUN=1` runs all) |
 | `interrupted` | `~` | recorded as running by an `ndm_start` that is gone; the next run runs it again |
+| `partial` | `%` | partly done (exit 13: fiber-kit with some spike groups failed); the steps after it ran on what it made, and the next run runs it again for what failed |
 
 A conversion step (`ncs2dat`, `mergedat`, …) runs once per raw piece of the session; its pieces
 are listed under it: `+` done, `x` failed, `-` no input of this kind, `>` running.

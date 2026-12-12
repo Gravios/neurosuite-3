@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [ndm_start: a step partly done (exit 13) lets the steps after it run and is retried next run](#2026-12-10--ndm_start-a-step-partly-done-exit-13-lets-the-steps-after-it-run-and-is-retried-next-run) |
 | 2026-12-10 | [Template: the fiber-kit node's overwrite parameter (skip sorted groups unless yes)](#2026-12-10--template-the-fiber-kit-nodes-overwrite-parameter-skip-sorted-groups-unless-yes) |
 | 2026-12-10 | [Pipeline tab: a killed run's progress line is not shown by the next run](#2026-12-10--pipeline-tab-a-killed-runs-progress-line-is-not-shown-by-the-next-run) |
 | 2026-12-10 | [Pipeline tab: the list of fiber-kit profiles is asked in the background](#2026-12-10--pipeline-tab-the-list-of-fiber-kit-profiles-is-asked-in-the-background) |
@@ -651,6 +652,25 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — ndm_start: a step partly done (exit 13) lets the steps after it run and is retried next run
+
+A step can be **partly done**: exit 13 (`PARTLY_DONE` in `ndm_functions`) means it made part of its
+work and failed on the rest -- fiber-kit with some spike groups sorted and some failed (fiber-kit
+0.109.2). `ndm_start` lets the steps after it run on what it made, records it as `partial`, not
+done, and runs it again in the next run: with the parameters it had, fiber-kit then sorts only the
+groups not sorted yet; with new ones (`NDM_OVERWRITE=1`), all of them. Before, fiber-kit had to
+choose between exit 0 (recorded done: a run after the fix skipped it and never retried the failed
+groups) and a failure (every step after it stopped, the gate included).
+
+- `ndm_start`: exit 13 handled; `NDM_PARTLY_DONE=13` in the environment of every step it runs (a
+  step exits 13 only when it is set; an older `ndm_start` takes 13 for a failure); a closing line
+  names the partly done steps.
+- `ndm status` (`ndm_pipeline.py`): status `partial`, mark `%`, "the next run retries what failed".
+- Pipeline tab: a ◐ mark for a partly done step.
+- Docs: `doc/ndmanager/README.md` (exit codes, the marks), `ndm.md` (statuses), `ndm_start.md`.
+- Test: `test_start_partly_done.sh` (new, 7 checks, 2 negative controls).
+
 
 ## 2026-12-10 — Template: the fiber-kit node's overwrite parameter (skip sorted groups unless yes)
 

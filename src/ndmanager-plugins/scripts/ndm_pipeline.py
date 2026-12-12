@@ -611,6 +611,10 @@ def run_status(steps, loops, state_file, gates_file, directory="", session=""):
                 row["note"] = f"started by {rec[5]}"
         elif rec[1] in ("failed", "missing"):
             row["status"] = rec[1]
+        elif rec[1] == "partial":
+            # exit 13: part made, part failed; the steps after it ran; run again to retry
+            row["status"] = "partial"
+            row["note"] = "partly done: the next run retries what failed"
         # how long it took: from its last "running" line to the "done" after it
         lines = every.get(key, [])
         if row["status"] == "done" and len(lines) >= 2 and lines[-2][1] == "running":
@@ -637,7 +641,7 @@ def run_status(steps, loops, state_file, gates_file, directory="", session=""):
     live = out
     count = lambda *names: sum(r["status"] in names for r in live)
     first = lambda *names: next((r for r in live if r["status"] in names), None)
-    nxt = first("pending", "changed", "interrupted", "released", "waiting", "failed", "missing")
+    nxt = first("pending", "changed", "interrupted", "released", "waiting", "failed", "missing", "partial")
     stage = {"done": count("done"), "steps": len(live), "state": "", "step": None, "next": nxt and nxt["key"]}
     if first("running"):
         stage["state"], stage["step"] = "running", first("running")
@@ -768,7 +772,7 @@ def print_status(session, directory, template, home, pipeline, pipeline_file, ro
             w(f"  {r['loop']} round {r['round']} of {r['rounds']}\n" if r["round"] else
               ("  before the loop\n" if not any(x["round"] for x in rows[:rows.index(r)]) and any(x["round"] for x in rows)
                else ("  after the loop\n" if any(x["round"] for x in rows) else "")))
-        mark = {"done": "+", "running": ">", "waiting": "|", "released": "|", "failed": "x", "missing": "x",
+        mark = {"done": "+", "running": ">", "waiting": "|", "released": "|", "failed": "x", "missing": "x", "partial": "%",
                 "blocked": "x", "stale": "~", "changed": "~", "interrupted": "~", "session": " "}.get(r["status"], ".")
         tail = _when(r["time"]) if r["status"] not in ("pending", "session", "blocked") else ""
         if r.get("seconds") is not None:

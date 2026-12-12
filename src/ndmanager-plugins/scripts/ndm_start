@@ -554,7 +554,8 @@ run_plan()
 		echo_error "Rebuild it with 'ndm_lineage replay ${partial%.dat.partial}', remove the .partial, then run again."
 		rm -rf "$tmp"; lock_release; return $GENERAL_ERROR
 	fi
-	declare -A failed=() done_=() chain_=() ran=() stale=() pieces_=() made_=() from_=() stamp_=()
+	declare -A failed=() done_=() chain_=() ran=() stale=() pieces_=() made_=() from_=() stamp_=() partial_=()
+	local partly=""
 	NDM_REPLACED="$tmp/replaced"; : > "$NDM_REPLACED"
 	local _t
 	if [ -f "$state" ]
@@ -564,8 +565,13 @@ run_plan()
 		while IFS=$'\x1f' read -r key status _t dig chain _who pcs mk fr stp; do
 			if [ "$status" = done ]; then
 				done_[$key]=${dig:-?}; chain_[$key]=${chain:-?}; pieces_[$key]=${pcs-}
-				made_[$key]=${mk-}; from_[$key]=${fr-}; stamp_[$key]=${stp-}
-			else unset "done_[$key]"; fi
+				made_[$key]=${mk-}; from_[$key]=${fr-}; stamp_[$key]=${stp-}; unset "partial_[$key]"
+			else
+				unset "done_[$key]"
+				# partly done (exit 13): run again; with the parameters it had, the
+				# step redoes only what failed, with new ones it makes all anew
+				if [ "$status" = partial ]; then partial_[$key]=${dig:-?}; else unset "partial_[$key]"; fi
+			fi
 		done < <(tr '\t' '\037' < "$state")
 	fi
 	# Before anything runs: which steps this run runs again, and that running
@@ -625,6 +631,16 @@ run_plan()
 		then
 			run_pieces "$s" || failed[$key]=1
 			continue
+		fi
+		if [ -n "${partial_[$key]-}" ] && [ -z "$again" ]
+		then
+			if [ "${partial_[$key]}" != "$dig" ] && [ "${partial_[$key]}" != "?" ]
+			then
+				echo_info "$key ($type): partly done in an earlier run, its parameters changed since; running it again, all of it"
+				again=1
+			else
+				echo_info "$key ($type): partly done in an earlier run; running it again for what failed"
+			fi
 		fi
 		if [ -n "${done_[$key]-}" ]
 		then
@@ -703,7 +719,7 @@ run_plan()
 		# a step that asks a question gets no answer instead of holding the run
 		set -m
 		NDM_NODE=$key NDM_ROUND=$([ "$rnd" = 0 ] || echo "$rnd") NDM_NODE_PARAMS=$pfile NDM_UPSTREAM_PARAMS=${pfile%.params}.upstream NDM_BASE=$base \
-			NDM_GATES=$gates NDM_OVERWRITE=${again:-0} NDM_REPLACED=$NDM_REPLACED "$type" "$base" < /dev/null &
+			NDM_GATES=$gates NDM_OVERWRITE=${again:-0} NDM_REPLACED=$NDM_REPLACED NDM_PARTLY_DONE=$PARTLY_DONE "$type" "$base" < /dev/null &
 		STEP_PGID=$!
 		set +m
 		printf '%s\t%s\n' "$STEP_PGID" "$key" > "$NDM_LOCK/step"
@@ -739,6 +755,14 @@ run_plan()
 					&& { new_token; made_[$key]=$NDM_TOKEN; }
 				printf '%s\tdone\t%s\t%s\t%s\t\t\t%s\t%s\t%s\n' "$key" "$(date -Is)" "$dig" "$chain" \
 					"${made_[$key]}" "$(deps_made "$deps")" "$(file_stamp "$base.dat")" >> "$state" ;;
+			$PARTLY_DONE)
+				# part of it made (the steps after it run on that), part failed: not
+				# recorded as done, so the next run runs it again
+				ran[$key]=1
+				new_token; made_[$key]=$NDM_TOKEN
+				printf '%s\tpartial\t%s\t%s\t%s\n' "$key" "$(date -Is)" "$dig" "$chain" >> "$state"
+				echo_warning "$key ($type): partly done (see its warnings above); the steps after it run on what it made. Run ndm_start again to retry what failed"
+				partly="$partly $key" ;;
 			$PAUSED)
 				printf '%s\tpaused\t%s\t%s\t%s\n' "$key" "$(date -Is)" "$dig" "$chain" >> "$state"
 				echo_warning "Run paused at $key; run ndm_start again to go on"
@@ -755,6 +779,7 @@ run_plan()
 	done < "$tmp/steps"
 	rm -rf "$tmp"
 	lock_release
+	[ -n "$partly" ] && echo_warning "partly done:$partly -- run ndm_start again to retry what failed in them"
 	[ ${#failed[@]} -eq 0 ]
 }
 

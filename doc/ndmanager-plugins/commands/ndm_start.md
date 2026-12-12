@@ -156,8 +156,14 @@ file; nodes are sorted with Kahn's algorithm, ties in file order):
   `ndm_pipeline.py` lists both (`SIGNAL_STEPS`, `SESSION_STEPS`).
 - **Gates.** An [`ndm_gate`](ndm_gate.md) node pauses the run (exit 12)
   until it is released or what it waits for is saved.
+- **Partly done.** A step that exits 13 made part of its work and failed on the
+  rest (fiber-kit: some spike groups failed): the steps after it run on what it
+  made, the step is recorded as `partial`, not done, and the next run runs it
+  again; with the parameters it had, fiber-kit then sorts only the groups not
+  sorted yet (with new ones, all of them). The steps it runs see
+  `NDM_PARTLY_DONE=13`.
 - **Run state.** `B.ndm.<name>.state` records each step as running, done, failed,
-  missing or paused, with a digest of its type, signal base and parameters,
+  missing, partial or paused, with a digest of its type, signal base and parameters,
   and a chain digest that also covers every step before it (a `running` line
   also names the process, `<pid>@<host>`). [`ndm status`](ndm.md#ndm-status)
   shows it: the stage the run is at, how to go on, and every step.

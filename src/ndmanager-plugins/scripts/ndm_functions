@@ -162,6 +162,13 @@ INPUTS_MISSING=11
 # A step that cannot go on before someone acts (a pipeline gate waiting for
 # curation): ndm_start stops the run there and resumes it later.
 PAUSED=12
+# A step that did part of its work and failed on the rest (fiber-kit: some
+# spike groups sorted, some failed): the steps after it run on what it made,
+# and ndm_start does not record it as done, so the next run runs it again
+# (and the step redoes only what failed).  ndm_start says it understands this
+# code with NDM_PARTLY_DONE=13 in a step's environment; a step should exit 0
+# without it.
+PARTLY_DONE=13
 VAR_MISSING=20
 
 BLACK="\e[1;30m"

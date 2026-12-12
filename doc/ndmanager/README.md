@@ -239,6 +239,7 @@ reads its `programs:` entry as before.
 | `NDM_ROUND` | the loop round, empty outside a loop |
 | `NDM_BASE` | the [signal base](../ndmanager-plugins/commands/ndm_lineage.md) it runs on; the plugin is called with `<base>.yaml`, a link to the session's parameter file |
 | exit 12 | paused: `ndm_start` stops the run and resumes it at this step later (exit 10 = outputs exist and 11 = inputs missing as before; any other non-zero exit stops the steps that depend on it) |
+| exit 13 | partly done: part of the work made, part failed (fiber-kit: some spike groups). The steps after it run on what it made, and the step is not recorded as done, so the next run runs it again and it redoes what failed. `ndm_start` sets `NDM_PARTLY_DONE=13` for the steps it runs; a step should exit 13 only when that is set (an older `ndm_start` takes 13 for a failure) |
 
 ### Editing a plugin's parameters
 
@@ -541,7 +542,8 @@ from [`ndm status`](../ndmanager-plugins/commands/ndm.md#ndm-status):
   carries **Release gate**; ⟳ asks again.
 - A **mark per round** at the bottom right of each node: `1 ✓  2 ·` reads "round 1 done, round 2
   pending". The glyphs: ✓ done, ▶ running, ‖ waiting at a gate, › gate released, · pending,
-  ✕ failed, ? inputs missing, ⊘ blocked, ~ stale, Δ changed, ! interrupted. A node whose steps
+  ✕ failed, ? inputs missing, ⊘ blocked, ~ stale, Δ changed, ! interrupted, ◐ partly done (the
+  steps after it ran on what it made; the next run retries what failed). A node whose steps
   in a round differ (two rows) shows the one that needs attention. The node the run is in, or
   waits at, has a coloured frame. The tooltip of a node lists its steps with status, signal
   base and time.

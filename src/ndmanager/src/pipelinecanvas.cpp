@@ -695,10 +695,11 @@ namespace {
 struct RunMark { const char* status; int rank; QColor colour; const char* glyph; };
 // rank: which status a round shows when its steps differ (the highest)
 const RunMark kRunMarks[] = {
-    { "failed",      11, QColor(0xef, 0x44, 0x44), "✕" },
-    { "missing",     10, QColor(0xef, 0x44, 0x44), "?" },
-    { "running",      9, QColor(0x4a, 0x9e, 0xff), "▶" },
-    { "waiting",      8, QColor(0xfb, 0xbf, 0x24), "‖" },
+    { "failed",      13, QColor(0xef, 0x44, 0x44), "✕" },
+    { "missing",     12, QColor(0xef, 0x44, 0x44), "?" },
+    { "running",     11, QColor(0x4a, 0x9e, 0xff), "▶" },
+    { "waiting",     10, QColor(0xfb, 0xbf, 0x24), "‖" },
+    { "partial",      8, QColor(0xfb, 0x92, 0x3c), "◐" },   // partly done (exit 13): the next run retries
     { "interrupted",  7, QColor(0xfb, 0x92, 0x3c), "!" },
     { "changed",      6, QColor(0xfb, 0x92, 0x3c), "Δ" },
     { "stale",        5, QColor(0xfb, 0x92, 0x3c), "~" },
