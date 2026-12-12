@@ -277,6 +277,9 @@ public:
     QString sessionDirectory() const;
     /** <sessionDirectory()>/<documentBaseName()>: the base of the session-wide files. */
     QString sessionBase() const;
+    /** The base of the session's parameter file: a cleaned round's root (rat01-es1 -> <dir>/rat01,
+     *  lineage.hpp), else sessionBase().  The round's own files (.fil, .clu ...) keep sessionBase(). */
+    QString parameterBase() const;
     /** The databank layout's name of the open session ("flat", "units"). */
     QString databankLayout() const { return QString::fromStdString(sessionPlace.layout->name()); }
     /** Returns true if this session uses the stderiv pipeline.

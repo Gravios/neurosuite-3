@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [Klusters: a cleaned round's files (rat01-es1) read the session's parameters; shared signal-base table](#2026-12-10--klusters-a-cleaned-rounds-files-rat01-es1-read-the-sessions-parameters-shared-signal-base-table) |
 | 2026-12-10 | [ndm_start: a step partly done (exit 13) lets the steps after it run and is retried next run](#2026-12-10--ndm_start-a-step-partly-done-exit-13-lets-the-steps-after-it-run-and-is-retried-next-run) |
 | 2026-12-10 | [Template: the fiber-kit node's overwrite parameter (skip sorted groups unless yes)](#2026-12-10--template-the-fiber-kit-nodes-overwrite-parameter-skip-sorted-groups-unless-yes) |
 | 2026-12-10 | [Pipeline tab: a killed run's progress line is not shown by the next run](#2026-12-10--pipeline-tab-a-killed-runs-progress-line-is-not-shown-by-the-next-run) |
@@ -652,6 +653,27 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — Klusters: a cleaned round's files (rat01-es1) read the session's parameters; shared signal-base table
+
+Klusters opens a cleaned round's files: a **signal base** `<session>-<lineage>` (`rat01-es1.clu.stderiv.7`,
+session `rat01` with EMG and round 1's units removed). It read the parameters from `rat01-es1.yaml`
+only, which is at most a link `ndm_lineage ensure-yaml` makes and need not be there; now from the
+session's `rat01.yaml`, while the round's own files keep the signal base.
+
+- Contract: the signal-base grammar is a shared table, `lineage_vectors.tsv` (23 cases: codes, a root
+  with a real or a linked file, `.yml`/`.xml`, names with `-`, a session named `rat01-e`), recorded in
+  `contract.yaml` and run by every mirror: `lineage.hpp` (new, libneurosuite-core), `ndm_lineage`, and
+  fiber-kit's `neuro_io.parse_signal_base` (fiber-kit 0.109.4). `test_shared_contract.py` lists it.
+- `databank.hpp`: `Session::paramName` / `paramBase()`; `yamlPath()` is a signal base's root's;
+  `locateSession` and `sessionOfBase` know a signal base (NeuroScope's use of `sessionOfBase` follows).
+- Klusters: `KlustersDoc::parameterBase()`; the parameter file, the legacy `.par`, the recluster's and
+  the sub-session's YAML copies come from it.
+- Docs: `doc/klusters/README.md` (a cleaned round), `ndm_lineage.md`, `doc/dev/STANDARDIZATION.md`.
+- Tests: `core_test_lineage_conformance` (the table and the session lookup, 28 checks, 2 negative
+  controls), `lineage_conformance_python` / `test_lineage_conformance.py` (ndm_lineage), Klusters
+  `test_signal_base.py` (5 checks, 2 negative controls).
+
 
 ## 2026-12-10 — ndm_start: a step partly done (exit 13) lets the steps after it run and is retried next run
 

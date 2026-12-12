@@ -41,6 +41,13 @@ opened this way. When nothing matches, or two sessions in the directory both
 have the group, the files there are are listed and Klusters exits with
 status 2. A file whose name is a number is still opened as a file.
 
+**A cleaned round** has a base of its own, a [signal base](../ndmanager-plugins/commands/ndm_lineage.md)
+`<session>-<lineage>`: `rat01-es1.clu.stderiv.7` is session `rat01` with EMG and
+round 1's units removed. Its files are read under that base (`rat01-es1.fil`,
+`rat01-es1.spk…`), its parameters from the session's `rat01.yaml`, whether or
+not the link `rat01-es1.yaml` is there. A session whose own name ends in a code
+(`rat01-e` with a real `rat01-e.yaml` and no `rat01.yaml`) is read as named.
+
 If there is no `<base>.yaml`, the old KiloKlustaKwik text parameter files
 `<base>.par` and `<base>.par.N` are read instead. Legacy `.xml` parameter files
 are not read; convert them with `ndm_xml2yaml` (ndmanager-plugins).

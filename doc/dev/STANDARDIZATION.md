@@ -200,6 +200,7 @@ mirrors in the same change.
 | sdiffPairs pairs / sets (orders 4, 5), pattern → order | `libklustersshared/sdiff_pairs.h` | fiber-kit `fiber_stderiv`; `ndm_custody` (order) | `sdiff_grammar_vectors.tsv` |
 | file naming, method tokens, waveform token, dropped channel | `core/custody.hpp` | `ndm_resolve_io.py`, `ndm_custody`, fiber-kit `neuro_io` | `custody_vectors.tsv` |
 | databank layout (which directory a file is in) | `core/databank.hpp` | `ndm_resolve_io.py`, `ndm_custody` (through it), fiber-kit `neuro_io` | `databank_vectors.tsv` |
+| signal bases (`rat01-es1` = session `rat01` cleaned: which part is the session, which the codes) | `core/lineage.hpp` (Klusters and NeuroScope through `databank.hpp`) | `ndm_lineage`, fiber-kit `neuro_io.parse_signal_base` | `lineage_vectors.tsv` |
 | PCAE `Method` values and helpers | `core/pca_projection.hpp` | fiber-kit `fiber_pca` | `pca_method_vectors.tsv` |
 | on-disk formats | `core/neurofileio.{h,cpp}` | fiber-kit `neuro_io` | format tests on each side (`.wtl` v2: a writer-made fixture in fiber-kit) |
 | plugin protocol, session schema, format versions | `core/version_contract.hpp` and `contract.yaml` | fiber-kit `contract.yaml` (`neuro_io`, `fiber_pca`, `ndm_fiber_kit` constants) | `core_test_contract`, `test_contract.py`; the two contracts by `test_shared_contract.py` |

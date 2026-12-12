@@ -800,7 +800,7 @@ void KlustersApp::slotRecluster(){
     // even if createFeatureFile fails the cleanup logic still finds
     // and removes the staged YAML.
     {
-        const QString origYaml = doc->sessionBase() + QLatin1String(".yaml");   // the session's (databank.hpp)
+        const QString origYaml = doc->parameterBase() + QLatin1String(".yaml");   // the session's (databank.hpp; a cleaned round's root's)
         const QString tempYaml = doc->documentDirectory()
                                + QLatin1Char('/')
                                + fileBaseName
@@ -818,7 +818,7 @@ void KlustersApp::slotRecluster(){
             }
         } else {
             // .yml fallback (KKExp tries both extensions)
-            const QString origYml = doc->sessionBase() + QLatin1String(".yml");
+            const QString origYml = doc->parameterBase() + QLatin1String(".yml");
             const QString tempYml = doc->documentDirectory()
                                   + QLatin1Char('/')
                                   + fileBaseName

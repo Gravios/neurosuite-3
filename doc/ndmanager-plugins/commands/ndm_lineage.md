@@ -48,6 +48,13 @@ A base is recognised as `<root>-<codes>` only when `<root>` has a real (not
 linked) parameter file, so a session name that contains `-` (or ends in
 `-e`) is still a root.
 
+The programs that open a round's files read the session's parameters from the
+root's file, with or without the `<base>.yaml` link: Klusters (a cleaned
+round's `.clu`), and every reader through `databank.hpp` (`lineage.hpp`).
+The grammar is one table, `lineage_vectors.tsv` (libneurosuite-core's tests,
+`contract.yaml`), that `ndm_lineage`, `lineage.hpp` and fiber-kit's
+`neuro_io.parse_signal_base` all run.
+
 ## Two recordings at most
 
 Only the raw recording and the newest cleaned one stay on disk:

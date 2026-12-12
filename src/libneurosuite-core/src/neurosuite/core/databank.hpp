@@ -43,6 +43,7 @@
 #define NEUROSUITE_DATABANK_HPP
 
 #include "custody.hpp"
+#include "lineage.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -292,14 +293,18 @@ inline std::vector<std::shared_ptr<const Layout>> knownLayouts()
 class Session {
 public:
     std::string dir;                                  // the session directory
-    std::string name;                                 // <session>
+    std::string name;                                 // <session>, or a signal base <session>-<lineage>
+    std::string paramName;                            // a signal base's root (lineage.hpp): its parameter file
     std::shared_ptr<const Layout> layout = std::make_shared<FlatLayout>();
     bool        ok = true;
     std::string problem;                              // why not ok
 
     // <dir>/<name>: the base of the session-wide files (.dat, .fil, .yaml, ...).
     std::string base() const { return join(dir, name); }
-    std::string yamlPath() const { return base() + ".yaml"; }
+    // The session's parameter file: a signal base's root's (rat01-es1 -> rat01.yaml, which
+    // <base>.yaml at most links to), else <base>.yaml.
+    std::string paramBase() const { return paramName.empty() ? base() : join(dir, paramName); }
+    std::string yamlPath() const { return paramBase() + ".yaml"; }
 
     void setProbeOfGroup(const std::map<int, int>& probeOfGroup) { probes = probeOfGroup; }
     const std::map<int, int>& probeOfGroup() const { return probes; }
@@ -365,6 +370,8 @@ inline Session sessionOfBase(const std::string& base)
     const std::filesystem::path p(base);
     s.dir = p.has_parent_path() ? p.parent_path().generic_string() : std::string(".");
     s.name = p.filename().generic_string();
+    const lineage::SignalBase sb = lineage::parse(s.base());
+    if (sb.isSignal()) s.paramName = std::filesystem::path(sb.root).filename().generic_string();
     applyDatabank(s, readDatabank(s.yamlPath()));
     return s;
 }
@@ -389,7 +396,9 @@ inline Session locateSession(const std::string& path)
         if (dot != std::string::npos && dot > 0) s.name = s.name.substr(0, dot);
     }
     std::error_code ec;
-    if (fs::exists(fs::path(dir) / (s.name + ".yaml"), ec)) {
+    // a signal base (rat01-es1) whose root's parameter file is beside it counts as one beside it
+    if (fs::exists(fs::path(dir) / (s.name + ".yaml"), ec)
+        || lineage::parse((fs::path(dir) / s.name).generic_string()).isSignal()) {
         s.dir = dir;
     } else {
         for (const auto& l : knownLayouts()) {
@@ -400,6 +409,8 @@ inline Session locateSession(const std::string& path)
             break;
         }
     }
+    if (const lineage::SignalBase sb = lineage::parse(s.base()); sb.isSignal())
+        s.paramName = fs::path(sb.root).filename().generic_string();
     if (fs::exists(s.yamlPath(), ec)) {
         const Databank d = readDatabank(s.yamlPath());
         if (d.present || s.layout->name() == "flat") applyDatabank(s, d);

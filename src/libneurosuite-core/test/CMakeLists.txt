@@ -22,6 +22,17 @@ add_test(NAME core_test_databank_conformance
          COMMAND core_test_databank_conformance
                  "${CMAKE_CURRENT_SOURCE_DIR}/databank_vectors.tsv")
 
+# Signal bases (lineage.hpp: rat01-es1 is session rat01 cleaned) against the table ndm_lineage and
+# fiber-kit run too (lineage_conformance_python); and the session lookup that takes a cleaned
+# round's parameters from its root (Klusters, NeuroScope).
+add_executable(core_test_lineage_conformance lineage_conformance_test.cpp)
+target_compile_features(core_test_lineage_conformance PRIVATE cxx_std_20)
+target_include_directories(core_test_lineage_conformance
+    PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../src")
+add_test(NAME core_test_lineage_conformance
+         COMMAND core_test_lineage_conformance
+                 "${CMAKE_CURRENT_SOURCE_DIR}/lineage_vectors.tsv")
+
 # databank::findSessionFile: where a file a document names is after its session moved.
 add_executable(core_test_databank_find_file databank_find_file_test.cpp)
 target_compile_features(core_test_databank_find_file PRIVATE cxx_std_20)
@@ -331,6 +342,10 @@ if(Python3_Interpreter_FOUND)
     add_test(NAME custody_conformance_python
              COMMAND ${Python3_EXECUTABLE}
                      "${CMAKE_CURRENT_SOURCE_DIR}/../../ndmanager-plugins/test/test_custody_conformance.py")
+    add_test(NAME lineage_conformance_python
+             COMMAND ${Python3_EXECUTABLE}
+                     "${CMAKE_CURRENT_SOURCE_DIR}/../../ndmanager-plugins/test/test_lineage_conformance.py"
+                     "${CMAKE_CURRENT_SOURCE_DIR}/lineage_vectors.tsv")
     add_test(NAME databank_conformance_python
              COMMAND ${Python3_EXECUTABLE}
                      "${CMAKE_CURRENT_SOURCE_DIR}/../../ndmanager-plugins/test/test_databank_conformance.py"

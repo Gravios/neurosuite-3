@@ -139,7 +139,7 @@ int KlustersDoc::createReclusterSubsession(QList<int>& clustersToRecluster, cons
 
     // 4. parameter files: copies.  5. the recording and the per-group models: symlinks.
     for (const char* ext : {".yaml", ".yml"}) {
-        const QString src = sessionBase() + QLatin1String(ext), dst = tmpBase + QLatin1String(ext);   // session-wide
+        const QString src = parameterBase() + QLatin1String(ext), dst = tmpBase + QLatin1String(ext);   // session-wide (a cleaned round's root's)
         if (!QFile::exists(src)) continue;
         QFile::remove(dst);
         if (QFile::copy(src, dst)) {

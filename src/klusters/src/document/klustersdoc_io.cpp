@@ -369,7 +369,7 @@ int KlustersDoc::openDocument(const QString &url,QString& errorInformation, cons
     fetFileUrl = ownOfStage(fetFileUrl);
     //Parameter files
     // Parameter file: YAML only
-    const QString yamlParFileUrl = sessionBase() + QStringLiteral(".yaml");
+    const QString yamlParFileUrl = parameterBase() + QStringLiteral(".yaml");   // a cleaned round's: its root's
     parameterFile = yamlParFileUrl;
 
 
@@ -377,7 +377,7 @@ int KlustersDoc::openDocument(const QString &url,QString& errorInformation, cons
     QString parXFileUrl = urlFileInfo.absolutePath() + QDir::separator() + baseName +".par."+ electrodeGroupID;
 
 
-    QString parFileUrl = sessionBase() + QStringLiteral(".par");
+    QString parFileUrl = parameterBase() + QStringLiteral(".par");
 
 
     //Download the spike and fet files in temp files if necessary
@@ -1764,6 +1764,13 @@ QString KlustersDoc::sessionDirectory() const {
 
 QString KlustersDoc::sessionBase() const {
     return sessionDirectory() + QLatin1Char('/') + baseName;
+}
+
+QString KlustersDoc::parameterBase() const {
+    // rat01-es1.* are session rat01 cleaned (ndm_lineage): its parameters are rat01.yaml, which
+    // rat01-es1.yaml at most links to (and need not exist).  databank::locateSession knows it.
+    return sessionPlace.paramName.empty() ? sessionBase()
+                                          : sessionDirectory() + QLatin1Char('/') + QString::fromStdString(sessionPlace.paramName);
 }
 
 void KlustersDoc::loadUnitsFile(){
