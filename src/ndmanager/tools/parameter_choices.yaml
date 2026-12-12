@@ -22,3 +22,8 @@ ndm_fiber-kit:
       fiber-kit's shipped profiles, as the installed fiber-kit lists them
       (fk list profiles --names); a path to a profile file of your own can be
       typed instead.
+  overwrite:
+    values: ['no', 'yes']
+    about: >-
+      no: a spike group already sorted (every .clu of its plan there, newer
+      than its .res) is skipped; yes: every group is sorted again.

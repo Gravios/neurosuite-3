@@ -297,6 +297,7 @@
      { "profileOverrides", "", "Optional", "profile !=" },
      { "profileFile", "fiber-kit.yaml", "Optional", "profile !=" },
      { "profileUpdate", "auto", "Optional", "profile !=" },
+     { "overwrite", "no", "Optional" },
      { "intrachunk.gate", "band", "Optional" },
      { "intrachunk.cos_thr", "0.85", "Optional" },
      { "intrachunk.off_thr", "1.0", "Optional" },

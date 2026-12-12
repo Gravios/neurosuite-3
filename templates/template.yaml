@@ -4223,6 +4223,9 @@ programs:
       - name: profileUpdate
         value: auto
         status: Optional
+      - name: overwrite
+        value: 'no'
+        status: Optional
       - name: intrachunk.gate
         value: band
         status: Optional
@@ -4379,6 +4382,13 @@ programs:
       auto (default): the file is rewritten when the profile, the overrides or the
       fiber-kit release changed, and one edited by hand is left alone. force:
       always rewritten. never: only a missing one is written.
+
+      # overwrite
+
+      no (default): a spike group already sorted is skipped -- every .clu its
+      plan writes is there and newer than the group's .res, so a group detected
+      again is sorted again. yes: every group is sorted again. Needs fiber-kit
+      0.109.0 or newer; an older one ignores it.
 
       INTRACHUNK STAGE
 

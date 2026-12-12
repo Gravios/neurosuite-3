@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-10 | [Template: the fiber-kit node's overwrite parameter (skip sorted groups unless yes)](#2026-12-10--template-the-fiber-kit-nodes-overwrite-parameter-skip-sorted-groups-unless-yes) |
 | 2026-12-10 | [Pipeline tab: a killed run's progress line is not shown by the next run](#2026-12-10--pipeline-tab-a-killed-runs-progress-line-is-not-shown-by-the-next-run) |
 | 2026-12-10 | [Pipeline tab: the list of fiber-kit profiles is asked in the background](#2026-12-10--pipeline-tab-the-list-of-fiber-kit-profiles-is-asked-in-the-background) |
 | 2026-12-10 | [Pipeline tab: round view - unset rounds follow the node, a cut loop goes back to all, badges fit](#2026-12-10--pipeline-tab-round-view---unset-rounds-follow-the-node-a-cut-loop-goes-back-to-all-badges-fit) |
@@ -650,6 +651,17 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-10 — Template: the fiber-kit node's overwrite parameter (skip sorted groups unless yes)
+
+The fiber-kit node gets the parameter **`overwrite`** (fiber-kit 0.109.0): `no` (default, also when
+empty) skips a spike group already sorted -- every `.clu` its plan writes is there and newer than the
+group's `.res` -- and `yes` sorts every group again. Its field lists `no` and `yes`.
+
+- `templates/template.yaml`: the parameter (`'no'`) and its help.
+- `parameter_choices.yaml`: `ndm_fiber-kit.overwrite` = `no`, `yes`; generated files and
+  `doc/ndmanager/parameter-choices.md` regenerated.
+
 
 ## 2026-12-10 — Pipeline tab: a killed run's progress line is not shown by the next run
 

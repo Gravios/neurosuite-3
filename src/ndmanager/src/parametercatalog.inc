@@ -346,6 +346,8 @@
   "The configuration file written from the profile, beside the session file (default fiber-kit.yaml). Give each node of a pipeline its own (fiber- kit-r2.yaml) when several run with different profiles." },
 { "ndm_fiber-kit", "profileUpdate", "auto", "Optional", true,
   "auto (default): the file is rewritten when the profile, the overrides or the fiber-kit release changed, and one edited by hand is left alone. force: always rewritten. never: only a missing one is written." },
+{ "ndm_fiber-kit", "overwrite", "no", "Optional", true,
+  "no (default): a spike group already sorted is skipped -- every .clu its plan writes is there and newer than the group's .res, so a group detected again is sorted again. yes: every group is sorted again. Needs fiber-kit 0.109.0 or newer; an older one ignores it." },
 { "ndm_fiber-kit", "intrachunk.gate", "band", "Optional", true,
   "Shape gate: cosine|mmd|kcov|cfiber|band (default band: energy-scaled median+/-sigma overlap). One of: cosine, mmd, kcov, cfiber, band. fiber-kit: FK_INTRA_GATE." },
 { "ndm_fiber-kit", "intrachunk.cos_thr", "0.85", "Optional", true,
