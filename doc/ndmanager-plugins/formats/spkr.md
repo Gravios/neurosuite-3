@@ -125,3 +125,9 @@ rebuilt at the next Save.
 ---
 
 *Part of the [ndmanager-plugins](../README.md) file-format reference.*
+
+## Reference file
+
+`golden.spkr.standard.1` (three residual records, one of each kind), written by the C++ writer and read back field by field in
+`core_test_golden_formats`; neurobox reads it too, and `contract.yaml` records its
+hash (fiber-kit carries a copy).

@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-12 | [Golden files: .spkx, .spkr, .fetr and the added-rows index](#2026-12-12--golden-files-spkx-spkr-fetr-and-the-added-rows-index) |
 | 2026-12-12 | [Docs: neurobox releases with the contract, as fiber-kit does](#2026-12-12--docs-neurobox-releases-with-the-contract-as-fiber-kit-does) |
 | 2026-12-12 | [Docs: neurobox mirrors the custody rules and reads the shared formats](#2026-12-12--docs-neurobox-mirrors-the-custody-rules-and-reads-the-shared-formats) |
 | 2026-12-12 | [Shared contract: compare neurobox's tables and contract.yaml (NB_ROOT)](#2026-12-12--shared-contract-compare-neuroboxs-tables-and-contractyaml-nb_root) |
@@ -656,6 +657,18 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-12 — Golden files: .spkx, .spkr, .fetr and the added-rows index
+
+Reference files for the stage formats, written by the C++ writers and checked
+field by field in `core_test_golden_formats`: `golden.spkx.standard.1` (two
+extended records, margin 2, one made from a row), `golden.spkr.standard.1` (three
+residual records, one of each kind, int16 extremes), `golden.fetr.standard.1`
+(their features, int64 values beyond 32 bits) and `golden.addrows.1.rs` (an
+added-rows index: three added rows among six).  They join `contract.yaml` (and
+fiber-kit's copies, `test_shared_contract.py`); neurobox reads them.  The format
+pages `spkx.md`, `spkr.md`, `fetr.md` and `addedrows.md` name them.
+
 
 ## 2026-12-12 — Docs: neurobox releases with the contract, as fiber-kit does
 

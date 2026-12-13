@@ -3,11 +3,14 @@
 // test/golden/ holds one small file per format, written by neurofileio's C++
 // writers: golden.wti.1 (v1), golden.wti.2 (v2, with parents),
 // golden.wtf.standard.1, golden.wtl.1 (v2 summaries), golden.eap.1,
-// golden.tcl.1, golden.spkc.standard.1 and golden.rsf.1.  rsf_cut_case.* is a recording,
+// golden.tcl.1, golden.spkc.standard.1, golden.rsf.1, and for the stage files
+// golden.spkx.standard.1, golden.spkr.standard.1, golden.fetr.standard.1 and
+// golden.addrows.1.rs (an added-rows index).  rsf_cut_case.* is a recording,
 // times with sub-sample offsets and the windows cut there.  spkc_fit_cases.bin (written by
 // fiber-kit) holds collision records and the partner fit expected of them.  fk.wti.1, fk.wti.2 and fk.wtl.1 (v1, spike lists) are written
 // by fiber-kit's neuro_io.  fiber-kit ships byte-identical copies of all of
-// them (test/test_golden_formats.py); contract.yaml records their hashes.
+// them (test/test_golden_formats.py); neurobox ships those it reads
+// (tests/contract/golden/); contract.yaml records their hashes.
 //
 // This test writes the golden.* content again and checks it is byte-identical
 // to the committed files (so a writer change shows up here), then reads every
@@ -20,6 +23,7 @@
 //
 // The content is spelled out once here and once in fiber-kit's test; keep the
 // two in step.
+#include "neurosuite/core/addedrows.hpp"
 #include "neurosuite/core/decollide_fit.hpp"
 #include "neurosuite/core/pcatree.hpp"
 #include "neurosuite/core/spike_extract.hpp"
@@ -215,6 +219,44 @@ static nf::RsfFile rsf() {
     return f;
 }
 
+// The stage files: values from integer formulas, both int16 ends among them.
+// golden.spkx.standard.1: two extended records (margin 2) of a 9-row .spk, one made from row 1.
+static nf::SpkxFile spkx() {
+    nf::SpkxFile f;
+    f.nSpikes = 9; f.nSamples = NS; f.nChannels = NCH; f.margin = 2; f.group = 1;
+    f.rows = {2, 7}; f.times = {300, 905}; f.sources = {1, -1};
+    const int len = (NS + 4) * NCH;
+    for (int k = 0; k < 2; ++k)
+        for (int i = 0; i < len; ++i) f.records.push_back(static_cast<int16_t>((k * 37 + i * 11) % 301 - 150));
+    f.records[3] = -32768; f.records[len + 5] = 32767;
+    return f;
+}
+// golden.spkr.standard.1: three residual records, one of each kind.
+static nf::SpkrFile spkr() {
+    nf::SpkrFile f;
+    f.nSpikes = 9; f.nSamples = NS; f.nChannels = NCH; f.group = 1;
+    f.rows = {1, 4, 8}; f.offsets = {-3, 5, 0}; f.classes = {2, -1, 0};
+    f.kinds = {0, 1, 2}; f.twins = {-1, 6, 1};
+    for (int i = 0; i < 3 * NS * NCH; ++i) f.waveforms.push_back(static_cast<int16_t>((i * 53) % 199 - 99));
+    f.waveforms[0] = 32767; f.waveforms[9] = -32768;
+    return f;
+}
+// golden.fetr.standard.1: the features of those three records, 3 columns, the time last.
+static nf::FetrFile fetr() {
+    nf::FetrFile f;
+    f.nSpikes = 9; f.nFeatures = 3; f.group = 1;
+    f.rows = {1, 4, 8};
+    f.values = {-7, 12, 97, 2147483648LL, -2147483649LL, 405, 0, -1, 800};
+    return f;
+}
+// golden.addrows.1.rs: stage rs of group 1 keeps 3 added rows among 6 of the group,
+// at stage rows 1, 4 and 5 (formats/addedrows.md's example shape).
+static neurosuite::addedrows::Index addrows() {
+    neurosuite::addedrows::Index i;
+    i.nShared = 6; i.positions = {1, 4, 5}; i.ok = true;
+    return i;
+}
+
 // rsf_cut_case.fil / .res / .rsf / .spk: a recording from an integer formula, spike times
 // with sub-sample offsets, and the windows extractSpikeWindows cuts there (raw, base rate).
 // fiber-kit's neuro_io.cut_fractional must cut the same bytes.
@@ -279,12 +321,18 @@ static bool writeAll(const fs::path& d) {
         && nf::writeTcl(b + ".tcl.1", tcl())
         && nf::writeSpkc(b + ".spkc.standard.1", spkc())
         && pt::write(b + ".pct.1", pctTree())
-        && nf::writeRsf(b + ".rsf.1", rsf());
+        && nf::writeRsf(b + ".rsf.1", rsf())
+        && nf::writeSpkx(b + ".spkx.standard.1", spkx())
+        && nf::writeSpkr(b + ".spkr.standard.1", spkr())
+        && nf::writeFetr(b + ".fetr.standard.1", fetr())
+        && neurosuite::addedrows::writeIndex(b + ".addrows.1.rs", addrows());
 }
 
 static const char* const kFiles[] = {"golden.wti.1", "golden.wti.2", "golden.wtf.standard.1",
                                      "golden.wtl.1", "golden.eap.1", "golden.tcl.1",
-                                     "golden.spkc.standard.1", "golden.pct.1", "golden.rsf.1"};
+                                     "golden.spkc.standard.1", "golden.pct.1", "golden.rsf.1",
+                                     "golden.spkx.standard.1", "golden.spkr.standard.1",
+                                     "golden.fetr.standard.1", "golden.addrows.1.rs"};
 
 static std::string slurp(const fs::path& p) {
     std::ifstream in(p, std::ios::binary);
@@ -388,6 +436,22 @@ int main(int argc, char** argv) {
     {
         const nf::RsfFile g = nf::readRsf(b + ".rsf.1"), w = rsf();
         check(g.ok && g.group == w.group && g.flags == 0 && g.offsets == w.offsets, "golden.rsf.1: header and every offset");
+    }
+    // The stage files: every field.
+    {
+        const nf::SpkxFile g = nf::readSpkx(b + ".spkx.standard.1"), w = spkx();
+        check(g.ok && g.nSpikes == w.nSpikes && g.nSamples == w.nSamples && g.nChannels == w.nChannels
+                  && g.margin == w.margin && g.group == w.group && g.rows == w.rows && g.times == w.times
+                  && g.sources == w.sources && g.records == w.records, "golden.spkx.standard.1: every field");
+        const nf::SpkrFile r = nf::readSpkr(b + ".spkr.standard.1"), wr = spkr();
+        check(r.ok && r.nSpikes == wr.nSpikes && r.group == wr.group && r.rows == wr.rows && r.offsets == wr.offsets
+                  && r.classes == wr.classes && r.kinds == wr.kinds && r.twins == wr.twins && r.waveforms == wr.waveforms,
+              "golden.spkr.standard.1: every field");
+        const nf::FetrFile t = nf::readFetr(b + ".fetr.standard.1"), wt = fetr();
+        check(t.ok && t.nSpikes == wt.nSpikes && t.nFeatures == wt.nFeatures && t.group == wt.group
+                  && t.rows == wt.rows && t.values == wt.values, "golden.fetr.standard.1: every field");
+        const auto a = neurosuite::addedrows::readIndex(b + ".addrows.1.rs"), wa = addrows();
+        check(a.ok && a.nShared == wa.nShared && a.positions == wa.positions, "golden.addrows.1.rs: every field");
     }
     // rsf_cut_case: the recording, times and offsets are the formula's, and extractSpikeWindows
     // cuts the committed windows from them again.

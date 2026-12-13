@@ -66,3 +66,9 @@ session, which the realignment's check ignores).
 an index that is not strictly ascending or names a row at or beyond `nSpikes`,
 and a source at or beyond `nSpikes`. `writeSpkx` refuses the same and tables of
 the wrong length.
+
+## Reference file
+
+`golden.spkx.standard.1` (two extended records, one made from a row), written by the C++ writer and read back field by field in
+`core_test_golden_formats`; neurobox reads it too, and `contract.yaml` records its
+hash (fiber-kit carries a copy).

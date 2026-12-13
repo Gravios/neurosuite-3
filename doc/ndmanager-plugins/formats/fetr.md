@@ -67,3 +67,9 @@ rows whose kind is *recovered* are spikes no row of the `.fet` holds.
 
 Derived data: rebuilt from the recording, the `.eap`, the clustering and the
 bases. A space with no basis (a detached feature table) gets no `.fetr`.
+
+## Reference file
+
+`golden.fetr.standard.1` (their features, int64 values beyond 32 bits), written by the C++ writer and read back field by field in
+`core_test_golden_formats`; neurobox reads it too, and `contract.yaml` records its
+hash (fiber-kit carries a copy).

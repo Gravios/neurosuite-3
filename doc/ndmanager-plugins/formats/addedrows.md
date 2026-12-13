@@ -117,3 +117,9 @@ fiber-kit does not read or write them. Its dedup, which drops rows of the group,
 sets aside a stage's `.clu` whose row count no longer matches (as it did a full
 copy). The index and deltas are left behind. Their `nShared` is no longer the
 group's row count, so nothing reads them.
+
+## Reference file
+
+`golden.addrows.1.rs` (an index of three added rows among six), written by the C++ writer and read back field by field in
+`core_test_golden_formats`; neurobox reads it too, and `contract.yaml` records its
+hash (fiber-kit carries a copy).
