@@ -100,8 +100,9 @@ include its cross-check.
 hashes along with the plugin protocol, the session schema and the format
 versions. `core_shared_contract` always checks the tables against those
 hashes. With `-DNS_FIBER_KIT_ROOT` set it also compares the tables and the two
-`contract.yaml` files with fiber-kit's. neurobox keeps three of the tables
-(databank, lineage, PCAE methods) in `tests/contract/` and its own
+`contract.yaml` files with fiber-kit's. neurobox keeps four of the tables
+(custody, databank, lineage, PCAE methods) and the reference files it reads
+in `tests/contract/` and its own
 `contract.yaml`; with `-DNS_NEUROBOX_ROOT` set those are compared too.
 Standalone:
 

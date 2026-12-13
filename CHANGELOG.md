@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-12 | [Docs: neurobox mirrors the custody rules and reads the shared formats](#2026-12-12--docs-neurobox-mirrors-the-custody-rules-and-reads-the-shared-formats) |
 | 2026-12-12 | [Shared contract: compare neurobox's tables and contract.yaml (NB_ROOT)](#2026-12-12--shared-contract-compare-neuroboxs-tables-and-contractyaml-nb_root) |
 | 2026-12-10 | [Klusters: a cleaned round's files (rat01-es1) read the session's parameters; shared signal-base table](#2026-12-10--klusters-a-cleaned-rounds-files-rat01-es1-read-the-sessions-parameters-shared-signal-base-table) |
 | 2026-12-10 | [ndm_start: a step partly done (exit 13) lets the steps after it run and is retried next run](#2026-12-10--ndm_start-a-step-partly-done-exit-13-lets-the-steps-after-it-run-and-is-retried-next-run) |
@@ -654,6 +655,17 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-12 — Docs: neurobox mirrors the custody rules and reads the shared formats
+
+neurobox now also runs `custody_vectors.tsv` (`neurobox.io.custody`) and
+reads the template and curation formats (`.wti` `.wtl` `.tcl` `.eap` `.spkc`
+`.nst` `.pct` `.rsf`), checked on copies of `golden/`; its `contract.yaml`
+lists their read versions with `write: 0`.  `core_shared_contract` with
+`NB_ROOT` already compares whatever neurobox lists; the docs now say so:
+STANDARDIZATION.md §2.10 (custody and on-disk-format mirrors), RECIPES.md
+§2.5, tests/README.md.
+
 
 ## 2026-12-12 — Shared contract: compare neurobox's tables and contract.yaml (NB_ROOT)
 
