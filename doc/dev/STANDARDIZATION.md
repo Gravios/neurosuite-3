@@ -169,8 +169,10 @@ standard shape:
 - **Releases.** The repository's version is the root `project()` VERSION.
   A release bumps it, adds a `CHANGELOG.md` entry naming it, and is tagged
   `v<version>` (annotated) once applied.  fiber-kit releases the same way
-  (`pyproject.toml`, `__version__`, its CHANGELOG, `test_version.py`).  When
-  `contract.yaml` changes, both repositories release together.
+  (`pyproject.toml`, `__version__`, its CHANGELOG, `test_version.py`), and
+  neurobox too (`neurobox.__version__`, which its `pyproject.toml` reads; its
+  CHANGELOG; `tests/test_version.py`).  When `contract.yaml` changes, the
+  repositories whose contract it is release together.
 
 ### 2.9 Language standard
 

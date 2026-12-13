@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-12 | [Docs: neurobox releases with the contract, as fiber-kit does](#2026-12-12--docs-neurobox-releases-with-the-contract-as-fiber-kit-does) |
 | 2026-12-12 | [Docs: neurobox mirrors the custody rules and reads the shared formats](#2026-12-12--docs-neurobox-mirrors-the-custody-rules-and-reads-the-shared-formats) |
 | 2026-12-12 | [Shared contract: compare neurobox's tables and contract.yaml (NB_ROOT)](#2026-12-12--shared-contract-compare-neuroboxs-tables-and-contractyaml-nb_root) |
 | 2026-12-10 | [Klusters: a cleaned round's files (rat01-es1) read the session's parameters; shared signal-base table](#2026-12-10--klusters-a-cleaned-rounds-files-rat01-es1-read-the-sessions-parameters-shared-signal-base-table) |
@@ -655,6 +656,15 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-12 — Docs: neurobox releases with the contract, as fiber-kit does
+
+neurobox follows the release rule: `neurobox.__version__` is its version's one
+home (read by its `pyproject.toml`), a release adds a dated CHANGELOG entry and
+is tagged, and `tests/test_version.py` holds them together (neurobox 0.2.0,
+its first release under the contract).  STANDARDIZATION.md §2.8 says so; a
+`contract.yaml` change releases every repository whose contract it is.
+
 
 ## 2026-12-12 — Docs: neurobox mirrors the custody rules and reads the shared formats
 
