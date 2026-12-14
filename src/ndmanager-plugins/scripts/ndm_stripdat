@@ -113,8 +113,25 @@
 #//                       .spk.N, .clu.N.
 #//     cluStage        : the curated stage whose .clu is read, e.g. r1:
 #//                       <.clu file>.r1 (a stage after the group, as
-#//                       Klusters saves it).  Default "": the .clu
-#//                       itself.  The stage must label the same rows.
+#//                       Klusters saves it).  "base": the .clu itself.
+#//                       Default "": the .clu itself -- except in a
+#//                       pipeline run (below).  The stage must label the
+#//                       same rows.
+#//     allowNoClusters : "yes" lets a group with no .clu be subtracted
+#//                       raw (every detected spike).  Default "yes" run
+#//                       by hand, "no" in a pipeline run.
+#//
+#//   In a pipeline run (ndm_start: NDM_NODE) the strip must use the sort
+#//   the steps before it made, not whatever .clu is on disk:
+#//     - cluStage empty: the stage the nearest ndm_fiber-kit step before
+#//       it ends with -- the last entry of its profile file's pipeline
+#//       (profileFile, else fiber-kit.yaml beside the session file),
+#//       when that entry names its out: stage.
+#//     - still empty while stages of the group's .clu are on disk
+#//       (<.clu>.<stage>): stops and asks for cluStage -- the bare .clu
+#//       of a fiber-kit run is its first over-clustering.
+#//     - no .clu for a group (a method that is not the sort's variant):
+#//       stops instead of subtracting every spike raw (allowNoClusters).
 #//     redetectSpikes  : "yes" to chain ndm_redetectspikes afterwards.
 #//
 #//   Per-group sidecars and auto-generation
@@ -347,6 +364,62 @@ method=$(read_script_parameter $session method)
 check_optional_variable $method || method=""
 cluStage=$(read_script_parameter $session cluStage)
 check_optional_variable $cluStage || cluStage=""
+inPipeline=""; [ -n "${NDM_NODE:-}" ] && inPipeline=1
+allowNoClusters=$(read_script_parameter $session allowNoClusters)
+check_optional_variable $allowNoClusters || allowNoClusters=$([ -n "$inPipeline" ] && echo no || echo yes)
+case "$allowNoClusters" in yes|no) ;; *)
+	echo_error "allowNoClusters must be 'yes' or 'no', got '$allowNoClusters'"; exit $GENERAL_ERROR ;; esac
+
+# upstream_value TYPE NAME: the value the nearest pipeline step of TYPE before
+# this one was given (NDM_UPSTREAM_PARAMS; ndm_pipeline.py upstream_params) --
+# that file only, not the session file's entry for TYPE.
+upstream_value()
+{
+	[ -n "${NDM_UPSTREAM_PARAMS:-}" ] && [ -s "$NDM_UPSTREAM_PARAMS" ] || return 0
+	awk -F'\t' -v n="$2" -v p="program: $1" '
+		/^program: / { on = ($0 == p); next }
+		on && $1 == n { print substr($0, length(n) + 2); exit }' "$NDM_UPSTREAM_PARAMS"
+}
+
+# fiberkit_profile: the profile file of the nearest ndm_fiber-kit step before
+# this one -- its profileFile, else fiber-kit.yaml (the plugin's default) when
+# it names a profile; relative to the session's directory; ${base} is this
+# step's signal base.  Nothing when there is none on disk.
+fiberkit_profile()
+{
+	local f
+	f=$(upstream_value ndm_fiber-kit profileFile)
+	[ -z "$f" ] && [ -n "$(upstream_value ndm_fiber-kit profile)" ] && f=fiber-kit.yaml
+	[ -z "$f" ] && return 0
+	f=${f//\$\{base\}/$(basename "$session")}
+	case "$f" in /*) ;; *) f="$(dirname "$session")/$f" ;; esac
+	[ -f "$f" ] && echo "$f"
+	return 0
+}
+
+# final_stage FILE: the stage a fiber-kit profile ends with -- the last entry
+# of its `pipeline:`, when it names its out: stage -- or nothing.
+final_stage()
+{
+	python3 - "$1" <<'PYEOF'
+import sys
+try:
+    import yaml
+    doc = yaml.safe_load(open(sys.argv[1])) or {}
+except Exception:
+    sys.exit(0)
+plan = doc.get("pipeline") if isinstance(doc, dict) else None
+if isinstance(plan, list) and plan and isinstance(plan[-1], dict) and plan[-1].get("out"):
+    print(str(plan[-1]["out"]).strip())
+PYEOF
+}
+cluStageFrom=""
+if [ -z "$cluStage" ] && [ -n "$inPipeline" ]
+then
+	fiberkitProfile=$(fiberkit_profile)
+	[ -n "$fiberkitProfile" ] && cluStage=$(final_stage "$fiberkitProfile")
+	[ -n "$cluStage" ] && cluStageFrom=" (the stage $(basename "$fiberkitProfile") ends with)"
+fi
 retireFil=$(read_script_parameter $session retireFil)
 check_optional_variable $retireFil || retireFil="yes"
 case "$retireFil" in yes|no) ;; *)
@@ -549,15 +622,36 @@ do
 	check_mandatory_variable $nSamples   "missing nSamples for spike group $group"
 	check_mandatory_variable $peakSample "missing peakSampleIndex for spike group $group"
 
-	if [ -n "$cluStage" ]
+	if [ -n "$cluStage" ] && [ "$cluStage" != base ]
 	then
 		# a curated stage: missing is an error, not "no clusters" (that would
 		# subtract every spike raw)
-		[ -f "$cluFile.$cluStage" ] || { echo_error "  cluStage $cluStage: $cluFile.$cluStage not found"; exit $INPUTS_MISSING; }
+		[ -f "$cluFile.$cluStage" ] || { echo_error "  cluStage $cluStage$cluStageFrom: $cluFile.$cluStage not found"; exit $INPUTS_MISSING; }
 		cluFile=$cluFile.$cluStage
-		echo_info "  Group $group: clusters from $(basename "$cluFile")"
+		echo_info "  Group $group: clusters from $(basename "$cluFile")$cluStageFrom"
+	elif [ -z "$cluStage" ] && [ -n "$inPipeline" ]
+	then
+		# stages of this .clu on disk and none named: a fiber-kit run's bare
+		# .clu is its first over-clustering, not what it ends with
+		stages=$(cd "$(dirname "$cluFile")" && ls -1 -- "$(basename "$cluFile")".* 2>/dev/null \
+			| sed "s|^$(basename "$cluFile")\.||" | grep -v '[./]' | tr '\n' ' ')
+		if [ -n "$stages" ]
+		then
+			echo_error "  Group $group: no cluStage, and $(basename "$cluFile") has stages: $stages"
+			echo_error "  Name the stage to strip with (cluStage, a loop table gives one per round), or base for $(basename "$cluFile") itself."
+			exit $INPUTS_MISSING
+		fi
 	fi
-	[ ! -f "$cluFile" ] && cluFile="-"
+	if [ ! -f "$cluFile" ]
+	then
+		if [ "$allowNoClusters" != yes ]
+		then
+			echo_error "  Group $group: no clustering at $(basename "$cluFile") -- every spike would be subtracted raw."
+			echo_error "  Check method ($method: the sort's variant) and cluStage, or set allowNoClusters=yes."
+			exit $INPUTS_MISSING
+		fi
+		cluFile="-"
+	fi
 	lineageInputs="$lineageInputs --input $resFile"
 	[ "$cluFile" != "-" ] && lineageInputs="$lineageInputs --input $cluFile"
 

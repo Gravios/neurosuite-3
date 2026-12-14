@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-14 | [ndm_stripdat: in a pipeline, strip with the sort the steps before it made](#2026-12-14--ndm_stripdat-in-a-pipeline-strip-with-the-sort-the-steps-before-it-made) |
 | 2026-12-12 | [Golden files: .spkx, .spkr, .fetr and the added-rows index](#2026-12-12--golden-files-spkx-spkr-fetr-and-the-added-rows-index) |
 | 2026-12-12 | [Docs: neurobox releases with the contract, as fiber-kit does](#2026-12-12--docs-neurobox-releases-with-the-contract-as-fiber-kit-does) |
 | 2026-12-12 | [Docs: neurobox mirrors the custody rules and reads the shared formats](#2026-12-12--docs-neurobox-mirrors-the-custody-rules-and-reads-the-shared-formats) |
@@ -657,6 +658,28 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-14 — ndm_stripdat: in a pipeline, strip with the sort the steps before it made
+
+In a pipeline run (`ndm_start`), `ndm_stripdat` strips with the sort the steps before it made,
+not whatever `.clu` is on disk.
+
+- **`cluStage` empty:** the stage the nearest Fiber-kit node before it ends with. That is the
+  last entry of the node's profile file's `pipeline:` (its `profileFile`, else `fiber-kit.yaml`
+  beside the session file), when that entry names its `out:` stage; for example `fc_cluster`
+  for the `cluster` profile. It was the bare `.clu.<method>.N`, which is fiber-kit's first
+  over-clustering, not its result.
+- **No stage found while stages of the `.clu` are on disk:** the step stops and lists them.
+  `cluStage: base` names the bare `.clu`.
+- **No `.clu` for a group:** the step stops instead of subtracting every detected spike raw.
+  This happens when `method` is not the sort's variant. The new `allowNoClusters`
+  parameter controls it: default no in a pipeline run, yes when run by hand.
+- Run by hand, nothing changes. A loop table's `cluStage` (one per round) still wins.
+- Template: `allowNoClusters`, and the `cluStage` help says the above; the generated catalogs
+  follow.
+- Tests: `test_stripdat_pipeline_clu.py` (9 checks, 2 negative controls: `cluStage: base`
+  subtracts nothing; by hand a group with no `.clu` is subtracted raw as before).
+
 
 ## 2026-12-12 — Golden files: .spkx, .spkr, .fetr and the added-rows index
 

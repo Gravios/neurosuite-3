@@ -395,6 +395,7 @@
      { "inPlace", "auto", "Optional", "naming = lineage" },
      { "retireFil", "yes", "Optional", "inPlace != no" },
      { "cluStage", "", "Optional" },
+     { "allowNoClusters", "", "Optional" },
      { "method", "", "Optional" },
      { "autoStrip", "true", "Optional" },
      { "qualityTags", "good,great,excellent", "Optional", "autoStrip = true|1|yes" }},

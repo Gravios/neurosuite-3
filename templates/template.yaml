@@ -2145,6 +2145,9 @@ programs:
       - name: cluStage
         value: ''
         status: Optional
+      - name: allowNoClusters
+        value: ''
+        status: Optional
       - name: method
         value: ''
         status: Optional
@@ -2299,8 +2302,18 @@ programs:
       # cluStage
 
       The curated stage whose .clu is read, e.g. r1 (<session>.clu.<method>.N.r1, as
-      Klusters saves a stage). Empty (default): the .clu itself. A missing stage file
-      stops the step.
+      Klusters saves a stage); base: the .clu itself. A missing stage file stops the
+      step. Empty (default): the .clu itself when run by hand. In a pipeline run, empty
+      is the stage the nearest Fiber-kit node before it ends with (the last entry of
+      its profile file's pipeline, its out:); with none to be found while stages of
+      the .clu are on disk the step stops and asks for one -- the bare .clu of a
+      fiber-kit run is its first over-clustering, not its result.
+
+      # allowNoClusters
+
+      yes lets a group with no .clu be subtracted raw (every detected spike, no
+      cluster model). Empty (default): yes when run by hand, no in a pipeline run,
+      where a missing .clu means the method is not the sort's variant.
 
       # retireFil
 
