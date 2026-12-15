@@ -6213,7 +6213,15 @@ void KlustersApp::autoPostClusterEdit(bool clusterSetChanged)
     // never leaks across turns); realign only when the option is on and the realign
     // lane is idle.  The realign-state lock means no edit can land while a job runs,
     // so a busy lane here is only a manual realign in flight — fall back to inline.
+    // The children of a child-layer edit are being realigned one after the other: the
+    // signals each of those realigns raises land here, and the tail (matrices) belongs
+    // after the last one -- childRealignNext() calls back then.
+    if (childRealignActive_) {
+        childRealignSetChanged_ = childRealignSetChanged_ || clusterSetChanged;
+        return;
+    }
     const QList<int> dirty = doc->takeModifiedParents();
+    const QList<int> dirtyChildren = doc->takeModifiedChildren();   // drained with the parents
     if (KlustersDoc::scopeTraceEnabled() && !dirty.isEmpty())
         qDebug().noquote() << QStringLiteral("[scope] autoPostClusterEdit dirty=%1")
                               .arg(doc->layerTagsFor(dirty));
@@ -6232,6 +6240,27 @@ void KlustersApp::autoPostClusterEdit(bool clusterSetChanged)
         // modified parents as one batch, then renumber + matrix on batch finish.
         startPostOpRealign(plan.clusters, clusterSetChanged, std::move(plan.parts));
         return;
+    }
+    // A child-layer edit (a split's pieces, a recluster's outputs): realign those
+    // children, as the parents of a parent-layer edit are, with the same size limit.
+    if (autoRealign && !dirtyChildren.isEmpty()) {
+        const int limit = configuration().getAutoRealignMaxClusterSize();
+        QList<int> kids;
+        QStringList left;
+        for (int c : dirtyChildren) {
+            const qint64 n = doc->childClusterSize(c);
+            if (c <= 1 || n <= 0 || kids.contains(c)) continue;
+            if (limit > 0 && n >= limit) { left << QString::number(c); continue; }
+            kids.append(c);
+        }
+        if (!left.isEmpty()) {
+            const QString msg = tr("Automatic realign: child cluster(s) %1 left as they are (%2 spikes or more; "
+                                   "Preferences > Realignment).").arg(left.join(QStringLiteral(", "))).arg(limit);
+            qInfo().noquote() << "[realign]" << msg;
+            statusBar()->showMessage(msg, 6000);
+        }
+        if (!kids.isEmpty() && startChildPostOpRealign(kids, clusterSetChanged))
+            return;
     }
     // No realign (option off, lane busy, or nothing realignable): renumber first
     // (only when the set actually changed and the option is on), then recompute

@@ -391,6 +391,7 @@ void KlustersDoc::reclusteringUpdate(QList<int>& clustersToRecluster,QList<int>&
         // then dropped, and focus went nowhere.  repopulateChildPalette drains the
         // park after whichever rebuild turns out to be last, keeping the children that
         // still exist (collapseToSelfChildren may have folded a straddler away).
+        for (int c : reclusteredClusterList) noteModifiedChild(c);   // the outputs, for the automatic realign
         setPendingChildSelection(reclusteredClusterList);
         emit hierarchyChildrenCreated(reclusteredClusterList);   // select the new children after the rebuild
         modified = true;

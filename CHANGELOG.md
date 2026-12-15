@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-15 | [Klusters: the automatic realign after an edit of children](#2026-12-15--klusters-the-automatic-realign-after-an-edit-of-children) |
 | 2026-12-15 | [Klusters: the automatic realign after a split takes the source too](#2026-12-15--klusters-the-automatic-realign-after-a-split-takes-the-source-too) |
 | 2026-12-14 | [ndm_stripdat: in a pipeline, strip with the sort the steps before it made](#2026-12-14--ndm_stripdat-in-a-pipeline-strip-with-the-sort-the-steps-before-it-made) |
 | 2026-12-12 | [Golden files: .spkx, .spkr, .fetr and the added-rows index](#2026-12-12--golden-files-spkx-spkr-fetr-and-the-added-rows-index) |
@@ -659,6 +660,25 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-15 — Klusters: the automatic realign after an edit of children
+
+A split or a recluster of **children** is now followed by the automatic realign of what it made,
+as on the parent layer.
+
+- **Before:** on the child layer nothing was realigned after an edit. The pieces of a child
+  split and the outputs of a child recluster kept the alignment of the child they came from
+  until Realign was pressed on each.
+- **Now:** every child the edit produced is realigned: both pieces of a split (Split Off
+  Spurious Spikes, the strips, a lasso, the dip and watershed splits) and every output of a
+  recluster. They are realigned one after the other, and all of them are selected again when
+  the last one is done.
+- **Undo:** the edit and its realigns are one step.
+- **Size limit and switch:** the same as for parents (Preferences > Realignment: "Auto-align
+  spikes after each merge", and the limit of 64000 spikes). A child of the limit's size or more
+  is left as it is and the status bar names it.
+- **Matrices:** updated once, after the last realign.
+
 
 ## 2026-12-15 — Klusters: the automatic realign after a split takes the source too
 

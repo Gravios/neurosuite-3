@@ -810,6 +810,7 @@ KlustersDoc::splitChildByKnnVsReferences(int    sourceChild,
     emit hierarchyChanged();
     QList<int> resulting = newClusters;
     if (!emptiedClusters.contains(sourceChild)) resulting.append(sourceChild);
+    for (int c : resulting) noteModifiedChild(c);         // every piece, for the automatic realign
     setPendingChildSelection(resulting);
     emit hierarchyChildrenCreated(resulting);
     modified = true;

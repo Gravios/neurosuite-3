@@ -276,6 +276,25 @@ void KlustersDoc::noteModifiedParent(int clusterId)
         modifiedParents.append(clusterId);
 }
 
+void KlustersDoc::noteModifiedChild(int childId)
+{
+    if (childId > 1 && !modifiedChildren.contains(childId))
+        modifiedChildren.append(childId);
+}
+
+QList<int> KlustersDoc::takeModifiedChildren()
+{
+    QList<int> out = modifiedChildren;
+    modifiedChildren.clear();
+    return out;
+}
+
+qint64 KlustersDoc::childClusterSize(int childId) const
+{
+    if (!childData || !childToParent.contains(childId)) return 0;
+    return static_cast<qint64>(childData->nbOfSpikes(static_cast<dataType>(childId)));
+}
+
 QList<int> KlustersDoc::takeModifiedParents()
 {
     if (scopeTraceEnabled() && !modifiedParents.isEmpty())
@@ -1299,6 +1318,7 @@ int KlustersDoc::createNewCluster(const SpikeSelection& selection, const QList <
         // why the n-way branch below already parks its landing, and why this one
         // lost its selection on every split.  repopulateChildPalette drains the
         // parked request after whichever rebuild turns out to be last.
+        for (int c : resulting) noteModifiedChild(c);     // every piece, for the automatic realign
         setPendingChildSelection(resulting);
         emit hierarchyChildrenCreated(resulting);
         modified = true;
@@ -1452,6 +1472,9 @@ QList<int> KlustersDoc::createNewClusters(const SpikeSelection& selection, const
         syncChildColors();
         rebuildHierarchyFromData();
         emit hierarchyChanged();
+        for (int c : newClusters) noteModifiedChild(c);       // every piece, for the automatic realign
+        for (int c : fromClusters)
+            if (!emptyClusters.contains(c)) noteModifiedChild(c);
         // Same settled-point landing as the single child split above.
         setPendingChildSelection(newClusters);
         emit hierarchyChildrenCreated(newClusters);

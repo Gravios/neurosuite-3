@@ -37,6 +37,9 @@ it and shows what an explicit update shows; the step `menuCommand`),
 after a merge into one, the smaller cluster's spikes are aligned to the larger's, which do not move),
 `test_split_realigns_source.py` (after a split the automatic realign takes the source as well as
 the split-off cluster; off, nothing is realigned; the size limit still leaves a large source alone),
+`test_child_split_realigns.py` (the same on the child layer: the pieces of a child split and the
+outputs of a child recluster are realigned; off, nothing; the size limit; one Undo takes the split
+and its realigns back),
 `test_feature_zoom_x.py` (Ctrl+right-drag zooms the cluster view's horizontal axis alone, about
 the point pressed; real mouse events), `test_spaces_behind.py` (a space whose features are at other times than the session's is
 marked and synced when picked; the `.clu`'s own space behind the `.res` is marked and nothing is

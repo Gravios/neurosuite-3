@@ -2314,6 +2314,19 @@ private:
     /// renumber → matrix so the matrices recompute against the final ids.
     void autoPostClusterEdit(bool clusterSetChanged);
 
+    /// The automatic realign of CHILDREN after a child-layer split or recluster: the
+    /// children the edit produced (KlustersDoc::takeModifiedChildren), one
+    /// single-cluster realign after the other on the realign lane -- the batch worker
+    /// is parent-keyed.  Returns false when nothing was started.  When the last one is
+    /// done the children are selected again and autoPostClusterEdit runs its
+    /// no-realign tail (matrices).
+    bool startChildPostOpRealign(const QList<int>& children, bool setChanged);
+    void childRealignNext();
+    QList<int> childRealignQueue_;          ///< children still to realign
+    QList<int> childRealignLanding_;        ///< all of them, selected again at the end
+    bool childRealignActive_ = false;       ///< the chain is running: autoPostClusterEdit waits for its end
+    bool childRealignSetChanged_ = false;   ///< the edit's clusterSetChanged, for that tail
+
     /// Coalesced, deferred entry point for autoPostClusterEdit, connected to the
     /// document's forward cluster-mutation signals.  Defers to the next
     /// event-loop turn (so the triggering mutation completes first — never

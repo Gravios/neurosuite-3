@@ -771,6 +771,13 @@ public:
     void noteModifiedParent(int clusterId);
     /// Return and clear the parents accumulated since the last drain.
     QList<int> takeModifiedParents();
+    /// The children a child-layer edit created or changed (a split's pieces, a
+    /// recluster's outputs), for the automatic realign after it.  Drained by
+    /// takeModifiedChildren() in the same post-edit step as the parents.
+    void noteModifiedChild(int childId);
+    QList<int> takeModifiedChildren();
+    /// Spikes of a child (0 when there is no child layer or no such child).
+    qint64 childClusterSize(int childId) const;
 
     /// Record the parent parents an operation produced/kept that the post-edit step
     /// should land the selection on (parent scope).  Applied last, after the async
@@ -3795,6 +3802,7 @@ private:
     QList<int>           scopeResolvedClusters;         // held children of the scoped parent(s)
     QList<int>           scopeResolvedParents;          // held contributing parents, block order
     QList<int>           modifiedParents;            // parent parents created/modified since the last post-edit drain
+    QList<int>           modifiedChildren;           // children created/modified since the last post-edit drain
     QHash<int, MergePart> mergeParts;                // groupClusters(): by merged id, until takeMergeParts()
     QHash<int, std::vector<int64_t>> realignParts;   // setRealignParts(): taken by realignSpikes (realignPartsMutex)
     QMutex               realignPartsMutex;          // set on the GUI thread, taken on the realign worker's

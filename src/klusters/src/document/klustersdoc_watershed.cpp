@@ -494,6 +494,7 @@ int KlustersDoc::watershedSelectedChildren(const QList<int>& selectedChildren,
     syncChildColors();
     rebuildHierarchyFromData();
     emit hierarchyChanged();
+    for (int c : newChildList) noteModifiedChild(c);      // the new children, for the automatic realign
     setPendingChildSelection(newChildList);
     emit hierarchyChildrenCreated(newChildList);
     modified = true;

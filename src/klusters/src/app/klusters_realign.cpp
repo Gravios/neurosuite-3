@@ -499,6 +499,76 @@ void KlustersApp::startPostOpRealign(const QList<int>& parents, bool setChanged,
 }
 
 // ---------------------------------------------------------------------------
+// startChildPostOpRealign / childRealignNext
+//
+// The automatic realign after a CHILD-layer split or recluster.  The batch worker
+// realigns parents; a child is realigned by the single-cluster job, which resolves
+// its id in the active (child) layer.  So the children are taken one at a time:
+// each job is followed on the realign lane by a step that starts the next one.
+// Each realign joins the undo step before it, so the edit and the realigns that
+// follow it are undone and redone as one step, as after a merge of parents.
+//
+// Preconditions (autoPostClusterEdit): the option on, the lane idle, `children`
+// existing children below the size limit.
+// ---------------------------------------------------------------------------
+bool KlustersApp::startChildPostOpRealign(const QList<int>& children, bool setChanged)
+{
+    if (children.isEmpty() || !doc) return false;
+    if (realignBlockedHere(tr("Realign"), /*silent=*/true)) return false;
+    childRealignQueue_      = children;
+    childRealignLanding_    = children;
+    childRealignSetChanged_ = setChanged;
+    childRealignActive_     = true;
+    childRealignNext();
+    return true;        // started, or already ended through childRealignNext's tail
+}
+
+void KlustersApp::childRealignNext()
+{
+    while (doc && !childRealignQueue_.isEmpty()) {
+        const int child = childRealignQueue_.takeFirst();
+        if (doc->parentOfChild(child) <= 0 || doc->childClusterSize(child) <= 0) continue;   // gone meanwhile
+        if (realignRunning || realignBatchActive) break;            // the lane was taken: stop here
+        // The realign resolves its id in the active layer: the layer the edit was made
+        // in.  (The post-edit refreshes may have handed the views back to the parents.)
+        if (!doc->isChildClusteringActive()) doc->setActiveClustering(true);
+        doc->setLogTrigger(QStringLiteral("after_edit"));           // reset when the job is done
+        realignFollowsEdit = true;                                   // undone with the edit, as one step
+        startRealignForCluster(child);
+        if (!realignRunning) {                                       // refused (the space, the preference)
+            realignFollowsEdit = false;
+            doc->setLogTrigger(QStringLiteral("manual"));
+            break;
+        }
+        realignQueue->enqueue(new LambdaJob(                         // strictly after that realign
+            [this]() { QTimer::singleShot(0, this, [this]() { childRealignNext(); }); },
+            QStringLiteral("child realign: next")));
+        return;
+    }
+    // The end of the chain (or it was cut short): the children the edit produced are
+    // the selection again -- each realign landed on its own child -- and the post-edit
+    // tail that waited runs now.
+    childRealignQueue_.clear();
+    const QList<int> landing = childRealignLanding_;
+    childRealignLanding_.clear();
+    const bool setChanged = childRealignSetChanged_;
+    childRealignSetChanged_ = false;
+    childRealignActive_ = false;
+    if (doc && doc->isChildClusteringActive() && activeView()
+            && childPanel && childPanel->isVisible() && childPaletteA) {
+        QList<int> alive;
+        for (int c : landing)
+            if (doc->parentOfChild(c) > 0 && doc->childClusterSize(c) > 0) alive.append(c);
+        if (!alive.isEmpty()) {
+            childPaletteA->selectItems(alive);
+            doc->shownClustersUpdate(alive, *activeView());
+            childPaletteA->setFocusToList();
+        }
+    }
+    autoPostClusterEdit(setChanged);
+}
+
+// ---------------------------------------------------------------------------
 // applyPendingParentSelection
 //
 // Last step of the post-edit flow: land the selection on the parents the
