@@ -1310,15 +1310,16 @@ int KlustersDoc::createNewCluster(const SpikeSelection& selection, const QList <
         // palette refresh — is in the shared helper.
         commitClusterCreation(newClusterIdint, fromClusters, emptyClusters,
                               activeView);
-        // Parent-scope split.  Queue only the split-off parent for the post-op
-        // auto-realign: it carries a genuinely new template.  The source parents merely
-        // LOST a subset -- their remaining spikes are unchanged and their template is
-        // essentially the same -- so realigning them re-extracts the whole (typically
-        // large) source cluster from .fil for negligible gain, which is what made a
-        // manual split lock editing for many seconds.  noteModifiedParent feeds ONLY
-        // the realign (nothing else drains takeModifiedParents), so this is scope, not
-        // correctness: the matrices/renumber on the batch finish still cover every
-        // cluster, and the source keeps its already-aligned spikes.
+        // Parent-scope split.  Queue every piece for the post-op auto-realign, as a
+        // recluster does with its outputs: the split-off parent carries a new template,
+        // and so does a source that lost its spurious spikes or its outliers -- what
+        // was taken out is what was pulling its template.  (Until 2026-12-15 only the
+        // split-off parent was queued, to keep a manual split from re-extracting a
+        // large source from .fil; the size limit of the automatic realign,
+        // Preferences > Realignment, now leaves such a source as it is.)
+        // noteModifiedParent feeds ONLY the realign (nothing else drains
+        // takeModifiedParents): the matrices/renumber on the batch finish cover every
+        // cluster either way.
         // Hierarchical mode: the split leaves the children where they were, so the new
         // parent has no covering child and the source parent's child now straddles both.
         // Re-cut HERE, immediately after the parent mutation and before anything is
@@ -1330,6 +1331,9 @@ int KlustersDoc::createNewCluster(const SpikeSelection& selection, const QList <
         if (childData) repairNesting();
 
         noteModifiedParent(newClusterIdint);
+        for (int src : fromClusters)                    // the sources that still hold spikes
+            if (src > 1 && src != newClusterIdint && !emptyClusters.contains(src))
+                noteModifiedParent(src);
 
         // The clusters this split produced: the new one first, so it stays the
         // primary selection, then every source that still holds spikes.  The
@@ -1495,16 +1499,17 @@ QList<int> KlustersDoc::createNewClusters(const SpikeSelection& selection, const
 
         //Notify the errorMatrixView of the modification
         emit newClustersAdded(fromToNewClusterIds,emptyClusters);
-        // Parent-scope multi-split.  Queue only the new parents (values) for the
-        // post-op auto-realign -- they carry new templates -- and NOT the source
-        // parents (keys), which only lost a subset and whose template is essentially
-        // unchanged; realigning them would re-extract the whole (typically large)
-        // source cluster from .fil for negligible gain, the main cause of a manual
-        // split locking editing for seconds.  noteModifiedParent feeds only the realign
-        // (nothing else drains takeModifiedParents), so matrices/renumber on the batch
-        // finish still cover every cluster.  In child scope these are children, so guard.
+        // Parent-scope multi-split.  Queue the new parents (values) and the source
+        // parents that still hold spikes (keys) for the post-op auto-realign, as the
+        // single split does: every piece has a template of its own now.  The size limit
+        // of the automatic realign leaves a large source as it is.  noteModifiedParent
+        // feeds only the realign (nothing else drains takeModifiedParents), so
+        // matrices/renumber on the batch finish still cover every cluster.  In child
+        // scope these are children, so guard.
         if (!childScopeActive) {
             for (int nf : fromToNewClusterIds.values()) noteModifiedParent(nf);
+            for (int src : fromToNewClusterIds.keys())
+                if (src > 1 && !emptyClusters.contains(src)) noteModifiedParent(src);
             // Every piece of the split: the new clusters, then the sources that
             // survived it.  Same reasoning as the single split -- the pieces are
             // only judgeable against each other.

@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-15 | [Klusters: the automatic realign after a split takes the source too](#2026-12-15--klusters-the-automatic-realign-after-a-split-takes-the-source-too) |
 | 2026-12-14 | [ndm_stripdat: in a pipeline, strip with the sort the steps before it made](#2026-12-14--ndm_stripdat-in-a-pipeline-strip-with-the-sort-the-steps-before-it-made) |
 | 2026-12-12 | [Golden files: .spkx, .spkr, .fetr and the added-rows index](#2026-12-12--golden-files-spkx-spkr-fetr-and-the-added-rows-index) |
 | 2026-12-12 | [Docs: neurobox releases with the contract, as fiber-kit does](#2026-12-12--docs-neurobox-releases-with-the-contract-as-fiber-kit-does) |
@@ -658,6 +659,25 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-15 — Klusters: the automatic realign after a split takes the source too
+
+After a split of one cluster into two, the automatic realign now takes both pieces, as it does
+with the outputs of a recluster.
+
+- **Before:** only the split-off cluster was realigned. The source kept its old alignment,
+  although the spikes just taken out of it (Split Off Spurious Spikes, Strip Residual Outliers,
+  Strip Waveform Outliers, a lasso) were the ones pulling its template.
+- **Now:** every source that still holds spikes is realigned too. The same holds for a split
+  into several new clusters.
+- **Large sources:** the size limit of the automatic realign (Preferences > Realignment,
+  64000 spikes) still applies. A source of that size or more is left as it is and the status
+  bar names it.
+- **Scope:** splits of parent clusters. A split or a recluster of children starts no automatic
+  realign, as before.
+- **Off switch:** Preferences > Realignment > "Auto-align spikes after each merge", which also
+  governs the realign after a split and a recluster, as before.
+
 
 ## 2026-12-14 — ndm_stripdat: in a pipeline, strip with the sort the steps before it made
 
