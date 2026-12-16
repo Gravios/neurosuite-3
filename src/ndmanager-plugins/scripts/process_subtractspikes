@@ -43,6 +43,19 @@
 #//       half a sample off leaves about half the template's slope behind,
 #//       which on large units is spike-sized.
 #//
+#//   knn — local median templates  (--subtraction-mode knn)
+#//     Model mode with one change: each spike's template is the per-sample
+#//     median of the --knn-k spikes of its unit nearest to it in TIME, the
+#//     spike itself left out and spikes with no other spike in their window
+#//     taken first.  The unit is the spike's atom (.clc child) within its
+#//     cluster (--knn-by atom, default) or its cluster (--knn-by cluster).
+#//     Neighbours in time follow drift and slow shape change without a
+#//     model (no drift shift is applied); neighbours are NOT chosen by
+#//     similarity to the spike, which would copy its noise -- and any small
+#//     spike riding on it -- into the template and remove it with the
+#//     spike.  The amplitude, sub-sample shift, neighbour cleaning, pair fit
+#//     and cleaned windows are model mode's.  A unit with fewer than
+#//     KNN_MIN_NEIGHBOURS other spikes keeps model mode's cluster template.
 #//   botm — Bayes-Optimal Template Matching  (--subtraction-mode botm)
 #//     Proepper 2015, §3.4.  Generative model x = Σ_i Σ_τ s^i_{t-τ}·ξ^i_τ
 #//     + η with η ~ N(0, C).  Noise covariance C is estimated from
@@ -157,6 +170,9 @@ SCALE_MAX                = 3.0
 EXP_FIT_MAX_RMS_FRAC     = 0.15   # quality gate for exponential fits
 PC1_SCORE_CLIP_PERCENTILE = 0.5   # clip to [0.5th, 99.5th] of training scores
 SUBSAMPLE_SHIFT_MAX       = 0.5   # |sub-sample shift| bound, samples (model mode)
+DEFAULT_KNN_K             = 75    # knn mode: neighbours in time per template
+KNN_MIN_NEIGHBOURS        = 10    # knn mode: fewer -> the cluster's model template
+KNN_SPAN                  = 4     # knn mode: candidates looked at, in units of k
 VCACHE_BYTES             = 96 * 1024 * 1024
 VCACHE_TARGET_FRAC       = 0.70
 
@@ -170,7 +186,7 @@ def build_parser():
     p.add_argument('-n', type=int, required=True, metavar='nChannels')
     p.add_argument('-b', type=int, default=16, metavar='nBits', choices=[8, 16, 32])
     p.add_argument('-s', type=float, default=None, metavar='samplingRate')
-    p.add_argument('--subtraction-mode', choices=['model', 'raw', 'botm'],
+    p.add_argument('--subtraction-mode', choices=['model', 'raw', 'botm', 'knn'],
                    default='model',
                    help='"model" (default): cluster-aware Layer 1/2 template '
                         'subtraction — preserves noise baseline at spike windows, '
@@ -184,6 +200,15 @@ def build_parser():
                         'from the noise covariance.  Closes the "implicit white-noise" '
                         'gap in model mode at the cost of estimating C once per '
                         'group.  Cluster-id filtering applies in all modes.')
+    p.add_argument('--knn-k', type=int, default=DEFAULT_KNN_K, metavar='K',
+                   help='knn mode: each spike\'s template is the median of the K '
+                        'spikes of its unit nearest in time (default '
+                        f'{DEFAULT_KNN_K})')
+    p.add_argument('--knn-by', choices=['atom', 'cluster'], default='atom',
+                   help='knn mode: the unit the neighbours come from -- the '
+                        'spike\'s .clc child within its cluster (atom, default; '
+                        'its cluster when the group has no .clc of the right '
+                        'length) or its cluster')
     p.add_argument('--botm-ridge', type=float, default=1e-3,
                    help='Ridge regularization applied to the noise covariance '
                         'before inversion in BOTM mode (fraction of trace(C)/dim '
@@ -1127,6 +1152,8 @@ class GroupData:
     duplicate       : np.ndarray | None = None
     # ── the electrode group's number (from the .res name; see group_id) ───
     group_id        : int = 0
+    # ── knn mode: the local median templates (KnnTemplates) ──────────────
+    knn             : object = None
 
 
 # ──────────────────────────────────────────────────────────────────────────────
@@ -1503,8 +1530,92 @@ def _shift_time(T: np.ndarray, lag: int) -> np.ndarray:
     return out
 
 
+class KnnTemplates:
+    """knn mode: spike i's template is the per-sample median of the k spikes
+    of its unit nearest to it in time, i itself left out.  Among the
+    candidates (the KNN_SPAN*k nearest in time) the uncontaminated ones come
+    first, then the nearest.  A unit with fewer than KNN_MIN_NEIGHBOURS other
+    spikes has no template here (None: model mode's cluster template)."""
+
+    def __init__(self, spk, times, units, clean, k):
+        self.spk, self.k = spk, int(k)
+        self.units = np.asarray(units, np.int64)
+        self.pos = np.zeros(len(self.units), np.int64)
+        self.members = {}
+        times = np.asarray(times)
+        for u in np.unique(self.units):
+            idx = np.flatnonzero(self.units == u)
+            idx = idx[np.argsort(times[idx], kind='stable')]
+            self.members[int(u)] = (idx, np.asarray(clean)[idx])
+            self.pos[idx] = np.arange(idx.size)
+
+    def neighbours(self, i: int) -> np.ndarray | None:
+        idx, cl = self.members[int(self.units[i])]
+        n = idx.size
+        if n - 1 < KNN_MIN_NEIGHBOURS:
+            return None
+        p = int(self.pos[i])
+        w = min(n, KNN_SPAN * self.k + 1)
+        lo = max(0, min(p - w // 2, n - w))
+        cand = np.arange(lo, lo + w)
+        cand = cand[cand != p]
+        order = np.lexsort((np.abs(cand - p), ~cl[cand]))   # clean first, then nearest
+        return idx[cand[order[:self.k]]]
+
+    def template(self, i: int) -> np.ndarray | None:
+        nb = self.neighbours(i)
+        if nb is None:
+            return None
+        return np.median(self.spk[nb].astype(np.float32), axis=0).astype(np.float64)
+
+
+def knn_units(clu_ids, clc_ids, by: str) -> tuple[np.ndarray, str]:
+    """The unit each spike's neighbours come from: (cluster, atom) pairs for
+    by='atom' when clc_ids fits, else the clusters.  Returns (units, what)."""
+    clu = np.asarray(clu_ids, np.int64)
+    if by == 'atom' and clc_ids is not None and len(clc_ids) == len(clu):
+        clc = np.asarray(clc_ids, np.int64)
+        return clu * (int(clc.max()) + 2) + (clc + 1), 'atoms (.clc) within clusters'
+    return clu, 'clusters'
+
+
+def knn_clc_path(clufile: str) -> str | None:
+    """The .clc beside a .clu (X.clu.N -> X.clc.N, X.clu.m.N.tag -> X.clc.m.N.tag)."""
+    d, b = os.path.split(clufile)
+    if '.clu.' not in b:
+        return None
+    return os.path.join(d, b.replace('.clu.', '.clc.', 1))
+
+
+def attach_knn(grp, clufile: str, k: int, by: str) -> str:
+    """Build grp.knn; returns the line that says what it holds."""
+    clc = None
+    note = ''
+    if by == 'atom':
+        cp = knn_clc_path(clufile)
+        if cp and os.path.exists(cp):
+            clc = load_clu(cp)
+            if len(clc) != len(grp.clu_ids):
+                note = f'; {os.path.basename(cp)} has {len(clc)} entries for {len(grp.clu_ids)} spikes'
+                clc = None
+        else:
+            note = '; no .clc beside the .clu'
+    units, what = knn_units(grp.clu_ids, clc, by)
+    clean = find_clean_mask(grp.spike_times, grp.nSamples)
+    grp.knn = KnnTemplates(grp.spk, grp.spike_times, units, clean, k)
+    small = sum(1 for u, (idx, _) in grp.knn.members.items() if idx.size - 1 < KNN_MIN_NEIGHBOURS)
+    return (f'knn templates: median of the {k} nearest in time, by {what}{note}; '
+            f'{len(grp.knn.members)} units, {small} with fewer than '
+            f'{KNN_MIN_NEIGHBOURS + 1} spikes keep the cluster template')
+
+
 def _own_template(grp, i: int, obs: np.ndarray) -> np.ndarray | None:
-    """Spike i's cluster template (Layer 2 PC1-conditioned or Layer 1), drift-shifted."""
+    """Spike i's template: knn mode's local median when it has one, else its
+    cluster template (Layer 2 PC1-conditioned or Layer 1), drift-shifted."""
+    if grp.knn is not None:
+        T = grp.knn.template(i)
+        if T is not None:
+            return T
     cid = int(grp.clu_ids[i])
     exp_m = grp.exp_models.get(cid)
     model = grp.cluster_models.get(cid)
@@ -1937,7 +2048,7 @@ def check_args(args) -> str | None:
     """The reason the option combination cannot run, or None.  Checked before
     any file is read or written."""
     if args.subtraction_mode != 'model' and (args.pair_fit or args.cleaned_spk):
-        return '--pair-fit and --cleaned-spk need --subtraction-mode model'
+        return '--pair-fit and --cleaned-spk need --subtraction-mode model or knn'
     if args.pair_max_lag < 1:
         return f'--pair-max-lag must be at least 1, got {args.pair_max_lag}'
     if not 0.0 < args.pair_fpr < 1.0:
@@ -1954,6 +2065,14 @@ def check_args(args) -> str | None:
 def main():
     parser = build_parser()
     args   = parser.parse_args()
+    # knn is model mode with local median templates (KnnTemplates).
+    args.knn = args.subtraction_mode == 'knn'
+    if args.knn:
+        if args.knn_k < KNN_MIN_NEIGHBOURS:
+            print(f'process_subtractspikes: --knn-k must be at least {KNN_MIN_NEIGHBOURS}, '
+                  f'got {args.knn_k}', file=sys.stderr)
+            sys.exit(1)
+        args.subtraction_mode = 'model'
     problem = check_args(args)
     if problem:
         print(f'process_subtractspikes: {problem}', file=sys.stderr)
@@ -2055,6 +2174,8 @@ def main():
                 nBits            = args.b,
                 botm_ridge       = args.botm_ridge)
             grp.group_id = group_id(resfile, g_idx + 1)
+            if args.knn and grp.use_clusters:
+                print('    ' + attach_knn(grp, clufile, args.knn_k, args.knn_by), file=sys.stderr)
             groups.append(grp)
         except RuntimeError as exc:
             print(f'process_subtractspikes: {exc}', file=sys.stderr)

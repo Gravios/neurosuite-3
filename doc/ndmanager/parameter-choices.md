@@ -9,5 +9,7 @@ what it prints, asked when the list is first opened; the values below stand when
 
 | Plugin | Parameter | Values | Asked from | What |
 |---|---|---|---|---|
-| `ndm_fiber-kit` | `profile` | `klusters`, `best`, `exp`, `base`, `cluster`, `rounds`, `klusters-manifold` | `fk list profiles --names` | fiber-kit's shipped profiles, as the installed fiber-kit lists them (fk list profiles --names); a path to a profile file of your own can be typed instead. |
+| `ndm_fiber-kit` | `profile` | `klusters`, `best`, `exp`, `base`, `cluster`, `rounds`, `klusters-manifold`, `morpho` | `fk list profiles --names` | fiber-kit's shipped profiles, as the installed fiber-kit lists them (fk list profiles --names); a path to a profile file of your own can be typed instead. |
 | `ndm_fiber-kit` | `overwrite` | `no`, `yes` | — | no: a spike group already sorted (every .clu of its plan there, newer than its .res) is skipped; yes: every group is sorted again. |
+| `ndm_stripdat` | `subtractionMode` | `raw`, `model`, `knn`, `botm` | — | raw: each spike's own window; model: one template per cluster (Layer 1/2); knn: each spike's template the median of its knnK nearest-in-time spikes of its atom or cluster; botm: Bayes-optimal template matching. |
+| `ndm_stripdat` | `knnBy` | `atom`, `cluster` | — | atom: the neighbours come from the spike's .clc child within its cluster; cluster: from its cluster. |

@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-16 | [ndm_stripdat: knn mode, each spike's template the median of its nearest spikes in time](#2026-12-16--ndm_stripdat-knn-mode-each-spikes-template-the-median-of-its-nearest-spikes-in-time) |
 | 2026-12-15 | [Klusters: the automatic realign after an edit of children](#2026-12-15--klusters-the-automatic-realign-after-an-edit-of-children) |
 | 2026-12-15 | [Klusters: the automatic realign after a split takes the source too](#2026-12-15--klusters-the-automatic-realign-after-a-split-takes-the-source-too) |
 | 2026-12-14 | [ndm_stripdat: in a pipeline, strip with the sort the steps before it made](#2026-12-14--ndm_stripdat-in-a-pipeline-strip-with-the-sort-the-steps-before-it-made) |
@@ -660,6 +661,31 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-16 — ndm_stripdat: knn mode, each spike's template the median of its nearest spikes in time
+
+`subtractionMode: knn` is model mode with local templates.
+
+- **Before:** model mode subtracted one template per cluster (Layer 1 or 2), shifted by the
+  drift signal. A cluster that holds several cells, or whose shape changes over the session
+  without the drift signal showing it, left part of every spike behind.
+- **Now:** each spike's template is the per-sample median of the `knnK` (75) spikes of its unit
+  nearest to it in **time**: its `.clc` child within its cluster (`knnBy: atom`, the default;
+  its cluster when the sort has no `.clc` of the right length) or its cluster
+  (`knnBy: cluster`). The spike itself is left out and spikes with no other spike in their
+  window are taken first. No drift shift is applied: the neighbours are from the same time.
+- **Why time, not likeness:** neighbours chosen by similarity to the spike would carry its
+  noise, and any small spike riding on it, into the template, and the subtraction would remove
+  that spike too.
+- **Unchanged:** the amplitude and sub-sample shift fit, the neighbour cleaning, `pairFit` and
+  `cleanedSpk` (both now allowed with knn). A unit with fewer than 11 spikes keeps model mode's
+  cluster template.
+- **Measured (synthetic, `test_subtractspikes_knn.py`):** on a cluster of three drifting cells
+  the residual energy above the noise fell from 1,623 (model) to 6; by cluster instead of by
+  atom it was 6,134. Small spikes 12 samples after unit spikes kept 255 of 260 (raw mode: 0).
+- **Pipeline designer:** `knnK` and `knnBy` show when `subtractionMode = knn`; `cleanedSpk` and
+  `pairFit` when it is model or knn.
+
 
 ## 2026-12-15 — Klusters: the automatic realign after an edit of children
 

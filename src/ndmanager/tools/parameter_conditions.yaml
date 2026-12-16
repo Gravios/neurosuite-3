@@ -111,9 +111,12 @@ ndm_stripdat:
     - when: subtractionMode = botm
       params: [botmRidge]
       why: help -- only read when subtractionMode = botm
-    - when: subtractionMode = model
+    - when: subtractionMode = model|knn
       params: [cleanedSpk, pairFit]
-      why: help -- model mode only
+      why: help -- model and knn modes only
+    - when: subtractionMode = knn
+      params: [knnK, knnBy]
+      why: help -- only read when subtractionMode = knn
     - when: pairFit = yes
       params: [pairMaxLag, pairFpr]
       why: help -- for pairFit
