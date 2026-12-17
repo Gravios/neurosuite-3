@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-17 | [The curated sort of a round recorded in the lineage when its gate opens](#2026-12-17--the-curated-sort-of-a-round-recorded-in-the-lineage-when-its-gate-opens) |
 | 2026-12-17 | [Pipeline tab: a node's hover help says what it does and what its mode does](#2026-12-17--pipeline-tab-a-nodes-hover-help-says-what-it-does-and-what-its-mode-does) |
 | 2026-12-17 | [Pipeline tab: run one step again from a node's context menu (NDM_RERUN_STEPS)](#2026-12-17--pipeline-tab-run-one-step-again-from-a-nodes-context-menu-ndm_rerun_steps) |
 | 2026-12-16 | [ndm_stripdat: knn mode, each spike's template the median of its nearest spikes in time](#2026-12-16--ndm_stripdat-knn-mode-each-spikes-template-the-median-of-its-nearest-spikes-in-time) |
@@ -663,6 +664,29 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-17 — The curated sort of a round recorded in the lineage when its gate opens
+
+- **Before:** nothing recorded which `.clu` was curated at a round's gate. `ndm_stripdat` read
+  `cluStage` (one per round from a loop table, e.g. `n11.cluStage: [fc_cluster, r1]`), else the
+  stage the fiber-kit step before it ends with; fiber-kit's rounds took the assign stage or the
+  newest `.clu` that fits.
+- **Now:** `ndm_gate`, when it opens (released, or `newer:` matched), records per spike group of
+  its base which `.clu` is the curated sort in `<session>.lineage`: an entry `kind: curated`
+  (`base`, `group`, `clu`, `digest`, `gate`, `node`, `date`). By default the group's `.clu` saved
+  while the gate waited (after its first arrival), the newest; parameter `curatedStage` names a
+  stage instead (`${round}` replaced), or `none`. The same file and digest again adds nothing.
+- **`ndm_lineage curate`** (records) and **`curated BASE GROUP`** (prints the recorded `.clu`;
+  a note when it changed since, an error when it is gone). `show` lists the pointers; `current`,
+  `replay` and `record`'s `remade` count skip them.
+- **`ndm_stripdat`** with no `cluStage` named reads the recorded sort first (it must be a `.clu`
+  of this group and method, beside it; else a warning and the old rules). A named `cluStage`
+  wins. fiber-kit's assign and merge read it too (fiber-kit 0.132.0).
+- Roadmap "Cleaning rounds": the pointer item is done.
+- `test_curated_pointer.py` (23 checks; negative controls: nothing recorded without a `.clu`
+  saved while the gate waited, `curatedStage: none`, a pointer to the bare `.clu` subtracts
+  nothing, another method's `.clu` is not used).
+
 
 ## 2026-12-17 — Pipeline tab: a node's hover help says what it does and what its mode does
 

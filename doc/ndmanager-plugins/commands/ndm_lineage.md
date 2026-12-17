@@ -10,6 +10,8 @@ ndm_lineage current SESSION
 ndm_lineage ensure-yaml BASE
 ndm_lineage record BASE --parent P --step S --code C [--round R] [--node N]
                    [--in-place] [--input FILE ...] [--param K=V ...] [-- COMMAND ...]
+ndm_lineage curate BASE --group G [--files GB] [--stage S | --after EPOCH] [--gate KEY] [--node N]
+ndm_lineage curated BASE GROUP
 ndm_lineage show BASE
 ndm_lineage replay BASE [--dry-run]
 ```
@@ -77,6 +79,21 @@ An append-only YAML list, one entry per base made. Each entry holds:
 
 The last entry of a base wins. A base made again (a round redone) gets a second entry with `remade: <earlier entries>`; `show` marks it "made again".
 
+### The curated sort of a base
+
+When a gate is released ([`ndm_gate`](ndm_gate.md)), it records which `.clu`
+of each spike group is the curated sort of its base: an entry with
+`kind: curated` and `base`, `group`, `clu` (relative to the session
+directory), `digest`, `gate`, `node`, `date`.  The last one of a base and
+group holds; the same file with the same digest again adds no entry.  These
+entries are not bases: `show` lists them after the chain, and `current`,
+`replay` and `record`'s `remade` count skip them.
+
+`curated BASE GROUP` prints that `.clu` (nothing when none is recorded); it
+notes on stderr when the file changed since (edited after the gate) and fails
+when it is gone.  Read by [`ndm_stripdat`](ndm_stripdat.md) (no `cluStage`
+named) and fiber-kit's rounds (`assign`, `merge`).
+
 `replay` adds a recording. When other cleaned recordings of the session are on disk it warns that more than two will be; remove the newer one first.
 
 ## Commands
@@ -89,6 +106,8 @@ The last entry of a base wins. A base made again (a round redone) gets a second 
 | `current SESSION` | the newest base whose `.dat` exists, else the session |
 | `ensure-yaml BASE` | makes `BASE.yaml` (`.yml`, `.xml`) a link to the root's |
 | `record ...` | appends an entry; checks that `BASE` is `CODE` applied to `--parent` |
+| `curate BASE --group G ...` | records the curated sort of `G`: `--stage S` that stage's `.clu` (`<GB>.clu.[<method>.]<G>.<S>`; an error when there is none), else the newest `.clu` of the group saved after `--after EPOCH` (nothing recorded when there is none).  `--files GB`: the base of the group's files (databank layout; default `BASE`).  Prints the recorded name |
+| `curated BASE GROUP` | the recorded `.clu` of `GROUP` (path), or nothing |
 | `show BASE` | the chain from the raw recording, each signal on disk or retired |
 | `replay BASE` | rebuilds `BASE.dat`: from the newest ancestor on disk, runs each recorded command in the session directory, with `NDM_REPLAY=1` (the step makes its base even where the lineage says it was carried on, and `record` keeps the base's first record); warns when an input's digest changed. `--dry-run` only lists them |
 

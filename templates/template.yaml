@@ -254,6 +254,9 @@ programs:
       - name: id
         value: gate
         status: Optional
+      - name: curatedStage
+        value: ''
+        status: Optional
     help: |-
       A stop point in a pipeline: ndm_start pauses the run here (exit 12) until
       what the gate waits for is done -- curating a round's sort in Klusters,
@@ -276,6 +279,14 @@ programs:
       # id
 
       The gate's key when it is run on its own, outside ndm_start.
+
+      # curatedStage
+
+      What the gate records, when it opens, as the curated sort of each spike
+      group of its base in <session>.lineage (ndm_stripdat and fiber-kit's
+      rounds read it).  '' (default): the group's .clu saved while the gate
+      waited, the newest; a stage name (may use ${round}): that stage's .clu;
+      none: nothing.
 
   # == Acquisition format converters ============================================
   - name: ndm_aom2dat

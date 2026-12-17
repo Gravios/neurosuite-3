@@ -50,6 +50,18 @@ release command.
 | `waitFor` | `manual` | `manual` or `newer:<pattern>` |
 | `note` | *(empty)* | What to do; printed when the gate pauses (`${round}` is replaced). |
 | `id` | `gate` | The key when run on its own (`ndm_start` sets `NDM_NODE`). |
+| `curatedStage` | *(empty)* | What the gate records as the curated sort when it opens (below): empty, the `.clu` saved while it waited; a stage name (`${round}` is replaced), that stage's `.clu`; `none`, nothing. |
+
+### The curated sort
+
+When the gate opens (released by hand, or `newer:` matched) it records, per
+spike group of its base, which `.clu` is the curated sort in
+`<session>.lineage` ([`ndm_lineage curate`](ndm_lineage.md#the-curated-sort-of-a-base)):
+by default the group's `.clu` (any method, any stage) saved after the gate's
+first arrival, the newest -- what was curated while the run waited.  A group
+with none saved gets no record (said in the log).  [`ndm_stripdat`](ndm_stripdat.md)
+and fiber-kit's rounds read it, so a loop table no longer has to name the
+stage each round strips with (`cluStage`).
 
 Exit 0 when the gate is open, 12 when it waits, 1 on a bad `waitFor`.
 

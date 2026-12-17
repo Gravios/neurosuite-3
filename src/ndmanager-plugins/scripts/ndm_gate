@@ -23,6 +23,12 @@
 #//               the gate's first arrival, e.g. newer:${base}.clu.* -- a
 #//               curated .clu saved.  Released by hand as well.
 #//     note    : what to do, printed when the gate pauses.
+#//     curatedStage : what the gate records, when it opens, as the curated
+#//               sort of each spike group in <session>.lineage (read by
+#//               ndm_stripdat and fiber-kit's rounds): "" (default) the .clu
+#//               of the group saved while the gate waited, the newest; a
+#//               stage name (${round} replaced) that stage's .clu; "none"
+#//               nothing.
 #//     id      : the gate's key when run outside ndm_start (default "gate").
 #//
 #//   Exit 0 when the gate is open, 12 (PAUSED) when it waits.  A pipeline's
@@ -119,11 +125,41 @@ note=$(read_script_parameter $session note)
 check_optional_variable $note || note=""
 id=$(read_script_parameter $session id)
 check_optional_variable $id || id="gate"
+curatedStage=$(read_script_parameter $session curatedStage)
+check_optional_variable $curatedStage || curatedStage=""
+curatedStage=${curatedStage//\$\{round\}/${NDM_ROUND:-}}
 key=${NDM_NODE:-$id}
 
 gates=$(gates_file "$session")
 
-[ "$(gate_state "$gates" "$key")" = "released" ] && { echo_info "Gate $key: released"; exit $NO_ERROR; }
+# record_curated: when the gate opens, which .clu of each spike group is the
+# curated sort of this base (ndm_lineage curate): the one saved while the gate
+# waited, or curatedStage's
+record_curated()
+{
+	[ "$curatedStage" = none ] && return 0
+	local n g gb f
+	n=$(yaml_count $session "//spikeDetection/channelGroups/group" 2>/dev/null)
+	[[ "$n" =~ ^[0-9]+$ ]] && [ "$n" -gt 0 ] || return 0
+	for g in $(seq 1 "$n"); do
+		gb=$(ndm_gbase "$session" "$g") || continue
+		if [ -n "$curatedStage" ]
+		then
+			f=$(ndm_lineage curate "$session" --group "$g" --files "$gb" --stage "$curatedStage" \
+			    --gate "$key" --node "${NDM_NODE:-}") || { echo_warning "Gate $key: group $g: no .clu of stage $curatedStage; nothing recorded"; continue; }
+		else
+			f=$(ndm_lineage curate "$session" --group "$g" --files "$gb" --after "${arrived:-0}" \
+			    --gate "$key" --node "${NDM_NODE:-}") || continue
+		fi
+		if [ -n "$f" ]
+		then echo_info "Gate $key: group $g: $f recorded as the curated sort"
+		else echo_info "Gate $key: group $g: no .clu saved while the gate waited; nothing recorded"
+		fi
+	done
+}
+
+arrived=$(gate_time "$gates" "$key")
+[ "$(gate_state "$gates" "$key")" = "released" ] && { echo_info "Gate $key: released"; record_curated; exit $NO_ERROR; }
 
 if [ -z "$(gate_time "$gates" "$key")" ]
 then
@@ -146,6 +182,7 @@ case "$waitFor" in
 			then
 				printf '%s\treleased\t%s\t%s\n' "$key" "$(date -Is)" "$(date +%s)" >> "$gates"
 				echo_info "Gate $key: $(basename "$f") is newer than the gate; going on"
+				record_curated
 				exit $NO_ERROR
 			fi
 		done ;;

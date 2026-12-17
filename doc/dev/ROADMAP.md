@@ -138,10 +138,10 @@ out named there).
 From the three audits (`claude/rounds-pipeline-audit-2026-12-09`,
 `claude/rounds-audit-3-neuropixels-roadmap-2026-12-10` in the project):
 
-- **A recorded pointer to the curated sort** of each base and group, written
-  into `<session>.lineage` when a gate is released, and read by `ndm_stripdat`
-  and fiber-kit's assign and merge.  Today the strip reads `cluStage`, and
-  fiber-kit takes the assign stage or the newest `.clu` that fits.
+- ~~**A recorded pointer to the curated sort** of each base and group~~ --
+  done 2026-12-17: `ndm_gate` records it in `<session>.lineage` when it opens
+  (`kind: curated`, `ndm_lineage curate` / `curated`); `ndm_stripdat` reads it
+  when no `cluStage` is named; fiber-kit's assign and merge read it.
 - **One lineage reader for both repositories.**  fiber-kit parses a base's
   name on its own (`parent_base`) and accepts names `ndm_lineage` would not.
   With it, `ndm_lineage` as an importable module (one `python3` per call from

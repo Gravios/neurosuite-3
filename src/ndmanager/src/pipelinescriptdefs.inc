@@ -7,7 +7,8 @@
 { "ndm_gate", "Gate ⏸", "Stop point: pause the run until curation is done (ndm_gate --release)", "control", "",
     {{ "waitFor", "manual", "Optional" },
      { "note", "", "Optional" },
-     { "id", "gate", "Optional" }} },
+     { "id", "gate", "Optional" },
+     { "curatedStage", "", "Optional" }} },
 // ── conversion ──
 { "ndm_ncs2dat", "NCS → DAT", "Neuralynx .ncs to .dat", "conversion", "wideband",
     {{ "reverse", "false", "Mandatory" },

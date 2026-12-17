@@ -434,6 +434,8 @@
   "What to do, printed when the gate pauses (may use ${round})." },
 { "ndm_gate", "id", "gate", "Optional", true,
   "The gate's key when it is run on its own, outside ndm_start." },
+{ "ndm_gate", "curatedStage", "", "Optional", true,
+  "What the gate records, when it opens, as the curated sort of each spike group of its base in <session>.lineage (ndm_stripdat and fiber-kit's rounds read it). '' (default): the group's .clu saved while the gate waited, the newest; a stage name (may use ${round}): that stage's .clu; none: nothing." },
 { "ndm_hipass", "filter", "butterworth", "Optional", true,
   "butterworth (default when unset) or median.\n\nbutterworth: zero-phase Butterworth (process_butterworth) -- run forward then backward, so there is no phase distortion; the magnitude response is squared (-6 dB at each corner, effective order 2 x order). Linear, so it adds no content the .dat does not have. Double precision on the CPU and single on a GPU (auto); in double the .fil equals scipy's sosfiltfilt rounded to int16.\n\nmedian: the historical median-subtraction high-pass (process_medianfilter). Non-linear: the output is exactly 0 wherever the centre sample is the window median (about 5% of samples), its effective -3 dB corner is ~800 Hz at windowHalfLength 16 and 32.5 kHz, and it adds broadband content above 10 kHz." },
 { "ndm_hipass", "highPassHz", "800", "Optional", true,

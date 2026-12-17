@@ -116,7 +116,10 @@
 #//     cluStage        : the curated stage whose .clu is read, e.g. r1:
 #//                       <.clu file>.r1 (a stage after the group, as
 #//                       Klusters saves it).  "base": the .clu itself.
-#//                       Default "": the .clu itself -- except in a
+#//                       Default "": the curated sort recorded for the
+#//                       base and group in <session>.lineage (a gate
+#//                       records it when released, ndm_lineage curated);
+#//                       without one the .clu itself -- except in a
 #//                       pipeline run (below).  The stage must label the
 #//                       same rows.
 #//     allowNoClusters : "yes" lets a group with no .clu be subtracted
@@ -125,7 +128,8 @@
 #//
 #//   In a pipeline run (ndm_start: NDM_NODE) the strip must use the sort
 #//   the steps before it made, not whatever .clu is on disk:
-#//     - cluStage empty: the stage the nearest ndm_fiber-kit step before
+#//     - cluStage empty: the curated sort recorded in <session>.lineage for
+#//       the group (its .clu must be this group's, of this method); else the stage the nearest ndm_fiber-kit step before
 #//       it ends with -- the last entry of its profile file's pipeline
 #//       (profileFile, else fiber-kit.yaml beside the session file),
 #//       when that entry names its out: stage.
@@ -436,6 +440,7 @@ if isinstance(plan, list) and plan and isinstance(plan[-1], dict) and plan[-1].g
 PYEOF
 }
 cluStageFrom=""
+cluStageNamed=$cluStage          # given (parameter, loop table), not derived below
 if [ -z "$cluStage" ] && [ -n "$inPipeline" ]
 then
 	fiberkitProfile=$(fiberkit_profile)
@@ -644,7 +649,36 @@ do
 	check_mandatory_variable $nSamples   "missing nSamples for spike group $group"
 	check_mandatory_variable $peakSample "missing peakSampleIndex for spike group $group"
 
-	if [ -n "$cluStage" ] && [ "$cluStage" != base ]
+	# the curated sort recorded when the round's gate was released
+	# (<session>.lineage): before a stage derived from a fiber-kit profile, after
+	# a stage named
+	curatedClu=""
+	if [ -z "$cluStageNamed" ]
+	then
+		curatedClu=$(ndm_lineage curated "$session" "$group") || exit $INPUTS_MISSING
+		if [ -n "$curatedClu" ]
+		then
+			cb=$(basename "$curatedClu"); fb=$(basename "$cluFile")
+			if [ "$(cd "$(dirname "$curatedClu")" && pwd -P)" != "$(cd "$(dirname "$cluFile")" && pwd -P)" ]
+			then
+				echo_warning "  Group $group: the curated sort recorded in the lineage, $curatedClu, is not beside $cluFile; not used"
+				curatedClu=""
+			elif [ "$cb" != "$fb" ] && [ "${cb#"$fb".}" = "$cb" ]
+			then
+				echo_warning "  Group $group: the curated sort recorded in the lineage, $cb, is not a stage of $fb (method $method?); not used"
+				curatedClu=""
+			elif [ "$cb" != "$fb" ] && [[ "${cb#"$fb".}" == *.* ]]
+			then
+				echo_warning "  Group $group: the curated sort recorded in the lineage, $cb, is not a stage of $fb; not used"
+				curatedClu=""
+			fi
+		fi
+	fi
+	if [ -n "$curatedClu" ]
+	then
+		cluFile=$curatedClu
+		echo_info "  Group $group: clusters from $(basename "$cluFile") (the curated sort recorded in the lineage)"
+	elif [ -n "$cluStage" ] && [ "$cluStage" != base ]
 	then
 		# a curated stage: missing is an error, not "no clusters" (that would
 		# subtract every spike raw)

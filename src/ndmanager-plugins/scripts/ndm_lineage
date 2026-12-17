@@ -26,6 +26,11 @@ whose recording was retired (only the newest cleaned recording is kept beside
 the raw one) by running the recorded commands again from the newest ancestor
 whose recording is on disk.
 
+It also records, when a gate is released (ndm_gate), which .clu of each spike
+group is the curated sort of a base: an entry with `kind: curated`, read by
+ndm_stripdat and fiber-kit's rounds (`curated`).  The last one of a base and
+group holds.  These entries are not part of the chain of bases.
+
 Usage:
   ndm_lineage parse BASE                -> "<root> <code> <code> ..."
   ndm_lineage child BASE CODE           -> the base CODE applied to BASE makes
@@ -34,6 +39,9 @@ Usage:
   ndm_lineage ensure-yaml BASE          -> makes BASE.yaml a link to the session's (prints it)
   ndm_lineage record BASE --parent P --step S --code C [--round R] [--node N]
                      [--in-place] [--input FILE ...] [--param K=V ...] [-- COMMAND ...]
+  ndm_lineage curate BASE --group G --files GB [--stage S | --after EPOCH] [--gate KEY] [--node N]
+                                        -> records which .clu of BASE's group G is the curated sort
+  ndm_lineage curated BASE GROUP        -> that .clu (path), or nothing when none is recorded
   ndm_lineage show BASE                 -> the chain from the raw recording to BASE
   ndm_lineage replay BASE [--dry-run]   -> rebuild BASE.dat from the newest ancestor on disk
 
@@ -100,6 +108,11 @@ def strip_target(base, rnd=None):
     return compose(root, codes + [f"s{r}"])
 
 
+def _made(entries):
+    """The entries that record a base made (not the pointers to a curated sort)."""
+    return [e for e in entries if e.get("kind", "made") == "made"]
+
+
 def lineage_file(root):
     return root + ".lineage"
 
@@ -127,7 +140,7 @@ def current(session):
         raise LineageError(f"{os.path.basename(partial[0])} is left from an interrupted in-place step; "
                            f"rebuild it with ndm_lineage replay "
                            f"{os.path.basename(partial[0])[:-len('.dat.partial')]}, then remove it")
-    for e in reversed(read(root)):
+    for e in reversed(_made(read(root))):
         b = os.path.join(os.path.dirname(root), e.get("base", ""))
         if os.path.exists(b + ".dat"):
             return b
@@ -195,12 +208,12 @@ def record(base, parent, step, code, rnd=None, node=None, in_place=False, inputs
     }
     if os.environ.get("NDM_REPLAY") == "1":
         # a replayed step makes a base again: its record (inputs, command) stands
-        for e in read(root):
+        for e in _made(read(root)):
             if e.get("base") == entry["base"]:
                 return e
     # a base made again (a round redone): the file keeps every record, the last
     # one holds (chain), and says how many came before it
-    before = sum(1 for e in read(root) if e.get("base") == entry["base"])
+    before = sum(1 for e in _made(read(root)) if e.get("base") == entry["base"])
     if before:
         entry["remade"] = before
     import yaml
@@ -216,7 +229,7 @@ def chain(base):
     """The recorded entries from the raw recording to base, in order."""
     root, codes = parse(base)
     by_base = {}
-    for e in read(root):
+    for e in _made(read(root)):
         by_base[e.get("base")] = e           # the last record of a base wins
     out = []
     for k in range(1, len(codes) + 1):
@@ -225,6 +238,93 @@ def chain(base):
             raise LineageError(f"{b} is not in {os.path.basename(lineage_file(root))}")
         out.append(by_base[b])
     return root, out
+
+
+# ── The curated sort of a base, per spike group ────────────────────────────────
+# A gate pauses the run while a round's sort is curated in Klusters; when it is
+# released, ndm_gate records here which .clu of each group is that sort, so the
+# strip and fiber-kit's rounds read it instead of guessing (cluStage, the newest
+# .clu).
+
+CLU_NAME = re.compile(r"\.clu\.(?:(?P<m>[A-Za-z][A-Za-z0-9_]*)\.)?(?P<g>[0-9]+)(?:\.(?P<tag>[A-Za-z0-9_][A-Za-z0-9_-]*))?$")
+
+
+def group_clus(files_base, group):
+    """The .clu files of a group: <GB>.clu.[<method>.]<g>[.<stage>], newest first, as (path, mtime,
+    stage).  Not a .prev, .partial or editor copy (their names do not match)."""
+    import glob
+    out = []
+    stem = os.path.basename(files_base)
+    for f in glob.glob(glob.escape(files_base) + ".clu.*"):
+        m = CLU_NAME.match(os.path.basename(f)[len(stem):])
+        if m and int(m.group("g")) == int(group) and os.path.isfile(f):
+            out.append((f, os.path.getmtime(f), m.group("tag") or ""))
+    return sorted(out, key=lambda t: -t[1])
+
+
+def curate(base, group, files_base, stage=None, after=None, gate="", node="", out=sys.stdout):
+    """Record the curated sort of BASE's GROUP.  With a stage: its .clu (<GB>.clu.[m.]g.<stage>; the
+    newest if several methods have one).  Without: the .clu of the group saved after the epoch `after`
+    (the gate's arrival: what was curated while the run waited), the newest.  Returns the entry, or
+    None when there is no such .clu (nothing is recorded)."""
+    root, _ = parse(base)
+    cands = group_clus(files_base, group)
+    if stage:
+        cands = [c for c in cands if c[2] == stage]
+        if not cands:
+            raise LineageError(f"group {group}: no .clu of stage {stage!r} beside {os.path.basename(files_base)}")
+    elif after is not None:
+        cands = [c for c in cands if c[1] > float(after)]
+    if not cands:
+        return None
+    f = cands[0][0]
+    d = os.path.abspath(os.path.dirname(root) or ".")
+    entry = {
+        "kind": "curated",
+        "base": os.path.basename(base),
+        "group": int(group),
+        "clu": os.path.relpath(os.path.abspath(f), d),
+        "digest": _digest(f),
+        "gate": gate or "",
+        "node": node or "",
+        "date": datetime.datetime.now().astimezone().isoformat(timespec="seconds"),
+    }
+    last = None
+    for e in read(root):
+        if e.get("kind") == "curated" and e.get("base") == entry["base"] and int(e.get("group", -1)) == entry["group"]:
+            last = e
+    if last and last.get("clu") == entry["clu"] and last.get("digest") == entry["digest"]:
+        return last                       # already recorded (a gate run again): no new entry
+    import yaml
+    with open(lineage_file(root), "a") as fh:
+        if fh.tell() == 0:
+            fh.write(f"# {os.path.basename(root)}.lineage -- how each signal base of this session was "
+                     f"made (ndm_lineage)\n")
+        fh.write(yaml.safe_dump([entry], sort_keys=False, default_flow_style=False, width=1000))
+    return entry
+
+
+def curated(base, group, err=sys.stderr):
+    """The path of the .clu recorded as BASE's curated sort of GROUP (the last record holds), or None.
+    Says on `err` when that file changed since (edited after the gate) or is gone."""
+    root, _ = parse(base)
+    name = os.path.basename(base)
+    rec = None
+    for e in read(root):
+        if e.get("kind") == "curated" and e.get("base") == name and int(e.get("group", -1)) == int(group):
+            rec = e
+    if rec is None:
+        return None
+    d = os.path.dirname(root) or "."
+    f = os.path.join(d, rec["clu"])
+    now = _digest(f)
+    if now == "missing":
+        raise LineageError(f"{rec['clu']}, recorded as the curated sort of {name} group {group} "
+                           f"(gate {rec.get('gate') or '?'}), is gone")
+    if now != rec.get("digest"):
+        err.write(f"ndm_lineage: note: {rec['clu']} changed since it was recorded as curated "
+                  f"(gate {rec.get('gate') or '?'}, {rec.get('date', '')}); its current content is used\n")
+    return f
 
 
 def show(base, out=sys.stdout):
@@ -238,6 +338,12 @@ def show(base, out=sys.stdout):
         rnd = f" round {e['round']}" if e.get("round") else ""
         again = f", made again ({e['remade']} earlier record(s))" if e.get("remade") else ""
         out.write(f"  -> {e['base']}.dat  [{e['code']}] {e['step']}{rnd}{how}, {e.get('date', '')}{again}  ({on_disk})\n")
+    last = {}
+    for e in read(root):
+        if e.get("kind") == "curated":
+            last[(e.get("base"), e.get("group"))] = e
+    for (b, g), e in sorted(last.items(), key=lambda kv: (str(kv[0][0]), int(kv[0][1] or 0))):
+        out.write(f"  curated: {b} group {g}: {e['clu']}  (gate {e.get('gate') or '?'}, {e.get('date', '')})\n")
 
 
 def replay(base, dry_run=False, out=sys.stdout):
@@ -298,6 +404,23 @@ def main(argv):
             show(a[0])
         elif cmd == "replay":
             return replay(a[0], dry_run="--dry-run" in a[1:])
+        elif cmd == "curated":
+            f = curated(a[0], a[1])
+            if f:
+                print(f)
+        elif cmd == "curate":
+            import argparse
+            p = argparse.ArgumentParser(prog="ndm_lineage curate")
+            p.add_argument("base")
+            p.add_argument("--group", required=True, type=int)
+            p.add_argument("--files", default=None, help="the base of the group's files (databank layout); default BASE")
+            p.add_argument("--stage", default=None)
+            p.add_argument("--after", default=None, type=float)
+            p.add_argument("--gate", default="")
+            p.add_argument("--node", default="")
+            o = p.parse_args(a)
+            e = curate(o.base, o.group, o.files or o.base, o.stage, o.after, o.gate, o.node)
+            print(e["clu"] if e else "")
         elif cmd == "record":
             import argparse
             p = argparse.ArgumentParser(prog="ndm_lineage record")
