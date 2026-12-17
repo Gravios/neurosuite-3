@@ -8,7 +8,11 @@ again from the recording at its new time.
 Some rows are not windows of the recording. A row added by Klusters' **Add
 Residual Spikes as Clusters** is the residual of a collision row: the window at
 its time *less* the collision row's own unit. Cut again from the recording, it
-would be the mixed waveform it was taken out of. The `.spkx` holds such a row's
+would be the mixed waveform it was taken out of. So is a round-2 spike in
+fiber-kit's merged sort of the cleaning rounds (`fiber-rounds --do merge`,
+stage `rounds` on round 1's base) when a round-1 spike is within its window ±
+half a window: it was cut from round 2's recording, with round 1 subtracted,
+and round 1's recording there holds the collision. The `.spkx` holds such a row's
 record over a **wider** window — the `.spk` window and `margin` samples either
 side, in the `.spk`'s own space (raw or stderiv) — so that it can be cut again at
 any time within ±`margin` of the time it was made for, the way the recording
@@ -21,7 +25,9 @@ would be.
 `spkxCut` in `libneurosuite-core`. Klusters writes it with every stage Add
 Residual Spikes makes (carrying the rows of the stage it was made from), and
 reads it wherever it would cut a row from the recording. Sort Spikes by Time
-reorders it with the rows. fiber-kit does not read or write it; its dedup, which
+reorders it with the rows. fiber-kit (0.134.0) writes it for the merged stage of
+the rounds, its records cut from round 2's `.fil`, and carries over the records
+the rounds' own stages had; its dedup, which
 drops rows, renames the group's to `<file>.stalebkp` (fiber-kit 0.71.24), and
 *Clusters ▸ Rebuild Residual Spikes' Extended Records* makes it again from the
 `.eap` marks the dedup keeps.
