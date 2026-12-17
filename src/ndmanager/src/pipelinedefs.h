@@ -93,6 +93,8 @@ struct NdmParamChoices {
     QStringList values;     ///< the values when the command is not given or fails
     QStringList command;    ///< program and arguments ("fk list profiles --names"); empty = none
     QString     about;      ///< what the list is
+    /** What each value does (`describe`), for a node's hover help; may be empty. */
+    QVector<QPair<QString, QString>> describe;
 };
 const QVector<NdmParamChoices>& ndmParamChoices();
 const NdmParamChoices* ndmParamChoice(const QString& type, const QString& param);
@@ -130,6 +132,18 @@ const QVector<NdmScriptDef>& ndmScriptDefs();
 
 /** Returns the definition for @p type, or nullptr if unknown. */
 const NdmScriptDef* ndmScriptDef(const QString& type);
+
+/** The opening paragraph of the plugin's help in templates/template.yaml (what
+ *  it does), or an empty string (an external plugin). */
+QString ndmProgramAbout(const QString& type);
+
+/** What the node does with its parameters as set: for every parameter with
+ *  described values (parameter_choices.yaml `describe`) that applies with the
+ *  others, (parameter, value, what that value does).  @p value gives a
+ *  parameter's value; an empty one stands for the plugin's default (the
+ *  template's value, or what the conditions assume). */
+struct NdmModeLine { QString param, value, what; bool isDefault = false; };
+QVector<NdmModeLine> ndmModeLines(const QString& type, const std::function<QString(const QString&)>& value);
 
 // ── Category visual style ─────────────────────────────────────────────────────
 

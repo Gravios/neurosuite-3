@@ -59,6 +59,20 @@ def main():
     check("parameterchoices.inc and doc/ndmanager/parameter-choices.md are current", r.returncode == 0, r.stdout + r.stderr)
     sys.path.insert(0, TOOLS)
     import parameter_choices as pch
+    bad = pch.problems({"ndm_x": {"p": {"values": ["a"], "from": [], "about": "", "describe": {"b": "x"}}}},
+                       {"ndm_x": ["p"]})
+    check("a described value that is not one of the values is a problem",
+          any("describe names 'b'" in b for b in bad), str(bad))
+    found = pch.load()
+    d = found["ndm_stripdat"]["subtractionMode"]["describe"]
+    check("parameter_choices.yaml describes each subtractionMode value",
+          set(d) == {"raw", "model", "knn", "botm"} and all(d.values()), str(d))
+    inc = open(os.path.join(ROOT, "src", "ndmanager", "src", "parameterchoices.inc"), encoding="utf-8").read()
+    check("the generated .inc carries the descriptions",
+          '{ "knn", "each spike\'s template is the median' in inc, inc[:400])
+    about = open(os.path.join(ROOT, "src", "ndmanager", "src", "programabout.inc"), encoding="utf-8").read()
+    check("programabout.inc has each plugin's opening paragraph (ndm_hipass)",
+          '{ "ndm_hipass", "High-pass filter a .dat file' in about, about[:400])
     bad = pch.problems({"ndm_x": {"p": {"values": [], "from": ["a;b"], "about": ""}}}, {"ndm_x": ["q"]})
     check("NEGATIVE CONTROL: the check finds an unknown parameter, no values and a shell command",
           len(bad) == 3, bad)

@@ -13,7 +13,7 @@ CHOICES = os.path.join(HERE, "parameter_choices.yaml")
 
 
 def load(path: str = CHOICES) -> dict:
-    """{plugin: {parameter: {values: [..], from: [..], about: str}}}, values as text."""
+    """{plugin: {parameter: {values: [..], from: [..], about: str, describe: {value: str}}}}, values as text."""
     import yaml
     with open(path, encoding="utf-8") as fh:
         doc = yaml.safe_load(fh) or {}
@@ -26,6 +26,8 @@ def load(path: str = CHOICES) -> dict:
                 "values": ["" if v is None else str(v) for v in (c.get("values") or [])],
                 "from": [str(w) for w in (c.get("from") or [])],
                 "about": " ".join(str(c.get("about", "")).split()),
+                "describe": {("" if k is None else str(k)): " ".join(str(v).split())
+                             for k, v in (c.get("describe") or {}).items()},
             }
     return out
 
@@ -44,6 +46,9 @@ def problems(choices: dict, parameters: dict) -> list:
                 bad.append(f"{plugin}.{name}: no values (the list when `from` fails)")
             if len(set(c["values"])) != len(c["values"]):
                 bad.append(f"{plugin}.{name}: a value is listed twice")
+            for v in c.get("describe", {}):
+                if v not in c["values"]:
+                    bad.append(f"{plugin}.{name}: describe names {v!r}, which is not one of its values")
             if c["from"] and any(w.startswith("$") or "|" in w or ";" in w for w in c["from"]):
                 bad.append(f"{plugin}.{name}: `from` is a command and its arguments, not shell")
     return bad

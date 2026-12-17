@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-17 | [Pipeline tab: a node's hover help says what it does and what its mode does](#2026-12-17--pipeline-tab-a-nodes-hover-help-says-what-it-does-and-what-its-mode-does) |
 | 2026-12-17 | [Pipeline tab: run one step again from a node's context menu (NDM_RERUN_STEPS)](#2026-12-17--pipeline-tab-run-one-step-again-from-a-nodes-context-menu-ndm_rerun_steps) |
 | 2026-12-16 | [ndm_stripdat: knn mode, each spike's template the median of its nearest spikes in time](#2026-12-16--ndm_stripdat-knn-mode-each-spikes-template-the-median-of-its-nearest-spikes-in-time) |
 | 2026-12-15 | [Klusters: the automatic realign after an edit of children](#2026-12-15--klusters-the-automatic-realign-after-an-edit-of-children) |
@@ -662,6 +663,22 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-17 — Pipeline tab: a node's hover help says what it does and what its mode does
+
+- **Before:** the hover help of a node gave its label, id and type, and the state of its steps.
+- **Now:** it also gives what the plugin does (the opening paragraph of its help in
+  `templates/template.yaml`, generated into `programabout.inc`) and what the node's parameters as
+  set make it do: for every parameter with described values that applies with the others, the
+  value -- the plugin's default when the field is empty, marked "(default)" -- and what it does.
+- **`parameter_choices.yaml` `describe:`** (`{value: text}`), checked to name only listed values
+  and carried into `parameterchoices.inc`. Described now: `ndm_fiber-kit` `profile` (the eight
+  shipped profiles), `overwrite`; `ndm_stripdat` `subtractionMode`, `knnBy`; and, new to the list
+  (a list button and completion in the inspector too): `ndm_hipass` `filter`, `ndm_detectspikes`
+  `detectArms`, `thresholdNoise`, `recenterMode`, `ndm_extractemg` `method`, `naming`.
+- `test_parameter_choices.py`: a described value that is not listed is a problem; the
+  descriptions reach the generated `.inc` files.
+
 
 ## 2026-12-17 — Pipeline tab: run one step again from a node's context menu (NDM_RERUN_STEPS)
 

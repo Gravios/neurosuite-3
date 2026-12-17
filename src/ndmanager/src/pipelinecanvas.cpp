@@ -790,21 +790,46 @@ bool PipelineCanvas::event(QEvent* ev)
     if (ev->type() == QEvent::ToolTip && nodes) {
         auto* he = static_cast<QHelpEvent*>(ev);
         const PipelineNode* n = nodeAt(s2w(QPointF(he->pos())));
-        QStringList lines;
+        // the node's help: what the plugin does, what its parameters as set make it do, and where its
+        // steps stand
+        QString html;
         if (n) {
             const NdmScriptDef* def = ndmScriptDef(n->type);
-            lines << QStringLiteral("%1  (%2, %3)").arg(def ? def->label : n->type, n->id, n->type);
-            for (const PipelineStepState& st : runState.value(n->id)) {
-                QString line = QStringLiteral("%1   %2").arg(st.key, st.status);
-                if (!st.base.isEmpty()) line += tr("   on %1").arg(st.base);
-                if (!st.time.isEmpty() && st.status != QLatin1String("pending"))
-                    line += QStringLiteral("   ") + st.time.left(16).replace(QLatin1Char('T'), QLatin1Char(' '));
-                if (!st.note.isEmpty()) line += QStringLiteral("\n      ") + st.note;
-                lines << line;
+            auto esc = [](const QString& s) { return s.toHtmlEscaped(); };
+            html += QStringLiteral("<b>%1</b>&nbsp;&nbsp;<span style='color:gray'>%2, %3</span>")
+                        .arg(esc(def ? def->label : n->type), esc(n->id), esc(n->type));
+            const QString about = ndmProgramAbout(n->type);
+            if (!about.isEmpty()) html += QStringLiteral("<p>%1</p>").arg(esc(about));
+            else if (def && !def->brief.isEmpty()) html += QStringLiteral("<p>%1</p>").arg(esc(def->brief));
+            auto value = [n](const QString& name) {
+                for (const auto& pv : n->params) if (pv.first == name) return pv.second;
+                return QString();
+            };
+            const QVector<NdmModeLine> modes = ndmModeLines(n->type, value);
+            if (!modes.isEmpty()) {
+                html += QStringLiteral("<p>");
+                for (const NdmModeLine& m : modes)
+                    html += QStringLiteral("<b>%1</b> = %2%3: %4<br>")
+                                .arg(esc(m.param), esc(m.value), m.isDefault ? tr(" (default)") : QString(), esc(m.what));
+                html += QStringLiteral("</p>");
             }
+            const QVector<PipelineStepState> steps = runState.value(n->id);
+            if (!steps.isEmpty()) {
+                html += QStringLiteral("<p>");
+                for (const PipelineStepState& st : steps) {
+                    QString line = QStringLiteral("%1&nbsp;&nbsp;&nbsp;%2").arg(esc(st.key), esc(st.status));
+                    if (!st.base.isEmpty()) line += tr("&nbsp;&nbsp;&nbsp;on %1").arg(esc(st.base));
+                    if (!st.time.isEmpty() && st.status != QLatin1String("pending"))
+                        line += QStringLiteral("&nbsp;&nbsp;&nbsp;") + esc(st.time.left(16).replace(QLatin1Char('T'), QLatin1Char(' ')));
+                    if (!st.note.isEmpty()) line += QStringLiteral("<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;") + esc(st.note);
+                    html += line + QStringLiteral("<br>");
+                }
+                html += QStringLiteral("</p>");
+            }
+            html = QStringLiteral("<table width='440'><tr><td>%1</td></tr></table>").arg(html);
         }
-        if (lines.isEmpty()) { QToolTip::hideText(); ev->ignore(); }
-        else QToolTip::showText(he->globalPos(), lines.join(QLatin1Char('\n')), this);
+        if (html.isEmpty()) { QToolTip::hideText(); ev->ignore(); }
+        else QToolTip::showText(he->globalPos(), html, this);
         return true;
     }
     return QWidget::event(ev);

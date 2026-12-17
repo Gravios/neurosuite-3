@@ -43,6 +43,47 @@ const NdmScriptDef* ndmScriptDef(const QString& type)
     return nullptr;
 }
 
+QString ndmProgramAbout(const QString& type)
+{
+    static const QHash<QString, QString> s_about = [] {
+        QHash<QString, QString> h;
+        const QPair<const char*, const char*> rows[] = {
+#include "programabout.inc"
+        };
+        for (const auto& r : rows) h.insert(QString::fromUtf8(r.first), QString::fromUtf8(r.second));
+        return h;
+    }();
+    return s_about.value(type);
+}
+
+QVector<NdmModeLine> ndmModeLines(const QString& type, const std::function<QString(const QString&)>& value)
+{
+    QVector<NdmModeLine> out;
+    const NdmScriptDef* def = ndmScriptDef(type);
+    if (!def) return out;
+    // an empty value: the plugin's default -- what the conditions assume, else the template's value
+    auto effective = [&](const QString& n, bool* dflt) {
+        const QString v = value(n).trimmed();
+        if (dflt) *dflt = v.isEmpty();
+        if (!v.isEmpty()) return v;
+        for (const auto& a : def->assume)
+            if (a.first == n) return a.second;
+        for (const NdmParamDef& p : def->params)
+            if (p.name == n) return p.defaultValue;
+        return QString();
+    };
+    for (const NdmParamDef& p : def->params) {
+        const NdmParamChoices* c = ndmParamChoice(type, p.name);
+        if (!c || c->describe.isEmpty()) continue;
+        if (!ndmParamApplies(*def, p.name, value)) continue;
+        bool dflt = false;
+        const QString v = effective(p.name, &dflt);
+        for (const auto& d : c->describe)
+            if (d.first == v) { out.append({ p.name, v, d.second, dflt }); break; }
+    }
+    return out;
+}
+
 // ── Parameters that depend on other parameters ──────────────────────────────
 // tools/parameter_conditions.yaml says which; tools/parameter_conditions.py is
 // the same evaluation in Python (test_parameter_conditions.py compares them).

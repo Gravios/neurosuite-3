@@ -10,6 +10,9 @@
 #                          stopped after 30 s); `values` stands until it answers,
 #                          and when it fails or prints nothing
 #       about:  text       what the list is, for the list's tooltip
+#       describe:          optional: what each value does, {value: text}; the
+#                          node's hover help in the Pipeline tab shows the one of
+#                          the value set (or the plugin's default when empty)
 #
 # pipeline_script_defs.py turns this into parameterchoices.inc and
 # doc/ndmanager/parameter-choices.md; edit this file, then regenerate.
@@ -22,11 +25,23 @@ ndm_fiber-kit:
       fiber-kit's shipped profiles, as the installed fiber-kit lists them
       (fk list profiles --names); a path to a profile file of your own can be
       typed instead.
+    describe:
+      klusters: "the recluster profile Klusters' fiber-kit plugin runs on a selection: best, made session-agnostic"
+      best: "the tuned profile: the fiber-tune exp-search winner, knobs ordered by relevance"
+      exp: "the experimental profile: the newest gates turned on"
+      base: "the plain defaults (fiber-kit.yaml)"
+      cluster: "the energy-band sort from the waveforms (fiber-cluster), then the morphology steps, autoclean, sparse and lowmix"
+      rounds: "the cleaning-rounds step (fiber-rounds): round 2's spikes to round 1's curated units, or the merge of both"
+      klusters-manifold: "the refinement Klusters runs on a selected unit: fiber-manifold alone"
+      morpho: "the morphology steps alone on a finished sort: positions, the sort by place and the census of missing cells"
   overwrite:
     values: ['no', 'yes']
     about: >-
       no: a spike group already sorted (every .clu of its plan there, newer
       than its .res) is skipped; yes: every group is sorted again.
+    describe:
+      'no': "a spike group already sorted (every .clu of its plan there, newer than its .res) is skipped"
+      'yes': "every group is sorted again"
 
 ndm_stripdat:
   subtractionMode:
@@ -35,8 +50,68 @@ ndm_stripdat:
       raw: each spike's own window; model: one template per cluster (Layer 1/2);
       knn: each spike's template the median of its knnK nearest-in-time spikes of
       its atom or cluster; botm: Bayes-optimal template matching.
+    describe:
+      raw: "each spike's own window is subtracted (removes whatever overlaps it too)"
+      model: "one template per cluster (Layer 1 mean or Layer 2 model), drift-shifted, with a per-spike amplitude and sub-sample shift"
+      knn: "each spike's template is the median of its knnK nearest-in-time spikes of its atom or cluster, with model mode's amplitude and sub-sample fit"
+      botm: "Bayes-optimal template matching: a per-cluster matched filter from the noise covariance between spikes, and the Bayes-optimal amplitude"
   knnBy:
     values: [atom, cluster]
     about: >-
       atom: the neighbours come from the spike's .clc child within its cluster;
       cluster: from its cluster.
+    describe:
+      atom: "the neighbours come from the spike's .clc child within its cluster (its cluster when there is no .clc)"
+      cluster: "the neighbours come from the spike's cluster"
+
+ndm_hipass:
+  filter:
+    values: [butterworth, median]
+    about: >-
+      butterworth (default): zero-phase Butterworth; median: the historical
+      median-subtraction high-pass.
+    describe:
+      butterworth: "zero-phase Butterworth, run forward then backward: linear, no phase distortion, -6 dB at each corner"
+      median: "the historical median-subtraction high-pass: non-linear, its -3 dB corner about 800 Hz at windowHalfLength 16, adds content above 10 kHz"
+
+ndm_detectspikes:
+  detectArms:
+    values: [stderiv, hybrid]
+    about: >-
+      stderiv engine only: stderiv detects on the stderiv signal alone; hybrid
+      adds a pass on the group-referenced raw signal.
+    describe:
+      stderiv: "detection on the stderiv signal alone"
+      hybrid: "a second pass on the group-referenced raw signal, merged by the refractory rule: recovers spikes the spatial derivative attenuates, admits more multi-unit activity"
+  thresholdNoise:
+    values: [sdiff, stderiv]
+    about: >-
+      stderiv engine only: the signal the baseline noise is measured on.
+    describe:
+      sdiff: "noise measured before the temporal difference: the threshold sits about 1.65x above thresholdFactor x 4 sigma"
+      stderiv: "noise measured on the detection signal itself: the threshold is exactly thresholdFactor x 4 sigma"
+  recenterMode:
+    values: [stderiv, raw]
+    about: >-
+      stderiv engine only: where each detection is placed before the .res is
+      written.
+    describe:
+      stderiv: "at the sample of maximum summed |stderiv| over the group"
+      raw: "at the largest negative deflection of the group-referenced raw signal: the physical trough"
+
+ndm_extractemg:
+  method:
+    values: [bands, ica]
+    about: >-
+      bands (default) or ica.
+    describe:
+      bands: "the EMG's loading is taken from its bursts and it is subtracted per frequency band, only in the EMG band and only where its envelope says it is"
+      ica: "the FastICA port: the most uniform independent component, subtracted above traceHpFreq at all times"
+  naming:
+    values: [lineage, legacy]
+    about: >-
+      lineage (default): the cleaned recording is the signal base
+      <session>-e; legacy: <session>-emgclean.dat.
+    describe:
+      lineage: "the cleaned recording is the signal base <session>-e.dat, and the next steps run on it"
+      legacy: "the cleaned recording is <session>-emgclean.dat"

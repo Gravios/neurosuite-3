@@ -13,3 +13,43 @@ what it prints, asked when the list is first opened; the values below stand when
 | `ndm_fiber-kit` | `overwrite` | `no`, `yes` | — | no: a spike group already sorted (every .clu of its plan there, newer than its .res) is skipped; yes: every group is sorted again. |
 | `ndm_stripdat` | `subtractionMode` | `raw`, `model`, `knn`, `botm` | — | raw: each spike's own window; model: one template per cluster (Layer 1/2); knn: each spike's template the median of its knnK nearest-in-time spikes of its atom or cluster; botm: Bayes-optimal template matching. |
 | `ndm_stripdat` | `knnBy` | `atom`, `cluster` | — | atom: the neighbours come from the spike's .clc child within its cluster; cluster: from its cluster. |
+| `ndm_hipass` | `filter` | `butterworth`, `median` | — | butterworth (default): zero-phase Butterworth; median: the historical median-subtraction high-pass. |
+| `ndm_detectspikes` | `detectArms` | `stderiv`, `hybrid` | — | stderiv engine only: stderiv detects on the stderiv signal alone; hybrid adds a pass on the group-referenced raw signal. |
+| `ndm_detectspikes` | `thresholdNoise` | `sdiff`, `stderiv` | — | stderiv engine only: the signal the baseline noise is measured on. |
+| `ndm_detectspikes` | `recenterMode` | `stderiv`, `raw` | — | stderiv engine only: where each detection is placed before the .res is written. |
+| `ndm_extractemg` | `method` | `bands`, `ica` | — | bands (default) or ica. |
+| `ndm_extractemg` | `naming` | `lineage`, `legacy` | — | lineage (default): the cleaned recording is the signal base <session>-e; legacy: <session>-emgclean.dat. |
+
+## What each value does
+
+Shown in the hover help of a node in the Pipeline tab, for the value set (the plugin's default when
+the field is empty) of every parameter that applies with the node's other values.
+
+- `ndm_fiber-kit` `profile` = `klusters`: the recluster profile Klusters' fiber-kit plugin runs on a selection: best, made session-agnostic
+- `ndm_fiber-kit` `profile` = `best`: the tuned profile: the fiber-tune exp-search winner, knobs ordered by relevance
+- `ndm_fiber-kit` `profile` = `exp`: the experimental profile: the newest gates turned on
+- `ndm_fiber-kit` `profile` = `base`: the plain defaults (fiber-kit.yaml)
+- `ndm_fiber-kit` `profile` = `cluster`: the energy-band sort from the waveforms (fiber-cluster), then the morphology steps, autoclean, sparse and lowmix
+- `ndm_fiber-kit` `profile` = `rounds`: the cleaning-rounds step (fiber-rounds): round 2's spikes to round 1's curated units, or the merge of both
+- `ndm_fiber-kit` `profile` = `klusters-manifold`: the refinement Klusters runs on a selected unit: fiber-manifold alone
+- `ndm_fiber-kit` `profile` = `morpho`: the morphology steps alone on a finished sort: positions, the sort by place and the census of missing cells
+- `ndm_fiber-kit` `overwrite` = `no`: a spike group already sorted (every .clu of its plan there, newer than its .res) is skipped
+- `ndm_fiber-kit` `overwrite` = `yes`: every group is sorted again
+- `ndm_stripdat` `subtractionMode` = `raw`: each spike's own window is subtracted (removes whatever overlaps it too)
+- `ndm_stripdat` `subtractionMode` = `model`: one template per cluster (Layer 1 mean or Layer 2 model), drift-shifted, with a per-spike amplitude and sub-sample shift
+- `ndm_stripdat` `subtractionMode` = `knn`: each spike's template is the median of its knnK nearest-in-time spikes of its atom or cluster, with model mode's amplitude and sub-sample fit
+- `ndm_stripdat` `subtractionMode` = `botm`: Bayes-optimal template matching: a per-cluster matched filter from the noise covariance between spikes, and the Bayes-optimal amplitude
+- `ndm_stripdat` `knnBy` = `atom`: the neighbours come from the spike's .clc child within its cluster (its cluster when there is no .clc)
+- `ndm_stripdat` `knnBy` = `cluster`: the neighbours come from the spike's cluster
+- `ndm_hipass` `filter` = `butterworth`: zero-phase Butterworth, run forward then backward: linear, no phase distortion, -6 dB at each corner
+- `ndm_hipass` `filter` = `median`: the historical median-subtraction high-pass: non-linear, its -3 dB corner about 800 Hz at windowHalfLength 16, adds content above 10 kHz
+- `ndm_detectspikes` `detectArms` = `stderiv`: detection on the stderiv signal alone
+- `ndm_detectspikes` `detectArms` = `hybrid`: a second pass on the group-referenced raw signal, merged by the refractory rule: recovers spikes the spatial derivative attenuates, admits more multi-unit activity
+- `ndm_detectspikes` `thresholdNoise` = `sdiff`: noise measured before the temporal difference: the threshold sits about 1.65x above thresholdFactor x 4 sigma
+- `ndm_detectspikes` `thresholdNoise` = `stderiv`: noise measured on the detection signal itself: the threshold is exactly thresholdFactor x 4 sigma
+- `ndm_detectspikes` `recenterMode` = `stderiv`: at the sample of maximum summed |stderiv| over the group
+- `ndm_detectspikes` `recenterMode` = `raw`: at the largest negative deflection of the group-referenced raw signal: the physical trough
+- `ndm_extractemg` `method` = `bands`: the EMG's loading is taken from its bursts and it is subtracted per frequency band, only in the EMG band and only where its envelope says it is
+- `ndm_extractemg` `method` = `ica`: the FastICA port: the most uniform independent component, subtracted above traceHpFreq at all times
+- `ndm_extractemg` `naming` = `lineage`: the cleaned recording is the signal base <session>-e.dat, and the next steps run on it
+- `ndm_extractemg` `naming` = `legacy`: the cleaned recording is <session>-emgclean.dat

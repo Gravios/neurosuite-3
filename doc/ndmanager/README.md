@@ -609,6 +609,14 @@ is mandatory, what a new node starts with, and its section of the plugin's help 
 Plugins page shows). Under it: the condition it is read under, what the loop table sets for it,
 and the step it follows, where these apply.
 
+**A node's hover help.** Resting the pointer on a node of the canvas shows what the plugin does
+(the opening paragraph of its help), then what its parameters as set make it do: for every
+parameter whose values are described (`describe` in `tools/parameter_choices.yaml`; the list is
+in [parameter-choices.md](parameter-choices.md)) and that applies with the node's other values,
+the value and what it does -- an empty field shows the plugin's default, marked "(default)" (an
+`ndm_stripdat` with `subtractionMode: knn` shows knn and `knnBy`; with `model`, no `knnBy`).
+Under it, where the run is: each step of the node with its state.
+
 #### Profiles
 
 Some parameters belong together: the detection method, its threshold and the options of its
