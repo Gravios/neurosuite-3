@@ -561,7 +561,8 @@ def run_status(steps, loops, state_file, gates_file, directory="", session=""):
         key, rec = st["key"], last.get(st["key"])
         row = {"key": key, "node": st["node"], "type": st["type"], "round": st["round"],
                "rounds": rounds.get(st["loop"], 0), "loop": st["loop"], "base": st["base"],
-               "status": "pending", "time": rec[2] if rec else "", "note": ""}
+               "status": "pending", "time": rec[2] if rec else "", "note": "",
+               "deps": list(st["deps"])}
         bad = [d for d in st["deps"] if status.get(d) in ("failed", "missing", "blocked")]
         if bad:
             row["status"], row["note"] = "blocked", f"{bad[0]} did not complete"

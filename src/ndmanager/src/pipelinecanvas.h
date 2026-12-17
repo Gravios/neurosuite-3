@@ -41,6 +41,7 @@ struct PipelineStepState {
     QString time;      ///< ISO time the status was recorded
     QString base;      ///< the signal base it runs on (rat01-es1)
     QString note;
+    QStringList deps;  ///< the keys of the steps it is made from
 };
 /** Node id -> its steps, in run order. */
 using PipelineRunState = QHash<QString, QVector<PipelineStepState>>;
@@ -165,6 +166,8 @@ signals:
     void zoomChanged(double zoom);
     /** A loop's round badge was clicked: @p round of loop @p loopId is shown (0 = every round). */
     void loopRoundChanged(const QString& loopId, int round);
+    /** A node was right-clicked (it is selected first): the page shows its context menu at @p globalPos. */
+    void nodeContextMenuRequested(const QString& id, const QPoint& globalPos);
 
 protected:
     bool event(QEvent*) override;      // tooltips: a node's steps and their state

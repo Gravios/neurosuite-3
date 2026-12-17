@@ -5,6 +5,7 @@
 ```bash
 ndm_start [--log] [template.yaml] [base1 base2 ...]
 NDM_PIPELINE=<name> ndm_start [template.yaml] [base1 ...]
+NDM_RERUN_STEPS=n9@r1 ndm_start [template.yaml]   # run that step again, done or not
 ndm_start --unlock [template.yaml] [base1 ...]     # remove the run lock of a run that is over
 ```
 
@@ -306,6 +307,22 @@ Each plugin is classed as per-session or per-directory:
 
 Removing intermediate files is a node too: [`ndm_clean`](ndm_clean.md).
 
+### Running one step again
+
+`NDM_RERUN_STEPS=n9@r1 ndm_start S.yaml` runs that step again although it is
+done with the same parameters, as if its parameters had changed: it is told to
+replace its outputs (`NDM_OVERWRITE=1`; a sort is kept as `<file>.prev`), and
+the warning before the run names it "asked for".  A key (`n9@r1`, `n5@r1#2`)
+names one step; a node id (`n9`) every round and row of it; several are
+separated by commas.  The steps after it are not run again: they are stale, as
+after a changed step.  Steps not done yet run as in any run.
+
+Refused before anything runs (exit 1): a name that is no step of the pipeline;
+a gate (it is released, not run); a step made from a step that is not done
+(what it is made from is not there; stale or changed counts as done, its
+outputs are there).  The Pipeline tab offers the same on a node's context menu
+(right click: **Run this step again**), enabled only then.
+
 ### Failures and re-runs
 
 Each plugin is judged with `step_completed`: exit 0, 10 (outputs exist) and 11
@@ -345,7 +362,8 @@ loads, and says so.
 
 **Environment:** `NDM_PIPELINE` selects the pipeline file
 `<template>.ndm.$NDM_PIPELINE.pipeline` (default `default`); `NDM_RERUN=1`
-starts the run state and the gates over; `NDM_START_LOG=1` is `--log`. Set for each step:
+starts the run state and the gates over; `NDM_RERUN_STEPS=<key|node>[,...]`
+runs those steps again (see below); `NDM_START_LOG=1` is `--log`. Set for each step:
 `NDM_NODE`, `NDM_NODE_PARAMS`, `NDM_UPSTREAM_PARAMS`, `NDM_ROUND`, `NDM_BASE`, `NDM_GATES`.
 
 ## See also

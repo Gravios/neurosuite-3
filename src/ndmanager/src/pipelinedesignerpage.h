@@ -194,7 +194,13 @@ public:
      *  question asked).  The run is its own process: it goes on when
      *  ndmanager closes, and writes to runLogFile().  False (and @p error)
      *  when it cannot be started. */
-    bool startRun(QString* error);
+    bool startRun(QString* error, const QString& rerunSteps = QString());
+    /** The steps of node @p id that "Run this step again" offers: each step's key, its label, and
+     *  why it cannot be run again now ("" when it can). */
+    struct RerunChoice { QString keys; QString label; QString why; };
+    QVector<RerunChoice> rerunChoices(const QString& id) const;
+    /** Run the steps @p keys again (NDM_RERUN_STEPS), after a confirmation. */
+    void rerunSteps(const QString& keys);
     /** Stop the run started here: ndm_start is told to end (it stops its
      *  step and releases the run lock). */
     void stopRun();
@@ -394,6 +400,7 @@ private:
     class QTimer* runTimer = nullptr;
     int     runTicks = 0;
     void onRun();
+    void onNodeContextMenu(const QString& id, const QPoint& globalPos);
     void onRunTick();
     void refreshRunButton();
     QPushButton* snapBtn = nullptr;

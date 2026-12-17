@@ -11,6 +11,7 @@
 
 #include <QAbstractItemView>
 #include <QAction>
+#include <QMenu>
 #include <QHash>
 #include <QStyle>
 #include <numbers>
@@ -384,6 +385,7 @@ PipelineDesignerPage::PipelineDesignerPage(QWidget* parent)
     canvas = new PipelineCanvas;
     canvas->bind(&nodes, &edges, &loops);
     connect(canvas, &PipelineCanvas::nodeSelected,   this, &PipelineDesignerPage::onNodeSelected);
+    connect(canvas, &PipelineCanvas::nodeContextMenuRequested, this, &PipelineDesignerPage::onNodeContextMenu);
     connect(canvas, &PipelineCanvas::selectionCleared, this, &PipelineDesignerPage::onSelectionCleared);
     connect(canvas, &PipelineCanvas::graphModified,  this, &PipelineDesignerPage::onGraphModified);
     connect(canvas, &PipelineCanvas::edgeRejected,   this, &PipelineDesignerPage::onEdgeRejected);
@@ -495,6 +497,7 @@ void PipelineDesignerPage::showRunStatus()
             ps.time   = st.value(QStringLiteral("time")).toString();
             ps.base   = st.value(QStringLiteral("base_name")).toString();
             ps.note   = st.value(QStringLiteral("note")).toString();
+            for (const QJsonValue& d : st.value(QStringLiteral("deps")).toArray()) ps.deps << d.toString();
             runState[st.value(QStringLiteral("node")).toString()].append(ps);
         }
         const QJsonObject text = o.value(QStringLiteral("text")).toObject();
@@ -1117,14 +1120,14 @@ QString PipelineDesignerPage::runLogFile() const
     return run.logFile();
 }
 
-bool PipelineDesignerPage::startRun(QString* error)
+bool PipelineDesignerPage::startRun(QString* error, const QString& rerunSteps)
 {
     if (graph.unsaved()) {
         if (error) *error = tr("The pipeline has changes that are not saved: save it first.");
         return false;
     }
     run.setFile(currentFile);
-    if (!run.start(error)) return false;
+    if (!run.start(error, rerunSteps)) return false;
     refreshRunButton();
     return true;
 }
@@ -1366,6 +1369,100 @@ void PipelineDesignerPage::onRun()
     QString why;
     if (!startRun(&why)) { showNotice(why, true, 0); return; }
     showNotice(tr("Running: %1").arg(QFileInfo(currentFile).fileName()), false, 6000);
+    tailLog();
+}
+
+// ── Run this step again (a node's context menu) ─────────────────────────────
+// A step done before runs again only when its parameters change (or with
+// NDM_RERUN=1, every step).  The context menu of a node runs it again on
+// purpose: ndm_start with NDM_RERUN_STEPS=<key>, its outputs replaced as for a
+// changed step (a sort kept as .prev), the steps after it stale.  Offered only
+// when what it is made from is there: every step it depends on is done.
+
+QVector<PipelineDesignerPage::RerunChoice> PipelineDesignerPage::rerunChoices(const QString& id) const
+{
+    QVector<RerunChoice> out;
+    const PipelineNode* node = nullptr;
+    for (const PipelineNode& n : nodes) if (n.id == id) node = &n;
+    if (!node || node->type == QLatin1String("ndm_start")) return out;
+    const bool going = run.mineHere() || run.other();
+    QString common;
+    if (going) common = tr("a run is going: wait until it ends or pauses at a gate");
+    else if (node->type == QLatin1String("ndm_gate")) common = tr("a gate is released, not run again");
+    else if (graph.unsaved() || currentFile.isEmpty()) common = tr("save the pipeline first");
+    QHash<QString, QString> statusOf;
+    for (auto it = runState.cbegin(); it != runState.cend(); ++it)
+        for (const PipelineStepState& s : it.value()) statusOf.insert(s.key, s.status);
+    // made from what is there: a step it depends on is done (stale or changed: done, from
+    // earlier inputs or with other parameters, its outputs are there)
+    auto missing = [&statusOf](const PipelineStepState& s) {
+        QStringList m;
+        for (const QString& d : s.deps) {
+            const QString st = statusOf.value(d);
+            if (st != QLatin1String("done") && st != QLatin1String("stale") && st != QLatin1String("changed")) m << d;
+        }
+        return m;
+    };
+    const QVector<PipelineStepState> steps = runState.value(id);
+    if (steps.isEmpty()) {
+        out.append({ id, tr("Run this step again"),
+                     common.isEmpty() ? tr("not in the plan the run knows yet: run the pipeline once") : common });
+        return out;
+    }
+    QStringList all;
+    for (const PipelineStepState& s : steps) {
+        const QStringList m = missing(s);
+        for (const QString& d : m) if (!all.contains(d)) all << d;
+        const QString why = !common.isEmpty() ? common
+                          : !m.isEmpty() ? tr("made from %1, which is not done").arg(m.join(QStringLiteral(", "))) : QString();
+        out.append({ s.key, steps.size() > 1 ? tr("Run %1 again").arg(s.key) : tr("Run this step again (%1)").arg(s.key), why });
+    }
+    if (steps.size() > 1) {
+        const QString why = !common.isEmpty() ? common
+                          : !all.isEmpty() ? tr("made from %1, which is not done").arg(all.join(QStringLiteral(", "))) : QString();
+        out.append({ id, tr("Run every step of %1 again (%2)").arg(id).arg(steps.size()), why });
+    }
+    return out;
+}
+
+void PipelineDesignerPage::onNodeContextMenu(const QString& id, const QPoint& globalPos)
+{
+    run.setFile(currentFile);
+    const QVector<RerunChoice> choices = rerunChoices(id);
+    if (choices.isEmpty()) return;
+    QMenu menu(this);
+    for (const RerunChoice& c : choices) {
+        QAction* a = menu.addAction(c.why.isEmpty() ? c.label : tr("%1  —  %2").arg(c.label, c.why));
+        a->setEnabled(c.why.isEmpty());
+        const QString keys = c.keys;
+        connect(a, &QAction::triggered, this, [this, keys]() { rerunSteps(keys); });
+    }
+    menu.exec(globalPos);
+}
+
+void PipelineDesignerPage::rerunSteps(const QString& keys)
+{
+    run.setFile(currentFile);
+    if (run.mineHere() || run.other()) return;
+    if (QMessageBox::question(this, tr("Run this step again"),
+            tr("Run %1 again?\n\n"
+               "Its outputs are replaced: files that can be made again (.fil, .fet, .lfp, ...) are removed and "
+               "made anew; a sort (.clu), also a curated one, is kept as <file>.prev (one generation). "
+               "Copy away what you want to keep as it is.\n\n"
+               "The steps after it are not run again: they are marked stale. Steps not done yet run as with "
+               "Run Pipeline.").arg(keys),
+            QMessageBox::Yes | QMessageBox::Cancel, QMessageBox::Cancel) != QMessageBox::Yes)
+        return;
+    if (sessionModified && sessionModified()
+        && QMessageBox::question(this, tr("Run this step again"),
+               tr("The session file has changes that are not saved (made on the other pages).\n\n"
+                  "The run reads the file as it was last saved: those changes are not in it. "
+                  "Save the session first (Ctrl+S) to run with them.\n\nRun with the saved file?"),
+               QMessageBox::Yes | QMessageBox::Cancel, QMessageBox::Cancel) != QMessageBox::Yes)
+        return;
+    QString why;
+    if (!startRun(&why, keys)) { showNotice(why, true, 0); return; }
+    showNotice(tr("Running %1 again: %2").arg(keys, QFileInfo(currentFile).fileName()), false, 6000);
     tailLog();
 }
 

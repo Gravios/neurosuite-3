@@ -506,6 +506,18 @@ run_pieces()
 	return 0
 }
 
+# forced_step KEY — 0 when NDM_RERUN_STEPS names this step: by its key
+# (n9@r1, n9@r1#2) or by its node (n9: every round and row of it).
+forced_step()
+{
+	local k=$1 w
+	for w in ${NDM_RERUN_STEPS//,/ }; do
+		[ "$k" = "$w" ] && return 0
+		case "$k" in "$w"@*|"$w"\#*) return 0 ;; esac
+	done
+	return 1
+}
+
 # run_plan SESSION — runs the steps of PIPELINE_FILE for the session (in the
 # session's directory), the per-directory ones.  Run state in
 # SESSION.ndm.<pipeline>.state ("<key><TAB>running|done|failed|missing|paused<TAB>
@@ -519,6 +531,9 @@ run_pieces()
 # inputs is not run; a paused step (a gate) ends the run.  The pipeline's
 # gates are in SESSION.ndm.<pipeline>.gates (NDM_GATES for ndm_gate).
 # NDM_RERUN=1 starts over: the state and the gates are moved to *.prev.
+# NDM_RERUN_STEPS=<key|node>[,...] runs those steps again even when they are
+# done with the same parameters (as a step whose parameters changed: its
+# outputs replaced); the steps after them are stale, not run again.
 run_plan()
 {
 	local s=$1 tmp state gates key type rnd basef pfile deps loop dig chain base t0 status d fail again
@@ -574,6 +589,39 @@ run_plan()
 			fi
 		done < <(tr '\t' '\037' < "$state")
 	fi
+	# NDM_RERUN_STEPS names steps of this pipeline (a gate is released, not
+	# run), each of whose steps before it is done: what it is made from is there
+	if [ -n "${NDM_RERUN_STEPS:-}" ]
+	then
+		local _w _hit _k _ty _rn _bf _pf _dp _rest _d _need
+		for _w in ${NDM_RERUN_STEPS//,/ }; do
+			_hit=""; _need=""
+			while IFS=$'\t' read -r _k _ty _rn _bf _pf _dp _rest; do
+				NDM_RERUN_STEPS=$_w forced_step "$_k" || continue
+				_hit=$_ty
+				[ "$_ty" = ndm_gate ] && continue
+				if [ "$_dp" != "-" ]; then
+					for _d in ${_dp//,/ }; do
+						[ -n "${done_[$_d]-}" ] || _need="$_need $_d,"
+					done
+				fi
+				break
+			done < "$tmp/steps"
+			if [ -z "$_hit" ]
+			then
+				echo_error "NDM_RERUN_STEPS: $_w is no step of $(basename "$PIPELINE_FILE") (a key such as n9@r1, or a node id)"
+				rm -rf "$tmp"; lock_release; return $GENERAL_ERROR
+			elif [ "$_hit" = ndm_gate ]
+			then
+				echo_error "NDM_RERUN_STEPS: $_w is a gate: a gate is released (ndm_gate --release), not run again"
+				rm -rf "$tmp"; lock_release; return $GENERAL_ERROR
+			elif [ -n "$_need" ]
+			then
+				echo_error "NDM_RERUN_STEPS: $_w is made from${_need%,}, which is not done: run the pipeline up to it first"
+				rm -rf "$tmp"; lock_release; return $GENERAL_ERROR
+			fi
+		done
+	fi
 	# Before anything runs: which steps this run runs again, and that running
 	# a step again replaces its outputs.
 	local again_keys="" n_again=0 _r _b _p _d _l _c
@@ -585,12 +633,19 @@ run_plan()
 		while IFS=$'\t' read -r key type _r _b _p _d _l dig _c
 		do
 			[ "$type" = ndm_gate ] && continue
-			if [ -n "${done_[$key]-}" ] && [ "${done_[$key]}" != "$dig" ] && [ "${done_[$key]}" != "?" ]
+			if [ -n "${NDM_RERUN_STEPS:-}" ] && forced_step "$key"
+			then
+				again_keys="$again_keys $key (${type#ndm_}, asked for),"; n_again=$((n_again + 1))
+			elif [ -n "${done_[$key]-}" ] && [ "${done_[$key]}" != "$dig" ] && [ "${done_[$key]}" != "?" ]
 			then
 				again_keys="$again_keys $key (${type#ndm_}),"; n_again=$((n_again + 1))
 			fi
 		done < "$tmp/steps"
-		[ $n_again -gt 0 ] && echo_warning "$n_again step(s) changed since they ran and are run again, REPLACING THEIR OUTPUTS:${again_keys%,}"
+		if [ $n_again -gt 0 ] && [ -n "${NDM_RERUN_STEPS:-}" ]
+		then echo_warning "$n_again step(s) asked for again (NDM_RERUN_STEPS) or changed since they ran are run again, REPLACING THEIR OUTPUTS:${again_keys%,}"
+		elif [ $n_again -gt 0 ]
+		then echo_warning "$n_again step(s) changed since they ran and are run again, REPLACING THEIR OUTPUTS:${again_keys%,}"
+		fi
 	fi
 	if [ $n_again -gt 0 ]
 	then
@@ -614,6 +669,13 @@ run_plan()
 		# to make them again (NDM_OVERWRITE, outputs_exist in ndm_functions).
 		again=""
 		[ "${NDM_RERUN:-0}" = 1 ] && again=1
+		# NDM_RERUN_STEPS: run again on purpose, done or not, whatever its parameters
+		local forced=""
+		if [ -n "${NDM_RERUN_STEPS:-}" ] && [ "$type" != ndm_gate ] && forced_step "$key"
+		then
+			forced=1; again=1
+			echo_info "$key ($type): asked for again (NDM_RERUN_STEPS); running it again (the steps after it are not: they become stale)"
+		fi
 		if [ "$deps" != "-" ]; then
 			for d in ${deps//,/ }; do [ -n "${failed[$d]-}" ] && fail=$d; done
 		fi
@@ -642,7 +704,7 @@ run_plan()
 				echo_info "$key ($type): partly done in an earlier run; running it again for what failed"
 			fi
 		fi
-		if [ -n "${done_[$key]-}" ]
+		if [ -n "${done_[$key]-}" ] && [ -z "$forced" ]
 		then
 			if [ "${done_[$key]}" = "$dig" ] || [ "${done_[$key]}" = "?" ]   # ? : recorded without one
 			then

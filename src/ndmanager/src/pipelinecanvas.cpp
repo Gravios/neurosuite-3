@@ -873,6 +873,17 @@ void PipelineCanvas::mousePressEvent(QMouseEvent* ev)
     setFocus();
     const QPointF world = s2w(ev->position());
 
+    // a right click on a node: its context menu (Run this step again); elsewhere it pans
+    if (ev->button() == Qt::RightButton) {
+        if (PipelineNode* hit = nodeAt(world)) {
+            selNodeId = hit->id;
+            selEdgeKey.clear();
+            emit nodeSelected(hit->id);
+            update();
+            emit nodeContextMenuRequested(hit->id, ev->globalPosition().toPoint());
+            return;
+        }
+    }
     if (ev->button() == Qt::MiddleButton ||
         (ev->button() == Qt::RightButton)) {
         panActive = true;

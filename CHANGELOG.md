@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-17 | [Pipeline tab: run one step again from a node's context menu (NDM_RERUN_STEPS)](#2026-12-17--pipeline-tab-run-one-step-again-from-a-nodes-context-menu-ndm_rerun_steps) |
 | 2026-12-16 | [ndm_stripdat: knn mode, each spike's template the median of its nearest spikes in time](#2026-12-16--ndm_stripdat-knn-mode-each-spikes-template-the-median-of-its-nearest-spikes-in-time) |
 | 2026-12-15 | [Klusters: the automatic realign after an edit of children](#2026-12-15--klusters-the-automatic-realign-after-an-edit-of-children) |
 | 2026-12-15 | [Klusters: the automatic realign after a split takes the source too](#2026-12-15--klusters-the-automatic-realign-after-a-split-takes-the-source-too) |
@@ -661,6 +662,26 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-17 — Pipeline tab: run one step again from a node's context menu (NDM_RERUN_STEPS)
+
+- **Before:** a step done before ran again only when its node's parameters changed, or with
+  `NDM_RERUN=1` (every step, the run state started over). To redo one step you changed a
+  parameter, or deleted its outputs.
+- **Now:** `NDM_RERUN_STEPS=n9@r1 ndm_start S.yaml` runs that step again, done or not, as a
+  changed step: its outputs replaced (`NDM_OVERWRITE=1`, a sort kept as `.prev`), named
+  "asked for" in the warning before the run; the steps after it are stale, not run. A node id
+  names every round and row of it.
+- **Refused before anything runs:** a name that is no step, a gate (released, not run), and a
+  step made from a step that is not done (what it is made from is not there).
+- **Pipeline tab:** a right click on a node opens its menu: **Run this step again** (one entry
+  per round or row, and one for all), disabled with the reason while a run is going, on a
+  gate, before the pipeline is saved, or when a step it is made from is not done. It asks
+  first. A right click elsewhere still pans.
+- `ndm status --json` gives each step its `deps` (the keys it is made from).
+- Test: `test_start_rerun_steps.sh` (13 checks; negative controls: a later plain run runs
+  nothing again, `n1` names no other step, a first step may be asked for in a fresh session).
+
 
 ## 2026-12-16 — ndm_stripdat: knn mode, each spike's template the median of its nearest spikes in time
 

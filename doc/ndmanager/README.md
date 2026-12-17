@@ -835,6 +835,15 @@ file.
   runs, that one can be edited and run. A run that pauses at a gate ends (the line above the
   canvas says so): do what the gate waits for, **Release gate**, and Run Pipeline again.
 
+- **Run this step again** (right click on a node) — runs that step again although it is
+  done, its outputs replaced as for a changed step (a sort kept as `<file>.prev`); the steps
+  after it become stale, not run. On a node in a loop or with rows: one entry per step
+  (`n9@r1`, `n9@r2`) and one for all of them. Disabled, with the reason, while a run is
+  going, on a gate, before the pipeline is saved, and when a step it is made from is not
+  done. It asks first; it is `NDM_RERUN_STEPS=<key> ndm_start` (see
+  [ndm_start](../ndmanager-plugins/commands/ndm_start.md#running-one-step-again)). A right
+  click elsewhere pans the canvas as before.
+
 - **Save** — writes the graph itself (positions, edges, each node's parameters) to the
   `.pipeline` file. A run reads the steps, their order and their parameters from that file.
 

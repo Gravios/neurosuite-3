@@ -264,7 +264,7 @@ QString PipelineRun::logFile() const
            + QStringLiteral(".log");
 }
 
-bool PipelineRun::start(QString* error)
+bool PipelineRun::start(QString* error, const QString& rerunSteps)
 {
     auto fail = [error](const QString& why) { if (error) *error = why; return false; };
 #ifndef Q_OS_UNIX
@@ -326,6 +326,10 @@ bool PipelineRun::start(QString* error)
     QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
     if (name == QLatin1String("default")) env.remove(QStringLiteral("NDM_PIPELINE"));
     else env.insert(QStringLiteral("NDM_PIPELINE"), name);
+    // a step run again on purpose (the node's "Run this step again"); never inherited
+    if (rerunSteps.isEmpty()) env.remove(QStringLiteral("NDM_RERUN_STEPS"));
+    else env.insert(QStringLiteral("NDM_RERUN_STEPS"), rerunSteps);
+    env.remove(QStringLiteral("NDM_RERUN"));
     process.setProcessEnvironment(env);
     process.setStandardInputFile(QProcess::nullDevice());
     process.setStandardOutputFile(QProcess::nullDevice());

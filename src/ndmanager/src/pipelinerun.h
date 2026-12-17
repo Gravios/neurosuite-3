@@ -78,8 +78,10 @@ public:
     bool place(QString* dir, QString* stem, QString* name, QString* error) const;
     /** <session>.ndm.<name>.log beside the pipeline file ("" when the file cannot be run). */
     QString logFile() const;
-    /** Start ndm_start on the session, detached, its output added to the log. */
-    bool start(QString* error);
+    /** Start ndm_start on the session, detached, its output added to the log.
+     *  @p rerunSteps (keys such as n9@r1, or node ids, comma-separated): those
+     *  steps are run again although they are done (NDM_RERUN_STEPS). */
+    bool start(QString* error, const QString& rerunSteps = QString());
     /** End the run: this object's, or the one that holds the lock on this machine. */
     void stop();
     /** True once after the run started here has ended; its exit status from the log (-1: not found). */
