@@ -44,6 +44,10 @@ Usage:
   ndm_lineage curated BASE GROUP        -> that .clu (path), or nothing when none is recorded
   ndm_lineage show BASE                 -> the chain from the raw recording to BASE
   ndm_lineage replay BASE [--dry-run]   -> rebuild BASE.dat from the newest ancestor on disk
+  ndm_lineage refil BASE [--keep-dat] [--dry-run]
+                                        -> make BASE.fil again (retired by the strip): replay
+                                           BASE.dat if needed, ndm_hipass with BASE.fil.params,
+                                           remove the replayed .dat
 
 BASE and SESSION are paths without an extension (<dir>/<name>), as a plugin's
 $session.  Exit 1 on an error, with the reason on stderr.
@@ -383,6 +387,63 @@ def replay(base, dry_run=False, out=sys.stdout):
     return 0
 
 
+def refil(base, keep_dat=False, dry_run=False, out=sys.stdout):
+    """Make BASE.fil again after the strip retired it, with the settings it was made with
+    (BASE.fil.params, written by ndm_hipass).  The .dat it is filtered from is replayed when it is
+    gone, and removed again afterwards (keep_dat keeps it), so the two-recordings limit holds once
+    done.  Returns 0; the .fil's path is printed last."""
+    d = os.path.dirname(base) or "."
+    name = os.path.basename(base)
+    fil, dat, prm = base + ".fil", base + ".dat", base + ".fil.params"
+    if os.path.exists(fil):
+        out.write(f"{name}.fil is on disk; nothing to do\n{fil}\n")
+        return 0
+    if os.path.exists(prm):
+        head = open(prm).readline().strip()
+        if head != "program: ndm_hipass":
+            raise LineageError(f"{name}.fil.params: not an ndm_hipass parameter file ({head!r})")
+        ext = dict(line.rstrip("\n").split("\t", 1) for line in open(prm) if "\t" in line).get("inputExtension", "dat")
+        if ext != "dat":
+            raise LineageError(f"{name}.fil was filtered from .{ext}, not .dat: make it again by hand")
+    else:
+        out.write(f"warning: no {name}.fil.params (a .fil made before ndm_hipass wrote it): the filter "
+                  f"settings are the session's parameter file's, which may not be the ones the .fil had\n")
+    made = not os.path.exists(dat)
+    import shutil
+    # ndm_hipass beside this script (the same installation), else on PATH; run with bash, as
+    # ndm_start runs the plugins (a script in the source tree is not executable)
+    hp = os.path.join(os.path.dirname(os.path.realpath(__file__)), "ndm_hipass")
+    hp = hp if os.path.isfile(hp) else (shutil.which("ndm_hipass") or "ndm_hipass")
+    cmd = ["bash", hp, name]
+    if dry_run:
+        if made:
+            replay(base, dry_run=True, out=out)
+        out.write(f"{name}: ndm_hipass {name}" + (f"  (parameters {name}.fil.params)" if os.path.exists(prm) else "")
+                  + ("" if not made or keep_dat else f"; then remove {name}.dat") + "\n")
+        return 0
+    if made:
+        replay(base, out=out)
+    try:
+        ensure_yaml(base)
+        env = {k: v for k, v in os.environ.items()
+               if k not in ("NDM_NODE", "NDM_NODE_PARAMS", "NDM_UPSTREAM_PARAMS", "NDM_ROUND")}
+        if os.path.exists(prm):
+            env["NDM_NODE_PARAMS"] = os.path.abspath(prm)
+        out.write(f"{name}: ndm_hipass {name}\n")
+        out.flush()
+        r = subprocess.call(cmd, cwd=d, env=env)
+        if r != 0 or not os.path.exists(fil):
+            if os.path.exists(fil):
+                os.remove(fil)            # a partial .fil
+            raise LineageError(f"{name}: ndm_hipass failed (exit {r})")
+    finally:
+        if made and not keep_dat and os.path.exists(dat):
+            os.remove(dat)
+            out.write(f"removed {name}.dat again (replayed for the filter; --keep-dat keeps it)\n")
+    out.write(fil + "\n")
+    return 0
+
+
 def main(argv):
     if not argv or argv[0] in ("-h", "--help"):
         sys.stdout.write(__doc__)
@@ -404,6 +465,8 @@ def main(argv):
             show(a[0])
         elif cmd == "replay":
             return replay(a[0], dry_run="--dry-run" in a[1:])
+        elif cmd == "refil":
+            return refil(a[0], keep_dat="--keep-dat" in a[1:], dry_run="--dry-run" in a[1:])
         elif cmd == "curated":
             f = curated(a[0], a[1])
             if f:

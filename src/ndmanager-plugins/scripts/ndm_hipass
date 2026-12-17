@@ -11,6 +11,11 @@
 #//   filter: median -- the historical median-subtraction high-pass
 #//           (process_medianfilter, windowHalfLength).
 #//
+#//   Writes $session.fil and $session.fil.params: the settings it was made
+#//   with, as a node parameter file ("program: ndm_hipass", then name<TAB>value),
+#//   so ndm_lineage refil can make the same .fil again after it was retired
+#//   (ndm_stripdat retireFil).  The .fil.params stays when the .fil goes.
+#//
 #//   copyright       (C) 2007-2010 by Michaël Zugaro
 #//   email           michael.zugaro@college-de-france.fr
 #//
@@ -42,6 +47,17 @@ print_header "$session - High-pass filtering"
 # so it can filter an alternative, externally-processed source instead of the
 # raw .dat (YAML field inputExtension; defaults to dat when unset).
 ndm_input_extension dat
+
+# write_fil_params NAME VALUE ...: $session.fil.params, the settings of this .fil
+write_fil_params()
+{
+	{
+		echo "program: ndm_hipass"
+		printf 'filter\t%s\n' "$filter"
+		printf 'inputExtension\t%s\n' "$inputExtension"
+		while [ $# -ge 2 ]; do printf '%s\t%s\n' "$1" "$2"; shift 2; done
+	} > "$session.fil.params.partial" && mv -f "$session.fil.params.partial" "$session.fil.params"
+}
 
 # Check input and output files
 outputs_exist $session.fil && exit $OUTPUTS_EXIST
@@ -75,6 +91,7 @@ if [ "$filter" = butterworth ]; then
 	process_butterworth -n $nChannels -s $samplingRate -l $highPassHz -u $lowPassHz \
 		-o $order -p $precision -v "$session.$inputExtension" $session.fil
 	check_command_status process_butterworth
+	write_fil_params highPassHz "$highPassHz" lowPassHz "$lowPassHz" order "$order" precision "$precision"
 	exit $NO_ERROR
 fi
 
@@ -102,3 +119,4 @@ check_mandatory_variable $windowHalfLength "missing window half-length"
 
 process_medianfilter -n $nChannels -w $windowHalfLength -b $chunkSize -v "$session.$inputExtension" $session.fil
 check_command_status process_medianfilter
+write_fil_params windowHalfLength "$windowHalfLength"

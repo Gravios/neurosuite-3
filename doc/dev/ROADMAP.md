@@ -133,7 +133,8 @@ inside the session's directory, the conversion steps.  Left, in this order:
 
 Agreed on 2026-12-10: all of the list below is to be built as described, and
 **the merged sort is written onto the newest base** (the first of the two ways
-out named there).
+out named there).  Changed on 2026-12-17: it stays on round 1's base, whose
+`.fil` is made again (see the item below).
 
 From the three audits (`claude/rounds-pipeline-audit-2026-12-09`,
 `claude/rounds-audit-3-neuropixels-roadmap-2026-12-10` in the project):
@@ -148,10 +149,12 @@ From the three audits (`claude/rounds-pipeline-audit-2026-12-09`,
   bash today).
 - **More than two rounds as one sort.**  `fiber-rounds --do merge` joins a
   base with its parent only.
-- **The merged sort has no signal under it**: stage `rounds` sits on round
-  1's base, whose `.dat` was carried on and whose `.fil` was retired, so
-  Klusters cannot realign or re-featurize it.  Decided: the merge goes onto
-  the newest base (not: Klusters reading the signal of another base).
+- ~~**The merged sort has no signal under it**~~ -- done 2026-12-17, decided
+  again: the merge stays on round 1's base, and its `.fil` is made again
+  (`ndm_lineage refil`: a replayed `.dat`, filtered with the settings in
+  `.fil.params`, removed again).  The newest base (decided 2026-12-10) has
+  round 1's spikes subtracted from its `.fil`, so Klusters would realign and
+  re-featurize them on what the subtraction left.
 - **The round files in the contract and the format docs**: `.rnd`, the assign
   manifest (`.rounds.<method>.<g>.<stage>.tsv`), `.lineage`, the stage names
   `r1` / `rounds`.

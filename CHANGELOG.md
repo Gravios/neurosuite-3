@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-17 | [A retired .fil made again: ndm_hipass writes .fil.params, ndm_lineage refil](#2026-12-17--a-retired-fil-made-again-ndm_hipass-writes-filparams-ndm_lineage-refil) |
 | 2026-12-17 | [The curated sort of a round recorded in the lineage when its gate opens](#2026-12-17--the-curated-sort-of-a-round-recorded-in-the-lineage-when-its-gate-opens) |
 | 2026-12-17 | [Pipeline tab: a node's hover help says what it does and what its mode does](#2026-12-17--pipeline-tab-a-nodes-hover-help-says-what-it-does-and-what-its-mode-does) |
 | 2026-12-17 | [Pipeline tab: run one step again from a node's context menu (NDM_RERUN_STEPS)](#2026-12-17--pipeline-tab-run-one-step-again-from-a-nodes-context-menu-ndm_rerun_steps) |
@@ -664,6 +665,24 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-17 — A retired .fil made again: ndm_hipass writes .fil.params, ndm_lineage refil
+
+- **Before:** the strip retires round 1's `.fil` (`retireFil`), so the merged sort of the rounds
+  (fiber-kit stage `rounds`, on round 1's base) had no signal under it: Klusters could not realign,
+  re-featurize or show traces. The roadmap had decided to write the merge onto the newest base, but
+  that base's `.fil` has round 1's spikes subtracted: Klusters would read what the subtraction left.
+- **Now:** the merge stays on round 1's base and its `.fil` is made again.
+  - `ndm_hipass` writes `<base>.fil.params` beside the `.fil`: the settings it used, as a node
+    parameter file. The strip keeps it when it retires the `.fil`.
+  - `ndm_lineage refil BASE [--keep-dat] [--dry-run]`: replays `BASE.dat` if it is gone, runs
+    `ndm_hipass` with `.fil.params` (without one: the session's settings, with a warning), removes
+    the replayed `.dat` again. A failure leaves neither the `.dat` nor a partial `.fil`.
+  - fiber-kit 0.133.0's `fiber-rounds --do merge` runs it (`FK_ROUNDS_REFIL`).
+- Roadmap "Cleaning rounds": the item is done, with the decision changed (above).
+- `test_refil.sh` (8 checks; negative controls: no `.fil.params` -> the session's 800 Hz and a
+  warning; a failing filter leaves no replayed `.dat`).
+
 
 ## 2026-12-17 — The curated sort of a round recorded in the lineage when its gate opens
 

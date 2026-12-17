@@ -108,7 +108,8 @@
 #//                       input's high-passed $session.fil (made by ndm_hipass
 #//                       for the round just subtracted; recorded in the
 #//                       lineage).  The next round filters its own base.
-#//                       "no" keeps it.  Not used when the input is kept.
+#//                       Its .fil.params stays (ndm_lineage refil makes
+#//                       the .fil again).  "no" keeps it.  Not used when the input is kept.
 #//     method          : the sort's method token: its .res.<m>.N,
 #//                       .spk.<m>.N and .clu.<m>.N are read (custody
 #//                       resolution).  Default "": the untagged .res.N,

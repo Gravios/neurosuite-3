@@ -14,6 +14,7 @@ ndm_lineage curate BASE --group G [--files GB] [--stage S | --after EPOCH] [--ga
 ndm_lineage curated BASE GROUP
 ndm_lineage show BASE
 ndm_lineage replay BASE [--dry-run]
+ndm_lineage refil BASE [--keep-dat] [--dry-run]
 ```
 
 `BASE` and `SESSION` are paths without an extension (`<dir>/<name>`), as a
@@ -109,6 +110,7 @@ named) and fiber-kit's rounds (`assign`, `merge`).
 | `curate BASE --group G ...` | records the curated sort of `G`: `--stage S` that stage's `.clu` (`<GB>.clu.[<method>.]<G>.<S>`; an error when there is none), else the newest `.clu` of the group saved after `--after EPOCH` (nothing recorded when there is none).  `--files GB`: the base of the group's files (databank layout; default `BASE`).  Prints the recorded name |
 | `curated BASE GROUP` | the recorded `.clu` of `GROUP` (path), or nothing |
 | `show BASE` | the chain from the raw recording, each signal on disk or retired |
+| `refil BASE` | makes `BASE.fil` again after the strip retired it: replays `BASE.dat` when it is gone, runs `ndm_hipass BASE` with the settings in `BASE.fil.params` (without one: the session's, with a warning), and removes the replayed `.dat` again (`--keep-dat` keeps it), so two recordings are on disk once it is done.  Refuses a `.fil` filtered from another input than `.dat`.  A failure leaves no replayed `.dat` and no partial `.fil`.  Prints the `.fil` last; `--dry-run` only says what it would do.  fiber-kit's round merge runs it so Klusters can read the signal under the merged sort |
 | `replay BASE` | rebuilds `BASE.dat`: from the newest ancestor on disk, runs each recorded command in the session directory, with `NDM_REPLAY=1` (the step makes its base even where the lineage says it was carried on, and `record` keeps the base's first record); warns when an input's digest changed. `--dry-run` only lists them |
 
 Exit 1 on an error, with the reason on stderr.

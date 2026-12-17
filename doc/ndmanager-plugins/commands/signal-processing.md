@@ -31,7 +31,10 @@ ndm_hipass [session.yaml]
 
 **Input:** `SESSION.dat` (or `SESSION.<inputExtension>`), int16
 
-**Output:** `SESSION.fil`
+**Output:** `SESSION.fil`, and `SESSION.fil.params`: the settings it was made
+with (`filter`, `inputExtension` and the filter's own), as a node parameter file
+(`program: ndm_hipass`, then name and value separated by a tab).  It stays when the strip retires the
+`.fil`, so [`ndm_lineage refil`](ndm_lineage.md#commands) can make the same `.fil` again.
 
 ### Description
 
