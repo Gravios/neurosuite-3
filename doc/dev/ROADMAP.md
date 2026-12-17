@@ -147,8 +147,9 @@ From the three audits (`claude/rounds-pipeline-audit-2026-12-09`,
   name on its own (`parent_base`) and accepts names `ndm_lineage` would not.
   With it, `ndm_lineage` as an importable module (one `python3` per call from
   bash today).
-- **More than two rounds as one sort.**  `fiber-rounds --do merge` joins a
-  base with its parent only.
+- ~~**More than two rounds as one sort.**~~  Not planned (decided
+  2026-12-17): two rounds are enough.  `fiber-rounds --do merge` joins a base
+  with its parent only, and that stays the rule.
 - ~~**The merged sort has no signal under it**~~ -- done 2026-12-17, decided
   again: the merge stays on round 1's base, and its `.fil` is made again
   (`ndm_lineage refil`: a replayed `.dat`, filtered with the settings in
