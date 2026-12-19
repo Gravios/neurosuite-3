@@ -32,7 +32,7 @@ done
 set -- "${positionals[@]}"
 if [ $# -gt 2 ]
 then
-	echo_error "usage: $program [parameter-file] [electrodeGroup] [--method M]"
+	echo_error "usage: $program [session] [electrodeGroup] [--method M]"
 	exit $GENERAL_ERROR
 fi
 ndm_resolve_session "$@"

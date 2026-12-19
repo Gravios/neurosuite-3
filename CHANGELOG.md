@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-19 | [ndm STEP -s SESSION: the session option for every step](#2026-12-19--ndm-step--s-session-the-session-option-for-every-step) |
 | 2026-12-19 | [ndm install completion (was ndm completion install)](#2026-12-19--ndm-install-completion-was-ndm-completion-install) |
 | 2026-12-19 | [ndm keeps the shared command-line lexicon: version, doctor, completion, create, --json, -s](#2026-12-19--ndm-keeps-the-shared-command-line-lexicon-version-doctor-completion-create---json--s) |
 | 2026-12-17 | [A retired .fil made again: ndm_hipass writes .fil.params, ndm_lineage refil](#2026-12-17--a-retired-fil-made-again-ndm_hipass-writes-filparams-ndm_lineage-refil) |
@@ -667,6 +668,19 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-19 — ndm STEP -s SESSION: the session option for every step
+
+- **Before:** `-s/--session` worked for ndm's own commands (`ndm list programs -s S`) but not for its
+  steps (`ndm hipass -s S`): ndm passed the arguments on unchanged and no step reads -s. The steps'
+  usage lines called the session `[parameter-file]` (48) or `session` (10) (audit 2026-12-19, L5).
+- **Now:** `ndm STEP -s S` / `--session S` / `--session=S` puts the session where the step takes it:
+  first (most steps), after the step's own verb (`ndm databank show -s S`, `ndm lineage`), or last
+  (`ndm gate --list -s S`). Anything after `--` is the program's and stays as it is. The usage lines
+  and the comments that quote them say `[session]`. Running `ndm_STEP` directly is unchanged.
+- **Tests:** test_ndm_cli.sh, with stub steps that print their arguments: the session first, after the
+  verb and last; `--session=S`; `-s` after `--` left alone; no -s, the arguments unchanged (the
+  control); `-s` without a session exits 2; no usage line says `[parameter-file]`.
 
 ## 2026-12-19 — ndm install completion (was ndm completion install)
 

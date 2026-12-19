@@ -27,7 +27,7 @@ rules themselves are described in [parameters](../parameters.md).
 ```bash
 source ndm_functions
 program=$(basename $0)                      # selects this script's programs: block
-[ $# -gt 1 ] && { echo_error "usage: $program [parameter-file]"; exit $GENERAL_ERROR; }
+[ $# -gt 1 ] && { echo_error "usage: $program [session]"; exit $GENERAL_ERROR; }
 ndm_resolve_session "$@"
 [ "$NDM_SHIFTED" = 0 ] && set -- "$session" "$@"
 param_ext=$(param_file_ext "$session")

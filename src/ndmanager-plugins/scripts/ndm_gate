@@ -114,7 +114,7 @@ esac
 
 if [ $# -gt 1 ]
 then
-	echo_error "usage: $program [parameter-file] | --release KEY [session] | --list [session]"
+	echo_error "usage: $program [session] | --release KEY [session] | --list [session]"
 	exit $GENERAL_ERROR
 fi
 ndm_resolve_session "$@"

@@ -40,7 +40,7 @@
 #    extra        true to append per-channel peak values (must match ndm_pca)
 #
 #  USAGE
-#    ndm_refeaturize [parameter-file] [electrodeGroup] [--method M] [--methodOrder N]
+#    ndm_refeaturize [session] [electrodeGroup] [--method M] [--methodOrder N]
 #    CLI flags override the YAML fields.  With no electrodeGroup, every group is
 #    re-featurized.  The .fet.<method>.N is overwritten (that is the point).
 #////////////////////////////////////////////////////////////////////////////
@@ -66,7 +66,7 @@ while [ $# -gt 0 ]; do
 	esac
 done
 if [ ${#positionals[@]} -gt 2 ]; then
-	echo_error "usage: $program [parameter-file] [electrodeGroup] [--method M] [--methodOrder N]"
+	echo_error "usage: $program [session] [electrodeGroup] [--method M] [--methodOrder N]"
 	exit $GENERAL_ERROR
 fi
 ndm_resolve_session "${positionals[@]}"

@@ -66,7 +66,7 @@ source ndm_functions
 program=$(basename $0)
 if [ $# -gt 2 ]
 then
-	echo_error "usage: $program [parameter-file] [electrodeGroup]"
+	echo_error "usage: $program [session] [electrodeGroup]"
 	exit $GENERAL_ERROR
 fi
 ndm_resolve_session "$@"

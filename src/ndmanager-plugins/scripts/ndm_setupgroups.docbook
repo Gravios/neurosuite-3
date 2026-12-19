@@ -21,7 +21,7 @@
 <refsynopsisdiv>
   <cmdsynopsis>
     <command>ndm_setupgroups</command>
-    <arg choice="opt"><replaceable>parameter-file</replaceable></arg>
+    <arg choice="opt"><replaceable>session</replaceable></arg>
   </cmdsynopsis>
 </refsynopsisdiv>
 

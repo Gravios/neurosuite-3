@@ -44,7 +44,7 @@
 #  plus the usual nFeatures / peakSampleIndex / before / after / extra /
 #  excludeClusters / threadsPerGroup.
 #
-#  CLI: ndm_pca [parameter-file] [electrodeGroup] [--method M] [--methodOrder N]
+#  CLI: ndm_pca [session] [electrodeGroup] [--method M] [--methodOrder N]
 #               [--force] [-- process_pca flags ...]
 #       CLI --method/--methodOrder override YAML.  --force refits and overwrites
 #       a group's existing outputs (with a _D token, the ordinary and the lag
@@ -98,7 +98,7 @@ while [ $# -gt 0 ]; do
 	esac
 done
 if [ ${#positionals[@]} -gt 2 ]; then
-	echo_error "usage: $program [parameter-file] [electrodeGroup] [--method M] [--methodOrder N] [--force] [-- process_pca flags ...]"
+	echo_error "usage: $program [session] [electrodeGroup] [--method M] [--methodOrder N] [--force] [-- process_pca flags ...]"
 	exit $GENERAL_ERROR
 fi
 ndm_resolve_session "${positionals[@]}"

@@ -8,9 +8,9 @@
 #//  probe.  Optionally re-runs KlustaKwik for each sibling immediately.
 #//
 #//  Usage:
-#//    ndm_applydrift [parameter-file] [source-group] [target-groups...]
+#//    ndm_applydrift [session] [source-group] [target-groups...]
 #//
-#//    parameter-file   — optional; defaults to the current directory name
+#//    session          — optional; defaults to the current directory name
 #//    source-group     — 1-based spike group whose curated .clu was used to
 #//                       generate SESSION.drift.  Defaults to reading
 #//                       ndm_applydrift/sourceGroup from the parameter file,
@@ -38,7 +38,7 @@ NDM_ARGV=("$@")   # as called: a list of methods re-runs the step per method (nd
 program=$(basename $0)
 ndm_parse_method "$@"; set -- "${NDM_ARGS[@]}"
 if [ $# -gt 10 ]; then
-    echo_error "usage: $program [parameter-file] [source-group] [target-groups...] [--method M[,M...]]"
+    echo_error "usage: $program [session] [source-group] [target-groups...] [--method M[,M...]]"
     exit $GENERAL_ERROR
 fi
 

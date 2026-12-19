@@ -41,7 +41,7 @@ source ndm_functions
 
 program=$(basename $0)
 if [ $# -gt 2 ]; then
-    echo_error "usage: $program [parameter-file] [group]"
+    echo_error "usage: $program [session] [group]"
     exit $GENERAL_ERROR
 fi
 

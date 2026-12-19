@@ -67,7 +67,7 @@
 #//   re-clustering happens in that same space — no waveform
 #//   reprocessing required.
 #//
-#//   Arguments:  [parameter-file]  [electrodeGroup]
+#//   Arguments:  [session]  [electrodeGroup]
 #//   If electrodeGroup is omitted, processes every group whose
 #//   .shadowmark.<g> sidecar is present; groups without one are skipped.
 #//
@@ -98,7 +98,7 @@ while [ $# -gt 0 ]; do
     esac
 done
 if [ ${#positionals[@]} -gt 2 ]; then
-    echo_error "usage: $program [parameter-file] [electrodeGroup] [--method M]"
+    echo_error "usage: $program [session] [electrodeGroup] [--method M]"
     exit $GENERAL_ERROR
 fi
 ndm_resolve_session "${positionals[@]}"

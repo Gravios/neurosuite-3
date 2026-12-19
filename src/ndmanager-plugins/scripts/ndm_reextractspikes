@@ -61,7 +61,7 @@ while [ $# -gt 0 ]; do
     esac
 done
 if [ ${#positionals[@]} -gt 1 ]; then
-    echo_error "usage: $program [parameter-file] [--method M] [--methodOrder N]"
+    echo_error "usage: $program [session] [--method M] [--methodOrder N]"
     exit $GENERAL_ERROR
 fi
 ndm_resolve_session "${positionals[@]}"

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ndm_estimategeometry's command line follows ndm_pca / ndm_detectspikes:
 #   - no parameter file: the session is the folder's name;
-#   - [parameter-file] [electrodeGroup] positionals, a group alone works too;
+#   - [session] [electrodeGroup] positionals, a group alone works too;
 #   - --force redoes a group already estimated (otherwise it is skipped);
 #   - --wireDiameterUm / --layout / --estimateKnown win over the YAML;
 #   - an unknown option, a non-numeric group or a bad layout is refused with

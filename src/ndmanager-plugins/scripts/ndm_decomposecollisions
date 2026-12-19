@@ -21,7 +21,7 @@ NDM_ARGV=("$@")   # as called: a list of methods re-runs the step per method (nd
 program=$(basename $0)
 ndm_parse_method "$@"; set -- "${NDM_ARGS[@]}"
 if [ $# -gt 1 ]; then
-    echo_error "usage: $program [parameter-file] [--method standard|sdiff|stderiv|stderiv_S<order>|stderiv_C<order>]"
+    echo_error "usage: $program [session] [--method standard|sdiff|stderiv|stderiv_S<order>|stderiv_C<order>]"
     exit $GENERAL_ERROR
 fi
 

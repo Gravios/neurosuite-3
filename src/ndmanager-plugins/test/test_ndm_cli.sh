@@ -242,6 +242,23 @@ check '[ $rc -eq 2 ]' "ndm install plugins: exit 2 (control)"
 mkdir -p "$TMP/oh"; printf '%s\n' "# ndm tab completion (added by \`ndm completion install\`)" ". x" > "$TMP/oh/.bashrc"
 HOME="$TMP/oh" XDG_DATA_HOME="$TMP/oh/data" SHELL=/bin/bash ndm install completion > /dev/null 2>&1
 check '[ "$(grep -c "ndm tab completion" "$TMP/oh/.bashrc")" = 1 ]' "a line from the old form counts: no second one"
+# -s/--session for a step: ndm puts the session where the step takes it (a stub step prints its arguments)
+mkdir -p "$TMP/stub"
+for st in zzecho databank gate; do
+    printf '#!/usr/bin/env bash\nprintf "%%s|" "$@"\n' > "$TMP/stub/ndm_$st"; chmod +x "$TMP/stub/ndm_$st"
+done
+sp() { PATH="$TMP/stub:$PATH" ndm "$@"; }
+check '[ "$(sp zzecho -s rat.yaml 3 --force)" = "rat.yaml|3|--force|" ]' "ndm STEP -s S: the session first"
+check '[ "$(sp zzecho 3 --session=rat.yaml)" = "rat.yaml|3|" ]' "ndm STEP --session=S"
+check '[ "$(sp zzecho 3 -- -s x)" = "3|--|-s|x|" ]' "ndm STEP: -s after -- is the program's"
+check '[ "$(sp zzecho 3 --force)" = "3|--force|" ]' "ndm STEP without -s: the arguments unchanged (control)"
+cp "$SCRIPTS/ndm" "$TMP/stub/ndm"            # beside the stubs: a step beside ndm is found first
+check '[ "$(bash "$TMP/stub/ndm" databank show -s rat.yaml)" = "show|rat.yaml|" ]' \
+      "ndm databank VERB -s S: the session after the verb"
+check '[ "$(bash "$TMP/stub/ndm" gate --list -s rat.yaml)" = "--list|rat.yaml|" ]' "ndm gate ... -s S: the session last"
+sp zzecho -s > /dev/null 2>&1; rc=$?
+check '[ $rc -eq 2 ]' "ndm STEP -s without a session: exit 2"
+check '! grep -l "usage: [^\"]*\[parameter-file\]" "$SCRIPTS"/ndm_* > /dev/null' "the steps' usage lines say [session]"
 check '[ "$(ndm list steps --json | python3 -c "import json,sys; print(len(json.load(sys.stdin)))")" = "$(ndm list steps | grep -c "^  ")" ]' \
       "ndm list steps --json: the same steps as the table"
 mkdir -p "$TMP/lx/rat02"; cd "$TMP/lx"

@@ -2,7 +2,8 @@
 #////////////////////////////////////////////////////////////////////////////
 #//  ndm — one command for the NDManager plugins
 #//
-#//    ndm <step> [arguments]     run ndm_<step> (ndm detectspikes = ndm_detectspikes)
+#//    ndm <step> [arguments]     run ndm_<step> (ndm detectspikes = ndm_detectspikes);
+#//                               -s/--session SESSION puts the session where the step takes it
 #//    ndm create [flat|hierarchy] [session]   (= ndm init)
 #//                               new SESSION.yaml from the project template
 #//    ndm status [session]       where the run of a pipeline file is
@@ -129,7 +130,8 @@ list_steps() {
 
 usage() {
     cat <<EOF
-usage: ndm <step> [arguments]          run a step: ndm detectspikes = ndm_detectspikes
+usage: ndm <step> [-s SESSION] [arguments]
+                                       run a step: ndm detectspikes = ndm_detectspikes
        ndm create [flat | hierarchy] [session]   (= ndm init)
                                        new SESSION.yaml from the project template; hierarchy:
                                        each spike group's files in their own directory
@@ -516,6 +518,31 @@ autoload -Uz bashcompinit && bashcompinit && [ -f $target ] && . $target"
 }
 
 # -s/--session SESSION as the positional session (list, status, configure).
+# -s/--session for a step: the steps take the session as a word, so ndm puts it where the step takes
+# it -- first (most steps), after the step's own verb (ndm_databank, ndm_lineage), or last (ndm_gate).
+# Everything after `--` (flags for the program a step runs) is left as it is.
+step_session_args() {
+    local step=$1 sess="" seen=0; shift
+    local -a out=()
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            -s|--session) [ $# -ge 2 ] || { err "$1 needs a session"; exit 2; }
+                          sess=$2; seen=1; shift 2 ;;
+            --session=*)  sess=${1#--session=}; seen=1; shift ;;
+            --)           out+=("$@"); break ;;
+            *)            out+=("$1"); shift ;;
+        esac
+    done
+    SESSION_ARGS=(${out[@]+"${out[@]}"})
+    [ $seen = 1 ] || return 0
+    [ -n "$sess" ] || { err "-s/--session needs a session"; exit 2; }
+    case "$step" in
+        databank|lineage) SESSION_ARGS=(${out[@]+"${out[0]}"} "$sess" ${out[@]+"${out[@]:1}"}) ;;
+        gate)             SESSION_ARGS=(${out[@]+"${out[@]}"} "$sess") ;;
+        *)                SESSION_ARGS=("$sess" ${out[@]+"${out[@]}"}) ;;
+    esac
+}
+
 SESSION_ARGS=()
 session_args() {
     SESSION_ARGS=()
@@ -574,5 +601,6 @@ case "$cmd" in
         s=${cmd#ndm_}
         case "$s" in functions|custody) err "ndm_$s is a helper, not a step"; exit 2 ;; esac
         path=$(find_step "$s") || { err "no step '$s' (ndm list steps)"; suggest "$s"; exit 2; }
+        step_session_args "$s" "$@"; set -- ${SESSION_ARGS[@]+"${SESSION_ARGS[@]}"}
         run_step "$path" "$@" ;;
 esac

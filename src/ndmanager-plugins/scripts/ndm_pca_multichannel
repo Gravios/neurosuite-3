@@ -80,7 +80,7 @@ while [ $# -gt 0 ]; do
     esac
 done
 if [ ${#positionals[@]} -gt 2 ]; then
-    echo_error "usage: $program [parameter-file] [electrodeGroup] [-- process_pca_multichannel flags ...]"
+    echo_error "usage: $program [session] [electrodeGroup] [-- process_pca_multichannel flags ...]"
     exit $GENERAL_ERROR
 fi
 ndm_resolve_session "${positionals[@]}"

@@ -38,7 +38,7 @@
 #    inputExtension   input data extension              (default fil)
 #
 #  USAGE
-#    ndm_detectspikes [parameter-file] [--method M] [--methodOrder N]
+#    ndm_detectspikes [session] [--method M] [--methodOrder N]
 #                     [--inputExtension EXT] [--group N[,M...]] [--force]
 #    CLI flags override the YAML fields; --force re-detects even when a .res
 #    already exists (overwriting it); --group N[,M...] (or -g) re-detects only

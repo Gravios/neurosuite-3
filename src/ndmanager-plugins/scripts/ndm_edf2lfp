@@ -48,7 +48,7 @@ source ndm_functions
 
 program=$(basename $0)
 if [ $# -gt 1 ]; then
-    echo_error "usage: $program [parameter-file]"
+    echo_error "usage: $program [session]"
     exit $GENERAL_ERROR
 fi
 ndm_resolve_session "$@"

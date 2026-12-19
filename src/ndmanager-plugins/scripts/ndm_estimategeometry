@@ -29,7 +29,7 @@
 #//  shared library) is not changed.  The session YAML is not changed.
 #//  A group already estimated is skipped unless --force.
 #//
-#//  Usage: ndm_estimategeometry [parameter-file] [electrodeGroup] [options]
+#//  Usage: ndm_estimategeometry [session] [electrodeGroup] [options]
 #//    Without a parameter file the session is the current folder's name.
 #//    --force               redo groups already estimated (overwrite: 1)
 #//    --inputExtension EXT  raw recording SESSION.EXT (default dat)
@@ -49,7 +49,7 @@ program=$(basename $0)
 # As ndm_pca / ndm_detectspikes: the session is the parameter file given, else
 # the folder's name (ndm_resolve_session); an option given here wins over the
 # YAML value, which wins over the default.
-usage="usage: $program [parameter-file] [electrodeGroup] [--force] [--inputExtension EXT] [--wireDiameterUm D] [--layout bundle|free] [--estimateKnown]"
+usage="usage: $program [session] [electrodeGroup] [--force] [--inputExtension EXT] [--wireDiameterUm D] [--layout bundle|free] [--estimateKnown]"
 positionals=()
 force=
 inputExtensionOverride=

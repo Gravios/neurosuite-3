@@ -1893,7 +1893,7 @@ ndm_extract_preflight()
 }
 
 # ─────────────────────────────────────────────────────────────────────────────
-# ndm_process_spikes <mode> [parameter-file] [--method M] [--methodOrder N]
+# ndm_process_spikes <mode> [session] [--method M] [--methodOrder N]
 #                          [--inputExtension EXT] [--force]
 #
 # Shared spike-processing driver for ndm_detectspikes (mode=detect) and
@@ -1956,7 +1956,7 @@ ndm_process_spikes()
 			--check)            checkOnly=1;                     shift ;;
 			--)                 shift; while [ $# -gt 0 ]; do positionals+=("$1"); shift; done ;;
 			-*)                 echo_error "unknown option: $1"
-			                    echo_error "usage: $program [parameter-file] [--method M] [--methodOrder 0-3] [--inputExtension EXT] [--group N[,M...]] [--resFile FILE | --resMethod M] [--stage TAG [--res FILE]] [--supersample F] [--interp smooth|spline|lanczos3] [--force] [--check]"
+			                    echo_error "usage: $program [session] [--method M] [--methodOrder 0-3] [--inputExtension EXT] [--group N[,M...]] [--resFile FILE | --resMethod M] [--stage TAG [--res FILE]] [--supersample F] [--interp smooth|spline|lanczos3] [--force] [--check]"
 			                    exit $GENERAL_ERROR ;;
 			*)                  positionals+=("$1");             shift ;;
 		esac
@@ -2065,7 +2065,7 @@ ndm_process_spikes()
 		esac
 	fi
 	if [ ${#positionals[@]} -gt 1 ]; then
-		echo_error "usage: $program [parameter-file] [--method M] [--methodOrder 0-3] [--inputExtension EXT] [--group N[,M...]] [--resFile FILE | --resMethod M] [--stage TAG [--res FILE]] [--force]"
+		echo_error "usage: $program [session] [--method M] [--methodOrder 0-3] [--inputExtension EXT] [--group N[,M...]] [--resFile FILE | --resMethod M] [--stage TAG [--res FILE]] [--force]"
 		echo_error "  M = standard | sdiff | stderiv | cmstd | stderiv_S<order> | stderiv_C<order>"
 		echo_error "      stderiv           = stderiv_C6: the session's sdiffPairs expressions"
 		echo_error "      cmstd             = stderiv_S3, with the detection preset (ndm_detectspikes)"
@@ -2813,7 +2813,7 @@ ndm_process_spikes()
 }
 
 # ─────────────────────────────────────────────────────────────────────────────
-# ndm_extract_all_methods [parameter-file] [--check] [--inputExtension EXT]
+# ndm_extract_all_methods [session] [--check] [--inputExtension EXT]
 #
 # ndm_extractspikes --allMethods: re-extract every group's waveforms for every
 # waveform method the session already has files for.  The methods are the
@@ -2844,7 +2844,7 @@ ndm_extract_all_methods()
 		esac
 	done
 	if [ ${#positionals[@]} -gt 1 ]; then
-		echo_error "usage: $program [parameter-file] --allMethods [--check] [--inputExtension EXT]"
+		echo_error "usage: $program [session] --allMethods [--check] [--inputExtension EXT]"
 		exit $GENERAL_ERROR
 	fi
 	ndm_resolve_session "${positionals[@]}"
