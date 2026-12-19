@@ -4,7 +4,7 @@
 
 ```bash
 ndm <step> [arguments]            # run ndm_<step>: ndm detectspikes = ndm_detectspikes
-ndm init [flat|hierarchy] [session]  # a new SESSION.yaml from the project template
+ndm create [flat|hierarchy] [session]  # a new SESSION.yaml from the project template (= ndm init)
 ndm status [session]              # where the run of a pipeline file is
 ndm configure [session]           # open the session in ndmanager
 ndm list probes [session]         # probes: entries, their files, the groups on them
@@ -12,10 +12,17 @@ ndm list spikegroups [session]    # spike groups: channels, window, site positio
 ndm list programs [session]       # the steps under programs:, with the values set
 ndm list steps                    # every step, by stage
 ndm help [step]                   # the overview, or the step's own help
+ndm version [--json]              # neurosuite-3's version, the contract with fiber-kit, the lexicon
+ndm doctor [--json]               # check the installation
+ndm completion bash|zsh|install   # tab completion: print the script, or install it
 ```
 
 `[session]` is `SESSION.yaml` (the extension may be left out) or the session
-folder. Without it, the session is the one named after the current folder, as
+folder, as a word or as `-s/--session SESSION`. Every listing, `status`,
+`version` and `doctor` take `--json`. The words, options and exit codes are
+those of the command-line lexicon `ndm` shares with fiber-kit's `fk`, FreeDLC's
+`fdlc` and mufasa ([cli-lexicon](https://github.com/Gravios/cli-lexicon);
+`cli-lexicon.toml` at the top of the source tree). Without it, the session is the one named after the current folder, as
 for every step: in `rat01-20261015/` it is `rat01-20261015.yaml`.
 
 ## Description
@@ -82,6 +89,39 @@ ndm: wrote rat01.yaml (from /home/me/.local/share/ndmanager/templates/session-te
 
 Exit status: 0; 1 when the file exists, the directory or the template is missing, or
 the path has a blank; 2 for a wrong command line.
+
+### `ndm version`, `ndm doctor`
+
+```bash
+ndm version [--json]
+ndm doctor [--json]
+```
+
+`ndm version` prints neurosuite-3's version, the contract number it keeps with
+fiber-kit (`contract.yaml`) and the version of the command-line lexicon it keeps
+(`cli-lexicon.toml`); an install reads them from `share/neurosuite-3/`.
+
+`ndm doctor` checks the installation, one line each: every step of the table
+found, python3 with PyYAML and numpy, `ndmanager`, `klusters`, `neuroscope`,
+KiloKlustaKwik on `PATH`, the project template, the tab completion (and whether
+it was made by this version), the session named after the current folder.
+`FAIL` lines make the exit status 1; `warn` lines do not.
+
+Exit status: 0; 1 when a check fails; 2 for a wrong command line.
+
+### `ndm completion`
+
+```bash
+ndm completion bash | zsh
+ndm completion install [--shell bash|zsh] [-n | --dry-run]
+```
+
+Prints the completion script, stamped with the version (zsh: the bash script
+through `bashcompinit`), or installs it in
+`~/.local/share/bash-completion/completions/ndm`, adding a line that sources it
+to `~/.bashrc` (`~/.bash_profile` on macOS, `~/.zshrc` for zsh) only where
+bash-completion does not load it by itself. A startup file is copied to
+`<file>.ndm-backup` before its first change.
 
 ### `ndm status`
 
@@ -208,8 +248,9 @@ In bash, Tab completes:
 
 | After | Completes |
 |---|---|
-| `ndm ` | `help`, `init`, `configure`, `list`, `status` and every step |
-| `ndm init ` | `flat`, `hierarchy` and the folders; after `-` its options |
+| `ndm ` | `help`, `create`, `init`, `configure`, `list`, `status`, `version`, `doctor`, `completion` and every step |
+| `ndm create ` / `ndm init ` | `flat`, `hierarchy` and the folders; after `-` its options |
+| `ndm completion ` | `bash`, `zsh`, `install` |
 | `ndm status ` | the sessions; after `-` its options |
 | `ndm list ` / `ndm help ` | the `list` targets / the steps |
 | `ndm <step> -` | the step's options, and `--help` |

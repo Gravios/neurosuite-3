@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-19 | [ndm keeps the shared command-line lexicon: version, doctor, completion, create, --json, -s](#2026-12-19--ndm-keeps-the-shared-command-line-lexicon-version-doctor-completion-create---json--s) |
 | 2026-12-17 | [A retired .fil made again: ndm_hipass writes .fil.params, ndm_lineage refil](#2026-12-17--a-retired-fil-made-again-ndm_hipass-writes-filparams-ndm_lineage-refil) |
 | 2026-12-17 | [The curated sort of a round recorded in the lineage when its gate opens](#2026-12-17--the-curated-sort-of-a-round-recorded-in-the-lineage-when-its-gate-opens) |
 | 2026-12-17 | [Pipeline tab: a node's hover help says what it does and what its mode does](#2026-12-17--pipeline-tab-a-nodes-hover-help-says-what-it-does-and-what-its-mode-does) |
@@ -663,6 +664,33 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [KlustaKwik](#earlier-changes--klustakwik) |
 | earlier | [ndmanager-plugins](#earlier-changes--ndmanager-plugins) |
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
+
+---
+
+## 2026-12-19 — ndm keeps the shared command-line lexicon: version, doctor, completion, create, --json, -s
+
+- **Before:** ndm, fiber-kit's `fk`, FreeDLC's `fdlc` and mufasa each had their own words for the same
+  things: the version, the installation check and tab completion were verbs in some and missing in
+  others; the session was a word here and `--session` there; JSON came from some listings only.
+- **Now:** the four follow one lexicon, kept in its own repository,
+  [cli-lexicon](https://github.com/Gravios/cli-lexicon) (LEXICON.md, and a checker). For `ndm`:
+  - `ndm version [--json]`: neurosuite-3's version, the contract number with fiber-kit (`contract.yaml`)
+    and the lexicon kept (`cli-lexicon.toml`); an install reads them from `share/neurosuite-3/`.
+  - `ndm doctor [--json]`: every step found, python3 with PyYAML and numpy, ndmanager, Klusters,
+    NeuroScope, KiloKlustaKwik, the project template, the tab completion's version; exit 1 on a failure.
+  - `ndm completion bash|zsh|install [--shell S] [-n]`: the bash script (the installed one, stamped with
+    the version), through bashcompinit for zsh; `install` writes it to
+    `~/.local/share/bash-completion/completions/ndm` and adds a sourcing line only where needed.
+  - `ndm create` is `ndm init` (both work); `-s/--session SESSION` wherever a session is given
+    (`create`, `list`, `status`, `configure`); `-f` for `--force`.
+  - `--json` on `ndm list steps|probes|spikegroups|programs` (`ndm status` had it already).
+  - `cli-lexicon.toml` at the top: ndm's declaration and its manifest for the checker.
+  - The completion offers the new words; the install puts `version.txt`, `contract.yaml` and
+    `cli-lexicon.toml` into `share/neurosuite-3/`.
+- **Tests:** `test_ndm_cli.sh` (version, doctor, completion, create, `--json` valid and the same steps as
+  the table, `-s`, exit 2 for a wrong option: the control); `test_cli_lexicon.py` (every command and
+  option of the manifest is in the script's help; a command the script lacks is caught: the control;
+  `cli-lexicon check` has no error, skipped without cli-lexicon).
 
 ---
 

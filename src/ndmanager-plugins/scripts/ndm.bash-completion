@@ -1,5 +1,5 @@
 # bash completion for ndm (installed as share/bash-completion/completions/ndm)
-#   ndm <TAB>                 help, init, configure, list, status and every step
+#   ndm <TAB>                 help, create/init, configure, list, status, version, doctor, completion and every step
 #   ndm init <TAB>            flat hierarchy, then folders; after - its options
 #   ndm list <TAB>            probes spikegroups programs steps
 #   ndm help <TAB>            the steps
@@ -152,24 +152,36 @@ _ndm()
     local cur=${COMP_WORDS[COMP_CWORD]} prev=${COMP_WORDS[COMP_CWORD-1]} steps IFS=$'\n'
     steps=$(ndm list steps 2>/dev/null | awk '/^  / { print $1 }')
     if [ "$COMP_CWORD" -eq 1 ]; then
-        COMPREPLY=($(_ndm_words "help init configure list status"$'\n'"$steps" "$cur"))
+        COMPREPLY=($(_ndm_words "help create init configure list status version doctor completion"$'\n'"$steps" "$cur"))
         return
     fi
     case "${COMP_WORDS[1]}" in
         list)
             if [ "$COMP_CWORD" -eq 2 ]; then
                 COMPREPLY=($(_ndm_words "probes spikegroups programs steps" "$cur"))
-            elif [ "$COMP_CWORD" -eq 3 ] && [ "$prev" != steps ]; then
+            elif [[ $cur == -* ]]; then
+                COMPREPLY=($(_ndm_words "--json"$'\n'"$([ "${COMP_WORDS[2]}" = steps ] || echo "-s --session")" "$cur"))
+            elif [ "${COMP_WORDS[2]}" != steps ]; then
                 COMPREPLY=($(_ndm_sessions "$cur"))
             fi ;;
+        version|doctor)
+            COMPREPLY=($(_ndm_words "--json --help" "$cur")) ;;
+        completion)
+            if [ "$COMP_CWORD" -eq 2 ]; then COMPREPLY=($(_ndm_words "bash zsh install" "$cur"))
+            elif [ "$prev" = --shell ]; then COMPREPLY=($(_ndm_words "bash zsh" "$cur"))
+            else COMPREPLY=($(_ndm_words "--shell --dry-run -n" "$cur")); fi ;;
         help|-h|--help)
             [ "$COMP_CWORD" -eq 2 ] && COMPREPLY=($(_ndm_words "$steps" "$cur")) ;;
         configure|config)
-            [ "$COMP_CWORD" -eq 2 ] && COMPREPLY=($(_ndm_sessions "$cur")) ;;
-        init)
             case "$cur" in
-                -*) COMPREPLY=($(_ndm_words "--flat --hierarchy --template --force --help" "$cur")) ;;
+                -*) COMPREPLY=($(_ndm_words "-s --session --help" "$cur")) ;;
+                *)  COMPREPLY=($(_ndm_sessions "$cur")) ;;
+            esac ;;
+        init|create)
+            case "$cur" in
+                -*) COMPREPLY=($(_ndm_words "--flat --hierarchy --template --force -f -s --session --help" "$cur")) ;;
                 *)  if [ "$prev" = --template ]; then COMPREPLY=($(compgen -f -- "$cur"))
+                    elif [ "$prev" = -s ] || [ "$prev" = --session ]; then COMPREPLY=($(compgen -d -- "$cur"))
                     else
                         local w=""
                         [ "$COMP_CWORD" -eq 2 ] && w="flat"$'\n'"hierarchy"
@@ -178,7 +190,7 @@ _ndm()
             esac ;;
         status)
             case "$cur" in
-                -*) COMPREPLY=($(_ndm_words "--pipeline --short --json --help" "$cur")) ;;
+                -*) COMPREPLY=($(_ndm_words "--pipeline --short --json -s --session --help" "$cur")) ;;
                 *)  [ "$prev" = --pipeline ] || COMPREPLY=($(_ndm_sessions "$cur")) ;;
             esac ;;
         *)

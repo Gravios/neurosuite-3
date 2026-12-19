@@ -13,7 +13,11 @@
 #     estimated / template / missing files and where site positions come from;
 #   - `ndm list groupids` and the bash completion: steps, a step's options
 #     and their values from its usage line, session files, and the session's
-#     spike-group numbers for the steps that take a group.
+#     spike-group numbers for the steps that take a group;
+#   - the shared command-line lexicon (cli-lexicon): ndm version / doctor /
+#     completion, ndm create = ndm init, --json on every listing (valid JSON,
+#     the same steps as the table), -s/--session for the session, exit 2 for
+#     a wrong command line.
 # Run from anywhere:  bash src/ndmanager-plugins/test/test_ndm_cli.sh
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -214,8 +218,36 @@ check '[ "$(comp ndm ini)" = "init " ]' "completion: init"
 mkdir -p "$S/dayfolder"
 check '[ "$(comp ndm init "" | tr " " "\n" | grep -cxE "flat|hierarchy|dayfolder")" = 3 ]' "completion: init offers the layouts and the folders"
 check '[ "$(comp ndm init flat "" | tr " " "\n" | grep -cxE "flat|hierarchy")" = 0 ] && comp ndm init flat "" | grep -qw dayfolder' "completion: after the layout, the folders only"
-check '[ "$(comp ndm conf)" = "configure " ] && [ "$(comp ndm list sp)" = "spikegroups " ] && [ "$(comp ndm status --s)" = "--short " ]' "completion: the fixed words (configure, list targets, status options)"
+check '[ "$(comp ndm conf)" = "configure " ] && [ "$(comp ndm list sp)" = "spikegroups " ] && [ "$(comp ndm status --sh)" = "--short " ]' "completion: the fixed words (configure, list targets, status options)"
 check '[ "$(comp ndm init --h)" = "--help --hierarchy " ]' "completion: init's options"
+
+# ── the command-line lexicon ──
+cd "$TMP"
+ndm version > v.txt; rc=$?
+check '[ $rc -eq 0 ] && grep -q "^neurosuite-3 [0-9]" v.txt && grep -q "contract" v.txt' "ndm version"
+check 'ndm version --json | python3 -c "import json,sys; d=json.load(sys.stdin); assert d[\"version\"] and d[\"contract\"]"' "ndm version --json"
+ndm version --bogus > /dev/null 2>&1; rc=$?
+check '[ $rc -eq 2 ]' "ndm version --bogus: exit 2 (control)"
+check 'ndm doctor --json | python3 -c "import json,sys; d=json.load(sys.stdin); assert d[\"checks\"] and \"problems\" in d"' "ndm doctor --json"
+check 'ndm doctor | grep -q "the steps: all"' "ndm doctor finds every step"
+check 'ndm completion bash | bash -n && ndm completion bash | head -1 | grep -q "completion for neurosuite-3 [0-9].* (ndm)"' \
+      "ndm completion bash: a script, stamped with the version"
+command -v zsh >/dev/null && check 'ndm completion zsh | zsh -n' "ndm completion zsh"
+check 'HOME="$TMP/home" XDG_DATA_HOME= SHELL=/bin/bash ndm completion install -n | grep -q "would write $TMP/home/.local/share/bash-completion/completions/ndm" && [ ! -e "$TMP/home" ]' \
+      "ndm completion install -n writes nothing"
+check '[ "$(ndm list steps --json | python3 -c "import json,sys; print(len(json.load(sys.stdin)))")" = "$(ndm list steps | grep -c "^  ")" ]' \
+      "ndm list steps --json: the same steps as the table"
+mkdir -p "$TMP/lx/rat02"; cd "$TMP/lx"
+ndm create -s rat02.yaml > /dev/null 2>&1
+check '[ -f rat02.yaml ]' "ndm create -s SESSION = ndm init SESSION"
+check 'ndm list programs -s rat02.yaml --json | python3 -c "import json,sys; assert isinstance(json.load(sys.stdin), list)"' \
+      "ndm list programs -s SESSION --json"
+check 'ndm list spikegroups --session=rat02.yaml --json | python3 -c "import json,sys; assert isinstance(json.load(sys.stdin), list)"' \
+      "ndm list spikegroups --session=SESSION --json"
+ndm list programs -s > /dev/null 2>&1; rc=$?
+check '[ $rc -eq 2 ]' "-s without a session: exit 2"
+check '[ "$(comp ndm ver)" = "version " ] && [ "$(comp ndm completion "")" = "bash install zsh " ]' "completion: version, completion's words"
+cd "$HERE"
 
 [ $fails -eq 0 ] && { echo "OK (0 failures)"; exit 0; }
 echo "FAILED ($fails)"; exit 1

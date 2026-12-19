@@ -88,6 +88,22 @@ else()
         RENAME ndm)
 endif()
 
+# What `ndm version` and `ndm doctor` read in an install: neurosuite-3's version, the contract with
+# fiber-kit and the command-line lexicon kept (cli-lexicon.toml).  A source tree reads the top-level files.
+if(DEFINED neurosuite-3_VERSION AND NOT "${neurosuite-3_VERSION}" STREQUAL "")
+    set(_ndm_version "${neurosuite-3_VERSION}")
+else()
+    set(_ndm_version "${PROJECT_VERSION}")
+endif()
+file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/version.txt" "${_ndm_version}\n")
+set(_ndm_share "${CMAKE_CURRENT_BINARY_DIR}/version.txt")
+foreach(_f contract.yaml cli-lexicon.toml)
+    if(EXISTS "${CMAKE_SOURCE_DIR}/${_f}")
+        list(APPEND _ndm_share "${CMAKE_SOURCE_DIR}/${_f}")
+    endif()
+endforeach()
+install(FILES ${_ndm_share} DESTINATION "${CMAKE_INSTALL_DATADIR}/neurosuite-3")
+
 # The project template `ndm init` copies.  ndmanager installs the same file
 # for File > New from Project Template; installed here as well so that a build
 # without ndmanager has it.

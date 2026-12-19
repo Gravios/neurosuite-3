@@ -1,0 +1,53 @@
+# cli-lexicon.toml -- ndm's place in the shared command-line lexicon (github.com/Gravios/cli-lexicon,
+# LEXICON.md), and ndm described for the checker (ndm is a bash front end, not an argparse program):
+#   cli-lexicon check --manifest cli-lexicon.toml --declare cli-lexicon.toml
+# src/ndmanager-plugins/test/test_cli_lexicon.py runs it; test_ndm_cli.sh runs the commands themselves.
+tool = "ndm"
+context = "session"          # -s/--session SESSION, or the session as a word; the folder's by default
+lexicon = 1
+help = "one command for the ndm_* steps, the session file and ndmanager"
+options = ["-h/--help", "-V/--version"]
+
+[commands."help"]
+help = "the overview, or a step's own help"
+positionals = ["step"]
+
+[commands."version"]
+help = "neurosuite-3's version, the contract with fiber-kit, the lexicon kept"
+options = ["--json"]
+
+[commands."doctor"]
+help = "check the installation: the steps, python3, ndmanager, Klusters, KiloKlustaKwik, the template"
+options = ["--json"]
+
+[commands."completion"]
+help = "tab completion: print the bash or zsh script, or install it"
+options = ["--shell=SHELL", "-n/--dry-run"]
+positionals = ["shell"]
+words = ["bash", "zsh", "install"]
+
+[commands."create"]
+help = "a new SESSION.yaml from the project template (= ndm init)"
+options = ["--template=FILE", "-f/--force", "--flat", "--hierarchy", "-s/--session=SESSION"]
+positionals = ["layout", "session"]
+
+[commands."init"]
+help = "the same as ndm create"
+options = ["--template=FILE", "-f/--force", "--flat", "--hierarchy", "-s/--session=SESSION"]
+positionals = ["layout", "session"]
+
+[commands."status"]
+help = "where the run of a pipeline file is"
+options = ["--pipeline=NAME", "--short", "--json", "-s/--session=SESSION"]
+positionals = ["session"]
+
+[commands."configure"]
+help = "open the session in ndmanager"
+options = ["-s/--session=SESSION"]
+positionals = ["session"]
+
+[commands."list"]
+help = "probes, spikegroups, programs, steps"
+options = ["--json", "-s/--session=SESSION"]
+positionals = ["what"]
+words = ["probes", "spikegroups", "programs", "steps"]

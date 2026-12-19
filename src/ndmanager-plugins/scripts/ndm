@@ -3,7 +3,7 @@
 #//  ndm — one command for the NDManager plugins
 #//
 #//    ndm <step> [arguments]     run ndm_<step> (ndm detectspikes = ndm_detectspikes)
-#//    ndm init [flat|hierarchy] [session]
+#//    ndm create [flat|hierarchy] [session]   (= ndm init)
 #//                               new SESSION.yaml from the project template
 #//    ndm status [session]       where the run of a pipeline file is
 #//    ndm configure [session]    open the session in NDManager
@@ -12,6 +12,13 @@
 #//    ndm list programs [session]     the steps configured under programs:
 #//    ndm list steps             every step, by stage
 #//    ndm help [step]            this overview, or a step's own help
+#//    ndm version [--json]       neurosuite-3's version and its contracts
+#//    ndm doctor [--json]        check the installation
+#//    ndm completion bash|zsh|install   tab completion
+#//
+#//  The words, options and exit codes follow the shared command-line lexicon
+#//  of ndm, fk, fdlc and mufasa (cli-lexicon, cli-lexicon.toml at the top of
+#//  the source tree): -s/--session for the session, --json on every listing.
 #//
 #//  The session is SESSION.yaml given on the command line, or else the one
 #//  named after the current folder, as for every step.
@@ -122,7 +129,7 @@ list_steps() {
 usage() {
     cat <<EOF
 usage: ndm <step> [arguments]          run a step: ndm detectspikes = ndm_detectspikes
-       ndm init [flat | hierarchy] [session]
+       ndm create [flat | hierarchy] [session]   (= ndm init)
                                        new SESSION.yaml from the project template; hierarchy:
                                        each spike group's files in their own directory
        ndm status [session]            where a pipeline run is: stage, gate, every step
@@ -132,6 +139,13 @@ usage: ndm <step> [arguments]          run a step: ndm detectspikes = ndm_detect
        ndm list programs [session]     the steps under programs:, with the values set
        ndm list steps                  every step, by stage
        ndm help [step]                 this overview, or the step's own help
+       ndm version [--json]            neurosuite-3's version, the contract with fiber-kit, the CLI lexicon
+       ndm doctor [--json]             check the installation: steps, python3, ndmanager, Klusters, ...
+       ndm completion bash|zsh|install [--shell S] [-n | --dry-run]
+                                       tab completion: print the script, or install it
+
+[session] is SESSION.yaml or its folder, as a word or as -s/--session SESSION.
+Every listing, status, version and doctor takes --json.
 
 The session is SESSION.yaml given on the command line, or else the one named
 after the current folder.  A step reads its parameters from its entry under
@@ -167,16 +181,26 @@ print(" ".join(difflib.get_close_matches(sys.argv[1], names, n=3, cutoff=0.6)))'
     return 0
 }
 
+steps_json() {
+    printf '%s\n' "$STEPS" | awk -F'\t' '
+        function esc(x) { gsub(/\\/, "\\\\", x); gsub(/"/, "\\\"", x); return x }
+        /^#/ { stage = $0; sub(/^# */, "", stage); next }
+        { printf "%s\n {\"stage\": \"%s\", \"step\": \"%s\", \"purpose\": \"%s\"}", (n++ ? "," : "["), esc(stage), esc($1), esc($2) }
+        END { print (n ? "\n]" : "[]") }'
+}
+
 run_list() {
     local what=${1:-}
     [ $# -gt 0 ] && shift
     case "$what" in
         steps)
-            [ $# -eq 0 ] || { err "list steps takes no argument"; exit 2; }
-            list_steps ;;
+            case "${1:-}" in
+                --json) [ $# -eq 1 ] || { err "usage: ndm list steps [--json]"; exit 2; }; steps_json ;;
+                "") list_steps ;;
+                *) err "usage: ndm list steps [--json]"; exit 2 ;;
+            esac ;;
         probes|spikegroups|groups|programs|groupids)
             [ "$what" = groups ] && what=spikegroups
-            [ $# -le 1 ] || { err "usage: ndm list $what [session]"; exit 2; }
             local helper="$HERE/ndm_list.py"
             [ -f "$helper" ] || helper=$(command -v ndm_list.py 2>/dev/null)
             [ -n "$helper" ] || { err "ndm_list.py not found"; exit 1; }
@@ -210,7 +234,7 @@ find_template() {
 
 init_usage() {
     cat <<EOF
-usage: ndm init [flat | hierarchy] [--template FILE] [--force] [SESSION]
+usage: ndm create [flat | hierarchy] [--template FILE] [-f | --force] [-s SESSION | SESSION]   (= ndm init)
 
 Writes SESSION.yaml, a copy of the project template with today's date filled
 in.  SESSION is a name or a path (rat01, rat01.yaml, data/rat01); the file is
@@ -237,7 +261,10 @@ run_init() {
             --hierarchy|--flat)
                 [ -z "$layout" ] || { err "init: the layout is given twice"; exit 2; }
                 layout=${1#--} ;;
-            --force) force=1 ;;
+            --force|-f) force=1 ;;
+            -s|--session) [ $# -ge 2 ] || { err "$1 needs a session"; exit 2; }
+                          [ $given -eq 0 ] || { err "init takes one session"; exit 2; }
+                          session=$2; given=1; npos=$((npos + 1)); shift ;;
             --template) [ $# -ge 2 ] || { err "--template needs a file"; exit 2; }
                         template=$2; shift ;;
             --template=*) template=${1#--template=} ;;
@@ -322,6 +349,184 @@ run_init() {
     echo "  next: fill in the empty fields: ndm configure $target"
 }
 
+# The source tree's top (scripts/ -> ndmanager-plugins/ -> src/ -> top), or nothing in an install.
+SRC_TOP=$(cd "$HERE/../../.." 2>/dev/null && pwd)
+[ -f "$SRC_TOP/CMakeLists.txt" ] && grep -q '^project(neurosuite-3' "$SRC_TOP/CMakeLists.txt" || SRC_TOP=""
+
+# A file an install puts in share/neurosuite-3, else the source tree's copy.
+share_file() {
+    local f
+    for f in "$HERE/../share/neurosuite-3/$1" ${SRC_TOP:+"$SRC_TOP/$2"}; do
+        [ -f "$f" ] && { echo "$f"; return 0; }
+    done
+    return 1
+}
+
+ns_version() {
+    local f
+    if f=$(share_file version.txt version.txt); then head -1 "$f"; return; fi
+    [ -n "$SRC_TOP" ] && sed -n 's/^project(neurosuite-3 VERSION \([0-9.]*\).*/\1/p' "$SRC_TOP/CMakeLists.txt" | head -1
+}
+
+json_str() {   # a JSON string (or null) of $1
+    if [ -z "${1+x}" ] || [ -z "$1" ]; then printf 'null'; return; fi
+    local x=${1//\\/\\\\}; x=${x//\"/\\\"}; printf '"%s"' "$x"
+}
+
+run_version() {
+    local json=0 v contract="" lexicon="" f
+    while [ $# -gt 0 ]; do
+        case "$1" in --json) json=1 ;; -h|--help) echo "usage: ndm version [--json]"; exit 0 ;;
+                     *) err "usage: ndm version [--json]"; exit 2 ;; esac; shift
+    done
+    v=$(ns_version)
+    f=$(share_file contract.yaml contract.yaml) && contract=$(sed -n 's/^contract: *\([0-9]*\).*/\1/p' "$f" | head -1)
+    f=$(share_file cli-lexicon.toml cli-lexicon.toml) && lexicon=$(sed -n 's/^lexicon *= *\([0-9]*\).*/\1/p' "$f" | head -1)
+    if [ $json -eq 1 ]; then
+        printf '{"version": %s, "contract": %s, "lexicon": %s, "path": %s}\n' "$(json_str "$v")" \
+            "${contract:-null}" "${lexicon:-null}" "$(json_str "$HERE")"
+    else
+        echo "neurosuite-3 ${v:-(unknown version)}"
+        echo "  contract    ${contract:-?} (with fiber-kit)"
+        echo "  cli-lexicon ${lexicon:-?} (kept)"
+        echo "  steps in    $HERE"
+    fi
+}
+
+# The doctor report of the lexicon: ok / warn / FAIL lines, exit 1 on a failure.
+DOC_N=0; DOC_FAILS=0; DOC_WARNS=0; DOC_JSON=0; DOC_ITEMS=""
+check_line() {   # level what detail
+    local mark
+    case $1 in ok) mark="ok  " ;; warn) mark="warn"; DOC_WARNS=$((DOC_WARNS + 1)) ;;
+               fail) mark="FAIL"; DOC_FAILS=$((DOC_FAILS + 1)) ;; *) mark="    " ;; esac
+    if [ $DOC_JSON -eq 1 ]; then
+        DOC_ITEMS="$DOC_ITEMS$([ $DOC_N -gt 0 ] && printf ',')
+  {\"level\": $(json_str "$1"), \"what\": $(json_str "$2"), \"detail\": $(json_str "${3:-}")}"
+    else
+        echo "  $mark $2${3:+: $3}"
+    fi
+    DOC_N=$((DOC_N + 1))
+}
+
+run_doctor() {
+    while [ $# -gt 0 ]; do
+        case "$1" in --json) DOC_JSON=1 ;; -h|--help) echo "usage: ndm doctor [--json]"; exit 0 ;;
+                     *) err "usage: ndm doctor [--json]"; exit 2 ;; esac; shift
+    done
+    local v missing="" s n=0 t
+    v=$(ns_version)
+    [ $DOC_JSON -eq 1 ] || echo "neurosuite-3 ${v:-(unknown version)} ($HERE)"
+    for s in $(step_names); do
+        n=$((n + 1)); find_step "$s" >/dev/null || missing="$missing $s"
+    done
+    if [ -z "$missing" ]; then check_line ok "the steps" "all $n found"
+    else check_line fail "the steps" "not found:$missing"; fi
+    if command -v python3 >/dev/null; then
+        check_line ok "python3" "$(python3 -c 'import sys; print(sys.version.split()[0])')"
+        if python3 -c 'import yaml' 2>/dev/null; then check_line ok "PyYAML" "$(python3 -c 'import yaml; print(yaml.__version__)')"
+        else check_line fail "PyYAML" "not importable: the Python steps need it (pip install pyyaml)"; fi
+        python3 -c 'import numpy' 2>/dev/null && check_line ok "numpy" "$(python3 -c 'import numpy; print(numpy.__version__)')" \
+            || check_line fail "numpy" "not importable: the Python steps need it"
+    else
+        check_line fail "python3" "not on PATH: ndm list, ndm status and the Python steps need it"
+    fi
+    for t in ndmanager klusters neuroscope; do
+        if command -v $t >/dev/null; then check_line ok "$t" "$(command -v $t)"
+        else check_line warn "$t" "not on PATH"; fi
+    done
+    if command -v KiloKlustaKwik >/dev/null || command -v KiloKlustaKwik_cpu >/dev/null; then
+        check_line ok "KiloKlustaKwik" "$(command -v KiloKlustaKwik || command -v KiloKlustaKwik_cpu)"
+    else check_line warn "KiloKlustaKwik" "not on PATH: ndm_klustakwik needs it"; fi
+    if t=$(find_template 2>/dev/null); then check_line ok "the project template" "$t"
+    else check_line warn "the project template" "not found: ndm create needs --template FILE"; fi
+    local comp="${XDG_DATA_HOME:-$HOME/.local/share}/bash-completion/completions/ndm" sys_comp="$HERE/../share/bash-completion/completions/ndm" cv
+    if [ -f "$comp" ]; then
+        cv=$(sed -n 's/^# bash completion for neurosuite-3 \([0-9][^ ]*\) (ndm).*/\1/p' "$comp" | head -1)
+        if [ "$cv" = "$v" ]; then check_line ok "tab completion" "$comp"
+        else check_line warn "tab completion" "$comp was made by ${cv:-an older} neurosuite-3: ndm completion install"; fi
+    elif [ -f "$sys_comp" ]; then check_line ok "tab completion" "$sys_comp (installed with neurosuite-3)"
+    else check_line warn "tab completion" "not installed: ndm completion install"; fi
+    local here_session
+    here_session="$(pwd)/$(basename "$(pwd)").yaml"
+    if [ -f "$here_session" ]; then check_line ok "session here" "$here_session"
+    else check_line info "session here" "none named after this folder"; fi
+    if [ $DOC_JSON -eq 1 ]; then
+        printf '{"head": %s, "checks": [%s\n], "problems": %d, "warnings": %d}\n' \
+            "$(json_str "neurosuite-3 $v")" "$DOC_ITEMS" "$DOC_FAILS" "$DOC_WARNS"
+    else
+        echo "$DOC_FAILS problem(s), $DOC_WARNS warning(s)"
+    fi
+    [ $DOC_FAILS -eq 0 ]
+}
+
+# Tab completion: the bash script (an install's share/bash-completion/completions/ndm, else the
+# source tree's ndm.bash-completion), stamped with the version; zsh runs it through bashcompinit.
+completion_script() {   # shell
+    local f
+    for f in "$HERE/../share/bash-completion/completions/ndm" "$HERE/ndm.bash-completion"; do
+        [ -f "$f" ] && break
+    done
+    [ -f "$f" ] || { err "the completion script was not found"; return 1; }
+    echo "# $1 completion for neurosuite-3 $(ns_version) (ndm), made by \`ndm completion $1\`"
+    [ "$1" = zsh ] && echo "autoload -Uz bashcompinit && bashcompinit"
+    grep -v '^# bash completion for neurosuite-3 ' "$f"
+}
+
+run_completion() {
+    local what=${1:-} shell="" dry=0 target rc block mark="# ndm tab completion (added by \`ndm completion install\`)"
+    [ $# -gt 0 ] && shift
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            --shell) shell=${2:-}; shift ;;
+            --shell=*) shell=${1#--shell=} ;;
+            -n|--dry-run) dry=1 ;;
+            *) err "usage: ndm completion bash|zsh|install [--shell bash|zsh] [-n]"; exit 2 ;;
+        esac
+        shift
+    done
+    case "$what" in
+        bash|zsh) completion_script "$what" ;;
+        install)
+            [ -n "$shell" ] || shell=$(basename "${SHELL:-}")
+            case "$shell" in bash|zsh) ;; *) err "cannot tell the shell from \$SHELL: ndm completion install --shell bash|zsh"; exit 2 ;; esac
+            target="${XDG_DATA_HOME:-$HOME/.local/share}/bash-completion/completions/ndm"
+            if [ $dry -eq 1 ]; then echo "would write $target"
+            else mkdir -p "$(dirname "$target")" && completion_script bash > "$target" && echo "wrote $target"; fi
+            if [ "$shell" = zsh ]; then
+                rc="${ZDOTDIR:-$HOME}/.zshrc"
+                block="$mark
+autoload -Uz bashcompinit && bashcompinit && [ -f $target ] && . $target"
+            elif [ "$(uname)" = Darwin ] || ! ls /usr/share/bash-completion/bash_completion /usr/local/share/bash-completion/bash_completion >/dev/null 2>&1; then
+                rc="$HOME/.bashrc"; [ "$(uname)" = Darwin ] && rc="$HOME/.bash_profile"
+                block="$mark
+[ -f $target ] && . $target"
+            else
+                echo "bash-completion loads it from there by itself"; return 0
+            fi
+            if [ -f "$rc" ] && grep -qF "$mark" "$rc"; then echo "$rc already has the completion line"; return 0; fi
+            if [ $dry -eq 1 ]; then echo "would add to $rc:"; echo "$block"; return 0; fi
+            [ -f "$rc" ] && [ ! -e "$rc.ndm-backup" ] && cp "$rc" "$rc.ndm-backup"
+            printf '\n%s\n' "$block" >> "$rc" && echo "added to $rc (after compinit, if your rc loads it)"
+            echo "then open a new shell; after updating neurosuite-3 run ndm completion install again" ;;
+        *) err "usage: ndm completion bash|zsh|install [--shell bash|zsh] [-n]"; exit 2 ;;
+    esac
+}
+
+# -s/--session SESSION as the positional session (list, status, configure).
+SESSION_ARGS=()
+session_args() {
+    SESSION_ARGS=()
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            -s|--session) [ $# -ge 2 ] || { err "$1 needs a session"; exit 2; }
+                          SESSION_ARGS+=("$2"); shift ;;
+            --session=*) SESSION_ARGS+=("${1#--session=}") ;;
+            *) SESSION_ARGS+=("$1") ;;
+        esac
+        shift
+    done
+}
+
 cmd=${1:-help}
 [ $# -gt 0 ] && shift
 case "$cmd" in
@@ -331,14 +536,22 @@ case "$cmd" in
         path=$(find_step "$s") || { err "no step '$s'"; suggest "$s"; exit 2; }
         run_step "$path" --help ;;
     configure|config)
+        session_args "$@"; set -- ${SESSION_ARGS[@]+"${SESSION_ARGS[@]}"}
         [ $# -le 1 ] || { err "usage: ndm configure [session.yaml | session-folder]"; exit 2; }
         gui=$(command -v ndmanager 2>/dev/null) || { err "ndmanager not found on PATH"; exit 1; }
         exec "$gui" "$@" ;;
     list)
         run_list "$@" ;;
-    init)
+    init|create)
         run_init "$@" ;;
+    version|--version|-V)
+        run_version "$@" ;;
+    doctor)
+        run_doctor "$@" ;;
+    completion)
+        run_completion "$@" ;;
     status)
+        session_args "$@"; set -- ${SESSION_ARGS[@]+"${SESSION_ARGS[@]}"}
         helper="$HERE/ndm_pipeline.py"
         [ -f "$helper" ] || helper=$(command -v ndm_pipeline.py 2>/dev/null)
         [ -n "$helper" ] || { err "ndm_pipeline.py not found"; exit 1; }

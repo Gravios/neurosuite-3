@@ -10,6 +10,8 @@ ndm_list.py — what a session holds, for `ndm list`
   ndm_list.py programs [session]     the steps under programs:, with the values set
   ndm_list.py groupids [session]     one line per spike group, "<number><TAB><channels>",
                                      for ndm's tab completion
+  --json                             probes, spikegroups, programs as a JSON list (cli-lexicon)
+  -s, --session SESSION              the session, as the positional argument
 
 The session is the YAML given (with or without its extension), or else the one
 named after the current folder, as for every ndm_* step.  Probe files are found
@@ -21,6 +23,7 @@ copyright (C) 2026 neurosuite-3 contributors  GPL-3.0-or-later
 
 from __future__ import annotations
 
+import json
 import os
 import signal
 import sys
@@ -122,8 +125,11 @@ def groups_of(doc: dict) -> list[dict]:
     return ((doc.get("spikeDetection") or {}).get("channelGroups")) or []
 
 
-def list_probes(doc: dict, sfile: Path) -> None:
+def list_probes(doc: dict, sfile: Path, as_json: bool = False) -> None:
     entries = probe_entries(doc, sfile.parent)
+    if as_json:
+        print(json.dumps(probe_records(doc, sfile, entries), indent=1))
+        return
     if not entries:
         print(f"{sfile.name}: no probes: entries"
               + (" (groups set by hand)" if groups_of(doc) else ""))
@@ -155,8 +161,37 @@ def list_probes(doc: dict, sfile: Path) -> None:
                        "material", "groups/shank", "notes"]))
 
 
-def list_spikegroups(doc: dict, sfile: Path) -> None:
+def probe_records(doc: dict, sfile: Path, entries: list[dict]) -> list[dict]:
+    users: dict = {}
+    for gi, g in enumerate(groups_of(doc), 1):
+        if g.get("probeId") is not None:
+            users.setdefault(g.get("probeId"), []).append({"group": gi, "shank": int(g.get("shankIndex", 0) or 0)})
+    out = []
+    for e in entries:
+        pr = e["probe"] or {}
+        sites = pr.get("sites") or {}
+        out.append({"id": e["id"], "probe_file": e["rel"], "offset": e["offset"],
+                    "found_at": str(e["path"]) if e["path"] else None, "readable": bool(pr),
+                    "vendor": pr.get("vendor"), "model": pr.get("model"),
+                    "shanks": int(((pr.get("shanks") or {}).get("count")) or 1) if pr else None,
+                    "sites": sum(probe_geometry.shank_counts(pr)) if pr else None, "layout": sites.get("layout"),
+                    "material": (pr.get("substrate") or {}).get("material"), "groups": users.get(e["id"], []),
+                    "anatomical": sorted(int(a) for a in e["anat"]) if e["anat"] else []})
+    return out
+
+
+def list_spikegroups(doc: dict, sfile: Path, as_json: bool = False) -> None:
     gs = groups_of(doc)
+    if as_json:
+        recs = []
+        for gi, g in enumerate(gs, 1):
+            recs.append({"group": gi, "channels": probe_geometry.group_channels(doc, gi),
+                         "n_samples": g.get("nSamples"), "peak": g.get("peakSampleIndex"),
+                         "n_features": g.get("nFeatures"), "probe": g.get("probeId"),
+                         "shank": int(g.get("shankIndex", 0) or 0),
+                         "skipped": [c["id"] for c in (g.get("channels") or []) if isinstance(c, dict) and c.get("skip")]})
+        print(json.dumps(recs, indent=1))
+        return
     if not gs:
         print(f"{sfile.name}: no spike groups (spikeDetection.channelGroups); ndm setupgroups builds them")
         return
@@ -190,15 +225,20 @@ def list_spikegroups(doc: dict, sfile: Path) -> None:
                        "site positions", "skipped"]))
 
 
-def list_groupids(doc: dict, sfile: Path) -> None:
+def list_groupids(doc: dict, sfile: Path, as_json: bool = False) -> None:
     """Machine form for tab completion: the group number (as the steps take
     it, 1-based) and its channels, tab-separated."""
     for gi in range(1, len(groups_of(doc)) + 1):
         print(f"{gi}\t{ranges(probe_geometry.group_channels(doc, gi))}")
 
 
-def list_programs(doc: dict, sfile: Path) -> None:
+def list_programs(doc: dict, sfile: Path, as_json: bool = False) -> None:
     progs = doc.get("programs") or []
+    if as_json:
+        print(json.dumps([{"name": p.get("name"),
+                           "parameters": {q.get("name"): q.get("value") for q in (p.get("parameters") or [])
+                                          if isinstance(q, dict)}} for p in progs], indent=1, default=str))
+        return
     if not progs:
         print(f"{sfile.name}: no programs: entries")
         return
@@ -219,14 +259,31 @@ def main(argv: list[str]) -> int:
     if not argv or argv[0] in ("-h", "--help"):
         print(__doc__.split("copyright")[0].rstrip())
         return 0
-    what, rest = argv[0], argv[1:]
-    if len(rest) > 1:
-        die(f"usage: ndm list {what} [session]")
-    sfile = session_file(rest[0] if rest else None)
+    what, rest, as_json, session = argv[0], [], False, None
+    i = 1
+    while i < len(argv):
+        a = argv[i]
+        if a == "--json":
+            as_json = True
+        elif a in ("-s", "--session"):
+            if i + 1 >= len(argv):
+                die(f"{a} needs a session")
+            session = argv[i + 1]
+            i += 1
+        elif a.startswith("--session="):
+            session = a.split("=", 1)[1]
+        elif a.startswith("-"):
+            die(f"unknown option: {a} (usage: ndm list {what} [-s SESSION | SESSION] [--json])")
+        else:
+            rest.append(a)
+        i += 1
+    if len(rest) > 1 or (rest and session):
+        die(f"usage: ndm list {what} [-s SESSION | SESSION] [--json]")
+    sfile = session_file(session or (rest[0] if rest else None))
     doc = load(sfile)
     {"probes": list_probes, "spikegroups": list_spikegroups, "programs": list_programs,
      "groupids": list_groupids}.get(
-        what, lambda d, f: die(f"cannot list '{what}': probes, spikegroups, programs or steps"))(doc, sfile)
+        what, lambda d, f, j: die(f"cannot list '{what}': probes, spikegroups, programs or steps"))(doc, sfile, as_json)
     return 0
 
 
