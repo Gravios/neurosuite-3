@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-19 | [ndm's man page names version, doctor, completion, install completion, create and -s](#2026-12-19--ndms-man-page-names-version-doctor-completion-install-completion-create-and--s) |
 | 2026-12-19 | [ndm STEP -s SESSION: the session option for every step](#2026-12-19--ndm-step--s-session-the-session-option-for-every-step) |
 | 2026-12-19 | [ndm install completion (was ndm completion install)](#2026-12-19--ndm-install-completion-was-ndm-completion-install) |
 | 2026-12-19 | [ndm keeps the shared command-line lexicon: version, doctor, completion, create, --json, -s](#2026-12-19--ndm-keeps-the-shared-command-line-lexicon-version-doctor-completion-create---json--s) |
@@ -668,6 +669,14 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-19 — ndm's man page names version, doctor, completion, install completion, create and -s
+
+- **Before:** `man ndm` (src/ndmanager-plugins/scripts/ndm.docbook) stopped at the commands ndm had before
+  the shared command-line lexicon, and said tab completion was bash only (audit 2026-12-19, L4).
+- **Now:** its synopsis and text name `ndm version`, `ndm doctor`, `ndm completion bash|zsh`,
+  `ndm install completion`, `ndm create` (= init), `-s/--session` (for the steps too), `--json`, the
+  exit codes, and completion in zsh. xmllint finds the page well formed.
 
 ## 2026-12-19 — ndm STEP -s SESSION: the session option for every step
 
