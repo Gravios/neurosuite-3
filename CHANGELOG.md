@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-19 | [The deprecated shims say how they are called](#2026-12-19--the-deprecated-shims-say-how-they-are-called) |
 | 2026-12-19 | [One ruff configuration for both repositories, and the Python clean against it](#2026-12-19--one-ruff-configuration-for-both-repositories-and-the-python-clean-against-it) |
 | 2026-12-19 | [The steps' options in kebab-case (--input-extension); the camelCase spellings still work](#2026-12-19--the-steps-options-in-kebab-case---input-extension-the-camelcase-spellings-still-work) |
 | 2026-12-19 | [ndm's man page names version, doctor, completion, install completion, create and -s](#2026-12-19--ndms-man-page-names-version-doctor-completion-install-completion-create-and--s) |
@@ -671,6 +672,14 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-19 — The deprecated shims say how they are called
+
+- **Before:** ndm_extractspikes_sdiff, ndm_extractspikes_stderiv and ndm_pca_stderiv, kept so old
+  pipelines run, had no usage line: their help said only that they are deprecated, and tab completion
+  offered nothing after them (audit 2026-12-19, L7).
+- **Now:** each names its call, `usage: ndm_pca_stderiv [session] [the options of ndm_pca]` (and the
+  same for the two extract shims, with ndm_detectspikes and ndm_extractspikes).
 
 ## 2026-12-19 — One ruff configuration for both repositories, and the Python clean against it
 

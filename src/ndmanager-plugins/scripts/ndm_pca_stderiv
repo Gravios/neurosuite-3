@@ -4,6 +4,8 @@
 #//   `ndm_pca_stderiv [args]` == `ndm_pca --method stderiv [args]`.
 #//   Kept as a thin shim so existing pipelines / session-YAML program entries
 #//   keep running.  Prefer setting `method: stderiv` under ndm_pca.
+#//
+#//   usage: ndm_pca_stderiv [session] [the options of ndm_pca]
 #////////////////////////////////////////////////////////////////////////////
 # -h/--help: this notice; the plugin handshake: decline (see ndm_functions).
 for a in "$@"; do

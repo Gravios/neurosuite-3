@@ -7,6 +7,8 @@
 #//   Kept as a thin shim so existing pipelines / session-YAML program entries
 #//   keep running.  Prefer separate ndm_detectspikes / ndm_extractspikes steps
 #//   with `method: stderiv`.
+#//
+#//   usage: ndm_extractspikes_stderiv [session] [the options of ndm_detectspikes and ndm_extractspikes]
 #////////////////////////////////////////////////////////////////////////////
 # -h/--help: this notice; the plugin handshake: decline (see ndm_functions).
 for a in "$@"; do
