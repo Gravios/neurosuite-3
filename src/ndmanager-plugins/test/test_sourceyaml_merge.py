@@ -17,7 +17,6 @@ Checks the sections it sets from sourceRecording.export:
 Needs PyYAML only.  Exits nonzero on failure (repo test convention).
 """
 import os
-import shutil
 import subprocess
 import sys
 import tempfile

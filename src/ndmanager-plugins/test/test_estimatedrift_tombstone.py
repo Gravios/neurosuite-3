@@ -79,7 +79,7 @@ def test_noise_only_tombstone():
             print(f"     stderr: {r.stderr[:500]}")
             return False
         if not os.path.exists(out_drift):
-            print(f"  ✗ no .drift file produced")
+            print("  ✗ no .drift file produced")
             return False
 
         with open(out_drift) as f:
@@ -87,7 +87,7 @@ def test_noise_only_tombstone():
 
         shanks = doc["drift"]["probes"][0]["shanks"]
         if not shanks:
-            print(f"  ✗ no shank entries written — group 1 silently dropped")
+            print("  ✗ no shank entries written — group 1 silently dropped")
             return False
         s = shanks[0]
         checks = [

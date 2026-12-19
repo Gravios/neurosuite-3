@@ -25,7 +25,6 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import session as S                       # noqa: E402
 import run as R                           # noqa: E402
 import test_residual_strip_chunks as C    # noqa: E402
 

@@ -31,6 +31,7 @@ import subprocess
 import sys
 
 import yaml
+from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
@@ -115,7 +116,7 @@ def script_parameters() -> dict:
 
     for path in script_files():
         prog = os.path.basename(path)
-        text = open(path, errors="replace").read()
+        text = Path(path).read_text(errors="replace")
         for ln in logical_lines(text):
             if ln.lstrip().startswith("#"):
                 continue
@@ -159,7 +160,7 @@ def script_parameters() -> dict:
 
 def template_parameters() -> tuple[dict, dict]:
     """({program: {param: value}} for entries, {program: set} commented-out)."""
-    text = open(TEMPLATE).read()
+    text = Path(TEMPLATE).read_text()
     doc = yaml.safe_load(text) or {}
     active = {}
     for prg in doc.get("programs") or []:
@@ -201,7 +202,7 @@ def main(argv: list[str]) -> int:
     # PROCESS_SPIKES is written by hand: every name ndm_process_spikes reads
     # under $program must be in it, or a new parameter goes unnoticed here
     # (supersample and interp did).
-    fn = re.search(r"^ndm_process_spikes\(\)\n\{.*?^\}", open(os.path.join(SCRIPTS, "ndm_functions")).read(),
+    fn = re.search(r"^ndm_process_spikes\(\)\n\{.*?^\}", Path(os.path.join(SCRIPTS, "ndm_functions")).read_text(),
                    re.S | re.M)
     read = set()
     for ln in logical_lines(fn.group(0) if fn else ""):
@@ -242,7 +243,7 @@ def main(argv: list[str]) -> int:
     check("NEGATIVE CONTROL: a token that is no method is refused", bad.returncode != 0)
     # ... with the hybrid arms, re-centred on the raw trough: the values of the
     # cmstd preset (ndm_functions, detPreset), written out so that they show.
-    fn = open(os.path.join(SCRIPTS, "ndm_functions"), encoding="utf-8").read()
+    fn = Path(os.path.join(SCRIPTS, "ndm_functions")).read_text(encoding="utf-8")
     m = re.search(r"detPreset=\(((?:\[\w+\]=\S+\s*)+)\)", fn)
     preset = dict(re.findall(r"\[(\w+)\]=(\w+)", m.group(1))) if m else {}
     shown = {k: str(det.get(k)) for k in preset}

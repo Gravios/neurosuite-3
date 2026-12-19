@@ -26,6 +26,7 @@ import sys
 import tempfile
 
 import numpy as np
+from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -51,7 +52,7 @@ def realign(klusters, clu, d):
 
 
 def outputs(gd, name="u"):
-    return {t: open(os.path.join(gd, f"{name}.{t}.standard.1"), "rb").read() for t in ("res", "spk", "fet")}
+    return {t: Path(os.path.join(gd, f"{name}.{t}.standard.1")).read_bytes() for t in ("res", "spk", "fet")}
 
 
 def main():
@@ -107,7 +108,7 @@ def main():
 
         # a layout version not known: not opened, and said
         y = os.path.join(units, "u.yaml")
-        text = open(y).read()
+        text = Path(y).read_text()
         with open(y, "w") as fh:
             fh.write(text.replace("databank: {layout: units, version: 1}", "databank: {layout: units, version: 9}"))
         rep = R.run(klusters, os.path.join(gd, "u.clu.standard.1"), [{"dump": True}], units)

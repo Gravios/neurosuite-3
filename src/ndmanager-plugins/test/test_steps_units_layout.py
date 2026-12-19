@@ -30,6 +30,7 @@ import sys
 import tempfile
 
 import numpy as np
+from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCRIPTS = os.path.join(HERE, "..", "scripts")
@@ -233,7 +234,7 @@ def main():
         # (KiloKlustaKwik's .klg log and .model hold its paths and run time: not compared)
         flat_group = sorted(n for n in ff if n not in ("s.dat", "s.fil", "s.yaml") and ".klg." not in n and ".model." not in n)
         same = [n for n in flat_group
-                if any(open(ff[n], "rb").read() == open(fu[u], "rb").read() for u in fu if u.endswith("/" + n))]
+                if any(Path(ff[n]).read_bytes() == Path(fu[u]).read_bytes() for u in fu if u.endswith("/" + n))]
         nlog = sum(1 for n in g1 + g2 if ".klg." in n or ".model." in n)
         check(flat_group and same == flat_group and len(flat_group) + nlog == len(g1) + len(g2),
               f"every group file of the units session is byte for byte the flat one's ({len(same)} files)",
@@ -278,8 +279,8 @@ def main():
                 r = subprocess.run(["bash", os.path.join(SCRIPTS, "ndm_subcluster_unmatched"), "s", "1"], cwd=d,
                                    capture_output=True, text=True, env=env, timeout=300)
                 sublog[d] = (r.returncode, r.stdout + r.stderr)
-            cf = open(os.path.join(flat, "s.clu.standard.1"), "rb").read()
-            cu = open(os.path.join(units, "units/probe_0001/spk_group_0001/s.clu.standard.1"), "rb").read()
+            cf = Path(os.path.join(flat, "s.clu.standard.1")).read_bytes()
+            cu = Path(os.path.join(units, "units/probe_0001/spk_group_0001/s.clu.standard.1")).read_bytes()
             check(sublog[flat][0] == 0 and sublog[units][0] == 0 and cf == cu
                   and os.path.isfile(os.path.join(units, "units/probe_0001/spk_group_0001/s.clu.standard.1.bak-sub"))
                   and not os.path.exists(os.path.join(units, "s-unmatched-1.yaml"))
@@ -302,7 +303,7 @@ def main():
                     cur = clu.copy()
                     cur[1:][cur[1:] == 3] = 2                     # the "curator" merged cluster 3 into 2
                     cur.tofile(os.path.join(where, f"s.clu.{g}.final"))
-                base_yaml = open(os.path.join(d, "s.yaml")).read()
+                base_yaml = Path(os.path.join(d, "s.yaml")).read_text()
                 for mode in ("train", "apply"):
                     with open(os.path.join(d, "s.yaml"), "w") as fh:
                         fh.write(base_yaml + f"""  - name: ndm_autoklusta
@@ -323,7 +324,7 @@ def main():
             fu2 = files(units)
             stray = [n for n in fu2 if "/" not in n and (".clu." in n or ".split_candidates." in n)]
             same_auto = [n for n in outs if any(u.endswith("/" + n) and "/spk_group_" in u
-                                                and open(fu2[u], "rb").read() == open(os.path.join(flat, n), "rb").read()
+                                                and Path(fu2[u]).read_bytes() == Path(os.path.join(flat, n)).read_bytes()
                                                 for u in fu2)]
             check("rc=1" not in ak[flat] + ak[units] and "rc=2" not in ak[units] and "train: 2 group(s)" in ak[units]
                   and same_auto == outs and not stray,
@@ -351,7 +352,7 @@ def main():
         def same_legacy(names):
             fu2 = files(units)
             return [n for n in names if any(u.endswith("/" + n) and "/spk_group_" in u
-                                            and open(fu2[u], "rb").read() == open(os.path.join(flat, n), "rb").read()
+                                            and Path(fu2[u]).read_bytes() == Path(os.path.join(flat, n)).read_bytes()
                                             for u in fu2)]
         check(same_legacy(legacy) == legacy and "rc=0" in logs[units] and "rc=1" not in logs[units],
               "ndm_spikecleaner and ndm_denoiseuniform on the untagged names: in each group's directory, the flat run's bytes",
@@ -372,7 +373,7 @@ def main():
                 logs[d] += f"== {script} rc={r.returncode}\n" + (r.stdout + r.stderr)[-1500:]
         clean_f = os.path.join(flat, "s-s1.dat")         # lineage naming: s with round 1 subtracted
         clean_u = os.path.join(units, "s-s1.dat")
-        check(os.path.isfile(clean_u) and open(clean_u, "rb").read() == open(clean_f, "rb").read()
+        check(os.path.isfile(clean_u) and Path(clean_u).read_bytes() == Path(clean_f).read_bytes()
               and "rc=0" in logs[units] and "rc=1" not in logs[units] and "rc=1" not in logs[flat],
               "ndm_stripdat: the units session's s-s1.dat (at the top) is the flat one's -- the group's .res, .spk "
               "and .clu read from its directory", logs[units][-2000:] + logs[flat][-800:])
@@ -450,8 +451,8 @@ def main():
         # NEGATIVE CONTROL: a change the comparison must see
         make(other, key, ns1=40)
         oko, logo = run_steps(other, env)
-        a = open(os.path.join(units, "units/probe_0001/spk_group_0001/s.spk.standard.1"), "rb").read()
-        b = open(os.path.join(other, "units/probe_0001/spk_group_0001/s.spk.standard.1"), "rb").read() if oko else b""
+        a = Path(os.path.join(units, "units/probe_0001/spk_group_0001/s.spk.standard.1")).read_bytes()
+        b = Path(os.path.join(other, "units/probe_0001/spk_group_0001/s.spk.standard.1")).read_bytes() if oko else b""
         check(oko and a != b, "NEGATIVE CONTROL: group 1 with nSamples 40 gives another .spk", logo[-1500:])
 
         # ndm_lfp looks for spikes (to strip them from the .dat first) in every group's directory:
@@ -473,7 +474,7 @@ def main():
                          "spikeDetection:\n  channelGroups:\n    - channels: [0, 1, 2, 3]\n"
                          "programs:\n  - name: ndm_lfp\n    parameters:\n"
                          "      - {name: samplingRate, value: 1250, status: Mandatory}\n")
-            open(os.path.join(d, "s.dat"), "wb").write(bytes(8000))
+            Path(os.path.join(d, "s.dat")).write_bytes(bytes(8000))
             if spikes:
                 open(os.path.join(d, "units/probe_0001/spk_group_0001/s.spk.1" if key_ else "s.spk.1"), "wb").close()
             r = subprocess.run(["bash", os.path.join(SCRIPTS, "ndm_lfp"), "s"], cwd=d, capture_output=True, text=True,

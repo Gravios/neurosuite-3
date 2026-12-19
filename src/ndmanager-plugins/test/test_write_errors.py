@@ -44,7 +44,7 @@ def both(name, d, out, cmd):
         os.remove(p)
     os.symlink("/dev/full", p)
     r = run(cmd, d)
-    check(r.returncode != 0 and f"error: writing" in r.stderr and out in r.stderr,
+    check(r.returncode != 0 and "error: writing" in r.stderr and out in r.stderr,
           f"{name}: the output on a full device -> exit {r.returncode}, and the file named", (r.stderr or r.stdout)[-300:])
     os.remove(p)
     r = run(cmd, d)

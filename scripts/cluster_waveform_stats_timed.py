@@ -158,10 +158,7 @@ def classify(ptp_dom_bins: np.ndarray, minkurt_bins: np.ndarray,
         # Fractional change first → last (sign-preserved).
         drift = (valid_ptp[-1] - valid_ptp[0]) / overall_ptp_dom
     valid_kurt = minkurt_bins[np.isfinite(minkurt_bins)]
-    if valid_kurt.size == 0:
-        mixfrac = 0.0
-    else:
-        mixfrac = float((valid_kurt < -0.5).sum()) / float(valid_kurt.size)
+    mixfrac = 0.0 if valid_kurt.size == 0 else float((valid_kurt < -0.5).sum()) / float(valid_kurt.size)
 
     # Classification thresholds chosen to match the existing
     # min_kurt_dom < -0.5 "suspect-split" cutoff in cluster_waveform_stats.
@@ -364,7 +361,7 @@ def main(argv=None):
 
         if not do_timed:
             # Overall-only summary — mirrors cluster_waveform_stats format.
-            out.write(f"  clu    nspk  domCh   ptpDom  snrDom  minKurtDom\n")
+            out.write("  clu    nspk  domCh   ptpDom  snrDom  minKurtDom\n")
             out.write("-" * 60 + "\n")
             for i in order:
                 cid = keep_ids[i]

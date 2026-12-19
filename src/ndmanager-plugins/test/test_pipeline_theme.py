@@ -22,6 +22,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.abspath(os.path.join(HERE, "..", "..", "ndmanager", "src"))
@@ -88,8 +89,8 @@ def main():
         print("test_pipeline_theme: SKIPPED (ndmanager not found)")
         return 0
     with tempfile.TemporaryDirectory() as d:
-        open(os.path.join(d, "rat01.yaml"), "w").write(YAML)
-        open(os.path.join(d, "rat01.ndm.default.pipeline"), "w").write(PIPELINE)
+        Path(os.path.join(d, "rat01.yaml")).write_text(YAML)
+        Path(os.path.join(d, "rat01.ndm.default.pipeline")).write_text(PIPELINE)
         env = dict(os.environ, QT_QPA_PLATFORM="offscreen", HOME=d)
         r = subprocess.run([nd, "--pipeline-links", "rat01.ndm.default.pipeline", "colours", "inspect:n2", "sheets"],
                            capture_output=True, text=True, env=env, cwd=d, timeout=120)
@@ -104,7 +105,7 @@ def main():
 
         used, written = set(), set()
         for name in FILES:
-            text = open(os.path.join(SRC, name), encoding="utf-8").read()
+            text = Path(os.path.join(SRC, name)).read_text(encoding="utf-8")
             used |= names_in(text)
             written |= hexes_in(text)
         check("every colour a style sheet in the sources names is in the palette (%d names)" % len(used),

@@ -16,6 +16,7 @@ import glob
 import os
 import re
 import sys
+from pathlib import Path
 
 SRC = os.path.realpath(os.path.join(os.path.dirname(__file__), "..", "..", "src")) + "/"
 SYSTEM = re.compile(r"\((?:libQt6|libc\.so|libstdc\+\+|libclang_rt|libtsan|libomp|libgomp|libarcher|libglib"
@@ -51,7 +52,7 @@ def main():
     other = 0
     checks = collections.Counter()
     for path in sorted(glob.glob(os.path.join(args[0], "*"))):
-        text = open(path, errors="replace").read()
+        text = Path(path).read_text(errors="replace")
         for m in re.finditer(r"ThreadSanitizer: CHECK failed: (\S+)", text):
             checks[f"{m.group(1)} ({os.path.basename(path).split('.')[-2] or '?'})"] += 1
         for rep in text.split("==================")[1:]:

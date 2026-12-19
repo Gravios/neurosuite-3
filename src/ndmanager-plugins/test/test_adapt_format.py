@@ -17,6 +17,7 @@ import sys
 import tempfile
 
 import numpy as np
+from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCRIPTS = os.path.normpath(os.path.join(HERE, "..", "scripts"))
@@ -47,7 +48,7 @@ def main():
     check("write appends .adapt", path.endswith(".adapt"))
 
     # (1) independent byte-layout witness
-    blob = open(path, "rb").read()
+    blob = Path(path).read_bytes()
     off = 0
     check("magic ADPT", blob[0:4] == b"ADPT")
     off = 4

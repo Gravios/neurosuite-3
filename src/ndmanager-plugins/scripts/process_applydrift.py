@@ -232,7 +232,7 @@ def compute_chunk_boundaries(
     window_drift_min: float =  1e9
     window_drift_max: float = -1e9
 
-    for w, (d, t0, t1) in enumerate(zip(drift_vals, t_starts, t_ends)):
+    for _w, (d, t0, t1) in enumerate(zip(drift_vals, t_starts, t_ends)):
         if d is None:
             # Gap in drift estimate — treat as zero displacement for this window.
             d = 0.0

@@ -187,10 +187,7 @@ def load_probe_geometry(session_path: Path, group: int):
     for i, ch in enumerate(grp_channels):
         sidx = ch - offset
         if channel_map is not None:
-            if 0 <= sidx < len(channel_map):
-                sidx = int(channel_map[sidx])
-            else:
-                sidx = -1
+            sidx = int(channel_map[sidx]) if 0 <= sidx < len(channel_map) else -1
         if 0 <= sidx < len(geometry):
             xy = geometry[sidx]
             x_um[i] = float(xy[0])
@@ -460,7 +457,7 @@ def write_summary(out_path, clusters, nspikes, ptp_mean, snr_per_ch,
         # Suspect-split summary at top
         suspects = int(np.sum(min_kurt_dom < -0.5))
         strong   = int(np.sum(min_kurt_dom < -1.0))
-        f.write(f"\nMerge-quality triage:\n")
+        f.write("\nMerge-quality triage:\n")
         f.write(f"  min_kurt_dom < −0.5  (suspect splits)        : "
                 f"{suspects} / {len(clusters)}\n")
         f.write(f"  min_kurt_dom < −1.0  (strong split evidence) : "
@@ -562,9 +559,9 @@ def main():
     else:
         x_um = np.full(n_chan, np.nan, dtype=np.float64)
         y_um = np.full(n_chan, np.nan, dtype=np.float64)
-        print(f"  geometry: NOT FOUND (no probes section, or .probe file "
-              f"missing).  NPZ will record NaN coordinates; downstream "
-              f"tools must fall back to channel-index ordering.")
+        print("  geometry: NOT FOUND (no probes section, or .probe file "
+              "missing).  NPZ will record NaN coordinates; downstream "
+              "tools must fall back to channel-index ordering.")
 
     # Read .res.N for per-cluster temporal stats — used by merge
     # recommender for drift comparison (same-unit-under-drift pairs
@@ -577,7 +574,7 @@ def main():
         n_res = min(n, len(res))
     except FileNotFoundError:
         res = None
-        print(f"  .res file not found — skipping per-cluster time stats")
+        print("  .res file not found — skipping per-cluster time stats")
 
     # Compute waveform stats
     print("  computing per-cluster mean, std, and kurtosis...")

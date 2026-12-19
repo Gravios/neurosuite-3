@@ -78,7 +78,8 @@ def ranges(chans: list[int]) -> str:
 
 def table(rows: list[list[str]], head: list[str]) -> str:
     w = [max(len(str(r[k])) for r in [head, *rows]) for k in range(len(head))]
-    fmt = lambda r: "  " + "  ".join(str(c).ljust(w[k]) for k, c in enumerate(r)).rstrip()
+    def fmt(r):
+        return "  " + "  ".join(str(c).ljust(w[k]) for k, c in enumerate(r)).rstrip()
     return "\n".join([fmt(head), fmt(["-" * x for x in w]), *map(fmt, rows)])
 
 
@@ -101,7 +102,7 @@ def probe_entries(doc: dict, sdir: Path) -> list[dict]:
         probe = None
         if path is not None:
             try:
-                probe = (yaml.safe_load(open(path)) or {}).get("probeFile")
+                probe = (yaml.safe_load(Path(path).read_text()) or {}).get("probeFile")
             except (OSError, yaml.YAMLError):
                 probe = None
         out.append(dict(id=pid, rel=rel, path=path, probe=probe, offset=int(pe.get("channelOffset", 0) or 0),

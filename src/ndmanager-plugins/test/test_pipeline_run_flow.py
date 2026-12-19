@@ -26,6 +26,7 @@ import sys
 import tempfile
 
 import yaml
+from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCRIPTS = os.path.abspath(os.path.join(HERE, "..", "scripts"))
@@ -65,7 +66,7 @@ def main():
         os.mkdir(bindir)
         for name in ("ndm_hipass", "ndm_detectspikes", "ndm_lfp"):
             path = os.path.join(bindir, name)
-            open(path, "w").write(STEP)
+            Path(path).write_text(STEP)
             os.chmod(path, 0o755)
         base_env = dict(os.environ, QT_QPA_PLATFORM="offscreen", HOME=d,
                         PATH=os.pathsep.join([bindir, SCRIPTS, os.environ.get("PATH", "")]))
@@ -75,12 +76,12 @@ def main():
             count[0] += 1
             s = os.path.join(d, "s%d" % count[0], "rat01")
             os.makedirs(s)
-            open(os.path.join(s, "rat01.yaml"), "w").write(YAML)
-            open(os.path.join(s, "rat01.ndm.default.pipeline"), "w").write(pipeline)
+            Path(os.path.join(s, "rat01.yaml")).write_text(YAML)
+            Path(os.path.join(s, "rat01.ndm.default.pipeline")).write_text(pipeline)
             out = os.path.join(s, "saved.pipeline")
             r = subprocess.run([nd, "--pipeline-links", "rat01.ndm.default.pipeline", *ops, "save:" + out],
                                capture_output=True, text=True, env=dict(base_env, **(env or {})), cwd=s, timeout=240)
-            saved = yaml.safe_load(open(out)) if os.path.isfile(out) else {}
+            saved = yaml.safe_load(Path(out).read_text()) if os.path.isfile(out) else {}
             lines = r.stdout.splitlines()
             return {"rc": r.returncode, "out": r.stdout + r.stderr,
                     "node": {n["id"]: n for n in saved.get("nodes") or []},

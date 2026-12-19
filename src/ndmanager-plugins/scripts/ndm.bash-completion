@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # bash completion for ndm (installed as share/bash-completion/completions/ndm)
 #   ndm <TAB>                 help, create/init, configure, list, status, version, doctor, completion, install and every step
 #   ndm init <TAB>            flat hierarchy, then folders; after - its options

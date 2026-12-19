@@ -48,6 +48,7 @@ import sys
 import tempfile
 
 import numpy as np
+from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -75,7 +76,7 @@ def read_eap(path):
 
 def read_tcl(path):
     out = {}
-    for line in open(path):
+    for line in Path(path).read_text().splitlines(keepends=True):
         f = line.rstrip("\n").split("\t")
         if len(f) >= 4 and f[0].strip().isdigit():
             out[int(f[0])] = (f[1].strip(), f[3].strip())
@@ -128,7 +129,7 @@ def build(d, name, plant=True, children=False):
         rows = np.flatnonzero(clu == c)
         k = np.clip(np.searchsorted(other[c], truth[rows]), 1, len(other[c]) - 1)
         near = np.minimum(np.abs(other[c][k] - truth[rows]), np.abs(other[c][k - 1] - truth[rows]))
-        natural[c] = set(int(r) for r in rows[near <= S.NSAMP])
+        natural[c] = {int(r) for r in rows[near <= S.NSAMP]}
     build.natural = natural
     return base, clu, plan, spk, spk16.reshape(-1, S.NSAMP * nch)
 
@@ -185,7 +186,7 @@ def main():
     with tempfile.TemporaryDirectory() as d:
         base, clu, plan, before, raw = build(d, "mk")
         rows2, tau2 = plan[2]
-        on_disk = open(f"{base}.spk.standard.1", "rb").read()
+        on_disk = Path(f"{base}.spk.standard.1").read_bytes()
         ask = [int(i) for i in rows2]
         steps = [{"markCollisions": {"clusters": [2]}},
                  {"collisionRows": {"rows": ask[:3]}},
@@ -225,7 +226,7 @@ def main():
         print(f"      marked rows: error against the record before the partner was added, as a share of the raw row's: "
               f"median {np.median(ratio):.3f}, worst {ratio.max():.3f}")
         check(np.median(ratio) < 0.10, "a marked row is served corrected (median error under a tenth of the raw row's)")
-        check(raw_ok and open(f"{base}.spk.standard.1", "rb").read() == on_disk, "the .spk is unchanged, in memory and on disk")
+        check(raw_ok and Path(f"{base}.spk.standard.1").read_bytes() == on_disk, "the .spk is unchanged, in memory and on disk")
         check(not os.path.exists(f"{base}.eap.1") and not os.path.exists(f"{base}.tcl.1"),
               "closed without saving: no .eap and no .tcl were written")
 
@@ -289,7 +290,7 @@ def main():
         hits3 = found(m3, 3)
         got3 = [i for i in rows3 if int(i) in hits3]
         print(f"      cluster 3, after a nudge of unit 2: {len(hits3)} confirmed, {len(got3)} of 30 planted")
-        others3 = [r for r in hits3 if r not in set(int(i) for i in rows3) and r not in build.natural[3]]
+        others3 = [r for r in hits3 if r not in {int(i) for i in rows3} and r not in build.natural[3]]
         check(len(got3) >= 25 and len(others3) <= 4, "cluster 3: at least 25 of the 30 planted rows, at most 4 rows without a second spike",
               f"{len(got3)} planted, {len(others3)} others")
         check(m3.get("classesCreated") == 0 and m3.get("marked") == len(hits3), "no class is made: both clusters have one",
@@ -357,7 +358,7 @@ def main():
         check(ok, "wide table: every step ran")
         if ok:
             _, saved = read_eap(f"{base}.eap.1")
-            tcl_lines = [ln for ln in open(f"{base}.tcl.1") if ln.startswith("nClasses")]
+            tcl_lines = [ln for ln in Path(f"{base}.tcl.1").read_text().splitlines(keepends=True) if ln.startswith("nClasses")]
             width = int(tcl_lines[0].split()[1]) if tcl_lines else -1
             tcl = read_tcl(f"{base}.tcl.1")
             print(f"      a 256-column .eap and no .tcl: the saved .eap has {saved.shape[1]} columns, the .tcl {width}")

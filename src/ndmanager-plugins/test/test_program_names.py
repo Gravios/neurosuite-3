@@ -15,6 +15,7 @@ import os
 import re
 import sys
 import tempfile
+from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, ".."))
@@ -25,7 +26,7 @@ def compiled(src):
     for d in sorted(os.listdir(src)):
         cm = os.path.join(src, d, "CMakeLists.txt")
         if os.path.isfile(cm):
-            names |= set(re.findall(r"add_executable\(\s*([\w.-]+)", open(cm, encoding="utf-8").read()))
+            names |= set(re.findall(r"add_executable\(\s*([\w.-]+)", Path(cm).read_text(encoding="utf-8")))
     return names
 
 
@@ -45,9 +46,9 @@ def main():
     with tempfile.TemporaryDirectory() as d:
         os.makedirs(os.path.join(d, "src", "process_x"))
         os.mkdir(os.path.join(d, "scripts"))
-        open(os.path.join(d, "src", "process_x", "CMakeLists.txt"), "w").write("add_executable(process_x a.cpp)\n")
-        open(os.path.join(d, "scripts", "process_x"), "w").write("#!/usr/bin/env python3\n")
-        open(os.path.join(d, "scripts", "process_y"), "w").write("#!/usr/bin/env python3\n")
+        Path(os.path.join(d, "src", "process_x", "CMakeLists.txt")).write_text("add_executable(process_x a.cpp)\n")
+        Path(os.path.join(d, "scripts", "process_x")).write_text("#!/usr/bin/env python3\n")
+        Path(os.path.join(d, "scripts", "process_y")).write_text("#!/usr/bin/env python3\n")
         found = twice(os.path.join(d, "scripts"), os.path.join(d, "src"))
     ok = found == ["process_x"]
     print(("  ok:   " if ok else "  FAIL: ") + "NEGATIVE CONTROL: the check finds one that has" + ("" if ok else ": %s" % found))

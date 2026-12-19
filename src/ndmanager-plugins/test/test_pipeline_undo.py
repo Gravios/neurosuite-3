@@ -29,6 +29,7 @@ import sys
 import tempfile
 
 import yaml
+from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCRIPTS = os.path.abspath(os.path.join(HERE, "..", "scripts"))
@@ -69,7 +70,7 @@ def main():
         os.mkdir(bindir)
         for name in ("ndm_hipass", "ndm_lfp", "ndm_detectspikes"):
             path = os.path.join(bindir, name)
-            open(path, "w").write(STEP)
+            Path(path).write_text(STEP)
             os.chmod(path, 0o755)
         base_env = dict(os.environ, QT_QPA_PLATFORM="offscreen", HOME=d,
                         PATH=os.pathsep.join([bindir, SCRIPTS, os.environ.get("PATH", "")]))
@@ -77,8 +78,8 @@ def main():
         def session(name):
             s = os.path.join(d, name, "rat01")
             os.makedirs(s)
-            open(os.path.join(s, "rat01.yaml"), "w").write(YAML)
-            open(os.path.join(s, "rat01.ndm.default.pipeline"), "w").write(PIPELINE)
+            Path(os.path.join(s, "rat01.yaml")).write_text(YAML)
+            Path(os.path.join(s, "rat01.ndm.default.pipeline")).write_text(PIPELINE)
             return s
 
         def tab(s, *ops, env=None):
@@ -86,9 +87,9 @@ def main():
             r = subprocess.run([nd, "--pipeline-links", "rat01.ndm.default.pipeline", *ops, "save:" + out],
                                capture_output=True, text=True, env=dict(base_env, **(env or {})), cwd=s, timeout=240)
             lines = r.stdout.splitlines()
-            saved = yaml.safe_load(open(out)) if os.path.isfile(out) else {"nodes": [], "edges": []}
+            saved = yaml.safe_load(Path(out).read_text()) if os.path.isfile(out) else {"nodes": [], "edges": []}
             node = {n["id"]: n for n in saved["nodes"]}
-            return {"rc": r.returncode, "err": r.stderr, "text": open(out).read() if os.path.isfile(out) else "",
+            return {"rc": r.returncode, "err": r.stderr, "text": Path(out).read_text() if os.path.isfile(out) else "",
                     "history": [x[9:] for x in lines if x.startswith("history: ")],
                     "did": [x for x in lines if x.startswith(("undo: ", "redo: "))],
                     "lock": [x[6:] for x in lines if x.startswith("lock: ")],

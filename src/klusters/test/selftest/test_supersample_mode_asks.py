@@ -12,6 +12,7 @@ import os
 import shutil
 import sys
 import tempfile
+from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -40,7 +41,7 @@ def mode_in_settings(d):
     path = os.path.join(d, "cfg", "neurosuite-3", "klusters.conf")
     if not os.path.exists(path):
         return None
-    for line in open(path, encoding="utf-8"):
+    for line in Path(path).read_text(encoding="utf-8").splitlines(keepends=True):
         if line.strip().startswith("supersampleMode="):
             return line.strip().split("=", 1)[1]
     return None

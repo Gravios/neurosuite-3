@@ -25,6 +25,7 @@ import os
 import re
 import sys
 import tempfile
+from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -36,7 +37,7 @@ MARK = {"markCollisions": {"clusters": [2], "apply": True}}
 
 
 def snap(d, pattern):
-    return {os.path.basename(p): open(p, "rb").read() for p in glob.glob(os.path.join(d, pattern))
+    return {os.path.basename(p): Path(p).read_bytes() for p in glob.glob(os.path.join(d, pattern))
             if not p.endswith((".bak", ".saving", ".rollback"))}
 
 
@@ -88,9 +89,9 @@ def main():
     # ── marks and an edit, then close ──
     with tempfile.TemporaryDirectory() as d:
         base, cluf = session(d)
-        c0 = open(cluf, "rb").read()
+        c0 = Path(cluf).read_bytes()
         rep = R.run(klusters, cluf, [MARK, {"select": [2]}, {"moveToEnd": True}, {"close": True}], d)
-        check(rep.get("rc") == 0 and "modified" in str(close_of(rep).get("dialog", "")) and open(cluf, "rb").read() != c0
+        check(rep.get("rc") == 0 and "modified" in str(close_of(rep).get("dialog", "")) and Path(cluf).read_bytes() != c0
               and snap(d, "*.eap.*") == ref_eap,
               "marks and an edit, then close, Yes: the .clu saved and the same .eap")
 
@@ -102,7 +103,7 @@ def main():
         tm = next((x for x in rep.get("results", []) if "templateMarks" in x.get("step", {})), {})
         files = side(d)
         check(rep.get("rc") == 0 and tm.get("marked") == [2] and "modified" in str(close_of(rep).get("dialog", ""))
-              and len(files) == 1 and open(files[0]).read() == "2\n"
+              and len(files) == 1 and Path(files[0]).read_text() == "2\n"
               and os.path.basename(files[0]) == os.path.basename(tm.get("sidecar", "")),
               "template marks only, then close: the close asks; Yes writes the sidecar with the unit",
               str({"marked": tm.get("marked"), "dialog": close_of(rep).get("dialog"), "files": files}))
@@ -115,8 +116,8 @@ def main():
         base, cluf = session(d)
         rep = R.run(klusters, cluf, [{"templateMarks": [2, 3]}, {"save": True}, {"wait": 300}], d)
         files = side(d)
-        check(rep.get("rc") == 0 and len(files) == 1 and open(files[0]).read() == "2\n3\n",
-              "template marks and Save: the sidecar holds the units", str([open(f).read() for f in files]))
+        check(rep.get("rc") == 0 and len(files) == 1 and Path(files[0]).read_text() == "2\n3\n",
+              "template marks and Save: the sidecar holds the units", str([Path(f).read_text() for f in files]))
         rep = R.run(klusters, cluf, [{"templateMarks": [2, 3]}, {"save": True}, {"wait": 300}, {"close": True}], d)
         tm = next((x for x in rep.get("results", []) if "templateMarks" in x.get("step", {})), {})
         check(rep.get("rc") == 0 and tm.get("marked") == [] and not side(d) and "dialog" not in close_of(rep),

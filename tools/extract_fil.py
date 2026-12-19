@@ -20,6 +20,7 @@
 import argparse
 import os
 import numpy as np
+from pathlib import Path
 
 
 def read_clu(path):
@@ -33,14 +34,14 @@ def read_res(path):
 
 def group_channels(yaml_path, group):
     import yaml
-    cfg = yaml.safe_load(open(yaml_path))
+    cfg = yaml.safe_load(Path(yaml_path).read_text())
     g = cfg["anatomicalDescription"]["channelGroups"][group - 1]["channels"]
     return [c["id"] for c in g]
 
 
 def group_geometry(probe_path, chans):
     import yaml
-    geo = yaml.safe_load(open(probe_path))["probeFile"]["sites"]["geometry"]
+    geo = yaml.safe_load(Path(probe_path).read_text())["probeFile"]["sites"]["geometry"]
     return np.array([geo[c] for c in chans], float)
 
 

@@ -1,5 +1,5 @@
 """End-to-end test for the -l/-e subset-PCA flags on process_pca."""
-import os, struct, subprocess, tempfile
+import os, struct, subprocess, sys, tempfile
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -203,4 +203,4 @@ with tempfile.TemporaryDirectory() as tmp:
               hdr[7] == m and hdr[8] == n_in)
 
 print(f"\n{'PASS' if fails == 0 else 'FAIL'} — {fails} failures")
-import sys; sys.exit(fails)
+sys.exit(fails)

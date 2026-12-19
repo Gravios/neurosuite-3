@@ -1,0 +1,14 @@
+# ruff's rules for neurosuite-3's Python: the same as fiber-kit's (its pyproject.toml), so both
+# repositories are held to one style.  scripts/lint.sh runs `ruff check` on every tracked Python file.
+line-length = 110
+target-version = "py39"
+
+[lint]
+select = ["F", "E", "W", "B", "C4", "SIM", "RET", "PIE"]
+ignore = [
+    "E701", "E702",  # several statements on one line -- terse house style
+    "E741",          # single-letter names (l, A, ...) -- scientific convention
+    "E401",          # several imports on one line
+    "E501",          # long lines: commentary and formulas run long on purpose
+    "C408",          # dict(a=1): the keyword form reads better for parameter dicts
+]

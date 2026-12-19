@@ -147,15 +147,15 @@ def main():
               f"(the generator's own times are off by up to 2 samples: where the copy is kept it is the better aligned)")
         check(in_place >= 6, "of a row and its copy 3 samples late the one like the cluster's template is kept: the row in place, mostly")
         check(len(s.get("extras", [])) == 20 and all(len(r) == 2 for r in runs), "20 rows too many, one of each run")
-        late9 = set(int(i) for i in np.flatnonzero(kinds == "late9"))
+        late9 = {int(i) for i in np.flatnonzero(kinds == "late9")}
         in_runs = {r for run_ in s.get("runRows", []) for r in run_}
-        check(not (late9 & in_runs) and not (set(int(origin[i]) for i in late9) & in_runs),
+        check(not (late9 & in_runs) and not ({int(origin[i]) for i in late9} & in_runs),
               "NEGATIVE CONTROL: a copy 9 samples late is no duplicate (beyond 0.2 ms)")
         check(st[1].get("runs") == 0 and st[1].get("extras") == [], "NEGATIVE CONTROL: cluster 3 has no spike twice",
               str(st[1].get("runs")))
         check(st[2].get("toleranceSamples") == 0 and st[2].get("runs") == 12 and st[2].get("atOneTime") == 12,
               "NEGATIVE CONTROL: with a tolerance of 0 only the 12 at one time are found", str(st[2].get("runs")))
-        other = set(int(i) for i in np.flatnonzero(kinds == "other"))
+        other = {int(i) for i in np.flatnonzero(kinds == "other")}
         check(s.get("acrossClusters") == across and across >= 5 and s.get("acrossPairs") == {"2+3": across},
               "rows this near in two different clusters are counted", f"{s.get('acrossClusters')} vs {across}")
         check(st[1].get("acrossClusters") == across, "... the same from the other cluster's side")

@@ -31,6 +31,7 @@ import sys
 import tempfile
 
 import yaml
+from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
@@ -62,7 +63,8 @@ def rule(mn, mx, k):
 def main():
     # a staggered shank: 8 sites, 20 µm steps, alternating sides
     shank = [((-11 if i % 2 else 11), 20.0 * i) for i in range(8)]
-    d = lambda a, b: math.hypot(a[0] - b[0], a[1] - b[1])
+    def d(a, b):
+        return math.hypot(a[0] - b[0], a[1] - b[1])
     bad = []
     for mn, mx, k in RULES:
         r = rule(mn, mx, k)
@@ -128,13 +130,13 @@ def main():
             p = {"probeFile": dict(probe["probeFile"])}
             if not keep:
                 del p["probeFile"]["sdiff"]
-            yaml.safe_dump(p, open(os.path.join(sdir, "probes", "two.probe"), "w"), sort_keys=False)
+            Path(os.path.join(sdir, "probes", "two.probe")).write_text(yaml.safe_dump(p, sort_keys=False))
             session = {"acquisitionSystem": {"nBits": 16, "nChannels": 10, "samplingRate": 20000},
                        "probes": [{"probeId": 0, "probeFile": "two.probe", "channelOffset": 0}]}
-            yaml.safe_dump(session, open(os.path.join(sdir, "s.yaml"), "w"), sort_keys=False)
+            Path(os.path.join(sdir, "s.yaml")).write_text(yaml.safe_dump(session, sort_keys=False))
             r = subprocess.run(["bash", os.path.join(SCRIPTS, "ndm_setupgroups"), "s"], cwd=sdir, capture_output=True, text=True,
                                env=dict(os.environ, PATH=SCRIPTS + os.pathsep + os.environ.get("PATH", "")))
-            groups = (yaml.safe_load(open(os.path.join(sdir, "s.yaml"))).get("spikeDetection") or {}).get("channelGroups") or []
+            groups = (yaml.safe_load(Path(os.path.join(sdir, "s.yaml")).read_text()).get("spikeDetection") or {}).get("channelGroups") or []
             patterns[name] = (r.returncode, [g.get("sdiffPairs") for g in groups], r.stdout[-300:] + r.stderr[-300:])
         rc, got, log = patterns["with"]
         check("ndm_setupgroups: each new group gets its probe's pattern, the 4-site and the 6-site shank each its own",
@@ -153,7 +155,7 @@ def main():
             files = sorted(glob.glob(os.path.join(LIBRARY, "**", "*.probe"), recursive=True))
             differ, n, made = [], 0, 0
             for f in files:
-                pf = (yaml.safe_load(open(f)) or {}).get("probeFile") or {}
+                pf = (yaml.safe_load(Path(f).read_text()) or {}).get("probeFile") or {}
                 shanks = probe_geometry.shank_positions(pf)
                 for mn, mx, k in RULES:
                     for without in (None, 2):

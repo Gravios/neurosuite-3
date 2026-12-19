@@ -27,6 +27,7 @@ import sys
 import tempfile
 
 import numpy as np
+from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -47,7 +48,7 @@ def compactor():
 
 
 def files(d):
-    return {f: open(os.path.join(d, f), "rb").read() for f in sorted(os.listdir(d))
+    return {f: Path(os.path.join(d, f)).read_bytes() for f in sorted(os.listdir(d))
             if os.path.isfile(os.path.join(d, f)) and not f.endswith((".test", ".json", ".log"))}
 
 

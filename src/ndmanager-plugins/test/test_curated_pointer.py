@@ -25,6 +25,7 @@ import tempfile
 import time
 
 import numpy as np
+from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCRIPTS = os.path.abspath(os.path.join(HERE, "..", "scripts"))
@@ -60,7 +61,7 @@ def run(cmd, d, env=None):
 
 def lineage_entries(d):
     import yaml
-    return yaml.safe_load(open(f"{d}/s.lineage")) or []
+    return yaml.safe_load(Path(f"{d}/s.lineage").read_text()) or []
 
 
 def touch_later(f, after):
@@ -69,7 +70,7 @@ def touch_later(f, after):
 
 
 def gate(d, params, key="n10@r1"):
-    open(f"{d}/n10.params", "w").write("program: ndm_gate\n" + "".join(f"{k}\t{v}\n" for k, v in params.items()))
+    Path(f"{d}/n10.params").write_text("program: ndm_gate\n" + "".join(f"{k}\t{v}\n" for k, v in params.items()))
     env = dict(ENV, NDM_NODE=key, NDM_ROUND="1", NDM_NODE_PARAMS=f"{d}/n10.params", NDM_GATES=f"{d}/s.gates")
     return run(["bash", os.path.join(SCRIPTS, "ndm_gate"), "s-e"], d, env)
 
@@ -81,7 +82,7 @@ def release(d, key="n10@r1"):
 
 def arrival(d, key="n10@r1"):
     t = ""
-    for line in open(f"{d}/s.gates"):
+    for line in Path(f"{d}/s.gates").read_text().splitlines(keepends=True):
         k, st, _, ep = line.rstrip("\n").split("\t")
         if k == key and st == "arrived" and not t:
             t = ep
@@ -89,7 +90,7 @@ def arrival(d, key="n10@r1"):
 
 
 def strip(d, params):
-    open(f"{d}/n11.params", "w").write("program: ndm_stripdat\n" + "".join(f"{k}\t{v}\n" for k, v in params.items()))
+    Path(f"{d}/n11.params").write_text("program: ndm_stripdat\n" + "".join(f"{k}\t{v}\n" for k, v in params.items()))
     env = dict(ENV, NDM_NODE="n11@r1", NDM_ROUND="1", NDM_NODE_PARAMS=f"{d}/n11.params")
     if os.path.exists(f"{d}/s-es1.dat"):
         os.remove(f"{d}/s-es1.dat")
@@ -126,14 +127,15 @@ def lineage_part(d):
     check(out.strip().endswith("s-e.clu.stderiv.1.fc_cluster"), "the pointer outlives a later record of its base", out)
     # an edit after it was recorded: used, with a note
     f = f"{d}/s-e.clu.stderiv.1.fc_cluster"
-    keep = open(f, "rb").read()
-    open(f, "ab").write(b"")
+    keep = Path(f).read_bytes()
+    with open(f, "ab") as fh:                            # opened for append, nothing written
+        fh.write(b"")
     with open(f, "r+b") as fh:
         fh.seek(4)
         fh.write(fh.read(4))
     r, out = run(LIN + ["curated", "s-e", "1"], d)
     check(r.returncode == 0 and "changed since it was recorded" in out, "a pointed .clu edited since: a note", out)
-    open(f, "wb").write(keep)
+    Path(f).write_bytes(keep)
 
 
 def gate_part(d):
@@ -175,7 +177,8 @@ def strip_part(d, x, times):
     base = dict(method="stderiv", subtractionMode="model", inPlace="no", overwrite="true", naming="lineage", autoStrip="false")
     w = np.concatenate([np.arange(t - 10, t + 10) for t in times])
     x0 = x.reshape(-1, 4).astype(np.float64)
-    rms = lambda y: np.sqrt((y[w] ** 2).mean())
+    def rms(y):
+        return np.sqrt((y[w] ** 2).mean())
     _ = PF
     r, out = strip(d, base)
     y = np.fromfile(f"{d}/s-es1.dat", np.int16).reshape(-1, 4).astype(np.float64) if r.returncode == 0 else x0
@@ -212,7 +215,7 @@ def main():
     import test_subtractspikes_pairfit as PF
     with tempfile.TemporaryDirectory() as d:
         x, times, lab, *_ = PF.recording(7, partners=False)
-        open(f"{d}/s.yaml", "w").write(YAML)
+        Path(f"{d}/s.yaml").write_text(YAML)
         x.tofile(f"{d}/s.dat")
         shutil.copyfile(f"{d}/s.dat", f"{d}/s-e.dat")
         run(LIN + ["record", "s-e", "--parent", "s", "--step", "ndm_extractemg", "--code", "e",

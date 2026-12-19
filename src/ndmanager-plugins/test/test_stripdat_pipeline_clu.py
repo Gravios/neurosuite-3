@@ -21,6 +21,7 @@ import sys
 import tempfile
 
 import numpy as np
+from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCRIPTS = os.path.abspath(os.path.join(HERE, "..", "scripts"))
@@ -50,12 +51,12 @@ def check(ok, what, detail=""):
 
 
 def strip(d, params, upstream=None, node=True):
-    open(f"{d}/n11.params", "w").write("program: ndm_stripdat\n" + "".join(f"{k}\t{v}\n" for k, v in params.items()))
+    Path(f"{d}/n11.params").write_text("program: ndm_stripdat\n" + "".join(f"{k}\t{v}\n" for k, v in params.items()))
     env = dict(ENV)
     if node:
         env.update(NDM_NODE="n11@r1", NDM_ROUND="1", NDM_NODE_PARAMS=f"{d}/n11.params")
         if upstream is not None:
-            open(f"{d}/n11.upstream", "w").write(upstream)
+            Path(f"{d}/n11.upstream").write_text(upstream)
             env["NDM_UPSTREAM_PARAMS"] = f"{d}/n11.upstream"
     else:
         env["NDM_NODE_PARAMS"] = f"{d}/n11.params"   # read only for its own program; no NDM_NODE
@@ -74,7 +75,7 @@ def main():
         return 0
     with tempfile.TemporaryDirectory() as d:
         x, times, lab, *_ = PF.recording(7, partners=False)
-        open(f"{d}/s.yaml", "w").write(YAML)
+        Path(f"{d}/s.yaml").write_text(YAML)
         x.tofile(f"{d}/s.dat")
         shutil.copyfile(f"{d}/s.dat", f"{d}/s-e.dat")
         subprocess.run([sys.executable, os.path.join(SCRIPTS, "ndm_lineage"), "record", "s-e", "--parent", "s",
@@ -86,12 +87,13 @@ def main():
         np.stack([x[r - PF.PEAK:r - PF.PEAK + PF.NS] for r in times]).tofile(f"{d}/s-e.spk.stderiv.1")
         np.r_[2, np.ones(times.size)].astype(np.int32).tofile(f"{d}/s-e.clu.stderiv.1")          # over-clustering stand-in
         np.r_[lab.max() + 1, lab].astype(np.int32).tofile(f"{d}/s-e.clu.stderiv.1.fc_cluster")   # the units
-        open(f"{d}/fk-r1.yaml", "w").write("pipeline:\n  - {stage: fiber-cluster, name: cluster, out: fc_cluster}\n")
+        Path(f"{d}/fk-r1.yaml").write_text("pipeline:\n  - {stage: fiber-cluster, name: cluster, out: fc_cluster}\n")
         up = "program: ndm_fiber-kit\nprofile\tcluster\nprofileFile\tfk-r1.yaml\n"
         base = dict(method="stderiv", subtractionMode="model", inPlace="no", overwrite="true", naming="lineage", autoStrip="false")
         w = np.concatenate([np.arange(t - 10, t + 10) for t in times])
         x0 = x.reshape(-1, 4).astype(np.float64)
-        rms = lambda y: np.sqrt((y[w] ** 2).mean())
+        def rms(y):
+            return np.sqrt((y[w] ** 2).mean())
 
         r, out = strip(d, base, up)
         y = np.fromfile(f"{d}/s-es1.dat", np.int16).reshape(-1, 4).astype(np.float64) if r.returncode == 0 else x0
@@ -107,7 +109,7 @@ def main():
         r, out = strip(d, base, None)
         check(r.returncode != 0 and "has stages: fc_cluster" in out and not os.path.exists(f"{d}/s-es1.dat"),
               "no fiber-kit step before it, stages on disk, no cluStage: stops and lists them", out[-600:])
-        open(f"{d}/fk-r2.yaml", "w").write("pipeline:\n  - {stage: fiber-rounds, name: rounds}\n")
+        Path(f"{d}/fk-r2.yaml").write_text("pipeline:\n  - {stage: fiber-rounds, name: rounds}\n")
         r, out = strip(d, base, "program: ndm_fiber-kit\nprofileFile\tfk-r2.yaml\n")
         check(r.returncode != 0 and "has stages: fc_cluster" in out,
               "a profile whose last entry names no out: gives no stage: stops", out[-600:])

@@ -77,6 +77,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 """
 
 from __future__ import annotations
+from dataclasses import dataclass
 import argparse
 import os
 import shutil
@@ -579,8 +580,6 @@ def process_group(session:               str,
 # ─────────────────────────────────────────────────────────────────────────────
 # Multiprocessing worker (module-level so it's picklable for spawn)
 # ─────────────────────────────────────────────────────────────────────────────
-
-from dataclasses import dataclass
 
 @dataclass
 class _GroupJob:

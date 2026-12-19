@@ -65,7 +65,6 @@ import json
 import math
 import sys
 from collections import defaultdict
-from pathlib import Path
 
 import numpy as np
 import yaml
@@ -166,9 +165,8 @@ def load_log(path, min_quality, max_l_ratio, min_isolation, min_spikes):
             continue
 
         # Quality gate: if there's a quality annotation, filter on it
-        if sid in quality_map and aidx in quality_map[sid]:
-            if quality_map[sid][aidx] < min_quality:
-                continue
+        if sid in quality_map and aidx in quality_map[sid] and quality_map[sid][aidx] < min_quality:
+            continue
 
         n_spikes = ev.get("n_spikes", 0)
         if n_spikes < min_spikes:
@@ -287,7 +285,7 @@ def cluster_type_taxonomy(clusters, n_types=3):
                 centres[k] = Xn[mask].mean(axis=0)
 
     # Build per-type statistics
-    type_names = ["unknown"] * n_types
+    ["unknown"] * n_types
     types = []
     for k in range(n_types):
         mask = labels == k
@@ -585,7 +583,7 @@ def main():
     print(f"  MaxClusters  <- {int(round(_pct(all_counts, 95))) + 1}")
     print(f"  MergeThresh  <- {merge_thresh_median:.1f}  (chi2 at median d_eff={d_eff_median:.1f})")
     print(f"  PenaltyMix   <- {penalty_mix:.3f}")
-    print(f"  AdaptiveMerge = 1  (per-pair d_eff threshold — no prior needed for this)")
+    print("  AdaptiveMerge = 1  (per-pair d_eff threshold — no prior needed for this)")
     print()
     print("The adaptive merge threshold is the most impactful change.")
     print("It requires no prior file: KiloKlustaKwik computes d_eff from each")

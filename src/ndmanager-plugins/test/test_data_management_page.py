@@ -26,6 +26,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCRIPTS = os.path.abspath(os.path.join(HERE, "..", "scripts"))
@@ -60,20 +61,23 @@ def main():
                    PATH=os.pathsep.join([SCRIPTS, os.environ.get("PATH", "")]))
         s = os.path.join(d, "rat01")
         os.mkdir(s)
-        open(os.path.join(s, "rat01.yaml"), "w").write(YAML)
-        open(os.path.join(s, "rat01.dat"), "w").write("x")
+        Path(os.path.join(s, "rat01.yaml")).write_text(YAML)
+        Path(os.path.join(s, "rat01.dat")).write_text("x")
         for g in (1, 2):
             for f in GROUP_FILES:
-                open(os.path.join(s, f"rat01.{f}.{g}"), "w").write("x")
+                Path(os.path.join(s, f"rat01.{f}.{g}")).write_text("x")
 
         def page(*actions, env=env):
             r = subprocess.run([nd, "--data-management", "rat01.yaml", *actions], capture_output=True, text=True,
                                env=env, cwd=s, timeout=180)
             return r.returncode, r.stdout
 
-        flat = lambda: sorted(f for f in os.listdir(s) if f.startswith("rat01.") and f[-1] in "12")
-        nested = lambda: sorted(os.path.relpath(os.path.join(r, f), s) for r, _, fs in os.walk(os.path.join(s, "units")) for f in fs)
-        key = lambda: "databank:" in open(os.path.join(s, "rat01.yaml")).read()
+        def flat():
+            return sorted(f for f in os.listdir(s) if f.startswith("rat01.") and f[-1] in "12")
+        def nested():
+            return sorted(os.path.relpath(os.path.join(r, f), s) for r, _, fs in os.walk(os.path.join(s, "units")) for f in fs)
+        def key():
+            return "databank:" in Path(os.path.join(s, "rat01.yaml")).read_text()
 
         rc, out = page()
         check("a session without the key is shown as flat, each group with its file count",
@@ -94,7 +98,7 @@ def main():
         # a refusal: a file already where one would go
         dest = os.path.join(s, "units", "probe_0001", "spk_group_0001")
         os.makedirs(dest, exist_ok=True)
-        open(os.path.join(dest, "rat01.clu.stderiv.1"), "w").write("other")
+        Path(os.path.join(dest, "rat01.clu.stderiv.1")).write_text("other")
         rc, out = page("migrate:units")
         check("a refusal is shown: a file already at a destination, nothing moved, exit 2",
               rc == 2 and len(flat()) == 8 and "rat01.clu.stderiv.1" in out and out.rstrip().endswith("layout: flat"), out)

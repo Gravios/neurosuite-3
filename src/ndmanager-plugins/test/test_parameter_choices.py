@@ -24,6 +24,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
@@ -67,10 +68,10 @@ def main():
     d = found["ndm_stripdat"]["subtractionMode"]["describe"]
     check("parameter_choices.yaml describes each subtractionMode value",
           set(d) == {"raw", "model", "knn", "botm"} and all(d.values()), str(d))
-    inc = open(os.path.join(ROOT, "src", "ndmanager", "src", "parameterchoices.inc"), encoding="utf-8").read()
+    inc = Path(os.path.join(ROOT, "src", "ndmanager", "src", "parameterchoices.inc")).read_text(encoding="utf-8")
     check("the generated .inc carries the descriptions",
           '{ "knn", "each spike\'s template is the median' in inc, inc[:400])
-    about = open(os.path.join(ROOT, "src", "ndmanager", "src", "programabout.inc"), encoding="utf-8").read()
+    about = Path(os.path.join(ROOT, "src", "ndmanager", "src", "programabout.inc")).read_text(encoding="utf-8")
     check("programabout.inc has each plugin's opening paragraph (ndm_hipass)",
           '{ "ndm_hipass", "High-pass filter a .dat file' in about, about[:400])
     bad = pch.problems({"ndm_x": {"p": {"values": [], "from": ["a;b"], "about": ""}}}, {"ndm_x": ["q"]})
@@ -86,10 +87,10 @@ def main():
         fake, nofk, steps = (os.path.join(d, x) for x in ("fake", "nofk", "steps"))
         for x in (fake, nofk, steps):
             os.mkdir(x)
-        open(os.path.join(fake, "fk"), "w").write(FAKE_FK)
+        Path(os.path.join(fake, "fk")).write_text(FAKE_FK)
         os.chmod(os.path.join(fake, "fk"), 0o755)
         for name in ("ndm_hipass", "ndm_fiber-kit"):
-            open(os.path.join(steps, name), "w").write(STEP)
+            Path(os.path.join(steps, name)).write_text(STEP)
             os.chmod(os.path.join(steps, name), 0o755)
         # PATH without any fk: the system directories only, and the steps
         bare = os.pathsep.join([steps, SCRIPTS, "/usr/bin", "/bin"])
@@ -99,13 +100,13 @@ def main():
             count[0] += 1
             s = os.path.join(d, "s%d" % count[0], "rat01")
             os.makedirs(s)
-            open(os.path.join(s, "rat01.yaml"), "w").write(YAML)
-            open(os.path.join(s, "rat01.ndm.default.pipeline"), "w").write(PIPELINE)
+            Path(os.path.join(s, "rat01.yaml")).write_text(YAML)
+            Path(os.path.join(s, "rat01.ndm.default.pipeline")).write_text(PIPELINE)
             out = os.path.join(s, "saved.pipeline")
             r = subprocess.run([nd, "--pipeline-links", "rat01.ndm.default.pipeline", *ops, "save:" + out],
                                capture_output=True, text=True, cwd=s, timeout=240,
                                env=dict(os.environ, QT_QPA_PLATFORM="offscreen", HOME=d, PATH=path, **(env or {})))
-            text = open(out).read() if os.path.exists(out) else ""
+            text = Path(out).read_text() if os.path.exists(out) else ""
             m = re.search(r"type: ndm_fiber-kit.*?profile: '?([^'\n]*)'?\n", text, re.S)
             return {"rc": r.returncode, "out": r.stdout + r.stderr, "profile": m.group(1) if m else None,
                     "choices": [x[9:] for x in r.stdout.splitlines() if x.startswith("choices: ")]}

@@ -3,7 +3,7 @@ End-to-end test: build a 3-group session where 2 groups have real units
 and 1 is noise-only, run process_estimatedrift, verify the .drift YAML
 contains a probe-level 'drift' entry combining the 2 healthy groups.
 """
-import os, sys, tempfile, subprocess, struct, yaml, math
+import os, sys, tempfile, subprocess, struct, yaml
 import numpy as np
 
 HERE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -107,7 +107,7 @@ def run():
             doc = yaml.safe_load(f)
         probes = doc["drift"]["probes"]
         if not probes:
-            print(f"  ✗ no probes in .drift")
+            print("  ✗ no probes in .drift")
             print(f"     stderr: {r.stderr[:400]}")
             return 1
 
@@ -116,7 +116,7 @@ def run():
         # Per-probe drift trace check
         avg = probe.get("drift")
         if not avg:
-            print(f"  ✗ no probe.drift entry")
+            print("  ✗ no probe.drift entry")
             print(f"     probe keys: {list(probe.keys())}")
             print(f"     stderr (last 800): {r.stderr[-800:]}")
             return 1

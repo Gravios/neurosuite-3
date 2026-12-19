@@ -50,7 +50,6 @@ USAGE:
 
 import argparse
 import csv
-import json
 import sys
 from pathlib import Path
 
@@ -196,7 +195,7 @@ def drift_coherence_outlier_mask(pair_data, k_mad):
         by_transition.setdefault(key, []).append(k)
 
     outliers = set()
-    for trans_key, idx_list in by_transition.items():
+    for _trans_key, idx_list in by_transition.items():
         if len(idx_list) < 3:
             continue   # too few peers for a reliable median
         drifts = np.array([pair_data[k]["drift_um"] for k in idx_list])
@@ -235,16 +234,10 @@ def score_pair(i, j, *, M3, P, S_peak, ids, nspikes_idx, ch_dom, y_um,
 
     α_signal = α[signal_mask]
     alpha_all_pos = bool(np.all(α_signal > 0))
-    if α_signal.min() > 0:
-        spread = float(α_signal.max() / α_signal.min())
-    else:
-        spread = float("inf")
+    spread = float(α_signal.max() / α_signal.min()) if α_signal.min() > 0 else float("inf")
 
     # Smoothness needs ≥3 signal channels to define a spatial profile.
-    if n_signal >= 3:
-        smooth = smoothness_metric(α[signal_mask], y_um[signal_mask])
-    else:
-        smooth = 0.0  # too sparse to test — don't penalise
+    smooth = smoothness_metric(α[signal_mask], y_um[signal_mask]) if n_signal >= 3 else 0.0  # sparse: no penalty
 
     # Per-channel std ratio at peak sample — empirical variance bound.
     # Same biological unit at similar drift positions = similar SNR floor
@@ -518,11 +511,10 @@ def main():
         print(f"  time stats: recording span {rec_span:.0f} s, "
               f"median cluster range {float(np.median(t_max - t_min)):.0f} s")
     else:
-        print(f"  WARNING: no time stats in NPZ (older version) — "
-              f"temporal-overlap criterion DISABLED")
+        print("  WARNING: no time stats in NPZ (older version) — "
+              "temporal-overlap criterion DISABLED")
 
     # Geometry (x_um, y_um) or fallback
-    x_um = d["x_um"] if "x_um" in d.files else np.full(C, np.nan, np.float32)
     y_um = d["y_um"] if "y_um" in d.files else np.full(C, np.nan, np.float32)
     geometry_available = not np.any(np.isnan(y_um))
     if geometry_available:
@@ -530,17 +522,15 @@ def main():
               f"(probe geometry from NPZ)")
     elif args.y_spacing is not None:
         y_um = (np.arange(C) * args.y_spacing).astype(np.float32)
-        x_um = np.zeros(C, dtype=np.float32)
         print(f"  geometry: --y-spacing {args.y_spacing} µm fallback "
               f"(NPZ had NaN coords)")
     else:
         # last resort: use channel index, warn user
         y_um = np.arange(C, dtype=np.float32)
-        x_um = np.zeros(C, dtype=np.float32)
-        print(f"  WARNING: no geometry in NPZ and --y-spacing not given.  "
-              f"Using channel index as y proxy — geometry-aware tests "
-              f"(smoothness, centroid drift) will be qualitatively right "
-              f"but absolute thresholds may need rescaling.")
+        print("  WARNING: no geometry in NPZ and --y-spacing not given.  "
+              "Using channel index as y proxy — geometry-aware tests "
+              "(smoothness, centroid drift) will be qualitatively right "
+              "but absolute thresholds may need rescaling.")
 
     # Filter to well-isolated, reasonably-sized clusters.  Two passes:
     # (1) basic — id, nspikes, ptp; (2) per-cluster CV filter — reject
@@ -702,12 +692,12 @@ def main():
     # pair_lookup with AUTO tier.  Missing pairs (cosW < candidate_cosw)
     # are treated as failed — they were never auto-accepted.
     if args.require_complete_link:
-        print(f"  complete-link verification of proposed merge groups...")
+        print("  complete-link verification of proposed merge groups...")
     groups = uf.groups()
     remap = {c: c for c in all_cids}
     valid_groups = []
     rejected_groups = []
-    for root, members in groups.items():
+    for _root, members in groups.items():
         if len(members) < 2:
             continue
         if not args.require_complete_link:
@@ -797,17 +787,17 @@ def main():
     if rejected_groups:
         print(f"  REJECTED: {n_rejected} proposed groups containing "
               f"{n_rejected_members} clusters had NO recoverable clique")
-        print(f"           (each rejected cluster KEEPS its original ID)")
+        print("           (each rejected cluster KEEPS its original ID)")
     # Show valid merges
     valid_summary = sorted([(min(g), len(g), sorted(g)) for g in valid_groups])
-    for label, sz, members in valid_summary[:20]:
+    for label, _sz, members in valid_summary[:20]:
         print(f"    {label} ← {members}    (complete-link)")
     if len(valid_summary) > 20:
         print(f"    ... and {len(valid_summary) - 20} more complete-link merges")
     # Show recovered cliques — note how big the rejected parent was
     if recovered_groups:
         recovered_groups.sort(key=lambda x: -len(x[0]))
-        print(f"\n  Recovered cliques (sub-clique extracted from rejected groups):")
+        print("\n  Recovered cliques (sub-clique extracted from rejected groups):")
         for clique, parent_size in recovered_groups[:15]:
             print(f"    {min(clique)} ← {clique}    "
                   f"(clique from {parent_size}-cluster rejected group)")
@@ -816,7 +806,7 @@ def main():
     # Show a few still-rejected groups so user can inspect in CSV
     if rejected_groups:
         rejected_groups.sort(key=lambda x: -len(x[0]))
-        print(f"\n  Top still-rejected groups (no usable clique found):")
+        print("\n  Top still-rejected groups (no usable clique found):")
         for members, bad in rejected_groups[:5]:
             example = bad[0]
             print(f"    {len(members):>4d} clusters proposed (root={min(members)}): "
@@ -853,7 +843,7 @@ def main():
         pair_data.sort(key=lambda p: (p["tier"] != "AUTO_DRIFT",
                                        p["tier"] != "AUTO_OVERSPLIT",
                                        -p["_rank_score"]))
-        fieldnames = [k for k in pair_data[0].keys() if not k.startswith("_")] \
+        fieldnames = [k for k in pair_data[0] if not k.startswith("_")] \
             if pair_data else []
         with open(out_csv, "w", newline="") as f:
             if fieldnames:

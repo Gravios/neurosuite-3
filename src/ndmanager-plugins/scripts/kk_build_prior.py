@@ -301,9 +301,8 @@ def load_log(path, min_quality, max_l_ratio, min_isolation, min_spikes):
             continue
 
         # Quality gate: if there's a quality annotation, filter on it
-        if sid in quality_map and aidx in quality_map[sid]:
-            if quality_map[sid][aidx] < min_quality:
-                continue
+        if sid in quality_map and aidx in quality_map[sid] and quality_map[sid][aidx] < min_quality:
+            continue
 
         n_spikes = ev.get("n_spikes", 0)
         if n_spikes < min_spikes:

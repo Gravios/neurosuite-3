@@ -21,6 +21,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
@@ -37,20 +38,21 @@ def check(what, ok, detail=""):
 
 
 def catalog():
-    text = open(os.path.join(SRC, "parametercatalog.inc"), encoding="utf-8").read()
+    text = Path(os.path.join(SRC, "parametercatalog.inc")).read_text(encoding="utf-8")
     return {(m.group(1), m.group(2)): m.group(3) for m in re.finditer(
         r'\{ "([\w-]+)", "([\w.]+)", "(?:[^"\\]|\\.)*", "\w+", (?:true|false),\s*"((?:[^"\\]|\\.)*)" \}', text)}
 
 
 def palette():
-    text = open(os.path.join(SRC, "pipelinescriptdefs.inc"), encoding="utf-8").read()
+    text = Path(os.path.join(SRC, "pipelinescriptdefs.inc")).read_text(encoding="utf-8")
     return [(m.group(1), n) for m in re.finditer(r'^\{ "([\w-]+)", .*?(?=^\{ "|\Z)', text, re.S | re.M)
             for n in re.findall(r'\{\s*"([\w.]+)", "[^"]*", "(?:Optional|Mandatory)"', m.group(0))]
 
 
 def main():
     cat, pal = catalog(), palette()
-    missing = lambda c: [f"{p}.{n}" for p, n in pal if not c.get((p, n))]
+    def missing(c):
+        return [f"{p}.{n}" for p, n in pal if not c.get((p, n))]
     check(f"every parameter of the palette has a help section ({len(pal)} parameters)",
           len(pal) > 300 and not missing(cat), missing(cat)[:20])
     less = dict(cat)
@@ -70,7 +72,7 @@ def main():
     with tempfile.TemporaryDirectory() as d:
         env = dict(os.environ, QT_QPA_PLATFORM="offscreen", HOME=d)
         src = os.path.join(d, "in.pipeline")
-        open(src, "w").write(graph)
+        Path(src).write_text(graph)
 
         def tip(*what):
             r = subprocess.run([nd, "--pipeline-links", src, *[f"help:{w}" for w in what]], capture_output=True,

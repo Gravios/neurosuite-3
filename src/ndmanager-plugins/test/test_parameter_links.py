@@ -34,6 +34,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
@@ -118,7 +119,7 @@ loops: []
 
 def defaults():
     """{plugin: {parameter: the value a new node starts with}}, as generated."""
-    text = open(os.path.join(ROOT, "src", "ndmanager", "src", "pipelinescriptdefs.inc"), encoding="utf-8").read()
+    text = Path(os.path.join(ROOT, "src", "ndmanager", "src", "pipelinescriptdefs.inc")).read_text(encoding="utf-8")
     out = {}
     for m in re.finditer(r'^\{ "([\w-]+)", "[^"]*", "[^"]*", "\w*", "\w*",(.*?)(?=^\{ "|\Z)', text, re.S | re.M):
         out[m.group(1)] = dict(re.findall(r'\{\s*"(\w+)", "([^"]*)", "(?:Optional|Mandatory)"', m.group(2)))
@@ -165,7 +166,8 @@ def main():
 
     # resolve(), by hand
     exp_two = expected(TWO, links, dflt)
-    has = lambda lines, line: line in lines
+    def has(lines, line):
+        return line in lines
     check("a PCA follows the extraction before it; one with another value differs",
           has(exp_two, "n7 ndm_pca method=standard follows n5")
           and has(exp_two, "n8 ndm_pca method=standard differs n6 (stderiv_C5)"), exp_two)
@@ -195,7 +197,7 @@ def main():
 
         def tab(text, *edits):
             src = os.path.join(d, "in.pipeline")
-            open(src, "w").write(text)
+            Path(src).write_text(text)
             r = subprocess.run([nd, "--pipeline-links", src, *edits], capture_output=True, text=True,
                                env=env, timeout=120)
             lines = r.stdout.splitlines()
@@ -259,13 +261,13 @@ def main():
         tab(TWO, "save:" + a)
         subprocess.run([nd, "--pipeline-links", a, "save:" + b], capture_output=True, env=env, timeout=120)
         check("loading and saving alone changes no parameter",
-              os.path.isfile(a) and open(a).read() == open(b).read()
-              and "method: 'stderiv_C5'" in open(a).read() and open(a).read().count("method:") == 2,
-              open(a).read() if os.path.isfile(a) else "no file")
+              os.path.isfile(a) and Path(a).read_text() == Path(b).read_text()
+              and "method: 'stderiv_C5'" in Path(a).read_text() and Path(a).read_text().count("method:") == 2,
+              Path(a).read_text() if os.path.isfile(a) else "no file")
         tab(TWO, "set:n5.method=sdiff", "save:" + c)
         check("NEGATIVE CONTROL: after an edit the saved file holds the followed values",
-              os.path.isfile(c) and open(c).read() != open(a).read() and open(c).read().count("method: 'sdiff'") == 4,
-              open(c).read() if os.path.isfile(c) else "no file")
+              os.path.isfile(c) and Path(c).read_text() != Path(a).read_text() and Path(c).read_text().count("method: 'sdiff'") == 4,
+              Path(c).read_text() if os.path.isfile(c) else "no file")
 
     print("OK (0 failures)" if not fails else f"FAILED ({fails} failures)")
     return 1 if fails else 0

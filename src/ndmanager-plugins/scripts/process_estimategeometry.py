@@ -747,7 +747,7 @@ def run(a) -> int:
         P, stress = embed(diss, n, a.wire_diameter_um, a.layout, rng, restarts=a.restarts)
         # ── bootstrap ──
         reps, nn_count = [], np.zeros((n, n))
-        for b in range(a.n_bootstrap):
+        for _b in range(a.n_bootstrap):
             idx = rng.integers(0, nseg, nseg)
             fb = accs[g].features(idx)
             try:
@@ -830,7 +830,7 @@ def unattached_estimate(session: str, chans: list[int]) -> str | None:
             continue
         for info in (pr.get("estimate") or {}).values():
             if set((info or {}).get("channels") or []) | set((info or {}).get("flatChannelsLeftOut") or []) \
-                    == set(int(c) for c in chans):
+                    == {int(c) for c in chans}:
                 return f
     return None
 

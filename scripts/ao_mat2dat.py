@@ -46,7 +46,6 @@ Notes:
 """
 
 import argparse
-import os
 import sys
 import time
 from pathlib import Path
@@ -67,7 +66,7 @@ def _hdf5_scalar(val):
 
 def discover_channels(f: h5py.File) -> list[str]:
     """Return sorted list of CRAW_* dataset names present in the file."""
-    keys = [k for k in f.keys() if k.startswith('CRAW_') and not k.endswith(('_KHz', '_KHz_Orig',
+    keys = [k for k in f if k.startswith('CRAW_') and not k.endswith(('_KHz', '_KHz_Orig',
              '_BitResolution', '_Gain', '_TimeBegin', '_TimeEnd'))]
     return sorted(keys, key=lambda s: int(s.split('_')[1]))
 
@@ -125,7 +124,7 @@ def parse_topology(spec: str, n_channels: int) -> list[tuple[list[int], str]]:
             raise ValueError(
                 f'Invalid topology token "{token}". '
                 'Expected format FIRST-LAST:SIZE, e.g. "1-16:16" or "17-32:4".'
-            )
+            ) from None
         ch_range = list(range(first - 1, last))  # convert to 0-based
         if any(c >= n_channels or c < 0 for c in ch_range):
             raise ValueError(
@@ -259,7 +258,7 @@ def main():
 
         if len(set(n_samples_list)) != 1:
             print('WARNING: channels have different lengths:',
-                  {n: c for n, c in zip(sel_names, n_samples_list)})
+                  dict(zip(sel_names, n_samples_list)))
             n_samples = min(n_samples_list)
             print(f'  → using min = {n_samples}')
         else:

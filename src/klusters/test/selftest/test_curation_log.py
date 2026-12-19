@@ -66,7 +66,7 @@ def last(lines):
     """The decision per (action_idx, phase/detail, cluster): a Save writes final:false lines that
     close() writes again."""
     out = {}
-    for i, o in enumerate(lines):
+    for _i, o in enumerate(lines):
         if "action" not in o:
             continue
         key = (o["action_idx"], o.get("event", o.get("phase")), o.get("cluster", o.get("cluster_a", -1)), o.get("edit", ""))
@@ -115,7 +115,7 @@ def main():
     check(opened.get("auto_realign_after_merge") is True and "auto_renumber_after_merge" in opened
           and opened.get("considered_min_dwell_s") == 2.0 and opened.get("hierarchical") is False,
           "SESSION_OPEN: what Klusters does by itself after a merge, the dwell, flat session", opened)
-    acts = [o for o in L]
+    acts = list(L)
     check(acts and all("trigger" in o for o in acts), "every action line carries a trigger")
 
     realigns = sorted({(o["action_idx"], o["trigger"]) for o in acts if o["action"] == "REALIGN"})
@@ -234,7 +234,8 @@ def main():
             with open(f"{base}.{kind}.{METHOD}.1", "wb") as fh:
                 np.array([hdr], np.int32).tofile(fh)
                 ids.astype(np.int32).tofile(fh)
-        H = lambda **k: {"hierarchy": k}
+        def H(**k):
+            return {"hierarchy": k}
         steps = [{"curationLog": {"consideredDwell": 0.5}}, {"select": [2]},
                  H(showChildren=[20000, 20001]), {"wait": 900}, H(showChildren=[20002]),      # looked at, left
                  H(showChildren=[20002, 20003]), {"wait": 900}, H(mergeChildren=[20002, 20003]),

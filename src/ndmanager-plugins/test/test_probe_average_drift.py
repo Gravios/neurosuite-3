@@ -9,8 +9,7 @@ End-to-end tests for the probe-level averaged drift trace path.
   5. Weighted mean math is correct (heavier shank pulls the average).
   6. Drift-below-threshold ergonomic message appears for stable probe.
 """
-import os, sys, tempfile, subprocess, struct, yaml, math
-import numpy as np
+import os, sys, tempfile, subprocess, yaml, math
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PLUGIN_DIR = os.path.normpath(os.path.join(HERE, "..", "scripts"))

@@ -142,10 +142,7 @@ def parse_flags(entry: dict) -> list[str]:
     - The pip libclang package has no bundled headers; inject system clang builtins.
     - GCC's implicit C++ stdlib headers must be made explicit for clang.
     """
-    if 'arguments' in entry:
-        tokens = list(entry['arguments'])
-    else:
-        tokens = shlex.split(entry['command'])
+    tokens = list(entry['arguments']) if 'arguments' in entry else shlex.split(entry['command'])
 
     result: list[str] = []
     i = 1                               # skip compiler executable
@@ -293,13 +290,12 @@ def find_methods(tu: ci.TranslationUnit, cls: str, name: str) -> list[ci.Cursor]
     found: list[ci.Cursor] = []
 
     def walk(node: ci.Cursor) -> None:
-        if node.kind in (ci.CursorKind.CLASS_DECL, ci.CursorKind.STRUCT_DECL):
-            if node.spelling == cls:
-                found.extend(
-                    c for c in node.get_children()
-                    if c.kind == ci.CursorKind.CXX_METHOD and c.spelling == name
-                )
-                return           # found the class; stop recursing into siblings
+        if node.kind in (ci.CursorKind.CLASS_DECL, ci.CursorKind.STRUCT_DECL) and node.spelling == cls:
+            found.extend(
+                c for c in node.get_children()
+                if c.kind == ci.CursorKind.CXX_METHOD and c.spelling == name
+            )
+            return           # found the class; stop recursing into siblings
         for c in node.get_children():
             walk(c)
 
@@ -362,9 +358,8 @@ def process_connect(
         preceding: Optional[ci.Cursor] = None
         for ac in args:
             ac_end = ac.extent.end.offset
-            if ac_end <= a_start:
-                if preceding is None or ac_end > preceding.extent.end.offset:
-                    preceding = ac
+            if ac_end <= a_start and (preceding is None or ac_end > preceding.extent.end.offset):
+                preceding = ac
 
         # ── Resolve the class owning this signal/slot ──────────────────────
         cls: Optional[str] = None
@@ -483,8 +478,7 @@ def process_file(
     # suppress ALL reps in that group — a partial PMF+string connect is
     # illegal and will fail to compile.
     min_rank = _CONF_RANK[min_confidence]
-    unique: list[Rep] = []
-    for call_start, reps in deduped_groups:
+    for _call_start, reps in deduped_groups:
         has_low = any(_CONF_RANK[r.confidence] < min_rank or r.original == r.new_text
                       for r in reps)
         if has_low:
@@ -559,7 +553,7 @@ def main() -> None:
             rel = path
 
         all_reps = sorted(res.applied + res.skipped, key=lambda r: r.abs_start)
-        applied_set = set(id(r) for r in res.applied)
+        applied_set = {id(r) for r in res.applied}
         print(f'\n  {rel}  ({na} converted, {ns} skipped)')
         for r in all_reps:
             if id(r) in applied_set:
@@ -577,7 +571,7 @@ def main() -> None:
     print(f'  Converts {action:<20}: {total_applied}')
     print(f'  Skipped                      : {total_skipped}')
     if not args.apply and total_applied:
-        print(f'\n  Re-run with --apply to write changes.')
+        print('\n  Re-run with --apply to write changes.')
 
 
 if __name__ == '__main__':

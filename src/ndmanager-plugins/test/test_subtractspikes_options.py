@@ -29,6 +29,7 @@ import sys
 import tempfile
 
 import numpy as np
+from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -60,7 +61,7 @@ def run(d, out, specs, *flags):
 def pairs_rows(path):
     if not os.path.exists(path):
         return None
-    return [ln.rstrip("\n").split("\t") for ln in open(path) if not ln.startswith(("#", "group"))]
+    return [ln.rstrip("\n").split("\t") for ln in Path(path).read_text().splitlines(keepends=True) if not ln.startswith(("#", "group"))]
 
 
 def load_script():
@@ -173,13 +174,13 @@ def main():
         x.tofile(f"{d}/s.dat")
         spec = write_group(d, x, times, lab)
         rc, _ = run(d, "copy.dat", [spec])
-        same = open(f"{d}/s.dat", "rb").read() == x.tobytes()
+        same = Path(f"{d}/s.dat").read_bytes() == x.tobytes()
         check(rc == 0 and same, "NEGATIVE CONTROL: without --in-place the input is unchanged")
         x.tofile(f"{d}/w.dat")
         p = subprocess.run([sys.executable, SCRIPT, "-n", str(PF.NCH), "-s", str(PF.SR), "--in-place",
                             f"{d}/w.dat", f"{d}/w2.dat", spec], capture_output=True, text=True)
         ok = (p.returncode == 0 and not os.path.exists(f"{d}/w.dat") and not os.path.exists(f"{d}/w2.dat.partial")
-              and open(f"{d}/w2.dat", "rb").read() == open(f"{d}/copy.dat", "rb").read())
+              and Path(f"{d}/w2.dat").read_bytes() == Path(f"{d}/copy.dat").read_bytes())
         check(ok, "--in-place: w.dat became w2.dat, byte for byte the copy's output, no .partial left")
         x.tofile(f"{d}/w.dat")
         p = subprocess.run([sys.executable, SCRIPT, "-n", str(PF.NCH), "--in-place",

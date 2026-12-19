@@ -44,7 +44,7 @@ def main():
                 continue
             ok = (not r["childScope"] and sorted(r["shown"]) == want and sorted(r["parentSelection"]) == want and r["childSelection"] == [])
             print(("  ok:   " if ok else "  FAIL: ") + f"{what}: the parent view shows {want}, no child is selected"
-                  + ("" if ok else f"\n        {dict((k, r[k]) for k in ('childScope', 'shown', 'parentSelection', 'childSelection'))}"))
+                  + ("" if ok else f"\n        { {k: r[k] for k in ('childScope', 'shown', 'parentSelection', 'childSelection')} }"))
             fails += not ok
     print(f"test_child_view_matrix_click: {'PASS' if not fails else 'FAIL'} ({fails} failed)")
     return 1 if fails else 0

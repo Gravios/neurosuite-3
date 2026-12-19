@@ -26,7 +26,6 @@ child labelling to restore.
      level and the merge could not be reached), and the log writes all three moves bad.
 Also: Ctrl+Z with nothing to undo flips no log entry.
 """
-import json
 import os
 import sys
 import tempfile

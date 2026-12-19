@@ -25,6 +25,7 @@ import sys
 import tempfile
 
 import numpy as np
+from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCRIPTS = os.path.abspath(os.path.join(HERE, "..", "scripts"))
@@ -87,7 +88,7 @@ def main():
     print("grammar")
     with tempfile.TemporaryDirectory() as d:
         for n in ("rat01", "sirotaA-jg-000005-20120316"):
-            open(f"{d}/{n}.yaml", "w").write("{}\n")
+            Path(f"{d}/{n}.yaml").write_text("{}\n")
         cases = {"rat01": "rat01", "rat01-e": "rat01 e", "rat01-es1": "rat01 e s1",
                  "rat01-es1s2": "rat01 e s1 s2", "rat01-s1": "rat01 s1",
                  "sirotaA-jg-000005-20120316": "sirotaA-jg-000005-20120316",
@@ -108,11 +109,11 @@ def main():
         check(rc == 1 and "not name=value" in err and "Traceback" not in err,
               "record --param without '=': refused with a message", err)
         os.makedirs(f"{d}/sub")
-        open(f"{d}/rat01.clu.1", "w").write("1\n")
+        Path(f"{d}/rat01.clu.1").write_text("1\n")
         rc, _, err = lin("record", "../rat01-e", "--parent", "../rat01", "--step", "x", "--code", "e",
                          "--input", "../rat01.clu.1", "--param", "method=a", cwd=f"{d}/sub")
         import yaml
-        ent = [e for e in yaml.safe_load(open(f"{d}/rat01.lineage")) if e["base"] == "rat01-e"]
+        ent = [e for e in yaml.safe_load(Path(f"{d}/rat01.lineage").read_text()) if e["base"] == "rat01-e"]
         check(rc == 0 and ent and list(ent[-1]["inputs"]) == ["rat01.clu.1"],
               "record from another directory: the input is named relative to the session",
               err + str(ent and ent[-1]["inputs"]))
@@ -120,7 +121,7 @@ def main():
     print("ndm_stripdat over two rounds")
     with tempfile.TemporaryDirectory() as d:
         x, times, lab, host, plag, pcl = PF.recording(11)
-        open(f"{d}/s.yaml", "w").write(YAML)
+        Path(f"{d}/s.yaml").write_text(YAML)
         x.tofile(f"{d}/s.dat")
         # the EMG step, stood in for by a copy (recorded with the command that makes it)
         shutil.copyfile(f"{d}/s.dat", f"{d}/s-e.dat")
@@ -134,17 +135,17 @@ def main():
                               "-s", "32552", "--subtraction-mode", "model", "--botm-ridge", "1e-3",
                               f"{d}/s-e.dat", f"{d}/ref.x", f"{d}/s-e.res.1:{d}/s-e.spk.1:{d}/s-e.clu.1:0,1,2,3:42:20:-:-"],
                              capture_output=True, text=True)
-        ref1 = open(f"{d}/ref.x", "rb").read()
+        ref1 = Path(f"{d}/ref.x").read_bytes()
         os.remove(f"{d}/ref.x")
-        open(f"{d}/s-e.fil", "w").write("round 1's filtered signal")
+        Path(f"{d}/s-e.fil").write_text("round 1's filtered signal")
         r = stripdat(d, "s-e")
-        out1_ok = os.path.exists(f"{d}/s-es1.dat") and open(f"{d}/s-es1.dat", "rb").read() == ref1
+        out1_ok = os.path.exists(f"{d}/s-es1.dat") and Path(f"{d}/s-es1.dat").read_bytes() == ref1
         check(r.returncode == 0 and ref.returncode == 0 and out1_ok and not os.path.exists(f"{d}/s-e.dat"),
               "round 1: s-e.dat became s-es1.dat in place, byte for byte the copying output",
               r.stdout[-800:] + r.stderr[-800:])
         check(dats(d) == ["s-es1.dat", "s.dat"], f"two recordings on disk: {dats(d)}")
         import yaml
-        e1 = [e for e in yaml.safe_load(open(f"{d}/s.lineage")) if e["base"] == "s-es1"][-1]
+        e1 = [e for e in yaml.safe_load(Path(f"{d}/s.lineage").read_text()) if e["base"] == "s-es1"][-1]
         check(not os.path.exists(f"{d}/s-e.fil") and e1["params"].get("retiredFil") == "s-e.fil",
               "in place: s-e.fil removed (retireFil) and recorded", str(e1["params"]))
         r = stripdat(d, "s-e")
@@ -153,7 +154,7 @@ def main():
               "round 1 again on s-e: says it was subtracted in place (overwrite cannot apply)",
               r.stdout[-800:] + r.stderr[-800:])
         # redo round 1 as the message says: remove the newer recording, replay its input, strip again
-        keep = open(f"{d}/s-es1.dat", "rb").read()
+        keep = Path(f"{d}/s-es1.dat").read_bytes()
         rc, out, err = lin("replay", "s-e", cwd=d)
         check(rc == 0 and "s-es1.dat is on disk too" in out and "more than two recordings" in out,
               "replay s-e with s-es1.dat still on disk: warns of more than two recordings", out[-400:] + err[-300:])
@@ -162,9 +163,9 @@ def main():
         check(rc == 0 and "more than two" not in out and dats(d) == ["s-e.dat", "s.dat"],
               "NEGATIVE CONTROL: with s-es1.dat removed first: no warning, two recordings", out[-400:] + err[-300:])
         r = stripdat(d, "s-e")
-        ents = [e for e in yaml.safe_load(open(f"{d}/s.lineage")) if e["base"] == "s-es1"]
+        ents = [e for e in yaml.safe_load(Path(f"{d}/s.lineage").read_text()) if e["base"] == "s-es1"]
         rc, shown, _ = lin("show", "s-es1", cwd=d)
-        check(r.returncode == 0 and open(f"{d}/s-es1.dat", "rb").read() == keep and len(ents) == 2
+        check(r.returncode == 0 and Path(f"{d}/s-es1.dat").read_bytes() == keep and len(ents) == 2
               and ents[-1].get("remade") == 1 and "remade" not in ents[0] and "made again (1 earlier record(s))" in shown,
               "round 1 redone: the same recording; the second record says it was made again, and show does",
               shown + r.stdout[-400:] + r.stderr[-400:])
@@ -177,11 +178,11 @@ def main():
         # cluster 1, which the default strips nothing of
         os.rename(f"{d}/s-es1.clu.1", f"{d}/s-es1.clu.1.r1")
         np.r_[1, np.ones(len(pt), np.int32)].astype(np.int32).tofile(f"{d}/s-es1.clu.1")
-        open(f"{d}/s.yaml", "w").write(YAML + "      - {name: cluStage, value: rr, status: Optional}\n")
+        Path(f"{d}/s.yaml").write_text(YAML + "      - {name: cluStage, value: rr, status: Optional}\n")
         r = stripdat(d, "s-es1")
         check(r.returncode != 0 and "cluStage rr" in r.stdout + r.stderr and os.path.exists(f"{d}/s-es1.dat"),
               "cluStage names a stage that is not there: stops, nothing subtracted", r.stdout[-600:] + r.stderr[-600:])
-        open(f"{d}/s.yaml", "w").write(YAML + "      - {name: cluStage, value: r1, status: Optional}\n")
+        Path(f"{d}/s.yaml").write_text(YAML + "      - {name: cluStage, value: r1, status: Optional}\n")
         r = stripdat(d, "s-es1")
         check("clusters from s-es1.clu.1.r1" in r.stdout + r.stderr, "cluStage r1: the stage's clusters are read",
               r.stdout[-600:] + r.stderr[-600:])
@@ -202,29 +203,29 @@ def main():
         check(rc == 1 and "s-es1s2.dat.partial" in err and out == "",
               "current refuses while a .partial is left (it would answer the raw s)", err)
         os.rename(f"{d}/s-es1s2.dat.partial", f"{d}/s-es1s2.dat")
-        final = open(f"{d}/s-es1s2.dat", "rb").read()
+        final = Path(f"{d}/s-es1s2.dat").read_bytes()
 
         # replay from the raw recording
         os.remove(f"{d}/s-es1s2.dat")
-        recorded = open(f"{d}/s.lineage").read()
+        recorded = Path(f"{d}/s.lineage").read_text()
         rc, out, err = lin("replay", "s-es1s2", cwd=d)
-        check(rc == 0 and os.path.exists(f"{d}/s-es1s2.dat") and open(f"{d}/s-es1s2.dat", "rb").read() == final
+        check(rc == 0 and os.path.exists(f"{d}/s-es1s2.dat") and Path(f"{d}/s-es1s2.dat").read_bytes() == final
               and dats(d) == ["s-es1s2.dat", "s.dat"],
               "replay rebuilt s-es1s2.dat byte for byte (cp, then both rounds in place)", out[-800:] + err[-800:])
-        check(open(f"{d}/s.lineage").read() == recorded,
+        check(Path(f"{d}/s.lineage").read_text() == recorded,
               "replay records nothing new (each base keeps its first record)")
 
     print("NEGATIVE CONTROL: the raw session")
     with tempfile.TemporaryDirectory() as d:
         x, times, lab, *_ = PF.recording(12, partners=False)
-        open(f"{d}/s.yaml", "w").write(YAML)
+        Path(f"{d}/s.yaml").write_text(YAML)
         x.tofile(f"{d}/s.dat")
         write_sort(d, "s", x, times, lab)
-        open(f"{d}/s.fil", "w").write("raw filtered")
+        Path(f"{d}/s.fil").write_text("raw filtered")
         r = stripdat(d, "s")
         check(os.path.exists(f"{d}/s.fil"), "NEGATIVE CONTROL: not in place: s.fil kept")
         check(r.returncode == 0 and dats(d) == ["s-s1.dat", "s.dat"]
-              and open(f"{d}/s.dat", "rb").read() == x.tobytes(),
+              and Path(f"{d}/s.dat").read_bytes() == x.tobytes(),
               "on s: s-s1.dat written, s.dat unchanged (the raw recording is never subtracted in place)",
               r.stdout[-800:] + r.stderr[-800:])
 

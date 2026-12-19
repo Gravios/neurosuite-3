@@ -8,6 +8,7 @@ import hashlib
 import os
 import sys
 import tempfile
+from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -24,7 +25,7 @@ def check(ok, what, extra=""):
 
 
 def digest(base):
-    return {s: hashlib.sha1(open(f"{base}.{s}.standard.1", "rb").read()).hexdigest() for s in ("res", "spk", "fet", "clu")}
+    return {s: hashlib.sha1(Path(f"{base}.{s}.standard.1").read_bytes()).hexdigest() for s in ("res", "spk", "fet", "clu")}
 
 
 def realign_log(rep):

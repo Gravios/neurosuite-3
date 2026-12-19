@@ -7,11 +7,13 @@ dead: a member function whose bare name occurs nowhere but at its own definition
 dupes: functions of >= 12 lines whose bodies are identical after dropping comments and whitespace,
        and those identical after also replacing identifiers and literals (same structure)."""
 import json, re, glob, sys, collections, hashlib
+from pathlib import Path
 if len(sys.argv) != 3: sys.exit('usage: dead_and_dupes_textual.py <repo>/src/ <functions.json from function_metrics.py>')
 R = sys.argv[1].rstrip('/') + '/'
-fns = json.load(open(sys.argv[2]))
-texts = {f: open(f, errors='replace').read() for f in glob.glob(R + 'klusters/src/*/*') + glob.glob(R + 'klusters/test/*.cpp') + glob.glob(R + 'libklustersshared/src/**/*', recursive=True) if f.endswith(('.cpp', '.h', '.ui', '.mm'))}
-strip = lambda t: re.sub(r'//[^\n]*', '', re.sub(r'/\*.*?\*/', '', t, flags=re.S))
+fns = json.loads(Path(sys.argv[2]).read_text())
+texts = {f: Path(f).read_text(errors='replace') for f in glob.glob(R + 'klusters/src/*/*') + glob.glob(R + 'klusters/test/*.cpp') + glob.glob(R + 'libklustersshared/src/**/*', recursive=True) if f.endswith(('.cpp', '.h', '.ui', '.mm'))}
+def strip(t):
+    return re.sub(r'//[^\n]*', '', re.sub(r'/\*.*?\*/', '', t, flags=re.S))
 blob = '\n'.join(strip(t) for t in texts.values()); words = collections.Counter(re.findall(r'[A-Za-z_]\w*', blob))
 defs = collections.Counter(f['name'].split('::')[-1] for f in fns)
 src_lines = {f.split('/')[-1]: t.splitlines() for f, t in texts.items() if '/klusters/src/' in f}

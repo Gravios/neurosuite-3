@@ -216,7 +216,6 @@ def main():
     geom = parse_session_params(args.session, args.group)
     n_chan      = geom["nChanGroup"]
     n_samples   = geom["nSamples"]
-    sampling_rate = geom["samplingRate"]
 
     # NPZ for cluster means + dominant channels
     d = np.load(args.npz, allow_pickle=True)

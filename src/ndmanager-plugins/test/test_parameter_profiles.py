@@ -29,6 +29,7 @@ import sys
 import tempfile
 
 import yaml
+from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
@@ -50,7 +51,7 @@ def check(what, ok, detail=""):
 
 def node_defaults(plugin):
     """What a new node of the plugin starts with, as generated."""
-    text = open(os.path.join(ROOT, "src", "ndmanager", "src", "pipelinescriptdefs.inc"), encoding="utf-8").read()
+    text = Path(os.path.join(ROOT, "src", "ndmanager", "src", "pipelinescriptdefs.inc")).read_text(encoding="utf-8")
     m = re.search(r'^\{ "%s", .*?(?=^\{ "|\Z)' % re.escape(plugin), text, re.S | re.M)
     return dict(re.findall(r'\{\s*"(\w+)", "([^"]*)", "(?:Optional|Mandatory)"', m.group(0)))
 
@@ -91,7 +92,7 @@ def main():
     with tempfile.TemporaryDirectory() as d:
         env = dict(os.environ, QT_QPA_PLATFORM="offscreen", HOME=d)
         src, out = os.path.join(d, "in.pipeline"), os.path.join(d, "out.pipeline")
-        open(src, "w").write(graph)
+        Path(src).write_text(graph)
 
         def tab(*edits):
             r = subprocess.run([nd, "--pipeline-links", src, *edits, "save:" + out], capture_output=True,
@@ -99,7 +100,7 @@ def main():
             shown = [x.split(" ", 2)[2] for x in r.stdout.splitlines() if x.startswith("profile: ")]
             saved = {}
             if r.returncode == 0:
-                saved = {n["id"]: n.get("params") or {} for n in yaml.safe_load(open(out))["nodes"]}
+                saved = {n["id"]: n.get("params") or {} for n in yaml.safe_load(Path(out).read_text())["nodes"]}
             return r.returncode, shown, saved, r.stderr
 
         rc, shown, saved, err = tab("inspect:n4")
@@ -110,7 +111,7 @@ def main():
             want = {k: v for k, v in p["set"].items() if v}
             check(f"{p['name']}: every value is filled in, the drop-down shows it, the tab and match() agree",
                   rc == 0 and shown == [p["name"]] and all(have.get(k) == v for k, v in want.items())
-                  and pp.match(det, lambda k: have.get(k, "")) == p["name"] and have.get("refractoryPeriod") == "25",
+                  and pp.match(det, lambda k, have=have: have.get(k, "")) == p["name"] and have.get("refractoryPeriod") == "25",
                   (shown, have, err))
         rc, shown, saved, err = tab("profile:n4=cmstd-hybrid", "profile:n4=standard", "inspect:n4")
         left = [k for k in ("thresholdNoise", "detectArms", "recenterMode", "recenterHalfWidth",

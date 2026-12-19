@@ -18,7 +18,6 @@ The session of test_residual_spikes (cluster 2 marked), untagged: the target is 
     .clu with the added rows; no journal is left;
   - the same from File > Save, which reopens the target: the working stage opens instead.
 """
-import glob
 import os
 import sys
 import tempfile

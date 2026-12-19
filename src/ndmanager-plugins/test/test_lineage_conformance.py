@@ -11,6 +11,7 @@ import os
 import shutil
 import sys
 import tempfile
+from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TABLE = os.path.join(HERE, "..", "..", "libneurosuite-core", "test", "lineage_vectors.tsv")
@@ -39,7 +40,7 @@ def main():
     table = sys.argv[1] if len(sys.argv) > 1 else TABLE
     lin = load()
     fails = rows = 0
-    for line in open(table, encoding="utf-8"):
+    for line in Path(table).read_text(encoding="utf-8").splitlines(keepends=True):
         line = line.rstrip("\n")
         if not line or line.startswith("#"):
             continue

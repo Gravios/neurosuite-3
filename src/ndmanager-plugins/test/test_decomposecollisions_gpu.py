@@ -26,6 +26,7 @@ import sys
 import tempfile
 
 import numpy as np
+from pathlib import Path
 
 BIN = os.environ.get("PROCESS_DECOMPOSECOLLISIONS_BIN") or shutil.which("process_decomposecollisions")
 fails = 0
@@ -81,7 +82,7 @@ def run(tmp, name, gpu, extra_env=None):
     files = {}
     for ext in ("s.col.standard.1", "s.eap.1"):
         p = os.path.join(d, ext)
-        files[ext] = open(p, "rb").read() if os.path.exists(p) else None
+        files[ext] = Path(p).read_bytes() if os.path.exists(p) else None
     return r.returncode, r.stdout, files
 
 

@@ -56,7 +56,7 @@ import os
 from pathlib import Path
 
 import numpy as np
-from scipy.cluster.vq import kmeans2, whiten
+from scipy.cluster.vq import kmeans2
 from scipy import stats
 
 
@@ -182,8 +182,7 @@ def load_spk_amplitudes(path, n_samples, n_spikes_expected,
         return None
     raw = raw[:n_spikes_actual * n_elem_per_spike].reshape(
         n_spikes_actual, n_channels, n_samples)
-    amp = (raw.max(axis=2) - raw.min(axis=2)).max(axis=1).astype(np.float32)
-    return amp
+    return (raw.max(axis=2) - raw.min(axis=2)).max(axis=1).astype(np.float32)
 
 
 # ── Coarse k-means ────────────────────────────────────────────────────────────
@@ -194,7 +193,7 @@ def coarse_kmeans(X, K, n_init=5, seed=42):
     best_labels = None
     best_inertia = np.inf
 
-    for i in range(n_init):
+    for _i in range(n_init):
         init_idx = rng.choice(len(X), K, replace=False)
         try:
             centroids, labels = kmeans2(X, X[init_idx], minit='matrix',
@@ -412,7 +411,7 @@ def main():
     global_var  = X.var(axis=0, ddof=1)
     d_eff_global = participation_ratio(global_var)
     global_frob  = float(np.sqrt((global_var**2).sum()))
-    print(f"\nGlobal feature space:")
+    print("\nGlobal feature space:")
     print(f"  d_eff_global = {d_eff_global:.2f}  (1=localized, {n_feat}=distributed)")
     print(f"  Frobenius    = {global_frob:.1f}")
     print(f"  chi²(d_eff_global, 0.9999) = {chi2_quantile_9999(d_eff_global):.1f}")
@@ -460,7 +459,7 @@ def main():
     d_eff_p95    = float(np.percentile(d_effs, 95))
     merge_thresh = chi2_quantile_9999(d_eff_median)
 
-    print(f"\nd_eff distribution across coarse sub-clusters:")
+    print("\nd_eff distribution across coarse sub-clusters:")
     print(f"  p05={d_eff_p05:.1f}  p25={d_eff_p25:.1f}  median={d_eff_median:.1f}"
           f"  p75={d_eff_p75:.1f}  p95={d_eff_p95:.1f}")
     print(f"  MergeThresh = chi²({d_eff_median:.1f}, 0.9999) = {merge_thresh:.1f}")
@@ -546,7 +545,7 @@ def main():
 
     top5 = composite_order[:5]
     print(f"\nTop 5 discriminating dims (FDR + bimodality): {top5}")
-    print(f"  Bimodality coefficients (Sarle BC > 5/9 = 0.556 suggests bimodal):")
+    print("  Bimodality coefficients (Sarle BC > 5/9 = 0.556 suggests bimodal):")
     for d in top5:
         bc = dim_bimods[d] if d < len(dim_bimods) else 0
         fr = fdr[d] if d < len(fdr) else 0
@@ -569,7 +568,7 @@ def main():
 
     if spk_path and args.n_samples > 0:
         if is_stderiv:
-            print(f"  Note: stderiv session — channel count in .spkD.N = nRawChannels-1")
+            print("  Note: stderiv session — channel count in .spkD.N = nRawChannels-1")
         print(f"\nLoading amplitudes from {spk_path}…")
         amps = load_spk_amplitudes(spk_path, args.n_samples, n_spikes,
                                    n_channels=args.n_channels)
@@ -693,7 +692,7 @@ def main():
     print(f"  MaxClusters  <- {n_est_hi + 1}")
     print(f"  MergeThresh  <- {merge_thresh:.1f}  (was {chi2_quantile_9999(n_feat):.1f})")
     print(f"  PenaltyMix   <- {penalty_mix:.3f}")
-    print(f"  AdaptiveMerge = 1  (per-pair d_eff, no prior needed)")
+    print("  AdaptiveMerge = 1  (per-pair d_eff, no prior needed)")
     print()
     print("Geometry summary:")
     print(f"  Global d_eff = {d_eff_global:.1f}  →  data is "

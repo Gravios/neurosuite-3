@@ -20,9 +20,9 @@ waveforms, and a super-sampled space standard_U4 built in the run:
 """
 import hashlib
 import os
-import shutil
 import sys
 import tempfile
+from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -35,7 +35,7 @@ check = M.check
 
 
 def stage_files(d):
-    return {f: hashlib.sha1(open(os.path.join(d, f), "rb").read()).hexdigest()
+    return {f: hashlib.sha1(Path(os.path.join(d, f)).read_bytes()).hexdigest()
             for f in sorted(os.listdir(d)) if f.endswith(".rs") and ".pending" not in f}
 
 
@@ -69,14 +69,15 @@ def main():
             pre_ok = all(x.get("ok", True) is not False for x in before_step)
             want_shown = shown or "standard"           # (the local PCA: back to the space it was entered from)
             ok_switch = r.get("switchedFrom") == ("standard" if mode == "localPca" else shown)
+            own_space = "the .clu's own space"                # (no backslash in an f-string: Python < 3.12)
             check(pre_ok and r.get("written") is True and ok_switch and r.get("activeAfter") == want_shown,
-                  f"from {'the .clu\'s own space' if mode == 'own' else mode}: the stage is written"
+                  f"from {own_space if mode == 'own' else mode}: the stage is written"
                   + ("" if mode == "own" else f", the action switched from {shown or 'the local PCA'} and came back"),
                   str({k: r.get(k) for k in ("written", "switchedFrom", "activeAfter", "reason")}))
             runs[mode] = stage_files(d)
             if mode == "U4" and r.get("written"):
                 spkx = f"{base}.spkx.standard.1.rs"
-                keep = open(spkx, "rb").read()
+                keep = Path(spkx).read_bytes()
                 os.remove(spkx)
                 rep = R.run(klusters, f"{base}.clu.standard.1.rs", [{"show": "alt"}, {"rebuildExtended": {"apply": True}}], d)
                 # (alt: the stage grew it; standard_U4 it did not -- a super-sampled .spk is not cut from the recording)
@@ -85,7 +86,7 @@ def main():
                     print("      (the run:", [{k: x.get(k) for k in ("step", "ok", "error", "token", "active")} for x in rep.get("results", [])],
                           rep.get("stderr", "")[-600:], ")")
                 check(rb.get("ok") is True and rb.get("switchedFrom") == "alt" and rb.get("activeAfter") == "alt"
-                      and os.path.exists(spkx) and open(spkx, "rb").read() == keep,
+                      and os.path.exists(spkx) and Path(spkx).read_bytes() == keep,
                       "Rebuild Extended Records from alt, in the stage: the stage's .spkx, byte for byte, and alt shown again",
                       str({k: rb.get(k) for k in ("ok", "reason", "found", "switchedFrom", "activeAfter", "error")}))
     own = runs.get("own", {})

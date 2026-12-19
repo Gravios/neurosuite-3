@@ -9,6 +9,7 @@ Limitations: see report header.
 
 import sys, os, re, hashlib
 from collections import defaultdict
+from pathlib import Path
 
 # The tree-sitter C++ grammar: tree_sitter_languages where it installs (Python <= 3.12), else
 # the separate tree_sitter + tree_sitter_cpp wheels (pip install tree_sitter tree_sitter_cpp).
@@ -28,7 +29,7 @@ except ImportError:
 ROOT = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else \
     os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'src', 'klusters', 'src'))
 TARGETS = []
-for d, dirs, files in os.walk(ROOT):
+for d, _dirs, files in os.walk(ROOT):
     if '/build' in d or '/.git' in d or '/external' in d:
         continue
     for fn in files:
@@ -149,7 +150,7 @@ def visit(node, src_bytes, rel, in_signal_range, class_stack=()):
 
 for path in TARGETS:
     rel = os.path.relpath(path, ROOT)
-    src_bytes = open(path, 'rb').read()
+    src_bytes = Path(path).read_bytes()
     src_text  = src_bytes.decode('utf-8', errors='replace')
     tree = parser.parse(src_bytes)
 
@@ -202,7 +203,7 @@ for name in set(list(fn_declarations.keys()) + list(fn_definitions.keys())):
     if name in qt_signal_names: continue
     if re.match(r'^(slot|on)[A-Z_]', name): continue
     if name in SPECIAL: continue
-    if name.startswith('~') or name.startswith('operator'): continue
+    if name.startswith(('~', 'operator')): continue
 
     in_classes = set()
     for entry in fn_declarations.get(name, []):
@@ -239,9 +240,9 @@ for name, defs in fn_definitions.items():
 
 clone_groups = []
 for fp, group in fp_groups.items():
-    distinct_locations = set((g[1], g[2]) for g in group)
+    distinct_locations = {(g[1], g[2]) for g in group}
     if len(distinct_locations) >= 2:
-        names = set(g[0] for g in group)
+        names = {g[0] for g in group}
         clone_groups.append((fp, group, names))
 
 
@@ -285,7 +286,7 @@ print()
 # Sort by AST-node count descending → most interesting first
 clone_groups.sort(key=lambda x: -x[1][0][3])
 shown = 0
-for fp, group, names in clone_groups:
+for _fp, group, _names in clone_groups:
     sz = group[0][3]
     if sz < 30: continue
     print(f'  Group ({len(group)} functions, fingerprint size={sz} AST nodes)')

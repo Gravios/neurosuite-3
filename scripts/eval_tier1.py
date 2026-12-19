@@ -20,7 +20,6 @@ Example:
 
 import sys
 import os
-import re
 import struct
 import numpy as np
 import pandas as pd
@@ -28,7 +27,6 @@ import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 from scipy.stats import chi2
-from pathlib import Path
 
 
 # ── Binary neurosuite file readers ──────────────────────────────────────────
@@ -58,17 +56,16 @@ def read_fet(path: str):
         n_spikes = len(payload) // n_dims
         features = payload[:n_spikes * n_dims].reshape(n_spikes, n_dims).astype(np.float64)
         return features, n_dims
-    else:
-        # Legacy text format
-        with open(path, 'r') as f:
-            n_dims = int(f.readline().strip())
-            rows = []
-            for line in f:
-                line = line.strip()
-                if line:
-                    rows.append(list(map(float, line.split())))
-        arr = np.array(rows, dtype=np.float64)
-        return arr, n_dims
+    # Legacy text format
+    with open(path, 'r') as f:
+        n_dims = int(f.readline().strip())
+        rows = []
+        for line in f:
+            line = line.strip()
+            if line:
+                rows.append(list(map(float, line.split())))
+    arr = np.array(rows, dtype=np.float64)
+    return arr, n_dims
 
 
 def read_clu(path: str):
@@ -87,20 +84,16 @@ def read_clu(path: str):
     with open(path, 'rb') as f:
         header = f.read(4)
 
-    if len(header) == 4:
-        n_clusters_candidate = struct.unpack('<i', header)[0]
-    else:
-        n_clusters_candidate = -1
+    n_clusters_candidate = struct.unpack('<i', header)[0] if len(header) == 4 else -1
 
     if 1 <= n_clusters_candidate <= 65535:
         # Binary: int32 header (n_clusters) followed by n_spikes int32 cluster ids
         data = np.fromfile(path, dtype=np.int32)
         return data[1:]      # skip the n_clusters header word
-    else:
-        # Legacy text format
-        with open(path, 'r') as f:
-            lines = [l.strip() for l in f if l.strip()]
-        return np.array(lines[1:], dtype=np.int32)
+    # Legacy text format
+    with open(path, 'r') as f:
+        lines = [l.strip() for l in f if l.strip()]
+    return np.array(lines[1:], dtype=np.int32)
 
 
 # ── Quality metrics ──────────────────────────────────────────────────────────
@@ -138,7 +131,7 @@ def isolation_distance(features: np.ndarray, labels: np.ndarray, cluster_id: int
         d = pts - mu
         return np.einsum('ij,jk,ik->i', d, cov_inv, d)
 
-    d_cluster = mahal_sq(cluster_pts)
+    mahal_sq(cluster_pts)
     d_other   = mahal_sq(other_pts)
 
     # Isolation distance = d² at which |{other | d²(other) < iso}| == n_c
@@ -265,10 +258,7 @@ def plot_heatmap(matrix, row_labels, col_labels, title, xlabel, ylabel,
     for i in range(matrix.shape[0]):
         for j in range(matrix.shape[1]):
             v = matrix[i, j]
-            if np.isnan(v):
-                text = 'N/A'
-            else:
-                text = format(v, fmt)
+            text = 'N/A' if np.isnan(v) else format(v, fmt)
             ax.text(j, i, text, ha='center', va='center',
                     fontsize=annot_size, color='white' if v < (matrix[~np.isnan(matrix)].mean() if matrix[~np.isnan(matrix)].size else 0) else 'black')
 
@@ -391,7 +381,7 @@ def main():
     # Composite: normalise iso (higher→1) and l-ratio (lower→1), average
     iso_m  = make_matrix('iso_dist_mean')
     lr_m   = make_matrix('log10_lr_mean')
-    nc_m   = make_matrix('n_clusters')
+    make_matrix('n_clusters')
 
     def norm01(M, flip=False):
         valid = M[~np.isnan(M)]

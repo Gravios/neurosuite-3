@@ -19,6 +19,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from pathlib import Path
 
 fails = 0
 YAML = "generalInfo:\n  date: ~\nacquisitionSystem: {nBits: 16, nChannels: 4, samplingRate: 20000}\nprograms: []\n"
@@ -44,8 +45,8 @@ def main():
         print("test_pipeline_commands: SKIPPED (ndmanager not found)")
         return 0
     with tempfile.TemporaryDirectory() as d:
-        open(os.path.join(d, "rat01.yaml"), "w").write(YAML)
-        open(os.path.join(d, "rat01.ndm.default.pipeline"), "w").write(PIPELINE)
+        Path(os.path.join(d, "rat01.yaml")).write_text(YAML)
+        Path(os.path.join(d, "rat01.ndm.default.pipeline")).write_text(PIPELINE)
         env = dict(os.environ, QT_QPA_PLATFORM="offscreen", HOME=d)
 
         def nd_run(*args):
@@ -80,7 +81,7 @@ def main():
               r.returncode == 1 and "frobnicate:n2: no such command" in r.stderr and not os.path.exists(out),
               r.stdout + r.stderr)
         r = nd_run("--pipeline-links", "rat01.ndm.default.pipeline", "set:n2.highPassHz=700", "save:" + out)
-        check("and without it they are", r.returncode == 0 and "'700'" in open(out).read(), r.stdout + r.stderr)
+        check("and without it they are", r.returncode == 0 and "'700'" in Path(out).read_text(), r.stdout + r.stderr)
 
         r = nd_run("--help")
         text = r.stdout + r.stderr

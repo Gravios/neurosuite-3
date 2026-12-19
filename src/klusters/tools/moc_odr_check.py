@@ -8,6 +8,7 @@ the link fails with 'multiple definition'.  Under LTO the reported symbol names
 are often misleading, which makes this cheap to misdiagnose.
 """
 import re, sys, glob, os
+from pathlib import Path
 
 SEC = re.compile(r'^\s*(public|protected|private)(\s+(Q_SLOTS|slots))?\s*:|^\s*(Q_SIGNALS|signals)\s*:')
 FUNC = re.compile(r'^\s*(?:virtual\s+)?[A-Za-z_][\w:<>,\s\*&]*?\b(\w+)\s*\(([^;{]*)\)\s*(?:const)?\s*;\s*$')
@@ -34,7 +35,7 @@ def signals_in(path):
     which is common here, otherwise attributes a helper widget's signal to the
     main class and reports a conflict that does not exist."""
     out, cur, cls = [], None, None
-    for i, line in enumerate(open(path, errors='ignore'), 1):
+    for i, line in enumerate(Path(path).read_text(errors='ignore').splitlines(keepends=True), 1):
         c = CLS.match(line)
         if c:
             cls, cur = c.group(1), None      # new class body resets the section
@@ -51,7 +52,7 @@ def signals_in(path):
 def main(srcdir):
     defs = {}
     for cpp in glob.glob(os.path.join(srcdir, '*.cpp')):
-        for i, line in enumerate(open(cpp, errors='ignore'), 1):
+        for i, line in enumerate(Path(cpp).read_text(errors='ignore').splitlines(keepends=True), 1):
             m = re.match(r'^\s*(?:[\w:<>,\s\*&]+\s+)?(\w+)::(\w+)\s*\(([^)]*)\)', line)
             if m and not line.strip().startswith('//'):
                 defs.setdefault((m.group(1), m.group(2), arity(m.group(3))), []).append(

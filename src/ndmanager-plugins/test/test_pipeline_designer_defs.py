@@ -25,6 +25,7 @@ import os
 import re
 import subprocess
 import sys
+from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
@@ -79,7 +80,7 @@ unknown = sorted(t for t in plan.SIGNAL_STEPS | plan.SESSION_STEPS
                  if t not in palette and not os.path.exists(os.path.join(HERE, "..", "scripts", t)))
 check("NEGATIVE CONTROL: the two sets name no plugin that does not exist", not unknown, ", ".join(unknown))
 
-inc = open(os.path.join(ROOT, "src", "ndmanager", "src", "pipelinescriptdefs.inc"), encoding="utf-8").read()
+inc = Path(os.path.join(ROOT, "src", "ndmanager", "src", "pipelinescriptdefs.inc")).read_text(encoding="utf-8")
 nodes = {}
 for m in re.finditer(r'^\{ "(ndm_[\w-]+)",.*?(?=^\{ "ndm_|\Z)', inc, re.S | re.M):
     nodes[m.group(1)] = re.findall(r'\{ "([\w.]+)", "[^"]*", "\w+" \}', m.group(0))
@@ -99,7 +100,7 @@ check("node parameters are read by the plugin", not bad, ", ".join(bad))
 check("no node parameter overrides a fallback block", not overriding, ", ".join(overriding))
 check("aliases carry no parameters", all(not nodes[a] for a in aliases))
 
-catalog = open(os.path.join(ROOT, "src", "ndmanager", "src", "parametercatalog.inc"), encoding="utf-8").read()
+catalog = Path(os.path.join(ROOT, "src", "ndmanager", "src", "parametercatalog.inc")).read_text(encoding="utf-8")
 listed = set(re.findall(r'^\{ "(ndm_[\w-]+)", "([\w.]+)", ', catalog, re.M))
 expected = {(b, p) for b, ps in active.items() for p in ps} | \
            {(b, p) for b, ps in commented.items() for p in ps if b.startswith("ndm_")}
@@ -109,13 +110,13 @@ unread = sorted(f"{b}.{p}" for b, p in listed
                 if b not in tp.EXTERNAL and p not in code.get(b, {}))
 check("every catalog parameter is read by its plugin", not unread, ", ".join(unread))
 
-cpp = open(CPP, encoding="utf-8").read()
-palette_cpp = open(os.path.join(ROOT, "src", "ndmanager", "src", "pipelinepalette.cpp"), encoding="utf-8").read()
+cpp = Path(CPP).read_text(encoding="utf-8")
+palette_cpp = Path(os.path.join(ROOT, "src", "ndmanager", "src", "pipelinepalette.cpp")).read_text(encoding="utf-8")
 palette_src = palette_cpp[palette_cpp.index("void PipelinePalette::build()"):]
 palette_src = palette_src[:palette_src.index("\n}\n")]
 check("every category is shown in the palette",
       "plugincategory::order(ndmCategoryOrder()" in palette_src and "catOrder" not in palette_src)
-defs_cpp = open(DEFS_CPP, encoding="utf-8").read()
+defs_cpp = Path(DEFS_CPP).read_text(encoding="utf-8")
 styled = set(re.findall(r'\{\s*"(\w+)",\s*\{\s*"', defs_cpp[defs_cpp.index("categoryStyles()"):]))
 check("every category has a style", {m[3] for m in gen.META} <= styled)
 presets = re.findall(r"QStringList\{([^}]*)\}", cpp)

@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # ndm_custody — bash mirror of the chain-of-custody file-relationship policy.
 #
 # Single bash home for the rule, mirroring neurosuite::custody (custody.hpp,

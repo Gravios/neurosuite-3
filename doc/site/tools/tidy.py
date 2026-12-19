@@ -9,8 +9,9 @@ Usage: tidy.py <raw.md> <final.md>
 """
 import re
 import sys
+from pathlib import Path
 
-txt = open(sys.argv[1]).read()
+txt = Path(sys.argv[1]).read_text()
 txt = re.sub(r'<span class="menuchoice">(.*?)</span>', r'**\1**', txt, flags=re.S)
 # pandoc >= 3 writes the same span as [File \> Open]{.menuchoice}, which
 # Python-Markdown would print verbatim.
@@ -40,4 +41,4 @@ for ln in txt.split("\n"):
         out.append(("    " + ln) if ln.strip() else "")
     else:
         out.append(ln)
-open(sys.argv[2], "w").write("\n".join(out) + "\n")
+Path(sys.argv[2]).write_text("\n".join(out) + "\n")

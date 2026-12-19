@@ -215,7 +215,7 @@ def initial_guess(A_obs, mask, q_c, n_chunks, n_sources):
     available = np.where(mask[seed_chunk], A_obs[seed_chunk] - eps_init, 0.0)
 
     src_params = []
-    for k in range(n_sources):
+    for _k in range(n_sources):
         c_max = int(np.argmax(available))
         amp = max(1.0, float(available[c_max]))
         src_params.extend([amp, q_c[c_max, 0], q_c[c_max, 1]])

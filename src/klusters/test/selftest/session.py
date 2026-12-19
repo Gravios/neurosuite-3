@@ -14,6 +14,7 @@ Binary formats mirror neurofileio (neurosuite-3 core): no byte order games, litt
 """
 import os
 import numpy as np
+from pathlib import Path
 
 SR = 20000
 NTOT = 8                 # channels in the .fil
@@ -108,7 +109,7 @@ def add_lag_space(base, made, group=1, method="standard", lag=3):
     basis = lag_basis(made["spk"], nch, NSAMP, lag)
     with open(f"{base}.pca.{token}.{group}", "wb") as fh:
         np.array([PCAE_MAGIC, PCAE_VERSION, nch, NSAMP, 4, 0, 0, 0, nch], np.int32).tofile(fh)
-        for ch in range(nch):
+        for _ch in range(nch):
             np.zeros(NSAMP, np.float64).tofile(fh)
         for ch in range(nch):
             basis[ch].reshape(-1).astype(np.float64).tofile(fh)
@@ -241,7 +242,7 @@ def stage_file(base, type_, method, group, stage):
     if not os.path.exists(delta) or not os.path.exists(shared):
         return None
     header = 4 if type_ == "fet" else 0
-    sh, de = open(shared, "rb").read(), open(delta, "rb").read()
+    sh, de = Path(shared).read_bytes(), Path(delta).read_bytes()
     rec = (len(sh) - header) // n_shared
     assert (len(sh) - header) == rec * n_shared and len(de) == header + rec * len(pos), (shared, delta)
     out = bytearray(sh[:header])
@@ -299,7 +300,7 @@ def members_hash(rows):
 def read_pct(path):
     """A .pct as a dict: method, group, nChannels, nSamples, nodes (each a dict; bases as numpy)."""
     import struct
-    b = open(path, "rb").read()
+    b = Path(path).read_bytes()
     at = 0
 
     def take(fmt):

@@ -424,7 +424,7 @@ def _databank_of(doc):
         layout, saw_layout = str(v["layout"]), True
     if "version" in v:
         ver = v["version"]
-        if isinstance(ver, int) and not isinstance(ver, bool) and 0 <= ver:
+        if isinstance(ver, int) and not isinstance(ver, bool) and ver >= 0:
             version, saw_version = ver, True
         elif isinstance(ver, str) and _ascii_digits(ver) and len(ver) <= 9:
             version, saw_version = int(ver), True

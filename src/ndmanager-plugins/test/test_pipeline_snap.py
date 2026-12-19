@@ -17,6 +17,7 @@ import sys
 import tempfile
 
 import yaml
+from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
@@ -39,11 +40,13 @@ def main():
         return 0
     with tempfile.TemporaryDirectory() as d:
         env = dict(os.environ, QT_QPA_PLATFORM="offscreen", HOME=d)
-        run = lambda cwd, *a: subprocess.run([nd, *a], capture_output=True, text=True, env=env, cwd=cwd, timeout=180)
+        def run(cwd, *a):
+            return subprocess.run([nd, *a], capture_output=True, text=True, env=env, cwd=cwd, timeout=180)
 
         out = os.path.join(d, "out.pipeline")
-        pos = lambda: {n["id"]: n["pos"] for n in yaml.safe_load(open(out))["nodes"]}
-        before = {n["id"]: [float(x) for x in n["pos"]] for n in yaml.safe_load(open(PIPELINE))["nodes"]}
+        def pos():
+            return {n["id"]: n["pos"] for n in yaml.safe_load(Path(out).read_text())["nodes"]}
+        before = {n["id"]: [float(x) for x in n["pos"]] for n in yaml.safe_load(Path(PIPELINE).read_text())["nodes"]}
         r = run(d, "--pipeline-links", PIPELINE, "snap:on", "move:n4=533,207", "move:n6=9,-4",
                 "move:n7=310,330", "save:" + out)
         got = pos() if r.returncode == 0 else {}

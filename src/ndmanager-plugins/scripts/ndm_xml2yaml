@@ -25,6 +25,7 @@ from xml.etree import ElementTree as ET
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ndm_resolve_io
+import contextlib
 
 
 # ---------------------------------------------------------------------------
@@ -418,10 +419,8 @@ def convert_programs(root, w):
                         try:
                             pval = int(pval)
                         except (ValueError, TypeError):
-                            try:
+                            with contextlib.suppress(ValueError, TypeError):
                                 pval = float(pval)
-                            except (ValueError, TypeError):
-                                pass
                 w.list_item_kv(3, "name",   pname,   first=True)
                 if pval is not None:          # an empty value is left out, as ndmanager does
                     w.list_item_kv(3, "value",  pval,    first=False)

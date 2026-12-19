@@ -22,6 +22,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
@@ -63,7 +64,8 @@ def main():
     check("NEGATIVE CONTROL: an unknown deciding parameter and an unused assumption are reported",
           len(unknown) == 2, unknown)
 
-    v = lambda d: (lambda n: d.get(n, ""))
+    def v(d):
+        return (lambda n: d.get(n, ""))
     cases = [
         ("filter = butterworth", {"filter": "butterworth"}, True),
         ("filter = butterworth", {"filter": "median"}, False),
@@ -90,7 +92,8 @@ def main():
           all(refused(t) for t in ("filter", "a > 1", "a = ", "= b", "a ~ b")) and not refused("a !="))
 
     strip = cond["ndm_stripdat"]
-    shown = lambda p, d: pc.applies(strip, p, v(d))
+    def shown(p, d):
+        return pc.applies(strip, p, v(d))
     check("a parameter is not shown when the one that decides it is not (pairMaxLag under pairFit under model)",
           shown("pairMaxLag", {"subtractionMode": "model", "pairFit": "yes"})
           and not shown("pairMaxLag", {"subtractionMode": "raw", "pairFit": "yes"})
@@ -111,7 +114,7 @@ def main():
             variants.append((plugin, {}))
             for c in dict.fromkeys(body["when"].values()):
                 for terms in pc.parse(c):
-                    for name, op, values in terms:
+                    for name, _op, values in terms:
                         tries = [x.replace("*", "_C5").replace("?", "4") for x in values if x] \
                                 + ["0", "1", "2", "0.5", "no", "other", "standard,stderiv_C5,sdiff"]
                         for t in dict.fromkeys(tries):
@@ -123,7 +126,7 @@ def main():
                     if a < b:
                         for c in body["when"].values():
                             for terms in pc.parse(c):
-                                for name, op, values in terms:
+                                for name, _op, values in terms:
                                     if name == a and values and values[0]:
                                         variants.append((plugin, {a: values[0].replace("*", ""), b: "yes"}))
                                         variants.append((plugin, {a: values[0].replace("*", ""), b: "1"}))
@@ -134,7 +137,7 @@ def main():
         lines += ["edges: []", "loops: []"]
         with tempfile.TemporaryDirectory() as d:
             src, out = os.path.join(d, "in.pipeline"), os.path.join(d, "out.pipeline")
-            open(src, "w").write("\n".join(lines) + "\n")
+            Path(src).write_text("\n".join(lines) + "\n")
             r = subprocess.run([nd, "--pipeline-check", src, out], capture_output=True, text=True,
                                env=dict(os.environ, QT_QPA_PLATFORM="offscreen"), timeout=300)
         got = {}

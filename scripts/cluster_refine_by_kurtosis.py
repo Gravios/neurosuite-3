@@ -300,7 +300,7 @@ def main():
             reasons.append(f"child-too-small({n0}/{n1})")
         if bic_diff < args.bic_thresh:
             reasons.append(f"bic({bic_diff:.1f})")
-        if D < args.ashman_thresh:
+        if args.ashman_thresh > D:
             reasons.append(f"ashman({D:.2f})")
 
         if reasons:

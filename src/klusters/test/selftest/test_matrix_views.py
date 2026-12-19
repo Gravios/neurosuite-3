@@ -71,7 +71,7 @@ def main():
         diffs = []
         if g.get("clusters") != w.get("clusters"):
             diffs.append(f"clusters {w.get('clusters')} -> {g.get('clusters')}")
-        for i, (a, b) in enumerate(zip(w.get("after", []), g.get("after", []))):
+        for _i, (a, b) in enumerate(zip(w.get("after", []), g.get("after", []))):
             if a != b:
                 diffs.append(f"after {a['event']}: " + ", ".join(f"{k} {a[k]} -> {b[k]}" for k in a if a[k] != b[k]))
         if len(w.get("after", [])) != len(g.get("after", [])):

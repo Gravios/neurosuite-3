@@ -24,6 +24,7 @@ import sys
 import tempfile
 
 import numpy as np
+from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -131,11 +132,11 @@ def main():
         final = order[np.argsort(res[order], kind="stable")]
         at = np.empty(n, np.int64)
         at[final] = ident
-        unsorted = {k: open(p, "rb").read() for k, p in P.items()}
+        unsorted = {k: Path(p).read_bytes() for k, p in P.items()}
         write_all(final)
         fby = np.argsort(at[rows0])
         write_spkc(P["spkc"], at[rows0][fby], wav0[fby], n, S.NSAMP, nch)
-        sorted_bytes = {k: open(p, "rb").read() for k, p in P.items()}
+        sorted_bytes = {k: Path(p).read_bytes() for k, p in P.items()}
         for k, p in P.items():
             with open(p, "wb") as fh:
                 fh.write(unsorted[k])
@@ -148,7 +149,7 @@ def main():
         write_spkc(other_spkc, [3, 5], wav0[:2], n + 9, S.NSAMP, nch)
         group2 = f"{base}.spkc.standard.2"
         write_spkc(group2, rows0, wav0, n, S.NSAMP, nch, group=2)
-        alone = {p: open(p, "rb").read() for p in (other_eap, other_spkc, group2)}
+        alone = {p: Path(p).read_bytes() for p in (other_eap, other_spkc, group2)}
         # A .spkr (residual waveforms) names rows too, but is rebuilt from the recording at any
         # Save: the sort removes this group's and leaves another group's alone.
         spkr_mine, spkr_staged, spkr_group2 = f"{base}.spkr.standard.1", f"{base}.spkr.standard.1.st", f"{base}.spkr.standard.2"
@@ -171,10 +172,10 @@ def main():
               "the plan rewrites the .eap and the .spkc with the rows", str(files))
         check(not t.get("notReordered"), "nothing of this session is left as 'not reordered'")
         for k in ("res", "clu", "spk", "fet", "eap", "spkc"):
-            check(open(P[k], "rb").read() == sorted_bytes[k], f"after the sort the .{k} is the time-ordered file, byte for byte")
+            check(Path(P[k]).read_bytes() == sorted_bytes[k], f"after the sort the .{k} is the time-ordered file, byte for byte")
         check(sorted(t.get("skipped", [])) == sorted(os.path.basename(p) for p in (other_eap, other_spkc)),
               "NEGATIVE CONTROL: the .eap and the .spkc over another spike count are reported as skipped", str(t.get("skipped")))
-        check(all(open(p, "rb").read() == v for p, v in alone.items()) and os.path.basename(group2) not in files,
+        check(all(Path(p).read_bytes() == v for p, v in alone.items()) and os.path.basename(group2) not in files,
               "NEGATIVE CONTROL: ... and are byte for byte as they were; another group's .spkc is not touched")
         check(not os.path.exists(spkr_mine) and not os.path.exists(spkr_staged) and os.path.exists(spkr_group2),
               "the group's .spkr files are removed (their rows were renumbered; Save rebuilds them); another group's is left")

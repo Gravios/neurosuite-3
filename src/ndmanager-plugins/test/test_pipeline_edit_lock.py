@@ -31,6 +31,7 @@ import tempfile
 import time
 
 import yaml
+from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCRIPTS = os.path.abspath(os.path.join(HERE, "..", "scripts"))
@@ -69,7 +70,7 @@ def main():
         os.mkdir(bindir)
         for name in ("ndm_hipass", "ndm_lfp", "ndm_clean"):
             path = os.path.join(bindir, name)
-            open(path, "w").write(STEP)
+            Path(path).write_text(STEP)
             os.chmod(path, 0o755)
         base_env = dict(os.environ, QT_QPA_PLATFORM="offscreen", HOME=d,
                         PATH=os.pathsep.join([bindir, SCRIPTS, os.environ.get("PATH", "")]))
@@ -77,8 +78,8 @@ def main():
         def session(name, pipeline):
             s = os.path.join(d, name, "rat01")
             os.makedirs(s)
-            open(os.path.join(s, "rat01.yaml"), "w").write(YAML)
-            open(os.path.join(s, "rat01.ndm.default.pipeline"), "w").write(pipeline)
+            Path(os.path.join(s, "rat01.yaml")).write_text(YAML)
+            Path(os.path.join(s, "rat01.ndm.default.pipeline")).write_text(pipeline)
             return s
 
         def tab(s, *ops, env=None):
@@ -86,7 +87,7 @@ def main():
             r = subprocess.run([nd, "--pipeline-links", "rat01.ndm.default.pipeline", *ops, "save:" + out],
                                capture_output=True, text=True, env=dict(base_env, **(env or {})), cwd=s, timeout=240)
             lines = r.stdout.splitlines()
-            saved = yaml.safe_load(open(out)) if os.path.isfile(out) else {"nodes": [], "edges": []}
+            saved = yaml.safe_load(Path(out).read_text()) if os.path.isfile(out) else {"nodes": [], "edges": []}
             return {"rc": r.returncode, "err": r.stderr,
                     "lock": [x[6:] for x in lines if x.startswith("lock: ")],
                     "refused": [x[9:] for x in lines if x.startswith("refused: ")],
@@ -136,7 +137,7 @@ def main():
         run.wait(timeout=60)
         check("an edit made before a run began in a terminal cannot be saved under it, and no further edit is taken",
               "lock: locked" in out and "refused: save:" in out and out.count("refused:") == 2
-              and "'800'" in open(pfile).read() and "700" not in open(pfile).read(), out + err + open(pfile).read())
+              and "'800'" in Path(pfile).read_text() and "700" not in Path(pfile).read_text(), out + err + Path(pfile).read_text())
 
         # ── has run: asked ──
         s = session("c", PLAIN)
@@ -155,7 +156,7 @@ def main():
         # ── paused at a manual gate: not locked ──
         s = session("e", GATED)
         t = tab(s, "run", "lock", "answer:yes", "set:n2.highPassHz=700", "lock")
-        state = open(os.path.join(s, "rat01.ndm.default.state")).read() if os.path.isfile(os.path.join(s, "rat01.ndm.default.state")) else ""
+        state = Path(os.path.join(s, "rat01.ndm.default.state")).read_text() if os.path.isfile(os.path.join(s, "rat01.ndm.default.state")) else ""
         check("a run paused at a manual gate does not lock: an edit is asked about and can be made",
               t["rc"] == 0 and "\tpaused\t" in state and t["lock"] and t["lock"][0].startswith("asks")
               and t["hz"] == "700" and t["lock"][-1].endswith("asked=1"), (t, state))

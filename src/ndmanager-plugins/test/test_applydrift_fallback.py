@@ -6,7 +6,7 @@ sibling, runs process_applydrift via subprocess, and checks the output.
 Run from anywhere:
     python3 src/ndmanager-plugins/test/test_applydrift_fallback.py
 """
-import os, sys, tempfile, subprocess, yaml
+import os, tempfile, subprocess, yaml
 
 PLUGIN_DIR = os.path.normpath(os.path.join(
     os.path.dirname(os.path.abspath(__file__)), "..", "scripts"))
@@ -67,7 +67,7 @@ def test(label, scenarios, source_group, expected_rc, expected_stderr_contains):
         print(f"  {mark} {label}: rc={rc} (want {expected_rc}); "
               f"stderr-contains '{expected_stderr_contains[:40]}...': {ok_msg}")
         if not (ok_rc and ok_msg):
-            print(f"     === stderr ===")
+            print("     === stderr ===")
             for line in err.splitlines()[:20]:
                 print(f"     {line}")
         # Check output file exists when success expected
@@ -116,7 +116,6 @@ test("cross-probe fallback when same probe is dead",
 
 print("\n=== Test 6: closest-shank preference — group 3 noise-only between ===")
 print("===          good groups 1 and 5 on the same probe                   ===")
-import io
 with tempfile.TemporaryDirectory() as tmp:
     drift = os.path.join(tmp, "test.drift")
     # Group 3 (shankIndex 2) is dead; siblings at shankIndex 0 (group 1) and 4 (group 5).

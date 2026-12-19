@@ -14,6 +14,7 @@ import sys
 import tempfile
 
 import numpy as np
+from pathlib import Path
 
 fails = 0
 
@@ -41,7 +42,7 @@ def main():
                                stdin=fh, capture_output=True, text=True)
         check(r.returncode == 0, "the .spk on standard input (\"-\", -s bytes)", r.stderr[-300:])
         a, b = os.path.join(d, "file.fet"), os.path.join(d, "stdin.fet")
-        check(os.path.exists(b) and open(a, "rb").read() == open(b, "rb").read(), "the two .fet files are the same")
+        check(os.path.exists(b) and Path(a).read_bytes() == Path(b).read_bytes(), "the two .fet files are the same")
         with open(spk, "rb") as fh:
             r = subprocess.run([pca] + common + ["-f", "nosize.fet", "-"], cwd=d, stdin=fh, capture_output=True, text=True)
         check(r.returncode != 0 and "missing size for standard input" in r.stderr,

@@ -31,6 +31,7 @@ import sys
 import tempfile
 
 import numpy as np
+from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -62,7 +63,7 @@ def build(d, name):
 
 
 def files(base):
-    return {n: open(f"{base}.{n}.1", "rb").read() for n in NAMES}
+    return {n: Path(f"{base}.{n}.1").read_bytes() for n in NAMES}
 
 
 def run(klusters, base, sd, steps, limit, **prefs):

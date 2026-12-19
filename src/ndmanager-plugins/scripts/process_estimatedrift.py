@@ -74,6 +74,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 """
 
 from __future__ import annotations
+from dataclasses import dataclass
 import argparse, math, os, sys, yaml
 import numpy as np
 from pathlib import Path
@@ -259,15 +260,11 @@ def read_spk(path: str, n_sites: int, n_samp: int, n_spk: int) -> np.ndarray:
         return np.empty((0, max(1, n_samp), max(1, n_sites)), dtype=np.int16)
     total_bytes = os.path.getsize(path)
     k_in_file   = total_bytes // (stride * 2)   # int16 = 2 bytes
-    if n_spk > 0:
-        k = min(k_in_file, n_spk)
-    else:
-        k = k_in_file
+    k = min(k_in_file, n_spk) if n_spk > 0 else k_in_file
     if k <= 0:
         return np.empty((0, n_samp, n_sites), dtype=np.int16)
-    mm = np.memmap(path, dtype="<i2", mode="r",
+    return np.memmap(path, dtype="<i2", mode="r",
                    shape=(k, n_samp, n_sites))
-    return mm
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -957,8 +954,6 @@ def estimate_shank_drift(
 # Multiprocessing worker (module-level so it's picklable for spawn)
 # ─────────────────────────────────────────────────────────────────────────────
 
-from dataclasses import dataclass
-
 
 def average_drift_across_shanks(
         shank_results: list[dict],
@@ -1311,10 +1306,7 @@ def main() -> int:
                   "using default 32 for all groups", file=sys.stderr)
 
     # Determine which shanks to process.
-    if source_group:
-        shank_ids = [source_group]
-    else:
-        shank_ids = list(range(1, args.n_groups + 1))
+    shank_ids = [source_group] if source_group else list(range(1, args.n_groups + 1))
 
     # Pre-resolve depths and per-group nSamples in the parent — probe-file
     # loading hits a cache, so doing it once here avoids each child

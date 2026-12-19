@@ -27,6 +27,7 @@ import sys
 import tempfile
 
 import numpy as np
+from pathlib import Path
 
 fails = 0
 
@@ -87,7 +88,7 @@ def spikegrouper(binary, tmp, extra_env, args):
     n, T = 12, 400000
     rng = np.random.default_rng(10)
     x = rng.standard_normal((T, n)) * 30
-    for start, chs in ((0, range(0, 6)), (7, range(6, 12))):   # two co-firing sets
+    for start, chs in ((0, range(6)), (7, range(6, 12))):   # two co-firing sets
         for t in rng.integers(100, T - 100, 400) + start:
             x[t, list(chs)] -= 400
     src = os.path.join(tmp, "s.fil")
@@ -104,7 +105,7 @@ def spikegrouper(binary, tmp, extra_env, args):
                         "--sampling-rate", "20000", "--window-sec", "20", "-v"] + args,
                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                        env=env, timeout=300, check=False)
-    out = np.frombuffer(open(yml, "rb").read(), np.uint8) if r.returncode == 0 else None
+    out = np.frombuffer(Path(yml).read_bytes(), np.uint8) if r.returncode == 0 else None
     return r.returncode, r.stdout, out
 
 

@@ -38,6 +38,7 @@ import sys
 import tempfile
 
 import numpy as np
+from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -51,7 +52,7 @@ NCH = len(S.CHANS)
 
 
 def read_spkr(path):
-    b = open(path, "rb").read()
+    b = Path(path).read_bytes()
     n_rows, n_samp, n_chan, n_spikes, group, flags = struct.unpack("<IIIIII", b[4:28])
     at = 32
     rows = np.frombuffer(b, "<i8", n_rows, at); at += 8 * n_rows
@@ -65,7 +66,7 @@ def read_spkr(path):
 
 
 def read_fetr(path):
-    b = open(path, "rb").read()
+    b = Path(path).read_bytes()
     n_rows, n_feat, n_spikes, group, flags = struct.unpack("<IIIII", b[4:24])
     rows = np.frombuffer(b, "<i8", n_rows, 32)
     values = np.frombuffer(b, "<i8", n_rows * n_feat, 32 + 8 * n_rows).reshape(n_rows, n_feat)
@@ -167,7 +168,7 @@ def main():
         print(f"      duplicates: {len(seen)} marked rows hold a spike of unit 3 that is a row of its own; detected with their twin: {sum(ok_twin)}")
         check(len(seen) >= 10 and sum(ok_twin) >= len(seen) - 1,
               "a spike the partner's cluster already holds is detected, its twin a row of cluster 3 within 6 samples",
-              str([kinds[m] for m in seen if not (kinds[m][0] == 1)]))
+              str([kinds[m] for m in seen if kinds[m][0] != 1]))
         check(r.get("recovered") + r.get("detected") + r.get("repeated") == len(marked), "every record has a kind")
 
         # the table the view draws
@@ -202,7 +203,7 @@ def main():
                    and f["twins"][i] == recs[m]["twin"] and np.array_equal(f["wav"][i], np.array(recs[m]["record"]))
                    for i, m in enumerate(marked))
         check(same, "offsets, classes, kinds, twins and records are those reported")
-        check(not os.path.exists(f"{base}.spkc.standard.1") or open(f"{base}.spkc.standard.1", "rb").read()[:4] == b"SPC\x01",
+        check(not os.path.exists(f"{base}.spkc.standard.1") or Path(f"{base}.spkc.standard.1").read_bytes()[:4] == b"SPC\x01",
               "the .spkc beside it is still a .spkc")
 
         # the same records in every feature space: the .fetr files

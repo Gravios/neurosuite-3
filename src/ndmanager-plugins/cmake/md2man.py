@@ -29,6 +29,7 @@ import glob
 import os
 import re
 import sys
+from pathlib import Path
 
 CMD = re.compile(r"`((?:ndm|process|kk)_?[A-Za-z0-9_.-]*)`")
 
@@ -50,7 +51,7 @@ def find_page(docdir: str, name: str):
     own = os.path.join(docdir, name + ".md")
     order = ([own] if own in pages else []) + [p for p in pages if p != own]
     for p in order:
-        lines = open(p, encoding="utf-8").read().splitlines()
+        lines = Path(p).read_text(encoding="utf-8").splitlines()
         for i, ln in enumerate(lines):
             h = heading(ln)
             if not h:
@@ -101,8 +102,7 @@ def inline(s: str) -> str:
     t = re.sub(r"(?<![\w*])\*(?!\s)(.+?)(?<!\s)\*(?![\w*])", lambda m: "\\fI" + bare(m.group(1)) + "\\fR", t)
     t = re.sub(r"(?<![\w\\])_(?!\s)(.+?)(?<!\s)_(?!\w)", lambda m: "\\fI" + bare(m.group(1)) + "\\fR", t)
     t = uni(t)
-    t = re.sub(r"\x00(\d+)\x00", lambda m: code(raw[int(m.group(1))]), t)
-    return t
+    return re.sub(r"\x00(\d+)\x00", lambda m: code(raw[int(m.group(1))]), t)
 
 
 def plain(s: str) -> str:
@@ -228,7 +228,7 @@ def man_page(docdir: str, name: str, section: str, source: str, manual: str, dat
     if not found:
         raise SystemExit(f"md2man: {name} is not documented in {docdir}")
     path, lvl, a, b = found
-    lines = open(path, encoding="utf-8").read().splitlines()
+    lines = Path(path).read_text(encoding="utf-8").splitlines()
     title_i = next((k for k, ln in enumerate(lines) if (heading(ln) or (0,))[0] == 1), None)
     after_title = 0 if title_i is None else title_i + 1
     if lvl == 1:

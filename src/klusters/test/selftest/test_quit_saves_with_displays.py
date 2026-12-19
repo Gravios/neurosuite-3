@@ -33,10 +33,10 @@ import os
 import shutil
 import sys
 import tempfile
+from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import session as S                       # noqa: E402
 import run as R                           # noqa: E402
 import test_mark_collisions as M          # noqa: E402
 
@@ -54,7 +54,7 @@ def stage_files(d):
     out = {}
     for p in sorted(glob.glob(os.path.join(d, "rx.*"))):
         if os.path.isfile(p) and not p.endswith((".log", ".merged", ".journal")):
-            out[os.path.basename(p)] = open(p, "rb").read()
+            out[os.path.basename(p)] = Path(p).read_bytes()
     return out
 
 

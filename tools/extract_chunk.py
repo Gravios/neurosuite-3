@@ -18,6 +18,7 @@
 import argparse
 import os
 import numpy as np
+from pathlib import Path
 
 
 # ── neurosuite-3 loaders (binary, modern standard) ──────────────────────────
@@ -48,10 +49,10 @@ def read_spk(path, n_samp, n_ch):
 def load_group_geometry(probe_path, yaml_path, group):
     """(n_ch, 2) site coords for a clu group, via yaml channelGroups + probe."""
     import yaml
-    cfg = yaml.safe_load(open(yaml_path))
+    cfg = yaml.safe_load(Path(yaml_path).read_text())
     chans = [c["id"] for c in
              cfg["anatomicalDescription"]["channelGroups"][group - 1]["channels"]]
-    geo = yaml.safe_load(open(probe_path))["probeFile"]["sites"]["geometry"]
+    geo = yaml.safe_load(Path(probe_path).read_text())["probeFile"]["sites"]["geometry"]
     return np.array([geo[c] for c in chans], float)
 
 

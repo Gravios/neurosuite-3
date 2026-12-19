@@ -26,6 +26,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCRIPTS = os.path.abspath(os.path.join(HERE, "..", "scripts"))
@@ -72,7 +73,7 @@ def main():
         os.mkdir(bindir)
         for name in ("ndm_hipass", "ndm_lfp"):
             path = os.path.join(bindir, name)
-            open(path, "w").write(STEP)
+            Path(path).write_text(STEP)
             os.chmod(path, 0o755)
         steplog = os.path.join(d, "steps.log")
         base_env = dict(os.environ, QT_QPA_PLATFORM="offscreen", HOME=d, STEPLOG=steplog,
@@ -81,8 +82,8 @@ def main():
         def session(name):
             s = os.path.join(d, name, "rat01")
             os.makedirs(s)
-            open(os.path.join(s, "rat01.yaml"), "w").write(YAML)
-            open(os.path.join(s, "rat01.ndm.default.pipeline"), "w").write(PIPELINE)
+            Path(os.path.join(s, "rat01.yaml")).write_text(YAML)
+            Path(os.path.join(s, "rat01.ndm.default.pipeline")).write_text(PIPELINE)
             open(steplog, "w").close()
             return s
 
@@ -97,9 +98,9 @@ def main():
         s = session("a")
         rc, console, _, err = tab(s, "run", "console")
         log = os.path.join(s, "rat01.ndm.default.log")
-        text = open(log).read() if os.path.isfile(log) else ""
-        check("run: the steps run, in order", rc == 0 and open(steplog).read().split("\n")[:2] == ["ndm_hipass rat01", "ndm_lfp rat01"],
-              open(steplog).read() + err)
+        text = Path(log).read_text() if os.path.isfile(log) else ""
+        check("run: the steps run, in order", rc == 0 and Path(steplog).read_text().split("\n")[:2] == ["ndm_hipass rat01", "ndm_lfp rat01"],
+              Path(steplog).read_text() + err)
         check("the console shows the start, what the steps print, and the exit status",
               any(x.startswith("====") and "ndm_start rat01  (pipeline default)" in x for x in console)
               and "ndm_hipass on rat01" in console and "ndm_lfp on rat01" in console
@@ -111,7 +112,7 @@ def main():
         check("without colour codes (NEGATIVE CONTROL: ndm_start prints them)",
               "\x1b[" not in text and "\x1b[" in raw.stdout + raw.stderr, repr(text[:200]))
         rc, console, _, err = tab(s, "run", "console")
-        text = open(log).read()
+        text = Path(log).read_text()
         check("a second run is added to the log (two runs in it); its steps were done already",
               rc == 0 and text.count("ndm_start rat01  (pipeline default)") == 2 and text.count("ended: exit 0") == 2
               and "done in an earlier run" in text, text[-600:])
@@ -129,7 +130,7 @@ def main():
         left = subprocess.run(["pgrep", "-f", "sleep 60"], capture_output=True, text=True).stdout.split()
         check("nothing of it is left: no step process, no run lock, the step after it not started",
               not left and not os.path.exists(os.path.join(s, "rat01.ndm.lock"))
-              and "ndm_lfp" not in open(steplog).read(), f"{left} {os.listdir(s)} {open(steplog).read()}")
+              and "ndm_lfp" not in Path(steplog).read_text(), f"{left} {os.listdir(s)} {Path(steplog).read_text()}")
 
         # ── a stop from another window (ndmanager closed and opened again, or a second one) ──
         s = session("b2")
@@ -151,7 +152,7 @@ def main():
         s = session("c")
         rc, console, _, err = tab(s, "run", "console", env={"FAIL_STEP": "ndm_hipass"})
         check("a step that fails: the last line gives exit 1, and the step after it is not run",
-              any("ended: exit 1 (failed) ====" in x for x in console) and "ndm_lfp" not in open(steplog).read(), "\n".join(console))
+              any("ended: exit 1 (failed) ====" in x for x in console) and "ndm_lfp" not in Path(steplog).read_text(), "\n".join(console))
 
         # ── the run's state, as the controller reads it from the run's files ──
         def state(s, *ops, env=None):
@@ -185,7 +186,7 @@ def main():
         # ── progress lines ──
         s = session("g1")
         rc, console, _, err = tab(s, "run", "console", "progress", env={"PROGRESS": "1"})
-        text = open(os.path.join(s, "rat01.ndm.default.log")).read()
+        text = Path(os.path.join(s, "rat01.ndm.default.log")).read_text()
         counted = [x for x in text.splitlines() if x.endswith("%")]
         check("the log keeps the last progress line of each stretch (of 14 lines, 3), in their order",
               rc == 0 and counted == ["rat01 [FILTER] 100%", "rat01 [WRITE] 100%", "rat01-tmp [WRITE] 100%"], text)
@@ -200,7 +201,7 @@ def main():
                            env=dict(base_env, PROGRESS="1", HIPASS_SLEEP="60"), cwd=s, timeout=240).stdout
         shown = [x[10:] for x in r.splitlines() if x.startswith("progress: ")]
         during = [x for x in r.splitlines() if x.startswith("console: ") and "[FILTER]" in x]
-        text = open(os.path.join(s, "rat01.ndm.default.log")).read()
+        text = Path(os.path.join(s, "rat01.ndm.default.log")).read_text()
         check("while a step counts, the line it is at is shown under the console (and is not yet in the log); "
               "a stop leaves that line in the log, and nothing shown",
               shown == ["rat01 [FILTER] 40%", ""] and not during and "rat01 [FILTER] 40%" in text
@@ -221,7 +222,7 @@ def main():
         shutil.copy(os.path.join(s, "rat01.ndm.default.pipeline"), os.path.join(s, "other.pipeline"))
         rc, console, _, err = tab(s, "run", file="other.pipeline")
         check("NEGATIVE CONTROL: a file not named <session>.ndm.<name>.pipeline is refused, nothing run",
-              rc != 0 and "not named <session>.ndm.<name>.pipeline" in err and not open(steplog).read(), err)
+              rc != 0 and "not named <session>.ndm.<name>.pipeline" in err and not Path(steplog).read_text(), err)
         bare = os.pathsep.join(p for p in base_env["PATH"].split(os.pathsep) if not os.path.isfile(os.path.join(p, "ndm_start")))
         rc, console, _, err = tab(s, "run", env={"PATH": bare})
         check("NEGATIVE CONTROL: without ndm_start on PATH the run is refused, saying so",

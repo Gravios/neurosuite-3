@@ -12,6 +12,7 @@ import hashlib
 import os
 import sys
 import tempfile
+from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -34,7 +35,7 @@ def digest(d, name="rat"):
     for f in sorted(glob.glob(os.path.join(d, name + ".*"))):
         name = os.path.basename(f)
         if any(("." + k + ".") in name for k in ("res", "spk", "fet", "clu", "clc")) and not name.endswith((".pending", ".autosave", ".bak")):
-            out[name] = hashlib.sha1(open(f, "rb").read()).hexdigest()
+            out[name] = hashlib.sha1(Path(f).read_bytes()).hexdigest()
     return out
 
 

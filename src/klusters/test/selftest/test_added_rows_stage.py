@@ -27,6 +27,7 @@ import sys
 import tempfile
 
 import numpy as np
+from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -47,7 +48,7 @@ def state(base, names):
     out = {}
     for n in names:
         p = f"{base}.{n}"
-        out[n] = (os.stat(p).st_ino, open(p, "rb").read()) if os.path.exists(p) else None
+        out[n] = (os.stat(p).st_ino, Path(p).read_bytes()) if os.path.exists(p) else None
     return out
 
 
@@ -147,10 +148,10 @@ def main():
 
         # ── NEGATIVE CONTROL: an index of another shared row count ──
         idx = S.addrows_path(base, 1, "rs")
-        good = open(idx, "rb").read()
+        good = Path(idx).read_bytes()
         bad = bytearray(good)
         struct.pack_into("<q", bad, 8, n_shared + 1)
-        open(idx, "wb").write(bytes(bad))
+        Path(idx).write_bytes(bytes(bad))
         before = state(base, SHARED + DELTAS)
         rep = R.run(klusters, cluf, [{"dump": True}], d)
         dump = next((x for x in rep.get("results", []) if "dump" in x.get("step", {})), {})
@@ -158,7 +159,7 @@ def main():
               "NEGATIVE CONTROL: an index whose shared row count is not the group's: the stage does not open",
               str({k: dump.get(k) for k in ("ok", "error")}) + (rep.get("stderr", "") or "")[-300:])
         check(state(base, SHARED + DELTAS) == before and leftovers(d) == [], "... and nothing is written")
-        open(idx, "wb").write(good)
+        Path(idx).write_bytes(good)
     print("FAILED" if M.fails else "PASSED", f"({M.fails} failure(s))" if M.fails else "")
     return 1 if M.fails else 0
 

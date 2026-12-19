@@ -25,6 +25,7 @@ import os
 import subprocess
 import sys
 import tempfile
+from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCRIPTS = os.path.normpath(os.path.join(HERE, "..", "scripts"))
@@ -134,21 +135,21 @@ def main():
         os.makedirs(os.path.join(d, "units"), exist_ok=True)
         with open(os.path.join(d, "units", "probe_0002"), "w") as fh:
             fh.write("in the way")
-        yaml_before = open(base + ".yaml").read()
+        yaml_before = Path(base + ".yaml").read_text()
         r = run("migrate", base)
         check(r.returncode == 1 and "back where they were" in r.stderr
-              and all(os.path.exists(os.path.join(d, n)) for n in GROUP) and open(base + ".yaml").read() == yaml_before,
+              and all(os.path.exists(os.path.join(d, n)) for n in GROUP) and Path(base + ".yaml").read_text() == yaml_before,
               "a move that fails half-way: the moved files are put back, the YAML unchanged", r.stderr)
         os.remove(os.path.join(d, "units", "probe_0002"))
 
         r = run("migrate", base)
         after = tree(d)
-        want = {n for n in WIDE} | {"s.yaml"} | {where(n) for n in GROUP}
+        want = set(WIDE) | {"s.yaml"} | {where(n) for n in GROUP}
         check(r.returncode == 0 and want <= after and not any(os.path.exists(os.path.join(d, n)) for n in GROUP),
               "migrate: every group file under units/probe_<id+1>/spk_group_<g>/, the rest where it was",
               sorted(after ^ want))
-        check(all(open(os.path.join(d, where(n))).read() == n for n in GROUP), "each file moved with its content")
-        y = open(base + ".yaml").read()
+        check(all(Path(os.path.join(d, where(n))).read_text() == n for n in GROUP), "each file moved with its content")
+        y = Path(base + ".yaml").read_text()
         check(y == YAML.replace("  creator: test\n", "  creator: test\ndatabank: {layout: units, version: 1}\n"),
               "the YAML gains one line after parameters, and is otherwise as it was", y)
         s = nio.locate_session(os.path.join(d, where("s.clu.standard.2")))
@@ -162,7 +163,7 @@ def main():
 
         r = run("migrate", base, "--to", "flat")
         check(r.returncode == 0 and tree(d) == before and not os.path.exists(os.path.join(d, "units"))
-              and "databank: {layout: flat, version: 1}" in open(base + ".yaml").read(),
+              and "databank: {layout: flat, version: 1}" in Path(base + ".yaml").read_text(),
               "migrate --to flat: the files it started with, the units tree gone, the key says flat",
               sorted(tree(d) ^ before))
 
@@ -172,7 +173,7 @@ def main():
         with open(base + ".yaml", "w") as fh:
             fh.write(YAML.replace("acquisitionSystem:", "databank:\n  layout: flat\n  version: 1\nacquisitionSystem:"))
         r = run("migrate", base)
-        y = open(base + ".yaml").read()
+        y = Path(base + ".yaml").read_text()
         check(r.returncode == 0 and y.count("databank") == 1 and "databank: {layout: units, version: 1}" in y
               and "  layout: flat" not in y and "acquisitionSystem:" in y,
               "a block-form key is replaced, not doubled", y)
@@ -191,7 +192,7 @@ def main():
         r = run("migrate", base)
         check(r.returncode == 1 and "spike group 2 has no probeId" in r.stderr and "says probeId: 1" in r.stderr
               and "spike group 1 has no probeId" in r.stderr and "says probeId: 0" in r.stderr
-              and tree(d) == before and open(base + ".yaml").read() == two,
+              and tree(d) == before and Path(base + ".yaml").read_text() == two,
               "two probes, groups without probeId: migrate refuses, names each anatomical probeId, moves nothing",
               r.stderr)
         with open(base + ".yaml", "w") as fh:
@@ -227,7 +228,7 @@ def main():
         r = run("sync", base)
         check(r.returncode == 0 and "every spike group is in the directory" in r.stdout,
               "sync with nothing to move says so", r.stdout + r.stderr)
-        y = open(base + ".yaml").read().replace("    - channels: [4, 5, 6, 7]\n      nSamples: 32\n",
+        y = Path(base + ".yaml").read_text().replace("    - channels: [4, 5, 6, 7]\n      nSamples: 32\n",
                                                  "    - channels: [4, 5, 6, 7]\n      nSamples: 32\n      probeId: 1\n")
         y = y.replace("    - channels: [0, 1, 2, 3]\n      nSamples: 32\n",
                       "    - channels: [0, 1, 2, 3]\n      nSamples: 32\n      probeId: 0\n")

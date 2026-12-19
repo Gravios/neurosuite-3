@@ -59,6 +59,7 @@ import json
 import os
 import re
 import sys
+from pathlib import Path
 
 ROOT_TYPE = "ndm_start"
 
@@ -66,25 +67,13 @@ ROOT_TYPE = "ndm_start"
 # plan has reached at that point (the session, then rat01-e, rat01-es1, ...),
 # unless their node says otherwise (base: root | current | a lineage).  Every
 # other step runs on the session itself.
-SIGNAL_STEPS = frozenset("""
-    ndm_hipass ndm_bandpass ndm_detectspikes ndm_extractspikes ndm_extractspikes_sdiff
-    ndm_extractspikes_stderiv ndm_alignspikes ndm_spikecleaner ndm_denoiseuniform ndm_pca
-    ndm_pca_stderiv ndm_pca_multichannel ndm_refeaturize ndm_klustakwik ndm_fiber-kit ndm_autoklusta
-    ndm_reextractspikes ndm_subcluster_unmatched ndm_stripdat ndm_redetectspikes
-    ndm_decomposecollisions ndm_localise ndm_lfp ndm_slicebinary ndm_gate
-    ndm_estimatedrift ndm_applydrift ndm_driftcorrect ndm_drifttracker
-""".split())
+SIGNAL_STEPS = frozenset(["ndm_hipass", "ndm_bandpass", "ndm_detectspikes", "ndm_extractspikes", "ndm_extractspikes_sdiff", "ndm_extractspikes_stderiv", "ndm_alignspikes", "ndm_spikecleaner", "ndm_denoiseuniform", "ndm_pca", "ndm_pca_stderiv", "ndm_pca_multichannel", "ndm_refeaturize", "ndm_klustakwik", "ndm_fiber-kit", "ndm_autoklusta", "ndm_reextractspikes", "ndm_subcluster_unmatched", "ndm_stripdat", "ndm_redetectspikes", "ndm_decomposecollisions", "ndm_localise", "ndm_lfp", "ndm_slicebinary", "ndm_gate", "ndm_estimatedrift", "ndm_applydrift", "ndm_driftcorrect", "ndm_drifttracker"])
 # Steps that run on the session whatever the plan has reached: conversion, the
 # wide-band preparation before any cleaning, channel grouping (the session
 # file), ndm_extractemg (which starts the lineage) and ndm_clean.  Every
 # palette entry is in one of the two sets (test_pipeline_designer_defs.py), so
 # a new plugin is placed on purpose.
-SESSION_STEPS = frozenset("""
-    ndm_start ndm_ncs2dat ndm_smr2dat ndm_aom2dat ndm_plx2dat ndm_edf2lfp ndm_nev2evt ndm_smr2evt
-    ndm_nvt2spots ndm_tsp2sts ndm_smi2sts ndm_transcodevideo ndm_extractleds ndm_extractchannels
-    ndm_reorderchannels ndm_mergedat ndm_resample ndm_concatenate ndm_extractemg ndm_setupgroups
-    ndm_spikegrouper ndm_estimategeometry ndm_clean
-""".split())
+SESSION_STEPS = frozenset(["ndm_start", "ndm_ncs2dat", "ndm_smr2dat", "ndm_aom2dat", "ndm_plx2dat", "ndm_edf2lfp", "ndm_nev2evt", "ndm_smr2evt", "ndm_nvt2spots", "ndm_tsp2sts", "ndm_smi2sts", "ndm_transcodevideo", "ndm_extractleds", "ndm_extractchannels", "ndm_reorderchannels", "ndm_mergedat", "ndm_resample", "ndm_concatenate", "ndm_extractemg", "ndm_setupgroups", "ndm_spikegrouper", "ndm_estimategeometry", "ndm_clean"])
 
 
 def produced_code(step, codes):
@@ -235,7 +224,7 @@ def check(nodes, edges, loops):
 def _topo(ids, edges, order):
     """Kahn's algorithm over ids, ties in `order` (file order)."""
     pos = {n: i for i, n in enumerate(order)}
-    indeg = {n: 0 for n in ids}
+    indeg = dict.fromkeys(ids, 0)
     adj = {n: [] for n in ids}
     for a, b in edges:
         if a in indeg and b in indeg and a != b:
@@ -339,7 +328,7 @@ def plan(nodes, edges, loops):
                             val = row[name]
                         if lp is not None and f"{nid}.{name}" in lp["table"]:
                             val = lp["table"][f"{nid}.{name}"][rnd - 1]
-                        val = SUB_RE.sub(lambda m: c.get(m.group(1), m.group(0) if m.group(1) in RUNTIME else ""), val)
+                        val = SUB_RE.sub(lambda m, c=c: c.get(m.group(1), m.group(0) if m.group(1) in RUNTIME else ""), val)
                         params.append([name, val])
                     for name, val in row.items():          # row values the node does not list
                         if name not in {p[0] for p in params}:
@@ -433,7 +422,8 @@ def emit(steps, outdir, out=sys.stdout):
     os.makedirs(outdir, exist_ok=True)
     chain = chain_digests(steps)
     upstream = upstream_params(steps)
-    clean = lambda v: v.replace(chr(10), ' ').replace(chr(9), ' ')
+    def clean(v):
+        return v.replace(chr(10), ' ').replace(chr(9), ' ')
     for k, st in enumerate(steps, 1):
         pf = os.path.join(outdir, f"{k}.params")
         with open(pf, "w", encoding="utf-8") as fh:
@@ -456,7 +446,7 @@ def _per_session_plugins():
     """The plugins ndm_start runs once per session file, outside the plan (its
     PER_SESSION_PLUGINS, read from the ndm_start beside this script)."""
     try:
-        text = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "ndm_start"), encoding="utf-8").read()
+        text = Path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "ndm_start")).read_text(encoding="utf-8")
         m = re.search(r"^PER_SESSION_PLUGINS=\((.*?)^\)", text, re.S | re.M)
         return frozenset(m.group(1).split()) if m else frozenset()
     except OSError:
@@ -503,7 +493,7 @@ def lock_status(lock_dir):
     import socket
     import subprocess
     try:
-        f = open(os.path.join(lock_dir, "owner"), encoding="utf-8").readline().rstrip("\n").split("\t")
+        f = (Path(os.path.join(lock_dir, "owner")).read_text(encoding="utf-8").splitlines(keepends=True) or [""])[0].rstrip("\n").split("\t")
     except OSError:
         # made, its owner not written yet: a run is taking it this instant
         return {"state": "making", "pid": "", "host": "", "since": "", "pipeline": ""} if os.path.isdir(lock_dir) else None
@@ -519,7 +509,7 @@ def lock_status(lock_dir):
             lock["state"] = "alive"
             return lock
     try:
-        pgid, key = open(os.path.join(lock_dir, "step"), encoding="utf-8").readline().rstrip("\n").split("\t")[:2]
+        pgid, key = (Path(os.path.join(lock_dir, "step")).read_text(encoding="utf-8").splitlines(keepends=True) or [""])[0].rstrip("\n").split("\t")[:2]
         # a process of the step's group that runs (not one that is over and not yet collected)
         groups = subprocess.run(["ps", "-A", "-o", "pgid=", "-o", "stat="], capture_output=True, text=True,
                                 env=dict(os.environ, LC_ALL="C")).stdout.split("\n")
@@ -640,8 +630,10 @@ def run_status(steps, loops, state_file, gates_file, directory="", session=""):
         out.append(row)
 
     live = out
-    count = lambda *names: sum(r["status"] in names for r in live)
-    first = lambda *names: next((r for r in live if r["status"] in names), None)
+    def count(*names):
+        return sum(r["status"] in names for r in live)
+    def first(*names):
+        return next((r for r in live if r["status"] in names), None)
     nxt = first("pending", "changed", "interrupted", "released", "waiting", "failed", "missing", "partial")
     stage = {"done": count("done"), "steps": len(live), "state": "", "step": None, "next": nxt and nxt["key"]}
     if first("running"):
@@ -837,7 +829,7 @@ def status_main(argv):
                               os.path.join(home, template, f"{template}.ndm.{name}.pipeline"))
                   if os.path.isfile(p)), None)
     inside = os.path.join(home, template, f"{template}.ndm.{name}.pipeline")
-    if pfile and pfile != inside and os.path.isfile(inside) and open(pfile, "rb").read() != open(inside, "rb").read():
+    if pfile and pfile != inside and os.path.isfile(inside) and Path(pfile).read_bytes() != Path(inside).read_bytes():
         sys.stderr.write(f"ndm status: two pipeline files differ: {os.path.relpath(pfile)} (used, as by ndm_start) "
                          f"and {os.path.relpath(inside)} (not used)\n")
     if pfile is None:

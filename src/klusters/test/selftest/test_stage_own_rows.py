@@ -48,7 +48,7 @@ def main():
         base, m = S.make_session(d, "own")
         clu, res, fil = m["clu"], m["res"], m["fil"]
         n = len(clu)
-        nch = len(S.CHANS)
+        len(S.CHANS)
 
         # `relabel`: a .clu alone
         with open(f"{base}.clu.standard.1.relabel", "wb") as fh:

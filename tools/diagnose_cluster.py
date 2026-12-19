@@ -27,7 +27,7 @@ clu_path = f"{base}.clu.{grp}"
 fet_path = f"{base}.fet.{grp}"
 spk_path = f"{base}.spk.{grp}"
 
-for p in [res_path, clu_path]: 
+for p in [res_path, clu_path]:
     if not os.path.exists(p): die(f"Not found: {p}")
 
 # ── .res — int64 LE ───────────────────────────────────────────────────────
@@ -39,7 +39,7 @@ neg_ts = (res < 0).sum()
 if neg_ts: print(f"  *** {neg_ts} negative timestamps ***")
 unsorted = (np.diff(res) < 0).sum()
 if unsorted: print(f"  *** {unsorted} out-of-order timestamps ***")
-else: print(f"  timestamps sorted: OK")
+else: print("  timestamps sorted: OK")
 
 # ── .clu — int32 LE: [nClusters, id×N] ───────────────────────────────────
 clu_raw = np.fromfile(clu_path, dtype='<i4')
@@ -59,7 +59,7 @@ print(f"  positions in file: {spike_idx[0]}..{spike_idx[-1]}")
 cl_ts = res[spike_idx]
 print(f"  timestamps: min={cl_ts.min():,}  max={cl_ts.max():,}")
 if (np.diff(cl_ts) < 0).sum():
-    print(f"  *** cluster timestamps out of order ***")
+    print("  *** cluster timestamps out of order ***")
 
 # ── .fet — int32 nDims header + nSpikes*nDims int64 LE ───────────────────
 if os.path.exists(fet_path):
@@ -85,9 +85,9 @@ if os.path.exists(fet_path):
             print(f"    {label}: [{vmin:>14,} .. {vmax:>14,}]{flag}")
             if bad: any_bad = True
         if any_bad:
-            print(f"\n  *** Feature values outside Qt rendering range will crash ClusterView ***")
+            print("\n  *** Feature values outside Qt rendering range will crash ClusterView ***")
         else:
-            print(f"  All feature values within Qt safe range.")
+            print("  All feature values within Qt safe range.")
 else:
     n_dims = None
     print(f"\n.fet.{grp}: not found")
@@ -97,7 +97,7 @@ if os.path.exists(spk_path):
     sz = os.path.getsize(spk_path)
     if sz % (N * 2) != 0:
         print(f"\n.spk.{grp}: {sz} bytes — NOT divisible by nSpikes*2")
-        print(f"  *** .spk file size is inconsistent with spike count ***")
+        print("  *** .spk file size is inconsistent with spike count ***")
     else:
         pts = sz // (N * 2)
         print(f"\n.spk.{grp}: {sz} bytes → {pts} int16 pts/spike")
@@ -108,12 +108,12 @@ if os.path.exists(spk_path):
         print(f"  Flat waveforms  : {flat}")
         print(f"  All-zero        : {zeros}")
         if flat == 0:
-            print(f"  Waveforms look OK")
+            print("  Waveforms look OK")
         # Show amplitude stats
         amp = cl_spk.max(axis=1).astype(float) - cl_spk.min(axis=1).astype(float)
         print(f"  Amplitude range : {amp.min():.0f} .. {amp.max():.0f} ADC counts")
         if amp.max() > 32000:
-            print(f"  *** Saturated waveforms (amplitude > 32000) ***")
+            print("  *** Saturated waveforms (amplitude > 32000) ***")
 else:
     print(f"\n.spk.{grp}: not found")
 

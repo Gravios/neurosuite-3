@@ -19,6 +19,7 @@ Usage:  msl_lint.py FILE.metal...      (exit 1 on any finding)
 """
 import re
 import sys
+from pathlib import Path
 
 POSITION_ATTRS = {
     "thread_position_in_grid", "threadgroup_position_in_grid",
@@ -59,7 +60,7 @@ def kernels(text):
 
 def check(path):
     problems = []
-    text = strip_comments(open(path, encoding="utf-8").read())
+    text = strip_comments(Path(path).read_text(encoding="utf-8"))
     for name, line, params in kernels(text):
         where = f"{path}:{line}: kernel {name}"
         widths, bufs, tgs = {}, {}, {}

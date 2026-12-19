@@ -102,7 +102,7 @@ def parse_session_params(session_path: Path, group: int):
             raise RuntimeError(
                 f"{yaml_path} exists but PyYAML not installed.  "
                 "pip install pyyaml"
-            )
+            ) from None
         with open(yaml_path) as f:
             doc = yaml.safe_load(f)
 
@@ -738,9 +738,9 @@ def main():
     print(f"  .clu: {len(unique_ids)} unique IDs, "
           f"range [{int(unique_ids.min())}, {int(unique_ids.max())}]")
     if unique_ids.max() <= 1:
-        print(f"  note: data is unsorted (all spikes in clusters 0/1) — "
-              f"diagnostic will treat cluster 1 as the MUA pool and plot "
-              f"its population-wide footprint trajectory")
+        print("  note: data is unsorted (all spikes in clusters 0/1) — "
+              "diagnostic will treat cluster 1 as the MUA pool and plot "
+              "its population-wide footprint trajectory")
 
     skip_tuple = tuple(int(x) for x in args.skip_clusters.split(",")
                        if x.strip()) if args.skip_clusters else ()

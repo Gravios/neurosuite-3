@@ -26,6 +26,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from pathlib import Path
 
 fails = 0
 YAML = "generalInfo:\n  date: ~\nacquisitionSystem: {nBits: 16, nChannels: 4, samplingRate: 20000}\nprograms: []\n"
@@ -56,8 +57,8 @@ def main():
         print("test_pipeline_graph_model: SKIPPED (ndmanager not found)")
         return 0
     with tempfile.TemporaryDirectory() as d:
-        open(os.path.join(d, "rat01.yaml"), "w").write(YAML)
-        open(os.path.join(d, "rat01.ndm.default.pipeline"), "w").write(PIPELINE)
+        Path(os.path.join(d, "rat01.yaml")).write_text(YAML)
+        Path(os.path.join(d, "rat01.ndm.default.pipeline")).write_text(PIPELINE)
         env = dict(os.environ, QT_QPA_PLATFORM="offscreen", HOME=d)
 
         def model(*ops):
@@ -110,10 +111,10 @@ def main():
         _, out = model("set:n2.thresholdFactor=1.5", "connect:n4>n5", "model", "undo", "undo", "model")
         saved = re.findall(r"saved=(\w+)", out)
         check("Undo back to the pipeline as loaded is saved again", saved == ["no", "yes"], out)
-        keep = open(os.path.join(d, "rat01.ndm.default.pipeline")).read()
+        keep = Path(os.path.join(d, "rat01.ndm.default.pipeline")).read_text()
         _, out = model("set:n2.thresholdFactor=1.5", own, "model", "undo", "model", "redo", "model")
         saved = re.findall(r"saved=(\w+)", out)
-        open(os.path.join(d, "rat01.ndm.default.pipeline"), "w").write(keep)
+        Path(os.path.join(d, "rat01.ndm.default.pipeline")).write_text(keep)
         check("after a save the saved state is the new one: Undo from it is unsaved (NEGATIVE CONTROL), Redo saved",
               saved == ["yes", "no", "yes"], out)
 

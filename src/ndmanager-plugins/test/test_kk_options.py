@@ -23,6 +23,7 @@ import glob
 import os
 import re
 import sys
+from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
@@ -58,7 +59,7 @@ def command_lines(path: str) -> list[tuple[int, list[str]]]:
     """[(line number, tokens)] of each KiloKlustaKwik command in the script,
     continuation lines (trailing backslash) and cmd=( ... ) arrays joined."""
     out = []
-    lines = open(path, errors="replace").read().split("\n")
+    lines = Path(path).read_text(errors="replace").split("\n")
     i = 0
     while i < len(lines):
         ln = lines[i]
@@ -112,13 +113,13 @@ def main() -> int:
     for path in sorted(glob.glob(os.path.join(SCRIPTS, "*"))):
         if os.path.realpath(path) in callers or os.path.isdir(path) or "." in os.path.basename(path):
             continue
-        text = open(path, errors="replace").read()
+        text = Path(path).read_text(errors="replace")
         if any(START.match(l) or BARE_KK.match(l) for l in text.split("\n")
                if not l.lstrip().startswith("#")):
             others.append(os.path.basename(path))
     check("no other script runs KiloKlustaKwik or KlustaKwik", not others, ", ".join(others))
     for path in CALLERS:
-        text = open(path, errors="replace").read()
+        text = Path(path).read_text(errors="replace")
         bare = [n + 1 for n, l in enumerate(text.split("\n"))
                 if not l.lstrip().startswith("#") and BARE_KK.match(l)]
         check(f"{os.path.relpath(path, ROOT)}: no KlustaKwik program", not bare,

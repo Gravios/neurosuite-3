@@ -19,6 +19,7 @@ import sys
 import tempfile
 
 import numpy as np
+from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCRIPT = os.path.join(HERE, "..", "scripts", "process_subtractspikes")
@@ -71,7 +72,7 @@ def run(d, xi, times, lab, out, *flags):
     y = np.fromfile(f"{d}/{out}", np.int16).reshape(-1, NCH).astype(np.float64)
     pairs = None
     if os.path.exists(f"{d}/{out}.pairs"):
-        pairs = [ln.rstrip("\n").split("\t") for ln in open(f"{d}/{out}.pairs") if not ln.startswith(("#", "group"))]
+        pairs = [ln.rstrip("\n").split("\t") for ln in Path(f"{d}/{out}.pairs").read_text().splitlines(keepends=True) if not ln.startswith(("#", "group"))]
     return y, pairs
 
 

@@ -31,6 +31,7 @@ import sys
 import tempfile
 
 import numpy as np
+from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -146,10 +147,10 @@ def main():
     with tempfile.TemporaryDirectory() as d:
         base, _ = session(d, "pu")
         pct = f"{base}.pct.{METHOD}.1"
-        open(pct, "wb").write(b"not a tree")
+        Path(pct).write_bytes(b"not a tree")
         rep = R.run(klusters, f"{base}.clu.{METHOD}.1", [{"group": [3, 4]}, {"wait": 500}, {"save": True}, {"wait": 300}], d,
                     timeout=900, autoRenumber=False, autoRealign=False)
-        check(open(pct, "rb").read() == b"not a tree" and "cannot be read" in rep.get("stderr", ""),
+        check(Path(pct).read_bytes() == b"not a tree" and "cannot be read" in rep.get("stderr", ""),
               "NEGATIVE CONTROL: a .pct Klusters cannot read is left as it is, and the log says why", (rep.get("stderr") or "")[-400:])
     print("PASSED" if not fails else f"FAILED ({fails})")
     return 1 if fails else 0

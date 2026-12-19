@@ -51,6 +51,7 @@ import matplotlib
 matplotlib.use("QtAgg")
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg as FigureCanvas
 from matplotlib.figure import Figure
+import contextlib
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Binary .col.N reader
@@ -432,10 +433,8 @@ class WaveformCanvas(FigureCanvas):
         # All-channel correlation of raw vs fitted two-component model
         fit_corr: float | None = None
         if tmpl1 is not None and tmpl2 is not None:
-            try:
+            with contextlib.suppress(Exception):
                 fit_corr = allchan_corr(wf, tmpl1, a1, tau1, tmpl2, a2, tau2)
-            except Exception:
-                pass
 
         # Pre-compute shifted templates once for all channels
         t1_shifted = apply_shift(tmpl1, tau1, n_samp) if tmpl1 is not None else None
@@ -1101,15 +1100,15 @@ class CollisionViewer(QMainWindow):
             k = event.key()
             if k == Qt.Key.Key_A:
                 self._accept_current(); return True
-            elif k == Qt.Key.Key_R:
+            if k == Qt.Key.Key_R:
                 self._reject_current(); return True
-            elif k == Qt.Key.Key_N:
+            if k == Qt.Key.Key_N:
                 self._next_record();    return True
-            elif k == Qt.Key.Key_P:
+            if k == Qt.Key.Key_P:
                 self._prev_record();    return True
-            elif k == Qt.Key.Key_I:
+            if k == Qt.Key.Key_I:
                 self._wf_canvas.scale_up();   return True
-            elif k == Qt.Key.Key_D:
+            if k == Qt.Key.Key_D:
                 self._wf_canvas.scale_down(); return True
         return super().eventFilter(obj, event)
 
@@ -1140,8 +1139,8 @@ class CollisionViewer(QMainWindow):
         resid = float(rec["resnorm"])
         verb  = "Accepted" if accepted else "Rejected"
         self._status.showMessage(
-            f"{verb}  group {self._cur_group}  spike #{int(rec['idx'])}"  
-            f"  u{u1}+u{u2}  corr={bsc:.3f}  resid={resid:.3f}"  
+            f"{verb}  group {self._cur_group}  spike #{int(rec['idx'])}"
+            f"  u{u1}+u{u2}  corr={bsc:.3f}  resid={resid:.3f}"
             f"  ({len(self._decisions)} decisions stored)")
         self._refresh_table_row()
         self._update_decision_stats()
@@ -1257,9 +1256,9 @@ class CollisionViewer(QMainWindow):
             if acc:
                 bsc_vals   = [r["best_corr"] for r in acc]
                 resid_vals = [r["residual"]  for r in acc]
-                print(f"    corr_threshold  ≥ {np.percentile(bsc_vals,   10):.3f}"  
+                print(f"    corr_threshold  ≥ {np.percentile(bsc_vals,   10):.3f}"
                       f"  (min accepted corr = {min(bsc_vals):.3f})")
-                print(f"    resid_threshold ≤ {np.percentile(resid_vals, 90):.3f}"  
+                print(f"    resid_threshold ≤ {np.percentile(resid_vals, 90):.3f}"
                       f"  (max accepted resid = {max(resid_vals):.3f})")
             if rej:
                 bsc_rej = [r["best_corr"] for r in rej]

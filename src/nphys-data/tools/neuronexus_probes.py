@@ -39,6 +39,7 @@ import os
 import sys
 from dataclasses import dataclass, field
 from typing import Callable, Optional
+from pathlib import Path
 
 CATALOGUE = "NeuroNexus Penetrating Probes catalogue, August 2025"
 
@@ -300,7 +301,7 @@ def main(argv=None) -> int:
         path = os.path.join(a.outdir, d.model + ".probe")
         if a.check:
             try:
-                same = open(path, encoding="utf-8").read() == text
+                same = Path(path).read_text(encoding="utf-8") == text
             except OSError:
                 same = False
             if not same:

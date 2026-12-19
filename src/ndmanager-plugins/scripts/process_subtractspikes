@@ -284,7 +284,7 @@ def _parse_strip_spec(spec_str, clufile):
                     ids.append(int(ln))
                 except ValueError:
                     raise ValueError(
-                        f'{path!r}: non-integer line {ln!r}')
+                        f'{path!r}: non-integer line {ln!r}') from None
         if not ids:
             raise ValueError(f'{path!r}: no cluster ids found')
         return (frozenset(ids), f'strip {len(ids)} ids from {os.path.basename(path)}')
@@ -299,7 +299,7 @@ def _parse_strip_spec(spec_str, clufile):
         except ValueError:
             raise ValueError(
                 f'invalid cluster id {tok!r} in strip-cluster spec '
-                f'{spec_str!r}')
+                f'{spec_str!r}') from None
     if not ids:
         raise ValueError(f'empty strip-cluster list {spec_str!r}')
     return (frozenset(ids), f'strip explicit ids: {sorted(ids)}')
@@ -739,10 +739,7 @@ class ExponentialWaveformModel:
         self.n_clean = n_clean
 
         # For trimmed-mean fallback: apply trimming during mean computation
-        if using_trimmed:
-            mean_wf_2d = trimmed_mean_waveforms(clean_subset)
-        else:
-            mean_wf_2d = clean_subset.mean(axis=0)
+        mean_wf_2d = trimmed_mean_waveforms(clean_subset) if using_trimmed else clean_subset.mean(axis=0)
 
         # ── PCA on clean subset ───────────────────────────────────────────
         D  = nSamples * nChanGrp
@@ -1280,7 +1277,7 @@ def load_group(resfile, spkfile, clufile, channels, nSamples, peakSample,
             except np.linalg.LinAlgError as exc:
                 raise RuntimeError(
                     f'BOTM: covariance inversion failed: {exc}; '
-                    f'try larger --botm-ridge')
+                    f'try larger --botm-ridge') from exc
 
             for cid in np.unique(clu_ids):
                 mask   = np.where(clu_ids == cid)[0]
@@ -1300,10 +1297,7 @@ def load_group(resfile, spkfile, clufile, channels, nSamples, peakSample,
                 else:
                     subset, _, trimmed = robust_spk_subset(
                         spk_c, cm, min_clean_frac)
-                    if trimmed:             # trimmed-mean fallback
-                        tmpl = trimmed_mean_waveforms(subset)
-                    else:
-                        tmpl = subset.mean(axis=0)
+                    tmpl = trimmed_mean_waveforms(subset) if trimmed else subset.mean(axis=0)   # trimmed: the fallback
 
                 n_clean_c = int(cm.sum())
                 botm_m = BOTMClusterModel(cid, tmpl, C_inv, n_clean_c)
@@ -1396,7 +1390,7 @@ def load_group(resfile, spkfile, clufile, channels, nSamples, peakSample,
     # cluster ids 2+ that appear in .clu.  None means "strip every cluster
     # present including noise/MUA".  A frozenset is used as-is.
     if use_clusters and isinstance(strip_set, str) and strip_set == 'NON_NOISE':
-        uniq = set(int(c) for c in np.unique(clu_ids))
+        uniq = {int(c) for c in np.unique(clu_ids)}
         resolved = frozenset(uniq - {0, 1})
         if not resolved:
             print(f'    WARNING: no non-noise clusters (2+) in {clufile!r}; '
@@ -1815,7 +1809,7 @@ def plan_model_fits(grp, subsample_shift=True, pair_fit=False,
                 P = (c2 * bank[m]).reshape(nS, nC).astype(np.float32)
                 plan.partner[i] = (int(bank_cid[m]), int(bank_lag[m]), float(c2), float(delta), P, thr_of[cid])
         pairs = {}
-        for i, (k, L, c, dl, _, _) in plan.partner.items():
+        for i, (k, _L, _c, _dl, _, _) in plan.partner.items():
             key = (int(grp.clu_ids[i]), k); pairs[key] = pairs.get(key, 0) + 1
         top = sorted(pairs.items(), key=lambda kv: -kv[1])[:8]
         print(f'    pair fit: {len(pending)} unit spikes, thresholds per unit (control {q:.4f} '
@@ -1884,10 +1878,7 @@ def cleaned_spk_path(spkfile: str) -> str:
         return spkfile + '.dc'
     k = len(parts) - 1 - parts[::-1].index('spk')
     rest = parts[k + 1:]
-    if len(rest) >= 2 and not rest[0].isdigit():
-        rest = [rest[0] + '_dc'] + rest[1:]
-    else:
-        rest = ['dc'] + rest
+    rest = [rest[0] + '_dc'] + rest[1:] if len(rest) >= 2 and not rest[0].isdigit() else ['dc'] + rest
     return os.path.join(d, '.'.join(parts[:k + 1] + rest))
 
 
@@ -2132,7 +2123,7 @@ def main():
         sys.exit(1)
     nTotalSamples = total_words // nChannels
 
-    for resfile, spkfile, clufile, channels, nSamples, peakSample, drift_path, strip_set, strip_mode in group_specs:
+    for resfile, spkfile, _clufile, channels, _nSamples, _peakSample, _drift_path, _strip_set, _strip_mode in group_specs:
         for path in (resfile, spkfile):
             if not os.path.exists(path):
                 print(f'process_subtractspikes: not found: {path!r}', file=sys.stderr)

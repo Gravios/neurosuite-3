@@ -13,6 +13,7 @@ import glob
 import os
 import re
 import sys
+from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
@@ -50,7 +51,7 @@ def anchors(path: str) -> set:
         seen: dict = {}
         out = set()
         in_code = False
-        for ln in open(path, encoding="utf-8"):
+        for ln in Path(path).read_text(encoding="utf-8").splitlines(keepends=True):
             if ln.startswith("```"):
                 in_code = not in_code
             m = re.match(r"^(#{1,6})\s+(.*?)\s*#*\s*$", ln)
@@ -65,7 +66,7 @@ def anchors(path: str) -> set:
 
 def links(path: str):
     in_code = False
-    for ln in open(path, encoding="utf-8"):
+    for ln in Path(path).read_text(encoding="utf-8").splitlines(keepends=True):
         if ln.startswith("```"):
             in_code = not in_code
             continue
@@ -90,7 +91,7 @@ def broken(path: str, target: str):
 # ── every script in the command reference ───────────────────────────────────
 index = os.path.join(DOC, "commands", "README.md")
 linked_names = set()
-for text, target in links(index):
+for text, _target in links(index):
     for name in re.findall(r"`([^`]+)`", text):
         linked_names.add(name)
 names = []

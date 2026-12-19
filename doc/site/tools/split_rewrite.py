@@ -8,6 +8,7 @@ Usage: split_rewrite.py <final.md> <outdir>
 import os
 import re
 import sys
+from pathlib import Path
 
 src, outdir = sys.argv[1], sys.argv[2]
 os.makedirs(outdir, exist_ok=True)
@@ -19,7 +20,7 @@ def slug(t):
     return re.sub(r'[^a-z0-9]+', '-', t).strip('-')
 
 
-lines = open(src).read().splitlines()
+lines = Path(src).read_text().splitlines()
 chapters, cur = [], None
 for ln in lines:
     m = re.match(r'^# (.*)', ln)
@@ -57,7 +58,7 @@ for c in chapters:
         return f"](./{f}#{tid})"
 
     body = re.sub(r'\]\(#([A-Za-z0-9._-]+)\)', repl, body)
-    open(os.path.join(outdir, c["file"]), "w").write(body + "\n")
+    Path(os.path.join(outdir, c["file"])).write_text(body + "\n")
 
 print("split_rewrite: " + ", ".join(c["file"] for c in chapters))
 if broken:

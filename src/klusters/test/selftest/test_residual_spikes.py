@@ -37,6 +37,7 @@ import sys
 import tempfile
 
 import numpy as np
+from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -50,7 +51,7 @@ REC = S.NSAMP * NCH
 
 
 def digest(paths):
-    return {p: hashlib.sha1(open(p, "rb").read()).hexdigest() for p in paths}
+    return {p: hashlib.sha1(Path(p).read_bytes()).hexdigest() for p in paths}
 
 
 def read_eap_cells(path, n):
@@ -67,7 +68,7 @@ def stage(base, tag):
 
 def pca_of(base, method="standard", ncomp=S.NCOMP):
     """means[ch][nsamp], evecs[ch][ncomp * nsamp] of a .pca of the session (session.write_pca's layout)."""
-    b = open(f"{base}.pca.{method}.1", "rb").read()
+    b = Path(f"{base}.pca.{method}.1").read_bytes()
     v = np.frombuffer(b, np.float64, offset=36)
     means = [v[c * S.NSAMP:(c + 1) * S.NSAMP] for c in range(NCH)]
     at = NCH * S.NSAMP
@@ -176,7 +177,7 @@ def main():
         beside = 0
         for i in new:
             src = [s["sourceRow"] for s in spikes if s["time"] == int(g["res"][i])]
-            near = set(int(np.searchsorted(old, i)) + j for j in (-2, -1, 0, 1))        # old-row numbers around position i
+            near = {int(np.searchsorted(old, i)) + j for j in (-2, -1, 0, 1)}        # old-row numbers around position i
             beside += bool(set(src) & near)
         check(beside == k, "each new row is beside the row it was found in", f"{beside} of {k}")
 

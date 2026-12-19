@@ -34,6 +34,7 @@ import json
 import os
 import sys
 import numpy as np
+from pathlib import Path
 
 
 # ────────────────────────────── loaders ──────────────────────────────────
@@ -92,7 +93,7 @@ def _best_lag_xcorr(a2, b2, max_shift):
     [-max_shift, max_shift], all channels jointly; returns (peak_r, lag_int,
     sub-sample lag via 3-point parabola)."""
     n_samp = a2.shape[0]
-    best_r, best_l, rm1, rp1 = -2.0, 0, None, None
+    best_r, best_l, _rm1, _rp1 = -2.0, 0, None, None
     a_flatfull = a2
     for lag in range(-max_shift, max_shift + 1):
         if lag >= 0:
@@ -536,15 +537,14 @@ def load_group_geometry(probe_path, yaml_path, group):
     group so only intra-shank position remains.
     """
     import yaml
-    cfg = yaml.safe_load(open(yaml_path))
+    cfg = yaml.safe_load(Path(yaml_path).read_text())
     groups = cfg["anatomicalDescription"]["channelGroups"]
     if not (1 <= group <= len(groups)):
         raise ValueError(f"group {group} outside 1..{len(groups)}")
     chans = [c["id"] for c in groups[group - 1]["channels"]]
-    geo = yaml.safe_load(open(probe_path))["probeFile"]["sites"]["geometry"]
+    geo = yaml.safe_load(Path(probe_path).read_text())["probeFile"]["sites"]["geometry"]
     xy = np.array([geo[c] for c in chans], float)
-    xy = xy - xy.mean(0)                                # shank-relative
-    return xy
+    return xy - xy.mean(0)                                # shank-relative
 
 
 def _site_ptp(mean_wave, n_samp, n_ch):
@@ -677,7 +677,7 @@ def selftest_stitch():
 def selftest_split():
     rng = np.random.default_rng(7)
     n_ch, n_samp = 8, 32
-    D = n_ch * n_samp
+    n_ch * n_samp
     print("\n── within-cluster split test (synthetic ground truth) ──")
 
     # (a) ONE unit drifting smoothly: footprint walks ch3->ch5 over the session.

@@ -85,7 +85,7 @@ def main():
             return (r.get("drawn") and t >= 0 and r.get("cluster") == cl and int(clu[t]) == cl
                     and abs(r.get("trackedX", 1e9) - r["x"]) <= 1 and abs(r.get("trackedY", 1e9) - r["y"]) <= 1)
 
-        for k, i, cl, name in ((1, a, 2, "a spike of cluster 2"), (2, b, 2, "another spike of cluster 2"),
+        for k, _i, cl, name in ((1, a, 2, "a spike of cluster 2"), (2, b, 2, "another spike of cluster 2"),
                                (3, c, 3, "a spike of cluster 3")):
             r = res[k]
             check(tracked(r, cl), f"{name}: the cluster view tracks a spike of cluster {cl} drawn under the cursor",

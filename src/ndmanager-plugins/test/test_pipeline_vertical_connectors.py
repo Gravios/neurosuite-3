@@ -23,6 +23,7 @@ import sys
 import tempfile
 
 import yaml
+from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
@@ -46,7 +47,8 @@ def main():
         return 0
     with tempfile.TemporaryDirectory() as d:
         env = dict(os.environ, QT_QPA_PLATFORM="offscreen", HOME=d)
-        f = lambda name: os.path.join(d, name)
+        def f(name):
+            return os.path.join(d, name)
 
         def nd_run(*args):
             return subprocess.run([nd, *args], capture_output=True, text=True, env=env, timeout=180)
@@ -63,7 +65,7 @@ def main():
         if fails:
             print(f"FAILED ({fails} failures)")
             return 1
-        h0, v, h = (open(f(x)).read() for x in ("h0.pipeline", "v.pipeline", "h.pipeline"))
+        h0, v, h = (Path(f(x)).read_text() for x in ("h0.pipeline", "v.pipeline", "h.pipeline"))
         dh, dv = yaml.safe_load(h0), yaml.safe_load(v)
         check("switched on, the file says connectors: vertical", dv.get("connectors") == "vertical", v[:400])
         ph = {n["id"]: n["pos"] for n in dh["nodes"]}
@@ -79,21 +81,22 @@ def main():
         rc, pl_v = plan(f("v.pipeline"))
         rc0, pl_h = plan(f("h0.pipeline"))
         chk = subprocess.run([sys.executable, PLAN, "check", f("v.pipeline")], capture_output=True, text=True)
-        strip = lambda text: [ln.split("\t")[:4] + ln.split("\t")[5:] for ln in text.splitlines()]
+        def strip(text):
+            return [ln.split("\t")[:4] + ln.split("\t")[5:] for ln in text.splitlines()]
         check("ndm_pipeline.py accepts the top-down file and plans the same steps",
               chk.returncode == 0 and rc == 0 and rc0 == 0 and pl_h and strip(pl_v) == strip(pl_h),
               chk.stdout + chk.stderr)
-        open(f("x.pipeline"), "w").write(v.replace("thresholdFactor", "refractoryPeriod", 1))
+        Path(f("x.pipeline")).write_text(v.replace("thresholdFactor", "refractoryPeriod", 1))
         check("NEGATIVE CONTROL: with one parameter changed the plan differs",
               "thresholdFactor" in v and strip(plan(f("x.pipeline"))[1]) != strip(pl_h))
 
         r = nd_run("--pipeline-check", f("v.pipeline"), f("v2.pipeline"), f("v.png"))
         r2 = nd_run("--pipeline-check", f("h0.pipeline"), f("h2.pipeline"), f("h.png"))
         check("loading and saving the top-down file changes nothing",
-              r.returncode == 0 and open(f("v2.pipeline")).read() == v, r.stderr)
+              r.returncode == 0 and Path(f("v2.pipeline")).read_text() == v, r.stderr)
         check("its drawing is made, and is not the sideways one",
               r2.returncode == 0 and os.path.getsize(f("v.png")) > 5000
-              and open(f("v.png"), "rb").read() != open(f("h.png"), "rb").read())
+              and Path(f("v.png")).read_bytes() != Path(f("h.png")).read_bytes())
 
         check("switched back, the file is the one saved without switching", h == h0)
         check("NEGATIVE CONTROL: the top-down file is not that file", v != h0)

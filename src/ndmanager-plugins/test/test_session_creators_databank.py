@@ -19,6 +19,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCRIPTS = os.path.normpath(os.path.join(HERE, "..", "scripts"))
@@ -70,7 +71,7 @@ def aomconvert(td):
         for f in pre:
             open(os.path.join(d, f), "w").close()
         r = subprocess.run([exe, "-g", "4", mat, os.path.join(d, "s")], capture_output=True, text=True, timeout=120)
-        text = open(os.path.join(d, "s.yaml")).read() if os.path.isfile(os.path.join(d, "s.yaml")) else ""
+        text = Path(os.path.join(d, "s.yaml")).read_text() if os.path.isfile(os.path.join(d, "s.yaml")) else ""
         doc = yaml.safe_load(text) if text else {}
         s = nio.session_of_base(os.path.join(d, "s"))
         check(r.returncode == 0 and ("databank: {layout: %s, version: 1}" % want) in text
@@ -104,7 +105,7 @@ def rewriters(td):
         shutil.copyfile(TETRODE, os.path.join(d, "p.probe"))
         r = subprocess.run([sys.executable, os.path.join(SCRIPTS, "process_setupgroups.py"),
                             "--param-file", os.path.join(d, "s.yaml")], capture_output=True, text=True, timeout=60)
-        doc = yaml.safe_load(open(os.path.join(d, "s.yaml")))
+        doc = yaml.safe_load(Path(os.path.join(d, "s.yaml")).read_text())
         s = nio.session_of_base(os.path.join(d, "s"))
         check(r.returncode == 0 and doc.get("databank") == {"layout": "units", "version": 1}
               and s.ok and s.layout.name == "units"
@@ -119,7 +120,7 @@ def rewriters(td):
         r = subprocess.run([sys.executable, os.path.join(SCRIPTS, "process_sourceyaml.py"),
                             "--param-file", os.path.join(d, "s.yaml"), "--meta", meta],
                            capture_output=True, text=True, timeout=60)
-        doc = yaml.safe_load(open(os.path.join(d, "s.yaml")))
+        doc = yaml.safe_load(Path(os.path.join(d, "s.yaml")).read_text())
         s = nio.session_of_base(os.path.join(d, "s"))
         check(r.returncode == 0 and doc.get("databank") == {"layout": "units", "version": 1}
               and "sourceRecording" in doc and s.ok and s.layout.name == "units",
@@ -136,11 +137,11 @@ def setup(d, key, probe_id, files=()):
         os.makedirs(os.path.dirname(os.path.join(d, f)), exist_ok=True)
         with open(os.path.join(d, f), "w") as fh:
             fh.write(f)
-    before = open(os.path.join(d, "s.yaml")).read()
+    before = Path(os.path.join(d, "s.yaml")).read_text()
     r = subprocess.run([sys.executable, os.path.join(SCRIPTS, "process_setupgroups.py"),
                         "--param-file", os.path.join(d, "s.yaml"), "--overwrite", "true"],
                        capture_output=True, text=True, timeout=60)
-    return r, before, open(os.path.join(d, "s.yaml")).read()
+    return r, before, Path(os.path.join(d, "s.yaml")).read_text()
 
 
 def stranding(td):

@@ -160,7 +160,7 @@ def run_one_iteration(session: Path, group: int, iter_dir: Path,
     stats_cmd = [sys.executable, str(STATS_SCRIPT),
                   str(session), str(group),
                   "--output", str(stats_dir)]
-    stats_stdout = run_subprocess(
+    run_subprocess(
         stats_cmd, "stats", iter_dir / "stats_stdout.txt")
     t_stats = time.time() - t_stats
     npz = stats_dir / f"{session.name}.cluster_waveforms.g{group}.npz"
@@ -269,7 +269,7 @@ def main():
 
     n_initial = read_clu_count(canonical_clu)
     print(f"Starting cluster count: {n_initial}")
-    print(f"Loop: stats → merge_recommend → promote → repeat")
+    print("Loop: stats → merge_recommend → promote → repeat")
     print(f"Convergence: fewer than {args.min_merges} merges in one pass")
     print()
 
@@ -307,7 +307,7 @@ def main():
 
     # Optional loose pass after strict convergence
     if args.final_loose_pass:
-        print(f"\n─── Loose final pass " + "─" * 50)
+        print("\n─── Loose final pass " + "─" * 50)
         loose_dir = output_dir / "iter_loose"
         loose_dir.mkdir(exist_ok=True)
         shutil.copy2(canonical_clu, loose_dir / "clu_before")
@@ -329,7 +329,7 @@ def main():
             summary_rows.append(row)
             print(format_row("loose", row))
             print(f"\nLoose-pass merged.rec at: {row['merged_rec_path']}")
-            print(f"NOT auto-promoted.  To accept:")
+            print("NOT auto-promoted.  To accept:")
             print(f"  cp {row['merged_rec_path']} {canonical_clu}")
 
     # Summary outputs
@@ -353,7 +353,7 @@ def main():
 
     # Final pretty summary
     print(f"\n{'═' * 80}")
-    print(f"FINAL SUMMARY")
+    print("FINAL SUMMARY")
     print(f"{'═' * 80}")
     n_final = summary_rows[-1]["n_after"] if summary_rows else n_initial
     total_merged = n_initial - n_final
@@ -363,7 +363,7 @@ def main():
           f"({total_merged/max(n_initial,1)*100:.1f}%)")
     print(f"  iterations:         {len(summary_rows)}")
     print()
-    print(f"  Per-iteration:")
+    print("  Per-iteration:")
     for r in summary_rows:
         print(f"  {format_row(str(r['iter']), r)}")
     # Also write a human-readable summary.txt

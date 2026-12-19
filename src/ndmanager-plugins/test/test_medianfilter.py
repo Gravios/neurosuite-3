@@ -67,7 +67,7 @@ def run(tmp, data_bytes, n, w, b, cpu):
 
 def main():
     if not BIN or not os.path.exists(BIN):
-        print(f"SKIPPED: process_medianfilter not found (set PROCESS_MEDIANFILTER_BIN)")
+        print("SKIPPED: process_medianfilter not found (set PROCESS_MEDIANFILTER_BIN)")
         return 0
     helptext = subprocess.run([BIN, "-h"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                               text=True).stdout

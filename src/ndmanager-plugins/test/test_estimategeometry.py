@@ -29,6 +29,7 @@ import re
 import subprocess
 import sys
 import tempfile
+from pathlib import Path
 
 try:
     import numpy as np
@@ -67,11 +68,9 @@ def make(d, spatial=True, flat=None, seed=0, sr=20000, dur=40.0):
     t = np.arange(-16, 32) / sr
     tmpl = -np.exp(-0.5 * (t / 0.00018) ** 2) + 0.35 * np.exp(-0.5 * ((t - 0.0005) / 0.0003) ** 2)
     for cols, sites, plane_xz in ((slice(0, 8), SHANK, True), (slice(8, 16), OCT, False)):
-        def gains(S):
-            if plane_xz:          # shank in the x-y plane: sites (x, y, 0), sources off the face
-                P3 = np.c_[sites, np.zeros(len(sites))]
-            else:                 # wire tips in the cross-section plane z = 0
-                P3 = np.c_[sites, np.zeros(len(sites))]
+        def gains(S, sites=sites, plane_xz=plane_xz):   # this probe's sites, bound
+            # shank in the x-y plane: sites (x, y, 0), sources off the face; wire tips in the plane z = 0
+            P3 = np.c_[sites, np.zeros(len(sites))]
             r = np.linalg.norm(P3[None] - S[:, None], axis=2)
             if not spatial and not plane_xz:
                 r = rng.permuted(r, axis=1)
@@ -114,7 +113,7 @@ def run(d, *extra):
 def probe_of(d, g):
     """(path, probeFile) of the probe file holding group g's estimate."""
     for f in sorted(glob.glob(os.path.join(d, "*.probe"))):
-        pr = yaml.safe_load(open(f))["probeFile"]
+        pr = yaml.safe_load(Path(f).read_text())["probeFile"]
         for info in (pr.get("estimate") or {}).values():
             if set(info["channels"]) <= set(range(8 * (g - 1), 8 * g)):
                 return f, pr
@@ -139,14 +138,14 @@ def touching(P):
 
 with tempfile.TemporaryDirectory() as d:
     make(d)
-    before = open(os.path.join(d, "s.yaml")).read()
+    before = Path(os.path.join(d, "s.yaml")).read_text()
     r = run(d)
     check("runs", r.returncode == 0, r.stderr[-400:] if r.returncode else "")
     check("group 2 gets a new probe file, group 1 nothing",
           sorted(os.path.basename(f) for f in glob.glob(os.path.join(d, "*.probe"))) == ["s.probe.0.probe"]
           and probe_of(d, 1)[0] is None)
     check("no report file", not glob.glob(os.path.join(d, "*.bundle.*")))
-    check("the YAML is unchanged", open(os.path.join(d, "s.yaml")).read() == before)
+    check("the YAML is unchanged", Path(os.path.join(d, "s.yaml")).read_text() == before)
     info, P, chans = estimate(d)
     check("weights come from the known group", info["weightsFrom"] == "calibration groups 1", info["weightsFrom"])
     _, rms = pe.procrustes(P, OCT)
@@ -184,33 +183,33 @@ with tempfile.TemporaryDirectory() as d:
     with open(os.path.join(d, "oct.probe"), "w") as fh:
         fh.write("# a comment kept\n")
         yaml.safe_dump(tmpl, fh)
-    doc = yaml.safe_load(open(os.path.join(d, "s.yaml")))
+    doc = yaml.safe_load(Path(os.path.join(d, "s.yaml")).read_text())
     doc["probes"] = [dict(probeId=0, probeFile="oct.probe", channelOffset=8)]
     doc["spikeDetection"]["channelGroups"][1].update(probeId=0, shankIndex=0)
-    yaml.safe_dump(doc, open(os.path.join(d, "s.yaml"), "w"))
+    Path(os.path.join(d, "s.yaml")).write_text(yaml.safe_dump(doc))
     r = run(d)
-    pr = yaml.safe_load(open(os.path.join(d, "oct.probe")))["probeFile"]
+    pr = yaml.safe_load(Path(os.path.join(d, "oct.probe")).read_text())["probeFile"]
     info, P, _ = estimate(d, offset=8)
     check("a wire-bundle template in the session folder is updated in place",
           sorted(os.path.basename(f) for f in glob.glob(os.path.join(d, "*.probe"))) == ["oct.probe"]
           and pr["sites"]["geometry_backup"] == tmpl_geom and pr["sites"]["geometry"] != tmpl_geom)
-    check("... its header comment kept", open(os.path.join(d, "oct.probe")).read().startswith("# a comment kept"))
+    check("... its header comment kept", Path(os.path.join(d, "oct.probe")).read_text().startswith("# a comment kept"))
     _, rms_t = pe.procrustes(P, OCT)
     check("... the estimate is the octrode", rms_t < 4.0, f"{rms_t:.1f} µm")
     check("... while the shank still calibrates", info["weightsFrom"] == "calibration groups 1", info["weightsFrom"])
     r = run(d)
     check("a rerun skips the estimated group", "already estimated" in r.stderr and "estimating" not in r.stderr)
     r = run(d, "--overwrite", "1")
-    pr2 = yaml.safe_load(open(os.path.join(d, "oct.probe")))["probeFile"]
+    pr2 = yaml.safe_load(Path(os.path.join(d, "oct.probe")).read_text())["probeFile"]
     check("--overwrite redoes it and keeps the FIRST layout as the backup",
           "updated" in r.stderr and pr2["sites"]["geometry_backup"] == tmpl_geom)
 
     os.makedirs(os.path.join(d, "lib"))
     os.replace(os.path.join(d, "oct.probe"), os.path.join(d, "lib", "oct.probe"))
-    lib_before = open(os.path.join(d, "lib", "oct.probe")).read()
+    lib_before = Path(os.path.join(d, "lib", "oct.probe")).read_text()
     r = run(d, "--overwrite", "1", "--probe-library", os.path.join(d, "lib"))
     check("a probe file outside the session folder is not changed",
-          open(os.path.join(d, "lib", "oct.probe")).read() == lib_before and "is not changed" in r.stderr)
+          Path(os.path.join(d, "lib", "oct.probe")).read_text() == lib_before and "is not changed" in r.stderr)
 
 with tempfile.TemporaryDirectory() as d:
     make(d, flat=15)

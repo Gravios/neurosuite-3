@@ -53,6 +53,7 @@ import sys
 import tempfile
 
 import numpy as np
+from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -138,7 +139,7 @@ def main():
             np.array([fet_raw.shape[1] + 1], np.int32).tofile(fh)
             np.concatenate([fet_raw, res[:, None]], axis=1).astype(np.int64).tofile(fh)
         fet_before = proj(before)
-        on_disk = open(spk_path, "rb").read()
+        Path(spk_path).read_bytes()
 
         cells = np.full((n, 4), ABSENT, np.int16)
         cells[a, 0] = 0
@@ -406,7 +407,7 @@ def main():
                                            {"collisionRows": {}}, {"saveas": clu_b}, {"collisionRows": {"rows": crows}}], d)
             sa = (reps.get("results") or []) + [{}] * 5
             tag = "Save As" if pref else "Save As, preference off"
-            same_file = os.path.exists(f"{base}.eap.1.b") and open(f"{base}.eap.1.b", "rb").read() == open(f"{base}.eap.1.a", "rb").read()
+            same_file = os.path.exists(f"{base}.eap.1.b") and Path(f"{base}.eap.1.b").read_bytes() == Path(f"{base}.eap.1.a").read_bytes()
             check(reps.get("rc") == 0 and os.path.exists(clu_b) and same_file,
                   f"{tag}: the new stage has its own .eap, byte for byte the one the session read",
                   f"rc {reps.get('rc')} exists {os.path.exists(base + '.eap.1.b')}")
@@ -421,7 +422,7 @@ def main():
         check(sb.get("corrected") == 40 and sb.get("eap") == os.path.basename(f"{base}.eap.1.b"),
               "Save As: opened later, stage b corrects the 40 rows (it would read the base .eap, which names none)",
               str({k: sb.get(k) for k in ("eap", "corrected", "collisionRows")}))
-        check(open(f"{base}.eap.1", "rb").read()[32:] == cells_none.astype(np.int8).tobytes(), "Save As: the base .eap is untouched")
+        check(Path(f"{base}.eap.1").read_bytes()[32:] == cells_none.astype(np.int8).tobytes(), "Save As: the base .eap is untouched")
         for f in (f"{base}.eap.1.a", f"{base}.eap.1.b", clu_a, clu_b):
             if os.path.exists(f):
                 os.remove(f)

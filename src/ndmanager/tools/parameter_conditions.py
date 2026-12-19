@@ -152,5 +152,6 @@ def applies(plugin_conditions: dict, param: str, value, depth: int = 0) -> bool:
     if not cond or depth > 8:
         return True
     assume = plugin_conditions["assume"]
-    eff = lambda n: (value(n) or "").strip() or assume.get(n, "")
+    def eff(n):
+        return (value(n) or "").strip() or assume.get(n, "")
     return holds(cond, eff) and all(applies(plugin_conditions, n, value, depth + 1) for n in names(cond))

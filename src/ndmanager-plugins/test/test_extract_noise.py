@@ -22,6 +22,7 @@ import sys
 import tempfile
 
 import numpy as np
+from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 _ROOT = os.path.normpath(os.path.join(HERE, "..", "..", ".."))
@@ -99,7 +100,7 @@ def window(fil, t, chans, kind):
 
 
 def read_nst(path):
-    b = open(path, "rb").read()
+    b = Path(path).read_bytes()
     h = struct.unpack("<8i", b[:32])
     cnt = struct.unpack("<5q", b[32:72])
     zmax, seed = struct.unpack("<2d", b[72:88])
@@ -149,8 +150,8 @@ def main():
                     print(r.stdout[-1500:], r.stderr[-1500:])
                 outs[tag] = rd
             for g, chans in enumerate(GROUPS, 1):
-                a = open(os.path.join(outs["plain"], f"s.spk.{g}"), "rb").read()
-                b = open(os.path.join(outs["noise"], f"s.spk.{g}"), "rb").read()
+                a = Path(os.path.join(outs["plain"], f"s.spk.{g}")).read_bytes()
+                b = Path(os.path.join(outs["noise"], f"s.spk.{g}")).read_bytes()
                 check(a == b, f"group {g}: -N leaves the .spk byte-identical")
                 check(not os.path.exists(os.path.join(outs["plain"], f"s.nst.{g}")),
                       f"group {g}: no .nst without -N")

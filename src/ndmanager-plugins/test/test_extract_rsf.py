@@ -144,7 +144,7 @@ programs:
             # order 1 on a two-channel group: channel 0 - channel 1, then the temporal difference;
             # the stderiv of the fractional raw cut (seeded by the fractional sample before the window)
             raw_ext = []
-            for i, (c, frac) in enumerate(centres):
+            for _i, (c, frac) in enumerate(centres):
                 lead = extract_one(base + ".fil", c, frac)
                 raw_ext.append(lead)
             got = True

@@ -9,6 +9,7 @@ was named by its menu path (menu:Settings/Preferences), and the redistribution o
 import os
 import sys
 import tempfile
+from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import run as R                    # noqa: E402
@@ -19,7 +20,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 def main():
     klusters = R.skip_without_binary()
-    want = [l.strip() for l in open(os.path.join(HERE, "command_ids_before_20261124.txt"), encoding="utf-8")
+    want = [l.strip() for l in Path(os.path.join(HERE, "command_ids_before_20261124.txt")).read_text(encoding="utf-8").splitlines(keepends=True)
             if l.strip() and not l.startswith("#")]
     with tempfile.TemporaryDirectory() as d:
         base, _ = T.session(d, "f")

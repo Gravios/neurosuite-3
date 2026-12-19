@@ -361,7 +361,7 @@ class Group:
         self.group = group
         self.name = f"{self.session.name}:{group}"
         self.sr = float(sr)
-        self.noise = set(int(c) for c in noise)
+        self.noise = {int(c) for c in noise}
         self.refractory_ms = refractory_ms
 
         feats_all, n_dims = read_fet(fet_file(self.session, group))
@@ -866,7 +866,7 @@ def compute_split_features(g: Group, cid, centroids, isi_thresh_ms):
     so a split head trained on the log applies to the same feature space.
     Returns a vector aligned to SPLIT_FEATURES (NaN where undefined — HGB
     tolerates NaN)."""
-    f = {k: np.nan for k in SPLIT_FEATURES}
+    f = dict.fromkeys(SPLIT_FEATURES, np.nan)
     mask = g.raw == cid
     n = int(mask.sum())
     n_tot = len(g.raw)
@@ -1237,7 +1237,7 @@ def mode_train(args):
         n_keep = sum(keep[c] for c in g.clusters)
         print(f"  {g.name}: {len(g.clusters)} raw clusters "
               f"({n_keep} keep / {len(g.clusters) - n_keep} discard) -> "
-              f"{len(set(fate[c] for c in kept_ids))} units; "
+              f"{len({fate[c] for c in kept_ids})} units; "
               f"waveforms={'yes' if g.wf is not None else 'no'}")
         n_new += 1
 
@@ -1357,7 +1357,7 @@ def mode_eval(args):
         prec = tp / (tp + fp) if (tp + fp) else float("nan")
         rec = tp / (tp + fn) if (tp + fn) else float("nan")
         print(f"  group {g.group}: raw={len(g.clusters)} "
-              f"human_units={len(set(fate[c] for c in g.clusters if keep[c]))} "
+              f"human_units={len({fate[c] for c in g.clusters if keep[c]})} "
               f"model_units={rep['n_final']}")
         print(f"      keep TP={tp} TN={tn} FP={fp} FN={fn} "
               f"(precision={prec:.3f} recall={rec:.3f})")

@@ -36,6 +36,7 @@ import sys
 import tempfile
 
 import numpy as np
+from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -49,7 +50,7 @@ REC = S.NSAMP * NCH
 
 
 def read_spkx(path):
-    b = open(path, "rb").read()
+    b = Path(path).read_bytes()
     assert b[:4] == b"SPX\x01", "bad magic"
     n_rows, n_samp, n_chan, n_spikes, group, margin, _flags = struct.unpack_from("<7I", b, 4)
     at = 32
@@ -80,7 +81,7 @@ def stage_bytes(base, tag):
     """Every file holding the stage's rows, by path, with its bytes."""
     import glob
     paths = [p for p in glob.glob(f"{base}.*") if not p.endswith((".test", ".merged", ".log"))]
-    return {p: open(p, "rb").read() for p in paths if os.path.isfile(p)}
+    return {p: Path(p).read_bytes() for p in paths if os.path.isfile(p)}
 
 
 def as_extended(x, g):

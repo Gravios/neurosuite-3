@@ -214,7 +214,7 @@ def plot_trajectory(d_t, s_u, lam, chunk_minutes, out_path):
     t = np.arange(len(d_t)) * chunk_minutes + chunk_minutes / 2
     fig, ax = plt.subplots(figsize=(10, 5))
     ax.plot(t, d_t, "o-", linewidth=1.5, markersize=5, color="C0",
-            label=f"fitted d(t)")
+            label="fitted d(t)")
     ax.axhline(0, color="black", linewidth=0.5)
     ax.set_xlabel("time (minutes)")
     ax.set_ylabel("d(t) — drift in channel-pitch units")

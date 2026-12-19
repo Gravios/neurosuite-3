@@ -33,6 +33,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PLAN = os.path.join(HERE, "..", "scripts", "ndm_pipeline.py")
@@ -87,7 +88,7 @@ loops:
 def overlaps(path_or_text):
     """Pairs of nodes whose boxes (200 x 56, plus 16 per row) intersect."""
     import yaml
-    doc = yaml.safe_load(open(path_or_text) if os.path.isfile(path_or_text) else path_or_text)
+    doc = yaml.safe_load(Path(path_or_text).read_text() if os.path.isfile(path_or_text) else path_or_text)
     box = {n["id"]: (n["pos"][0], n["pos"][1], 200, 56 + 16 * len(n.get("rows") or [])) for n in doc["nodes"]}
     ids = sorted(box)
     return [(a, b) for i, a in enumerate(ids) for b in ids[i + 1:]
@@ -107,7 +108,8 @@ def cut_by_border(png, inner=False):
     edge = [im.getpixel((x, y)) for x in range(w - 8, w) for y in range(h)] \
          + [im.getpixel((x, y)) for y in range(h - 8, h) for x in range(w)]
     bg = max(im.getcolors(maxcolors=1 << 24), key=lambda c: c[0])[1]      # the most frequent colour
-    far = lambda px: sum(abs(a - b) for a, b in zip(px, bg)) > 120
+    def far(px):
+        return sum(abs(a - b) for a, b in zip(px, bg)) > 120
     if inner:        # NEGATIVE CONTROL: the same measure inside the image finds the graph
         return sum(1 for x in range(0, w - 8, 3) for y in range(0, h - 8, 3) if far(im.getpixel((x, y))))
     return sum(1 for px in edge if far(px))
@@ -140,7 +142,7 @@ def main():
 
     with tempfile.TemporaryDirectory() as d:
         src, out, out2, png = (os.path.join(d, f) for f in ("in.pipeline", "out.pipeline", "out2.pipeline", "g.png"))
-        open(src, "w").write(GRAPH)
+        Path(src).write_text(GRAPH)
         r = run(src, out, png)
         check(r.returncode == 0 and os.path.isfile(out), "load, draw and save", r.stderr)
         rc0, p0, e0 = plan(src)
@@ -150,16 +152,16 @@ def main():
               f"the saved file runs the same {len(p0)} steps (rows, row edges, rounds, base, loop table)",
               (e0, e1, keys))
         r = run(out, out2)
-        check(r.returncode == 0 and open(out).read() == open(out2).read(), "saved again: the same file")
+        check(r.returncode == 0 and Path(out).read_text() == Path(out2).read_text(), "saved again: the same file")
         check(os.path.getsize(png) > 20000, f"the drawing is written ({os.path.getsize(png)} bytes)")
 
         # repairs
         bad = GRAPH.replace("nodes: [n3, n4,", "nodes: [n1, n3, n4,") \
                    .replace("  - {from: n7, to: n9}", "  - {from: n7, to: n9, row: 3}") \
             + "  - {id: L2, rounds: 3, nodes: [n4]}\n"
-        open(src, "w").write(bad)
+        Path(src).write_text(bad)
         r = run(src, out)
-        o = open(out).read() if os.path.isfile(out) else ""
+        o = Path(out).read_text() if os.path.isfile(out) else ""
         check(r.returncode == 0 and "n1 (loop L1)" in r.stderr and "n4 (loop L2)" in r.stderr
               and "id: L2" not in o and "{from: n7, to: n9}" in o,
               "root and twice-placed loop members dropped and named; a row edge to a missing row on the main port",
@@ -177,7 +179,7 @@ def main():
         # the template on the canvas: no node on another, the whole graph in the drawing
         ov = overlaps(tpl)
         check(ov == [], "the template's nodes do not lie on one another", ov)
-        moved = open(tpl).read().replace("pos: [1280, 340]", "pos: [1180, 360]")
+        moved = Path(tpl).read_text().replace("pos: [1280, 340]", "pos: [1180, 360]")
         check(overlaps(moved) != [], "NEGATIVE CONTROL: a node moved onto its neighbour is found")
         cut = cut_by_border(png)
         if cut is None:
@@ -189,26 +191,26 @@ def main():
 
         # the comment a file starts with is kept by a save
         import itertools
-        head = list(itertools.takewhile(lambda ln: ln.startswith("#"), open(tpl).read().splitlines()))
-        saved = open(out).read().splitlines()
+        head = list(itertools.takewhile(lambda ln: ln.startswith("#"), Path(tpl).read_text().splitlines()))
+        saved = Path(out).read_text().splitlines()
         check(len(head) > 5 and saved[:len(head)] == head, f"the template's {len(head)} comment lines head the saved file",
               saved[:3])
         r = run(out, out2)
-        again = open(out2).read()
-        check(r.returncode == 0 and again == open(out).read(), "saved again: the comment is there once, the file the same")
-        open(src, "w").write(GRAPH)
+        again = Path(out2).read_text()
+        check(r.returncode == 0 and again == Path(out).read_text(), "saved again: the comment is there once, the file the same")
+        Path(src).write_text(GRAPH)
         run(src, out)
-        check(open(out).readline().startswith("# neurosuite-3 pipeline file") and "Two cleaning rounds" not in open(out).read(),
+        check((Path(out).read_text().splitlines(keepends=True) or [""])[0].startswith("# neurosuite-3 pipeline file") and "Two cleaning rounds" not in Path(out).read_text(),
               "NEGATIVE CONTROL: a file without a comment gets ndmanager's own header")
 
         # a file ndm_start would refuse (a round table one value short): the save names the problem,
         # exit 2, when ndm_pipeline.py is on PATH -- as the Pipeline tab's notice does
         envp = dict(env, PATH=os.pathsep.join([os.path.join(HERE, "..", "scripts"), env.get("PATH", "")]))
-        open(src, "w").write(GRAPH.replace("['4.5', '3.5']", "['4.5']"))
+        Path(src).write_text(GRAPH.replace("['4.5', '3.5']", "['4.5']"))
         r = subprocess.run([nd, "--pipeline-check", src, out], capture_output=True, text=True, env=envp, timeout=120)
         check(r.returncode == 2 and "ndm_start would refuse it" in r.stderr and "1 value(s) for 2 round(s)" in r.stderr,
               "saved with a round table one value short: ndm_pipeline.py check's problem named, exit 2", r.stderr)
-        open(src, "w").write(GRAPH)
+        Path(src).write_text(GRAPH)
         r = subprocess.run([nd, "--pipeline-check", src, out], capture_output=True, text=True, env=envp, timeout=120)
         check(r.returncode == 0 and "refuse" not in r.stderr, "NEGATIVE CONTROL: the good file saves with exit 0", r.stderr)
 
@@ -217,7 +219,7 @@ def main():
         old = ("nodes:\n  - {id: n1, type: ndm_start}\n"
                "  - {id: n2, type: ndm_extractspikes, params: {method: standard, gone: '7'}}\n"
                "edges:\n  - {from: n1, to: n2}\nloops: []\n")
-        open(src, "w").write(old)
+        Path(src).write_text(old)
         r = run(src, out)
         line = next((l for l in r.stdout.split("\n") if l.startswith("n2 ndm_extractspikes:")), "")
         names = line.split(": ", 1)[-1].split()
@@ -225,32 +227,32 @@ def main():
               and "noiseWindows" in names and "method" not in names[1:],
               "a node of an older file is offered the parameters its plugin has now, after its own", line)
         import yaml
-        saved = {n["id"]: n for n in yaml.safe_load(open(out))["nodes"]}
+        saved = {n["id"]: n for n in yaml.safe_load(Path(out).read_text())["nodes"]}
         check(saved["n2"]["params"] == {"method": "standard", "gone": "7"},
               "loaded and saved: the node's parameters in the file are as they were", str(saved["n2"].get("params")))
         _, pa, _ = plan(src)
         _, pb, _ = plan(out)
         check(pa == pb and len(pa) == 1, "and its step is planned the same (the digest does not change)")
         r = run(out, out2)
-        check(yaml.safe_load(open(out2))["nodes"] == yaml.safe_load(open(out))["nodes"], "saved again: the same")
-        open(src, "w").write(old.replace(", params: {method: standard, gone: '7'}", ""))
+        check(yaml.safe_load(Path(out2).read_text())["nodes"] == yaml.safe_load(Path(out).read_text())["nodes"], "saved again: the same")
+        Path(src).write_text(old.replace(", params: {method: standard, gone: '7'}", ""))
         r = run(src, out)
         full = next((l for l in r.stdout.split("\n") if l.startswith("n2 ndm_extractspikes:")), "")
         check("supersample" in full and "inputExtension" in full and "gone" not in full,
               "NEGATIVE CONTROL: a node with no parameters in the file gets the whole list", full)
         # ndm_start has no parameters: a file of before loses its root's, and the load says so
-        open(src, "w").write(old.replace("type: ndm_start}", "type: ndm_start, params: {suffixes: nlx, log: 'false'}}"))
+        Path(src).write_text(old.replace("type: ndm_start}", "type: ndm_start, params: {suffixes: nlx, log: 'false'}}"))
         r = run(src, out)
         root = next((l for l in r.stdout.split("\n") if l.startswith("n1 ndm_start:")), "x")
         check(root.strip() == "n1 ndm_start:" and "suffixes=nlx" in r.stderr and "no parameters" in r.stderr
-              and "suffixes" not in open(out).read(),
+              and "suffixes" not in Path(out).read_text(),
               "the root of a file of before loses its parameters (suffixes, log), the load names them", r.stderr + root)
-        open(src, "w").write(old)
+        Path(src).write_text(old)
         r = run(src, out)
         check("no parameters any more" not in r.stderr, "NEGATIVE CONTROL: a root without parameters gives no such warning", r.stderr)
 
         # NEGATIVE CONTROL
-        open(src, "w").write(GRAPH.replace("['4.5', '3.5']", "['4.5', '3.0']"))
+        Path(src).write_text(GRAPH.replace("['4.5', '3.5']", "['4.5', '3.0']"))
         _, p2, _ = plan(src)
         check(p2 != p1, "NEGATIVE CONTROL: one round-table value changed plans differently")
 
@@ -259,7 +261,7 @@ def main():
     # (exit 139): its process reported back to a page that was gone.
     with tempfile.TemporaryDirectory() as d:
         src = os.path.join(d, "in.pipeline")
-        open(src, "w").write(GRAPH)
+        Path(src).write_text(GRAPH)
         envp = dict(env, PATH=os.pathsep.join([os.path.join(HERE, "..", "scripts"), env.get("PATH", "")]))
         codes, said = [], ""
         for name in ("rat01.ndm.default.pipeline", "rat01.ndm.default.pipeline", "plain.pipeline"):

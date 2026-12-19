@@ -81,7 +81,7 @@ import struct, sys, os, glob, argparse
 import numpy as np
 
 try:
-    import matplotlib
+    import matplotlib  # noqa: F401 - only whether it is installed
     import matplotlib.pyplot as plt
     import matplotlib.gridspec as gridspec
 except ImportError:
@@ -370,10 +370,7 @@ def main():
 
         title_prefix = f"{session}  [{label_for[variant]}]"
 
-        if args.save:
-            save_path = f"{args.save}_{variant}_group{g}.pdf"
-        else:
-            save_path = None
+        save_path = f"{args.save}_{variant}_group{g}.pdf" if args.save else None
 
         plot_group(pca, g, sr, title_prefix, save_path)
         if save_path:

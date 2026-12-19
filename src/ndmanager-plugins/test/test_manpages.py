@@ -20,6 +20,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PLUG = os.path.abspath(os.path.join(HERE, ".."))
@@ -39,7 +40,7 @@ def check(name, cond, detail=""):
         fails += 1
 
 
-cm = open(os.path.join(SCRIPTS, "CMakeLists.txt")).read()
+cm = Path(os.path.join(SCRIPTS, "CMakeLists.txt")).read_text()
 block = re.search(r"set\(_ndm_scripts(.*?)\n\)", cm, re.S).group(1)
 names = sorted({w for w in re.sub(r"#.*", "", block).split() if re.match(r"^ndm(_|$)", w)})
 check("the install list has the ndm commands", len(names) > 40, str(len(names)))
@@ -86,7 +87,7 @@ with tempfile.TemporaryDirectory() as d:
             probs.append("markdown left")
         if groff:
             p = os.path.join(d, n + ".1")
-            open(p, "w").write(text)
+            Path(p).write_text(text)
             r = subprocess.run([groff, "-man", "-Tutf8", "-ww", "-z", p], capture_output=True, text=True)
             warn = [w for w in r.stderr.splitlines() if "cannot break" not in w and "cannot adjust" not in w]
             if warn:
@@ -100,14 +101,14 @@ with tempfile.TemporaryDirectory() as d:
                  + glob.glob("/usr/share/**/docbook-xsl-ns*/manpages/docbook.xsl", recursive=True))
     if shutil.which("xsltproc") and xsl:
         meta = os.path.join(d, "meta.xml")
-        open(meta, "w").write("<m><source>neurosuite-3</source><version>9.9</version>"
+        Path(meta).write_text("<m><source>neurosuite-3</source><version>9.9</version>"
                               "<manual>NDManager Plugins</manual></m>\n")
         prof = lambda what: ["--param", f"refentry.{what}.profile.enabled", "1", "--stringparam",  # noqa: E731
                              f"refentry.{what}.profile", f"document('{meta}')/m/" + what.split(".")[0]]
         r = subprocess.run(["xsltproc", "--nonet", "--novalid", *prof("source.name"), *prof("version"),
                             *prof("manual"), xsl[0], os.path.join(SCRIPTS, "ndm.docbook")],
                            cwd=d, capture_output=True, text=True)
-        th = next((ln for ln in open(os.path.join(d, "ndm.1")) if ln.startswith(".TH")), "") \
+        th = next((ln for ln in Path(os.path.join(d, "ndm.1")).read_text().splitlines(keepends=True) if ln.startswith(".TH")), "") \
             if os.path.exists(os.path.join(d, "ndm.1")) else ""
         check("a DocBook page gets the header and footer (no FIXME)",
               '"neurosuite-3 9.9" "NDManager Plugins"' in th and "FIXME" not in th, th.strip() or r.stderr[-200:])

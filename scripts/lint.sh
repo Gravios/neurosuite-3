@@ -6,10 +6,9 @@
 #
 # 1. bash -n (zsh -n for zsh scripts, when zsh is installed) on every tracked
 #    shell script, found by shebang or, without one, by .sh.
-# 2. ruff on every tracked Python file (found by .py or shebang), limited to
-#    the rules that are defects rather than style: syntax errors (E9),
-#    invalid comparisons/prints (F63), misplaced statements (F7) and
-#    undefined names (F82).  The tree is clean against these; keep it so.
+# 2. ruff on every tracked Python file (found by .py or shebang), with the
+#    rules of ruff.toml at the top -- fiber-kit's, so both repositories are
+#    held to one style.  The tree is clean against them; keep it so.
 # 3. No tracked file matches .gitignore (generated output committed by hand).
 # 4. The build-system invariants (tests/cmake_invariants.cmake), which need
 #    only cmake.
@@ -107,9 +106,9 @@ if [ ${#zshs[@]} -gt 0 ]; then
     fi
 fi
 
-section "ruff E9,F63,F7,F82 (${#pys[@]} files)"
+section "ruff, the rules of ruff.toml (fiber-kit's) (${#pys[@]} files)"
 if command -v ruff >/dev/null 2>&1; then
-    ruff check --no-cache --quiet --select E9,F63,F7,F82 "${pys[@]}" && echo "ok" || fail=1
+    ruff check --no-cache --quiet "${pys[@]}" && echo "ok" || fail=1
 else
     echo "FAIL ruff not installed (python3 -m pip install ruff)"; fail=1
 fi

@@ -58,6 +58,7 @@ import os
 import re
 import subprocess
 import sys
+from pathlib import Path
 
 CODE_RE = re.compile(r"e|s[1-9][0-9]*|c|a|w")
 LINEAGE_RE = re.compile(r"^(?:e|s[1-9][0-9]*|c|a|w)+$")
@@ -196,7 +197,8 @@ def record(base, parent, step, code, rnd=None, node=None, in_place=False, inputs
     # an input is named relative to the session's directory (where replay
     # looks for it), whatever directory record runs in
     d = os.path.abspath(os.path.dirname(root) or ".")
-    rel = (lambda p: os.path.relpath(os.path.abspath(p), d))
+    def rel(p):
+        return (os.path.relpath(os.path.abspath(p), d))
     entry = {
         "base": os.path.basename(base),
         "parent": os.path.basename(parent),
@@ -399,10 +401,10 @@ def refil(base, keep_dat=False, dry_run=False, out=sys.stdout):
         out.write(f"{name}.fil is on disk; nothing to do\n{fil}\n")
         return 0
     if os.path.exists(prm):
-        head = open(prm).readline().strip()
+        head = (Path(prm).read_text().splitlines(keepends=True) or [""])[0].strip()
         if head != "program: ndm_hipass":
             raise LineageError(f"{name}.fil.params: not an ndm_hipass parameter file ({head!r})")
-        ext = dict(line.rstrip("\n").split("\t", 1) for line in open(prm) if "\t" in line).get("inputExtension", "dat")
+        ext = dict(line.rstrip("\n").split("\t", 1) for line in Path(prm).read_text().splitlines(keepends=True) if "\t" in line).get("inputExtension", "dat")
         if ext != "dat":
             raise LineageError(f"{name}.fil was filtered from .{ext}, not .dat: make it again by hand")
     else:

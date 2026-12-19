@@ -27,6 +27,7 @@ import os
 import shutil
 import sys
 import tempfile
+from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -52,7 +53,7 @@ def files(d, tag):
         elif ".cur." in f or ".cli." in f:
             continue                                             # the log and the cluster notes: not rows
         else:
-            out[key] = hashlib.sha1(open(p, "rb").read()).hexdigest()
+            out[key] = hashlib.sha1(Path(p).read_bytes()).hexdigest()
     return out
 
 
@@ -98,8 +99,8 @@ def main():
         want = files(d, "rs")
         for f in any_with(d, ".1.rs"):
             os.remove(os.path.join(d, f))
-        own = {f: hashlib.sha1(open(os.path.join(d, f), "rb").read()).hexdigest() for f in os.listdir(d)
-               if f.startswith("s.") and (f.endswith(".1") or f.endswith(".yaml")) and ".cur." not in f}   # (the log grows with every open)
+        own = {f: hashlib.sha1(Path(os.path.join(d, f)).read_bytes()).hexdigest() for f in os.listdir(d)
+               if f.startswith("s.") and (f.endswith((".1", ".yaml"))) and ".cur." not in f}   # (the log grows with every open)
         check(bool(want) and ref is not None, "the reference: the stage `rs` the command used to write", str(why))
         rep = R.run(klusters, cluf, [{"show": "alt"}, {"select": [2, 3]}, {"guiState": {"newDisplay": "waveforms"}},
                                      {"select": [3]}, {"guiState": {}}, ADD([2]), {"guiState": {}}, {"save": True},
@@ -123,7 +124,7 @@ def main():
         diff = sorted(k for k in want if want[k] != got.get(k))
         check(bool(got) and not diff, "the saved rs: every file of the stage the command used to write, the same rows", str(diff))
         check(not any_with(d, "_rw"), "no working-stage file is left", str(any_with(d, "_rw")))
-        now = {f: hashlib.sha1(open(os.path.join(d, f), "rb").read()).hexdigest() for f in own}
+        now = {f: hashlib.sha1(Path(os.path.join(d, f)).read_bytes()).hexdigest() for f in own}
         check(now == own, "the session's own files are unchanged",
               str(sorted(f for f in own if own[f] != now.get(f))))
 

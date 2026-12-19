@@ -19,6 +19,7 @@ import sys
 import tempfile
 
 import yaml
+from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TOOL = os.path.join(HERE, "..", "scripts", "ndm_xml2yaml")
@@ -75,8 +76,8 @@ def convert(xml, beside=()):
         with open(p, "w") as f:
             f.write(xml)
         r = subprocess.run([sys.executable, TOOL, p], capture_output=True, text=True)
-        y = yaml.safe_load(open(os.path.join(d, "s.yaml"))) if r.returncode == 0 else None
-        return y, r.stderr, open(os.path.join(d, "s.yaml")).read() if y is not None else ""
+        y = yaml.safe_load(Path(os.path.join(d, "s.yaml")).read_text()) if r.returncode == 0 else None
+        return y, r.stderr, Path(os.path.join(d, "s.yaml")).read_text() if y is not None else ""
 
 
 def main():

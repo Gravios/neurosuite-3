@@ -24,6 +24,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
@@ -57,13 +58,13 @@ def main():
             count[0] += 1
             s = os.path.join(d, "s%d" % count[0], "rat01")
             os.makedirs(s)
-            open(os.path.join(s, "rat01.yaml"), "w").write(YAML)
-            open(os.path.join(s, "rat01.ndm.default.pipeline"), "w").write(PIPELINE)
+            Path(os.path.join(s, "rat01.yaml")).write_text(YAML)
+            Path(os.path.join(s, "rat01.ndm.default.pipeline")).write_text(PIPELINE)
             out = os.path.join(s, "saved.pipeline")
             r = subprocess.run([nd, "--pipeline-links", "rat01.ndm.default.pipeline", *ops, "save:" + out],
                                capture_output=True, text=True, cwd=s, timeout=240,
                                env=dict(os.environ, QT_QPA_PLATFORM="offscreen", HOME=d))
-            text = open(out).read() if os.path.exists(out) else ""
+            text = Path(out).read_text() if os.path.exists(out) else ""
             node = re.search(r"id: n3\b.*?params:(.*?)(?:\n  - |\nedges:)", text, re.S)
             return {"rc": r.returncode, "out": r.stdout + r.stderr, "text": text,
                     "node": node.group(1) if node else "",

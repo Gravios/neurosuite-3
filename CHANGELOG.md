@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-19 | [One ruff configuration for both repositories, and the Python clean against it](#2026-12-19--one-ruff-configuration-for-both-repositories-and-the-python-clean-against-it) |
 | 2026-12-19 | [The steps' options in kebab-case (--input-extension); the camelCase spellings still work](#2026-12-19--the-steps-options-in-kebab-case---input-extension-the-camelcase-spellings-still-work) |
 | 2026-12-19 | [ndm's man page names version, doctor, completion, install completion, create and -s](#2026-12-19--ndms-man-page-names-version-doctor-completion-install-completion-create-and--s) |
 | 2026-12-19 | [ndm STEP -s SESSION: the session option for every step](#2026-12-19--ndm-step--s-session-the-session-option-for-every-step) |
@@ -670,6 +671,23 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-19 — One ruff configuration for both repositories, and the Python clean against it
+
+- **Before:** scripts/lint.sh ran ruff with E9, F63, F7 and F82 only; fiber-kit runs F, E, W, B, C4, SIM,
+  RET and PIE. With fiber-kit's rules neurosuite-3's 225 Python files (by .py or shebang) had 494
+  findings, and one test used an f-string only Python 3.12 can parse (audit 2026-12-19, S4).
+- **Now:** ruff.toml at the top holds fiber-kit's rules (and target Python 3.9); lint.sh runs `ruff check`
+  with it, and the tree is clean:
+  - 300 `open()`s outside a `with` read and write through pathlib (`Path(p).read_text()`,
+    `yaml.safe_load(Path(p).read_text())`, ...);
+  - f-strings without placeholders, unused imports and variables (and the expressions left behind),
+    unused loop variables (`_name`), `raise ... from` in `except`, folded if/else and nested ifs,
+    closures that bind the loop values they read, imports at the top;
+  - test_residual_spikes_spaces: no backslash inside an f-string (Python < 3.12).
+- ndm.bash-completion and ndm_custody, which are sourced, say `# shellcheck shell=bash`.
+- **Tests:** every test in src/ndmanager-plugins/test runs as before (124; 38 skip without the built
+  engines); lint.sh passes.
 
 ## 2026-12-19 — The steps' options in kebab-case (--input-extension); the camelCase spellings still work
 
