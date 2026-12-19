@@ -67,7 +67,7 @@ identifier or a comment uses the left-hand word; the right-hand one is not used 
 | Use | Not | Where the other word stays |
 |---|---|---|
 | **parent**, **child** | fiber, atom | The manual, the menus, tool tips and messages say *fiber* and *atom*: they are the curator's words. So do fiber-kit and its file formats. |
-| **artifact** | artefact | Three names that other programs or stored files hold: the curation log's actions `DELETE_ARTEFACT` and `DELETE_REGION_ARTEFACT` (and their enumerators), the command id `tools.deleteArtefact`, and the image files `delete_artefact*.png`. |
+| **artifact** | artifact | Three names that other programs or stored files hold: the curation log's actions `DELETE_ARTEFACT` and `DELETE_REGION_ARTEFACT` (and their enumerators), the command id `tools.deleteArtefact`, and the image files `delete_artefact*.png`. |
 
 A new identifier follows the table. A name that is stored — a command id, a settings key, a
 field of a file — is permanent whatever it is spelled like
@@ -93,7 +93,7 @@ Layout of each format: [`ndmanager-plugins/formats/`](ndmanager-plugins/formats/
 | `.pca(.N)` | PCA eigenvector basis (read by `core::loadPca`, not `neurofileio`). |
 | `.mti` / `.mtf` | The final committed template model — reuses the `.wti` v2 / `.spk` schema; the distinction is role, not byte layout. |
 | `.yaml` | Session parameters. The legacy parameter format is `.xml` (convert with `ndm_xml2yaml`); Klusters also opens the older `.par` files. |
-| `.nrs` | NeuroScope's own session file: display state (window layout, shown channels, colours) saved beside the session, not parameters; stored as YAML. |
+| `.nrs` | NeuroScope's own session file: display state (window layout, shown channels, colors) saved beside the session, not parameters; stored as YAML. |
 
 In a `units` session the per-group files (`.N`) are in the group's directory, not beside the `.yaml`: see [databank layout](ndmanager-plugins/formats/databank.md).
 

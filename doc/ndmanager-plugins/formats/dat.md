@@ -75,7 +75,7 @@ Examples:
 - `inputExtension: emgclean` reads the EMG-cleaned recording through the
   `SESSION.emgclean` link that `ndm_extractemg` creates.
 - `inputExtension: dat.slice.shank0` reads a slice — only by steps that are
-  given the slice's channel count, so in practice a slice is analysed outside
+  given the slice's channel count, so in practice a slice is analyzed outside
   the pipeline.
 - `inputExtension: pxfp` reads a Plexon stream — only meaningful when that
   stream has the `.dat`'s channel count and the step does not depend on the

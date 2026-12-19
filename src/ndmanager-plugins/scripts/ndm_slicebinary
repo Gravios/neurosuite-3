@@ -75,7 +75,7 @@ case "$tag" in
 		;;
 esac
 
-# Normalise the channel list: accept whitespace- or comma-separated in the YAML
+# Normalize the channel list: accept whitespace- or comma-separated in the YAML
 # (both spellings appear across this tree's list-valued fields) and hand
 # process_slicebinary the comma form it requires.  Validation of the values
 # themselves is the engine's job -- doing it here too would be a second copy of

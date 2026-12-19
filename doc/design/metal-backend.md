@@ -416,7 +416,7 @@ Checked without a Mac:
   - Klusters builds it in; KiloKlustaKwik's build will in Phase 4.
 - **Grouping Assistant error matrix**, FP32, Klusters' default
   (`klusters_test_groupingassistant_metal`):
-  - the three CUDA FP32 kernels (Mahalanobis log-posterior, stabilised
+  - the three CUDA FP32 kernels (Mahalanobis log-posterior, stabilized
     softmax, per-cluster mean) are written in MSL;
   - spikes are processed in chunks of positions, so it never needs the full
     posterior matrix;

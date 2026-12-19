@@ -23,7 +23,7 @@ loc = np.fromfile("session.loc.3", dtype="<f4").reshape(-1, 5)
 
 Special values:
 
-- **Failed fit** (optimiser failure, or source farther than `maxDistUm` from
+- **Failed fit** (optimizer failure, or source farther than `maxDistUm` from
   every site): `x_um`, `y_um`, `z_um` and `residual_rms` are NaN,
   `amplitude` is 0.
 - **Clusters 0 and 1** (from the `.clu`): position and amplitude are fitted,

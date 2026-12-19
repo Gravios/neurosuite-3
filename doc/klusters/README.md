@@ -207,7 +207,7 @@ space; pick the `(.clu)` entry to go back.
 
 This works because every file of a group is indexed by the same spike row,
 and Klusters keeps it that way: realign and nudge rewrite each spike in its own
-row and never move rows. A spike's new time may pass a neighbouring spike's;
+row and never move rows. A spike's new time may pass a neighboring spike's;
 that does not matter, because every `.spk` and `.fet` follows the one `.res`.
 
 **Putting rows back in time order.** **Spikes → Sort Spikes by Time** sorts
@@ -451,12 +451,12 @@ checked and holds until Klusters closes.
 - **Show Template Palette** (Templates mode): shows or hides the template
   palette.
 - **Follow Selection in Matrices** (on by default): a cluster picked in the
-  parent palette, or an atom picked in the child palette, centres every open
+  parent palette, or an atom picked in the child palette, centers every open
   curation matrix on its diagonal cell -- the view pans, the zoom is kept.
   With several selected, the palette's current item (the one clicked or
-  reached with the keyboard) is centred. A matrix still computing centres
+  reached with the keyboard) is centered. A matrix still computing centers
   when its result lands; a cluster that is not in the matrix shown (a fiber
-  picked while the atom matrix is up) is centred by the next result that
+  picked while the atom matrix is up) is centered by the next result that
   holds it (the parent matrix coming back) and forgotten otherwise, and a
   selection made by clicking a matrix cell leaves the matrix where it is. Whatever the setting,
   a matrix panned completely off screen is brought back to its upper-left
@@ -465,11 +465,11 @@ checked and holds until Klusters closes.
 ### Radial context menu (experimental)
 
 **Right-click** in a view (cluster, waveform, correlogram, trace, the curation
-matrices) opens a ring menu centred on the cursor. Two right-clicks keep their
+matrices) opens a ring menu centered on the cursor. Two right-clicks keep their
 own meaning: while a lasso is being drawn, Right still removes the last point,
 and with the lineage overlay engaged it opens the overlay's menu. By default the root ring holds Tools,
 Clusters, Recluster, Undo, Redo, Hierarchy, Sort, the two feature axes
-**X: n** and **Y: n**, and **N: n**; hovering a group opens its actions as the next ring out. An open ring is not closed by a cursor that is still moving: its ring is wider than the group's own wedge, so the straight way to most of its entries crosses a neighbouring group, and that crossing is ignored. Another group takes over once the cursor **stops** on it (stays within 4 px for 100 ms); the same holds for going back to an inner ring or to the hub. A click, a release or a wheel step always acts on the wedge under the cursor at once. Sort holds the Clusters ▸ Sort Clusters entries
+**X: n** and **Y: n**, and **N: n**; hovering a group opens its actions as the next ring out. An open ring is not closed by a cursor that is still moving: its ring is wider than the group's own wedge, so the straight way to most of its entries crosses a neighboring group, and that crossing is ignored. Another group takes over once the cursor **stops** on it (stays within 4 px for 100 ms); the same holds for going back to an inner ring or to the hub. A click, a release or a wheel step always acts on the wedge under the cursor at once. Sort holds the Clusters ▸ Sort Clusters entries
 under short labels (Count, Time, SNR, Spectral, …); the status bar shows each
 one's full name. Recluster holds the Recluster action and a **Plugin** wedge
 whose ring chooses the **active engine** -- **KlustaKwik** (the built-in
@@ -478,7 +478,7 @@ marked with the checked dot; then the other split tools. **Recluster
 (`Shift+R`) runs whichever engine is active**, as does the Recluster wedge, so
 switching engine is one flick and the shortcuts follow. The same choice is
 *Recluster ▸ Engine*, where every installed `recluster` plugin is an
-entry too (placeable on the wheel from the catalogue in Preferences ▸ Radial
+entry too (placeable on the wheel from the catalog in Preferences ▸ Radial
 menu). `Shift+M` / `Shift+C` stay KlustaKwik on other features, `Shift+Q` is
 fiber-kit explicitly. A layout saved before this ring existed keeps its own
 shape; *Default* on that page restores the shipped wheel.
@@ -509,7 +509,7 @@ group's rows are the ring it opens.
   plus the X, Y and N feat value wedges; the filter box searches names) and click *Add to
   Wheel* or double-click. They go into the selected group, or after the
   selected row.
-- **Organise:** drag rows to reorder them or to move them into another group
+- **Organize:** drag rows to reorder them or to move them into another group
   (a group takes rows, an action does not), or use *Up* / *Down*. *New Group*
   adds a group; *Remove* deletes the selected rows (a group with its rows).
 - **Rename:** double-click a group to rename it; double-click an action's
@@ -716,17 +716,17 @@ Shows spike waveforms for the selected clusters on all channels of the electrode
 
 **Quality dot.**  A dot in the upper right corner of each cluster's waveforms (side by side: of its
 column; overlaid: the dots line up at the view's upper right corner, in cluster order).  A dot is
-the quality colour alone, with no perimeter.  It is there for parents and for children alike, and is computed on the
+the quality color alone, with no perimeter.  It is there for parents and for children alike, and is computed on the
 spikes the view holds for the cluster (the N of sample mode, or the time frame).
 
-Its colour is the **normalised residual variance** of those spikes about their median waveform: the
+Its color is the **normalized residual variance** of those spikes about their median waveform: the
 mean squared difference from the per-point median, less the background (the mean square at the
 first and last tenth of the window, per channel), summed over the rest of the window and all
 channels, and divided by the median waveform's energy over the same points.  0 is a cluster whose
 spikes differ from their median by the background only; 0.25 one whose spikes carry a quarter of
 the waveform's energy in differences from it.  Hover the dot for the number.
 
-| Colour | Value (defaults, Preferences ▸ Waveform view ▸ Cluster quality dot) |
+| Color | Value (defaults, Preferences ▸ Waveform view ▸ Cluster quality dot) |
 |---|---|
 | green | below 0.12 |
 | yellow | 0.12 – 0.27 |
@@ -816,7 +816,7 @@ M(i, j) = gap / (meanVar[i] + gap)      ∈ [0, 1)
   the error matrix, so the residual matrix is usable for curation, not
   only inspection. Pan with Ctrl-drag, zoom with Ctrl+wheel (as in every matrix).
 - Computed by a background thread (per-cluster mean/variance, then the
-  pairwise metric, both parallelised); recomputes after edits.
+  pairwise metric, both parallelized); recomputes after edits.
 
 ### Drift Matrix Display
 
@@ -1185,7 +1185,7 @@ line says how many were left.
   or the t-SNE embedding.
 - Moving the cursor over the points tracks the nearest spike (within 32
   pixels): a ring marks it, the status bar names it, and the waveform view
-  draws that spike over its cluster's waveforms in a colour that contrasts
+  draws that spike over its cluster's waveforms in a color that contrasts
   with the cluster's. It works in the scatter and in the oblique / t-SNE
   embedding, pauses while a button is held, and `Shift+V` turns it off and on in the
   view it is pressed in. **Preferences → Cluster view → Spike under the cursor** turns
@@ -1231,7 +1231,7 @@ line says how many were left.
 | Entry | Key | What it does |
 |---|---|---|
 | Split ▸ Partition Cluster by Time… | `Shift+T` | Cuts the selected cluster into consecutive blocks of the length you enter (minutes), counted from the start of the session |
-| Clusters ▸ Remove Duplicate Spikes… | — | Finds the rows of the selected clusters (or children) within 0.2 ms of another row of the same cluster — one spike detected more than once — and, after a confirmation, moves all but one of each to the artefact cluster. See [Duplicate spikes](#duplicate-spikes--one-spike-held-by-more-than-one-row) |
+| Clusters ▸ Remove Duplicate Spikes… | — | Finds the rows of the selected clusters (or children) within 0.2 ms of another row of the same cluster — one spike detected more than once — and, after a confirmation, moves all but one of each to the artifact cluster. See [Duplicate spikes](#duplicate-spikes--one-spike-held-by-more-than-one-row) |
 | Clusters ▸ Collision Rows to a Child | — | Makes the rows of the selected clusters (or children) that name a partner one child of their cluster, to be looked at beside its other spikes. No row leaves its cluster |
 | Clusters ▸ Remove Collision Marks Not in Every Space… | — | Fits the marked rows of the selected clusters (or children) in every waveform space of the group and, after a confirmation, takes the partner out of those where it is not accepted in all of them; written at Save |
 | Clusters ▸ Remove Collision Marks… | — | Takes the partners out of the rows of the selected clusters (or children) that name one, after a confirmation; written at Save |
@@ -1301,7 +1301,7 @@ the core become one new cluster per selected cluster, shown beside it; in child 
 a new child beside the one they came from. The core stays where it is. There is no
 dialog and no confirmation box, and each split is one undo step.
 
-- **How the core is found.** Every spike is centred on the point where its falling
+- **How the core is found.** Every spike is centered on the point where its falling
   flank crosses half its trough depth, and looked at through a short window around
   that point on every channel. The spikes are then put in the order in which each
   next one changes the mean waveform of those already taken least. The cell's
@@ -1319,7 +1319,7 @@ dialog and no confirmation box, and each split is one undo step.
   space.
 - **Knobs** (Preferences → Curation → Splitting). *Cut sensitivity* is the one to
   reach for: lower it when foreign spikes are left in, raise it when too much of the
-  cell is taken. The window's four edges, the largest centring shift, the number of
+  cell is taken. The window's four edges, the largest centering shift, the number of
   spikes ordered, the smallest cluster and the GPU switch are there too.
 - **Speed.** The ordering is quadratic: about 3 s for 8,000 spikes and 7 s for 12,000
   on two cores. Up to 40,000 spikes are ordered; above that an evenly spaced 40,000
@@ -1385,9 +1385,9 @@ Not done yet: a super-sampled space shows the raw records.
 
 A detector that fires twice on one spike, or two detections that a realignment brings to the
 same peak, leave two rows for one spike. In a cluster each counts as a spike of the unit: in its
-rate, at the centre of its autocorrelogram, in its mean waveform. **Clusters → Remove Duplicate
+rate, at the center of its autocorrelogram, in its mean waveform. **Clusters → Remove Duplicate
 Spikes…** finds them in the selected clusters — in the child view, in the selected children —
-and after a confirmation moves all but one row of each to the artefact cluster (0). It is an
+and after a confirmation moves all but one row of each to the artifact cluster (0). It is an
 ordinary edit: Undo brings them back.
 
 - **What counts.** Rows of one cluster within 0.2 ms of each other (6–7 samples at 32.5 kHz, 4
@@ -1449,7 +1449,7 @@ its own; bind one in **Preferences → Input**.
 - **Not tried as partners:** a cluster whose template is too like the row's own (cosine 0.85 or
   more at some shift within 3 samples, between any two of their templates along the session) — it
   would take the row's own spike for itself; the
-  artefact and noise clusters; reserved chunk clusters. Rows that already name a partner are left
+  artifact and noise clusters; reserved chunk clusters. Rows that already name a partner are left
   out of the search.
 - **The dialog** shows, for each selected cluster or child, the rows found and the rows the
   control puts over the threshold, and the partners by count. Nothing is changed before *Yes*.
@@ -1511,12 +1511,12 @@ A corrected row shows the row's own spike. **Waveforms → Residual of Collision
 no key) shows the other one: every row that names a fitted partner is drawn as the *partner's*
 spike, every other row as it is.
 
-- **What is drawn.** The window the recording (`.fil`, else `.dat`) holds centred on the partner
+- **What is drawn.** The window the recording (`.fil`, else `.dat`) holds centered on the partner
   — the row's time plus the fitted lag — less the row's own unit there. The partner is whole,
   also the part of it that lies outside the row's own record, and its peak is at the group's
   peak sample: it lines up with the spikes of the partner's cluster. Select the collision-rows
   child and the partner's cluster in **Overlay** to compare them.
-- **The own unit that is subtracted** is the median of the row's neighbours in its own cluster:
+- **The own unit that is subtracted** is the median of the row's neighbors in its own cluster:
   of the 400 clean spikes of the cluster nearest to it in time, the 50 nearest in waveform to
   the row's own part (its corrected record) — fewer in a small cluster, at least 10. Their
   windows are cut from the recording at the same displacement as the row's.
@@ -1564,7 +1564,7 @@ from the files on disk.
   template's peak (the mean of the partner's ~200 clean rows nearest in time), the extremum of
   the residual within 6 samples. The new row's time is the source row's time plus the lag plus
   that shift, and its record is cut from the recording there, less the source row's own unit
-  (the median of its neighbours, as for the residual display). A spike that after the alignment
+  (the median of its neighbors, as for the residual display). A spike that after the alignment
   lies within 6 samples of any row, or of another new spike of the same partner, is left out.
 - **New clusters, one per partner.** The spikes named for cluster 64 go to one new cluster,
   those named for 68 to another: not into 64 and 68. The name comes from a fit; whether a new
@@ -1627,11 +1627,11 @@ from the files on disk.
   finds the rows: a row within 6 samples of a collision row's residual time (its time plus the
   fitted lag) that is *not* the recording's window there. Its record is cut as Add Residual
   Spikes cut it — the wider window at the row's time less the collision row's own unit (the
-  median of its neighbours), displaced as the row is — and its middle set to the row as it is.
+  median of its neighbors), displaced as the row is — and its middle set to the row as it is.
   A row that is the recording's window is left out: the partner's own row, or a residual row a
   nudge or a re-extract has already cut from the recording (that one cannot be rebuilt; its
   record is the collision). The confirmation gives the count of each, and how far the rebuilt
-  records are from the rows (they differ where the unit's neighbours have changed since).
+  records are from the rows (they differ where the unit's neighbors have changed since).
   A realign whose raw-source check fails in a stage with rows of its own and no usable `.spkx`
   — none, one of other rows, or one fiber-kit's dedup set aside (`<file>.stalebkp`, the rows
   having been renumbered) — says so and names this command.
@@ -1763,7 +1763,7 @@ Consequences worth knowing:
 | `event` | `SESSION_OPEN`, `SESSION_CONTEXT`, `CHECKPOINT`, `SESSION_CLOSE`, `ACTION_DETAIL`, or empty for action snapshots |
 | `trigger` | What started the action, on every line of it: `manual` (the curator asked for it), `after_merge` (the realign Klusters runs on a merged cluster), `after_edit` (the realign of the parents another edit changed), `align_all` (the batch). An automatic realign is not a decision of the curator's; filter on this before counting actions |
 | `final` | `false` on a checkpoint copy (the action was still undoable), `true` once it left the ring |
-| `layer` | `parent` or `child`: which labelling the snapshot's `cluster` id belongs to |
+| `layer` | `parent` or `child`: which labeling the snapshot's `cluster` id belongs to |
 | `gesture_idx` | `action_idx` of the hierarchy command this primitive ran inside; -1 outside one |
 | `action` | The operation kind — see action type table below |
 | `status` | `good` (kept) or `bad` (reverted via Ctrl+Z) — present on every action / detail record |
@@ -1988,7 +1988,7 @@ is not a merge, `edit`: what made the pair):
 | `recluster_pieces` | `RECLUSTER` | every pair among the six largest result clusters (`mode`: `plain` / `against_references`; against references only the pieces of the mixed cluster) |
 | `piece_vs_reference` | `RECLUSTER` against references, `SPLIT` `knn_split_vs_references` | a piece against a reference (at most six) it was compared with (`reference`; for a recluster also `reference_pooled_in_piece`, `reference_pooled`) |
 
-A split's records are labelled by what happened next: an undone split has
+A split's records are labeled by what happened next: an undone split has
 `status: bad` (the pieces belonged together), a kept one `good`.  Bins (0, 1)
 and empty clusters give none, so `DELETE_*` give none.
 
@@ -2321,7 +2321,7 @@ the parents in the parent view, and in the child view every child of every
 parent, each aligned to its own template (the view stays on the children). Before 2026-10-21 it
 always added the PCA refine pass whatever the mode, so its results differed
 from Realign Spikes'; choose the PCA refine as the post-alignment mode to get
-that behaviour.
+that behavior.
 
 **The automatic realign and large clusters.** With *Auto-align spikes after
 each merge* on, Klusters realigns the cluster a merge gave and the clusters
@@ -2378,9 +2378,9 @@ the status bar.
 For each spike in the cluster:
 
 1. The cluster mean waveform is computed.
-2. The spike's waveform is cross-correlated against the mean template at each lag within ±*Max shift* samples — over the whole window by default, or under a **correlation window** (**Edit → Preferences → Curation → Realignment → Correlation window**): a Gaussian or Hann bell of the given half-width centred on the peak sample, or the template's own energy profile. Under a window the score is the normalised correlation of the template with the part of the spike the window admits, normalised by that part's energy, so a second spike in the tail or the lead-in of the window — a collision — neither feeds the score nor its normalisation and cannot pull the lag toward itself. *None* is the classic kernel (every GPU back end); a window runs on the CPU kernel. Argument form: `--kernel none|gauss|hann|template`, `--kernel-width N` (samples each side of the peak; 0 = half the peak position, like the automatic max shift; in a super-sampled space the width applies in ticks). The post-alignment pass runs under the same window. The **RMS circular recenter** takes the centroid of the windowed energy; a Gaussian or Hann bell is followed from the peak sample onto the energy lobe it finds there (measured once under a bell that sits on the target, the centroid is pulled toward the bell's centre and the shift comes out short), the template-energy window is used as it stands. The log gives the whole-window centroid beside it. The **PCA projection refine** projects through the basis under the window, Σ w·ev·(x − mean). It is not normalised by the windowed energy as the correlation is, so the window narrows what votes on a spike's position but does not make the refine a collision guard. The per-spike centroid mode is template-free and does not use the window.
+2. The spike's waveform is cross-correlated against the mean template at each lag within ±*Max shift* samples — over the whole window by default, or under a **correlation window** (**Edit → Preferences → Curation → Realignment → Correlation window**): a Gaussian or Hann bell of the given half-width centered on the peak sample, or the template's own energy profile. Under a window the score is the normalized correlation of the template with the part of the spike the window admits, normalized by that part's energy, so a second spike in the tail or the lead-in of the window — a collision — neither feeds the score nor its normalization and cannot pull the lag toward itself. *None* is the classic kernel (every GPU back end); a window runs on the CPU kernel. Argument form: `--kernel none|gauss|hann|template`, `--kernel-width N` (samples each side of the peak; 0 = half the peak position, like the automatic max shift; in a super-sampled space the width applies in ticks). The post-alignment pass runs under the same window. The **RMS circular recenter** takes the centroid of the windowed energy; a Gaussian or Hann bell is followed from the peak sample onto the energy lobe it finds there (measured once under a bell that sits on the target, the centroid is pulled toward the bell's center and the shift comes out short), the template-energy window is used as it stands. The log gives the whole-window centroid beside it. The **PCA projection refine** projects through the basis under the window, Σ w·ev·(x − mean). It is not normalized by the windowed energy as the correlation is, so the window narrows what votes on a spike's position but does not make the refine a collision guard. The per-spike centroid mode is template-free and does not use the window.
 3. If the peak correlation exceeds the *Threshold*, the spike is shifted to the optimal lag: its timestamp is updated, the waveform snippet is re-extracted from `session.fil` or `session.dat` at the corrected sample offset, and PCA features are reprojected through the eigenvector basis matching the session method (`pca.stderiv.N` when the method is stderiv, else `pca.standard.N`). A spike whose snippet is all zeros (or a cluster whose mean is all zeros) has no defined correlation; it is never shifted, whatever the threshold is, and its score counts as 0.
-4. Each spike is written back to its own row; rows are never reordered, so every method's `.spk`/`.fet` and the `.clu` stay aligned. The `.res` stays in time order: a spike moves only as far as the spikes of the rows on either side of it (each where it ends, when it moves too). One that would pass a neighbour has slipped -- the alignment locked onto another unit's spike colliding with it -- and is left where it was; the log gives the count and the first rows. A neighbour the spike was already out of order with (a `.res` written before this rule, 2026-11-27) does not hold it back; **Sort Spikes by Time** puts such a `.res` in order.
+4. Each spike is written back to its own row; rows are never reordered, so every method's `.spk`/`.fet` and the `.clu` stay aligned. The `.res` stays in time order: a spike moves only as far as the spikes of the rows on either side of it (each where it ends, when it moves too). One that would pass a neighbor has slipped -- the alignment locked onto another unit's spike colliding with it -- and is left where it was; the log gives the count and the first rows. A neighbor the spike was already out of order with (a `.res` written before this rule, 2026-11-27) does not hold it back; **Sort Spikes by Time** puts such a `.res` in order.
 
 ### Pipeline variant awareness
 
@@ -2519,7 +2519,7 @@ What is already on disk is not rewritten: the `.clu`, `.clc`, `.clp` and the
 `.cli` file are compared with what would be written, and each
 `.spk`/`.res`/`.fet` working copy carries a stamp (size, times, inode) taken
 when it was last known equal to its file, so an untouched 300 MB `.spk` is
-recognised without being read.
+recognized without being read.
 
 The same commit holds the collision table (the `.eap` with the offsets the
 last collision-row rebuild fitted and the marks not yet saved, and the `.tcl`
@@ -2552,7 +2552,7 @@ described by its tooltip.
 
 | Group | Page | What it sets |
 |---|---|---|
-| General | Appearance | Light, dark, system or ns3-cold theme (the blue-grey colours of ndmanager's Pipeline tab), shared by all NeuroSuite programs |
+| General | Appearance | Light, dark, system or ns3-cold theme (the blue-grey colors of ndmanager's Pipeline tab), shared by all NeuroSuite programs |
 | | Session | Autosave interval, undo steps, re-extracting waveforms on save, the curation log |
 | | Input | Keyboard and mouse bindings, keymap layouts |
 | | Radial menu | The right-click wheel |

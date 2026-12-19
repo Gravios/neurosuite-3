@@ -16,11 +16,11 @@ The two bodies are 1,296 and 1,518 lines and share 1,072 lines. The
 differences below were found by diffing them (2026-10-17). Phase 0, which
 builds the chunks, differs by design and is not listed.
 
-## Behaviour that differs
+## Behavior that differs
 
 | # | Phase | A (external bounds) | B (uniform) | Effect on A runs |
 |---|---|---|---|---|
-| 1 | 1, per-chunk CEM | starts every chunk at `nStartingClusters`; deletion floor `minClustersAlive = nStartingClusters`; always random init | starts at the preseed's K when `-ChunkPreseedFraction > 0`, else `nStartingClusters`; deletion floor 2 (or preseed K − 4); uses the preseed centres | A never preseeds. A chunk's CEM can never delete below its starting K, where B lets it shrink to 2. |
+| 1 | 1, per-chunk CEM | starts every chunk at `nStartingClusters`; deletion floor `minClustersAlive = nStartingClusters`; always random init | starts at the preseed's K when `-ChunkPreseedFraction > 0`, else `nStartingClusters`; deletion floor 2 (or preseed K − 4); uses the preseed centers | A never preseeds. A chunk's CEM can never delete below its starting K, where B lets it shrink to 2. |
 | 2 | 2.3–2.10 | always runs the stages one after another | `-FusePerChunkStages 1` runs each chunk's Stage 2.3–2.10 block on one thread | `-FusePerChunkStages` is ignored |
 | 3 | 2b.5 / 2.9 order | K-template split (`-KnnSplitPerChunkEnable`) and `-FullCemSplitEnable` run **before** the Stage 2.9 DipSplit pass | Stage 2.9 DipSplit first, then the K-template split, then FullCem | the same options run in a different order |
 | 4 | 2.12 | runs `FiberStagePerChunk` when `-FiberStageEnable 1` | **no Stage 2.12** | in B (the default chunking) `-FiberStageEnable` is silently ignored |
@@ -29,7 +29,7 @@ builds the chunks, differs by design and is not listed.
 | 7 | 3.2 | logs "Global EM: skipped" when `GlobalMergeIter = 0` | silent | log only |
 | 8 | messages | "RunChunkedCEM(ext)" and shorter warnings | longer MergeThresh and table-size warnings | log only |
 
-Rows 1, 2, 3, 4 and 6 are real behaviour differences. Each looks like a
+Rows 1, 2, 3, 4 and 6 are real behavior differences. Each looks like a
 feature or fix that was added to one driver and never ported to the other,
 not like a deliberate choice: none is mentioned in the code or the docs.
 

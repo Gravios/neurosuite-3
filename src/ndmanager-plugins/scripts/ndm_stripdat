@@ -33,7 +33,7 @@
 #//   -----------------------------------------------------
 #//     stripClusters   : Which clusters to subtract (per group).
 #//                       "default"  strip every cluster except 0 and 1
-#//                                  (neurosuite convention: 0=artefact,
+#//                                  (neurosuite convention: 0=artifact,
 #//                                  1=MUA).  This is the default.
 #//                       "all"      strip every cluster including noise/MUA.
 #//                       "2,3,5"    strip only the listed cluster ids.
@@ -46,7 +46,7 @@
 #//                       "raw" (default) — subtract the raw .spk.N
 #//                       waveform directly (Layer 0).  Near-exact
 #//                       cancellation at spike windows; skips all
-#//                       template modelling; fast.  It also removes any
+#//                       template modeling; fast.  It also removes any
 #//                       undetected spike inside a stripped window (a
 #//                       collision partner in the detector's dead time),
 #//                       so a re-detection after it cannot find those:
@@ -54,7 +54,7 @@
 #//                       "model" — Layer 1 (per-cluster mean template +
 #//                       ISI burst correction) or Layer 2 (exponential
 #//                       PC1 shape model) with contamination-aware
-#//                       neighbour cleaning and drift compensation.
+#//                       neighbor cleaning and drift compensation.
 #//                       Preserves the noise baseline at subtracted
 #//                       spike windows.  Appropriate for LFP extraction
 #//                       where you want the residual to look like

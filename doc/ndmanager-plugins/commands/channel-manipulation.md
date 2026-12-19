@@ -1,9 +1,9 @@
 # Channel and data manipulation
 
 Scripts that resample, merge, select, reorder and concatenate `.dat`
-files, plus a colour editor for the session YAML.
+files, plus a color editor for the session YAML.
 
-**Contents:** [`ndm_resample`](#ndm_resample--resample-per-suffix-dat-files) · [`ndm_mergedat`](#ndm_mergedat--merge-per-suffix-dat-files) · [`ndm_extractchannels`](#ndm_extractchannels--keep-a-subset-of-channels) · [`ndm_reorderchannels`](#ndm_reorderchannels--permute-channels) · [`ndm_recolorchannels`](#ndm_recolorchannels--channel-colours-in-the-session-yaml) · [`ndm_concatenate`](#ndm_concatenate--concatenate-the-sessions-of-a-directory)
+**Contents:** [`ndm_resample`](#ndm_resample--resample-per-suffix-dat-files) · [`ndm_mergedat`](#ndm_mergedat--merge-per-suffix-dat-files) · [`ndm_extractchannels`](#ndm_extractchannels--keep-a-subset-of-channels) · [`ndm_reorderchannels`](#ndm_reorderchannels--permute-channels) · [`ndm_recolorchannels`](#ndm_recolorchannels--channel-colors-in-the-session-yaml) · [`ndm_concatenate`](#ndm_concatenate--concatenate-the-sessions-of-a-directory)
 
 Except for `ndm_recolorchannels`, each takes the session YAML (or nothing,
 to use the current directory name) as its only argument and reads its
@@ -170,7 +170,7 @@ required.
 
 ---
 
-## `ndm_recolorchannels` — channel colours in the session YAML
+## `ndm_recolorchannels` — channel colors in the session YAML
 
 ### Synopsis
 
@@ -182,12 +182,12 @@ ndm_recolorchannels -c FIRST[-LAST],RRGGBB [-c ...] SESSION.yaml
 
 ### Description
 
-Sets the NeuroScope display colour of a range of channels (0-based,
-inclusive) to a hexadecimal colour without `#`: the `color`,
+Sets the NeuroScope display color of a range of channels (0-based,
+inclusive) to a hexadecimal color without `#`: the `color`,
 `anatomyColor` and `spikeColor` of the channel's entry in
 `neuroscope: channels: colors:`. Only those values change; comments, order
 and layout stay. A channel without an entry is reported and left alone; a
-file without the list (set the colours once in ndManager) exits 1 unchanged.
+file without the list (set the colors once in ndManager) exits 1 unchanged.
 A legacy `SESSION.xml` is refused, with the command that converts it
 ([`ndm xml2yaml`](ndm_xml2yaml.md)). It takes no parameters from the
 `programs:` section. Display only — it has no effect on any processing.

@@ -29,7 +29,7 @@ run on modern sessions.
 ### Cluster-id filter (enables strip-good-re-detect workflow)
 
 Before: every cluster present in `.clu` had its spikes subtracted,
-including cluster 0 (artefact) and cluster 1 (MUA) per neurosuite
+including cluster 0 (artifact) and cluster 1 (MUA) per neurosuite
 convention.  After a strip pass the residual had no spikes left at all
 — making the "strip good clusters, re-detect what was hidden
 underneath" workflow structurally impossible.
@@ -75,7 +75,7 @@ group sidecar mechanism:
   7. Repeat until re-detection finds no new real units.
 ```
 
-### `find_clean_mask` vectorised (~18× faster)
+### `find_clean_mask` vectorized (~18× faster)
 
 The O(n log n) contamination detector had a Python-level loop over
 every spike with two `searchsorted` calls each.  On a 200k-spike test,
@@ -160,7 +160,7 @@ with empty output if the group has no YAML curation at all (caller
 falls back to `stripClusters`).
 
 The Klusters `quality` field is implemented as a free-text
-`QLineEdit` so labs can and do use varying capitalisation and
+`QLineEdit` so labs can and do use varying capitalization and
 surrounding whitespace.  Both are normalized before matching.
 
 Seven unit tests confirm the expected behavior (mixed
@@ -266,7 +266,7 @@ or shape variability is needed.
 **New CLI/YAML**:
 
 - `--subtraction-mode botm` (alongside `model` / `raw`)
-- `--botm-ridge 1e-3` (covariance inversion regulariser)
+- `--botm-ridge 1e-3` (covariance inversion regularizer)
 - YAML `subtractionMode: "botm"`
 - YAML `botmRidge: "1e-3"` (read only when subtractionMode=botm)
 

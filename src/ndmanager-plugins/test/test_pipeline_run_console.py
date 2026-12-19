@@ -7,7 +7,7 @@ ndm_pipeline.py are the real ones, the steps are stand-ins.
 
   - run: ndm_start runs the steps; the console shows a line for the start,
     what the steps print, and a line with the exit status; the same is in
-    <session>.ndm.default.log beside the pipeline file, without colour codes
+    <session>.ndm.default.log beside the pipeline file, without color codes
     (NEGATIVE CONTROL: ndm_start does print them);
   - a second run is added to the log, not written over it;
   - while a step runs, its node is the running one (marks); stop ends the
@@ -109,7 +109,7 @@ def main():
               text and [x for x in text.split("\n") if x.strip()] == [x for x in console if x.strip()], text)
         raw = subprocess.run(["bash", os.path.join(SCRIPTS, "ndm_start"), "rat01"], capture_output=True, text=True,
                              env=base_env, cwd=s)
-        check("without colour codes (NEGATIVE CONTROL: ndm_start prints them)",
+        check("without color codes (NEGATIVE CONTROL: ndm_start prints them)",
               "\x1b[" not in text and "\x1b[" in raw.stdout + raw.stderr, repr(text[:200]))
         rc, console, _, err = tab(s, "run", "console")
         text = Path(log).read_text()

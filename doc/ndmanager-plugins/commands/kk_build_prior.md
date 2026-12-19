@@ -19,7 +19,7 @@ given by `--out`)
 ## Description
 
 Reads the JSON-lines curation logs written by Klusters, keeps the
-cluster snapshots the curator accepted, and summarises them into a
+cluster snapshots the curator accepted, and summarizes them into a
 prior for one electrode group (shank). A snapshot is accepted when all
 of these hold:
 
@@ -80,9 +80,9 @@ A YAML file with these top-level keys:
 | `inter_cluster_distance` | `sym_mahal_p05`, `sym_mahal_median`. |
 | `dim_fisher_ratios`, `dim_importance_order` | Per-PCA-dimension Fisher discriminant ratios and their ranking. |
 | `snr_variance_model` | Fit `frobenius = A / snr² + B` (`A`, `B`, `r2`). |
-| `penalty_mix_suggested` | 0.03, or 0.05 when strong localised clusters exceed 40 %. |
+| `penalty_mix_suggested` | 0.03, or 0.05 when strong localized clusters exceed 40 %. |
 | `cluster_types` | Taxonomy of cluster types with fractions and per-type merge thresholds. |
-| `preseed_centres` | Flat list of centres from `--session-preseed` (empty otherwise). |
+| `preseed_centres` | Flat list of centers from `--session-preseed` (empty otherwise). |
 
 The prior is consumed in two ways:
 

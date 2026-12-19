@@ -311,7 +311,7 @@ What the build changes, and why (the `NS_TSAN` block of `CMakeLists.txt`):
   and they cluster differently (the scalar one skips points by `DistThresh`):
   the recluster self-tests pass only with the vector path.
 - **No IPO/LTO**: the LTO link fails on the remarks of loops TSan's
-  instrumentation keeps from vectorising (the shared libraries link with
+  instrumentation keeps from vectorizing (the shared libraries link with
   `--fatal-warnings`).
 - **Clang links the TSan runtime shared** (`-shared-libsan`), so the shared
   libraries resolve its symbols under `--no-undefined`; the script puts its

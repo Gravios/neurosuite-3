@@ -10,9 +10,9 @@ should find after the strip.
   1. knn mode leaves at most 60 % of model mode's residual energy at cluster 2's windows
      (NEGATIVE CONTROL: model mode, one template per cluster, leaves it).
   2. --knn-by atom leaves less than --knn-by cluster (the atoms are three cells; NEGATIVE
-     CONTROL: by cluster the neighbours mix them).
+     CONTROL: by cluster the neighbors mix them).
   3. On the steady cluster 3, knn is no worse than model mode (within 20 %).
-  4. The hidden spikes survive knn mode (>= 80 % of their peak): the neighbours are chosen by
+  4. The hidden spikes survive knn mode (>= 80 % of their peak): the neighbors are chosen by
      time, not by likeness, so a small spike on one window is not in its template.
      NEGATIVE CONTROL: raw mode removes most of them.
   5. --knn-k below 10 is refused; knn takes --pair-fit and --cleaned-spk like model mode.
@@ -115,7 +115,7 @@ def main():
         check("knn templates: median of the 75 nearest in time, by atoms (.clc) within clusters" in log,
               "knn mode reads the .clc beside the .clu and says so")
         check(ek <= 0.6 * em, "knn leaves at most 60 % of model mode's residual on the cluster of three drifting cells")
-        check(ek < ec, "by atom leaves less than by cluster (negative control: neighbours of three cells mixed)")
+        check(ek < ec, "by atom leaves less than by cluster (negative control: neighbors of three cells mixed)")
         e3m, e3k = energy(ym, c3), energy(yk, c3)
         print(f"  cluster 3 (steady): model {e3m:.0f}, knn {e3k:.0f}")
         check(e3k <= 1.2 * max(e3m, 1.0) + 20, "on a steady cell knn is no worse than model mode")

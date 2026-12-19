@@ -200,7 +200,7 @@ To make hidden channels visible again, select the corresponding circles and choo
 
 Channel amplitudes can be adjusted by selecting channels and choosing **Traces \> Increase Selected Channel Amplitudes** or **Traces \> Decrease Selected Channel Amplitudes**. To adjust all channels at once, select **Traces \> Increase All Channel Amplitudes** or **Traces \> Decrease All Channel Amplitudes**. To reset the amplitudes to their default (initial) settings, select channels and choose **Traces \> Reset Selected Channel Amplitudes**. With the mouse, Ctrl+Shift and the wheel increase or decrease the amplitude of all channels.
 
-To centre each trace on its mean value over the current time window, toggle **Traces \> Autocenter Channels**. This is useful for channels with a large or drifting DC offset.
+To center each trace on its mean value over the current time window, toggle **Traces \> Autocenter Channels**. This is useful for channels with a large or drifting DC offset.
 
 Channels can be offset by clicking on the traces and dragging them by the appropriate amount using the Select Channels tool. To activate this tool, select **Tool \> Select Channels** or click on ![Select Channels](Images/select_tool.png). Use Ctrl for multiple selections (see [Labels and Calibration Bars](./02-using-neuroscope.md#selection-labels) for yet another way to select channels). Notice that in order to provide visual feedback the traces become slightly thicker when the channels are selected using the Select Channels tool. As you drag them around, their new positions are indicated by white outlines. Upon releasing the mouse button, the traces will move to their new positions.
 
@@ -208,7 +208,7 @@ Channels can be offset by clicking on the traces and dragging them by the approp
 
 ![Offsets.](Images/offsets.png)
 
-When the physical organisation of your electrodes is more complex than vertical arrays (e.g. epidural electrodes covering the surface of the brain), NeuroScope provides a way to store your electrode layout. This can be done by redefining the default offsets which are stored in the parameter file (see [File Formats](./04-file-formats.md#parameter_file)). To set the current offsets as the default offsets, select **Traces \> Set Current Offsets as Defaults**. To set the default offsets back to zero, select **Traces \> Set Default Offsets to Zero**.
+When the physical organization of your electrodes is more complex than vertical arrays (e.g. epidural electrodes covering the surface of the brain), NeuroScope provides a way to store your electrode layout. This can be done by redefining the default offsets which are stored in the parameter file (see [File Formats](./04-file-formats.md#parameter_file)). To set the current offsets as the default offsets, select **Traces \> Set Current Offsets as Defaults**. To set the default offsets back to zero, select **Traces \> Set Default Offsets to Zero**.
 
 <a id="fig-epidural"></a>
 
@@ -271,11 +271,11 @@ In View Mode, the palettes behave in the same way as in Klusters. This is also h
 
 Select **Traces \> Spectral View** (S) to replace the traces of the active display with a time-frequency image (multitaper spectral estimate) of the channels and time window shown. Select it again to return to the traces.
 
-The Spectral tab in the palette area sets the parameters: the mode (time-freq for one channel, band-chan for one frequency band across all channels), the number of tapers and time-bandwidth product, window, FFT length and step, the frequency band, the time window (locked to the trace window or an independent span), optional whitening, decimation and re-referencing, and the colour map and scale. Changes are not applied at once: the title of the view shows that an update is pending, and pressing U computes the image with the new settings.
+The Spectral tab in the palette area sets the parameters: the mode (time-freq for one channel, band-chan for one frequency band across all channels), the number of tapers and time-bandwidth product, window, FFT length and step, the frequency band, the time window (locked to the trace window or an independent span), optional whitening, decimation and re-referencing, and the color map and scale. Changes are not applied at once: the title of the view shows that an update is pending, and pressing U computes the image with the new settings.
 
 ### Overlay Trace Files {#overlay-traces}
 
-To compare two versions of the same recording (for instance the wideband and a filtered signal), select **File \> Load Overlay Trace File...** and choose a `.dat`, `.lfp` or `.eeg` file with the same channel layout as the open file. It is drawn on top of each channel in a contrasting colour.
+To compare two versions of the same recording (for instance the wideband and a filtered signal), select **File \> Load Overlay Trace File...** and choose a `.dat`, `.lfp` or `.eeg` file with the same channel layout as the open file. It is drawn on top of each channel in a contrasting color.
 
 ### Using Multiple Displays
 
@@ -358,7 +358,7 @@ To add a single event to an existing event file, select an event type under **To
 
 Unit activity is described in two files: a spike time file (listing the timestamps of the spikes) and a cluster file (assigning each spike to a cluster which corresponds to a putative unit). In addition, if the open trace file is the wideband (`.dat`) or high-pass filtered (`.fil`) file, spike waveforms can be highlighted on the traces. This is explained in more detail in [File Formats](./04-file-formats.md#data-files). The spike time file and the cluster file can be loaded by selecting **File \> Load Cluster File(s)...** (multiple files can be opened in parallel). This creates a new cluster box in the Units Palette, where all the clusters are listed (the Units Palette is created upon loading the first cluster file).
 
-To display the spikes fired by certain clusters, select the corresponding clusters by clicking on the colored squares in the palette. Use Shift or Ctrl for multiple selections. Clicking on a cluster file ID (the number on the left side of a unit box) will select or deselect all the clusters in the file at once. Hold the Shift key while clicking on a cluster file ID to select all clusters except 0 and 1 (artefacts and noise, respectively).
+To display the spikes fired by certain clusters, select the corresponding clusters by clicking on the colored squares in the palette. Use Shift or Ctrl for multiple selections. Clicking on a cluster file ID (the number on the left side of a unit box) will select or deselect all the clusters in the file at once. Hold the Shift key while clicking on a cluster file ID to select all clusters except 0 and 1 (artifacts and noise, respectively).
 
 <a id="fig-clusters"></a>
 
@@ -486,7 +486,7 @@ A PDF file can be imported into a drawing program for additional editing, and it
 
 ## Session Management {#saving}
 
-In a typical session, you open a data file, browse the local field potentials, maybe create several different displays, load and display spikes, events and positions, etc. You then end your session. The next time you reopen the same data file, NeuroScope will make sure that your session is restored exactly as it was when you closed it. Even better, this will happen whatever file you open from the same recording, be it the `.dat` file, the `.lfp` file, or any other recording file. This is made possible because all the relevant information is automatically saved to disk when you end a session (you do not need to explicitly save it yourself). Notice that this is different from saving your work via the Save menu entry or toolbar button, which writes the parameter file (acquisition settings, sampling rates, anatomical and spike groups, channel colours and default offsets) and any modified event files, in addition to the session file.
+In a typical session, you open a data file, browse the local field potentials, maybe create several different displays, load and display spikes, events and positions, etc. You then end your session. The next time you reopen the same data file, NeuroScope will make sure that your session is restored exactly as it was when you closed it. Even better, this will happen whatever file you open from the same recording, be it the `.dat` file, the `.lfp` file, or any other recording file. This is made possible because all the relevant information is automatically saved to disk when you end a session (you do not need to explicitly save it yourself). Notice that this is different from saving your work via the Save menu entry or toolbar button, which writes the parameter file (acquisition settings, sampling rates, anatomical and spike groups, channel colors and default offsets) and any modified event files, in addition to the session file.
 
 ## Keyboard and Mouse Shortcuts {#shortcuts}
 

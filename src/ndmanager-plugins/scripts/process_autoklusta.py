@@ -37,7 +37,7 @@ Two learned models (HistGradientBoosting — NaN-tolerant)
   cluster classifier   p(keep)  from per-cluster features
   merge   classifier   p(merge) from per-pair features
 
-Cross-shank / cross-session generalisation
+Cross-shank / cross-session generalization
 -------------------------------------------
 Raw feature coordinates are NOT used as inputs — a Buzsaki64L shank with
 25 features and an A32 shank with a different count/scale would never
@@ -943,7 +943,7 @@ def compute_split_features(g: Group, cid, centroids, isi_thresh_ms):
             dist = float(np.linalg.norm(feats_t[half:].mean(axis=0)
                                         - feats_t[:half].mean(axis=0)))
             f["temporal_drift_index"] = dist / frob
-        # G. nearest-cluster centroid (normalised)
+        # G. nearest-cluster centroid (normalized)
         if len(centroids) > 1 and cid in centroids and frob > 0:
             own = centroids[cid]; best = np.inf
             for k, c in centroids.items():
@@ -1112,7 +1112,7 @@ def resolve_input(session, ftype, group, prefer):
 
 
 # Prefer a derived representation (dotted .stderiv / .D, or legacy glued .D),
-# else canonical — the order Klusters uses when it favours .fetD/.spkD.
+# else canonical — the order Klusters uses when it favors .fetD/.spkD.
 PREFER_DERIVED = ["stderiv", "D", ""]
 
 
@@ -1418,7 +1418,7 @@ def parse_args():
 
 def main():
     args = parse_args()
-    # Normalise the model location: expand a leading ~, and if a directory was
+    # Normalize the model location: expand a leading ~, and if a directory was
     # given (explicit trailing sep, or an existing dir) place the per-key model
     # file inside it — so modelPath: ~/models/ -> ~/models/<key>.curatemodel.joblib
     # rather than trying to open a directory for writing.

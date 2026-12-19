@@ -246,7 +246,7 @@ the session's files. `ndm_group_dir_ensure` fails for it.
 
 1. Write a `Layout` subclass in `databank.hpp` with `groupDir`,
    `existingGroupDirs` and `sessionDirOf`. Add it to `makeLayout`, and to
-   `knownLayouts` if its group directories can be recognised.
+   `knownLayouts` if its group directories can be recognized.
 2. Write the same class in `ndm_resolve_io.py` (`_LAYOUTS`, `known_layouts`),
    in fiber-kit's `neuro_io` and in neurobox's `neurobox.io.databank`.
 3. Add rows to `databank_vectors.tsv` (`group_dir`, `session_dir_of`, `locate`,

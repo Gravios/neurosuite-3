@@ -20,7 +20,7 @@ Open the relevant shank in Klusters. Check that:
   ~1 ms in any well-isolated cluster).
 - Cluster boundaries are well-separated in feature space.
 - Every cluster you do not want as a template is in noise (1) or
-  artefact (0).
+  artifact (0).
 
 Every cluster except 0 and 1 (with `excludeNoise: true`, the default)
 that has at least `minSpikesTemplate` spikes (default 30) becomes a
@@ -65,7 +65,7 @@ percentiles, the u1-fixed/u2-shifted convention), see
 [`../design/decomposecollisions.md`](../design/decomposecollisions.md) and the
 [command reference](../ndmanager-plugins/commands/ndm_decomposecollisions.md).
 
-### 3. Visualise
+### 3. Visualize
 
 ```sh
 collision_viewer.py SESSION [GROUP]

@@ -52,7 +52,7 @@ if it holds a `.tsp` file, [`ndm_tsp2sts`](format-conversion.md#ndm_tsp2sts--amp
 Both write `SESSION.sts`.
 
 `process_extractleds` also has automatic (Otsu) thresholding, spot-size
-limits (`-minsize`, `-maxsize`), LED colour separation (`-colors`,
+limits (`-minsize`, `-maxsize`), LED color separation (`-colors`,
 `-color`) and position smoothing (`-smooth`); the script does not expose
 them, so run the binary directly to use them. It is only built when the
 FFmpeg development libraries are found.
@@ -109,7 +109,7 @@ Re-encodes the session video with `avconv` (libav); `avconv` and
 | `codec` | Output | Encoding |
 |---|---|---|
 | `m1v` | `SESSION.m1v` | MPEG-1 elementary video stream, 800 kbit/s |
-| `x264` | `SESSION.avi` | H.264 (libx264), constant quantiser 20 |
+| `x264` | `SESSION.avi` | H.264 (libx264), constant quantizer 20 |
 
 Skipped (exit 10) when the output exists and `avprobe` reports the target
 codec; an existing file with another codec (e.g. the original `.avi`) is

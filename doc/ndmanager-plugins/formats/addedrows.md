@@ -1,6 +1,6 @@
 # `.addrows.N.<stage>` and `<type>add` deltas: a stage that keeps only the rows it added (binary)
 
-Most stages are another labelling of the group's rows: their `.clu` carries the
+Most stages are another labeling of the group's rows: their `.clu` carries the
 stage tag, and they read the group's `.res`, `.spk` and `.fet`. A stage made by
 Klusters' **Add Residual Spikes as Clusters** also *adds* rows. Until 2026-11-30
 such a stage held a full copy of every `.res`, `.spk` and `.fet`: the group's

@@ -6,7 +6,7 @@
 ndmanager-plugins are the command-line steps that take a raw recording to
 sorted spikes and beyond: format conversion, filtering, spike detection and
 extraction, features, KiloKlustaKwik clustering, and post-sorting analyses
-(re-extraction, spike subtraction, collision decomposition, localisation,
+(re-extraction, spike subtraction, collision decomposition, localization,
 drift estimation and correction). Each step is an `ndm_*` bash script driving
 C++ binaries (`process_*`, some with CUDA) and Python modules. ndmanager edits
 their parameters and arranges them into pipelines.
@@ -89,7 +89,7 @@ the run with 12 until the gate is released.
 | CMake ≥ 3.22, C++20 compiler | building | yes |
 | yaml-cpp | YAML parameter files (C++) | yes |
 | GSL | `process_pca`, `process_pca_multichannel` (`ndm_pca`) | yes (configure fails without it) |
-| Python 3 with PyYAML, NumPy | YAML access from the scripts; the Python steps (drift, localisation, collisions, set-up, priors, curation) | yes |
+| Python 3 with PyYAML, NumPy | YAML access from the scripts; the Python steps (drift, localization, collisions, set-up, priors, curation) | yes |
 | OpenMP | parallel processing throughout | recommended |
 | SciPy | the waveform-adaptation fit (`adaptmodel.py`, used by `process_reassignspikes`) and `ndm_autoklusta`; elsewhere a refinement with a fallback — sub-sample drift in `ndm_estimatedrift`, least-squares in `ndm_localise`, the curve fit in `process_subtractspikes` | yes for those steps |
 | scikit-learn, joblib | `ndm_autoklusta` | yes for that step |

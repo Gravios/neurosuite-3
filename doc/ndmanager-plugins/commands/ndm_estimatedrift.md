@@ -32,7 +32,7 @@ exists — delete it to re-estimate.  It fails with exit 11 when no group has a
 
 For each spike group, the recording is cut into windows of `windowSec`
 seconds.  Units with fewer than `minSpikes` spikes over the session are
-ignored; with `excludeNoise`, clusters 0 (artefact) and 1 (MUA) are too.
+ignored; with `excludeNoise`, clusters 0 (artifact) and 1 (MUA) are too.
 The **reference window** is the first window in which at least `minUnits`
 units each fire `minSpikes` spikes; drift is reported relative to it (0 µm
 there).  Two estimates are made per window:

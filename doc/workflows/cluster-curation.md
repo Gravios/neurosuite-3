@@ -160,13 +160,13 @@ cluster pairs. Work through the top of the list; for each pair,
 either merge (if the suggestion is correct) or draw around the
 bridging spikes in Delete Artifact (`Ctrl+3`) or Delete Noise
 (`Ctrl+4`) mode. To move whole selected clusters instead, use
-`Shift+Delete` (artefact, cluster 0) or `Delete` (noise, cluster 1).
+`Shift+Delete` (artifact, cluster 0) or `Delete` (noise, cluster 1).
 
 ### Suspected collisions
 
 If a cluster's autocorrelogram has a peak at very short lag (~0.5 ms)
 that doesn't look like a refractory violation but rather a duplicate
-spike pattern, you may have collision artefacts. After the cluster is
+spike pattern, you may have collision artifacts. After the cluster is
 otherwise clean, run [collision decomposition](collision-decomposition.md)
 to resolve overlapping waveforms.
 

@@ -14,7 +14,7 @@
 #//
 #//  This plugin reads NO .clu file.  The correction is purely geometric;
 #//  the cluster identity of each spike is irrelevant to refeaturization.
-#//  Spikes labelled as artifact (cluster 0) or MUA (cluster 1) are
+#//  Spikes labeled as artifact (cluster 0) or MUA (cluster 1) are
 #//  refeaturized just like any other — re-clustering after correction
 #//  may surface units that were previously buried in the hash.
 #//

@@ -1,4 +1,4 @@
-# `ndm_localise` — per-spike source localisation (`.spk` → `.loc`)
+# `ndm_localise` — per-spike source localization (`.spk` → `.loc`)
 
 ## Synopsis
 
@@ -26,9 +26,9 @@ V_i = A / sqrt((x_i - x_s)² + (y_i - y_s)² + z_s²)
 `(x_s, y_s)` the source position in the shank plane, `z_s` its distance from
 the shank face and `A` an unsigned amplitude (ADC counts × µm). The fit is a
 bounded least-squares fit of log amplitudes (`scipy.optimize.least_squares`),
-started from the amplitude-weighted centre of mass with `z_s` = 25 µm. Bounds:
+started from the amplitude-weighted center of mass with `z_s` = 25 µm. Bounds:
 x and y within `maxDistUm` of the array extent, `z_s` in [1, `maxDistUm`] µm.
-A fit fails (x, y, z = NaN, A = 0) if the optimiser fails or the source is
+A fit fails (x, y, z = NaN, A = 0) if the optimizer fails or the source is
 farther than `maxDistUm` from every site.
 
 With `electrodeGroup`, only that group is processed; otherwise every
@@ -77,7 +77,7 @@ Set in the `ndm_localise` block (see [parameters](../parameters.md)):
 
 | Name | Default | Meaning |
 |---|---|---|
-| `method` | `monopole` | `monopole`: fit x, y, z and A. `com`: amplitude-weighted centre of mass, x and y only (z and residual NaN, A = sum of peak-to-peak amplitudes). Here `method` names the inverse model, not a file variant. |
+| `method` | `monopole` | `monopole`: fit x, y, z and A. `com`: amplitude-weighted center of mass, x and y only (z and residual NaN, A = sum of peak-to-peak amplitudes). Here `method` names the inverse model, not a file variant. |
 | `clusterFilter` | `good` | Passed to the helper (`all`, `good`, `single`) but currently has no effect. |
 | `maxDistUm` | `200` | Largest accepted distance (µm) from the nearest site; also the upper bound of `z_s`. |
 | `nBootstrap` | `0` | Passed to the helper but not implemented: no uncertainty estimate or `.loc.std.N` is written. |
@@ -90,7 +90,7 @@ Set in the `ndm_localise` block (see [parameters](../parameters.md)):
 ## Viewing results
 
 Open `session.loc.N` with NumPy (`np.fromfile(path, '<f4').reshape(-1, 5)`)
-and plot `y_um` against `x_um`, or colour by cluster from the `.clu`.
+and plot `y_um` against `x_um`, or color by cluster from the `.clu`.
 
 ## See also
 

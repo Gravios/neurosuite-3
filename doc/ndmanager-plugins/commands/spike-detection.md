@@ -191,7 +191,7 @@ it does not re-centre.  (`.res` files written by engine builds before
 
 The historical window is wide (−20…+19 samples at `peakSearchLength` 40): on
 the reference chunk it moves 9.8% of detections by more than 5 samples and 3.4%
-by more than 10 — far enough to land on a neighbouring spike — and collapses a
+by more than 10 — far enough to land on a neighboring spike — and collapses a
 few pairs onto one time.  `raw` re-centring helps units whose stderiv waveform
 has several near-equal extrema, where the stderiv maximum is picked
 inconsistently from spike to spike.
@@ -224,7 +224,7 @@ steepest fall precedes the trough).
 
 With all channels in the sum, a spike whose largest deflection is on one
 channel can be placed on a weaker, later deflection that several of its
-neighbours share (a footprint split across channels, a second unit's
+neighbors share (a footprint split across channels, a second unit's
 overlap). `recenterTopChannels` keeps the sum on the strongest channels,
 chosen per spike, so it follows where the spike is largest. It applies to
 `recenterMode` `stderiv` and `raw` alike; the run log prints it.
@@ -235,7 +235,7 @@ chosen per spike, so it follows where the spike is largest. It applies to
 
 ### Hybrid detection (`detectArms: hybrid`, engine `-H`)
 
-The spatial derivative removes what neighbouring channels share.  That is the
+The spatial derivative removes what neighboring channels share.  That is the
 point — distant, network-wide activity appears on every channel — but it also
 attenuates a nearby cell whose footprint spans several adjacent sites.  On the
 reference chunk such spikes reach 6–12σ on the raw trace yet only 3.6–5.5σ
@@ -294,8 +294,8 @@ The historical re-centring window collapses a few detections onto one sample
 (7 of 12,324 on the reference chunk); `dedupSamples: 0` removes exactly those.
 
 **Check the data before enabling `flatRunMax`.**  A `.fil` made by `ndm_hipass`
-(or `ndm_bandpass` before its low-pass) is *centre sample − window median*, which is
-exactly 0 whenever the centre sample is the window median: at many sign changes
+(or `ndm_bandpass` before its low-pass) is *center sample − window median*, which is
+exactly 0 whenever the center sample is the window median: at many sign changes
 (single zeros between values of ±50 or so) and along steep monotonic stretches
 such as spike downstrokes (runs of up to ~17 zeros).  About 4–5% of `.fil`
 samples are exact zeros for this reason; a median high-pass of clean synthetic
@@ -605,7 +605,7 @@ The flat-run test looks at two windows per spike and drops it if either fails:
 the **raw source window** (`inputExtension`, normally the `.fil`) at the spike
 time, and the extracted `.spk` in its own transform domain.  The raw test is the
 one that catches a dropped-out channel: a spatial derivative mixes the dead channel
-with its live neighbours, so in a `stderiv`/`sdiff` `.spk` it is not flat at all.
+with its live neighbors, so in a `stderiv`/`sdiff` `.spk` it is not flat at all.
 
 | Setting | Default | Effect |
 |---|---|---|
@@ -675,15 +675,15 @@ a `stderiv` token states its own):
 | Order | Name | Formula |
 |---|---|---|
 | `0` | SDIFF_NONE | `s[i] = x[i]` (for `stderiv`: temporal first difference only) |
-| `1` | SDIFF_FIRST | `s[i] = x[i] − x[i+1]` (nearest neighbour) |
+| `1` | SDIFF_FIRST | `s[i] = x[i] − x[i+1]` (nearest neighbor) |
 | `2` | SDIFF_LAPLACIAN | `s[i] = x[i] − 0.5 × (x[i-1] + x[i+1])` (discrete Laplacian) |
 | `3` | SDIFF_ALLPAIRS | `s[i] = n × x[i] − Σⱼ x[j]` (default; no probe-order requirement) |
 
 Orders 1 and 3 (and the custom orders 4 and 5) leave one linearly dependent
 channel, which the PCA step drops; order 6 (expressions) keeps every channel.  Orders 1 and 2 depend on the channel order
-of the group.  A one-channel group has no neighbours, so `sdiff` and `stderiv`
+of the group.  A one-channel group has no neighbors, so `sdiff` and `stderiv`
 refuse any order but 0 on it, naming the group: use order 0, the `standard`
-method, or group the channel with its neighbours.
+method, or group the channel with its neighbors.
 
 Qualified `stderiv` tokens state the transform in the file name:
 
@@ -868,7 +868,7 @@ ndm_denoiseuniform [session.yaml] [group]
 ### Description
 
 Removes events that look the same on every channel of a group — common-mode
-artefacts, motion noise, electrical interference.  For each waveform, after
+artifacts, motion noise, electrical interference.  For each waveform, after
 per-channel DC removal, the **spatial uniformity score** is the mean over
 samples of the across-channel standard deviation divided by the overall RMS:
 ≈ 0 means all channels identical (noise), ≈ 1 maximally diverse (a spike).

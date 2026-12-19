@@ -25,7 +25,7 @@ approximate. `libklustersshared` and the other applications were not audited.
 | 3 | An action is described in four places | a median of 9 mentions in 3 files per action | high |
 | 4 | The self-test harness is part of the application class | 1,271 lines; one 973-line dispatcher | medium |
 | 5 | Comments tell the history, not the code | 27% comment lines; 309 narrate what used to be | medium |
-| 6 | Two vocabularies for the same things | parent/child in code, fiber/atom in the manual; artefact and artifact | medium |
+| 6 | Two vocabularies for the same things | parent/child in code, fiber/atom in the manual; artifact and artifact | medium |
 | 7 | Code that is not used or not built | 3 files outside the build; 2 dialogs nobody creates; 107 candidate functions | medium |
 | 8 | Parallel copies | the four matrix views; undo / redo twins | medium |
 | 9 | Where things are | 258 files in one directory; undo in the hierarchy file; documents in two trees | medium |
@@ -56,7 +56,7 @@ over 100 lines hold 45% of all function lines, 47 over 200 lines hold 24%.
 - `realignSpikes` is one function with 7 local lambdas, 39 section banners and code indented
   16 levels deep. The banners are the function boundaries that were never drawn: choose the
   working space, open the files, compute the shifts, write the rows, mirror to the child layer,
-  journal, log. It cannot be tested in parts, and it is why a realign cannot be cancelled or
+  journal, log. It cannot be tested in parts, and it is why a realign cannot be canceled or
   undone halfway (both asked for on 2026-11-24 and both stopped at this function).
 - `nudgeClusterTimestamps` repeats much of it for the nudge.
 - 84 functions have a cyclomatic complexity above 30, 20 above 60.
@@ -265,7 +265,7 @@ and a line in `RECIPES.md` naming which of them a change to undo, jobs or input 
 4. ~~Move the undo history into one object (§2, §9); update the two internal references.~~
    Done: `UndoHistory` (`undohistory.h`) holds the entries, the steps and the depth and has
    a unit test; applying an entry is one `stepOneEntry(direction)` in `klustersdoc_undo.cpp`
-   in place of the undo / redo twins. The level stacks of `Data`, the colours and the views
+   in place of the undo / redo twins. The level stacks of `Data`, the colors and the views
    are still separate lists (§2).
 5. ~~Split `realignSpikes` into a plan and its application (§1).~~ Done: the function is
    777 lines (2,085 before) and reads as its list of stages; each stage that does not need
@@ -288,7 +288,7 @@ and a line in `RECIPES.md` naming which of them a change to undo, jobs or input 
    What the function still holds is what needs the document: choosing the space and its
    files, the refusals, the settings, resolving the basis, the collision rows' corrected
    records, the bookkeeping after the application (moved rows, generation, overlay,
-   curation log). Not done: a cancel honoured before the application; the same treatment
+   curation log). Not done: a cancel honored before the application; the same treatment
    for `nudgeClusterTimestamps` (1,156 lines, which repeats much of this).
 6. ~~The matrix-view base (§8).~~ Done for the geometry and navigation: `MatrixViewBase`
    (`matrixviewbase.h`) holds the clusters, the pan / zoom state, the hit test, the follow,
@@ -314,7 +314,7 @@ and a line in `RECIPES.md` naming which of them a change to undo, jobs or input 
    two renamed headers. `src/klusters/docs/SOURCE_LAYOUT.md` says what goes where. Paths in
    comments of other components (kiloklustakwik) still name the old place.
 
-Each is one concern and one patch series; none changes behaviour, so the existing tests are the
+Each is one concern and one patch series; none changes behavior, so the existing tests are the
 check.
 
 **Also done, not on this list (2026-11-24):** the same single-table treatment for the

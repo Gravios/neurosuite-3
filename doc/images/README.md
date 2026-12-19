@@ -11,11 +11,11 @@ trough, a short low rebound).  Each icon puts its own motif above the trace.
 | NeuroScope | three stacked channel traces with the spike lined up across them | `src/neuroscope/src/app-neuroscope.svg` |
 | NDManager | three processing steps in a row | `src/ndmanager/src/app-ndmanager.svg` |
 | ndmanager-plugins (README only) | a command prompt | `doc/images/ndmanager-plugins.svg` |
-| KiloKlustaKwik (README only) | a mixture of three Gaussians and their centres | `doc/images/kiloklustakwik.svg` |
+| KiloKlustaKwik (README only) | a mixture of three Gaussians and their centers | `doc/images/kiloklustakwik.svg` |
 
 Palette:
 
-| Role | Colour |
+| Role | Color |
 |---|---|
 | tile (gradient, top-left → bottom-right) | `#0E2236` → `#173F5C` |
 | cyan | `#43C8E2` |
@@ -50,4 +50,4 @@ from them, with a transparent background outside the tile:
 
 The committed PNGs were rendered with Chromium; any SVG renderer will do.
 After changing an SVG, render every size again and look at the 16 px one:
-below 32 px only the motif's colours survive.
+below 32 px only the motif's colors survive.

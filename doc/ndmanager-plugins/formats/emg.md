@@ -71,7 +71,7 @@ median at that sample, so spikes stay out of it. With
 high-passed the same way. Rounded to the nearest integer and clipped to
 the int16 range; no scale factor is applied. The trace is in units of
 the component's standard deviation on the high-passed identification
-data (`A` is in raw units per unit of it), so it is coarsely quantised;
+data (`A` is in raw units per unit of it), so it is coarsely quantized;
 event detection uses the unrounded values. File size = `nSamples × 2`
 bytes.
 

@@ -69,7 +69,7 @@ given in brackets.
 | `nStarts` | `3` | `-nStarts`: random restarts in non-chunked (two-phase) mode. |
 | `nRuns` | `0` | `-nRuns`: independent CEM restarts per chunk in chunked mode; the best-scoring run per chunk is kept. `0` = one run per chunk. |
 | `useFeatures` | `all` | `-UseFeatures`: the `.fet` columns to cluster on (see above). Left out of the template. |
-| `initMethod` | `farthest` | `-InitMethod`: `farthest` or `random` centre initialisation. |
+| `initMethod` | `farthest` | `-InitMethod`: `farthest` or `random` center initialization. |
 | `penaltyMix` | `0` | `-PenaltyMix`: `0` = BIC penalty, `1` = AIC/CEM penalty, values in between blend. |
 | `chunkMinutes` | `10` | `-ChunkMinutes`: chunk length; `0` disables chunking (two-phase CEM on the whole recording). |
 | `chunkOverlapMinutes` | `2` | `-ChunkOverlapMinutes`: overlap between adjacent chunks. |

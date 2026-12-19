@@ -67,7 +67,7 @@ adversarial YAML is now correct.
 > **Status (2026-10): regressed.** `ndm_decomposecollisions` again passes the
 > script name as a positional argument
 > (`read_script_parameter "$session" ndm_decomposecollisions <name>`) for every
-> parameter except `method`, so the "Before" behaviour above is back.
+> parameter except `method`, so the "Before" behavior above is back.
 
 ### Fix 4 — Pre-flight and overwrite checks accept `.spkD.N`
 

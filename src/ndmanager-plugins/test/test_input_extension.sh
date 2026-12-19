@@ -69,7 +69,7 @@ case "$r" in *"s.emgclean"*) echo "  [PASS] lfp: leading dots ignored" ;;
              *) echo "  [FAIL] lfp: leading dots ignored: got [$r]"; fail=$((fail + 1)) ;; esac
 
 # The command-line override ndm_detectspikes / ndm_extractspikes pass in
-# (--inputExtension) wins over the YAML and is normalised the same way.
+# (--inputExtension) wins over the YAML and is normalized the same way.
 session_yaml ndm_detectspikes "$(line lfp)"
 r=$(
     set +u

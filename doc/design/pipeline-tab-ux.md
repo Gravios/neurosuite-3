@@ -72,7 +72,7 @@ person several times, and each time they need to know what to open and what to t
 3. **One place per fact.** A per-round value is kept in the loop's table. It is edited there,
    or on the node in a round's view (the round badges), which writes the same entry; under
    *all* the node shows it read-only.
-4. **Defaults are visible.** An unset parameter shows the plugin's default in grey.
+4. **Defaults are visible.** An unset parameter shows the plugin's default in gray.
 5. **Nothing is lost by a slip.** Every edit can be undone; a save keeps the file's comment.
 6. **The command line and the tab say the same.** The tab reads `ndm status --json`; it does
    not work out the run's state on its own.
@@ -100,7 +100,7 @@ gives the stage, the command to go on and every step's status, also as `--json`.
 |---|---|---|
 | B1 | **Templates instead of presets.** The combo lists `templates/pipelines/*.pipeline` (first comment line as tooltip); a session without a pipeline file opens on "Start from a template". The hard-coded presets go. | S |
 | B2 | *(done 2026-12-10)* **Node subtitles that tell nodes apart**: method, or profile and overrides (as `ndm status` shows), plus a round badge (`r1`, `r2`) and the node id. | S |
-| B3 | *(partly, 2026-12-11: the catalog's help on hover; profiles that fill a plugin's parameters, for Detect Spikes; parameters that follow the steps before; a list of values for a parameter that has one, the fiber-kit node's `profile` first ([parameter-choices.md](../ndmanager/parameter-choices.md)). Still to do: choices for `method`, `subtractionMode`, `waitFor`, checkboxes, Add parameter)* **Typed parameters.** A choice for enumerated values (`method`, `subtractionMode`, `waitFor`), a checkbox for booleans, the default as grey placeholder, the catalog's help as tooltip, and *Add parameter* from the catalog (`parametercatalog.inc` has all of this). | M |
+| B3 | *(partly, 2026-12-11: the catalog's help on hover; profiles that fill a plugin's parameters, for Detect Spikes; parameters that follow the steps before; a list of values for a parameter that has one, the fiber-kit node's `profile` first ([parameter-choices.md](../ndmanager/parameter-choices.md)). Still to do: choices for `method`, `subtractionMode`, `waitFor`, checkboxes, Add parameter)* **Typed parameters.** A choice for enumerated values (`method`, `subtractionMode`, `waitFor`), a checkbox for booleans, the default as gray placeholder, the catalog's help as tooltip, and *Add parameter* from the catalog (`parametercatalog.inc` has all of this). | M |
 | B4 | **Workflow lanes.** Three light bands behind the nodes (Raw `.dat`, Spike ELT, Curation rounds), named as in `doc/workflows/`; the palette gets a search field. | M |
 
 ### C. Loops and rows as tables (part 3)

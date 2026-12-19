@@ -47,7 +47,7 @@ A step runs on a signal base through `<base>.yaml`, a link to the session's
 parameter file (`ensure-yaml`, made by the steps that write a base):
 `ndm_hipass rat01-e` reads `rat01-e.dat` and writes `rat01-e.fil`.
 
-A base is recognised as `<root>-<codes>` only when `<root>` has a real (not
+A base is recognized as `<root>-<codes>` only when `<root>` has a real (not
 linked) parameter file, so a session name that contains `-` (or ends in
 `-e`) is still a root.
 

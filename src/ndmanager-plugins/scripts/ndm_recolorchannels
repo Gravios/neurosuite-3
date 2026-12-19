@@ -2,7 +2,7 @@
 
 #////////////////////////////////////////////////////////////////////////////
 #//
-#//   Change channel display colours in a session YAML
+#//   Change channel display colors in a session YAML
 #//
 #//   copyright       (C) 2008-2010 by Michaël Zugaro
 #//   email           michael.zugaro@college-de-france.fr
@@ -86,7 +86,7 @@ esac
 [ ! -f "$file" ] && echo_error "missing parameter file '$file'" && exit $GENERAL_ERROR
 [ ${#pairs[@]} -eq 0 ] && exit $NO_ERROR
 
-# Replace the colour values in place: only those scalars change, so comments, order and layout stay.
+# Replace the color values in place: only those scalars change, so comments, order and layout stay.
 python3 - "$file" "${pairs[@]}" <<'PYEOF' || exit $GENERAL_ERROR
 import os, sys
 import yaml

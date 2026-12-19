@@ -185,7 +185,7 @@ def convert_files(root, w):
     if files is None:
         return
     # A file without an extension names no file: NeuroScope's own .xml lists one per channel
-    # colour slot, empty.  Every reader keys the list by extension, so those are left out.
+    # color slot, empty.  Every reader keys the list by extension, so those are left out.
     items = [f for f in files.findall("file") if text(f.find("extension"))]
     dropped = len(files.findall("file")) - len(items)
     if dropped:
@@ -429,7 +429,7 @@ def convert_programs(root, w):
 
         # help — collapse whitespace, emit as double-quoted scalar
         if help_t:
-            # normalise internal whitespace: collapse runs of spaces/tabs,
+            # normalize internal whitespace: collapse runs of spaces/tabs,
             # keep \n as literal \n in the YAML string
             cleaned = re.sub(r'[ \t]+', ' ', help_t).strip()
             escaped = cleaned.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n")

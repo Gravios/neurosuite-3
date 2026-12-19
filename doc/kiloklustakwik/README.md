@@ -11,7 +11,7 @@ acceleration is available for the E-step distance computations via CUDA
 (NVIDIA), HIP (AMD ROCm), or SYCL (Intel Arc/oneAPI).
 
 The pipeline runs as a sequence of **stages** (see *Pipeline stages* below),
-organised as a per-chunk block (Stage 2.x, independent per chunk) followed by
+organized as a per-chunk block (Stage 2.x, independent per chunk) followed by
 a global block (Stage 3.x, from the cross-chunk merge onward), designed for
 multi-hour extracellular recordings with electrode drift. On shorter
 recordings, setting `-ChunkMinutes 0` reduces the pipeline to the original
@@ -183,7 +183,7 @@ running `KiloKlustaKwik` with no arguments.
 > **Empirical priors.** `-PriorFile PATH` loads a per-probe prior YAML
 > (built by `kk_build_prior.py` from accumulated curation logs) that
 > supplies `MinClusters`, `MaxClusters`, `MergeThresh` and `PenaltyMix`
-> (and preseed centres). A parameter given on the command line wins over the
+> (and preseed centers). A parameter given on the command line wins over the
 > prior; the prior wins over the built-in defaults. The `ndm_*` orchestrators
 > find the prior with `kk_resolve_prior.py` and pass it. See
 > [`../workflows/empirical-priors.md`](../workflows/empirical-priors.md).
@@ -220,7 +220,7 @@ Spatial-only EM followed by a short merge pass that reintroduces the
 time dimension:
 
 - **Phase 1** — spatial-only EM using all feature dimensions except the
-  last (time). Centres are seeded by `-InitMethod` (farthest-point by
+  last (time). Centers are seeded by `-InitMethod` (farthest-point by
   default).
 - **Phase 2** — short merge pass (`TimeMergeIter` iterations) with the time
   dimension reintroduced, so temporally drifting clusters can be joined
@@ -229,7 +229,7 @@ time dimension:
 | Parameter | Default | Description |
 |---|---|---|
 | `-TimeMergeIter N` | `100` | Phase 2 merge iterations (`0` disables two-phase mode) |
-| `-InitMethod STR` | `farthest` | Initialisation: `farthest` (deterministic), `kmeans++` (D²-weighted random) or `random` |
+| `-InitMethod STR` | `farthest` | Initialization: `farthest` (deterministic), `kmeans++` (D²-weighted random) or `random` |
 
 ### Chunked CEM (active when `ChunkMinutes > 0` or `-ChunkFile` is given; default)
 
@@ -244,7 +244,7 @@ global solution (Stages 3.2–3.7).
 | `-ChunkOverlapMinutes F` | `4` | Trailing overlap appended to the next chunk; seeds cross-chunk matching. `0` disables. |
 | `-ChunkPreseedFraction F` | `0.1` | Fraction of all spikes used for the Stage 1 global preseed; `0` disables |
 | `-ChunkFile PATH` | — | Read chunk boundaries from a [`.chunks.N`](../ndmanager-plugins/formats/chunks.md) file (written by `ndm_applydrift`) instead of uniform `ChunkMinutes` chunks |
-| `-PreseedCacheFile PATH` | — | Cache file for the Stage 1 preseed centres: loaded when present and its key (dimensions, seed, fraction, …) matches, written otherwise |
+| `-PreseedCacheFile PATH` | — | Cache file for the Stage 1 preseed centers: loaded when present and its key (dimensions, seed, fraction, …) matches, written otherwise |
 | `-SamplingRate F` | from YAML | Sample rate, used to convert minutes to samples |
 | `-MergeThresh F` | `0` = auto | Mahalanobis² threshold for merging. `0` auto-calibrates to χ²(nDims, 0.99) from the `.fet` dimensionality (printed as `[auto] MergeThresh = …`); a positive value is used as given. |
 | `-GlobalMergeIter N` | `0` | Stage 3.2 global warm-start EM iterations; `0` skips the stage |
@@ -311,7 +311,7 @@ Run it with no arguments for the full usage.
 `ChunkPreseedFraction` of all spikes are sampled globally and fed
 through a fast CEM to produce a pre-seeded cluster set. Each per-chunk
 CEM then starts from this global seed rather than a farthest-point
-initialisation over local spikes, which helps align per-chunk cluster
+initialization over local spikes, which helps align per-chunk cluster
 identities at chunk boundaries. `-PreseedCacheFile` caches the result
 between runs.
 
@@ -346,7 +346,7 @@ renamed over the resolved `.spk` / `.fet`, then re-extracts `.spk` from
 
 Per-chunk cluster models are matched across chunk boundaries using
 (i) vote matching via shared overlap-window spikes, (ii) Mahalanobis
-distance, and (iii) normalised cross-correlation of the per-cluster mean
+distance, and (iii) normalized cross-correlation of the per-cluster mean
 waveforms (`CrossChunkTemplateScore`). A match causes a `Union()` of the
 two packed cluster IDs.
 
@@ -420,7 +420,7 @@ Recommended starting configuration for diffuse-cluster sessions:
 ## CEM algorithm
 
 Classification EM extends standard EM by adding a hard classification
-step (C-step) after each E-step. The penalty term penalises models with
+step (C-step) after each E-step. The penalty term penalizes models with
 too many clusters, providing automatic model-order selection without
 requiring an exact cluster count.
 

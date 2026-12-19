@@ -182,7 +182,7 @@ While a job runs every editing action is disabled (CHANGELOG, 2026-11-24).  Left
 
 #### Klusters undo: what is left after the single history (2026-11-24)
 
-The audit fixed five faults and the single undo history closed the four behaviour gaps
+The audit fixed five faults and the single undo history closed the four behavior gaps
 (CHANGELOG, 2026-11-24, two entries).  Left:
 
 - **Memory of a large command.**  The depth counts steps, and a step keeps every level it
@@ -200,7 +200,7 @@ The audit fixed five faults and the single undo history closed the four behaviou
   - **validated on generated sessions only** (`test_realign_undo.py`: the saved files byte
     for byte).  `src/klusters/test/selftest/check_realign_undo_on_session.py` runs the
     same comparison on a copy of a real group; it has not been run on one.
-- **Memory**: every level of the history holds one atom labelling (4 bytes a spike) next to the
+- **Memory**: every level of the history holds one atom labeling (4 bytes a spike) next to the
   parent level: 20 levels of 2 M spikes are 160 MB.
 - Tested with scripted synthetic sessions only (`test_undo_pairing.py`).
 
@@ -579,7 +579,7 @@ Ninety-odd `CHANGELOG.md` entries; the entries are the reference.
 
 ### ✅ Collision rows: `.eap` + sparse `.spkc` *(2026-11-23)*
 
-A spike row that holds two units is shown, featurised and realigned as its
+A spike row that holds two units is shown, featurized and realigned as its
 own unit's spike.  The `.eap` says which rows and which partner; the
 partner's template is fitted (jointly with the own one) and subtracted into
 a sparse `.spkc`, held in memory; the `.spk` and `.fet` stay raw.  Rebuilt
@@ -628,7 +628,7 @@ backs out a ring) over the menu-bar actions; the lasso undo-vertex and the
 lineage overlay keep their right-click.  Sort holds the sort actions under
 short labels; X / Y wedges step the feature dimensions with the mouse wheel.
 The layout is data (`radiallayout.h`, settings key `radialMenu/layout`) and
-is edited in Preferences ▸ Radial menu (catalogue, drag-and-drop tree, live
+is edited in Preferences ▸ Radial menu (catalog, drag-and-drop tree, live
 preview).  Fixed on the way: the views' right-click filter swallowed every
 registry-bound right press, and a right-click on a panel title bar opened two
 menus.  Reference: `doc/klusters/README.md`, "Radial context menu".  Open:
@@ -813,7 +813,7 @@ These don't fit the time-horizon structure but are worth tracking.
 - `ParameterYamlReader` has no golden-file test of its own (the writer,
   modifier and template round-trips are covered by the `klustersshared_`
   tests)
-- The GUI work is untestable in the cloud build; behaviour depends on the
+- The GUI work is untestable in the cloud build; behavior depends on the
   workstation live pass (see Next) against `jg05-20120316` group 7 or
   `eb05-20251118` group 25
 - CI builds four Ubuntu releases (Qt 6.4, 6.9, 6.10, 6.11; CPU) plus a
@@ -859,7 +859,7 @@ measurement that identifies the actual bottleneck.
   device-kernel tuning if the GPU is starved rather than saturated.
 - **OpenMP scaling:** verify the threaded plugins actually scale past ~4
   threads (plateau ⇒ bandwidth-bound, confirming the above). `process_refeaturize_stderiv`
-  is still single-threaded — parallelise if it is hot.
+  is still single-threaded — parallelize if it is hot.
 - **PGO:** the one untapped compile-time lever (~10–20% on branchy CPU compute:
   KK CPU path, detection plugins), using the reference sessions as the training
   workload. Cost: two-phase build + profile refresh.

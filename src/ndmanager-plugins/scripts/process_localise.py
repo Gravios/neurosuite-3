@@ -2,7 +2,7 @@
 """
 process_localise.py
 ===================
-Point-source inverse model for spike localisation from extracellular recordings.
+Point-source inverse model for spike localization from extracellular recordings.
 
 For each spike in SESSION.spk.N, this script estimates the position of the
 source neuron in the plane of the probe shank by fitting the monopole model:
@@ -16,8 +16,8 @@ where
     A           — unsigned amplitude proportional to I·ρ/(4π)
 
 The observation vector is the per-channel peak-to-peak (PTP) amplitude of
-each spike.  The fit minimises the sum of squared residuals between the
-measured PTP vector and the model prediction, in log space to stabilise the
+each spike.  The fit minimizes the sum of squared residuals between the
+measured PTP vector and the model prediction, in log space to stabilize the
 scale of A relative to position.
 
 MODEL NOTES
@@ -40,12 +40,12 @@ SESSION.loc.N — binary float32, little-endian, NO HEADER:
   x_um, y_um   Source position in probe plane (µm from shank tip at (0,0))
   z_um         Perpendicular distance from shank face (µm); always > 0
   amplitude    Fitted amplitude A (ADC-count × µm; unsigned)
-  residual_rms RMS of (V_model - V_observed) in normalised units; 0 = perfect
+  residual_rms RMS of (V_model - V_observed) in normalized units; 0 = perfect
 
 SESSION.loc.yaml — metadata sidecar:
   group, method, n_spikes, n_sites, probe_file, site_positions_um, etc.
 
-Spikes whose .clu label is noise (≤1) are localised but flagged with
+Spikes whose .clu label is noise (≤1) are localized but flagged with
 residual_rms = NaN so downstream tools can filter them.
 
 DEPENDENCIES
@@ -95,7 +95,7 @@ def parse_args() -> argparse.Namespace:
                    help="Inverse model (monopole=default, dipole=not-yet, com=fast centre-of-mass)")
     p.add_argument("--cluster-filter", default="good",
                    choices=["all", "good", "single"],
-                   help="Which spikes to localise: all / good (clu>1) / single (isolated)")
+                   help="Which spikes to localize: all / good (clu>1) / single (isolated)")
     p.add_argument("--n-bootstrap",    type=int,   default=0,
                    help="Bootstrap replicates per spike for uncertainty (0=disabled)")
     p.add_argument("--max-dist-um",    type=float, default=200.0,
@@ -288,7 +288,7 @@ def monopole_residuals_log(params: np.ndarray, xy_sites: np.ndarray,
 
 def com_localise(ptp: np.ndarray, xy_sites: np.ndarray) -> tuple:
     """
-    Amplitude-weighted centre of mass in the shank plane.
+    Amplitude-weighted center of mass in the shank plane.
     Returns (x_um, y_um, z_um=NaN, amplitude, residual_rms=NaN).
     z_um is not estimated by this method.
     """
@@ -318,7 +318,7 @@ def monopole_fit(ptp: np.ndarray, xy_sites: np.ndarray,
     eps     = np.maximum(ptp, 1.0)   # log needs positive values
     obs_log = np.log(eps.astype(float))
 
-    # Initial guess: centre of mass for (x_s, y_s), z_s = 25 µm, amp = max*25
+    # Initial guess: center of mass for (x_s, y_s), z_s = 25 µm, amp = max*25
     w      = np.maximum(ptp, 0.0)
     total  = w.sum()
     if total < 1e-9:
@@ -493,7 +493,7 @@ def main() -> int:
     clu_path = f"{gbase}.clu.{g}"
     clu      = read_clu(clu_path)
     if clu is None:
-        print(f"  No .clu.{g} found; localising all spikes", file=sys.stderr)
+        print(f"  No .clu.{g} found; localizing all spikes", file=sys.stderr)
         clu = np.full(n_spk, 2, dtype=np.int32)   # treat all as 'good'
     elif len(clu) < n_spk:
         # clu shorter than spk — pad with noise label
@@ -510,7 +510,7 @@ def main() -> int:
     ptp_all = (spk.max(axis=1) - spk.min(axis=1)).astype(np.float32)
     # (n_spk, n_sites)
 
-    # ── Localise each spike ───────────────────────────────────────────────────
+    # ── Localize each spike ───────────────────────────────────────────────────
     results = np.full((n_spk, 5), float("nan"), dtype=np.float32)
     # Columns: x_um, y_um, z_um, amplitude, residual_rms
 
@@ -522,7 +522,7 @@ def main() -> int:
         ptp_i = ptp_all[i]
 
         if noise_mask[i]:
-            # Localise noise spikes too but mark with NaN residual
+            # Localize noise spikes too but mark with NaN residual
             if method == "monopole":
                 x_s, y_s, z_s, amp, _ = monopole_fit(ptp_i, xy_sites,
                                                        args.max_dist_um)

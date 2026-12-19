@@ -13,7 +13,7 @@
 Three related changes:
 
 1. `ndm_reextractspikes` and `ndm_reextractspikes_stderiv` now
-   recognise the stderiv-pipeline extensions (`.spkD`, `.fetD`,
+   recognize the stderiv-pipeline extensions (`.spkD`, `.fetD`,
    `.pcaD`) alongside the raw-pipeline extensions (`.spk`, `.fet`,
    `.pca`).  Note: `.clu` and `.res` have no D variant — they
    are always written under the canonical extensions regardless
@@ -53,7 +53,7 @@ Plus a small QoL change to the `ndmanager` CLI.
 | `.clu.N`  | *(no variant)*  | `ndm_klustakwik`, klusters |
 
 `.res` and `.clu` are pipeline-neutral.  Only the intermediate
-waveform/feature/PCA artefacts get the D suffix because they
+waveform/feature/PCA artifacts get the D suffix because they
 carry pipeline-specific numerical content (stderiv-transformed
 vs raw).
 
@@ -500,7 +500,7 @@ group 7, this was **186,981 spikes** — 96% of the new spike
 population — sitting in a single cluster ID.
 
 That bin is heterogeneous: it mixes genuinely novel low-amplitude
-units, collision artefacts, mis-masked flanks of existing spikes,
+units, collision artifacts, mis-masked flanks of existing spikes,
 and noise.  Inspecting it as one cluster in Klusters is unusable.
 
 ### What the script does

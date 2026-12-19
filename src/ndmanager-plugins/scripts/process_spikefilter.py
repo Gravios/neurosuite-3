@@ -11,7 +11,7 @@
 #                    time: a dropped-out channel, a zero-filled gap (back-filled
 #                    DAC ring-buffer overrun) or a stuck line.  This is the check
 #                    that matters for a transformed .spk -- a spatial derivative
-#                    mixes a dead channel with its live neighbours, so it is NOT
+#                    mixes a dead channel with its live neighbors, so it is NOT
 #                    flat in the stderiv/sdiff domain;
 #                  - the .spk as written, in its own transform domain, for
 #                    stretches the transform itself maps to a constant;

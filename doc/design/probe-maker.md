@@ -183,7 +183,7 @@ struct ProbeConnector {
 };
 ```
 
-The serialiser in `parameteryamlreader_probes.cpp` walks this structure
+The serializer in `parameteryamlreader_probes.cpp` walks this structure
 into the canonical `probeFile:` schema.  Round-trip is loss-free for the
 fields the schema defines; unknown fields in a loaded file are preserved
 in a `QMap<QString, YAML::Node> extras` member (TODO: add when needed —

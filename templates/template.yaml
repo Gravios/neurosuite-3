@@ -429,7 +429,7 @@ programs:
       Three-character id of the event file SESSION.<evtId>.evt (default =
       plx).  NeuroScope requires exactly 3 characters, not all digits.  The
       file holds every digital event (keyboard, single-bit inputs, strobed
-      words, start/stop) in ms from .dat sample 0, labelled by channel name
+      words, start/stop) in ms from .dat sample 0, labeled by channel name
       (with the value when a channel's values vary, always for strobed
       channels), plus "gap start" / "gap end" around zero-filled pauses.
 
@@ -1286,12 +1286,12 @@ programs:
       OUTPUT: THE PROBE FILE
 
       The estimate is written into the probe file of the group (probeId /
-      shankIndex), at the group's sites, centred where they were.  The first
+      shankIndex), at the group's sites, centered where they were.  The first
       layout found there is kept as sites.geometry_backup (a later run never
       overwrites it).  For a bundle, substrate.material becomes wire-bundle and
       sites.plane cross-section: x and y are the two axes of the bundle's
       cross-section, not the height above the tip.  probeFile.estimate records
-      the run: weights, stress, per-site SD, nearest neighbours, wires with low
+      the run: weights, stress, per-site SD, nearest neighbors, wires with low
       coherence, and the comparison with the previous layout.
 
       A group without a probe file gets a new SESSION.probe.<id>.probe to add
@@ -1460,8 +1460,8 @@ programs:
 
       # channelOverlap
 
-      Channels borrowed from each neighbouring group's boundary (default 0 = disabled).
-      For high-density probes an overlap of 2-4 reduces boundary split artefacts.
+      Channels borrowed from each neighboring group's boundary (default 0 = disabled).
+      For high-density probes an overlap of 2-4 reduces boundary split artifacts.
 
       OPTIONAL PARAMETERS
 
@@ -1512,7 +1512,7 @@ programs:
       GPU (auto); in double the .fil equals scipy's sosfiltfilt rounded to int16.
 
       median: the historical median-subtraction high-pass (process_medianfilter).
-      Non-linear: the output is exactly 0 wherever the centre sample is the window
+      Non-linear: the output is exactly 0 wherever the center sample is the window
       median (about 5% of samples), its effective -3 dB corner is ~800 Hz at
       windowHalfLength 16 and 32.5 kHz, and it adds broadband content above 10 kHz.
 
@@ -1576,7 +1576,7 @@ programs:
     help: |-
       Band-pass filter a .dat file (alternative to ndm_hipass for spike extraction).
 
-      Combines the median-based (non-linear) high-pass, which minimises spike
+      Combines the median-based (non-linear) high-pass, which minimizes spike
       waveform distortion, with a linear-phase FIR low-pass that removes noise
       above the spike band. Writes .fil exactly like ndm_hipass, so downstream
       spike extraction is unchanged. Run EITHER ndm_hipass OR ndm_bandpass, not
@@ -1649,7 +1649,7 @@ programs:
 
       # removeFlat
 
-      Also remove near-zero AC energy waveforms (flat-line artefacts) (default 1).
+      Also remove near-zero AC energy waveforms (flat-line artifacts) (default 1).
 
       # dryRun
 
@@ -1804,7 +1804,7 @@ programs:
       stderiv engine only: search +-recenterHalfWidth samples around each
       detection (0 = no re-centring).  Unset keeps the historical window
       [-(peakSampleIndex-1), peakSearchLength-peakSampleIndex], which can move a
-      detection onto a neighbouring spike.  recenterMode raw with 8 was the best
+      detection onto a neighboring spike.  recenterMode raw with 8 was the best
       tested setting on the reference session.
 
       # recenterTopChannels
@@ -1814,7 +1814,7 @@ programs:
       largest -- instead of over all of them.  0 or unset = all channels
       (historical); N >= the group's size is the same.  With all channels, a unit
       whose largest deflection sits on one channel can be pulled onto a weaker,
-      later deflection that its neighbours share; a small N keeps the time on the
+      later deflection that its neighbors share; a small N keeps the time on the
       strongest channels.  Applies to recenterMode stderiv and raw alike.
 
       # detectArms
@@ -1825,7 +1825,7 @@ programs:
       refractory rule.  Each pass thresholds at thresholdFactor * 4 sigma of its
       OWN signal (implies thresholdNoise stderiv; an explicit sdiff is refused).
       Recovers spikes the spatial derivative attenuates (footprints shared by
-      neighbouring channels), at the cost of admitting more multi-unit activity.
+      neighboring channels), at the cost of admitting more multi-unit activity.
       Use with recenterHalfWidth below refractoryPeriod/2 so merged events cannot
       be re-centred onto one sample.  The .res keeps the method name (stderiv);
       the run log records the arms and per-arm counts.
@@ -1918,7 +1918,7 @@ programs:
       channel, checked in the RAW source window (inputExtension, e.g. .fil) at the
       spike time AND in the freshly extracted waveform.  The raw check is what finds
       a dropped-out channel, zero fill or a stuck line: a spatial derivative mixes a
-      dead channel with its live neighbours, so it is not flat in a stderiv/sdiff
+      dead channel with its live neighbors, so it is not flat in a stderiv/sdiff
       .spk.  The median high-pass (ndm_hipass) leaves short exact-zero runs (up to ~17
       samples); a threshold of ~20 separates channel dropouts from those.  0 or unset = off.
 
@@ -2017,7 +2017,7 @@ programs:
       Run AFTER ndm_extractspikes (any method), BEFORE ndm_pca.
 
       The spike detector fires a threshold crossing at sample T.  The
-      extracted snippet is centred at T, but the true waveform peak may sit
+      extracted snippet is centered at T, but the true waveform peak may sit
       at T ± δ samples due to threshold noise and waveform variability.  When
       δ varies across spikes of the same neuron the PCA sees multiple shifted
       copies as distinct clouds, inflating feature-space bimodality and causing
@@ -2042,7 +2042,7 @@ programs:
 
       Maximum shift in samples in either direction (default 3).  Corresponds
       to MaxTimeShift in KiloKlustaKwik.  Values larger than 5 risk pulling
-      spikes from neighbouring units.  At 32 kHz, 3 samples = 92 µs.
+      spikes from neighboring units.  At 32 kHz, 3 samples = 92 µs.
 
       # minScore
 
@@ -2192,7 +2192,7 @@ programs:
 
         raw     (default)  Subtract the raw .spk.N waveform directly.
                            Near-exact cancellation at spike windows; skips
-                           all template modelling; fast.  It also removes
+                           all template modeling; fast.  It also removes
                            any spike the detector missed inside a stripped
                            window (a collision partner), so a re-detection
                            after it finds only spikes away from the stripped
@@ -2200,7 +2200,7 @@ programs:
 
         model              Layer 1 (mean template + ISI burst compensation)
                            or Layer 2 (exponential PC1 shape model) with
-                           contamination-aware neighbour cleaning and
+                           contamination-aware neighbor cleaning and
                            drift compensation.  Preserves the noise baseline
                            at spike windows.  Suitable for LFP extraction.
 
@@ -2211,7 +2211,7 @@ programs:
                            TIME, the spike itself left out and spikes with no
                            other spike in their window taken first.  Follows
                            drift, slow shape change and clusters that hold
-                           several cells without a model.  The neighbours
+                           several cells without a model.  The neighbors
                            are not chosen by likeness to the spike, which
                            would copy its noise and any small spike on it
                            into the template.  Amplitude, sub-sample shift,
@@ -2253,7 +2253,7 @@ programs:
       Default cluster list used when no per-group sidecar or autostrip file
       is found.  Accepts:
 
-        default           Strip every cluster except 0 (artefact) and 1 (MUA).
+        default           Strip every cluster except 0 (artifact) and 1 (MUA).
         all               Strip every cluster including 0 and 1.
         2,3,5             Comma-separated explicit ID list.
         -  or  (empty)    Same as default.
@@ -2273,19 +2273,19 @@ programs:
 
       # knnK
 
-      knn mode: the number of neighbours in time whose median is each
+      knn mode: the number of neighbors in time whose median is each
       spike's template.  The template's noise is about 1.25 sd / sqrt(knnK):
       0.18 sd at 50, 0.14 at 75, 0.12 at 100.  At least 10.  Default 75.
 
       # knnBy
 
-      knn mode: atom (default) takes the neighbours from the spike's .clc
+      knn mode: atom (default) takes the neighbors from the spike's .clc
       child within its cluster (the cluster when the sort has no .clc of the
       right length); cluster from its cluster.
 
       # botmRidge
 
-      Covariance-matrix ridge regularisation used in BOTM mode.  Fraction
+      Covariance-matrix ridge regularization used in BOTM mode.  Fraction
       of trace(C)/dim added to the diagonal before inversion.  Only read
       when subtractionMode = botm.  Default 1e-3; raise if inversion fails
       on short recordings or if BOTM residuals look unstable.
@@ -2602,7 +2602,7 @@ programs:
       - name: maxPossibleClusters
         value: 1000
         status: Optional
-    # ── Initialisation ─────────────────────────────────────────────────────────
+    # ── Initialization ─────────────────────────────────────────────────────────
       - name: nStarts
         value: 5
         status: Optional
@@ -2691,7 +2691,7 @@ programs:
       The unmatched bin is often large (≥80 % of re-extracted spikes with
       default thresholds, and even larger when the inflation guard is
       active) and heterogeneous — it mixes genuinely novel low-amplitude
-      units, collision artefacts, mis-masked existing spikes, and noise.
+      units, collision artifacts, mis-masked existing spikes, and noise.
       Running KlustaKwik on this bin alone recovers the sub-structure so
       the operator can triage in Klusters with actual cluster labels
       instead of one amorphous pile.
@@ -3075,7 +3075,7 @@ programs:
       PCA fit (e.g. "5,12").  All spikes are still projected through the
       resulting basis — the .fet has one row per spike — only the basis
       direction changes.  Useful for second-pass PCA after an initial
-      clustering identifies high-rate units (interneurons, artefact
+      clustering identifies high-rate units (interneurons, artifact
       clusters) that would otherwise dominate the eigenvector solution.
 
       Auto-resolves the .clu path as session.clu.electrodeGroup; this file
@@ -3184,7 +3184,7 @@ programs:
       - name: maxPossibleClusters
         value: 500
         status: Optional
-    # ── Initialisation ─────────────────────────────────────────────────────────
+    # ── Initialization ─────────────────────────────────────────────────────────
       - name: nStarts
         value: 3
         status: Optional
@@ -3307,7 +3307,7 @@ programs:
       Hard upper bound on the internal cluster table; must be >= maxClusters.
       Increase for very large recordings (default 500).
 
-      INITIALISATION
+      INITIALIZATION
 
       # nStarts
 
@@ -3325,7 +3325,7 @@ programs:
 
       # initMethod
 
-      Cluster centre initialisation: "farthest" (default) or "random".
+      Cluster center initialization: "farthest" (default) or "random".
 
       # penaltyMix
 
@@ -3345,8 +3345,8 @@ programs:
 
       # chunkPreseedFraction
 
-      Fraction of spikes used in a fast Phase-0 preseed pass to initialise cluster
-      centres before per-chunk CEM; 0 disables preseeding (default 0.05).
+      Fraction of spikes used in a fast Phase-0 preseed pass to initialize cluster
+      centers before per-chunk CEM; 0 disables preseeding (default 0.05).
 
       MERGE / SPLIT
 
@@ -3567,7 +3567,7 @@ programs:
       and reported but NOT replayed -- manual splits are spike-level and cannot
       be reconstructed from cluster-level features.
 
-      CROSS-SHANK / CROSS-SESSION GENERALISATION
+      CROSS-SHANK / CROSS-SESSION GENERALIZATION
       The model never sees raw feature coordinates (which differ in count and
       scale between, e.g., a Buzsaki64L shank and an A32 probe). It sees only
       scale-invariant descriptors of each cluster's geometry and spread in
@@ -4124,7 +4124,7 @@ programs:
         A           amplitude ∝ source current × tissue resistivity
 
       The observation vector is the per-channel peak-to-peak amplitude of each
-      spike.  The fit minimises sum-of-squared residuals in log-amplitude space.
+      spike.  The fit minimizes sum-of-squared residuals in log-amplitude space.
 
       Run AFTER ndm_pca (needs .spk.N).  Probe geometry must be configured via
       the probes: section of the session YAML and ndm_setupgroups must have been
@@ -4134,7 +4134,7 @@ programs:
 
       SESSION.loc.N   binary float32, little-endian, no header.
                       5 values per spike: x_um  y_um  z_um  amplitude  residual_rms
-                      noise spikes (clu ≤ 1) are localised but get residual_rms = NaN.
+                      noise spikes (clu ≤ 1) are localized but get residual_rms = NaN.
 
       SESSION.loc.yaml  YAML sidecar with per-group metadata, site positions used,
                         and per-axis summary statistics (mean ± std).
@@ -4149,9 +4149,9 @@ programs:
 
       # clusterFilter
 
-      Which spikes to fully localise (default = good).
+      Which spikes to fully localize (default = good).
         all     Every spike regardless of cluster assignment.
-        good    Clusters ≥ 2 (noise/MUA spikes are localised but flagged
+        good    Clusters ≥ 2 (noise/MUA spikes are localized but flagged
                 with residual_rms = NaN so downstream tools can filter them).
 
       # maxDistUm

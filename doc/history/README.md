@@ -2,7 +2,7 @@
 
 Archival notes: records of past fix bundles and working sessions, kept for reference. They describe
 the code as it was when written — file names, paths and phase numbering may be out of date. For
-current behaviour see the [documentation hub](../README.md); for what changed when, see the
+current behavior see the [documentation hub](../README.md); for what changed when, see the
 [changelog](../../CHANGELOG.md).
 
 | Note | What it records |

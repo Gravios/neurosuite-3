@@ -77,7 +77,7 @@ Manual: [doc/ndmanager/README.md](doc/ndmanager/README.md)
 - `ndm_*` steps (bash, driving C++ `process_*` programs and Python modules) from a raw recording to sorted spikes.
 - **Conversion:** Neuralynx, CED, AlphaOmega and Plexon (`.plx`, `.pl2`) to `.dat`; the AlphaOmega and Plexon converters also fill in the session file.
 - **Detection and features:** a zero-phase Butterworth high-pass by default, spatial-derivative detection (`sdiff`, `stderiv`), extraction, PCA. Every per-group file is named for its method (`SESSION.<type>.<method>.N`), so methods coexist in one session.
-- **After sorting:** re-extraction at a lower threshold, spike subtraction (`ndm_stripdat`) and re-detection, drift estimation and correction, collision decomposition, localisation, learned curation (`ndm_autoklusta`), empirical priors from curation logs.
+- **After sorting:** re-extraction at a lower threshold, spike subtraction (`ndm_stripdat`) and re-detection, drift estimation and correction, collision decomposition, localization, learned curation (`ndm_autoklusta`), empirical priors from curation logs.
 - External sorters plug in through the ndm plugin protocol, for example [fiber-kit](https://github.com/Gravios/fiber-kit) as `ndm_fiber-kit` ([details](doc/ndmanager-plugins/commands/ndm_klustakwik.md#external-sorter-ndm_fiber-kit)).
 
 Manual: [doc/ndmanager-plugins/README.md](doc/ndmanager-plugins/README.md)

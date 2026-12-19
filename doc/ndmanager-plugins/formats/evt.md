@@ -1,6 +1,6 @@
 # `.evt` — timestamped events (text)
 
-Labelled events for display in NeuroScope: stimuli, digital inputs, behavioural
+Labeled events for display in NeuroScope: stimuli, digital inputs, behavioral
 marks, gaps in a recording.
 
 ## Layout

@@ -135,7 +135,7 @@ default above. `thresholdNoise` (optional, `sdiff` | `stderiv`, `stderiv`
 method only) is read the same way and passed to the engine as `-T`; empty
 means the engine default `sdiff`, as for the detection.
 
-> **Behaviour change (2026-10-15).** The `stderiv` engine used to measure σ on
+> **Behavior change (2026-10-15).** The `stderiv` engine used to measure σ on
 > the detection signal (median |stderiv|) whatever `thresholdNoise` said, while
 > the detector's default is median |sdiff|. It now uses the detection's base.
 > On a session that leaves `thresholdNoise` unset, the same

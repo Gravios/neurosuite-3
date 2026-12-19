@@ -163,7 +163,7 @@ programs:
 
 
 def extract_one(fil_path, centre, frac):
-    """The window and the sample before it, cut at centre + frac: the natural cubic spline through
+    """The window and the sample before it, cut at center + frac: the natural cubic spline through
     the raw samples with 3 of margin, rounded -- the arithmetic of supersample.hpp's fractionalChannel."""
     sig = np.fromfile(fil_path, np.int16).reshape(-1, NCH)
     start = centre - (PEAK - 1)

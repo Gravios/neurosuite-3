@@ -138,7 +138,7 @@ waveforms`).
    (|Σ A / ‖A‖| ≥ 0.8 √nch). Otherwise, and always with
    `icaSearch: all`, it runs the full deflation search (K =
    max(round(0.8·nch), min(16, nch)) components, seed fixed per group so
-   reruns reproduce) and keeps the one that maximises
+   reruns reproduce) and keeps the one that maximizes
    |Σ A[:,k] / ‖A[:,k]‖|; if it stops before finding all K components it
    warns and uses those it found. On a synthetic 8-channel recording the
    uniform start found the same component (cos 1.0000) in 3 iterations

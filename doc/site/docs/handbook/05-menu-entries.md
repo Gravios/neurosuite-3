@@ -84,7 +84,7 @@ The shortcuts listed here are the defaults. **Help \> Keyboard Shortcuts...** li
 
 **Edit \> Select All except 0 and 1** (Ctrl+Shift+A)
 
-:   Selects all clusters except artefacts (cluster 0) and noise (cluster 1).
+:   Selects all clusters except artifacts (cluster 0) and noise (cluster 1).
 
 **Edit \> Deselect All** (Ctrl+U)
 
@@ -268,7 +268,7 @@ The shortcuts listed here are the defaults. **Help \> Keyboard Shortcuts...** li
 
 **Traces \> Autocenter Channels**
 
-:   Centres each trace on its mean value over the current time window.
+:   Centers each trace on its mean value over the current time window.
 
 **Traces \> Show Labels** (Ctrl+L)
 

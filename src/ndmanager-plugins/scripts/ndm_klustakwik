@@ -79,7 +79,7 @@ once()
 		return $INPUTS_MISSING
 	fi
 
-	# Check output file — honour the overwrite flag (default: 0 = skip)
+	# Check output file — honor the overwrite flag (default: 0 = skip)
 	# The flag follows the same three-tier resolution as all other KK parameters:
 	#   spikeDetection.channelGroups[g].klustakwik.overwrite   (per-group)
 	#   programs[ndm_klustakwik].parameters.overwrite           (global)

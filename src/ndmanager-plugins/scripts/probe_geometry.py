@@ -9,7 +9,7 @@ ndm_localise (and the same rule Klusters' driftgeometry.cpp applies):
   probeFile.channelMap.map is a flat list, to  channelOffset + map[j].
 
   y is the height above the shank tip (µm); x is lateral (µm), shank k
-  centred near k × shanks.spacing_um.  Within a shank the library files list
+  centered near k × shanks.spacing_um.  Within a shank the library files list
   the top site first and the tip site last, so channel numbers ascend as
   depth increases (doc/ndmanager-plugins/formats/probe.md).
 

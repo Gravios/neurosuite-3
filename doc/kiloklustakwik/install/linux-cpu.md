@@ -49,7 +49,7 @@ ldd $(which KiloKlustaKwik) | grep -i omp    # should show libgomp.so.1
 
 ## Note on parallelism
 
-OpenMP parallelises the chunked pipeline (across chunks and per-chunk runs),
+OpenMP parallelizes the chunked pipeline (across chunks and per-chunk runs),
 which is the default; `-ChunkMinutes 0` selects the non-chunked two-phase CEM.
 All available cores are used by default. To limit the thread count:
 

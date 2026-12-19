@@ -47,7 +47,7 @@ Every step can also be run through [`ndm`](ndm.md): `ndm detectspikes` is
 | [`ndm_mergedat`](channel-manipulation.md) | Merge `.dat` files of parallel systems channel-wise |
 | [`ndm_extractchannels`](channel-manipulation.md) | Keep, scale or re-reference channels |
 | [`ndm_reorderchannels`](channel-manipulation.md) | Reorder channels |
-| [`ndm_recolorchannels`](channel-manipulation.md) | Channel display colours in the session YAML |
+| [`ndm_recolorchannels`](channel-manipulation.md) | Channel display colors in the session YAML |
 | [`ndm_concatenate`](channel-manipulation.md) | Concatenate a day's sessions |
 | [`ndm_xml2yaml`](ndm_xml2yaml.md) | Convert a legacy `.xml` parameter file |
 | [`ndm_databank`](ndm_databank.md) | Show the session's [databank layout](../formats/databank.md), or move its files to another (`flat` ↔ `units`) |
@@ -132,7 +132,7 @@ YAML.
 | `pad` | Pad the numbers in file names with zeros to a given length |
 | `rn` | Rename a group of files as a numbered list |
 | `process_reorderclusters` | Renumber the clusters of a `.clu` file in a given order |
-| `process_removeartefacts` | Remove the spikes of cluster 0 (artefacts) from `.res`, `.spk`, `.fet` and `.clu` |
+| `process_removeartefacts` | Remove the spikes of cluster 0 (artifacts) from `.res`, `.spk`, `.fet` and `.clu` |
 | `process_spikecleaner` | Engine of `ndm_spikecleaner`: drop waveforms with a zeroed or flat channel |
 | `process_denoiseuniform` | Engine of `ndm_denoiseuniform`: drop electrically uniform noise events |
 | `process_subtractspikes` | Engine of `ndm_stripdat` (Python): subtract sorted spike waveforms from the recording |

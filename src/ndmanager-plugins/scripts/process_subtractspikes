@@ -10,7 +10,7 @@
 #//     Each spike's raw .spk snippet is subtracted directly.  Near-exact
 #//     cancellation at spike windows; produces a "hole" in the noise
 #//     baseline.  Residuals fall far below detection threshold.  Skips all
-#//     modelling.  It removes EVERYTHING inside each stripped window,
+#//     modeling.  It removes EVERYTHING inside each stripped window,
 #//     including spikes of other units the detector missed there (partners
 #//     within its dead time): a re-detection after it cannot find those.
 #//     Use model mode when the re-detection should recover them.
@@ -49,11 +49,11 @@
 #//     spike itself left out and spikes with no other spike in their window
 #//     taken first.  The unit is the spike's atom (.clc child) within its
 #//     cluster (--knn-by atom, default) or its cluster (--knn-by cluster).
-#//     Neighbours in time follow drift and slow shape change without a
-#//     model (no drift shift is applied); neighbours are NOT chosen by
+#//     Neighbors in time follow drift and slow shape change without a
+#//     model (no drift shift is applied); neighbors are NOT chosen by
 #//     similarity to the spike, which would copy its noise -- and any small
 #//     spike riding on it -- into the template and remove it with the
-#//     spike.  The amplitude, sub-sample shift, neighbour cleaning, pair fit
+#//     spike.  The amplitude, sub-sample shift, neighbor cleaning, pair fit
 #//     and cleaned windows are model mode's.  A unit with fewer than
 #//     KNN_MIN_NEIGHBOURS other spikes keeps model mode's cluster template.
 #//   botm — Bayes-Optimal Template Matching  (--subtraction-mode botm)
@@ -66,7 +66,7 @@
 #//
 #//       a(i) = (x^T · f^i) / (ξ^i^T · f^i)
 #//
-#//     with no clamp (the denominator normalises template energy under
+#//     with no clamp (the denominator normalizes template energy under
 #//     the whitened metric).  Closes the "implicit white noise" gap in
 #//     model mode; preserves baseline.  Slower than model mode because
 #//     of one-time C estimation + inversion per group.  SIC overlap
@@ -79,21 +79,21 @@
 #//   projection.  Two complementary measures are applied:
 #//
 #//   (a) Template building — exclusion of contaminated spikes
-#//       A spike is labelled contaminated if any other spike (any cluster)
+#//       A spike is labeled contaminated if any other spike (any cluster)
 #//       falls within ±nSamples samples of it.  Only uncontaminated spikes
 #//       are used to compute the cluster mean template and PCA decomposition.
 #//       If fewer than min_clean_spikes uncontaminated spikes remain, the
 #//       cluster falls back to all spikes with a trimmed-mean estimator
 #//       (drops the 10% most outlying waveforms by L2 distance to the mean).
 #//
-#//   (b) Per-spike observation cleaning — neighbour template subtraction
+#//   (b) Per-spike observation cleaning — neighbor template subtraction
 #//       Before projecting spike i onto its template, the mean template of
 #//       every overlapping spike j from a *different* cluster is subtracted
 #//       from the observed waveform at the overlap region.  This reduces
 #//       the per-spike PC1 score error by ~40× (see validation tests).
 #//       The PC1 score is then clamped to the [0.5th, 99.5th] percentile
 #//       range observed during template building to guard against residuals
-#//       from imperfect neighbour subtraction.
+#//       from imperfect neighbor subtraction.
 #//
 #//   I/O model (V-Cache-aware chunk processing)
 #//   -------------------------------------------
@@ -119,11 +119,11 @@
 #//    resfile:spkfile[:clufile]:ch0,ch1,...:nSamples:peakSample
 #//                                           [:driftfile[:strip_spec]]
 #//
-#//  clufile   = '-' disables cluster-based modelling for that group
+#//  clufile   = '-' disables cluster-based modeling for that group
 #//              (Layer 0: raw waveform subtraction only).
 #//  driftfile = '-' or missing disables drift compensation for that group.
 #//  strip_spec controls which clusters get subtracted:
-#//    '-' or missing   strip every cluster except 0 (artefact) and 1 (MUA)
+#//    '-' or missing   strip every cluster except 0 (artifact) and 1 (MUA)
 #//                     — the neurosuite convention default.
 #//    'all'            strip every cluster including noise/MUA.
 #//    '2,3,5'          strip only the listed cluster ids.
@@ -170,7 +170,7 @@ SCALE_MAX                = 3.0
 EXP_FIT_MAX_RMS_FRAC     = 0.15   # quality gate for exponential fits
 PC1_SCORE_CLIP_PERCENTILE = 0.5   # clip to [0.5th, 99.5th] of training scores
 SUBSAMPLE_SHIFT_MAX       = 0.5   # |sub-sample shift| bound, samples (model mode)
-DEFAULT_KNN_K             = 75    # knn mode: neighbours in time per template
+DEFAULT_KNN_K             = 75    # knn mode: neighbors in time per template
 KNN_MIN_NEIGHBOURS        = 10    # knn mode: fewer -> the cluster's model template
 KNN_SPAN                  = 4     # knn mode: candidates looked at, in units of k
 VCACHE_BYTES             = 96 * 1024 * 1024
@@ -205,7 +205,7 @@ def build_parser():
                         'spikes of its unit nearest in time (default '
                         f'{DEFAULT_KNN_K})')
     p.add_argument('--knn-by', choices=['atom', 'cluster'], default='atom',
-                   help='knn mode: the unit the neighbours come from -- the '
+                   help='knn mode: the unit the neighbors come from -- the '
                         'spike\'s .clc child within its cluster (atom, default; '
                         'its cluster when the group has no .clc of the right '
                         'length) or its cluster')
@@ -496,7 +496,7 @@ def find_clean_mask(spike_times: np.ndarray, nSamples: int) -> np.ndarray:
     window does NOT overlap with any other spike's window.
 
     Two spikes i and j overlap when |t_i - t_j| < nSamples.  A spike is
-    flagged regardless of whether the neighbour belongs to the same cluster
+    flagged regardless of whether the neighbor belongs to the same cluster
     or a different one — any overlap corrupts the recorded waveform snippet.
 
     Vectorized O(n log n) implementation — sort once, then do two
@@ -512,7 +512,7 @@ def find_clean_mask(spike_times: np.ndarray, nSamples: int) -> np.ndarray:
     st       = spike_times[sort_idx]               # sorted times
     lo       = np.searchsorted(st, st - nSamples + 1, 'left')
     hi       = np.searchsorted(st, st + nSamples,     'right')
-    contaminated_sorted = (hi - lo) > 1             # at least one neighbour
+    contaminated_sorted = (hi - lo) > 1             # at least one neighbor
 
     clean = np.ones(n, dtype=bool)
     clean[sort_idx] = ~contaminated_sorted
@@ -595,7 +595,7 @@ def clean_obs_waveform(obs_wf_full: np.ndarray,
     hi  = int(np.searchsorted(st, t_i + nSamples,     'right'))
 
     if hi - lo <= 1:
-        return obs_wf_full          # no neighbours — nothing to clean
+        return obs_wf_full          # no neighbors — nothing to clean
 
     cleaned = obs_wf_full.copy()
 
@@ -842,10 +842,10 @@ class ClusterModel:
     def unmodelled(cls, cid, template):
         """A cluster too small to model.  Model mode subtracts its stored
         windows; `template` (the group's average spike) only stands in for it
-        when a neighbour's window is cleaned.  (Leaving its spikes in that
+        when a neighbor's window is cleaned.  (Leaving its spikes in that
         window instead measured no better: fit error 27.6 vs 27.2 on a unit
         spike 16 samples from one, noise 12.  The mean of its own few windows
-        would carry parts of their neighbours.)"""
+        would carry parts of their neighbors.)"""
         m = cls.__new__(cls)
         m.cid, m.modelled = cid, False
         m.has_burst_model, m.burst_params = False, None
@@ -935,7 +935,7 @@ class ClusterModel:
 #     a_i(t) = (x(t)^T · C^(-1) · ξ^i) / (ξ^i^T · C^(-1) · ξ^i)
 #
 # which reduces to the raw projection a = x·ξ / ξ·ξ when C = σ²I (white
-# noise).  Real extracellular noise in the spike band is coloured
+# noise).  Real extracellular noise in the spike band is colored
 # (residual LFP, common-mode, 50/60 Hz); using C from the data closes
 # this gap.  Pre-whitening by C^(-1/2) is implicit in the matched filter
 # f = C^(-1) · ξ used to compute the numerator.
@@ -1033,7 +1033,7 @@ def estimate_noise_covariance(input_dat_path: str,
             n_windows, nSamples, nChanGrp)
         # Flatten each window to a dim-vector (same ordering as spk[i].ravel())
         wf = windows.reshape(n_windows, dim)
-        # Centre each period (remove period-local mean)
+        # Center each period (remove period-local mean)
         wf = wf - wf.mean(axis=0, keepdims=True)
 
         # Per-period covariance (unbiased)
@@ -1053,7 +1053,7 @@ def estimate_noise_covariance(input_dat_path: str,
 
     C = C_weighted / total_weight
 
-    # Ridge regularisation for numerical stability.  Without this, C can be
+    # Ridge regularization for numerical stability.  Without this, C can be
     # singular or near-singular when noise periods are short or few.
     tr = float(np.trace(C)) / dim
     C += ridge * tr * np.eye(dim)
@@ -1074,7 +1074,7 @@ class BOTMClusterModel:
     a · ξ, byte-for-byte the cluster mean template scaled.
 
     No amplitude clamp: under the Gaussian model the formula is
-    well-conditioned.  The ξ^T · f normaliser in the denominator already
+    well-conditioned.  The ξ^T · f normalizer in the denominator already
     accounts for template energy under the whitened metric.
     """
 
@@ -1219,8 +1219,8 @@ def load_group(resfile, spkfile, clufile, channels, nSamples, peakSample,
               f'another row) are not subtracted again', file=sys.stderr)
 
     # ── contamination mask (used for ALL clusters) ────────────────────────
-    # Skipped entirely in raw-subtraction mode — no template modelling,
-    # no neighbour cleaning, no projection: all the diagnostics about
+    # Skipped entirely in raw-subtraction mode — no template modeling,
+    # no neighbor cleaning, no projection: all the diagnostics about
     # "which spike windows overlap" are irrelevant because the raw
     # .spk.N waveform byte-matches the .dat at that window regardless.
     cluster_models : dict = {}
@@ -1338,7 +1338,7 @@ def load_group(resfile, spkfile, clufile, channels, nSamples, peakSample,
                     cluster_models[cid] = ClusterModel.unmodelled(cid, global_fallback)
                     exp_models[cid]     = None
                     print(f'    cluster {cid:4d}: {n_c:5d} spikes '
-                          f'(< {min_template_spikes}) → not modelled: subtracted '
+                          f'(< {min_template_spikes}) → not modeled: subtracted '
                           f'with its stored windows', file=sys.stderr)
                     continue
 
@@ -1386,7 +1386,7 @@ def load_group(resfile, spkfile, clufile, channels, nSamples, peakSample,
 
     # ── Resolve strip_set for this group ──────────────────────────────────
     # The sentinel string 'NON_NOISE' (neurosuite convention: cluster 0 =
-    # artefact, cluster 1 = MUA) gets resolved here to the concrete set of
+    # artifact, cluster 1 = MUA) gets resolved here to the concrete set of
     # cluster ids 2+ that appear in .clu.  None means "strip every cluster
     # present including noise/MUA".  A frozenset is used as-is.
     if use_clusters and isinstance(strip_set, str) and strip_set == 'NON_NOISE':
@@ -1460,7 +1460,7 @@ def compute_chunk_len(nChannels: int, override: int | None = None) -> int:
 #
 # Every spike of the group is fitted once (plan_model_fits), with
 #   - its cluster's template (Layer 2 PC1 model or Layer 1 mean / ISI
-#     template), after neighbour cleaning and the drift shift;
+#     template), after neighbor cleaning and the drift shift;
 #   - a sub-sample shift: the template is fitted as a*T + b*dT/dt, the
 #     slope term moving it by up to SUBSAMPLE_SHIFT_MAX samples (b = -a*delta
 #     to first order: the Taylor form of continuous basis pursuit, Ekanadham
@@ -1564,7 +1564,7 @@ class KnnTemplates:
 
 
 def knn_units(clu_ids, clc_ids, by: str) -> tuple[np.ndarray, str]:
-    """The unit each spike's neighbours come from: (cluster, atom) pairs for
+    """The unit each spike's neighbors come from: (cluster, atom) pairs for
     by='atom' when clc_ids fits, else the clusters.  Returns (units, what)."""
     clu = np.asarray(clu_ids, np.int64)
     if by == 'atom' and clc_ids is not None and len(clc_ids) == len(clu):
@@ -1842,7 +1842,7 @@ def plan_model_fits(grp, subsample_shift=True, pair_fit=False,
 def cleaned_windows(grp, plan: ModelPlan) -> np.ndarray:
     """
     Collision-cleaned windows: each spike's .spk window with every other
-    spike's subtracted contribution removed (its neighbours' fits, and its own
+    spike's subtracted contribution removed (its neighbors' fits, and its own
     accepted near-synchronous partner), its own spike left in.  The same
     record as DARTsort's collision-cleaned waveform (residual + own template),
     in the .spk's layout and row order, int16.
@@ -1974,7 +1974,7 @@ def subtract_all_groups_chunked(out_mm, groups, nChannels, dtype,
                 obs_wf_full = grp.spk[i].astype(np.float32)   # (nSamples, nChanGrp)
 
                 # ── Raw subtraction mode ─────────────────────────────────
-                # Bypass all template modelling (Layer 1/2 + drift + contam
+                # Bypass all template modeling (Layer 1/2 + drift + contam
                 # cleaning).  Subtract the raw .spk.N waveform directly —
                 # near-exact cancellation at the spike window.  An undetected
                 # spike inside the window (a collision partner) goes with it.
@@ -2092,9 +2092,9 @@ def main():
               file=sys.stderr)
         print('  (Layer 1 single-template) or raw waveform (Layer 0).',
               file=sys.stderr)
-        print('  Install scipy to enable waveform shape modelling, or use',
+        print('  Install scipy to enable waveform shape modeling, or use',
               file=sys.stderr)
-        print('  --subtraction-mode raw to bypass modelling entirely.',
+        print('  --subtraction-mode raw to bypass modeling entirely.',
               file=sys.stderr)
         print('=' * 72,                                      file=sys.stderr)
 

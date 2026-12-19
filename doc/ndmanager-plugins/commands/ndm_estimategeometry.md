@@ -106,7 +106,7 @@ each measure.
 
 - `bundle` (default): the wires are placed in the cross-section by
   non-metric (ordinal) stress on the combined dissimilarity, with a hard core
-  at `wireDiameterUm` (no two wires closer) and a weak pull to the centre (the
+  at `wireDiameterUm` (no two wires closer) and a weak pull to the center (the
   bundle is packed). The scale comes from the packing, not from the data. 30
   starts (classical MDS and random); the best is kept.
 - `free`: the same without the packing, scaled so the median
@@ -114,14 +114,14 @@ each measure.
   silicon shank, whose sites are not packed.
 
 The data fix the layout only up to a rotation and a reflection. The result is
-centred, its long axis along x, its first channel at x ≥ 0.
+centered, its long axis along x, its first channel at x ≥ 0.
 
 ### Uncertainty
 
 The segments are resampled with replacement `nBootstrap` times. Each replicate
 is embedded, started from the estimate, and aligned to it (rotation and
 reflection). `estimate` gives each site's RMS deviation (µm) and, per wire,
-its most frequent nearest neighbour and how often. The bootstrap measures
+its most frequent nearest neighbor and how often. The bootstrap measures
 how stable the estimate is under resampling. It does not show whether the
 measures are spatial: a session without spatial structure can give an equally
 stable, wrong layout (see the negative control in the test). Calibration
@@ -140,7 +140,7 @@ The estimate goes into the probe file bound to the group (`probeId` /
 `shankIndex` → `probes:` entry), at the group's sites, found by channel number
 as every tool binds them (`scripts/probe_geometry.py`):
 
-- `sites.geometry`: the estimated positions, centred where the group's sites
+- `sites.geometry`: the estimated positions, centered where the group's sites
   were (so the shanks of a multi-bundle file keep their places). The other
   sites are not touched.
 - `sites.geometry_backup`: the layout the file had before the first estimate.
@@ -153,7 +153,7 @@ as every tool binds them (`scripts/probe_geometry.py`):
 - `estimate.<shank>`: the run — date, channels, flat channels left out, layout,
   wire diameter, segments and spikes, where the weights came from and the
   weights, ordinal stress, per-site SD, each wire's most frequent nearest
-  neighbour, low-coherence wires, and the agreement with the previous layout.
+  neighbor, low-coherence wires, and the agreement with the previous layout.
 
 The file's leading comment lines are kept; the rest is rewritten (key order
 kept, comments inside dropped).

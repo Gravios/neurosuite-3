@@ -31,16 +31,16 @@ tracks each cluster's mean waveform through time instead.  Per spike group:
 2. **Smoothing.**  Each cluster's sequence of templates is smoothed over time
    with a Tikhonov (ridge) penalty of weight `lambda` on window-to-window
    change; windows where the cluster is undefined are interpolated from their
-   neighbours.
+   neighbors.
 3. **Pair comparison.**  For two clusters defined together in at least
    `minWinOverlap` windows, the residual in each shared window is the
-   smallest normalised squared difference over cyclic time shifts of up to
+   smallest normalized squared difference over cyclic time shifts of up to
    `±maxShift` samples; the pair's distance is the mean over shared windows.
 4. **Merge.**  Pairs with distance below `mergeThresh` are merged
    transitively, the smallest cluster ID surviving.  A merged group never
    grows beyond 8 original clusters.
 
-Each cluster's centre of mass is also tracked as a diagnostic.  The wrapper
+Each cluster's center of mass is also tracked as a diagnostic.  The wrapper
 passes no site positions, so the position axis is the channel's index within
 the group (units "channels"), not probe geometry; the probe file is not read.
 
@@ -67,7 +67,7 @@ Set under `programs:` → `- name: ndm_drifttracker` → `parameters:` (see
 | `overlapMin` | `2.5` | Overlap between consecutive windows, minutes. |
 | `minWinSpikes` | `30` | Spikes a cluster needs in a window to define its template there. |
 | `lambda` | `1.0` | Ridge weight on template change between windows; higher = smoother. |
-| `mergeThresh` | `0.05` | Mean normalised residual below which two clusters merge. |
+| `mergeThresh` | `0.05` | Mean normalized residual below which two clusters merge. |
 | `maxShift` | `3` | Half-width of the cyclic shift search, samples. |
 | `minWinOverlap` | `3` | Windows two clusters must share before they are compared. |
 | `spkSuffix` | `spk` | Waveform file type: `spk` reads `SESSION.spk.N`; `spkD` reads the retired stderiv name `SESSION.spkD.N`. |

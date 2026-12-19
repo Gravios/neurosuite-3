@@ -95,13 +95,13 @@ Next/Previous Event and Spike only move between *activated* items: select the ev
 
 A display shows one trace file — the file that was opened (`.dat`, `.lfp`, `.fil` or any other extension). There is no layer menu.
 
-**File → Load Overlay Trace File…** adds a second `.dat`, `.lfp` or `.eeg` file with the same channel layout, drawn on top of each channel in a contrasting colour (for example the wideband signal over the LFP).
+**File → Load Overlay Trace File…** adds a second `.dat`, `.lfp` or `.eeg` file with the same channel layout, drawn on top of each channel in a contrasting color (for example the wideband signal over the LFP).
 
 ---
 
 ## Spectral view
 
-**Traces → Spectral View** (`S`) replaces the traces of the active display with a multitaper time-frequency image of the channels and window shown; `S` again returns to the traces. The *Spectral* palette tab sets the mode (*time-freq* for one channel, *band-chan* for one band across channels), tapers, window, FFT length, step, band, colour map and scale. The view recomputes shortly after a setting changes; uncheck *update automatically* at the top of the tab to hold changes until you press `U` (which also applies a change at once).
+**Traces → Spectral View** (`S`) replaces the traces of the active display with a multitaper time-frequency image of the channels and window shown; `S` again returns to the traces. The *Spectral* palette tab sets the mode (*time-freq* for one channel, *band-chan* for one band across channels), tapers, window, FFT length, step, band, color map and scale. The view recomputes shortly after a setting changes; uncheck *update automatically* at the top of the tab to hold changes until you press `U` (which also applies a change at once).
 
 ---
 
@@ -420,7 +420,7 @@ neuroscope:
 |---|---|
 | General | Background color; palette tab labels; *Align events at* / *Align units at … % of the view*; *Use white background when printing* |
 | Defaults | *Channels*: acquisition defaults (channels, sampling rates, resolution, offset, voltage range, amplification, screen gain, trace background image); *Units*: default waveform samples and peak index; *Positions*: video defaults |
-| Appearance | Theme (System / Light / Dark / ns3-cold, the blue-grey colours of ndmanager's Pipeline tab) — applies to all NeuroSuite programs |
+| Appearance | Theme (System / Light / Dark / ns3-cold, the blue-grey colors of ndmanager's Pipeline tab) — applies to all NeuroSuite programs |
 | Input | Keyboard and mouse bindings, with named keymap layouts |
 
 ---

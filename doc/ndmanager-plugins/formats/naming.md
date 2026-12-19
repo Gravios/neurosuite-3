@@ -43,7 +43,7 @@ group's directory plus the session name (`Session::groupBase`).
 - **`suffix`** *(optional)* — tokens after the group, e.g. a stage or
   experiment tag: `rat01.clu.stderiv.5.stack` has suffix `stack`. Composed
   with `stagePath(base, type, method, group, stage)`.
-- **A stage's rows.** A stage is usually another labelling of the group's rows: its `.clu`
+- **A stage's rows.** A stage is usually another labeling of the group's rows: its `.clu`
   (with `.clc` / `.clp`) carries the tag, and it shares the group's `.spk`, `.fet` and `.res`.
   A stage that *adds* rows — Klusters' decollide (`<stage>_dc`), and Add Residual Spikes as
   Clusters once saved (into the open stage, `rs` for an untagged session; until then a working
@@ -276,7 +276,7 @@ must be run again.
 
 ## Backward compatibility
 
-- **Untagged names** (`<base>.<type>.<group>`) are recognised everywhere: the
+- **Untagged names** (`<base>.<type>.<group>`) are recognized everywhere: the
   parser yields `method = ""` (treated as `standard`), and for Shared types the
   untagged file is the last fallback. MethodSpecific types never fall back to
   it.

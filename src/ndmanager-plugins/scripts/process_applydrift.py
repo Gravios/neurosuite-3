@@ -124,7 +124,7 @@ def find_shank_for_group(doc: dict, source_group: int) -> dict | None:
 
 def is_tombstoned(shank: dict) -> bool:
     """A shank is tombstoned when ndm_estimatedrift recorded an explicit
-    skipReason for it — usually because the .clu had only noise / artefact
+    skipReason for it — usually because the .clu had only noise / artifact
     clusters or too few qualified units to estimate drift.  Tombstoned
     shanks have empty `windows`, so chunking against them produces a
     degenerate single-chunk file.  Treated as "not usable as a source".
@@ -308,7 +308,7 @@ def main() -> int:
     # Fallback path: the requested source group is either entirely absent
     # from the drift file (ndm_estimatedrift never processed it — old .drift
     # files predating the tombstone convention) or is tombstoned (skipReason
-    # set — usually because the .clu had only noise / artefact clusters,
+    # set — usually because the .clu had only noise / artifact clusters,
     # which happens routinely on probes where a few shanks were triaged
     # down).  In either case we look for a usable sibling shank on the same
     # probe before giving up.  This matches operator intent: "I want chunks

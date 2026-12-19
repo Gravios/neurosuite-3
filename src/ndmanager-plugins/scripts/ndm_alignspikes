@@ -7,7 +7,7 @@
 #//   PURPOSE
 #//   ───────
 #//   The spike detector fires a threshold crossing at sample T.  The
-#//   extracted snippet is centred at T, but the true waveform peak may
+#//   extracted snippet is centered at T, but the true waveform peak may
 #//   sit at T±δ samples (δ ≤ maxShift) due to threshold noise and
 #//   waveform variability.  When δ varies across spikes of the same
 #//   neuron the PCA sees multiple shifted copies as distinct clouds,

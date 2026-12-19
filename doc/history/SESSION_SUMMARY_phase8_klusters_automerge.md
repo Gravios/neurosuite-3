@@ -196,7 +196,7 @@ External callers: none. `PrefGeneral` was only referenced from `prefdialog.cpp` 
 
 Same template-cross-correlation algorithm KKE uses in `WithinChunkTemplateMatch` / `WithinChunkTemplateMatchMedianKnn`:
 
-1. Filter candidate clusters (skip 0 = artefact, 1 = noise, anything below `minClusterSize`).
+1. Filter candidate clusters (skip 0 = artifact, 1 = noise, anything below `minClusterSize`).
 2. Per cluster, build a template — *mean* of all member waveforms, or *median* across up to `medianK` sampled waveforms. Median mode uses a fixed RNG seed (`0x4d525142`) so previews are reproducible across runs on the same data.
 3. Optional Hann taper on each template (suppresses edge-discontinuity contributions to xcorr; matches KKE's `TemplateMatchTaperHannSamples`).
 4. Pairwise normalized xcorr `score = max_lag |xcorr| / sqrt(|a|² · |b|²)` with bounded `maxShift` (defaults to `nSamp/4` when set to 0, matching KKE's `WithinChunkTemplateMatch`).

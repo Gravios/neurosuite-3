@@ -52,7 +52,7 @@ export LC_NUMERIC=C
 # file and handles -h / --help itself.
 
 # The leading comment block of a script, without its frame, copyright and
-# licence lines.
+# license lines.
 ndm_script_header()
 {
 	# collect the block, then dedent it, indent it by two, drop blank lines at
@@ -1015,7 +1015,7 @@ try:
         result = None
 
     if result is not None:
-        # Normalise Python booleans to bash-compatible lowercase
+        # Normalize Python booleans to bash-compatible lowercase
         if result in ('True', 'False'):
             result = result.lower()
         print(result, end='')
@@ -2797,7 +2797,7 @@ ndm_process_spikes()
 					groupCh=$(yaml_read $session "//spikeDetection/channelGroups/group[$group]/channels/channel")
 					nGroupCh=$(echo $groupCh | wc -w)
 					# The raw source is checked as well: a dead channel is mixed with its
-					# live neighbours by a spatial derivative, so it is not flat in the
+					# live neighbors by a spatial derivative, so it is not flat in the
 					# transformed .spk.
 					python3 "$SPIKEFILTER" --base "$gb" --group "$group" \
 						--spk "$spkOut" --res "${sharedRes[$group]}" \

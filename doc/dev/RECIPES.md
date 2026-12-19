@@ -102,9 +102,9 @@ empty fields count, so never align columns with spaces.
    covers.
 2. Run the neurosuite-3 runners:
    `ctest --test-dir build -R '<runner names>' --output-on-failure`.
-   - **The row passes everywhere.** It records behaviour that already holds.
+   - **The row passes everywhere.** It records behavior that already holds.
      Go to step 3.
-   - **A runner fails.** The row describes new behaviour, and this is no
+   - **A runner fails.** The row describes new behavior, and this is no
      longer a one-row change. Follow the procedure in CORE_API.md §4.3:
      change the home and every mirror in the same patch.
 3. Copy the table unchanged to `fiber-kit:test/<table>.tsv` in a separate
@@ -275,7 +275,7 @@ designer and the docs in step. They fail until all four agree.
    `src/ndmanager-plugins/scripts/CMakeLists.txt`. A Python helper goes in the
    Python-helpers block of the same file.
 2. **The program** (if any). Add `src/ndmanager-plugins/src/process_<name>/`
-   with its sources and a `CMakeLists.txt` modelled on
+   with its sources and a `CMakeLists.txt` modeled on
    `src/process_pca_stderiv/CMakeLists.txt` (`add_executable`,
    `target_compile_features(… cxx_std_20)`, `install(TARGETS …)`,
    `add_manpage`). Add `add_subdirectory(process_<name>)` to
@@ -459,7 +459,7 @@ written.
    | combo box | the entry's index; for a flag, first entry off, second on | `.on("name")` |
    | combo box | the value each entry stands for | `.on("name", { 0, 2, 4 })` |
    | radio buttons | the index of the one checked | `.on("first|second|third")` |
-   | `QColorButton` | a colour | `.on("name")` |
+   | `QColorButton` | a color | `.on("name")` |
 
    A control that enables others does so from its own signal, connected in
    the page's constructor. By hand only: a control built in code without an
@@ -481,7 +481,7 @@ defaults, changed values, both limits, old defaults, and the Defaults button).
 | Change | Recipe |
 |---|---|
 | Add a libneurosuite-core header or test | [CORE_API.md](../../src/libneurosuite-core/docs/CORE_API.md) §4.4 |
-| Change behaviour a vector table pins | CORE_API.md §4.3 |
+| Change behavior a vector table pins | CORE_API.md §4.3 |
 | Add a libklustersshared test | [LIBRARY.md](../../src/libklustersshared/docs/LIBRARY.md) §8 |
 | Add a Preferences page | LIBRARY.md §5.3 |
 | Add a realign (xcorr) back end | LIBRARY.md §4.7 |

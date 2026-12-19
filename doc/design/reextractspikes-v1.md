@@ -42,7 +42,7 @@ Classifier + merger.  For each existing cluster `k` with size ≥
 computes a robust per-dimension centroid (median) and scale
 (MAD × 1.4826; the 1.4826 Gaussian-consistency factor converts MAD into
 an unbiased σ estimator) in the `nDims-1` non-timestamp feature
-subspace.  Clusters 0 and 1 (artefact / MUA per neurosuite convention)
+subspace.  Clusters 0 and 1 (artifact / MUA per neurosuite convention)
 are never parents.  Projects each new waveform through the reference
 `.pca.N` (supports both the 5-int32 legacy header written by
 `process_pca` and the magic-prefixed 7-int32 PCAE header expected by
@@ -94,6 +94,6 @@ without any additional configuration.
   `filterByMahalanobis`).  For typical 24- or 32-dim `.fet` files this
   yields `d²` cutoffs of ~56 and ~68 respectively.
 - **Clusters 0 and 1 excluded as parents.**  Shadow-assigning new
-  spikes to "artefact" or "MUA" gives no useful information — those
+  spikes to "artifact" or "MUA" gives no useful information — those
   spikes are better routed to the unmatched bin for operator
   inspection.

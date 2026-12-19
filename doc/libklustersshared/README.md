@@ -17,7 +17,7 @@ developer reference [`src/libklustersshared/docs/LIBRARY.md`](../../src/libklust
 ### YAML I/O classes
 
 These three classes handle all YAML parameter-file access. No YAML parsing logic lives in the
-individual applications — everything is centralised here.
+individual applications — everything is centralized here.
 
 #### `ParameterYamlReader`
 

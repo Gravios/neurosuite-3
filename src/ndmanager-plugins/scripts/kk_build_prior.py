@@ -161,7 +161,7 @@ def find_matching_template(target_sig, template_dirs=None):
 
     Returns names like "4-octrodes-32552Hz".  Two physical probes of the
     same template type produce the same friendly name and the same hash,
-    so they share priors — exactly the desired behaviour.
+    so they share priors — exactly the desired behavior.
     """
     if template_dirs is None:
         template_dirs = _default_template_dirs()
@@ -398,7 +398,7 @@ def cluster_type_taxonomy(clusters, n_types=3):
 
     X = np.array(rows, dtype=float)
 
-    # Normalise columns to [0, 1] range
+    # Normalize columns to [0, 1] range
     Xmin = X.min(axis=0)
     Xmax = X.max(axis=0)
     Xrange = np.where(Xmax - Xmin > 1e-9, Xmax - Xmin, 1.0)
@@ -502,21 +502,21 @@ def snr_variance_model(clusters):
     return round(A, 1), round(B, 1), round(r2, 3)
 
 
-# ── Preseed centres from latest session ───────────────────────────────────────
+# ── Preseed centers from latest session ───────────────────────────────────────
 
 def extract_preseed_centres(path, min_spikes=30):
     """
     Extract cluster centroids from the most recent curated session in a log file.
     We don't store raw centroids in the log, so we use the after-state snapshots
     as a proxy: for each accepted cluster, its position is approximated by the
-    first 3 principal components of its variance profile (a rough centre estimate).
+    first 3 principal components of its variance profile (a rough center estimate).
 
     For proper preseed, the caller should pass a session where the LAST
     action per cluster is recorded — the final "after" state gives the best
     centroids.  Returns a flat float list or [] if unavailable.
 
     NOTE: because the log doesn't store raw feature vectors, this function
-    returns an EMPTY list by default.  True preseed centres require a separate
+    returns an EMPTY list by default.  True preseed centers require a separate
     export step (e.g. from the .clu.N + .fet.N files of the curated session).
     The placeholder is here so the YAML schema is populated.
     """
@@ -530,7 +530,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("log_files", nargs="+",
-                    help=".cur.<method>.<group> files to analyse")
+                    help=".cur.<method>.<group> files to analyze")
     ap.add_argument("--session-yaml", required=True,
                     help="Path to a session .yaml from this probe.  Used to "
                          "compute probe_id and channel_groups.  Any session "
@@ -564,7 +564,7 @@ def main():
                          "template, the prior gets a human-readable id "
                          "(e.g. '4-octrodes-32552Hz') instead of a hex hash.")
     ap.add_argument("--session-preseed", default=None,
-                    help="Log file to extract preseed centres from "
+                    help="Log file to extract preseed centers from "
                          "(latest session for chronic recording)")
     args = ap.parse_args()
 
@@ -700,7 +700,7 @@ def main():
         if "strong_localized" in t["label"] and t["fraction"] > 0.4:
             penalty_mix = 0.05
 
-    # ── Preseed centres ────────────────────────────────────────────────
+    # ── Preseed centers ────────────────────────────────────────────────
     preseed_centres = []
     if args.session_preseed:
         preseed_centres = extract_preseed_centres(args.session_preseed,

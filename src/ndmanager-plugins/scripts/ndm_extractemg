@@ -28,7 +28,7 @@
 #//
 #//   When `probes:` is empty or absent (legacy sessions, or sessions
 #//   pre-dating the Probe tab), falls back to one group per
-#//   spikeDetection.channelGroups entry — the earlier behaviour.
+#//   spikeDetection.channelGroups entry — the earlier behavior.
 #//
 #//   ica: the compute backend (CPU / CUDA / HIP / SYCL / Accelerate) is
 #//   selected via the `backend` parameter; `auto` picks the first available among
@@ -183,7 +183,7 @@ if [ "$mode" = "PROBES" ]; then
     echo_info "Per-probe mode: ${nElectrodeGroups} probe(s), ids=${probeIdList}"
 else
     # Fallback: one group per spikeDetection.channelGroups entry.  This
-    # matches the legacy behaviour for sessions that don't yet use the
+    # matches the legacy behavior for sessions that don't yet use the
     # Probe tab.  Each spike-detection group becomes its own "probe" for
     # FastICA purposes and gets its own .emg.<g> / .res.emg.<g> /
     # .spk.emg.<g> output files keyed by 1-based group index.

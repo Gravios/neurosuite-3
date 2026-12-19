@@ -342,7 +342,7 @@ exits 12 when a gate paused a run, else 0; read the log for the steps.
 
 With `--log` (or `NDM_START_LOG=1`), all output of each directory (stdout and stderr) is copied
 with `tee` to `B-YYYY-MM-DD-HH:MM:SS.log` in the current directory. The file
-holds terminal colour codes; read it with `less -R` or `cat`.
+holds terminal color codes; read it with `less -R` or `cat`.
 
 ## Parameters
 

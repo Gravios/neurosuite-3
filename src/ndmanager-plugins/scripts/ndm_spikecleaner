@@ -24,7 +24,7 @@
 #//   Must run AFTER ndm_extractspikes or ndm_extractspikes_sdiff
 #//   (requires .res and .spk files).
 #//   Should run BEFORE ndm_pca / ndm_klustakwik so that degenerate
-#//   waveforms do not contaminate the feature space or produce artefact
+#//   waveforms do not contaminate the feature space or produce artifact
 #//   clusters.
 #//
 #//   Backup

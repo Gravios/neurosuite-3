@@ -311,7 +311,7 @@ def main() -> None:
             )
             sys.exit(1)
 
-        # Normalise the key: always write 'probeId' (canonical) in the output
+        # Normalize the key: always write 'probeId' (canonical) in the output
         # regardless of whether the input used 'id' or 'probeId'.
         probe_entry["probeId"] = probe_id
         probe_entry.pop("id", None)  # remove legacy 'id' key if present

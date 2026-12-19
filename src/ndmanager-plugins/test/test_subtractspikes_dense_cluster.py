@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """process_subtractspikes, model mode: a cluster with few uncontaminated spikes.
 
-When fewer than --min-clean-frac of a cluster's spikes are free of overlapping neighbours,
+When fewer than --min-clean-frac of a cluster's spikes are free of overlapping neighbors,
 its template is built from all of them (trimmed mean).  The burst (ISI) model then took the
 clean spikes' times beside all spikes' waveforms; the arrays differed in length and the run
 aborted ("could not broadcast").  A cluster that collides often is exactly such a cluster.

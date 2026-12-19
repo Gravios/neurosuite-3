@@ -5,7 +5,7 @@ adaptmodel.py -- history-dependent spike-waveform adaptation: fit + diagnose.
 PURPOSE
 -------
 Curated clusters whose low-amplitude (burst-decremented) spikes smear toward
-the origin in feature space get mis-assigned to smaller neighbours.  The
+the origin in feature space get mis-assigned to smaller neighbors.  The
 decrement is physiological: each spike leaves a fraction of Na+ channels
 inactivated and engages slow K+/AHP currents, so the waveform of spike i
 depends on the *recent firing history* of its own unit.  This module models
@@ -61,7 +61,7 @@ import adapt_format
 
 # ----------------------------------------------------------------------------
 # Physiological priors / gate ranges (milliseconds).  Defaults are broad;
-# cell-type specialisation only narrows them.
+# cell-type specialization only narrows them.
 TAU_F_RANGE_MS = (0.3, 15.0)     # Na+ recovery from inactivation
 TAU_S_RANGE_MS = (10.0, 500.0)   # AHP / slow inactivation
 MIN_CV_IMPROVEMENT = 0.02        # held-out R^2 gain over static template
@@ -266,7 +266,7 @@ def dual_states(times_s, tau_f, u_f, tau_s, u_s):
 
 
 # ============================================================================
-# Template profile fit + recovery-parameter optimisation
+# Template profile fit + recovery-parameter optimization
 # ============================================================================
 def _design(a, g):
     return np.column_stack([np.ones_like(a), 1.0 - a, 1.0 - g])  # (n,3)
@@ -284,7 +284,7 @@ def profile_templates(W, a, g):
 
 
 def fit_recovery(W, times_s, x0_ms=(3.0, 0.3, 80.0, 0.2)):
-    """Optimise (tau_f,u_f,tau_s,u_s) minimising reconstruction SSE.
+    """Optimize (tau_f,u_f,tau_s,u_s) minimizing reconstruction SSE.
     Templates profiled out at each evaluation.  Returns dict."""
     from scipy.optimize import minimize
 
@@ -476,7 +476,7 @@ def _save_artifact(path, artifact):
 
 
 # ============================================================================
-# Self-test: synthesise adapting clusters and confirm recovery
+# Self-test: synthesize adapting clusters and confirm recovery
 # ============================================================================
 def _selftest():
     rng = np.random.default_rng(0)

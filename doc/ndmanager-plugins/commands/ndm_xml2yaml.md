@@ -41,7 +41,7 @@ float otherwise (`32552.083`, `2.5`).  A value that is not a number is reported 
 default written (`samplingRate` 0, `voltageRange` 20, `amplification` 1000).
 
 **Files.** A `<file>` without an `<extension>` names no file (NeuroScope's own `.xml` lists one,
-empty, per channel colour slot); every reader keys the list by extension, so such entries are left
+empty, per channel color slot); every reader keys the list by extension, so such entries are left
 out, with their count on stderr.  A `<channelMapping>` — one `<originalChannels>` per channel of the
 file, in order — becomes `channelMapping: [{original: 1, mapped: [...]}, {original: 2, ...}]`, the
 form ndmanager writes and reads.

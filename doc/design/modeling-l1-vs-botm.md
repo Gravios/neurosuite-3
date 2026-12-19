@@ -69,7 +69,7 @@ of this are missing from the current code:
    projection is `x(t)ᵀ ξⁱ / ‖ξⁱ‖²` — equivalent to assuming
    `C = σ² I`, i.e. white noise, uniform across samples and
    channels.  Extracellular noise in the spike band is not white:
-   there is band-limited residual LFP, common-mode artefact
+   there is band-limited residual LFP, common-mode artifact
    correlated across channels, and power-line interference
    correlated over ms timescales.  Ignoring `C` makes the "matched
    filter" `ξⁱ` sub-optimal — it isn't matched to the actual noise.

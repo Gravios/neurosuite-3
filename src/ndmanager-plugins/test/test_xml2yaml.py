@@ -4,14 +4,14 @@
   * numbers as the file has them: a fractional sampling rate, LFP rate and voltage range are kept
     (they used to become 0, ~ and the default 20 without a word), whole ones stay ints;
   * a value that is not a number is said on stderr, and the default written;
-  * <file> entries without an extension (NeuroScope's own .xml lists one per colour slot) are left
+  * <file> entries without an extension (NeuroScope's own .xml lists one per color slot) are left
     out, and say so; a <channelMapping> becomes channelMapping: [{original: 1.., mapped: [...]}];
   * a program parameter without a value, a program without parameters or help: the key is left out,
     as ndmanager writes them, not written as ~;
   * generalInfo is written when the XML has none, as ndmanager writes it;
   * the databank key: units for a session without group files yet; NEGATIVE CONTROL: flat when
     the directory already holds the session's group files in the flat layout;
-  * the rest as before: groups as channels: [{id, skip}], spike groups, units, NeuroScope colours.
+  * the rest as before: groups as channels: [{id, skip}], spike groups, units, NeuroScope colors.
 """
 import os
 import subprocess

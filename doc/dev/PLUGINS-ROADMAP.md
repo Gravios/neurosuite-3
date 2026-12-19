@@ -81,7 +81,7 @@ Status indicators match the project ROADMAP convention:
                 klusters (interactive sorting)
 ```
 
-This pipeline structure organises the roadmap.
+This pipeline structure organizes the roadmap.
 
 ---
 
@@ -166,7 +166,7 @@ Plugins write output files in different places:
   final location
 - `process_decomposecollisions` writes to `.col.N` adjacent to inputs
 
-Standardising would simplify wrapper scripts and improve cleanability,
+Standardizing would simplify wrapper scripts and improve cleanability,
 but introducing the standard means churning every plugin's CLI.  Decision
 needed.
 
@@ -330,7 +330,7 @@ worth doing in a consolidated pass:
    `ndm_functions_xml` / `ndm_functions_yaml` (config readers).  Single
    `source ndm_functions` still works (it sources the submodules).
 
-### Plugin metadata standardisation
+### Plugin metadata standardization
 
 Toward the `--describe` future: even before that, a `plugin_manifest.yaml`
 in each `process_*/` directory that declares inputs/outputs/parameters

@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
-"""The colours of the Pipeline tab's style sheets (pipelinetheme: a sheet
-names a colour, "@accent", and the palette says what it is).
+"""The colors of the Pipeline tab's style sheets (pipelinetheme: a sheet
+names a color, "@accent", and the palette says what it is).
 
-  - the palette (ndmanager --pipeline-links FILE colours): every colour has a
+  - the palette (ndmanager --pipeline-links FILE colors): every color has a
     name of its own, a #rrggbb value and a use;
-  - every colour a style sheet in the sources names is in the palette;
+  - every color a style sheet in the sources names is in the palette;
     NEGATIVE CONTROL: the check finds a name that is not;
   - no widget of the tab is left with a name in its sheet (ndmanager
     --pipeline-links FILE sheets): each was written out;
-  - a colour of the palette is found, written out, in the sheets of the
+  - a color of the palette is found, written out, in the sheets of the
     widgets that use it (the accent on the Run Pipeline button);
-  - a colour the palette has is not also written as #rrggbb in a style sheet
+  - a color the palette has is not also written as #rrggbb in a style sheet
     of the sources (it would not follow a change of the palette).
 
 Needs the ndmanager binary (NDMANAGER_BIN, set by ctest, else on PATH) and
@@ -98,7 +98,7 @@ def main():
         sheets = [x[7:] for x in r.stdout.splitlines() if x.startswith("sheet: ")]
         palette = {c[0][1:]: c[1].lower() for c in colours if len(c) == 3}
 
-        check("the palette: every colour has a name of its own, a #rrggbb value and a use",
+        check("the palette: every color has a name of its own, a #rrggbb value and a use",
               len(colours) >= 15 and len(palette) == len(colours)
               and all(re.fullmatch(r"#[0-9a-f]{6}", v) for v in palette.values())
               and len(set(palette.values())) == len(palette), r.stdout[:800] + r.stderr)
@@ -108,7 +108,7 @@ def main():
             text = Path(os.path.join(SRC, name)).read_text(encoding="utf-8")
             used |= names_in(text)
             written |= hexes_in(text)
-        check("every colour a style sheet in the sources names is in the palette (%d names)" % len(used),
+        check("every color a style sheet in the sources names is in the palette (%d names)" % len(used),
               len(used) >= 15 and used <= set(palette), sorted(used - set(palette)))
         planted = names_in('setSheet(w, "color:@accent;border:1px solid @no-such-colour;");')
         check("NEGATIVE CONTROL: the check finds a name that is not",
@@ -118,11 +118,11 @@ def main():
         check("no widget of the tab is left with a name in its sheet (%d styled widgets)" % len(sheets),
               len(sheets) > 40 and not left, left[:3])
         run_button = [s for s in sheets if " pipelineRun " in s]
-        check("a colour of the palette is found, written out, where it is used (the accent on Run Pipeline)",
+        check("a color of the palette is found, written out, where it is used (the accent on Run Pipeline)",
               len(run_button) == 1 and palette.get("accent", "?") in run_button[0], run_button)
 
         twice = sorted(written & set(palette.values()))
-        check("a colour the palette has is not also written as #rrggbb in a style sheet of the sources",
+        check("a color the palette has is not also written as #rrggbb in a style sheet of the sources",
               not twice, twice)
 
     print("OK (0 failures)" if not fails else f"FAILED ({fails} failures)")

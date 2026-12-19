@@ -152,7 +152,7 @@ sibling after the lowest dropped one *in the order the child palette lists
 them* -- the held sort order when a child-scope sort is in force, else id
 order -- and, when the dropped atom was the last row, on the row before it,
 which is now the last; the landing is scrolled into view. When the fiber's
-last atom goes, the landing is the fiber's neighbour (the next fiber above,
+last atom goes, the landing is the fiber's neighbor (the next fiber above,
 else the nearest below) in the fiber palette.
 
 **Realigning an atom.** *Realign* with the child view showing realigns the

@@ -100,7 +100,7 @@ displacement τ, hold A's spike where it lies in the window of row *i*, so their
 median is what A contributes there, and the difference is B's spike with the
 recording's noise.
 
-So a record is centred on B: B's peak is at the group's peak sample, and all of
+So a record is centered on B: B's peak is at the group's peak sample, and all of
 B's waveform is in the window, also the part that lies outside row *i*'s own
 record. It is laid out like, and can be compared sample for sample with, a
 `.spk` record of B's own spikes. The residual spike's time is
@@ -110,9 +110,9 @@ One record per row, for the row's first partner. A row with no partner fitted,
 or whose own unit has too few clean spikes, is not listed.
 
 Without a recording the windows cannot be re-cut. A writer then takes them from
-the `.spk` (offset 0): the row's own record less the median of its neighbours'
+the `.spk` (offset 0): the row's own record less the median of its neighbors'
 records. That shows the partner as far as it lies in the row's window, not
-centred.
+centered.
 
 ## Staleness
 

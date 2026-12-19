@@ -61,7 +61,7 @@ clicks the root). The category is intentionally not in `catOrder`
 - **Always present.** `setPrograms()` lays the session's `programs:`
   list out as a chain only when `programs[0]` is `ndm_start` (the
   in-YAML form); otherwise — the usual case, `programs:` being a
-  parameter store — the graph is just a synthesised defaults-only root
+  parameter store — the graph is just a synthesized defaults-only root
   (`clearGraphToRoot()`).  **Clear** also calls `clearGraphToRoot()`,
   and `loadPipelineFile()` adds a root to a file that has none (with a
   warning).
@@ -434,7 +434,7 @@ These are two separate operations with different semantics:
 - **Save Pipeline / Save As** (new) → writes the graph itself
   (positions, edges, params) to a `.pipeline` file. Doesn't touch
   the session YAML, doesn't change anything in the Plugins tab. Used
-  for keeping the graph as a reusable artefact.
+  for keeping the graph as a reusable artifact.
 
 A typical workflow: design a graph, **Save Pipeline** it as `default`,
 then run `ndm_start session.yaml` in the session file's directory and

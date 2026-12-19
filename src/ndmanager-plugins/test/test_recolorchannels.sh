@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# ndm_recolorchannels edits the colours of a session YAML in place (it edited XML files only).
+# ndm_recolorchannels edits the colors of a session YAML in place (it edited XML files only).
 #
 #   * -c 0-1,ff0000 -c 3,00FF00: color, anatomyColor and spikeColor of channels 0, 1 and 3 change
 #     (block and flow entries alike), and NOTHING ELSE in the file -- comments, order, quoting of
 #     the other values (a byte comparison with the expected text);
 #   * SESSION alone finds SESSION.yaml;
-#   * a channel without a colour entry: a warning, the rest applied;
+#   * a channel without a color entry: a warning, the rest applied;
 #   * NEGATIVE CONTROLS: SESSION.xml is refused with "ndm xml2yaml" and left as it was; a bad -c
-#     (no colour, a 5-digit colour, LAST < FIRST) exits 1 and changes nothing; a YAML without the
-#     colours list exits 1 and changes nothing.
+#     (no color, a 5-digit color, LAST < FIRST) exits 1 and changes nothing; a YAML without the
+#     colors list exits 1 and changes nothing.
 set -u
 SCRIPTS="$(cd "$(dirname "$0")/../scripts" && pwd)"
 TMP=$(mktemp -d)

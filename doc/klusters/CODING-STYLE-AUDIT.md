@@ -35,7 +35,7 @@ The `m_` prefix entered the codebase via members I added during the
 preview, pending-file infrastructure, etc.).  The original Lynn
 Hazan code uses bare camelCase consistently.
 
-**Recommendation.** Standardise on **bare camelCase** to match the
+**Recommendation.** Standardize on **bare camelCase** to match the
 existing 80% of the code.  This is the Qt convention, matches every
 QObject example in the Qt docs, and is what new contributors will
 already expect.
@@ -341,7 +341,7 @@ clearly-mergeable refactors applied:
   for marginal savings.
 - `Waveforms::nextSpike` / `nextMeanValue` / `nextStDeviationValue`
   (33 nodes ×6) — three accessors × two waveform-buffer types; clones
-  are an artefact of a templated-iterator pattern that was open-coded.
+  are an artifact of a templated-iterator pattern that was open-coded.
   Refactoring needs a base-class redesign — out of scope for this pass.
 
 ### Verification

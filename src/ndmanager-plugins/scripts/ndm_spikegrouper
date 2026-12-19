@@ -126,7 +126,7 @@ minChannels=${minChannels:-4}
 maxMergedSize=$(read_script_parameter $session maxMergedSize)
 maxMergedSize=${maxMergedSize:-12}
 
-# Number of channels borrowed from each neighbouring group's boundary.
+# Number of channels borrowed from each neighboring group's boundary.
 # Set to 0 to disable overlap (default).
 channelOverlap=$(read_script_parameter $session channelOverlap)
 channelOverlap=${channelOverlap:-0}

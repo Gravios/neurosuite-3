@@ -19,7 +19,7 @@ editing, its **Mark Collisions** (partners found on the waveforms) and its
 Save (the fitted offsets); fiber-kit's `fiber-unmix` (every kept spike's own
 class and the explained detections; a table made anew by each run),
 `fiber-decollide` and `fiber-envelope` (cells added to the stage they
-analyse), `fiber-spkc --write-offsets`, and `fiber-unmix-children` (a copy of
+analyze), `fiber-spkc --write-offsets`, and `fiber-unmix-children` (a copy of
 the stage's table under `<tag>_h`). **Readers:** Klusters; fiber-kit's
 `fiber-spkc`, `fiber-template --eap` and `fiber-unmix --skip-marked`.
 

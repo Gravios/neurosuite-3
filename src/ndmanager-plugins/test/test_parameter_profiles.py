@@ -4,7 +4,7 @@ the Pipeline tab's inspector offers in a drop-down.
 
   - the generated files are up to date and the profiles name parameters of
     the palette; NEGATIVE CONTROL: a profile that sets an unknown parameter,
-    and one that sets other parameters than its neighbours, are found;
+    and one that sets other parameters than its neighbors, are found;
   - Detect Spikes has standard, cmstd and cmstd-hybrid, and the values the
     template gives a new node are those of cmstd-hybrid (the default: hybrid
     arms, raw re-centring); NEGATIVE CONTROL: with one value changed it is no

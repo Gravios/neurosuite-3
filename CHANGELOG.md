@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-19 | [One spelling, American English, in the prose](#2026-12-19--one-spelling-american-english-in-the-prose) |
 | 2026-12-19 | [The deprecated shims say how they are called](#2026-12-19--the-deprecated-shims-say-how-they-are-called) |
 | 2026-12-19 | [One ruff configuration for both repositories, and the Python clean against it](#2026-12-19--one-ruff-configuration-for-both-repositories-and-the-python-clean-against-it) |
 | 2026-12-19 | [The steps' options in kebab-case (--input-extension); the camelCase spellings still work](#2026-12-19--the-steps-options-in-kebab-case---input-extension-the-camelcase-spellings-still-work) |
@@ -35,7 +36,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | 2026-12-10 | [Pipeline tab: the list of fiber-kit profiles is asked in the background](#2026-12-10--pipeline-tab-the-list-of-fiber-kit-profiles-is-asked-in-the-background) |
 | 2026-12-10 | [Pipeline tab: round view - unset rounds follow the node, a cut loop goes back to all, badges fit](#2026-12-10--pipeline-tab-round-view---unset-rounds-follow-the-node-a-cut-loop-goes-back-to-all-badges-fit) |
 | 2026-12-10 | [Klusters: Cancel Running Job on the main toolbar, with a stop-sign icon](#2026-12-10--klusters-cancel-running-job-on-the-main-toolbar-with-a-stop-sign-icon) |
-| 2026-12-10 | [Themes: ns3-cold, the Pipeline tab's colours for ndmanager, Klusters and NeuroScope](#2026-12-10--themes-ns3-cold-the-pipeline-tabs-colours-for-ndmanager-klusters-and-neuroscope) |
+| 2026-12-10 | [Themes: ns3-cold, the Pipeline tab's colors for ndmanager, Klusters and NeuroScope](#2026-12-10--themes-ns3-cold-the-pipeline-tabs-colors-for-ndmanager-klusters-and-neuroscope) |
 | 2026-12-10 | [Docs: the Pipeline tab's notes brought up to date with the day's additions](#2026-12-10--docs-the-pipeline-tabs-notes-brought-up-to-date-with-the-days-additions) |
 | 2026-12-10 | [INSTALL: fiber-kit from GitHub, not PyPI; conda run without holding back output](#2026-12-10--install-fiber-kit-from-github-not-pypi-conda-run-without-holding-back-output) |
 | 2026-12-10 | [Pipeline tab: round badges on a loop to view and edit each round's values](#2026-12-10--pipeline-tab-round-badges-on-a-loop-to-view-and-edit-each-rounds-values) |
@@ -51,7 +52,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | 2026-12-10 | [Pipeline tab: Redo on Ctrl+Shift+Z and on Ctrl+Y](#2026-12-10--pipeline-tab-redo-on-ctrlshiftz-and-on-ctrly) |
 | 2026-12-10 | [Pipeline tab: a run locks the session it runs on, not the window](#2026-12-10--pipeline-tab-a-run-locks-the-session-it-runs-on-not-the-window) |
 | 2026-12-10 | [Template: a fiber-kit node starts with the klusters profile](#2026-12-10--template-a-fiber-kit-node-starts-with-the-klusters-profile) |
-| 2026-12-10 | [Pipeline tab: the style sheets name their colours, one palette says what they are](#2026-12-10--pipeline-tab-the-style-sheets-name-their-colours-one-palette-says-what-they-are) |
+| 2026-12-10 | [Pipeline tab: the style sheets name their colors, one palette says what they are](#2026-12-10--pipeline-tab-the-style-sheets-name-their-colors-one-palette-says-what-they-are) |
 | 2026-12-10 | [Pipeline tab: its commands without a window as one table](#2026-12-10--pipeline-tab-its-commands-without-a-window-as-one-table) |
 | 2026-12-10 | [Pipeline tab: the inspector as a widget of its own](#2026-12-10--pipeline-tab-the-inspector-as-a-widget-of-its-own) |
 | 2026-12-10 | [Pipeline tab: the palette and the console as widgets of their own](#2026-12-10--pipeline-tab-the-palette-and-the-console-as-widgets-of-their-own) |
@@ -88,7 +89,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | 2026-12-10 | [Spike Groups: a button for ready-made difference patterns](#2026-12-10--spike-groups-a-button-for-ready-made-difference-patterns) |
 | 2026-12-10 | [ndmanager: Tab reaches Cancel in the Add-parameter dialog; the Tab order is tested](#2026-12-10--ndmanager-tab-reaches-cancel-in-the-add-parameter-dialog-the-tab-order-is-tested) |
 | 2026-12-10 | [ndmanager: Tab leaves the multi-line text boxes](#2026-12-10--ndmanager-tab-leaves-the-multi-line-text-boxes) |
-| 2026-12-10 | [ndmanager tables: Tab from a cell's own widget leaves the table by its neighbour](#2026-12-10--ndmanager-tables-tab-from-a-cells-own-widget-leaves-the-table-by-its-neighbour) |
+| 2026-12-10 | [ndmanager tables: Tab from a cell's own widget leaves the table by its neighbor](#2026-12-10--ndmanager-tables-tab-from-a-cells-own-widget-leaves-the-table-by-its-neighbor) |
 | 2026-12-10 | [ndmanager: Tab goes through each page from the top down](#2026-12-10--ndmanager-tab-goes-through-each-page-from-the-top-down) |
 | 2026-12-10 | [ndmanager --focus-audit: what the Tab key does on every page](#2026-12-10--ndmanager---focus-audit-what-the-tab-key-does-on-every-page) |
 | 2026-12-10 | [ndm_pca: dropLastChannel is off by default](#2026-12-10--ndm_pca-droplastchannel-is-off-by-default) |
@@ -195,7 +196,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | 2026-12-07 | [Windows: a 32-bit configure stops at once and says to use the x64 prompt](#2026-12-07--windows-a-32-bit-configure-stops-at-once-and-says-to-use-the-x64-prompt) |
 | 2026-12-07 | [style: ndmanager-plugins programs (Python annotations, shell arithmetic and locals)](#2026-12-07--style-ndmanager-plugins-programs-python-annotations-shell-arithmetic-and-locals) |
 | 2026-12-07 | [ndm_applydrift and collision_viewer run on Python 3.10 / 3.11 again](#2026-12-07--ndm_applydrift-and-collision_viewer-run-on-python-310--311-again) |
-| 2026-12-07 | [process_nlxconvert: the restart window is half the threshold exactly; colours read as bits](#2026-12-07--process_nlxconvert-the-restart-window-is-half-the-threshold-exactly-colours-read-as-bits) |
+| 2026-12-07 | [process_nlxconvert: the restart window is half the threshold exactly; colors read as bits](#2026-12-07--process_nlxconvert-the-restart-window-is-half-the-threshold-exactly-colors-read-as-bits) |
 | 2026-12-07 | [engines: a failed seek or tell is an error; in-memory waveform sizes in size_t](#2026-12-07--engines-a-failed-seek-or-tell-is-an-error-in-memory-waveform-sizes-in-size_t) |
 | 2026-12-07 | [ndm_custody: three unused older names are deprecated](#2026-12-07--ndm_custody-three-unused-older-names-are-deprecated) |
 | 2026-12-07 | [ndm_supersampled_res keeps an alias as written](#2026-12-07--ndm_supersampled_res-keeps-an-alias-as-written) |
@@ -250,7 +251,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | 2026-12-01 | [build: -ffast-math keeps NaN and infinity](#2026-12-01--build--ffast-math-keeps-nan-and-infinity) |
 | 2026-12-01 | [doc: ThreadSanitizer, the build, the run and the hand-off rules](#2026-12-01--doc-threadsanitizer-the-build-the-run-and-the-hand-off-rules) |
 | 2026-12-01 | [build: NS_TSAN and scripts/tsan](#2026-12-01--build-nstsan-and-scriptstsan) |
-| 2026-12-01 | [klusters selftest: a realign is cancelled with a cluster in progress](#2026-12-01--klusters-selftest-a-realign-is-cancelled-with-a-cluster-in-progress) |
+| 2026-12-01 | [klusters selftest: a realign is canceled with a cluster in progress](#2026-12-01--klusters-selftest-a-realign-is-canceled-with-a-cluster-in-progress) |
 | 2026-12-01 | [klusters selftest: Sort Spikes by Time waits for the views' jobs](#2026-12-01--klusters-selftest-sort-spikes-by-time-waits-for-the-views-jobs) |
 | 2026-12-01 | [klusters: the in-place .fet writes' contract is told to ThreadSanitizer](#2026-12-01--klusters-the-in-place-fet-writes-contract-is-told-to-threadsanitizer) |
 | 2026-12-01 | [klusters: the dimension extrema are read under their lock](#2026-12-01--klusters-the-dimension-extrema-are-read-under-their-lock) |
@@ -263,10 +264,10 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | 2026-12-01 | [build: no -Wshadow warnings](#2026-12-01--build-no--wshadow-warnings) |
 | 2026-12-01 | [build: no unused-parameter warnings](#2026-12-01--build-no-unused-parameter-warnings) |
 | 2026-12-01 | [build: the -Wall -Wextra warnings other than shadowing and unused parameters](#2026-12-01--build-the--wall--wextra-warnings-other-than-shadowing-and-unused-parameters) |
-| 2026-12-01 | [NeuroScope: providers and colours override, not hide](#2026-12-01--neuroscope-providers-and-colours-override-not-hide) |
+| 2026-12-01 | [NeuroScope: providers and colors override, not hide](#2026-12-01--neuroscope-providers-and-colors-override-not-hide) |
 | 2026-12-01 | [plugins: four more steps check the close of their outputs](#2026-12-01--plugins-four-more-steps-check-the-close-of-their-outputs) |
 | 2026-12-01 | [process_medianthreshold checks its reads and its write](#2026-12-01--processmedianthreshold-checks-its-reads-and-its-write) |
-| 2026-12-01 | [NeuroScope: a copy of the cluster colours holds them](#2026-12-01--neuroscope-a-copy-of-the-cluster-colours-holds-them) |
+| 2026-12-01 | [NeuroScope: a copy of the cluster colors holds them](#2026-12-01--neuroscope-a-copy-of-the-cluster-colors-holds-them) |
 | 2026-12-01 | [process_smrconvert: the channel strings stay within their buffers](#2026-12-01--processsmrconvert-the-channel-strings-stay-within-their-buffers) |
 | 2026-12-01 | [NeuroScope: the position file is read within its arrays](#2026-12-01--neuroscope-the-position-file-is-read-within-its-arrays) |
 | 2026-12-01 | [klusters test: realignio_test writes no empty buffer](#2026-12-01--klusters-test-realigniotest-writes-no-empty-buffer) |
@@ -276,9 +277,9 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | 2026-12-01 | [scripts/audit: the dead-code analyzer runs on the checkout](#2026-12-01--scriptsaudit-the-dead-code-analyzer-runs-on-the-checkout) |
 | 2026-12-01 | [process_pca reads standard input when the input is "-"](#2026-12-01--processpca-reads-standard-input-when-the-input-is--) |
 | 2026-12-01 | [doc: the warnings, a stale caller and a quarantined test, as they are](#2026-12-01--doc-the-warnings-a-stale-caller-and-a-quarantined-test-as-they-are) |
-| 2026-12-01 | [klusters: one rule for a cluster's colour](#2026-12-01--klusters-one-rule-for-a-clusters-colour) |
+| 2026-12-01 | [klusters: one rule for a cluster's color](#2026-12-01--klusters-one-rule-for-a-clusters-color) |
 | 2026-12-01 | [klusters: unused functions removed](#2026-12-01--klusters-unused-functions-removed) |
-| 2026-12-01 | [libklustersshared: a colour list asked about an entry it does not hold](#2026-12-01--libklustersshared-a-colour-list-asked-about-an-entry-it-does-not-hold) |
+| 2026-12-01 | [libklustersshared: a color list asked about an entry it does not hold](#2026-12-01--libklustersshared-a-color-list-asked-about-an-entry-it-does-not-hold) |
 | 2026-12-01 | [NeuroScope: no trajectory is drawn from a position file that is not open](#2026-12-01--neuroscope-no-trajectory-is-drawn-from-a-position-file-that-is-not-open) |
 | 2026-12-01 | [NeuroScope: the event and session files are saved whole](#2026-12-01--neuroscope-the-event-and-session-files-are-saved-whole) |
 | 2026-12-01 | [klusters: a template-lineage edit that could not be saved says so](#2026-12-01--klusters-a-template-lineage-edit-that-could-not-be-saved-says-so) |
@@ -317,7 +318,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | 2026-11-28 | [databank: the EMG files stay at the session](#2026-11-28--databank-the-emg-files-stay-at-the-session) |
 | 2026-11-28 | [ndm steps: autoklusta, multichannel PCA and lfp in the units databank layout](#2026-11-28--ndm-steps-autoklusta-multichannel-pca-and-lfp-in-the-units-databank-layout) |
 | 2026-11-28 | [ndm steps: the drift steps in the units databank layout](#2026-11-28--ndm-steps-the-drift-steps-in-the-units-databank-layout) |
-| 2026-11-28 | [ndm steps: collision decomposition and localisation in the units databank layout](#2026-11-28--ndm-steps-collision-decomposition-and-localisation-in-the-units-databank-layout) |
+| 2026-11-28 | [ndm steps: collision decomposition and localization in the units databank layout](#2026-11-28--ndm-steps-collision-decomposition-and-localization-in-the-units-databank-layout) |
 | 2026-11-28 | [ndm steps: stripdat and redetectspikes in the units databank layout](#2026-11-28--ndm-steps-stripdat-and-redetectspikes-in-the-units-databank-layout) |
 | 2026-11-28 | [databank: every file of a group moves with it, not only custody's types](#2026-11-28--databank-every-file-of-a-group-moves-with-it-not-only-custodys-types) |
 | 2026-11-28 | [ndm steps: re-extraction and the unmatched sub-cluster in the units databank layout](#2026-11-28--ndm-steps-re-extraction-and-the-unmatched-sub-cluster-in-the-units-databank-layout) |
@@ -381,9 +382,9 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | 2026-11-25 | [Self-test: the command table does not depend on the Qt version](#2026-11-25--self-test-the-command-table-does-not-depend-on-the-qt-version) |
 | 2026-11-25 | [Windows build: pi from the standard library in supersample.hpp](#2026-11-25--windows-build-pi-from-the-standard-library-in-supersamplehpp) |
 | 2026-11-24 | [Klusters sources: eight subdirectories by layer](#2026-11-24--klusters-sources-eight-subdirectories-by-layer) |
-| 2026-11-24 | [Klusters texts: artifact, not artefact](#2026-11-24--klusters-texts-artifact-not-artefact) |
+| 2026-11-24 | [Klusters texts: artifact, not artifact](#2026-11-24--klusters-texts-artifact-not-artifact) |
 | 2026-11-24 | [Klusters code: parent and child, not fiber and atom](#2026-11-24--klusters-code-parent-and-child-not-fiber-and-atom) |
-| 2026-11-24 | [Klusters code: artifact, not artefact](#2026-11-24--klusters-code-artifact-not-artefact) |
+| 2026-11-24 | [Klusters code: artifact, not artifact](#2026-11-24--klusters-code-artifact-not-artifact) |
 | 2026-11-24 | [Glossary: one word per thing in Klusters](#2026-11-24--glossary-one-word-per-thing-in-klusters) |
 | 2026-11-24 | [Matrix views: one base for the grid, the pan and zoom, the follow](#2026-11-24--matrix-views-one-base-for-the-grid-the-pan-and-zoom-the-follow) |
 | 2026-11-24 | [Self-test: the four matrix views under the mouse](#2026-11-24--self-test-the-four-matrix-views-under-the-mouse) |
@@ -474,7 +475,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | 2026-11-19 | [Klusters: a Time chunks preference for KlustaKwik reclusters](#2026-11-19--klusters-a-time-chunks-preference-for-klustakwik-reclusters) |
 | 2026-11-19 | [KiloKlustaKwik: the time column is always the time axis](#2026-11-19--kiloklustakwik-the-time-column-is-always-the-time-axis) |
 | 2026-11-19 | [Klusters: the cluster palette follows clusters moved to the end](#2026-11-19--klusters-the-cluster-palette-follows-clusters-moved-to-the-end) |
-| 2026-11-19 | [Klusters: a multi-lasso split no longer selects a neighbouring cluster](#2026-11-19--klusters-a-multi-lasso-split-no-longer-selects-a-neighbouring-cluster) |
+| 2026-11-19 | [Klusters: a multi-lasso split no longer selects a neighboring cluster](#2026-11-19--klusters-a-multi-lasso-split-no-longer-selects-a-neighboring-cluster) |
 | 2026-11-19 | [Klusters: Strip Residual Outliers applies without a confirmation box](#2026-11-19--klusters-strip-residual-outliers-applies-without-a-confirmation-box) |
 | 2026-11-18 | [Klusters: Strip Residual Outliers works on children — scored whole, split into a sibling child](#2026-11-18--klusters-strip-residual-outliers-works-on-children--scored-whole-split-into-a-sibling-child) |
 | 2026-11-18 | [Klusters: Strip Residual Outliers runs per time chunk — the Template view's partition, or the default template chunk length](#2026-11-18--klusters-strip-residual-outliers-runs-per-time-chunk--the-template-views-partition-or-the-default-template-chunk-length) |
@@ -483,7 +484,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | 2026-11-18 | [Klusters: the RMS recenter and the PCA refine run under the correlation window](#2026-11-18--klusters-the-rms-recenter-and-the-pca-refine-run-under-the-correlation-window) |
 | 2026-11-18 | [Klusters: a seed cluster for the residual strip -- the template AND the threshold from a carved core](#2026-11-18--klusters-a-seed-cluster-for-the-residual-strip--the-template-and-the-threshold-from-a-carved-core) |
 | 2026-11-18 | [Klusters: Strip Residual Outliers -- the per-spike gain divided out, the residual split on-channel / off-channel](#2026-11-18--klusters-strip-residual-outliers--the-per-spike-gain-divided-out-the-residual-split-on-channel--off-channel) |
-| 2026-11-12 | [Klusters: a renumber-to-end (T) or a sort between an edit and its post-edit chain left the parked landing and the queued realign on the old ids -- a neighbouring cluster joined the selection](#2026-11-12--klusters-a-renumber-to-end-t-or-a-sort-between-an-edit-and-its-post-edit-chain-left-the-parked-landing-and-the-queued-realign-on-the-old-ids----a-neighbouring-cluster-joined-the-selection) |
+| 2026-11-12 | [Klusters: a renumber-to-end (T) or a sort between an edit and its post-edit chain left the parked landing and the queued realign on the old ids -- a neighboring cluster joined the selection](#2026-11-12--klusters-a-renumber-to-end-t-or-a-sort-between-an-edit-and-its-post-edit-chain-left-the-parked-landing-and-the-queued-realign-on-the-old-ids----a-neighboring-cluster-joined-the-selection) |
 | 2026-11-12 | [Klusters: the Space box rescans the session's feature spaces when opened](#2026-11-12--klusters-the-space-box-rescans-the-sessions-feature-spaces-when-opened) |
 | 2026-11-11 | [Klusters: a super-sampled space is re-cut with the interpolator it was built with (detected from its rows), not the preference](#2026-11-11--klusters-a-super-sampled-space-is-re-cut-with-the-interpolator-it-was-built-with-detected-from-its-rows-not-the-preference) |
 | 2026-11-11 | [Klusters: a detached feature space (no basis -- `.fet.manifold`) no longer blocks the realign of the spaces it shares waveforms with; its time column follows, realign in it is refused](#2026-11-11--klusters-a-detached-feature-space-no-basis----fetmanifold-no-longer-blocks-the-realign-of-the-spaces-it-shares-waveforms-with-its-time-column-follows-realign-in-it-is-refused) |
@@ -673,6 +674,19 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 ---
 
+## 2026-12-19 — One spelling, American English, in the prose
+
+- **Before:** the docs, the ndm scripts' help and comments and the project template mixed British and
+  American spelling (colour / color, behaviour / behavior, neighbour / neighbor, normalised /
+  normalized), and fiber-kit's did too (audit 2026-12-19, S3).
+- **Now:** both use the American forms (-ize, -yze, color, behavior, neighbor, center, gray, labeled,
+  modeling, artifact, ...) in doc/, the README, the ndm scripts' comments and help, the tests' messages,
+  the project template's descriptions and the parameter tables (parameter_choices.yaml and the files
+  generated from them). Names stay as they are: commands (`ndm_localise`, `ndm localise`), options,
+  keys, files, the C++ sources, and this changelog's history. Links to renamed headings follow them.
+- **Tests:** every test in src/ndmanager-plugins/test runs as before; the generated parameter files are
+  current (pipeline_script_defs.py --check); lint.sh passes.
+
 ## 2026-12-19 — The deprecated shims say how they are called
 
 - **Before:** ndm_extractspikes_sdiff, ndm_extractspikes_stderiv and ndm_pca_stderiv, kept so old
@@ -860,11 +874,11 @@ Each entry is folded — click **Details** to expand it. Newest first.
   nearest to it in **time**: its `.clc` child within its cluster (`knnBy: atom`, the default;
   its cluster when the sort has no `.clc` of the right length) or its cluster
   (`knnBy: cluster`). The spike itself is left out and spikes with no other spike in their
-  window are taken first. No drift shift is applied: the neighbours are from the same time.
-- **Why time, not likeness:** neighbours chosen by similarity to the spike would carry its
+  window are taken first. No drift shift is applied: the neighbors are from the same time.
+- **Why time, not likeness:** neighbors chosen by similarity to the spike would carry its
   noise, and any small spike riding on it, into the template, and the subtraction would remove
   that spike too.
-- **Unchanged:** the amplitude and sub-sample shift fit, the neighbour cleaning, `pairFit` and
+- **Unchanged:** the amplitude and sub-sample shift fit, the neighbor cleaning, `pairFit` and
   `cleanedSpk` (both now allowed with knn). A unit with fewer than 11 spikes keeps model mode's
   cluster template.
 - **Measured (synthetic, `test_subtractspikes_knn.py`):** on a cluster of three drifting cells
@@ -1086,7 +1100,7 @@ a realignment of several clusters after the cluster in progress (as the menu com
 the status bar's **Cancel job** button do).
 
 - The icon is drawn (`process-stop` in `actionicons.cpp`): no bundled icon set has a stop sign. The
-  red is fixed; its rim is the palette's text colour, so it keeps its edge on any theme.
+  red is fixed; its rim is the palette's text color, so it keeps its edge on any theme.
 - The cancel self-test reads the action's state at that moment (it waited for the edit lock's next
   150 ms tick before).
 - Docs: `doc/klusters/README.md` (the edit lock while a job runs).
@@ -1094,7 +1108,7 @@ the status bar's **Cancel job** button do).
   runs; NEGATIVE CONTROL: there and greyed with none running); `actionicons_test` (26 rows).
 
 
-## 2026-12-10 — Themes: ns3-cold, the Pipeline tab's colours for ndmanager, Klusters and NeuroScope
+## 2026-12-10 — Themes: ns3-cold, the Pipeline tab's colors for ndmanager, Klusters and NeuroScope
 
 A fourth suite-wide theme, **ns3-cold**: the dark blue-grey design of ndmanager's Pipeline tab for
 ndmanager, Klusters and NeuroScope. Chosen like the others (ndmanager: Settings → Theme; Klusters and
@@ -1110,7 +1124,7 @@ NeuroScope: Preferences → Appearance), shared by the three programs, stored as
 - The views' own background (Klusters and NeuroScope, *Background color*) stays a setting of its own.
 - `neurosuite::allThemes()` lists the themes; the three pickers are built from it.
 - Docs: the settings tables of `doc/ndmanager/README.md`, `doc/klusters/README.md`, `doc/neuroscope/README.md`.
-- Test: `theme_test` (14 more checks; NEGATIVE CONTROL: Dark after ns3-cold leaves no style sheet and not its colours).
+- Test: `theme_test` (14 more checks; NEGATIVE CONTROL: Dark after ns3-cold leaves no style sheet and not its colors).
 
 
 ## 2026-12-10 — Docs: the Pipeline tab's notes brought up to date with the day's additions
@@ -1258,11 +1272,11 @@ The profile drop-down is off in a round's view.
   with an empty profile still writes nothing and reads the session's `fiber-kit.yaml`.
 
 
-## 2026-12-10 — Pipeline tab: the style sheets name their colours, one palette says what they are
+## 2026-12-10 — Pipeline tab: the style sheets name their colors, one palette says what they are
 
-- Pipeline tab: its style sheets name their colours (`@accent`, `@line`, `@text-caption` ...) and
-  one palette in `pipelinetheme.cpp` says what each is; 21 colours, for 115 of the 154 places a
-  sheet gave a colour. A colour is changed in one place. The look is unchanged: every styled
+- Pipeline tab: its style sheets name their colors (`@accent`, `@line`, `@text-caption` ...) and
+  one palette in `pipelinetheme.cpp` says what each is; 21 colors, for 115 of the 154 places a
+  sheet gave a color. A color is changed in one place. The look is unchanged: every styled
   widget has the sheet it had.
 - The parameter field's style, written out twice in the inspector, has one definition.
 - `ndmanager --pipeline-links FILE ... sheets | colours`: every styled widget with its sheet;
@@ -1285,7 +1299,7 @@ The profile drop-down is off in a round's view.
 
 - Pipeline tab: the inspector (`PipelineInspector`, `pipelineinspector.h/.cpp`, 850 lines) is a
   widget of its own. It shows the selected node and says what was entered; the page, which holds
-  the edit guard, changes the model. No behaviour changes. The page's file is 2550 lines, from
+  the edit guard, changes the model. No behavior changes. The page's file is 2550 lines, from
   4850 before the refactor.
 - `ndmanager --pipeline-links FILE ... flow:<node>.<rows|rounds|base|loop|looprounds|table>=<value>`:
   a run-flow or loop field filled in and entered.
@@ -1299,7 +1313,7 @@ The profile drop-down is off in a round's view.
 - Pipeline tab: the palette (`PipelinePalette`, `pipelinepalette.h/.cpp`) and the console
   (`PipelineConsole`, `pipelineconsole.h/.cpp`) are widgets of their own. The palette says which
   plugin was activated and the page adds the node; the console is given what the run's log
-  gained. No behaviour changes.
+  gained. No behavior changes.
 - `ndmanager --pipeline-links FILE ... add:<plugin type>` (an entry of the palette activated).
 - Test: two checks in `test_pipeline_graph_model.py` (adding from the palette was not covered;
   one is a negative control).
@@ -1308,16 +1322,16 @@ The profile drop-down is off in a round's view.
 ## 2026-12-10 — Pipeline tab: the canvas in files of its own
 
 - Pipeline tab: the canvas (`PipelineCanvas`: drawing, the mouse, zoom; 1100 lines) is in
-  `pipelinecanvas.h/.cpp`. No behaviour changes. The page's file is 3300 lines, from 4850.
+  `pipelinecanvas.h/.cpp`. No behavior changes. The page's file is 3300 lines, from 4850.
 
 
 ## 2026-12-10 — Pipeline tab: the plugin definitions and the theme helpers in files of their own
 
-- Pipeline tab, files of their own (no behaviour changes):
+- Pipeline tab, files of their own (no behavior changes):
   - `pipelinedefs.h/.cpp`: what the tab knows of the plugins — the generated definitions, the
     conditions under which a parameter applies, the parameters that follow an earlier step, the
     profiles, the look of each category. The three generated lists are included there.
-  - `pipelinetheme.h/.cpp`: the mapping of the tab's dark colours to the theme in use.
+  - `pipelinetheme.h/.cpp`: the mapping of the tab's dark colors to the theme in use.
 - The generator's comments in the three `.inc` files name the new file.
 
 
@@ -1327,7 +1341,7 @@ The profile drop-down is off in a round's view.
   watching the run's files, starting and stopping `ndm_start`, reading the log — moved out of
   the Pipeline tab's page into a class without widgets, with one state (idle, running, paused,
   failed, stopped, finished) and the three questions the edit guard asks (`locked`, `partlyRun`,
-  whose run it is). The page shows what it says. No behaviour changes.
+  whose run it is). The page shows what it says. No behavior changes.
 - `ndmanager --pipeline-links FILE ... model` also prints `run=<state>`.
 - Test: the five states in `test_pipeline_run_console.py`.
 
@@ -1378,7 +1392,7 @@ The profile drop-down is off in a round's view.
 - **`PipelineGraph`** (`pipelinegraph.h/.cpp`): the Pipeline tab's nodes, edges and loops now
   belong to a model of their own, which records every edit: `announce()` when the guard has
   passed (the page's `mayEdit()`), `commit()` after the edit, which says whether the plan or only
-  the layout changed and names the step from the difference. No behaviour changes.
+  the layout changed and names the step from the difference. No behavior changes.
 - An edit of the plan made without asking the guard is counted and warned about; the tests hold
   that count at zero, so a new way to edit cannot go around the run lock unnoticed (findings 36
   and 37 of audit 8 were of that kind).
@@ -1466,7 +1480,7 @@ The Pipeline tab runs the pipeline: Run Pipeline, a console, a log, and the runn
 - **Console** under the canvas: what the run prints, as it prints it.
 - **Log**: the same text is kept in `<session>.ndm.<name>.log` beside the pipeline file
   (`<session>.ndm.default.log`), every run added to it, between a line with the time it began and
-  one with the time and exit status it ended with; without colour codes.
+  one with the time and exit status it ended with; without color codes.
 - **The running node** has a bright outline; the stage line and the nodes' marks follow the run.
 - **Stop the run** (the button while a run goes) ends the running step and releases the run's lock.
 - The run is a process of its own: it goes on when ndmanager is closed, and the console of a
@@ -1693,8 +1707,8 @@ each shank's pattern. The library's probe files carry no default.
 Spike Groups page: a **Diff pattern** button fills the *Diff pairs* column
 (`sdiffPairs`) with a ready-made pattern, one expression per channel, each site
 minus the mean of some reference sites: the sites two or more positions away,
-all other sites, the second neighbours (its own column on a staggered shank) or
-the nearest neighbours; **No pattern** empties the cells. It goes to the
+all other sites, the second neighbors (its own column on a staggered shank) or
+the nearest neighbors; **No pattern** empties the cells. It goes to the
 selected groups, or to every group when none is selected (asked first when that
 replaces patterns); a group with too few channels is left as it is.
 `ndmanager --sdiff-pattern KIND N` prints a pattern for `N` channels.
@@ -1716,7 +1730,7 @@ information and from a node's rows box and a loop's table in the Pipeline tab.
 It typed a tab character there, and the keyboard could not leave the box.
 
 
-## 2026-12-10 — ndmanager tables: Tab from a cell's own widget leaves the table by its neighbour
+## 2026-12-10 — ndmanager tables: Tab from a cell's own widget leaves the table by its neighbor
 
 ndmanager: in a plugin's parameter table, Tab from the last row's *Status* menu
 now goes on to the Add, Remove, Move Up and Move Down buttons. It went straight
@@ -1927,7 +1941,7 @@ state recorded it as done **under the new parameters**: the files were from the 
 remade nothing. Seen with the real `ndm_hipass` and `ndm_lfp`; the tests had missed it
 because their stand-in steps never skipped.
 
-Now a step that is run again is told to replace what is there (`NDM_OVERWRITE=1`, honoured
+Now a step that is run again is told to replace what is there (`NDM_OVERWRITE=1`, honored
 by `outputs_exist` in `ndm_functions`, which those steps call):
 
 | Output | When run again |
@@ -2321,7 +2335,7 @@ design only; where a run was, and what to do next, was on the command line.
   the line carries **Release gate** (the same action as the inspector's, without selecting the
   gate first); ⟳ asks again.
 - **A mark per round on each node**: `1 ✓  2 ·` reads "round 1 done, round 2 pending". Glyph
-  and colour, not colour alone: ✓ done, ▶ running, ‖ waiting, › released, · pending, ✕ failed,
+  and color, not color alone: ✓ done, ▶ running, ‖ waiting, › released, · pending, ✕ failed,
   ? missing, ⊘ blocked, ~ stale, Δ changed, ! interrupted. A node whose steps in a round
   differ shows the one that needs attention. The node the run is in, or waits at, is framed.
 - **Tooltip** of a node: its steps with status, signal base and time.
@@ -2501,9 +2515,9 @@ shared by the suite through `neurosuite::Theme`.)
 
 - The tab now takes the theme at start and changes with it while it is open (toolbar,
   palette, canvas, nodes, edges, loop frame, inspector, notice bar).
-- **One set of colours.** The tab's colours stay defined once, as the dark ones. Under the
+- **One set of colors.** The tab's colors stay defined once, as the dark ones. Under the
   light theme each is mapped by one rule (`tc()`: lightness mirrored, hue kept, backgrounds
-  less saturated, mid tones darkened for contrast), in painted colours and in style sheets
+  less saturated, mid tones darkened for contrast), in painted colors and in style sheets
   (`themedSheet()` maps every `#rrggbb`). A category keeps its hue in both themes.
 - Every style sheet is set through `setSheet()`, which keeps the dark sheet on the widget;
   on a palette change that turns the theme, the page restyles all of them, recolours the
@@ -2511,7 +2525,7 @@ shared by the suite through `neurosuite::Theme`.)
   background.
 
 `test_pipeline_designer_roundtrip.py`: the whole-graph check measures against the
-drawing's background colour instead of "bright", so it holds in both themes; negative
+drawing's background color instead of "bright", so it holds in both themes; negative
 control: the same measure inside the drawing finds the graph.
 
 Checked by hand in a window (Xvfb): light at start under *Match system*; Settings → Theme →
@@ -2686,7 +2700,7 @@ pipeline wider than the canvas (the two-round template) was never seen whole.
 - **Fit.** A pipeline file (and a preset) opens with the whole graph on the canvas, zoomed
   out as far as needed and never in beyond 100 %. The fit is kept when the window is resized,
   until the view is moved by hand. **Fit** in the toolbar and the key **F** fit again.
-- **Zoom.** **Ctrl+wheel** zooms about the cursor, **+** / **-** about the centre, 20 % to
+- **Zoom.** **Ctrl+wheel** zooms about the cursor, **+** / **-** about the center, 20 % to
   200 %. The toolbar shows the zoom; a click on it (or **0**) sets 100 %.
 - **Pan.** The wheel pans vertically and **Shift+wheel** horizontally (a horizontal wheel or
   touchpad too). Dragging the background, or right-/middle-dragging, pans as before.
@@ -2717,14 +2731,14 @@ two sorters, assign, gate, then merge above strip. Only positions changed; the p
 same 24 steps.
 
 `test_pipeline_designer_roundtrip.py` checks that no two nodes of the template overlap
-(negative control: a node moved onto its neighbour is found).
+(negative control: a node moved onto its neighbor is found).
 
 </details>
 
 
 ## 2026-12-09 — Docs: outdated names of the cleaned recordings, exit status 12, entry pages and glossary
 
-A review of the documentation for outdated material. The names of the cleaned recordings and the pipeline's behaviour had changed (signal bases, gates, exit codes) while several pages and the steps' own help still described the state before.
+A review of the documentation for outdated material. The names of the cleaned recordings and the pipeline's behavior had changed (signal bases, gates, exit codes) while several pages and the steps' own help still described the state before.
 
 - **EMG-cleaned recording.** `formats/emg.md`, `formats/dat.md` and `ndm_extractemg.md` described only `SESSION-emgclean.dat`. That is the `naming: legacy` name; the default is the signal base `SESSION-e.dat`, and the usual way on is to run the next steps on `SESSION-e`. The pages now say so and keep `inputExtension: emgclean` as the other way.
 - **Spike-cleaned recording.** `workflows/iterative-refinement.md` and the help of `ndm_stripdat`, `ndm_lfp` and `ndm_redetectspikes` (the source of their man pages) named `-spkclean.dat` as the output. It is `SESSION-s1.dat`, or in place on a cleaned recording. The workflow also said `ndm_stripdat` reads only untagged files; with `method` set it reads the sort's files.
@@ -2739,7 +2753,7 @@ How the review was done:
 - every `ndm_*` / `process_*` name in the docs against the scripts, built programs and shell functions (26 left over, all in design notes, the dated plugins roadmap, or stated as removed);
 - every parameter a script reads against its command page and `templates/template.yaml` (none undocumented);
 - each directory's index against its files, and the site navigation;
-- searches for the names and behaviours that changed since November, then the entry pages and workflows read through.
+- searches for the names and behaviors that changed since November, then the entry pages and workflows read through.
 
 Looked at and left: `doc/dev/PLUGINS-ROADMAP.md` says of itself that it is partly stale (reviewed 2026-04); `doc/klusters/` has two audit notes its index does not link; the design notes are dated documents.
 
@@ -3371,7 +3385,7 @@ Internal: `process_subtractspikes` builds the stand-in model of a cluster too sm
 <details>
 <summary>Details</summary>
 
-- The group's average spike still stands in for such a cluster when a neighbour's window is cleaned. The audit flagged this as inconsistent, but leaving the cluster's spikes in the neighbour's window instead measured no better on a synthetic case: fit error 27.6 against 27.2 for a unit spike 16 samples from one, noise 12. The docstring records this.
+- The group's average spike still stands in for such a cluster when a neighbor's window is cleaned. The audit flagged this as inconsistent, but leaving the cluster's spikes in the neighbor's window instead measured no better on a synthetic case: fit error 27.6 against 27.2 for a unit spike 16 samples from one, noise 12. The docstring records this.
 - `ClusterModel.modelled` tells the two kinds apart.
 
 </details>
@@ -3432,7 +3446,7 @@ The `group` column of `ndm_stripdat`'s `.pairs` file is the electrode group's nu
 <details>
 <summary>Details</summary>
 
-- `load_group` marks the later rows of each (time, cluster) pair (`GroupData.duplicate`) and logs their count. The plan, the chunk loop (raw and BOTM modes) and the neighbour cleaning skip them.
+- `load_group` marks the later rows of each (time, cluster) pair (`GroupData.duplicate`) and logs their count. The plan, the chunk loop (raw and BOTM modes) and the neighbor cleaning skip them.
 
 **Checked.** `test_subtractspikes_options.py`, one unit-2 spike of 1,332 ADU listed twice:
 - Model mode leaves 123 ADU (1,427 before).
@@ -3485,8 +3499,8 @@ The `group` column of `ndm_stripdat`'s `.pairs` file is the electrode group's nu
 <details>
 <summary>Details</summary>
 
-- `plan_model_fits`: one fit per spike (its cluster's template after neighbour cleaning and the drift shift, amplitude and sub-sample shift). The chunk loop subtracts the stored windows, and `cleaned_windows` reuses the same fits. The output is the same as before except for one deliberate change, below.
-- A cluster with fewer than `--min-template-spikes` spikes, too few to model, is now subtracted with its stored windows, as `raw` mode does. Before, it was subtracted with the group's average spike, which is not its shape. Its windows are not taken out of a neighbour's cleaned record, because they hold part of that neighbour's spike.
+- `plan_model_fits`: one fit per spike (its cluster's template after neighbor cleaning and the drift shift, amplitude and sub-sample shift). The chunk loop subtracts the stored windows, and `cleaned_windows` reuses the same fits. The output is the same as before except for one deliberate change, below.
+- A cluster with fewer than `--min-template-spikes` spikes, too few to model, is now subtracted with its stored windows, as `raw` mode does. Before, it was subtracted with the group's average spike, which is not its shape. Its windows are not taken out of a neighbor's cleaned record, because they hold part of that neighbor's spike.
 - `--cleaned-spk` (model mode only; any other mode refuses it). `ndm_stripdat` checks the same: `cleanedSpk: yes` needs `subtractionMode: model`.
 - Template, generated designer and parameter tables, `ndm_stripdat.md` (section "Collision-cleaned windows").
 - An amplitude prior was tried and is not in the patch. A per-cluster N(μ, λ²) prior, fitted from the cluster's own spikes, changed nothing measurable: 254 vs 255 troughs at 1,200 ADU on g7, and identical outputs on a synthetic partner-absorption case. A spike's own data pins its amplitude to about ±1 %, while the cluster's spread, and with it the prior, is about ±10 %.
@@ -3509,7 +3523,7 @@ The `group` column of `ndm_stripdat`'s `.pairs` file is the electrode group's nu
 
 ## 2026-12-09 — ndm_stripdat: model mode no longer aborts on a cluster that mostly collides
 
-`process_subtractspikes` (`ndm_stripdat`), `model` mode: a cluster whose spikes mostly overlap other spikes aborted the run with `could not broadcast input array from shape (59,) into shape (239,)`. That is a cluster with fewer than `--min-clean-frac` (30 %) of its spikes free of neighbours, enough spikes for the burst (ISI) model, and more than two clean ones. Its template is then built from all its spikes (the trimmed-mean fallback), but the burst model took only the clean spikes' times beside all spikes' waveforms. Such a cluster is one that collides often. With exactly two clean spikes the single interval was broadcast over all of them instead: no error, but wrong intervals.
+`process_subtractspikes` (`ndm_stripdat`), `model` mode: a cluster whose spikes mostly overlap other spikes aborted the run with `could not broadcast input array from shape (59,) into shape (239,)`. That is a cluster with fewer than `--min-clean-frac` (30 %) of its spikes free of neighbors, enough spikes for the burst (ISI) model, and more than two clean ones. Its template is then built from all its spikes (the trimmed-mean fallback), but the burst model took only the clean spikes' times beside all spikes' waveforms. Such a cluster is one that collides often. With exactly two clean spikes the single interval was broadcast over all of them instead: no error, but wrong intervals.
 
 <details>
 <summary>Details</summary>
@@ -3549,7 +3563,7 @@ The `group` column of `ndm_stripdat`'s `.pairs` file is the electrode group's nu
 <details>
 <summary>Details</summary>
 
-- `fit_scale_and_shift`: joint least squares of `a` and `b`. `a` is clamped to `[SCALE_MIN, SCALE_MAX]`, as the projection was, and the shift to ±0.5 samples. Used in Layer 1 (mean / ISI template) and Layer 2 (PC1 model), after the drift shift and neighbour cleaning.
+- `fit_scale_and_shift`: joint least squares of `a` and `b`. `a` is clamped to `[SCALE_MIN, SCALE_MAX]`, as the projection was, and the shift to ±0.5 samples. Used in Layer 1 (mean / ISI template) and Layer 2 (PC1 model), after the drift shift and neighbor cleaning.
 - The run logs `sub-sample shift on|off`.
 
 **Checked.**
@@ -3845,7 +3859,7 @@ The plugins roadmap gains an entry under "Later / considered" for the GPU code's
 **What changed.**
 - `medianthreshold_hist.h` (new): the bins (one per value |x| can take; -32768 first), `mtValueAtRank`, `mtMediansFromHistograms` (medianOf's middle value, or the mean of the two middle values).
 - `process_medianthreshold_sycl.cpp` / `.h` (new): `syclChannelMedians`, the Metal entry point's twin (frame-aligned chunks copied to the device, `sycl::atomic_ref` counts), and `syclMedianThresholdGpuPresent`. `process_medianthreshold.cpp`: fills `precomputedMedians` from it, as from Metal.
-- `process_medianthreshold_metal_test.cpp` became `process_medianthreshold_gpu_test.cpp`: the same exact-median cases for either GPU path (Metal by default, SYCL with `USE_SYCL`); the Metal test target builds it unchanged in behaviour.
+- `process_medianthreshold_metal_test.cpp` became `process_medianthreshold_gpu_test.cpp`: the same exact-median cases for either GPU path (Metal by default, SYCL with `USE_SYCL`); the Metal test target builds it unchanged in behavior.
 - The host stand-in for SYCL gains `atomic_ref` (`std::atomic_ref` on the host). CMake: the SYCL build, the `process_medianthreshold_syclhost` twin, and `process_medianthreshold_sycl_test`. Docs: `doc/gpu/README.md`, `doc/ndmanager-plugins/README.md`.
 
 **Checked.**
@@ -3864,7 +3878,7 @@ The plugins roadmap gains an entry under "Later / considered" for the GPU code's
 <summary>Details</summary>
 
 **What changed.**
-- `medianfilter_core.h` (new): `mfTile`, the work-item as a plain function (the Metal kernel's algorithm), its sorted window in a device scratch buffer laid out so that neighbouring work-items touch neighbouring shorts.
+- `medianfilter_core.h` (new): `mfTile`, the work-item as a plain function (the Metal kernel's algorithm), its sorted window in a device scratch buffer laid out so that neighboring work-items touch neighboring shorts.
 - `process_medianfilter_sycl.cpp` (new): `syclMedianFilterAvailable` (opens the queue once), `syclMedianFilterChunk` (buffers grow with the largest chunk; a SYCL error returns false and the program continues on the CPU, as before), `syclMedianFilterRelease` (frees them before the SYCL runtime shuts down).
 - `process_medianfilter.cpp`: the SYCL branch; `-v` says which path; `-c` in the usage of a SYCL build. CMake: `ns_gpu_add_sycl` when the compiler is oneAPI's; otherwise, in a test build, the `process_medianfilter_syclhost` twin. Man page, `doc/gpu/README.md`, `doc/ndmanager-plugins/README.md`.
 
@@ -3966,7 +3980,7 @@ Configuring from a plain cmd window or the "Developer Command Prompt for VS 2022
 
 ## 2026-12-07 — style: ndmanager-plugins programs (Python annotations, shell arithmetic and locals)
 
-Style pass over the ndmanager-plugins programs, from the 2026-12-07 audit. Mechanical; no behaviour changes.
+Style pass over the ndmanager-plugins programs, from the 2026-12-07 audit. Mechanical; no behavior changes.
 
 <details>
 <summary>Details</summary>
@@ -3980,11 +3994,11 @@ Style pass over the ndmanager-plugins programs, from the 2026-12-07 audit. Mecha
 - **C++**: braces around a nested `if`/`else` in `process_extractemg` (`-Wdangling-else`; it bound as indented).
 
 **Left as they are, deliberately.**
-- **Python:** %-format strings (UP031), `zip()` without `strict=` (B905: adding it changes behaviour), and the Unicode `×`, `σ`, `−` in docstrings (RUF001–003; they are meant). Also the `scipy` / `sklearn` imports in `process_spikegrouper`, which test availability.
+- **Python:** %-format strings (UP031), `zip()` without `strict=` (B905: adding it changes behavior), and the Unicode `×`, `σ`, `−` in docstrings (RUF001–003; they are meant). Also the `scipy` / `sklearn` imports in `process_spikegrouper`, which test availability.
 - **bash:**
   - the quoting notes (SC2048, SC2068, SC2206, SC2207), since blanks in paths are refused (2026-12-07);
   - `local a= b=` (SC1007, an intended empty value) and `sed` where an expansion would do (SC2001);
-  - the colour constants in `ndm_functions` (a palette for scripts);
+  - the color constants in `ndm_functions` (a palette for scripts);
   - shellcheck's reports that cross files: `order` used as an array in `ndm_hipass` (it is a local of another function), and `program` / `alt_program` set by the caller.
 - **C++:** identical `switch` branches in `process_extractemg_gpu_cpu.cpp` (they differ by build configuration, `#ifdef`); repeated branch bodies in `process_merge` and `process_shadowcluster`, written that way to read with their comments.
 
@@ -4020,9 +4034,9 @@ Style pass over the ndmanager-plugins programs, from the 2026-12-07 audit. Mecha
 
 ---
 
-## 2026-12-07 — process_nlxconvert: the restart window is half the threshold exactly; colours read as bits
+## 2026-12-07 — process_nlxconvert: the restart window is half the threshold exactly; colors read as bits
 
-`process_nlxconvert`: the restart window is half the gap threshold exactly, and the spot colours are read as the single bits they are.
+`process_nlxconvert`: the restart window is half the gap threshold exactly, and the spot colors are read as the single bits they are.
 
 <details>
 <summary>Details</summary>
@@ -4031,9 +4045,9 @@ Style pass over the ndmanager-plugins programs, from the 2026-12-07 audit. Mecha
 - `threshold/2` is integer division on the `int64` timestamps, so an odd threshold lost half a microsecond.
 - `(word & MASK)/MASK` gives 0 or 1 only because each mask is one bit (`customtypes.h`, 2^28–2^30). That is right, but it reads like a loss of precision.
 
-**What changed.** `threshold/2.0` in `isRestart`. In `NVTFile::writeFrame` the colours are `(word & MASK) ? 1.0 : 0.0`, which gives the same values as before.
+**What changed.** `threshold/2.0` in `isRestart`. In `NVTFile::writeFrame` the colors are `(word & MASK) ? 1.0 : 0.0`, which gives the same values as before.
 
-**Checked.** Built; no test covers these converters. The colour values are unchanged by construction. A restart is now matched up to half an odd threshold where it stopped half a microsecond short.
+**Checked.** Built; no test covers these converters. The color values are unchanged by construction. A restart is now matched up to half an odd threshold where it stopped half a microsecond short.
 
 </details>
 
@@ -4207,7 +4221,7 @@ An `sdiffPairs` expression's compiled program can be written only by its parser,
 
 ## 2026-12-07 — cleanup: dead variables, imports and functions in the ndmanager-plugins programs
 
-Dead code found by the 2026-12-07 audit is removed: values computed and never read, imports never used, two functions never called. No behaviour changes.
+Dead code found by the 2026-12-07 audit is removed: values computed and never read, imports never used, two functions never called. No behavior changes.
 
 <details>
 <summary>Details</summary>
@@ -4424,10 +4438,10 @@ Three tokens now stand for a fixed transform, written without the suffixes: `cms
 <details>
 <summary>Details</summary>
 
-**Why.** Re-centring places each detection at the sample where |stderiv| (or, with `recenterMode raw`, the group-referenced raw deflection) summed over the whole group is largest. A spike whose largest deflection is on one channel can be pulled onto a weaker, later deflection that several neighbours share: a footprint split across channels, or an overlapping unit. Klusters' realignment and `ndm_alignspikes` already have a top-channels count; detection did not.
+**Why.** Re-centring places each detection at the sample where |stderiv| (or, with `recenterMode raw`, the group-referenced raw deflection) summed over the whole group is largest. A spike whose largest deflection is on one channel can be pulled onto a weaker, later deflection that several neighbors share: a footprint split across channels, or an overlapping unit. Klusters' realignment and `ndm_alignspikes` already have a top-channels count; detection did not.
 
 **What changed.**
-- `process_extractspikes_stderiv -k N` (0..MAX_CHANNO; default 0). The search collects each channel's term at each candidate sample, ranks the channels by their largest term in the window (ties to the lower index), and maximises the sum over the first N. N = 0 or N ≥ the group's size sums all channels, in the same order as before. It applies to `-C stderiv` and `-C raw`, and the run header prints `topChannels`.
+- `process_extractspikes_stderiv -k N` (0..MAX_CHANNO; default 0). The search collects each channel's term at each candidate sample, ranks the channels by their largest term in the window (ties to the lower index), and maximizes the sum over the first N. N = 0 or N ≥ the group's size sums all channels, in the same order as before. It applies to `-C stderiv` and `-C raw`, and the run header prints `topChannels`.
 - `ndm_detectspikes` reads `recenterTopChannels` and passes `-k`. A non-integer value, or any method other than stderiv, is refused before the engine runs. The run log says "on the N strongest channels".
 - `templates/template.yaml` (a commented parameter and its help); `parametercatalog.inc` regenerated; docs: commands/spike-detection.md (parameter table, the re-centring section).
 
@@ -4566,7 +4580,7 @@ A curation log now stands alone: when it opens it copies the probe geometry out 
 <details>
 <summary>Details</summary>
 
-**Why.** The pair matrices are one column per channel; without the probe a reader cannot tell which columns are neighbours, which shank they are on, or how far apart they are, and a log taken away from its session lost that. And the same pair can look different in the raw, the standardised-derivative, the lag and the super-sampled spaces: a model should see them all.
+**Why.** The pair matrices are one column per channel; without the probe a reader cannot tell which columns are neighbors, which shank they are on, or how far apart they are, and a log taken away from its session lost that. And the same pair can look different in the raw, the standardised-derivative, the lag and the super-sampled spaces: a model should see them all.
 
 **What changed.**
 - New `compute/probesites.{h,cpp}`: each channel of the group placed on its probe from the session YAML `probes:` section and the `.probe` files (next to the session, else under `probeLibraryPath`), following `channelMap.map` and `count_per_shank`; each probe copied whole (resolved sites and the `probeFile` node as JSON) with its sha256.
@@ -4803,7 +4817,7 @@ The Windows build failed on two bare `#pragma omp simd` in the bands method (C76
 
 **Why.** The Windows build failed: `process_extractemg_bands.cpp(151)` and `(722)`, `error C7660: 'simd': requires '-openmp:experimental'`. MSVC's `/openmp` is OpenMP 2.0 and refuses `#pragma omp simd`; the two loops of the `bands` method (ns-0244) had it bare.
 
-**Changes.** Both pragmas are compiled only when the compiler is not MSVC (`#if !defined(_MSC_VER) || defined(__clang__)`), the guard `spectralengine.cpp` already uses for the same error. With MSVC the two loops are left to its vectoriser; GCC, Clang and clang-cl compile what they compiled before. No `omp simd` in the tree is unguarded now.
+**Changes.** Both pragmas are compiled only when the compiler is not MSVC (`#if !defined(_MSC_VER) || defined(__clang__)`), the guard `spectralengine.cpp` already uses for the same error. With MSVC the two loops are left to its vectorizer; GCC, Clang and clang-cl compile what they compiled before. No `omp simd` in the tree is unguarded now.
 
 **Tested.** Linux, GCC: `process_extractemg` builds and the six `ndm_test_extractemg_*` ctests pass (the code GCC sees is unchanged).
 
@@ -4872,7 +4886,7 @@ A space whose features were computed at other spike times than the session's is 
 **Changes.**
 - New `KlustersDoc::checkSpikeTimes()`: each usable space's time column is compared with the session's times, and the session's times with the live `.res`. `spikesBehind(method)` and `cluSpaceBehindRes()` give the counts. It runs when a group is opened and after every switch, sync, save, realign and nudge; a verdict is kept per file version and spike-times generation, so a run in which nothing changed compares nothing. A super-sampled space, which is not held in memory until shown, is checked when it is picked.
 - The Space box marks a space that is behind — `standard  (behind)` — with the number of spikes in its tooltip; the status bar and the log name the spaces behind when the group opens (`announceSpacesBehind`).
-- **Picking a space that is behind syncs it first**, whatever *Sync a feature space … when switching to it* says, and the status bar says so. Save writes the synced files. With the follow switched off this is new behaviour: a space left behind by a realign used to be shown as it was.
+- **Picking a space that is behind syncs it first**, whatever *Sync a feature space … when switching to it* says, and the status bar says so. Save writes the synced files. With the follow switched off this is new behavior: a space left behind by a realign used to be shown as it was.
 - The `.clu`'s own space behind the `.res` is marked `(.clu, behind the .res)` and named in the status bar. The session's times are then that space's old ones, so nothing is synced to them: picking another space shows it as it is, and Sync Feature Spaces refuses with a box that says why.
 - Self-test harness: `{"show": m, "byUser": true}` (picked in the Space box), `{"syncSpaces": true}`, and `behind` and `spaceBox` in the dump.
 
@@ -5234,9 +5248,9 @@ Three missing override specifiers and two variables unused in a release or CPU b
 <details>
 <summary>Details</summary>
 
-**Why.** The Clang 18 build (ThreadSanitizer, ns-0232) shows warnings GCC does not: `paintEvent` in `TraceView` and `setSize` / `calculateMean` in `WaveformData` override virtuals without `override` while their neighbours have it (`-Winconsistent-missing-override`), `isMonotone` in `proxy_isi.cpp` is used only inside an `assert` (unused in a release build), and `nWritten` in `KK_timeshift.cpp` is read only by the GPU upload (set but unused in a CPU build).
+**Why.** The Clang 18 build (ThreadSanitizer, ns-0232) shows warnings GCC does not: `paintEvent` in `TraceView` and `setSize` / `calculateMean` in `WaveformData` override virtuals without `override` while their neighbors have it (`-Winconsistent-missing-override`), `isMonotone` in `proxy_isi.cpp` is used only inside an `assert` (unused in a release build), and `nWritten` in `KK_timeshift.cpp` is read only by the GPU upload (set but unused in a CPU build).
 
-**Changes**: `override` on the three; `[[maybe_unused]]` on `isMonotone` and `nWritten`, with a word on why. No behaviour changes.
+**Changes**: `override` on the three; `[[maybe_unused]]` on `isMonotone` and `nWritten`, with a word on why. No behavior changes.
 
 **Tested.** Clang 18: the warnings are gone (the TUs that showed them rebuilt). GCC 13 release: no warnings in the changed files.
 
@@ -5251,7 +5265,7 @@ KiloKlustaKwik, process_aomconvert and process_resample build with -fno-finite-m
 <details>
 <summary>Details</summary>
 
-**Why.** `-ffast-math` includes `-ffinite-math-only`: the compiler may assume no value is NaN or infinite. GCC and Clang then fold `std::isfinite(x)` to true and `std::isnan(x)` / `std::isinf(x)` to false, so every guard written with them is compiled away, and using `INFINITY` as a sentinel is undefined (Clang 18 warns at about 90 places in KiloKlustaKwik, `-Wnan-infinity-disabled`). KiloKlustaKwik's numeric core gets `-ffast-math` through `ns_fast_math` and relies on such guards in dozens of places. Examples: a NaN log-likelihood is clamped before the score (`KK_chunked.cpp`), an infinite ISI means "no neighbour" (`proxy_isi.cpp`, `adapt_model.cpp`), and non-finite quality values are skipped (`KK_quality.cpp`). Checked:
+**Why.** `-ffast-math` includes `-ffinite-math-only`: the compiler may assume no value is NaN or infinite. GCC and Clang then fold `std::isfinite(x)` to true and `std::isnan(x)` / `std::isinf(x)` to false, so every guard written with them is compiled away, and using `INFINITY` as a sentinel is undefined (Clang 18 warns at about 90 places in KiloKlustaKwik, `-Wnan-infinity-disabled`). KiloKlustaKwik's numeric core gets `-ffast-math` through `ns_fast_math` and relies on such guards in dozens of places. Examples: a NaN log-likelihood is clamped before the score (`KK_chunked.cpp`), an infinite ISI means "no neighbor" (`proxy_isi.cpp`, `adapt_model.cpp`), and non-finite quality values are skipped (`KK_quality.cpp`). Checked:
 - a test program: with `-O3 -ffast-math`, `std::isfinite(inf)` and `std::isfinite(nan)` return 1, with GCC 13 and with Clang 18;
 - `KK_chunked.cpp` compiled as the release build does: the clamp's constant (`1e15f`) is not in the code at all; with `-fno-finite-math-only` it is;
 - infinities do occur: the E-step takes the log of a zero cluster weight on real data (trapped with `FE_DIVBYZERO` on 20,000 spikes of jg05-20120312 group 8).
@@ -5295,7 +5309,7 @@ Documentation only; every new relative link and anchor resolves.
 <details>
 <summary>Details</summary>
 
-**Why.** There was no way to build or run neurosuite-3 under ThreadSanitizer, and doing it by hand meets four obstacles: the LTO link fails (an instrumented loop the optimizer was told to vectorise is not, and the shared libraries link with `--fatal-warnings`); the shared libraries do not link with Clang's static sanitizer runtime (`--no-undefined`); every program that starts another through `QProcess` (Klusters starting KiloKlustaKwik) aborts in the TSan runtime, `CHECK failed: tsan_rtl.cpp ((!thr->slot)) != (0)`, because QProcess forks with `clone(CLONE_VM | CLONE_VFORK)`; and Qt's internals bury the reports.
+**Why.** There was no way to build or run neurosuite-3 under ThreadSanitizer, and doing it by hand meets four obstacles: the LTO link fails (an instrumented loop the optimizer was told to vectorize is not, and the shared libraries link with `--fatal-warnings`); the shared libraries do not link with Clang's static sanitizer runtime (`--no-undefined`); every program that starts another through `QProcess` (Klusters starting KiloKlustaKwik) aborts in the TSan runtime, `CHECK failed: tsan_rtl.cpp ((!thr->slot)) != (0)`, because QProcess forks with `clone(CLONE_VM | CLONE_VFORK)`; and Qt's internals bury the reports.
 
 **Changes**:
 - `-DNS_TSAN=ON` (CMakeLists.txt, beside `NS_ASAN`, not combinable with it): `-fsanitize=thread`, no IPO, and with Clang `-shared-libsan` and `-Wno-pass-failed`. `-march=native` and `-ffast-math` stay, so the paths tested are the ones that ship (KiloKlustaKwik's clustering differs without `-march=native`).
@@ -5310,14 +5324,14 @@ Documentation only; every new relative link and anchor resolves.
 
 ---
 
-## 2026-12-01 — klusters selftest: a realign is cancelled with a cluster in progress
+## 2026-12-01 — klusters selftest: a realign is canceled with a cluster in progress
 
 The cancelJob self-test step with when: realign waits for the batch's first cluster, so the cancel does not land before the worker runs.
 
 <details>
 <summary>Details</summary>
 
-**Why.** `klusters_selftest_cancel_job` cancels the realign that follows a recluster and checks that it stops after the cluster in progress: fewer clusters realigned than without the cancel, and more than none. The `cancelJob` step with `"when": "realign"` cancelled as soon as the realign became cancellable. The worker's thread starts after that, and a cancel that lands before the worker runs stops it before any cluster: "0 of 8 realigned". That happened in 3 of 5 runs of a ThreadSanitizer build, where a thread starts slowly; the release build passed. What the cancel does was right in both cases: with no cluster in progress, none is finished.
+**Why.** `klusters_selftest_cancel_job` cancels the realign that follows a recluster and checks that it stops after the cluster in progress: fewer clusters realigned than without the cancel, and more than none. The `cancelJob` step with `"when": "realign"` canceled as soon as the realign became cancellable. The worker's thread starts after that, and a cancel that lands before the worker runs stops it before any cluster: "0 of 8 realigned". That happened in 3 of 5 runs of a ThreadSanitizer build, where a thread starts slowly; the release build passed. What the cancel does was right in both cases: with no cluster in progress, none is finished.
 
 **Changes** (`app/klusters_selftest.cpp`, the `cancelJob` step): with `"when": "realign"`, the step also waits (within the same 60 s) until the batch's first cluster is done, so the cancel lands with a cluster in progress, as the test means. Other `when` values and the plain `cancelJob` are unchanged.
 
@@ -5423,7 +5437,7 @@ activeBackend() keeps the detected backend in a function-local static instead of
 
 **Why.** `activeBackend()` (`compute/groupingassistant_gpu_dispatch.cpp`) detected the GPU backend on first use, into two plain globals, `g_backend` and `g_detected`. The matrix jobs call it from the pool threads, and the first few jobs of a session all found it unset and wrote both at once: ThreadSanitizer reported it 46 times in one self-test run. The value written was the same, but the reads were unordered.
 
-**Changes**: one function-local `static const`, initialised once by whichever thread asks first (thread-safe since C++11). Detection is unchanged.
+**Changes**: one function-local `static const`, initialized once by whichever thread asks first (thread-safe since C++11). Detection is unchanged.
 
 **Tested.** The report is gone from the later full TSan runs. TSan build of the whole series (`-DNS_TSAN=ON`, Clang 18, Qt 6.4.2): `scripts/tsan/run-ctest.sh`, 221 of 221 tests pass, no report in our code, none elsewhere, no runtime failure. Release build of the whole series (GCC 13): no warnings; ctest 221 of 221 pass.
 
@@ -5464,7 +5478,7 @@ A ThreadSanitizer build of Klusters no longer reports Qt's own ordering of jobs,
 - `watchEventDelivery(app)`, called in `main`: an application event filter receives each posted event, and takes that lock before each queued call, as it is delivered.
 - `KlustersJobPool::start` runs a job inside a shim that receives the job's inputs and publishes its work to `drain()`; the PCA-tree pool's job is stated the same way.
 
-Behaviour is unchanged: outside a TSan build every function is empty and `start` hands the job to the pool as before.
+Behavior is unchanged: outside a TSan build every function is empty and `start` hands the job to the pool as before.
 
 **Tested.** Before: the Klusters self-tests alone gave about 11,400 TSan reports, nearly all Qt's internals and the jobs' inputs and events. With this patch and the run's options (ns-0232), the reports left are the races the next patches fix. TSan build of the whole series (`-DNS_TSAN=ON`, Clang 18, Qt 6.4.2): `scripts/tsan/run-ctest.sh`, 221 of 221 tests pass, no report in our code, none elsewhere, no runtime failure. Release build of the whole series (GCC 13): no warnings; ctest 221 of 221 pass. Not tested: macOS, Windows (the functions are empty there; compiled on Linux only). That the queued-call lock cannot deadlock was checked by reading: it is held only for an emit, which never waits on the GUI thread.
 
@@ -5543,13 +5557,13 @@ build's flags.
 
 ## 2026-12-01 — build: the -Wall -Wextra warnings other than shadowing and unused parameters
 
-Initializer order, exceptions caught by value, signed/unsigned comparisons, unused variables, misleading indentation and missing parentheses: each warning removed without a change of behaviour.
+Initializer order, exceptions caught by value, signed/unsigned comparisons, unused variables, misleading indentation and missing parentheses: each warning removed without a change of behavior.
 
 <details>
 <summary>Details</summary>
 
 The warnings of a `-Wall -Wextra -Wshadow` build other than `-Wshadow`, `-Wunused-parameter` and
-`-Woverloaded-virtual` (the previous entry), each removed without a change of behaviour:
+`-Woverloaded-virtual` (the previous entry), each removed without a change of behavior:
 - `-Wreorder` (25): member initializer lists in declaration order (clang's fix-its) — Klusters'
   `KlustersApp`, `Data::Correlation`, the drift, error and residual matrix views, NDManager's
   main window, two `process_smrconvert` classes.  Members are initialized in declaration order
@@ -5574,9 +5588,9 @@ build and the full ctest.
 
 ---
 
-## 2026-12-01 — NeuroScope: providers and colours override, not hide
+## 2026-12-01 — NeuroScope: providers and colors override, not hide
 
-Three `ClusterColors` functions and two providers' `requestData` hid their base's virtuals instead of overriding them; the colour wrappers are gone and the providers override with the base's signature.
+Three `ClusterColors` functions and two providers' `requestData` hid their base's virtuals instead of overriding them; the color wrappers are gone and the providers override with the base's signature.
 
 <details>
 <summary>Details</summary>
@@ -5655,7 +5669,7 @@ give the same thresholds.
 
 ---
 
-## 2026-12-01 — NeuroScope: a copy of the cluster colours holds them
+## 2026-12-01 — NeuroScope: a copy of the cluster colors holds them
 
 `ClusterColors`' copy constructor built and dropped a temporary, so a copy came out empty; it copies its base now.  Nothing copies one today.
 
@@ -5664,14 +5678,14 @@ give the same thresholds.
 
 **Problem.** NeuroScope's `ClusterColors` copy constructor wrote
 `ItemColors(dynamic_cast<const ItemColors&>(origin));` in its body: that builds a temporary
-`ItemColors` and drops it, and the base of the copy was default-constructed — an empty colour
+`ItemColors` and drops it, and the base of the copy was default-constructed — an empty color
 list.  Nothing in NeuroScope copies a `ClusterColors` today (the constructor is `explicit` and
 unused), so no user saw it; GCC's `-Wextra` ("base class should be explicitly initialized in the
 copy constructor") found it.
 
 **Change.** The base is copied in the initializer list (`ItemColors(origin)`, a deep copy).
 
-**Tests.** `neuroscope_test_cluster_colors` (new): the copy holds the original's ids and colours,
+**Tests.** `neuroscope_test_cluster_colors` (new): the copy holds the original's ids and colors,
 and changing it leaves the original; NEGATIVE CONTROL: the original holds what was appended.  2 of
 3 checks fail with the old constructor.
 
@@ -5879,25 +5893,25 @@ Three statements the audit found out of date: the build is not warning-free unde
 
 ---
 
-## 2026-12-01 — klusters: one rule for a cluster's colour
+## 2026-12-01 — klusters: one rule for a cluster's color
 
-The colour a new cluster gets was spelt out at 16 places in three ways; it is now `clustercolor.h`, and no colour changes.
+The color a new cluster gets was spelt out at 16 places in three ways; it is now `clustercolor.h`, and no color changes.
 
 <details>
 <summary>Details</summary>
 
-**Problem.** The colour of a new cluster, `hue = 10 * ((7 * id) mod 36)` at saturation 200 and
-value 255, with cluster 1 grey, was written out at each place a cluster is made — opening a
+**Problem.** The color of a new cluster, `hue = 10 * ((7 * id) mod 36)` at saturation 200 and
+value 255, with cluster 1 gray, was written out at each place a cluster is made — opening a
 clustering, a split, a merge, a recluster, a watershed or dip split, the child layer — 13 times in
-three spellings (double `fmod`, float `fmod`, integer `%`), and the grey 6 times.  A change to
+three spellings (double `fmod`, float `fmod`, integer `%`), and the gray 6 times.  A change to
 the scheme had to find every copy.
 
 **Change.** `data/clustercolor.h`: `clusterHue(id)`, `clusterHueColor(id)`,
-`noiseClusterColor()` and `defaultClusterColor(id)` (grey for 1, the hue otherwise).  The 16
-places call them (7 files; 23 lines in place of 40).  No colour changes.
+`noiseClusterColor()` and `defaultClusterColor(id)` (gray for 1, the hue otherwise).  The 16
+places call them (7 files; 23 lines in place of 40).  No color changes.
 
 **Tests.** `klusters_test_clustercolor` (new): for every id from 0 to 200000 the helpers give the
-colour of each of the three old spellings, and the opened clustering's grey for 1; NEGATIVE
+color of each of the three old spellings, and the opened clustering's gray for 1; NEGATIVE
 CONTROL: ids 5 and 6 differ.
 
 </details>
@@ -5942,9 +5956,9 @@ snapshot tests pass; the full ctest ran with the series.
 
 ---
 
-## 2026-12-01 — libklustersshared: a colour list asked about an entry it does not hold
+## 2026-12-01 — libklustersshared: a color list asked about an entry it does not hold
 
-Setting the colour, or the changed mark, of an item id a colour list does not hold dereferenced a null, and an index past the list read out of range; with no entry they now do nothing.
+Setting the color, or the changed mark, of an item id a color list does not hold dereferenced a null, and an index past the list read out of range; with no entry they now do nothing.
 
 <details>
 <summary>Details</summary>
@@ -5960,7 +5974,7 @@ not held or an index out of range; the four functions use it.  With no entry, `s
 black.
 
 **Tests.** `klustersshared_colors_test`: an id or index not there is not changed, setting it leaves
-the list as it was, its colour is black; NEGATIVE CONTROL: the same calls on an id that is there
+the list as it was, its color is black; NEGATIVE CONTROL: the same calls on an id that is there
 act on it.  The test crashes (segmentation fault) with the old code.
 
 </details>
@@ -5975,7 +5989,7 @@ A session that asked for the trajectory on the video background, without its pos
 <summary>Details</summary>
 
 **Problem.** `NeuroscopeDoc::transformBackgroundImage` looked for the open position file's
-provider to draw the trajectory on the video background, into a pointer it never initialised.
+provider to draw the trajectory on the video background, into a pointer it never initialized.
 When the session asks for the trajectory (`drawPositionsOnBackground`, read from the session
 file) but no position file is open (the file is missing, or was closed), the loop found nothing
 and the pointer was read uninitialised: a crash, or a draw from whatever the stack held.  Found by
@@ -6560,7 +6574,7 @@ The last XML paths in the scripts go: `ndm_start` takes YAML templates only, `nd
 **Changed**
 
 - `ndm_start`: the template is `.yaml` or `.yml`; a template that is only `NAME.xml` exits 1 with `ndm xml2yaml NAME.xml`. The XML branches (program list, graph root, the `<date>` edit) are gone.
-- `ndm_recolorchannels` edits the session YAML (it edited XML files only): `color`, `anatomyColor` and `spikeColor` of each channel's `neuroscope: channels: colors:` entry. Only those values change; comments, order and layout stay. `SESSION` alone finds `SESSION.yaml` / `.yml`; a channel without an entry is reported; a bad `-c`, an XML file or a file without the colours list exits 1 unchanged.
+- `ndm_recolorchannels` edits the session YAML (it edited XML files only): `color`, `anatomyColor` and `spikeColor` of each channel's `neuroscope: channels: colors:` entry. Only those values change; comments, order and layout stay. `SESSION` alone finds `SESSION.yaml` / `.yml`; a channel without an entry is reported; a bad `-c`, an XML file or a file without the colors list exits 1 unchanged.
 - `ndm_clean`: the flag `xml` is renamed `parameterFiles` (`xml` is still read). It deletes the per-session `.yaml` / `.yml`; a legacy `.xml` is left alone, since neurosuite-3 neither reads nor writes one.
 - `ndm_concatenate` refuses a session that is only `SESSION.xml`, as the other steps do. `ndm_stripdat` no longer tries `SESSION.xml` as YAML. `ndm_subcluster_unmatched` no longer cleans a sandbox `.xml`. `process_renameevents_SPWR` / `_TMaze` take `SESSION`. The `ndm` shell completion offers `.yaml` / `.yml` sessions only.
 - Klusters' recluster sub-session copies `SESSION.yaml` / `.yml`, not a `SESSION.xml`. ndmanager no longer treats `.xml` as a parameter-file extension when it names the session's probe and pipeline files.
@@ -6572,7 +6586,7 @@ The last XML paths in the scripts go: `ndm_start` takes YAML templates only, `nd
 
 **Docs:** `ndm_start.md` and its docbook, `channel-manipulation.md` (`ndm_recolorchannels`) and its docbook, `ndm_clean.md`, `ndm_stripdat.md`, the commands index, `PLUGIN_API.md` §3b; the comments in `ndm_hipass`, `ndm_redetectspikes`, `ndm_spikegrouper` and others that named XML.
 
-**Tests:** `test_recolorchannels.sh` — block and flow entries recoloured with nothing else changed (byte comparison), a missing channel; NEGATIVE CONTROLS: an XML file, three bad `-c`, no colours list, each exit 1 with the file unchanged. `test_start_clean_yaml.sh` — `ndm_start` dates the folder's YAML, a re-run does not warn, an XML template is refused; NEGATIVE CONTROL: an edited folder YAML warns; `ndm_clean` deletes per-session YAMLs, keeps `SESSION.yaml` and the `.xml` files; `parameterFiles: false` and `xml: false` keep them. On the previous tree the re-run, the refusal and the clean checks fail.
+**Tests:** `test_recolorchannels.sh` — block and flow entries recoloured with nothing else changed (byte comparison), a missing channel; NEGATIVE CONTROLS: an XML file, three bad `-c`, no colors list, each exit 1 with the file unchanged. `test_start_clean_yaml.sh` — `ndm_start` dates the folder's YAML, a re-run does not warn, an XML template is refused; NEGATIVE CONTROL: an edited folder YAML warns; `ndm_clean` deletes per-session YAMLs, keeps `SESSION.yaml` and the `.xml` files; `parameterFiles: false` and `xml: false` keep them. On the previous tree the re-run, the refusal and the clean checks fail.
 
 </details>
 
@@ -6650,9 +6664,9 @@ XML parameter files are retired; the XML readers and writers that were no longer
 - `src/ndmanager-plugins/descriptions/`: 40 XML program descriptions, installed to `share/ndmanager/descriptions` but read by nothing. NDManager reads only YAML descriptions, and a step's parameters come from its template block.
 - `scripts/ndm_xml2yaml`: an older, uninstalled copy of the converter. The installed one in `src/ndmanager-plugins/scripts` stays, as the way to convert an XML session.
 
-**Docs:** the comments and pages that named these files no longer do: `ARCHITECTURE.md` §5, `ROADMAP.md`, `RECIPES.md`, the Klusters organisation audit and `PLUGIN_API.md`. The packaging tally script `src/ndmanager-plugins/check` no longer counts descriptions.
+**Docs:** the comments and pages that named these files no longer do: `ARCHITECTURE.md` §5, `ROADMAP.md`, `RECIPES.md`, the Klusters organization audit and `PLUGIN_API.md`. The packaging tally script `src/ndmanager-plugins/check` no longer counts descriptions.
 
-No behaviour change: nothing removed was built, installed for use, or read. The build and the test suite are as before.
+No behavior change: nothing removed was built, installed for use, or read. The build and the test suite are as before.
 
 </details>
 
@@ -6890,7 +6904,7 @@ The session YAML that `process_aomconvert` creates says `databank: {layout: unit
 
 ---
 
-## 2026-11-28 — ndm steps: collision decomposition and localisation in the units databank layout
+## 2026-11-28 — ndm steps: collision decomposition and localization in the units databank layout
 
 `ndm_decomposecollisions` and `ndm_localise` read and write each group's files in its directory.
 
@@ -7160,7 +7174,7 @@ A session YAML can say which directory structure its files are in: `databank: {l
 
 ## 2026-11-27 — ndmanager: the installed templates in the layout the reader reads
 
-File > Use Template opened sessions whose channel groups held no channels and whose channels had no colours: the templates were in an older layout.
+File > Use Template opened sessions whose channel groups held no channels and whose channels had no colors: the templates were in an older layout.
 
 <details>
 <summary>Details</summary>
@@ -7170,17 +7184,17 @@ that ndmanager installs for File > Use Template were in an older layout than `Pa
 reads: anatomical groups as bare lists of `{channel, skip}` (the reader wants
 `channels: [{id, skip}]`) and NeuroScope's channel display as one list of `{channel, color, ...,
 defaultOffset}` (the reader wants `channels: {colors: [...], offsets: [...]}`).  Read back, every
-template had the right number of anatomical groups but no channel in them, and no channel colour or
+template had the right number of anatomical groups but no channel in them, and no channel color or
 offset.
 
 **Now.**  Those two sections are rewritten in the reader's layout, same channels, skip flags,
-colours and offsets; nothing else in the files changes (checked section by section when they were
+colors and offsets; nothing else in the files changes (checked section by section when they were
 converted).
 
 **Test.**  `klustersshared_ndmtemplates_test` reads every template through `ParameterYamlReader`
 and checks what its name says: N anatomical and N spike groups of 4 or 8 consecutive channels, the
-rate, a colour and an offset for every channel.  NEGATIVE CONTROL: on the templates before this
-change, all 16 fail (groups without channels, 0 colours, 0 offsets).  Not tested: ndmanager's GUI
+rate, a color and an offset for every channel.  NEGATIVE CONTROL: on the templates before this
+change, all 16 fail (groups without channels, 0 colors, 0 offsets).  Not tested: ndmanager's GUI
 opening one (File > Use Template).
 
 </details>
@@ -7201,7 +7215,7 @@ Fractional rates and voltage ranges were silently turned into 0 or a default; fi
   fractional `lfpSamplingRate` `~`, a fractional `voltageRange` (`2.5`) or `amplification` the
   default (20, 1000) -- silently.  ndmanager writes all of these as doubles.
 - `<file>` entries without an extension were written as `extension: ~` (NeuroScope's own `.xml` lists
-  one, empty, per channel colour slot: 14 in each CRCNS hc-1 file); a `<channelMapping>` was dropped.
+  one, empty, per channel color slot: 14 in each CRCNS hc-1 file); a `<channelMapping>` was dropped.
 - Empty program values, parameter lists and help were written as `~`, where ndmanager leaves the key
   out.
 - No `generalInfo` was written when the XML had none.
@@ -7229,14 +7243,14 @@ A spike that would move past the spike of the row before or after it has slipped
 
 **The rule.**  The `.res` is in time order, and a realign or a nudge moves times, never rows: so a
 spike may move only as far as the spikes of the rows on either side of it.  One that would pass a
-neighbour has slipped -- the alignment locked onto another unit's spike colliding with it -- and is
-left where it was.  Before, "a spike's new time may pass a neighbouring spike's" was accepted, and
+neighbor has slipped -- the alignment locked onto another unit's spike colliding with it -- and is
+left where it was.  Before, "a spike's new time may pass a neighboring spike's" was accepted, and
 the 0312 group 8 `.res` held 89 inversions after earlier realigns (pipeline audit M1).
 
 **Where.**  `document/resorder.h` (header-only): `resorder::keepInOrder(res, rows, oldTs, newTs)`
 puts back, until none is left, every moved spike whose new time is before the row before it or after
-the row after it -- each neighbour at the time it ends at, a neighbour that also moves included.  A
-neighbour the spike was already out of order with (a `.res` written before) does not hold it back.
+the row after it -- each neighbor at the time it ends at, a neighbor that also moves included.  A
+neighbor the spike was already out of order with (a `.res` written before) does not hold it back.
 - **Realign** (`realignNewTimes`): the session's times are read from the working `.res`
   (`readResAuto`); a spike put back gets its shift and phase undone, so `realignPlanRows` keeps its
   stored window.  The log: "NOTE: N spike(s) would have moved past the spike of the row before or
@@ -7252,12 +7266,12 @@ inversions until **Sort Spikes by Time**.
 
 **Tests.**  `klusters_test_resorder` (10 checks of the rule).  `test_realign_res_order.py`, on
 session.py's two units on one grid of times, .res jittered by +-2: NEGATIVE CONTROL, the unit-2 rows
-whose true peak is past a neighbour exist and moved there the `.res` would be out of order; the
+whose true peak is past a neighbor exist and moved there the `.res` would be out of order; the
 realign of cluster 2 (saved) moves only cluster 2, the `.res` is in order, such rows stay where they
 were and the log says so.  A nudge of cluster 2 by +6: NEGATIVE CONTROL, all of it moved would be out
 of order; the `.res` after it is in order and the spikes left are the ones it counts.
 
-Three tests read the old behaviour and are changed: `test_collision_rows` (the saved `.spk` is
+Three tests read the old behavior and are changed: `test_collision_rows` (the saved `.spk` is
 compared with the cut at the saved `.res`, not at the times five nudges would give every spike; the
 saved times are checked to be at most that far, most all the way, and in order),
 `test_realign_in_shown_space` (the nudge of
@@ -7638,7 +7652,7 @@ A residual spike added as a row is not a window of the recording; the `.spkx` ke
   `.spkx` holds such rows' records over a wider window: the `.spk` window and `margin` samples
   either side, in the `.spk`'s own space. A row moved by up to `margin` samples is cut from it.
 - **Layout.** 32-byte header (`SPX\x01`; nRows, nSamples, nChannels, nSpikes, group, margin,
-  flags), then per row the `.spk` row (ascending), the time the record is centred on, the row it
+  flags), then per row the `.spk` row (ascending), the time the record is centered on, the row it
   was made from; then the records, `nSamples + 2·margin` samples each. One file per `.spk`
   method and stage.
 - `neurofileio::readSpkx` / `writeSpkx` / `spkxFind` / `spkxCut`; `formats/spkx.md`. Nothing
@@ -7861,7 +7875,7 @@ The `.spkr` of a method that was not shown stayed as an earlier Save left it, be
   space no longer described the same rows.
 - **Now** a Save writes the `.spkr` of every `.spk` method the recording can be cut in: the
   shown space's rows, offsets, classes, kinds and twins, each method's own windows (cut again
-  with the same neighbours and displacement — the records the `.fetr` of that method's spaces
+  with the same neighbors and displacement — the records the `.fetr` of that method's spaces
   are projected from). A `.spkr` of the stage in a method no record can be made in (no
   recording, a super-sampled method) is removed; another stage's or group's is left.
 - The set of rows is the shown space's. Which partners are fitted depends on the waveforms the
@@ -7914,7 +7928,7 @@ Save writes, beside the `.spkr`, a `.fetr` for every feature space: the residual
   that space's `.pca`, the columns the basis does not give from the row's own `.fet` row, the
   residual spike's time (row time + offset) last.
 - **A space over another `.spk` method** gets the record cut again from the recording in that
-  method — same neighbours, same displacement. Without a recording only the spaces over the
+  method — same neighbors, same displacement. Without a recording only the spaces over the
   shown waveforms get a `.fetr`.
 - **No `.fetr`** for a space with no basis, a super-sampled one, or one whose basis does not fit;
   a file left there from before is removed. With no residual left the files are written empty,
@@ -7925,7 +7939,7 @@ Save writes, beside the `.spkr`, a `.fetr` for every feature space: the residual
 - **Checked** in `test_collision_residuals.py` with three spaces: a `.fetr` for the two with a
   basis and none for the third; rows are the `.spkr`'s; values equal the projection of the
   `.spkr` records through each basis; times; the carried column; 39 of 39 planted residuals lie
-  nearer the partner's cluster centre than the row's own; empty after the marks are removed;
+  nearer the partner's cluster center than the row's own; empty after the marks are removed;
   written without a recording. `test_time_sort_collision_files.py`: removed by the sort.
   **Not checked:** a space over a second `.spk` method (the recut path), a lag or stderiv
   space, the cost at Save on a real session.
@@ -8012,7 +8026,7 @@ The partners' spikes that collision rows hold and no row of their own — the se
   alignment lies within 6 samples of any row or of another new spike of the same partner, one
   whose class has no cluster. The confirmation counts each.
 - `KlustersDoc::alignedResidualSpikes` (the spikes), `KlustersApp::writeResidualStage` (the
-  files); the residual code's window cutting and neighbour choice are shared with the display
+  files); the residual code's window cutting and neighbor choice are shared with the display
   (`cutWindows`, `targetLessMedian`, `residualNeighbours`). A record made from the `.spk` is
   now made again once a recording is there.
 - **Checked** by `test_residual_spikes.py` on planted spikes: one new row per marked planted
@@ -8086,7 +8100,7 @@ Not tested end to end: there is no self-test of the decollide commit, and none w
 
 ## 2026-11-26 — Klusters: Remove Duplicate Spikes
 
-Rows of a cluster closer in time than a neuron fires twice are one spike held more than once. A new action finds them and moves all but one of each to the artefact cluster.
+Rows of a cluster closer in time than a neuron fires twice are one spike held more than once. A new action finds them and moves all but one of each to the artifact cluster.
 
 <details>
 <summary>Details</summary>
@@ -8098,7 +8112,7 @@ clusters or, in the child view, the selected children.
   cluster within 0.2 ms of the first of their run are one spike held more than once. Of each run
   the row most like the cluster's template around it is kept (mean of up to 300 rows nearest in
   time, the runs' own left out), the lowest row on a tie.
-- **Apply**: after a confirmation the rows too many go to the artefact cluster through
+- **Apply**: after a confirmation the rows too many go to the artifact cluster through
   `deleteArtifact` — an ordinary edit, undoable, in either scope.
 - **Counted, not touched**: rows that near in time in two different clusters, by pair of clusters.
 
@@ -8123,7 +8137,7 @@ Not tested: apply on the real group; the child-scope apply.
 
 ## 2026-11-26 — Klusters: the residual of a collision row, shown and saved as .spkr
 
-A waveform-view toggle draws each collision row as its partner's spike: re-cut from the recording around the partner, the row's own unit (the median of its neighbours in time and waveform) subtracted. Each says whether the spike is a row already.
+A waveform-view toggle draws each collision row as its partner's spike: re-cut from the recording around the partner, the row's own unit (the median of its neighbors in time and waveform) subtracted. Each says whether the spike is a row already.
 
 <details>
 <summary>Details</summary>
@@ -8132,9 +8146,9 @@ A waveform-view toggle draws each collision row as its partner's spike: re-cut f
 with a fitted partner is drawn as the partner's spike; every other row as it is.
 
 - **The record** (`KlustersDoc::rebuildResiduals`, `klustersdoc_residuals.cpp`): the window the
-  recording holds centred on the partner (row time + fitted lag), cut in the `.spk`'s own domain
-  (`spikeCutSpecFor`, `extractSpikeWindows`), less the median of the row's neighbours' windows cut
-  at the same displacement. Neighbours: of the 400 clean spikes of the row's cluster nearest in
+  recording holds centered on the partner (row time + fitted lag), cut in the `.spk`'s own domain
+  (`spikeCutSpecFor`, `extractSpikeWindows`), less the median of the row's neighbors' windows cut
+  at the same displacement. Neighbors: of the 400 clean spikes of the row's cluster nearest in
   time, the 50 nearest in waveform to the row's corrected record. Not detrended.
 - **Duplicates** (`residualtwins.h`): each record is *recovered*, *detected* (a row lies within 6
   samples of the residual's time; the partner's own by preference) or *repeated* (another
@@ -8180,10 +8194,10 @@ A new sparse file beside the .spkc: where the .spkc holds a collision row less i
 `neurofileio::SpkrFile`, `readSpkr`, `writeSpkr`, `spkrFind`; `formats/spkr.md`.
 
 The `.spkc` holds a collision row with the partner taken out (the own spike). The `.spkr` holds the
-partner's spike: a window re-cut from the recording centred on the partner, less the own unit's
+partner's spike: a window re-cut from the recording centered on the partner, less the own unit's
 waveform as it lies there. The layout is the `.spkc`'s with its own magic (`SPR\x01`) and two
-tables of one int32 a row: the offset from the row's `.res` time to the record's centre, and the
-`.eap` class it is centred on. Written through the temporary-file-and-rename path.
+tables of one int32 a row: the offset from the row's `.res` time to the record's center, and the
+`.eap` class it is centered on. Written through the temporary-file-and-rename path.
 
 **Duplicates.** The partner's spike may be a row already, so each record carries a kind and a
 twin row: *recovered* (no row holds the spike), *detected* (the partner's unit has it as its own
@@ -8647,7 +8661,7 @@ those 14 lines (seven commands, two states) and nowhere else.
 
 Checked: with Qt 6.4 the test fails on exactly those 14 lines before the snapshot is
 refreshed and passes after. With Qt 6.12 (PySide6, not the Klusters binary) the tool
-tip Qt derives for each of the 272 command texts of the snapshot is recognised as
+tip Qt derives for each of the 272 command texts of the snapshot is recognized as
 the text by the new rule. Not run: the Klusters self-test itself under Qt 6.10 or
 6.12 — if it still fails there, the lines the test prints name what differs.
 
@@ -8683,7 +8697,7 @@ workflow skips it (`NS_SKIP_KILOKLUSTAKWIK=ON`), so they are left as they are.
 
 ## 2026-11-24 — Klusters sources: eight subdirectories by layer
 
-The source files of Klusters moved from one directory into subdirectories by layer. No change in behaviour.
+The source files of Klusters moved from one directory into subdirectories by layer. No change in behavior.
 
 <details>
 <summary>Details</summary>
@@ -8728,7 +8742,7 @@ The organization audit's last step is closed with this.
 
 ---
 
-## 2026-11-24 — Klusters texts: artifact, not artefact
+## 2026-11-24 — Klusters texts: artifact, not artifact
 
 The texts shown to the curator and the manual use the spelling the code now uses.
 
@@ -8738,7 +8752,7 @@ The texts shown to the curator and the manual use the spelling the code now uses
 **What changes for the curator.** The texts of Klusters and its manual spell *artifact* one
 way: the tool tips of the sort and renumber commands, the palette's label of cluster 0, a
 handful of status-bar messages, two preference texts, and the manual's pages. They mixed
-*artefact* and *artifact*.
+*artifact* and *artifact*.
 
 Unchanged, because files and other programs hold them: the curation log's action names
 `DELETE_ARTEFACT` and `DELETE_REGION_ARTEFACT`, the command id `tools.deleteArtefact`, the
@@ -8753,7 +8767,7 @@ The audit's step 7 is closed in `ORGANIZATION-AUDIT.md`.
 
 ## 2026-11-24 — Klusters code: parent and child, not fiber and atom
 
-Identifiers and comments in the Klusters source use one pair of words for the two cluster layers. No change in behaviour; no text shown to the curator changed.
+Identifiers and comments in the Klusters source use one pair of words for the two cluster layers. No change in behavior; no text shown to the curator changed.
 
 <details>
 <summary>Details</summary>
@@ -8767,7 +8781,7 @@ and *fiber* as common words became *child* and *parent* (about 650 places).
 Kept: everything inside a string — the menus, tool tips, messages and log lines still say
 *fiber* and *atom*, the curator's words — and *fiber-kit*, the program's name, with the
 identifiers named after it (`slotReclusterFiberKit`, `fiberKitReclusterCommand`). A
-capitalised *Atom* or *Fiber* in a comment was left: there it names a menu entry or a palette.
+capitalized *Atom* or *Fiber* in a comment was left: there it names a menu entry or a palette.
 
 **How it was done.** By a script, outside string literals; a check that no function held both
 the old and the new name (one did, `upgradeChildIds`, and was renamed by hand); a comparison
@@ -8779,14 +8793,14 @@ read awkwardly.
 
 ---
 
-## 2026-11-24 — Klusters code: artifact, not artefact
+## 2026-11-24 — Klusters code: artifact, not artifact
 
-Identifiers and comments in the Klusters source use one spelling. No change in behaviour.
+Identifiers and comments in the Klusters source use one spelling. No change in behavior.
 
 <details>
 <summary>Details</summary>
 
-In `src/klusters/` every identifier and comment spelled *artefact* is now *artifact*: 171
+In `src/klusters/` every identifier and comment spelled *artifact* is now *artifact*: 171
 places in 36 files, among them `moveClustersToArtifact`, `slotMoveClustersToArtifact`,
 `slotDeleteArtifact`, `deleteArtifactCursor`, the view mode `DELETE_ARTIFACT` and
 `DELETE_ARTIFACT_COLOR`. `deleteArtifact` was already spelled so.
@@ -8812,7 +8826,7 @@ The glossary records which of two words the Klusters code uses for the cluster l
 
 `doc/GLOSSARY.md` gains the two words the audit found used double in Klusters and what was
 decided for each: the code says **parent** and **child** (the manual and the menus keep
-*fiber* and *atom*, the curator's words), and **artifact**, not artefact. The table lists
+*fiber* and *atom*, the curator's words), and **artifact**, not artifact. The table lists
 where the other word stays because a stored name holds it. The entry for *cluster* is
 corrected: id 0 is the artifact bin and id 1 the noise bin (it said 0 = noise, 1 = MUA).
 Text only; the renames follow one word per patch.
@@ -8823,7 +8837,7 @@ Text only; the renames follow one word per patch.
 
 ## 2026-11-24 — Matrix views: one base for the grid, the pan and zoom, the follow
 
-The error, template, residual and drift matrices share `MatrixViewBase` in place of four copies of their geometry and navigation. No change in behaviour.
+The error, template, residual and drift matrices share `MatrixViewBase` in place of four copies of their geometry and navigation. No change in behavior.
 
 <details>
 <summary>Details</summary>
@@ -8860,7 +8874,7 @@ clusters in the real widgets, the child scope's display order, and printing.
 
 ## 2026-11-24 — Self-test: the four matrix views under the mouse
 
-A harness step drives a curation matrix with wheel, drag and click events, and a snapshot test pins what the four views do with them. No change to the application's behaviour.
+A harness step drives a curation matrix with wheel, drag and click events, and a snapshot test pins what the four views do with them. No change to the application's behavior.
 
 <details>
 <summary>Details</summary>
@@ -8890,7 +8904,7 @@ and three in the others).
 
 ## 2026-11-24 — Realign: realignSpikes reads as its stages
 
-The last self-contained stages of `KlustersDoc::realignSpikes` are functions; the function is 777 lines, from 2,085. No change in behaviour.
+The last self-contained stages of `KlustersDoc::realignSpikes` are functions; the function is 777 lines, from 2,085. No change in behavior.
 
 <details>
 <summary>Details</summary>
@@ -8920,7 +8934,7 @@ log's realign entry).
 
 ## 2026-11-24 — Realign: the new times, the verification and the row plan are functions
 
-Three more stages of `KlustersDoc::realignSpikes` are functions of their own. No change in behaviour.
+Three more stages of `KlustersDoc::realignSpikes` are functions of their own. No change in behavior.
 
 <details>
 <summary>Details</summary>
@@ -9061,7 +9075,7 @@ an undo while the collision rows wait for a rebuild.
 
 ## 2026-11-24 — Realign: each rewritten row keeps what was there
 
-The record of a realign now holds the old and the new waveform row beside the old and new time and features, and one function writes a row either way. No change in behaviour.
+The record of a realign now holds the old and the new waveform row beside the old and new time and features, and one function writes a row either way. No change in behavior.
 
 <details>
 <summary>Details</summary>
@@ -9090,7 +9104,7 @@ rows, a shown space and a super-sampled space pass.
 
 ## 2026-11-24 — Realign: the rows are computed first, then written
 
-The loop that computed and wrote each spike's new row is now a loop that computes all rows and a function that writes them. No change in behaviour.
+The loop that computed and wrote each spike's new row is now a loop that computes all rows and a function that writes them. No change in behavior.
 
 <details>
 <summary>Details</summary>
@@ -9121,7 +9135,7 @@ pass, as does the whole suite.
 
 ## 2026-11-24 — Realign: the PCA refinement is two functions
 
-The PCA refinement moved out of the body of `KlustersDoc::realignSpikes` into two functions of its own. No change in behaviour.
+The PCA refinement moved out of the body of `KlustersDoc::realignSpikes` into two functions of its own. No change in behavior.
 
 <details>
 <summary>Details</summary>
@@ -9198,7 +9212,7 @@ other refusals were not provoked.
 
 ## 2026-11-24 — Realign: the final scores and their summary are library functions
 
-The scoring that closes a realign's log moved out of `KlustersDoc::realignSpikes` into `realign_pass`, where it shares the mean template and the channel mask with the pass loop. No change in behaviour.
+The scoring that closes a realign's log moved out of `KlustersDoc::realignSpikes` into `realign_pass`, where it shares the mean template and the channel mask with the pass loop. No change in behavior.
 
 <details>
 <summary>Details</summary>
@@ -9221,7 +9235,7 @@ realign log and the same files for the eighteen realigns of the previous entry.
 
 ## 2026-11-24 — Realign: reading a cluster's rows is three plain functions
 
-The file reads at the start of a realign moved out of `KlustersDoc::realignSpikes` into `realignio.h` and have a unit test. No change in behaviour.
+The file reads at the start of a realign moved out of `KlustersDoc::realignSpikes` into `realignio.h` and have a unit test. No change in behavior.
 
 <details>
 <summary>Details</summary>
@@ -9254,7 +9268,7 @@ same holds for several other early returns of that function.
 
 ## 2026-11-24 — Realign: the pass loop is a library function
 
-The part of the realign that computes the shifts of a cluster's spikes moved out of `KlustersDoc::realignSpikes` into `libklustersshared` as `realign_pass::clusterShifts`, with a test that requires the old loop's results. No change in behaviour.
+The part of the realign that computes the shifts of a cluster's spikes moved out of `KlustersDoc::realignSpikes` into `libklustersshared` as `realign_pass::clusterShifts`, with a test that requires the old loop's results. No change in behavior.
 
 <details>
 <summary>Details</summary>
@@ -9323,22 +9337,22 @@ A new developer reference describes the command table and the preference table; 
 
 ## 2026-11-24 — Klusters: the rest of the Preferences pages are filled from the table
 
-The binder handles numbers typed into fields, colours, radio buttons and lists of values; 74 settings now need only their control and one row. No behaviour changes.
+The binder handles numbers typed into fields, colors, radio buttons and lists of values; 74 settings now need only their control and one row. No behavior changes.
 
 <details>
 <summary>Details</summary>
 
 - The binder of the Preferences pages learns four more kinds of control: a number typed
-  into a line edit (the t-SNE settings), a colour, radio buttons (the realign mode), and a
+  into a line edit (the t-SNE settings), a color, radio buttons (the realign mode), and a
   combo box whose entries stand for values (super-sampling off / ×2 / ×4). 26 more settings
   are bound, the whole Cluster view page among them: **74 settings** now need a control and
   one row.
 - `prefdialog.cpp` is 482 lines (771 before the two conversions); the Cluster view page
   loses 134 lines of accessors, in which each number field repeated its default as the
   value to use when the text could not be read.
-- **No behaviour changes**: the settings snapshot is the same in its seven cases, and the
+- **No behavior changes**: the settings snapshot is the same in its seven cases, and the
   test now also sends the last entry of a combo box of values, the last radio button, a
-  colour and typed numbers through the dialog and back.
+  color and typed numbers through the dialog and back.
 - **By hand, on purpose:** the recluster engine, its chunking and the fiber-kit command
   (their controls do more when set, or are built in code), and the three settings structs
   (the core cut, the hover spike, the quality dot), whose pages set them as a whole.
@@ -9364,11 +9378,11 @@ A setting on a Preferences page now needs its control and one row of the table: 
   `.ui` files are untouched.
 - **Adding a setting** to a page is now the control in the `.ui` and one row
   (RECIPES.md §2.8).
-- **No behaviour changes**: `test_settings_file.py` — now seven cases, with "Preferences
+- **No behavior changes**: `test_settings_file.py` — now seven cases, with "Preferences
   opened and OK pressed" — gives the same settings file in each, and fails if a row names a
   control no page has.
 - **Still by hand (30 settings):** the Cluster view page (numbers typed into line edits),
-  colours, the realign mode's radio buttons, combo boxes that hold named values (the
+  colors, the realign mode's radio buttons, combo boxes that hold named values (the
   recluster engine, the chunking), and two check boxes that also enable other controls.
   They need a few more kinds of binding.
 
@@ -9405,7 +9419,7 @@ A value outside its range in the settings file (edited by hand, or damaged) is n
 
 ## 2026-11-24 — Klusters: the preferences are described in one table
 
-Each preference of the settings file is now one row giving its key, default and limits; reading, writing and the defaults are built from the rows. No behaviour changes.
+Each preference of the settings file is now one row giving its key, default and limits; reading, writing and the defaults are built from the rows. No behavior changes.
 
 <details>
 <summary>Details</summary>
@@ -9420,7 +9434,7 @@ Each preference of the settings file is now one row giving its key, default and 
   one-time changes of old defaults are together in `applyOldDefaults()`.
   `configuration.cpp`: 557 lines to 285; the table with its helpers is 213, so the
   total is about the same — what changes is that a default and a limit exist once.
-- **No behaviour changes**: `test_settings_file.py` gives the same settings file, key by
+- **No behavior changes**: `test_settings_file.py` gives the same settings file, key by
   key, in all six cases (defaults, changed values, both limits, old defaults, the Defaults
   button).
 - **Not done (step two):** the Preferences pages. A preference still needs its widget, the
@@ -9451,7 +9465,7 @@ Preferences ▸ Defaults now sets the super-sampling interpolation to the smooth
 
 ## 2026-11-24 — Klusters: a snapshot test of the settings file
 
-A test now pins what every preference becomes when the settings file is read and written: defaults, limits, the one-time changes of old defaults, and the Defaults button. No behaviour changes.
+A test now pins what every preference becomes when the settings file is read and written: defaults, limits, the one-time changes of old defaults, and the Defaults button. No behavior changes.
 
 <details>
 <summary>Details</summary>
@@ -9673,7 +9687,7 @@ The internal threading reference now describes the edit lock and Cancel, and wha
 
 ## 2026-11-24 — Klusters: the undo history is one object
 
-The bookkeeping of Undo and Redo moved out of the document class into a small class of its own with a unit test. No behaviour changes.
+The bookkeeping of Undo and Redo moved out of the document class into a small class of its own with a unit test. No behavior changes.
 
 <details>
 <summary>Details</summary>
@@ -9688,7 +9702,7 @@ The bookkeeping of Undo and Redo moved out of the document class into a small cl
   annotations, the entry cap, the forced child undo, a lowered depth). `KlustersDoc` keeps
   one `undoHistory`; pushing and applying entries moved to `klustersdoc_undo.cpp`, and
   `stepOneEntry(direction)` / `stepDispatch(direction)` replace the undo / redo pairs.
-- **No behaviour changes.** The 156 tests pass, among them the scripted undo self-tests.
+- **No behavior changes.** The 156 tests pass, among them the scripted undo self-tests.
 - **Reference.** `src/klusters/docs/DOCUMENT_MODEL.md` §4.4 and §5 said the depth trims
   three stacks in lockstep and that the child layer has its own undo stack; both were out
   of date since the single history. §5.3 now describes it.
@@ -9702,7 +9716,7 @@ The bookkeeping of Undo and Redo moved out of the document class into a small cl
 
 ## 2026-11-24 — Klusters: the menu commands are described in one table
 
-Each menu command of Klusters is now one row of a table that gives its id, text, key, slot and whether it edits; the menus, the Preferences list and the edit lock are built from it. No behaviour changes.
+Each menu command of Klusters is now one row of a table that gives its id, text, key, slot and whether it edits; the menus, the Preferences list and the edit lock are built from it. No behavior changes.
 
 <details>
 <summary>Details</summary>
@@ -9777,7 +9791,7 @@ Three files and 28 functions that nothing reached.
   `KlustersDoc::isChildScopeHidden`, the only reader of a filter that is still written;
   `Data::revertLastSpkOverlayBatch`, which an undo of a realign needs; the `BinFile` helpers;
   64 functions of one to three lines.
-- No behaviour changes.  124 unit tests and 36 self-tests pass; the lint gate passes.
+- No behavior changes.  124 unit tests and 36 self-tests pass; the lint gate passes.
 - Not checked: data members that only the removed functions used.
 
 </details>
@@ -9967,7 +9981,7 @@ Editing commands stayed enabled during a recluster and a realign.
   undo refuse; Save refused only for a busy realign queue, now for every lane and for a
   running recluster or plugin; Close, Open and Quit are refused while a realign runs (its
   worker thread holds the document; they closed under it).
-- **Change of behaviour**: with the automatic realign after a merge on, the next edit waits for
+- **Change of behavior**: with the automatic realign after a merge on, the next edit waits for
   it.  Edits to other clusters during a realign would need a lock per cluster: not done.
 - Self-test steps `actionsEnabled` and `"whileBusy": true`; `test_edit_lock.py` (6 checks).
 - Not covered: a mouse tool already armed when a job starts; the context menus; the
@@ -10054,11 +10068,11 @@ Undoing an edit silently took back the cluster information entered after it.
 <summary>Details</summary>
 
 - The information of a cluster (structure, type, quality, notes; saved in the `.cli`) is held
-  with the labelling, and an Undo restores the level from before an edit with the information
+  with the labeling, and an Undo restores the level from before an edit with the information
   as it was then.  A change made after a merge was therefore dropped when the merge was
   undone, and came back with the redo (read in `Data::undo`; not reproduced on the old build).
 - The palette's dialog now goes through `KlustersDoc::setClusterAnnotation`: one step of the
-  undo history, undone on its own before anything older.  It holds no labelling and does not
+  undo history, undone on its own before anything older.  It holds no labeling and does not
   count against the depth, so annotating a session does not push the edits out of the history.
 - OK on an unchanged dialog is no step.  The palette re-reads the shown information after an
   undo or redo.
@@ -10077,7 +10091,7 @@ A command with more changes than the undo depth could only be partly undone.
 <summary>Details</summary>
 
 - The depth of the preferences trimmed four lists of LEVELS (the labellings in `Data`, the
-  colours, the edit descriptors, each view's list).  A command pushes one level per change, so
+  colors, the edit descriptors, each view's list).  A command pushes one level per change, so
   a Break Up or a promotion with more changes than the depth lost its first ones, and one Undo
   left it half reverted.
 - The history now drops whole steps, the oldest first, and the four lists keep the levels of the
@@ -10085,7 +10099,7 @@ A command with more changes than the undo depth could only be partly undone.
   log's buffer follows, so every move of an undone command is written `bad`.
 - Bound: ten times the depth in levels (200 at the default).  Only a command larger than that
   is partly undone; the boxes of Break Up and Merge Orphans warn from there, not from the depth.
-- Cost: a large command holds one labelling per change until it leaves the history.
+- Cost: a large command holds one labeling per change until it leaves the history.
 - `test_undo_pairing.py` scenario 8 (depth 2: a child merge, then a promotion of three).
 
 </details>
@@ -10137,7 +10151,7 @@ Two changes to the children were outside the undo history.
 <details>
 <summary>Details</summary>
 
-- An undo puts the whole atom labelling back as it was before the edit it reverts.  A change
+- An undo puts the whole atom labeling back as it was before the edit it reverts.  A change
   the history did not record was therefore reverted together with any older edit.
 - **Hierarchy ▸ Repair Nesting** run by hand, and **Compact Cluster IDs** when it moves only
   atoms, are now each one step (`KlustersDoc::recordChildChange`).  A repair that finds
@@ -10161,7 +10175,7 @@ stacks, and the default depth was 2.
 - **One history.**  Every edit, on the parents or on the children, is one entry of one list;
   Undo and Redo take the newest, whichever layer is shown.  Before, Ctrl+Z took from the layer
   on screen, so the order of two edits on different layers was lost.
-- **A parent undo restores the children.**  Each parent entry holds the child labelling from
+- **A parent undo restores the children.**  Each parent entry holds the child labeling from
   before the edit and the undo puts it back.  A parent split across children no longer leaves
   the fragments behind after it is undone, and a parent split, delete, watershed or recluster
   no longer drops the child history (nor do Repair Nesting and the id compaction).
@@ -10176,7 +10190,7 @@ stacks, and the default depth was 2.
   command, and a command creating more parents than the depth is only partly undone.
 - Self-test: spec key `nbUndo`, step `redo`; the hierarchy `undo` / `redo` ops report
   `undoSteps` / `redoSteps`.  `test_undo_pairing.py` is 23 checks over six scenarios.
-- Each level now also holds one child labelling (4 bytes a spike).
+- Each level now also holds one child labeling (4 bytes a spike).
 - Left, in `doc/dev/ROADMAP.md`: a command larger than the depth; realign, nudge and the
   annotations are not undoable; changes the history does not record (Repair Nesting run by
   hand) are reverted with an older edit.  Tested with scripted synthetic sessions only.
@@ -10202,7 +10216,7 @@ The undo paths were read and probed with scripted sessions at the default depth 
   child stack was unbounded, the child history is `nbUndo` deep.  Capped.
 - **A child undo after a parent undo** reverted the re-cut that undo had made and left a child
   across two parents ("1 atom(s) span more than one parent").  The child stacks are dropped when
-  that re-cut changed the child labelling, as they already are after a parent edit.
+  that re-cut changed the child labeling, as they already are after a parent edit.
 - Ctrl+Z with nothing to undo no longer tells the log an undo happened;
   `compactAllClusterIds` clears the child redo stack with the undo stack.
 - A child `UNDO` / `REDO` record carries `reverts_action_idx` (the edit's own status stays `good`).
@@ -10615,7 +10629,7 @@ the raw record; a Save As to a new stage name does not carry the stage's `.eap`.
 <summary>Details</summary>
 
 A cluster holding fewer than 30 spikes has no quality value; its dot is an empty circle.  It was
-drawn in the view's text colour and is now white.  `test_waveform_quality.py` counts the white
+drawn in the view's text color and is now white.  `test_waveform_quality.py` counts the white
 pixels in each dot's bounding square (the step reports `whitePixels`): some for the empty circle,
 none for a dot with a value.
 
@@ -10747,11 +10761,11 @@ the part of its spike outside its own window stays in the row; fiber-kit does no
 <details>
 <summary>Details</summary>
 
-The dot was ringed in its cluster's colour.  The ring is gone: a dot is the quality colour alone.
+The dot was ringed in its cluster's color.  The ring is gone: a dot is the quality color alone.
 The dot of a cluster with too few spikes for a value stays an empty circle, now drawn in the
-view's neutral text colour instead of the cluster's.
+view's neutral text color instead of the cluster's.
 
-`test_waveform_quality.py` counts the pixels of the cluster's own colour in a 20-pixel dot's
+`test_waveform_quality.py` counts the pixels of the cluster's own color in a 20-pixel dot's
 bounding square (the step reports `clusterColourPixels`): 19-20 with the ring, none without.
 
 </details>
@@ -10763,8 +10777,8 @@ bounding square (the step reports `clusterColourPixels`): 19-20 with the ring, n
 <details>
 <summary>Details</summary>
 
-A coloured dot in the upper right corner of each cluster's waveforms -- green, yellow, orange, red
--- for parents and children alike.  Its colour is the normalised residual variance of the spikes
+A colored dot in the upper right corner of each cluster's waveforms -- green, yellow, orange, red
+-- for parents and children alike.  Its color is the normalized residual variance of the spikes
 the view holds for the cluster about their median waveform (`waveformquality.h`):
 
     value = sum (mean squared difference from the per-point median - background) / sum median^2
@@ -10792,7 +10806,7 @@ project).  On `sirotaA-jg-000005-20120312` group 8, 594 pipeline parents and chi
 
 So green does not mean pure.  Variants tried and not better: the mean in place of the median,
 removing each spike's amplitude first (worse: the amplitude spread is itself the best single
-sign, AUC 0.79-0.82), normalising by the background instead of the waveform's energy (no better
+sign, AUC 0.79-0.82), normalizing by the background instead of the waveform's energy (no better
 in `standard`, near chance in `stderiv_C5`), the four largest channels only.  The thresholds are
 the 40 %, 60 % and 80 % quantiles of the `stderiv_C5` values of those pipeline clusters.
 
@@ -10806,9 +10820,9 @@ over hours counts as residual.  Time frame mode measures a stretch of the sessio
 
 **Tests.**  `klusters_test_waveformquality`: one unit reads about 0, a 20 % amplitude spread about
 0.04, a second unit more the larger its share, the value is independent of gain and sample type,
-the median of an even count, the cases without a value, the colours.
+the median of an even count, the cases without a value, the colors.
 `test_waveform_quality.py` (the `waveformQuality` step): the dots' values equal numpy's on the
-`.spk`, for parents and for children; colours follow the thresholds and are what is painted; a
+`.spk`, for parents and for children; colors follow the thresholds and are what is painted; a
 20-spike cluster is hollow; position side by side and overlaid; off and on; the Preferences group.
 
 **Not tested**: the appearance at a working window size (the harness's views are about 60-110
@@ -10892,7 +10906,7 @@ child that shared a parent's number could make the child view fall back to the p
 
 | Ids | |
 |---|---|
-| 0, 1 | the artefact and noise bins; each bin's one child carries the bin's id |
+| 0, 1 | the artifact and noise bins; each bin's one child carries the bin's id |
 | 2 … 9999 | parents only |
 | 10002 … 19999 | a parent's **self child**: parent + 10000 |
 | 20000 … | every other child, numbered upwards as made |
@@ -11009,7 +11023,7 @@ at as an off-screen render only.
 |---|---|---|
 | Cut sensitivity | × 5.0 | how sharp the kurtosis rise must be, against its size over 20–50% of the order; lower splits off more, higher less or nothing |
 | Window: rise, open, fall, closed | −0.154, −0.031, 0.184, 0.430 ms | the part of the waveform compared, relative to the first half crossing; edges out of order fall back to the default window |
-| Largest centring shift | 0.184 ms | 0 turns the centring off |
+| Largest centering shift | 0.184 ms | 0 turns the centering off |
 | Order at most | 40,000 spikes | above it an evenly spaced subset is ordered |
 | Smallest cluster | 200 spikes | |
 | Order on the GPU when there is one | on | |
@@ -11060,7 +11074,7 @@ line's counts for one cluster with a CPU build's.
 spikes that are not its core off into one new cluster.  No dialog, no confirmation box, one undo
 step per cluster.
 
-- **Centre.**  Each spike is moved, sub-sample, so that the point where its falling flank crosses
+- **Center.**  Each spike is moved, sub-sample, so that the point where its falling flank crosses
   half the trough depth on the cluster's primary channel lands where the median waveform's does.
 - **Window.**  A tapered window asymmetrically around that crossing: rising over 0.15 ms before
   it, flat to 0.18 ms after, falling to 0.43 ms.  Every channel, unweighted.
@@ -11088,7 +11102,7 @@ largest unit, before and after, and how much of that unit stays.
 | 155 | 2,620 | 74.5% | 88.5% | 61% | not looked at before |
 
 - **It over-splits.**  A ten-minute piece the curator had left as one unit lost 45% of its spikes.
-- **The cut is not stable to small changes.**  The C++ here centres on the median waveform's own
+- **The cut is not stable to small changes.**  The C++ here centers on the median waveform's own
   crossing and interpolates with a Catmull-Rom cubic where the prototype used a fixed sample and
   a spline.  On four of the eight parents it cuts within 1% of the prototype; on the others the
   cut moved by 6 to 22% of the order (153 10–20 min: 49% against 70%, purity 85.6% against 79.8%).
@@ -11097,7 +11111,7 @@ largest unit, before and after, and how much of that unit stays.
 - **Not tested:** super-sampled spaces (the rate is taken as the rate times the factor), groups
   of other channel counts than 8 and 4, other sessions.
 
-`corecut.h` is Qt-free (`klusters_test_corecut`: a unit with a quarter of a neighbour in it, a
+`corecut.h` is Qt-free (`klusters_test_corecut`: a unit with a quarter of a neighbor in it, a
 clean unit, a subset, an ordering hook); self-test `test_core_cut.py` (parent and child scope).
 The numbers above are from the prototype on the standard space; the action reads whichever
 space is shown.
@@ -11117,7 +11131,7 @@ layer, in both forms: two children, or two reference children and a child that h
 - **The split** makes a new child beside the child the spikes came from, under that child's parent.
   The parent clustering is not touched: a follower found in a child of parent 3 behind the bursts of
   a child of parent 2 becomes a new child of 3, not of 2.  Moving it across is left to the curator.
-- Children of the artefact and noise bins and of reserved chunk clusters are left out of the
+- Children of the artifact and noise bins and of reserved chunk clusters are left out of the
   selection, as in the residual strip.
 - Self-test: `test_burst_followers.py`, the two-children case (one new child holding exactly the
   150 followers, parent 3 in the saved `.clp`, `.clu` unchanged).  The two-references form on
@@ -11279,9 +11293,9 @@ spike over its cluster's waveforms.
   while a button is held (a lasso, a pan or a boundary drag), and the spike is dropped when the
   cursor leaves the view or the points change (an edit, another projection, the embedding closed).
 - **How it is drawn.**  Two pixels wide, in the cluster's column (or over the stack in the overlay
-  presentation), in the colour that stands out most from both the cluster's colour and the
+  presentation), in the color that stands out most from both the cluster's color and the
   background: of white, yellow, cyan, magenta, orange and green, the one furthest in RGB from the
-  nearer of the two.  The ring uses the same colour.  It is a live overlay: the cached waveform
+  nearer of the two.  The ring uses the same color.  It is a live overlay: the cached waveform
   drawing is not redone, so following the cursor costs one positioned read of the `.spk` per spike
   and a repaint.
 - **Cost of the search.**  The scatter is searched in world units scaled to pixels, one multiply per
@@ -11290,7 +11304,7 @@ spike over its cluster's waveforms.
   default.
 
 `test_hover_spike.py` drives it through the self-test's new `hover` step: the tracked spike is one
-drawn under the cursor, the overlay's samples are that spike's `.spk` row, its colour is at least 150
+drawn under the cursor, the overlay's samples are that spike's `.spk` row, its color is at least 150
 RGB units from the cluster's and the background's, it is painted in its cluster's column, it is gone
 when the cursor leaves, a cluster that is not shown cannot be hovered, and the toggle stops and
 restarts it.  Not exercised by a test: the embedding (the search there is over the embedding's own
@@ -11310,7 +11324,7 @@ chunks* now chooses:
 
 | Setting | Flag | |
 |---|---|---|
-| As the sorter decides | none | the default: behaviour unchanged |
+| As the sorter decides | none | the default: behavior unchanged |
 | One chunk: the whole selection | `-ChunkMinutes 1000000` | the chunked sorter, uncut |
 | Chunks of *N* min | `-ChunkMinutes N` | 0.1 to 1440 |
 | Off: classic two-phase pass | `-ChunkMinutes 0` | |
@@ -11399,7 +11413,7 @@ path is called but has no test.
 
 </details>
 
-## 2026-11-19 — Klusters: a multi-lasso split no longer selects a neighbouring cluster
+## 2026-11-19 — Klusters: a multi-lasso split no longer selects a neighboring cluster
 
 <details>
 <summary>Details</summary>
@@ -11412,11 +11426,11 @@ default) and the source was not the last cluster in the list, which is why it lo
   new clusters, so the source is emptied and its id disappears.  The landing parked that id along
   with the pieces, on the note that "the landing drops anything emptied".  The auto-renumber that
   runs first compacts the ids: the emptied number is handed to the next cluster up, the parked id
-  has no old id to translate from, and the landing then finds a cluster under it -- the neighbour.
+  has no old id to translate from, and the landing then finds a cluster under it -- the neighbor.
 - **Fix.**  `KlustersDoc::setPendingParentSelection` parks only ids that hold spikes at the moment
   of parking.  This is the one place every landing goes through, so the watershed commit on an
   embedding and the residual strip, which build their landing the same way, are covered too.
-- With auto-renumber off the old behaviour was already right (the emptied id stays empty and is
+- With auto-renumber off the old behavior was already right (the emptied id stays empty and is
   dropped); it is unchanged.
 
 Tested headlessly: new self-test steps `select`, `multiLasso` (lassos given as spike sets) and
@@ -11461,7 +11475,7 @@ With children selected in the child palette the action refused ("switch to the p
 first (the strip does not operate on atoms)").  It now runs on **one or more children**:
 
 - **The scan reads the child (.clc) layer.**  The ids, the seed and the report are children
-  (`child 4`); the children of the artefact and noise bins are skipped as the bins are, and the
+  (`child 4`); the children of the artifact and noise bins are skipped as the bins are, and the
   children of reserved chunk clusters are left out.
 - **No time chunks.**  Each selected child is scored whole, against its own median waveform (or
   the seed child's) and its own tails.  The *Time chunks* row shows "None — each child is scored
@@ -11520,7 +11534,7 @@ The scan now runs **per time chunk**.  The dialog's new *Time chunks* row offers
 - **Whole session** — one template per cluster, the action as first shipped.
 
 Per chunk, a cluster's template and its two tails come from its spikes in that chunk.  A chunk
-with fewer of the cluster's spikes than *Min spikes* borrows its neighbours: its reference window
+with fewer of the cluster's spikes than *Min spikes* borrows its neighbors: its reference window
 grows one chunk each way until it holds enough; template and tails come from the window, and
 only the chunk's own spikes are flagged from it, so every spike is judged once.  A **seed** is
 read per chunk the same way (in the seed's own window), and with *Threshold from the seed too*
@@ -11592,7 +11606,7 @@ one.  Emptying the field looked like it worked and did not: an empty editor was 
   the next start.  It now puts the shipped chord back on an action whose override is gone
   (Klusters and NeuroScope).  An unbound action has no shortcut.
 
-Behaviour change to know: clearing a key field by hand now unbinds the command (it used to
+Behavior change to know: clearing a key field by hand now unbinds the command (it used to
 revert silently to the default on Apply).
 
 Tests: `prefinput_test.cpp` (27 checks on the real page, offscreen: key / button / wheel rows
@@ -11609,18 +11623,18 @@ in `keymapprofile_test.cpp`.  Both applications build.  Not exercised by hand in
 <details>
 <summary>Details</summary>
 
-Hovering a group wedge opens its entries as the next ring out, centred on the wedge and widened
+Hovering a group wedge opens its entries as the next ring out, centered on the wedge and widened
 to a minimum wedge angle — so the child ring is wider than its parent, and the straight path
-from the parent to most of its children runs over a neighbouring parent wedge.  Every mouse move
+from the parent to most of its children runs over a neighboring parent wedge.  Every mouse move
 retargeted the rings at once, so that crossing closed the ring being aimed at and opened the
-neighbour's: the hand had to go radially out first and then around.
+neighbor's: the hand had to go radially out first and then around.
 
 A move that would **close an open ring** is now held until the cursor settles:
 
 - onto a different parent wedge, back onto an ancestor ring (its grandchildren would close), or
   into the hub;
 - *settled* = the cursor stays within 4 px of where the dwell began for 100 ms.  The dwell
-  restarts whenever it has travelled further, so a moving cursor never completes one and a
+  restarts whenever it has traveled further, so a moving cursor never completes one and a
   creeping one (under ~40 px/s) does;
 - reaching the open ring first drops the held move — nothing happened;
 - a press, a release or a wheel step acts on the wedge under the cursor at once, so a
@@ -11628,8 +11642,8 @@ A move that would **close an open ring** is now held until the cursor settles:
 - moves that close nothing (along a ring, outward into a new ring) are immediate as before.
 
 `radialmenu_test.cpp` (15 checks, offscreen): a continuous move from a parent across its
-neighbour to the far child of the parent's own ring never retargets and lands on that child;
-stopping on the neighbour hands over to it; passing through the hub keeps the rings, stopping
+neighbor to the far child of the parent's own ring never retargets and lands on that child;
+stopping on the neighbor hands over to it; passing through the hub keeps the rings, stopping
 there collapses them; a click on a held wedge picks it.  With the hold disabled, 7 of the 15
 fail.  The two constants (`kSettleRadius`, `kSettleMs`) are compiled in; they are a first
 guess, not tuned by hand on a real pointer — the test drives synthetic events.
@@ -11644,7 +11658,7 @@ guess, not tuned by hand on a real pointer — the test drives synthetic events.
 <summary>Details</summary>
 
 The correlation window (`--kernel`, Preferences > Realignment > Correlation window) weighted the
-cross-correlation passes and nothing after them.  The two post-alignment modes that centre a
+cross-correlation passes and nothing after them.  The two post-alignment modes that center a
 cluster then measured on the whole window again, so what the passes had been told to ignore voted
 on the final position.
 
@@ -11667,7 +11681,7 @@ mean waveform it is built from, so its weight in the tail is small but not zero,
 energy there that is larger than the spike's own.  For a cluster with collisions, use a bell.
 
 A bell is **followed**: measured once under a window sitting on the target, the centroid is
-pulled toward the window's centre (a lobe at offset d reads d·σw²/(σw²+σe²)), so the window is
+pulled toward the window's center (a lobe at offset d reads d·σw²/(σw²+σe²)), so the window is
 moved onto the centroid it measured until it settles — a mean shift from the peak sample, with a
 fractional offset (rolled by whole samples it stalls up to a sample short as soon as a pedestal
 dilutes the last step).  At the fixed point a uniform noise floor is symmetric about the answer
@@ -11682,16 +11696,16 @@ spikes are within one sample either way.
 
 **PCA projection refine.**  The projection is taken under the window, `Σ w·ev·(x − mean)`, by
 scaling the refine's private copy of the basis — where the channel restriction already goes, so
-the CPU loop and the GPU kernel both honour it and the basis the features are recomputed through
+the CPU loop and the GPU kernel both honor it and the basis the features are recomputed through
 is untouched.  **No accuracy gain is claimed for this half.**  On the selftest fixture the refine
 misplaces the cluster with or without a window (0 % within a sample; clean spikes at −6 samples
-unwindowed, +4/+5 windowed), collisions or none: with a centred basis it maximises the energy of
+unwindowed, +4/+5 windowed), collisions or none: with a centered basis it maximizes the energy of
 the deviation from the basis mean, which on a two-unit session grows as a spike is slid AWAY
 from where the mean has it (projection energy at shift 0 is the minimum, 0.49 of the value at
 −6).  That is the refine's own criterion, not the window, and it is not addressed here.  The
 shifts the binary picks under the window are consistent with an independent computation of
-the windowed energy (median +5 samples in both).  Unlike the correlation, the refine is not normalised by the windowed spike energy, so
-a larger second spike slid onto the window's centre still scores high.
+the windowed energy (median +5 samples in both).  Unlike the correlation, the refine is not normalized by the windowed spike energy, so
+a larger second spike slid onto the window's center still scores high.
 
 The per-spike centroid mode (`--align-centroid`) skips the correlation passes and does not use
 the window.  KiloKlustaKwik's RMS recenter calls the unwindowed function and is unchanged.
@@ -11766,7 +11780,7 @@ distribution, fixed across every scored cluster.  Seeding the template fixes the
 the threshold is what restores recall on a cluster that is half junk.
 
 In the dialog: **Seed (template from)** — a combo over the current selection, defaulting to
-"(none) — each cluster scores against itself", which keeps the shipped behaviour as the default
+"(none) — each cluster scores against itself", which keeps the shipped behavior as the default
 because a seed is a *claim* that one of those clusters is clean; and **Threshold from the seed
 too**, on by default and disabled until a seed is picked.  The confirm dialog names the seed and
 says whether the cut is fixed.  Per-cluster diagnostics gain a `template …` line carrying the
@@ -11864,12 +11878,12 @@ input registry if it earns a chord.  Non-mutating scan → confirm (default No) 
 `createNewCluster` per product, the lasso's row-named builder.  "Keep the terms apart" makes up to
 three products — on-channel only, off-channel only, both-or-no-gain — each its own undo step, so a
 test run can judge the two terms separately.  The shed spikes land in a fresh cluster, not the
-artefact bin: a self-outlier strip is a hypothesis to review.  Per-cluster medians and sited
+artifact bin: a self-outlier strip is a hypothesis to review.  Per-cluster medians and sited
 thresholds go to the confirm dialog and to `qDebug` (`[residual-strip]`), because a flagged count
 alone does not say whether the thresholds are anywhere near the data.
 
 Caveat, stated because it decides how to read a run: those AUCs are *ranking* scores against
-labelled siblings.  The action has no labels — it cuts each term's robust tail, so what it flags
+labeled siblings.  The action has no labels — it cuts each term's robust tail, so what it flags
 is the tail of the unit's own distribution, which is the contamination only if the contamination
 is a minority and far enough out.  Judge a run by inspecting the product.
 
@@ -11885,7 +11899,7 @@ that introduces an unproven metric.
 
 ---
 
-## 2026-11-12 — Klusters: a renumber-to-end (T) or a sort between an edit and its post-edit chain left the parked landing and the queued realign on the old ids -- a neighbouring cluster joined the selection
+## 2026-11-12 — Klusters: a renumber-to-end (T) or a sort between an edit and its post-edit chain left the parked landing and the queued realign on the old ids -- a neighboring cluster joined the selection
 
 <details>
 <summary>Details</summary>
@@ -11895,7 +11909,7 @@ Seen in a super-sampled session (`NS3_TRACE_SCOPE`): split 539 → 540, the land
 ran, the auto-renumber compacted the ids and translated the parked landing through *its* map --
 translating ids that a partial rename had already invalidated (`pending=539 540 539`, and
 after the next split `pending=540 541 482`).  The landing selected whichever clusters held
-those numbers: a neighbour of the old cluster.  `applyClusterRename` (renumber-to-end, the
+those numbers: a neighbor of the old cluster.  `applyClusterRename` (renumber-to-end, the
 sorts) translated the S-pins and the matrix scope through its partial map but not
 `pendingParentSelection` nor `modifiedParents`; `renumberPendingParentSelection` now
 translates both and dedups them (a rename can make two entries equal), and
@@ -12019,11 +12033,11 @@ super-sampled cut (`core/supersample.hpp`, `core/spike_extract.hpp`), fixed toge
   on each operand, i.e. ~4× the relative rounding noise, and 4× smaller in amplitude than
   `stderiv_C5`.  Now the transform runs on the interpolant in double: the spatial derivative
   of the unrounded ticks, the temporal part the interpolant's **derivative per raw sample**
-  (centred at the tick, base-rate amplitude scale: tick `4k` stands where sample `k`'s
+  (centered at the tick, base-rate amplitude scale: tick `4k` stands where sample `k`'s
   derivative stands), rounded once.  `supersampleChannel(..., deriv)` gives the derivative of
   each interpolator (the spline analytically, Lanczos by a central difference of the kernel).
 - **A smoothing interpolator, the new default**: `Interp::SmoothSpline` = the natural cubic
-  spline through Whittaker-smoothed samples (penalised second differences, `kSmoothLambda`
+  spline through Whittaker-smoothed samples (penalized second differences, `kSmoothLambda`
   0.15: half power at ~0.6 Nyquist, 9.6 kHz at 32 kHz; a 0.3 ms trough keeps > 99 % of its
   depth) -- the spike untouched, the sample-to-sample noise an exact interpolant reproduces
   between the samples not.  `spline` (exact) and `lanczos3` stay.  Klusters' *Super-sampling →
@@ -12046,7 +12060,7 @@ refusing.  `noise_stats.hpp`: a super-sampled spec's `.nst` counts ticks.
 
 Tests: `core_test_supersample` +12 (the smoothing spline near the samples, twice as smooth,
 closer to the truth; every interpolator's derivative; the ×4 stderiv on the base-rate scale,
-≈ the centred base-rate difference, smooth; the spline now within 0.1 % between samples),
+≈ the centered base-rate difference, smooth; the spline now within 0.1 % between samples),
 `ndm_test_extract_supersample` (the real engines through `ndm_extractspikes`: the files, the
 tick `.res` written once and read back, the token form, the refusals, the exact spline
 reproducing the samples), the Klusters self-tests pass `supersampleInterp: 0` (they compare
@@ -12287,14 +12301,14 @@ programmatic `selectItems` never reaches it was wrong and is corrected.  Not run
 <summary>Details</summary>
 
 **View ▸ Follow Selection in Matrices** (on by default; persisted as `matrixFollowSelection`).
-A fiber picked in the parent palette, or an atom picked in the child palette, centres every
+A fiber picked in the parent palette, or an atom picked in the child palette, centers every
 open curation matrix (error / template / residual / drift) on that cluster's diagonal cell:
 the view pans so the cell is in the middle of the matrix area, the zoom is kept.  With
 several selected it is the palette's current item (the one clicked or reached with the
-keyboard) that is centred.  A matrix whose result is still on its way (or held back by a
-hierarchy gesture) centres when the result lands; a cluster absent from the matrix shown (a
+keyboard) that is centered.  A matrix whose result is still on its way (or held back by a
+hierarchy gesture) centers when the result lands; a cluster absent from the matrix shown (a
 fiber picked while the atom matrix is up) waits for the next result -- the parent matrix
-coming back, which then centres on it -- and lapses with that result otherwise.  A selection that
+coming back, which then centers on it -- and lapses with that result otherwise.  A selection that
 came from a matrix cell click does not move the matrix under the cursor
 (`KlustersDoc::selectingFromMatrix`).
 
@@ -12376,7 +12390,7 @@ keep the child view: the rebuild restored the atom selection, and with the same 
 V scope stayed on, so the matrices and the views kept showing the atoms.  Now that click is
 the user leaving the atoms: `adoptCuratedParents` turns the matrix scope off (the curation
 matrices return to the fiber scope) and marks the child selection to be dropped
-(`dropChildSelectionOnRebuild`), which `repopulateChildPalette` honours instead of
+(`dropChildSelectionOnRebuild`), which `repopulateChildPalette` honors instead of
 restoring it; the clicked fiber holds the selection.  Without an atom selection nothing
 changes: the same fiber keeps the child view, another fiber drops it as before.
 `doc/klusters/hierarchical-clustering.md`.  Not run in the GUI.
@@ -12639,7 +12653,7 @@ the session-agnostic `fiber-kit-klusters.yaml` installed beside its descriptor
   and a **Plugin** ring with the two built-in engine entries
   (`recluster.engine.klustakwik`, `recluster.engine.fiberkit`); the active one
   shows the wheel's checked dot, and a flick switches it.  Plugin engine entries
-  are placeable from the catalogue (*Actions ▸ Recluster ▸ Engine*).  The
+  are placeable from the catalog (*Actions ▸ Recluster ▸ Engine*).  The
   Plugins menu's actions carry the bare plugin name (kind in the tips), so their
   ids are `menu:Plugins/<name>`; *Reload Plugins* rebuilds the wheel, which held
   the menu's actions.  A stored layout is untouched.  radiallayout_test updated.
@@ -12771,7 +12785,7 @@ Curating the atom layer, the five gestures a curator makes most, made to
 land where the next gesture starts.
 
 - **Delete at the child level.** `Delete` / `Shift+Delete` with the child
-  palette focused now drop the selected atoms to noise / artefact
+  palette focused now drop the selected atoms to noise / artifact
   (`KlustersDoc::dropChildrenToBin`, one gesture; *Drop Child to Noise* is
   the same operation).  The atoms are reclassified: their spikes leave the
   parent in the parent layer and keep their atom id, as a child-primary
@@ -12804,7 +12818,7 @@ land where the next gesture starts.
   left in a source is one more piece: it is carved out under a new id (log
   algorithm `manual_multi_lasso_rest`) and the original id goes away, so
   every piece goes through the same new-cluster path and the selection ends
-  on all of them.  The noise and artefact bins and the reserved chunk
+  on all of them.  The noise and artifact bins and the reserved chunk
   clusters survive their lassos as before.
 
 Nine translation units compile warning-free under `-Wall` against Qt 6.4.
@@ -12877,7 +12891,7 @@ statistics.  Fixed here:
   bins the cluster occupies, not first-to-last), `waveform_dom_chan`,
   `waveform_width_ms` (trough-to-peak, polarity-aware; `waveform_width_samp`
   was sign-blind) and `waveform_chan_amp` (the per-channel profile fiber-cpos
-  localises from).
+  localizes from).
 - **GROUP gets pair evidence.**  One `{"detail": "pair"}` record per pair of
   sources, before the merge: `cross_refrac_ratio` / `_expected`,
   `template_cos` (cached means, ±4 samples) and `time_overlap` -- the decision
@@ -13059,7 +13073,7 @@ no extra YAML file; update the probe file, keeping the old geometry as
 
 - **The probe file bound to the group** (`probeId` / `shankIndex`) is updated
   in place:
-  - its sites for the group's channels, centred where they were;
+  - its sites for the group's channels, centered where they were;
   - `sites.geometry_backup`: the earlier layout, written on the first run
     only;
   - for a bundle, `substrate.material: wire-bundle` and
@@ -13187,7 +13201,7 @@ every pair of a group's channels it measures:
 The pairs are combined into one ordering from close to far. The wires are then
 placed in the bundle's cross-section by ordinal stress, no two closer than
 `wireDiameterUm` and packed. Segment resampling gives each site's uncertainty
-and the stability of its nearest neighbours.
+and the stability of its nearest neighbors.
 
 The probe file is optional. In a session that mixes silicon probes and wire
 bundles, the groups with a geometry are not estimated; they calibrate how much
@@ -13515,7 +13529,7 @@ A new Hierarchy entry, *Break Up Parent by Template…*, for a parent that holds
 - **Input.**  It works on the parents selected in the main palette.  It asks for a spike count and a
   correlation (defaults 100 and 0.90).
 - **Targets.**  Every other parent with *more than* that many spikes is a target, its template being its mean
-  waveform.  The parents being broken up are never targets, nor are the noise, artefact and reserved chunk
+  waveform.  The parents being broken up are never targets, nor are the noise, artifact and reserved chunk
   clusters.
 - **Matching.**  Each child is matched by its own mean waveform to the target it correlates with best (Pearson,
   as for the orphan commands).  A child that reaches the threshold moves there whole, keeping its id.  The other
@@ -13621,7 +13635,7 @@ Two changes to *Hierarchy ▸ Merge Orphan Parents (by template)* (`Ctrl+Shift+B
   than two are selected.  Every other parent is a template, whatever its size and whether it is selected.
   Orphans are compared with those parents only, never with each other.
 - The box says how many parents each orphan was compared with, and how many stay as they are.  The status bar
-  reports the parents left as they were, and the menu entry's tooltip describes the new behaviour.
+  reports the parents left as they were, and the menu entry's tooltip describes the new behavior.
 
 Files: `src/klusters/src/klustersdoc.h`, `klustersdoc_hierarchy.cpp`
 (`planOrphanParents`, `mergeOrphanParents`), `klusters.{h,cpp}`,
@@ -13651,7 +13665,7 @@ that splitting, reclustering and promotions leave in the main palette
   correlations) and says when the plan needs more undo steps than the undo
   depth allows.
 - It works on the selected parents, or on all parents when fewer than two are
-  selected. The noise and artefact clusters and the reserved chunk clusters
+  selected. The noise and artifact clusters and the reserved chunk clusters
   take no part.
 
 Files: `src/klusters/src/klustersdoc.h`, `klustersdoc_hierarchy.cpp`
@@ -14037,7 +14051,7 @@ chunks of a recording and put every spike of the other chunks in a
   every split, group, renumber and recluster that uses it, numbers new
   clusters below the block instead of past 2^24.
 - Group and split no longer pass the new cluster id through a `float`
-  (`klustersdoc_edit.cpp`).  The id is a `dataType`, and the colour hue
+  (`klustersdoc_edit.cpp`).  The id is a `dataType`, and the color hue
   uses integer `%`.
 
 Without reserved clusters nothing changes: the last row of
@@ -14057,7 +14071,7 @@ Files: `src/libklustersshared/src/klustersshared/types.h`,
 waveform stands for each cluster in Sort by Nearest-Neighbour Waveform
 and Sort by Waveform (Global / Spectral):
 
-- **Median waveform** (the default) is robust to the odd artefact spike.
+- **Median waveform** (the default) is robust to the odd artifact spike.
   It holds each cluster's spikes in memory and sorts every sample.
 - **Mean waveform** is a single running sum with nothing held, so it is
   lighter on very large clusters.
@@ -14070,7 +14084,7 @@ waveform used. `computeMedianWaveformDistances` is now
 On the synthetic group from the previous entry (80 clusters, 200 000
 spikes), the NN sort took 0.70 s of CPU with the median and 0.13 s with
 the mean. Both gave the same order, as expected for data without
-artefact spikes.
+artifact spikes.
 
 Files: `src/klusters/src/configuration.{h,cpp}`,
 `prefclusterorder{.h,.cpp,layout.ui}`, `prefdialog.cpp`,
@@ -14461,7 +14475,7 @@ Phase 3 of the Apple GPU plan (`doc/design/metal-backend.md` §12).
     stored rows.  The rolled copy is never written.
   - The raw-source check compares the stored row, not the shifted working
     copy.
-- **Behaviour changes:**
+- **Behavior changes:**
   - `--pca-refine` now runs; it never did, because it could not find the
     raw file.
   - The raw-source check now runs, and it refuses `.spk` files that are
@@ -15018,7 +15032,7 @@ Linux configures and builds as before.
 <details>
 <summary>Details</summary>
 
-- Klusters' SYCL setup recognised the oneAPI compiler only by the name
+- Klusters' SYCL setup recognized the oneAPI compiler only by the name
   `icpx`, and otherwise switched the cached compiler to `icpx` part-way
   through configuring. On Windows the oneAPI compiler for an MSVC/Qt build is
   `icx`, so SYCL could not be enabled there. It now goes by the compiler id
@@ -15161,11 +15175,11 @@ Linux configures and builds as before.
   `filesave.png` in the working directory. It now uses `document-save`.
 - *File ▸ Quit* asks the theme for `application-exit` (the freedesktop name for
   quitting), falling back to the bundled `window-close` it showed before.
-- The two multi-lasso icons draw their loops in the palette's text colour, so
+- The two multi-lasso icons draw their loops in the palette's text color, so
   they stay visible in the dark theme.
 - New test `klusters_test_actionicons`: every row against the icons the
   program ships (both `.qrc` files compiled in) and the drawn icons' palette
-  dependence; it fails on a renamed-away alias and on a fixed outline colour
+  dependence; it fails on a renamed-away alias and on a fixed outline color
   (negative controls). A build with `-DNS3_VERBOSE=1` logs table rows whose
   action is missing and toolbar buttons without an icon.
 
@@ -15177,7 +15191,7 @@ Linux configures and builds as before.
 <summary>Details</summary>
 
 - **Preferences ▸ Radial menu** edits the right-click wheel: add any menu-bar
-  action (searchable catalogue by menu, plus the X / Y feature-axis wedges),
+  action (searchable catalog by menu, plus the X / Y feature-axis wedges),
   drag rows to reorder them or move them between groups, add / rename / remove
   groups, give actions short wedge labels, and restore the default. A preview
   below the tree shows the wheel and opens the selected group's ring. Apply or
@@ -15197,7 +15211,7 @@ Linux configures and builds as before.
   menu-path ids.
 - Tested in the running app on Xvfb (Qt 6.4.2), synthetic session, xdotool
   input: the default wheel resolves every id; removing a group, adding an
-  action from the catalogue, renaming a group, a wedge label, and a drag into
+  action from the catalog, renaming a group, a wedge label, and a drag into
   a group all show in the preview and, after OK, in the real wheel; the added
   action triggers; the layout survives a restart; Restore Default + OK
   removes the stored key and brings the shipped wheel back.
@@ -15329,7 +15343,7 @@ shared-table row or a unit test that fails on the old code.
   outside the matrix).
 - **Decollide output saturates to int16** instead of wrapping.
 - **t-SNE gives the same embedding on any number of threads**: the
-  normalising sum is added in point order.
+  normalizing sum is added in point order.
 - **One `classForUnit`** in `templateclass.hpp`; `staleAfterRealign` (and its
   Python twin) and two unused drift helpers removed.
 - **`neurofileio::resolveInput` / `preferDerived` / `preferCanonical`
@@ -15740,7 +15754,7 @@ the session YAML's `units` entries write each key only when it is set. See
   the middle is completed on the next open.
 - **Unchanged files are not rewritten.** The ids are compared with the files;
   each working copy carries a stamp from when it last matched its file, so an
-  untouched `.spk` is recognised without being read. A save with nothing to
+  untouched `.spk` is recognized without being read. A save with nothing to
   change writes nothing, and the readers are rebuilt only when waveforms were
   committed.
 - **Autosave for hierarchical sessions.** The rescue copy now holds the atom
@@ -15837,7 +15851,7 @@ descriptions.
 - Plugin scripts lost their `#!` line; a session save cleared the "script
   modified" flag.
 
-**Behaviour changes to know about.**
+**Behavior changes to know about.**
 - ndManager reads and writes YAML only; convert XML sessions with
   `ndm_xml2yaml`. Saves always end in `.yaml`/`.yml`.
 - Session-local probe files live next to the session file
@@ -15900,7 +15914,7 @@ file rewrites the same text. New lists of plain values are written inline.
 An audit of the shared libraries and the spike tools, each finding checked a
 second time against code, docs and history before it was fixed.
 
-**Behaviour changes to know about**
+**Behavior changes to know about**
 
 - **`ndm_reextractspikes` threshold scale.** The stderiv re-extractor now
   measures noise the way detection does (`thresholdNoise`, default `sdiff`)
@@ -15976,7 +15990,7 @@ Files saved earlier are cleaned up the next time ndManager saves them.
 <details>
 <summary>Details</summary>
 
-A spatial derivative needs neighbouring channels. On a one-channel group (a
+A spatial derivative needs neighboring channels. On a one-channel group (a
 Plexon single-electrode session, say) the order-3 derivative is identically
 zero, so the threshold came out 0, every sample was "detected" (9.1 million on
 one group) and the extraction then rejected them all as flat. The detector now
@@ -16018,7 +16032,7 @@ spikes no basin claimed stay in noise, so the noise bin always survives. The
 commit applies the basins the preview drew, not a recomputation. Each new
 cluster is its own undo step. Noise selected together with other clusters is
 refused, because the regular split dissolves its sources and noise must not be
-dissolved. The artefact cluster (0) is still never split.
+dissolved. The artifact cluster (0) is still never split.
 
 </details>
 
@@ -16078,7 +16092,7 @@ silently deleted keys written by other tools:
   position.
 - **`files:`:** ndmanager's per-file `channelMapping` was dropped. Entries are
   now updated in place, matched by extension.
-- **Anatomical groups, channel colours and offsets:** extra keys were dropped,
+- **Anatomical groups, channel colors and offsets:** extra keys were dropped,
   and a channel NeuroScope had no value for got the default instead of the
   file's value. The display trash (group 0) was also saved as an ordinary
   group, so it read back as group 1 and shifted every real group. The trash is
@@ -16120,7 +16134,7 @@ is kept as `headerText` / `deviceText`.
 
 Every digital event (single-bit inputs, strobed words, keyboard, start/stop)
 goes to a NeuroScope event file `SESSION.plx.evt` (id: `evtId`), time-sorted,
-in ms from `.dat` sample 0, labelled by channel name (plus the value when a
+in ms from `.dat` sample 0, labeled by channel name (plus the value when a
 channel's values vary, always for strobed words), with `gap start` / `gap
 end` markers around zero-filled pauses. The command page lists what none of
 the three outputs carries (other streams' samples, Plexon's online spikes and
@@ -16169,8 +16183,8 @@ target space on every switch. Results are `.pending` working copies: the Space
 box loads them, Save commits them, closing without saving, Save As or undoing a
 realignment discards them. Reference: `doc/klusters/README.md` → Feature spaces.
 
-**Neighbour clamp removed.** The 2026-10-11 clamp that held a realigned or
-nudged spike short of its neighbour in `.res` is gone: what the files share is
+**Neighbor clamp removed.** The 2026-10-11 clamp that held a realigned or
+nudged spike short of its neighbor in `.res` is gone: what the files share is
 the row index, which realign and nudge keep (each spike is rewritten in its own
 row; the reorder step stays removed), and every `.spk`/`.fet` follows the one
 `.res`, so the order of times across clusters does not matter. Every spike now
@@ -16244,8 +16258,8 @@ out with the reason. Reference: `doc/klusters/README.md` → Feature spaces.
 
 **Spikes never change order.** The switcher relies on every file of a group
 being indexed by the same spike row, so realign and nudge no longer reorder
-spikes. Each spike's shift is clamped between its neighbours in `.res`
-(`spikeorder.h`: a neighbour from another cluster is a hard wall; a neighbour
+spikes. Each spike's shift is clamped between its neighbors in `.res`
+(`spikeorder.h`: a neighbor from another cluster is a hard wall; a neighbor
 that also moves splits the gap). Realign's old reorder step — it permuted a
 cluster's rows by new timestamp, and could leave `.res` out of order against
 other clusters' spikes — is removed; the log and the nudge status bar report how
@@ -16342,11 +16356,11 @@ on the CPU, single on a GPU; `-p` overrides.
 **`ndm_hipass` gains `filter: butterworth|median`, default `butterworth`**, with
 `highPassHz` (800), `lowPassHz` (0 = off), `order` (3), `precision` (auto).
 `filter: median` keeps the old median-subtraction filter; `windowHalfLength` is
-now needed only for it.  Behaviour change: a session whose `ndm_hipass` node
+now needed only for it.  Behavior change: a session whose `ndm_hipass` node
 does not set `filter` now gets the Butterworth `.fil`.
 
 Why: the median high-pass is non-linear — `x[t] − median(window)` is exactly 0
-whenever the centre sample is the window median (about 5% of samples, runs up to
+whenever the center sample is the window median (about 5% of samples, runs up to
 ~17 on spike downstrokes), its effective −3 dB corner at `windowHalfLength: 16`,
 32.5 kHz is ~800 Hz (not ~600 as documented), and it adds broadband content above
 10 kHz that the `.dat` does not contain (coherence 0.01 there).
@@ -16371,14 +16385,14 @@ a GPU**, and the Qt6/CMake build was not run in this environment.
 
 The post-extraction flat-run test looked only at the extracted `.spk`, so with a
 `stderiv`/`sdiff` method it missed dropped-out channels: the spatial derivative
-mixes a dead channel with its live neighbours and the result is not flat.
+mixes a dead channel with its live neighbors and the result is not flat.
 `process_spikefilter.py` now also tests the raw window of the extraction source
 (`<session>.<inputExtension>`, the standard-extraction window
 `[t-(peak-1), t-(peak-1)+nSamples)`) on the group's channels, and drops a spike
 that fails either test.  With one channel zeroed for 1 s and one stuck for 0.5 s,
 a `stderiv_C5` extraction caught 0 of the 80 affected spikes in the `.spk` and
 all 80 in the raw window.  Short exact-zero runs produced by the median high-pass
-(`ndm_hipass` output is exactly 0 where the centre sample is the window median) mean `flatRunMax` ≈ 20 is the useful setting (1 other spike dropped,
+(`ndm_hipass` output is exactly 0 where the center sample is the window median) mean `flatRunMax` ≈ 20 is the useful setting (1 other spike dropped,
 against ~31% at 5).
 
 </details>
@@ -16489,7 +16503,7 @@ temporal derivative, whose noise is ~0.6× smaller on the reference session, so
 `thresholdFactor` 0.8 meant ~5.3σ of the detection signal instead of 3.2σ.
 New optional `thresholdNoise: stderiv` (engine `-T stderiv`) measures σ on the
 signal actually thresholded — the convention `ndm_reextractspikes_stderiv`
-already used.  Default `sdiff` keeps the historical behaviour (default run
+already used.  Default `sdiff` keeps the historical behavior (default run
 byte-identical `.res`/`.spk` on the reference chunk).  Every run now prints the
 effective threshold in detection-signal σ.  See
 `doc/ndmanager-plugins/commands/spike-detection.md`.
@@ -16505,7 +16519,7 @@ with the median unit unchanged.  Also fixed: the engine wrote the re-centred
 times to `.res` only when a spike was rejected or the re-centring reordered
 spikes; otherwise `.res` kept the pass-1 detection times while the waveforms
 were cut at the re-centred positions.  The final timestamps are now always
-written.  **Behaviour change for existing sessions:** whether a group's `.res`
+written.  **Behavior change for existing sessions:** whether a group's `.res`
 was re-centred depended on whether re-centring happened to reorder that group's
 spikes.  On the reference chunk as one 8-channel group it did (output unchanged
 by this fix); split into two 4-channel groups it did not, and 305 and 1287
@@ -16605,7 +16619,7 @@ views are cheap to add. Reference: `src/klusters/docs/VIEW_SYSTEM.md` §2.2.
 - **Shared geometry.** WaveformView's per-channel baseline math (six open-coded
   copies) goes through `channelStep()` / `channelBaselineY()`.
 
-No behaviour change intended beyond the redraw fix. Optional follow-ups (a
+No behavior change intended beyond the redraw fix. Optional follow-ups (a
 coordinate-space RAII guard, an overlay registry, folding the newer matrices onto a
 shared base) are listed in `doc/dev/ROADMAP.md`.
 
@@ -16654,12 +16668,12 @@ refinement step. Covers work from 2026-10-05 to 10-06. File references:
 **Matrices.** Marking nodes (click, rectangle lasso, or right-click) adds
 cluster×template rows/columns, in time order, to all four curation matrices:
 - Template, Drift and Residual show their own statistic.
-- Error is all grey; it has no template equivalent.
+- Error is all gray; it has no template equivalent.
 - Cells where the cluster has no spikes in the node's window are dimmed, not hidden.
 - Clicking a template cell selects that cluster and overlays only that node.
 
-The template strip now honours all six scoring modes, and the raw metric is
-normalised in log space so pairs are distinguishable. The matrices' shared code was
+The template strip now honors all six scoring modes, and the raw metric is
+normalized in log space so pairs are distinguishable. The matrices' shared code was
 consolidated into `MatrixTemplateStrip` and `MatrixViewport`, with a geometry unit
 test.
 
@@ -16877,7 +16891,7 @@ on Qt6: every `find_package` is Qt6, every link target is `Qt6::`, resources use
 comment, `setResizeMode(QListWidget::Adjust)` and `QLabel::setMargin` are the
 still-valid `QListView`/`QLabel` members (checked against the Qt6 headers), every
 `SkipEmptyParts` is `Qt::`-qualified, and no bare `endl` sits on a `QTextStream`.
-The only Qt5 *code* artefacts were four orphaned `ECMQt4To5Porting.cmake` KDE
+The only Qt5 *code* artifacts were four orphaned `ECMQt4To5Porting.cmake` KDE
 porting shims (klusters, libklustersshared, ndmanager, neuroscope); a whole-repo
 grep confirmed nothing `include()`s them or calls their `qt5_*` macros, so they
 were removed.  The remaining "Qt5" strings in the tree are provenance comments
@@ -16907,7 +16921,7 @@ several fixes:
 - **kiloklustakwik** defers `CMAKE_CUDA_ARCHITECTURES` to the top-level value
   (incl. native auto-detect) when set, instead of overriding it with a different
   list.
-- **Standardisation:** `cmake_minimum_required` unified to `3.22...3.31` across
+- **Standardization:** `cmake_minimum_required` unified to `3.22...3.31` across
   the top-level and every subproject root; the inert
   `ECHO_OUTPUT_VARIABLE ECHO_ERROR_VARIABLE` keywords in the `NS_INSTALL_DEPS`
   `execute_process` calls replaced with `COMMAND_ECHO STDOUT`.
@@ -16980,14 +16994,14 @@ added ±1, producing a jump of `(delta − cumShift)`.  The write loop now store
 original detection times for correlograms would instead require a window-aware
 nudge.
 
-**Klusters — "PCA-Center Align All" honours the Top-Channels spin box.**  The
+**Klusters — "PCA-Center Align All" honors the Top-Channels spin box.**  The
 whole-document batch hardcoded `--topchannels 2`, ignoring the
 `realignTopChanSpinBox` value the single-cluster realign already uses (via
 `buildRealignArgs`).  It now reads the spin box (0 = all channels); `--pca-refine`
 stays forced since the action is defined as PCA-centered.  Menu label, tooltip,
 confirmation dialog and batch log header reflect the dynamic count.
 
-**Klusters — parallelised the CPU realign fallback.**  The PCA-refine CPU path
+**Klusters — parallelized the CPU realign fallback.**  The PCA-refine CPU path
 (taken with no GPU, below the GPU spike-count threshold, or above the working-
 buffer cap) ran the per-spike best-shift search single-threaded.  Each spike is
 independent — it reads `.fil` and writes only its own `cumShift[i]`/`wavBuf[i]`
@@ -17249,7 +17263,7 @@ addressed UX issues surfaced by the alignment debugging work:
   waveforms at those exact timestamps.  Threshold / refractory /
   peak-search args ignored in this mode.
 
-KKExp recognises:
+KKExp recognizes:
 
 - `-AlignPcaCenter <0|1|2>` — 0 disables PCA-centering (xcorr only);
   1 adds it as a refine pass after xcorr (writes `m_cumShift`); 2

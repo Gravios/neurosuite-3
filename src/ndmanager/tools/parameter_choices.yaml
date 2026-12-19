@@ -58,11 +58,11 @@ ndm_stripdat:
   knnBy:
     values: [atom, cluster]
     about: >-
-      atom: the neighbours come from the spike's .clc child within its cluster;
+      atom: the neighbors come from the spike's .clc child within its cluster;
       cluster: from its cluster.
     describe:
-      atom: "the neighbours come from the spike's .clc child within its cluster (its cluster when there is no .clc)"
-      cluster: "the neighbours come from the spike's cluster"
+      atom: "the neighbors come from the spike's .clc child within its cluster (its cluster when there is no .clc)"
+      cluster: "the neighbors come from the spike's cluster"
 
 ndm_hipass:
   filter:

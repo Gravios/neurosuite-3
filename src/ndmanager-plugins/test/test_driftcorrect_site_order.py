@@ -3,7 +3,7 @@
 whatever order the sites are listed in.
 
 With zero drift the output must equal the input; with a drift of exactly
-one site spacing each site must take its neighbour's waveform — for sites
+one site spacing each site must take its neighbor's waveform — for sites
 listed tip first, top first (the probe library order) and shuffled, with a
 site of unknown depth passed through.  Exits nonzero on failure (repo test
 convention).
@@ -47,7 +47,7 @@ for label, order in (("tip first", [0, 1, 2, 3, 4]),
     # probe 20 µm deeper: the site at depth z now sees what was recorded at z - 20
     moved = dc.correct_waveform_batch(wf, z, np.array([20.0]))
     want = np.array([10 * (max(s - 1, 0) + 1) for s in order], dtype=np.float32)
-    check(f"{label}: one-spacing drift takes the neighbour's waveform", np.allclose(moved[0, 0, :], want))
+    check(f"{label}: one-spacing drift takes the neighbor's waveform", np.allclose(moved[0, 0, :], want))
 
 z = np.array([80.0, np.nan, 40.0, 20.0, 0.0])
 wf = np.arange(5, dtype=np.int16)[None, None, :].repeat(n_samp, axis=1) * 10 + 10

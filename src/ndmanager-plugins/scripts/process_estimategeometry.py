@@ -37,7 +37,7 @@ WEIGHTS
 LAYOUT
   bundle  sites in the cross-section of a packed bundle: ordinal (non-metric)
           stress on the combined dissimilarity + hard core at the wire
-          diameter + a weak pull to the centre; the scale is set by the
+          diameter + a weak pull to the center; the scale is set by the
           packing, not by the data.
   free    plain non-metric embedding (no packing); scaled to the calibrated
           distances when calibration groups exist.
@@ -48,15 +48,15 @@ UNCERTAINTY
   The recording segments are resampled with replacement (--n-bootstrap);
   every replicate is embedded and aligned to the estimate (rotation and
   reflection).  Per-site SD (µm) and how often each pair are nearest
-  neighbours are reported.
+  neighbors are reported.
 
 OUTPUT: THE PROBE FILE (per estimated group g)
   The estimate is written into the probe file bound to the group (probeId/shankIndex), at the
-  group's sites (bound by channel number), centred where those sites were.  The first layout found
+  group's sites (bound by channel number), centered where those sites were.  The first layout found
   there is kept as sites.geometry_backup (never overwritten by a later run).  For a bundle,
   substrate.material becomes wire-bundle and sites.plane cross-section: x and y are the two axes of
   the bundle cross-section.  probeFile.estimate.<shank> records the run: weights, stress, per-site
-  SD, nearest neighbours, low-coherence wires, the comparison with the previous layout.
+  SD, nearest neighbors, low-coherence wires, the comparison with the previous layout.
   - no probe file: a new SESSION.probe.<id>.probe is written, to attach in ndmanager;
   - a probe file outside the session folder (the shared library) is not changed;
   - the session YAML is not changed (a stale sitePositions_um is reported).
@@ -260,7 +260,7 @@ def band_coherence(S: np.ndarray, freqs: np.ndarray, band: tuple[float, float]) 
 
 
 def detect_events(F: np.ndarray, sd: np.ndarray, thr: float, dead: int) -> np.ndarray:
-    """Negative peaks of the most negative normalised channel below -thr, >= dead apart."""
+    """Negative peaks of the most negative normalized channel below -thr, >= dead apart."""
     z = (F / sd[None, :]).min(1)
     pk, _ = find_peaks(-z, height=thr, distance=max(1, dead))
     return pk
@@ -465,7 +465,7 @@ def _fit_from(P0, order, n, wire, layout, compact, iters=40):
     for _ in range(iters):
         d = pair_dist(P)
         dh = np.empty_like(d); dh[order] = pava(d[order])
-        if layout == "free":                                     # keep scale fixed: normalise
+        if layout == "free":                                     # keep scale fixed: normalize
             dh *= math.sqrt((d ** 2).sum() / max((dh ** 2).sum(), 1e-12))
         r = minimize(_objective, P.ravel(), args=(n, dh, wire, layout, compact), jac=True,
                      method="L-BFGS-B", options=dict(maxiter=300))
@@ -767,7 +767,7 @@ def run(a) -> int:
         lowname = next((nm for nm in names if nm.startswith("dat:") and nm in full[g]), None)
         if lowname is not None:
             C = np.tanh(full[g][lowname]) ** 2; np.fill_diagonal(C, np.nan)      # back to coherence
-            # each wire's BEST partner: an end site of a row still has a coherent neighbour, a broken
+            # each wire's BEST partner: an end site of a row still has a coherent neighbor, a broken
             # or high-impedance wire has none
             m = np.nanmax(C, 1)
             med = np.median(m); mad = 1.4826 * np.median(np.abs(m - med)) + 1e-9

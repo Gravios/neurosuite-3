@@ -34,7 +34,7 @@ boundary site values (``np.interp`` semantics).
 
 This plugin reads NO ``.clu`` file
 ----------------------------------
-The correction is purely geometric.  Whether a spike was labelled
+The correction is purely geometric.  Whether a spike was labeled
 artifact (cluster 0), MUA (cluster 1), or assigned to a real unit
 makes no difference: the recorded waveform is the same physical
 signal, and so is the corrected waveform.
@@ -382,7 +382,7 @@ def correct_waveform_batch(wf:        np.ndarray,
     z_sorted   = z_v[order]
     valid_idx_sorted = valid_idx[order]
 
-    # Vectorise across spikes: z_query has shape (b, n_valid),
+    # Vectorize across spikes: z_query has shape (b, n_valid),
     # bracket indices are (b, n_valid).  Target sites are taken in the same
     # depth-sorted order as the grid, because the result is scattered back
     # through valid_idx_sorted below (sites may be listed in any depth order,

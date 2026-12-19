@@ -2,7 +2,7 @@
 Mini integration test for the tombstone path in process_estimatedrift.py.
 
 Creates a minimal session with one shank whose .clu contains only clusters
-0 and 1 (the noise + artefact bins under neurosuite convention) and verifies
+0 and 1 (the noise + artifact bins under neurosuite convention) and verifies
 that ndm_estimatedrift writes a tombstoned entry with skipReason set,
 instead of failing or silently dropping the group from .drift.
 
@@ -96,7 +96,7 @@ def test_noise_only_tombstone():
             ("spikeGroup=1",
              s.get("spikeGroup") == 1),
             ("skipDetail mentions noise",
-             "noise / artefact" in s.get("skipDetail", "")),
+             "noise / artifact" in s.get("skipDetail", "")),
             ("stderr explains skip",
              "noise-only .clu" in r.stderr),
         ]

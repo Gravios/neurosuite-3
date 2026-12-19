@@ -158,7 +158,7 @@ for (( g=1; g<=nSpikeGroups; g++ )); do
     ns=${ns:-32}
     # Count channels the same way ndm_pca_stderiv does: read the channel list
     # as an array and take its length.  yaml_count on .../channels/channel
-    # returns 0 for sessions whose YAML serialises the channel list in a flow
+    # returns 0 for sessions whose YAML serializes the channel list in a flow
     # form (notably the stderiv pipeline), which silently zeroed n_sites and
     # disabled waveform features.
     ncList=($(yaml_read "$session" "//spikeDetection/channelGroups/group[$g]/channels/channel"))

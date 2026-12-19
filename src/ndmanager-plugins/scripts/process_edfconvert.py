@@ -181,7 +181,7 @@ def select_channels(spec: str | None, data_idx: list[int], signals: list[dict], 
             else:
                 hits = [i for i in data_idx if signals[i]["label"] == tok]
                 if not hits:
-                    raise EdfError(f"channels: no data channel labelled {tok!r}")
+                    raise EdfError(f"channels: no data channel labeled {tok!r}")
                 chosen += hits
         rates = {signals[i]["samplesPerRecord"] for i in chosen}
         if len(rates) > 1:

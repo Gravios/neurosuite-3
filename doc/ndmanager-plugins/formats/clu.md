@@ -27,7 +27,7 @@ fileSize = 4 + nSpikes × 4
   - fiber-kit 0.56.0–0.57.2 wrote the highest id + 1, so Klusters refused the
     files of its chunk runs. fiber-kit's `fiber-clu-header FILE…` rewrites such
     a header in place and leaves the ids as they are.
-- **Ids by convention:** `0` = noise / artefact, `1` = unsorted multi-unit
+- **Ids by convention:** `0` = noise / artifact, `1` = unsorted multi-unit
   activity, `≥ 2` = candidate units. KiloKlustaKwik renumbers its output without
   gaps from 1 (its noise class becomes 1). Nothing enforces the convention.
 

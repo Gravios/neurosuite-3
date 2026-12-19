@@ -53,7 +53,7 @@ with `filter`:
   makes it a band-pass.
 - **`median`** — the median-subtraction high-pass (`process_medianfilter`).
   Non-linear: the output is `x[t] − median(window)`, which is exactly 0
-  whenever the centre sample is the window median — at many sign changes and
+  whenever the center sample is the window median — at many sign changes and
   along steep monotonic stretches such as spike downstrokes (about 5% of
   samples, runs up to ~17). At `windowHalfLength: 16` and 32.5 kHz its
   effective −3 dB corner is ~800 Hz, with a +2.8 dB bump near 1.2–1.5 kHz on

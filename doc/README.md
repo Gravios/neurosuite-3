@@ -83,7 +83,7 @@ and `process_extractemg`.
 
 ### [neuroscope](neuroscope/README.md)
 
-Multi-channel signal visualiser. Displays wideband, LFP, and high-pass
+Multi-channel signal visualizer. Displays wideband, LFP, and high-pass
 filtered traces as scrollable panels with simultaneous overlays of
 spike waveforms, cluster assignments, event markers, and animal position.
 Driven from the session `.yaml` parameter file.

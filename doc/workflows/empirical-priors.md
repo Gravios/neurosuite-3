@@ -110,7 +110,7 @@ one JSON-line record per action. See
 log schema.
 
 Repeat across two or three sessions on the same shank. You don't need
-many — 100–200 well-curated clusters is enough to stabilise the
+many — 100–200 well-curated clusters is enough to stabilize the
 distribution stats.
 
 ---

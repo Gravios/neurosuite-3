@@ -34,7 +34,7 @@ The realignment runs once per cluster:
    - (b) Re-extract the shifted waveform from the `.fil` (or `.dat`) at the new timestamp.
    - (c) Write the new waveform to the `.spk` in the same row.
    - (d) Re-project it through the PCA basis of the session method (`.pca.<method>.N`) and update the `.fet.<method>.N` row.
-   - (e) Rows are never reordered, so every method's files and the `.clu` stay aligned. A spike's new time may pass a neighbouring spike's; **Spikes → Sort Spikes by Time** puts the rows back in time order.
+   - (e) Rows are never reordered, so every method's files and the `.clu` stay aligned. A spike's new time may pass a neighboring spike's; **Spikes → Sort Spikes by Time** puts the rows back in time order.
 
 Sign convention (consistent with `realign_xcorr.h`): a positive shift `τ` means the spike peak is *late* by `τ` samples relative to the template. Correcting by `newTimestamp = oldTimestamp + τ` moves the spike earlier in the waveform window so its peak aligns with the template.
 

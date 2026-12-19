@@ -66,7 +66,7 @@ uses it to decide whether a step failed.
 
 | Function | Use |
 |---|---|
-| `echo_error` / `echo_warning` | Coloured `<program> - error: …` / `warning: …` on stderr |
+| `echo_error` / `echo_warning` | Colored `<program> - error: …` / `warning: …` on stderr |
 | `echo_info`, `echo_message` | Plain message on stdout (`echo_message` is an alias) |
 | `print_header text [char [style]]` | 80-column banner for a processing step |
 | `print_group_failed step group` | One-line failure marker for a group, `✗` on UTF-8 terminals |

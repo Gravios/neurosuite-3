@@ -338,7 +338,7 @@ file and the basis next to it (`.fetM.` → `.pcaM.`, a trailing `.tmp` removed)
 | `-d N` | Components to keep, for the whole spike (required). |
 | `-p N`, `-b N`, `-a N` | Peak position and samples before/after it. All three are needed to restrict the window; otherwise the whole waveform is used. |
 | `-s BYTES` | Input size; required when reading stdin. |
-| `-c` | Project centred data. |
+| `-c` | Project centered data. |
 | `-g N` | Group number for the progress label. |
 | `-t N` | OpenMP threads. |
 | `--probe-template NAME` | `tetrode` (4 ch, 25 µm square), `octrode-linear` (8 ch, 20 µm line), `octrode-2x4`, `neuropixels1`, `neuropixels2` (N-channel slices, 2–384), `flat-linear`. Without it the template is chosen from `-n`: 4 → tetrode, 8 → octrode-linear, ≤ 16 → flat-linear, otherwise neuropixels1. |

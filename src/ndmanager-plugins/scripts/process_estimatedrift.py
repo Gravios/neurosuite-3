@@ -331,7 +331,7 @@ def profile_drift_sensitivity(profile: np.ndarray,
     (the count and active-site terms already encode that).  Restrict
     to active sites with PTP > 10 % of the per-window peak — the
     same threshold used by ``per_unit_xcorr_shift``.  Compute central
-    differences of the normalised profile w.r.t. depth on the
+    differences of the normalized profile w.r.t. depth on the
     sorted-by-depth active subset, then return the L2 norm.
 
     Returns 0.0 when fewer than 3 active sites are available
@@ -344,7 +344,7 @@ def profile_drift_sensitivity(profile: np.ndarray,
     redistributes weight across the unit population.
 
     For the A32 (32 sites, 50 µm pitch) the dynamic range is wider
-    still: a unit registering sharply on a single site neighbourhood
+    still: a unit registering sharply on a single site neighborhood
     will dwarf far-field units by 50× or more in this metric.
     """
     valid_depths = np.isfinite(depths)
@@ -734,7 +734,7 @@ def estimate_shank_drift(
     good_units      = sorted(set(clu.tolist()) - noise)
 
     # Early-skip: no real units in this group's .clu — every spike landed in
-    # cluster 0 (artefact) or 1 (MUA).  This is common for groups that
+    # cluster 0 (artifact) or 1 (MUA).  This is common for groups that
     # operators have triaged down to noise after deciding the shank is bad,
     # or for shanks where the automatic sort never produced anything sortable.
     # Drift cannot be estimated without a population of single units to
@@ -754,7 +754,7 @@ def estimate_shank_drift(
             "skipReason":   "noise-only-clu",
             "skipDetail":   (f"all spikes assigned to clusters "
                              f"{sorted(noise & set(clu_unique))} "
-                             f"(noise / artefact); no real units to track"),
+                             f"(noise / artifact); no real units to track"),
             "nSpikes":      int(n),
             "nClusters":    len(clu_unique),
             "windows":      [],

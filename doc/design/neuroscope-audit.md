@@ -7,7 +7,7 @@ files; deepest dive on the four largest hot-path files (`traceview.cpp`,
 `tracesprovider.cpp`, `eventsprovider.cpp`.
 
 This drop-in tarball fixes the bugs marked **P0** and **P1** below and
-applies the **P2** optimisations on the dirtiest hot paths.  **P3**
+applies the **P2** optimizations on the dirtiest hot paths.  **P3**
 items are documented as recommendations only — they are larger refactors
 and would warrant their own focused passes.
 
@@ -24,7 +24,7 @@ src/neuroscope/src/traceview.h            |  +1  -1
 No schema, build, or signal-API changes.  Drop-in over an existing
 neurosuite-3 checkout.
 
-**Contents:** [P0 — Real bugs (data corruption / wrong results)](#p0--real-bugs-data-corruption--wrong-results) · [P1 — Real bugs (functional / robustness)](#p1--real-bugs-functional--robustness) · [P2 — Hot-path optimisations applied](#p2--hot-path-optimisations-applied) · [P3 — Recommendations not applied (would benefit from focused passes)](#p3--recommendations-not-applied-would-benefit-from-focused-passes) · [Testing](#testing) · [Files changed](#files-changed)
+**Contents:** [P0 — Real bugs (data corruption / wrong results)](#p0--real-bugs-data-corruption--wrong-results) · [P1 — Real bugs (functional / robustness)](#p1--real-bugs-functional--robustness) · [P2 — Hot-path optimizations applied](#p2--hot-path-optimizations-applied) · [P3 — Recommendations not applied (would benefit from focused passes)](#p3--recommendations-not-applied-would-benefit-from-focused-passes) · [Testing](#testing) · [Files changed](#files-changed)
 
 ---
 
@@ -196,7 +196,7 @@ Wrap explicitly: `(mode == SELECT && !shownChannels.isEmpty()) || ...`.
 
 ---
 
-## P2 — Hot-path optimisations applied
+## P2 — Hot-path optimizations applied
 
 ### 8. `traceview.cpp` — verticalLines drawing was O(K·S) per provider per redraw
 

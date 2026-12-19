@@ -6,8 +6,8 @@ Panels
 ------
   Left:   Collision browser — filterable table of all candidate records.
           Columns: group, spike#, timestamp, units (k1+k2), residual, accepted.
-  Centre: Waveform panel — 2×2 grid of subplots per tetrode channel:
-            • Raw spike (grey)
+  Center: Waveform panel — 2×2 grid of subplots per tetrode channel:
+            • Raw spike (gray)
             • Component 1 fit  (blue)
             • Component 2 fit  (orange)
             • Two-component sum (dashed green)
@@ -455,7 +455,7 @@ class WaveformCanvas(FigureCanvas):
                          color="#555", fontsize=6,
                          ha="right", va="center")
 
-            # Raw spike — grey
+            # Raw spike — gray
             self.ax.plot(t, wf[:, ch] * scale + offset,
                          color=COLOURS["raw"], lw=1.2, alpha=0.9,
                          label="raw" if ch == 0 else "_")
@@ -932,7 +932,7 @@ class CollisionViewer(QMainWindow):
         left.setMinimumWidth(360)
         splitter.addWidget(left)
 
-        # Centre: waveform tabs
+        # Center: waveform tabs
         centre = QTabWidget()
         centre.setStyleSheet("QTabWidget::pane { border:1px solid #333; }"
                              "QTabBar::tab { background:#1a1a1a; color:#999; padding:4px 12px; }"

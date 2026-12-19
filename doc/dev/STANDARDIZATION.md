@@ -385,7 +385,7 @@ the things the change is supposed to alter.
 
 ### 4.5 What ships in `/mnt/user-data/outputs/`
 
-Only artefacts Gravio will use directly:
+Only artifacts Gravio will use directly:
 - The `.patch` files (fiber-kit's under `fiber-kit/`)
 - Generated docs (e.g. AUDIT.md, DEDUPE.md, or a per-topic change note)
 - Test reports if requested
@@ -578,7 +578,7 @@ built binary over synthetic sessions and are part of that suite: every file in
 the directory is a `ctest` test (`klusters_selftest_<name>`, label `selftest`).
 `ctest -L selftest` runs them alone in about three minutes.  A change to
 Klusters' curation, undo, realign, hierarchy or job handling runs them before
-it ships; a new behaviour gets a file there, which registers itself.
+it ships; a new behavior gets a file there, which registers itself.
 Two of them are **snapshots**: `test_command_table.py` (every menu command) and
 `test_settings_file.py` (every key of the settings file).  A deliberate change
 to a command or a preference makes one fail: run it with `--update`, read the

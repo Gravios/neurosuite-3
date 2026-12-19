@@ -31,7 +31,7 @@ and combined into `SESSION.dat` by [`ndm_mergedat`](channel-manipulation.md#ndm_
 Scripts that take `suffixes` accept a space-separated list; a leading `-`
 on a suffix is ignored. Scripts that take `suffix` use a single value.
 
-### Neuralynx synchronisation files
+### Neuralynx synchronization files
 
 The Neuralynx converters (`process_nlxconvert`) use two side files to line
 up streams that were recorded with acquisition pauses:
@@ -44,7 +44,7 @@ up streams that were recorded with acquisition pauses:
 - **`.sync`** — the gaps found in the wideband `.ncs` records, written by
   `ndm_ncs2dat`. The event and video converters use an existing
   `SESSION-SUFFIX.sync`, or derive it from the `.ncs` files; with neither,
-  they warn that their output cannot be synchronised with the wideband
+  they warn that their output cannot be synchronized with the wideband
   signals.
 
 Run `ndm_ncs2dat` first so that the other Neuralynx converters find both
@@ -151,7 +151,7 @@ ndm_nev2evt [session.yaml]
 
 For each suffix, converts the Neuralynx event records to the text
 [`.evt`](../formats/evt.md) format read by NeuroScope, with timestamps
-synchronised to the wideband `.dat` (`process_nlxconvert -e`). Suffixes
+synchronized to the wideband `.dat` (`process_nlxconvert -e`). Suffixes
 whose `.nlx.evt` already exists are skipped (exit 10 at the end); a
 missing `.nev` gives a warning and the suffix is skipped.
 
@@ -217,7 +217,7 @@ ndm_nvt2spots [session.yaml]
 
 Converts the Neuralynx Video Tracker records to LED spots (`.spots`, one
 line per detected spot per frame) and video-frame timestamps (`.sts`)
-synchronised to the wideband `.dat` (`process_nlxconvert -v`). Skipped
+synchronized to the wideband `.dat` (`process_nlxconvert -v`). Skipped
 when `SESSION.spots` exists (exit 10). Also run by
 [`ndm_extractleds`](video.md#ndm_extractleds--led-positions-from-video-or-tracker-data)
 when `useTrackerData` is `true`.

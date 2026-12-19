@@ -29,7 +29,7 @@ OpenMP) works on the first `windowSec` seconds of the `.fil`:
    σ = median(|x|)/0.6745, crossings separated by at least `refractoryMs`.
    There is no `× 4` here, unlike `ndm_detectspikes`.
 3. **Similarity.** Fraction of channel-i events with a channel-j event within
-   ±`coincidenceMs`, symmetrised.
+   ±`coincidenceMs`, symmetrized.
 4. **Clustering.** Ward clustering on 1 − similarity; k from 1 to
    `maxSubGroups` (and at most channels/`minChannels`) is chosen by the best
    silhouette score among partitions whose clusters all have at least
@@ -38,7 +38,7 @@ OpenMP) works on the first `windowSec` seconds of the `.fil`:
 5. **Merging.** Adjacent blocks are merged greedily, highest mean coincidence
    first, while the result stays within `maxMergedSize` channels.
 6. **Overlap.** With `channelOverlap: N`, each group also gets the last N
-   channels of the previous group and the first N of the next, so neighbouring
+   channels of the previous group and the first N of the next, so neighboring
    groups share channels.
 
 An anatomical group with fewer than `2 × minChannels` usable channels is kept
@@ -51,7 +51,7 @@ The YAML is rewritten in place (via a temporary file and rename).  The whole
 dropped, along with comments inside the block: `sdiffPairs`, per-group
 `klustakwik:` overrides, and the `probeId`, `shankIndex` and
 `sitePositions_um` written by [`ndm_setupgroups`](ndm_setupgroups.md), which
-drift estimation and localisation read.  `anatomicalDescription` and the rest
+drift estimation and localization read.  `anatomicalDescription` and the rest
 of the file are left untouched.  Keep a copy of the YAML if you need those keys.
 
 The step always runs (there is no "outputs exist" skip); running it again
@@ -67,11 +67,11 @@ is missing, and 1 when the YAML has no `spikeDetection` or
 | `thresholdFactor` | `3.0` | per-channel threshold = factor × median(\|x\|)/0.6745 |
 | `refractoryMs` | `1.0` | minimum interval between two detections on one channel (ms) |
 | `coincidenceMs` | `0.4` | half-width of the coincidence window (ms) |
-| `windowSec` | `60` | seconds of `.fil` analysed, from the start of the file |
+| `windowSec` | `60` | seconds of `.fil` analyzed, from the start of the file |
 | `maxSubGroups` | `16` | largest k tried per anatomical group |
 | `minChannels` | `4` | minimum channels per group |
 | `maxMergedSize` | `12` | maximum channels per group (before overlap); raised to `minChannels` if smaller |
-| `channelOverlap` | `0` | channels borrowed from each neighbouring group |
+| `channelOverlap` | `0` | channels borrowed from each neighboring group |
 | `excludeChannels` | empty | comma-separated channel numbers to leave out of every group, e.g. `3,7,42` |
 
 Sampling rate, channel count and bit depth come from `acquisitionSystem`.

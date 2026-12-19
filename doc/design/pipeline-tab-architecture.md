@@ -23,7 +23,7 @@ This note records the parts the code is being taken into, so that each of those 
 | 4 | **Saved or not** from the model (the plan and the layout against what was saved), in place of the flags | the model | built (step 3) |
 | 5 | **The views**: canvas, inspector, console, palette as widgets of their own that talk to 1 and 3 only | one file each | the canvas (`pipelinecanvas`), the palette (`pipelinepalette`) and the console (`pipelineconsole`) and the inspector (`pipelineinspector`) are, with what they share with the page (`pipelinedefs`, `pipelinetheme`) |
 | 6 | **The headless commands** (`--pipeline-links` operations) as a table of name and handler, which also prints the usage | `pipelinecommands.h/.cpp` | built |
-| 7 | **Colours** from one palette, in place of the colours written into the style strings | `pipelinetheme.h/.cpp` | built for the style sheets; the canvas still writes its colours out |
+| 7 | **Colors** from one palette, in place of the colors written into the style strings | `pipelinetheme.h/.cpp` | built for the style sheets; the canvas still writes its colors out |
 
 ## The files
 
@@ -38,7 +38,7 @@ This note records the parts the code is being taken into, so that each of those 
 | `pipelinedefs.cpp` | 290 | the plugins: generated definitions, conditions, links, profiles, lists of values, category styles |
 | `pipelinegraph.cpp` | 220 | the model and its history |
 | `pipelinecommands.cpp` | 310 | the commands of the tab without a window |
-| `pipelinetheme.cpp` | 130 | dark colours mapped to the theme in use |
+| `pipelinetheme.cpp` | 130 | dark colors mapped to the theme in use |
 
 The page was 4850 lines before step 4.
 
@@ -103,7 +103,7 @@ A load and Clear call `reset()`: the lists as they are become the state to start
 
 ## Order
 
-1. The model (built). No behaviour changes.
+1. The model (built). No behavior changes.
 2. History (built): Undo and Redo, from the steps the model records. A step holds the state
    before and after the edit (the graph is small), so nothing has to say how to reverse an edit;
    `restored()` tells the page to show the lists anew. A step of the plan asks `mayEdit()`.
@@ -129,14 +129,14 @@ A load and Clear call `reset()`: the lists as they are become the state to start
    The edits themselves are still made by `PipelineDesignerPage::editLinked`, which the table's
    edit commands call. **A new command**: a row in the table; an edit also needs its branch in
    `editLinked`.
-7. Colours (part 7, built for the style sheets): a sheet names a colour (`@accent`, `@line`,
+7. Colors (part 7, built for the style sheets): a sheet names a color (`@accent`, `@line`,
    `@text-caption`) and `pipelinetheme`'s palette says what it is in the dark design; the light
-   theme is derived from that by one rule, as before. 21 colours are named, for 115 of the 154
-   places a style sheet gave a colour. No widget's sheet changed: `sheets` printed the same 490
+   theme is derived from that by one rule, as before. 21 colors are named, for 115 of the 154
+   places a style sheet gave a color. No widget's sheet changed: `sheets` printed the same 490
    lines before and after, in six states of the tab.
 
 Each step keeps the headless tests of the tab passing unchanged; they are what says the
-behaviour is the same.
+behavior is the same.
 
 ## Left to do
 
@@ -145,9 +145,9 @@ behaviour is the same.
 - **Parameter links and profiles** (`linkState`, `changeParam`, `followAfterEdge`, `applyProfile`:
   about 350 lines) are logic on the model and still live in the page.
 - **The pipeline file** (load, save, the check by `ndm_pipeline.py`: about 600 lines) likewise.
-- **Colours used once** (39 places, 31 colours) are still written out in the style sheets, and
-  the canvas paints with about 30 colours of its own (`tc(QColor(...))`). Many are near
-  duplicates (six greys for text). Folding them into the palette changes the look slightly, so
+- **Colors used once** (39 places, 31 colors) are still written out in the style sheets, and
+  the canvas paints with about 30 colors of its own (`tc(QColor(...))`). Many are near
+  duplicates (six grays for text). Folding them into the palette changes the look slightly, so
   it wants a window to judge it in.
 - **`applyPending` and `editConfirmed`** are still flags of the page.
 - **The count of unannounced edits** can miss one: the guard announces before the edit, and an

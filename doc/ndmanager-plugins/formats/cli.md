@@ -51,7 +51,7 @@ with eleven tab-separated fields, in the order of the YAML `units` table:
   `\t`, `\n`, `\r` or `\\`.
 - Units with every descriptive field empty are not written; a file with no
   units (only the header) means the information was cleared.
-- Clusters 0 (artefact) and 1 (noise) are never listed.
+- Clusters 0 (artifact) and 1 (noise) are never listed.
 
 ## Naming
 

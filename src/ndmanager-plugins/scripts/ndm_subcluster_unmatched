@@ -13,7 +13,7 @@
 #//
 #//   The unmatched bin is often large (~90% of re-extracted spikes in
 #//   typical sessions) and heterogeneous — it mixes genuinely novel
-#//   low-amplitude units, collision artefacts, mis-masked existing
+#//   low-amplitude units, collision artifacts, mis-masked existing
 #//   spikes, and real noise.  Running KlustaKwik on this bin alone
 #//   recovers the sub-structure so the operator can triage in Klusters
 #//   with actual cluster labels instead of one amorphous pile.
@@ -212,7 +212,7 @@ PYEOF
 # //  Output:
 # //    $session.clu.$g       rewritten with unmatched rows replaced by
 # //                          (unmatched_id + sub_id).  Rows that KK
-# //                          labelled as "noise" (cluster 1) retain the
+# //                          labeled as "noise" (cluster 1) retain the
 # //                          unmatched_id so the operator can still see
 # //                          the residual bin.
 # ////////////////////////////////////////////////////////////////////////////
@@ -304,7 +304,7 @@ once()
 
     # ── Authoritative unmatched-bin lookup (shadowmark sidecar) ────────────
     #
-    # Pre-rev-3 behaviour was to take unmatched_id = max(clu_ids) and run
+    # Pre-rev-3 behavior was to take unmatched_id = max(clu_ids) and run
     # KlustaKwik on whatever rows matched.  This is unsafe whenever
     # process_shadowcluster did NOT actually run on this group — for
     # example, when reextract Pass 1 accepted 0 new spikes (typical for
@@ -442,7 +442,7 @@ with open('$sandboxFet','rb') as f: print(struct.unpack('<i', f.read(4))[0])")
     #
     # Resolution is best-effort: if kk_resolve_prior.py is missing, fails to
     # find a match, or returns a probe_id mismatch, we fall through to the
-    # built-in defaults silently.  No prior == old behaviour exactly.
+    # built-in defaults silently.  No prior == old behavior exactly.
     local priorFile priorMinC priorMaxC priorMerge priorPenMix
     priorFile=""
     priorMinC=""; priorMaxC=""; priorMerge=""; priorPenMix=""

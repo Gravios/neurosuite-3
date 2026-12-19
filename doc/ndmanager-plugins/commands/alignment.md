@@ -134,7 +134,7 @@ file is always `session.fil`.
 
 | Name | Default | Meaning |
 |---|---|---|
-| `maxShift` | 3 | Largest shift in samples, either direction. Must be > 0 and < `nSamples`. Values above 5 risk pulling in spikes from neighbouring units (3 samples = 94 µs at 32 kHz). |
+| `maxShift` | 3 | Largest shift in samples, either direction. Must be > 0 and < `nSamples`. Values above 5 risk pulling in spikes from neighboring units (3 samples = 94 µs at 32 kHz). |
 | `minScore` | 0.0 | Minimum relative energy score in [0, 1] (peak energy / window energy) for a shift to be applied. Spikes below it stay put. 0 accepts every shift. |
 | `topChannels` | 0 | Compute the energy on the N highest-amplitude channels of each spike only, so collisions or residual activity on other channels do not pull the peak. 0 = all channels. |
 | `alignSigma` | 0.0 | σ in samples of the Gaussian template. > 0 selects circular cross-correlation over the full window; ≤ 0 selects the bounded argmax. |

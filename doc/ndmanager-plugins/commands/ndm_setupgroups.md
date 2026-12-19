@@ -48,7 +48,7 @@ reference under the rule gets none.
 ### Channel binding
 
 Channels are bound to sites by channel number, using the rule shared with the
-drift and localisation tools and Klusters (`scripts/probe_geometry.py`):
+drift and localization tools and Klusters (`scripts/probe_geometry.py`):
 
 - Site *j* of the probe file (sites listed shank by shank, top site first)
   belongs to channel `offset + j`, or `offset + channelMap.map[j]` when the

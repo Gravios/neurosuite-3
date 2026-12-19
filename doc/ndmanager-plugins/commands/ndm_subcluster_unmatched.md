@@ -89,7 +89,7 @@ fallback is given in brackets where it differs.
 | `maxPossibleClusters` | `1000` [`500`] | Cluster-table cap; raised because the bin can hold many low-SNR units. |
 | `nStarts` | `5` [`3`] | Random restarts (two-phase mode). |
 | `nRuns` | `0` | CEM restarts per chunk. |
-| `initMethod` | `farthest` | Centre initialisation. |
+| `initMethod` | `farthest` | Center initialization. |
 | `penaltyMix` | `0.25` [`0`] | BIC/AIC blend; a small AIC share admits more clusters in the sparse bin (prior: `penalty_mix_suggested`). |
 | `chunkMinutes` | `10` | Chunk length; `0` disables chunking. |
 | `chunkOverlapMinutes` | `2` | Chunk overlap. |

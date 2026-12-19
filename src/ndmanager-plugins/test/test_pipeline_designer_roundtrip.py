@@ -97,7 +97,7 @@ def overlaps(path_or_text):
 
 
 def cut_by_border(png, inner=False):
-    """Drawn pixels (far from the background colour, in the light or the dark theme) within
+    """Drawn pixels (far from the background color, in the light or the dark theme) within
     8 px of the right or bottom border; None without Pillow."""
     try:
         from PIL import Image
@@ -107,7 +107,7 @@ def cut_by_border(png, inner=False):
     w, h = im.size
     edge = [im.getpixel((x, y)) for x in range(w - 8, w) for y in range(h)] \
          + [im.getpixel((x, y)) for y in range(h - 8, h) for x in range(w)]
-    bg = max(im.getcolors(maxcolors=1 << 24), key=lambda c: c[0])[1]      # the most frequent colour
+    bg = max(im.getcolors(maxcolors=1 << 24), key=lambda c: c[0])[1]      # the most frequent color
     def far(px):
         return sum(abs(a - b) for a, b in zip(px, bg)) > 120
     if inner:        # NEGATIVE CONTROL: the same measure inside the image finds the graph
@@ -180,7 +180,7 @@ def main():
         ov = overlaps(tpl)
         check(ov == [], "the template's nodes do not lie on one another", ov)
         moved = Path(tpl).read_text().replace("pos: [1280, 340]", "pos: [1180, 360]")
-        check(overlaps(moved) != [], "NEGATIVE CONTROL: a node moved onto its neighbour is found")
+        check(overlaps(moved) != [], "NEGATIVE CONTROL: a node moved onto its neighbor is found")
         cut = cut_by_border(png)
         if cut is None:
             print("  skip: the drawing is not inspected (no Pillow)")

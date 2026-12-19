@@ -61,7 +61,7 @@ The `session.drift` YAML can be viewed directly. Look for:
 
 - **Smooth monotonic trends** — typical of mechanical drift; safe to
   apply.
-- **Sudden jumps** — usually electrode resets or recording artefacts;
+- **Sudden jumps** — usually electrode resets or recording artifacts;
   may indicate a bad time interval that should be excluded.
 - **High-frequency oscillation** — algorithm noise; suggests the
   anchor shank's clusters aren't isolated enough or firing rates are
