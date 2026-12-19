@@ -14,7 +14,8 @@
 #//    ndm help [step]            this overview, or a step's own help
 #//    ndm version [--json]       neurosuite-3's version and its contracts
 #//    ndm doctor [--json]        check the installation
-#//    ndm completion bash|zsh|install   tab completion
+#//    ndm completion bash|zsh    the tab-completion script
+#//    ndm install completion     tab completion where the shell finds it
 #//
 #//  The words, options and exit codes follow the shared command-line lexicon
 #//  of ndm, fk, fdlc and mufasa (cli-lexicon, cli-lexicon.toml at the top of
@@ -141,8 +142,9 @@ usage: ndm <step> [arguments]          run a step: ndm detectspikes = ndm_detect
        ndm help [step]                 this overview, or the step's own help
        ndm version [--json]            neurosuite-3's version, the contract with fiber-kit, the CLI lexicon
        ndm doctor [--json]             check the installation: steps, python3, ndmanager, Klusters, ...
-       ndm completion bash|zsh|install [--shell S] [-n | --dry-run]
-                                       tab completion: print the script, or install it
+       ndm completion bash|zsh         the tab-completion script
+       ndm install completion [--shell S] [-n | --dry-run]
+                                       tab completion where the shell finds it
 
 [session] is SESSION.yaml or its folder, as a word or as -s/--session SESSION.
 Every listing, status, version and doctor takes --json.
@@ -443,9 +445,9 @@ run_doctor() {
     if [ -f "$comp" ]; then
         cv=$(sed -n 's/^# bash completion for neurosuite-3 \([0-9][^ ]*\) (ndm).*/\1/p' "$comp" | head -1)
         if [ "$cv" = "$v" ]; then check_line ok "tab completion" "$comp"
-        else check_line warn "tab completion" "$comp was made by ${cv:-an older} neurosuite-3: ndm completion install"; fi
+        else check_line warn "tab completion" "$comp was made by ${cv:-an older} neurosuite-3: ndm install completion"; fi
     elif [ -f "$sys_comp" ]; then check_line ok "tab completion" "$sys_comp (installed with neurosuite-3)"
-    else check_line warn "tab completion" "not installed: ndm completion install"; fi
+    else check_line warn "tab completion" "not installed: ndm install completion"; fi
     local here_session
     here_session="$(pwd)/$(basename "$(pwd)").yaml"
     if [ -f "$here_session" ]; then check_line ok "session here" "$here_session"
@@ -473,14 +475,14 @@ completion_script() {   # shell
 }
 
 run_completion() {
-    local what=${1:-} shell="" dry=0 target rc block mark="# ndm tab completion (added by \`ndm completion install\`)"
+    local what=${1:-} shell="" dry=0 target rc block mark="# ndm tab completion (added by \`ndm install completion\`)"
     [ $# -gt 0 ] && shift
     while [ $# -gt 0 ]; do
         case "$1" in
             --shell) shell=${2:-}; shift ;;
             --shell=*) shell=${1#--shell=} ;;
             -n|--dry-run) dry=1 ;;
-            *) err "usage: ndm completion bash|zsh|install [--shell bash|zsh] [-n]"; exit 2 ;;
+            *) err "usage: ndm install completion [--shell bash|zsh] [-n]"; exit 2 ;;
         esac
         shift
     done
@@ -488,7 +490,7 @@ run_completion() {
         bash|zsh) completion_script "$what" ;;
         install)
             [ -n "$shell" ] || shell=$(basename "${SHELL:-}")
-            case "$shell" in bash|zsh) ;; *) err "cannot tell the shell from \$SHELL: ndm completion install --shell bash|zsh"; exit 2 ;; esac
+            case "$shell" in bash|zsh) ;; *) err "cannot tell the shell from \$SHELL: ndm install completion --shell bash|zsh"; exit 2 ;; esac
             target="${XDG_DATA_HOME:-$HOME/.local/share}/bash-completion/completions/ndm"
             if [ $dry -eq 1 ]; then echo "would write $target"
             else mkdir -p "$(dirname "$target")" && completion_script bash > "$target" && echo "wrote $target"; fi
@@ -503,12 +505,13 @@ autoload -Uz bashcompinit && bashcompinit && [ -f $target ] && . $target"
             else
                 echo "bash-completion loads it from there by itself"; return 0
             fi
-            if [ -f "$rc" ] && grep -qF "$mark" "$rc"; then echo "$rc already has the completion line"; return 0; fi
+            # a line by `ndm completion install` (the old form) counts too
+            if [ -f "$rc" ] && grep -qF "# ndm tab completion (added by" "$rc"; then echo "$rc already has the completion line"; return 0; fi
             if [ $dry -eq 1 ]; then echo "would add to $rc:"; echo "$block"; return 0; fi
             [ -f "$rc" ] && [ ! -e "$rc.ndm-backup" ] && cp "$rc" "$rc.ndm-backup"
             printf '\n%s\n' "$block" >> "$rc" && echo "added to $rc (after compinit, if your rc loads it)"
-            echo "then open a new shell; after updating neurosuite-3 run ndm completion install again" ;;
-        *) err "usage: ndm completion bash|zsh|install [--shell bash|zsh] [-n]"; exit 2 ;;
+            echo "then open a new shell; after updating neurosuite-3 run ndm install completion again" ;;
+        *) err "usage: ndm completion bash|zsh (ndm install completion installs it)"; exit 2 ;;
     esac
 }
 
@@ -549,7 +552,15 @@ case "$cmd" in
     doctor)
         run_doctor "$@" ;;
     completion)
+        # `ndm completion install`: the old form of `ndm install completion`, kept with a note until the
+        # release after next
+        [ "${1:-}" = install ] && err "\`ndm completion install\` is now \`ndm install completion\`"
         run_completion "$@" ;;
+    install)
+        case "${1:-}" in
+            completion) shift; run_completion install "$@" ;;
+            *) err "usage: ndm install completion [--shell bash|zsh] [-n | --dry-run]"; exit 2 ;;
+        esac ;;
     status)
         session_args "$@"; set -- ${SESSION_ARGS[@]+"${SESSION_ARGS[@]}"}
         helper="$HERE/ndm_pipeline.py"

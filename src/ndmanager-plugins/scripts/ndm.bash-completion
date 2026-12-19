@@ -1,5 +1,5 @@
 # bash completion for ndm (installed as share/bash-completion/completions/ndm)
-#   ndm <TAB>                 help, create/init, configure, list, status, version, doctor, completion and every step
+#   ndm <TAB>                 help, create/init, configure, list, status, version, doctor, completion, install and every step
 #   ndm init <TAB>            flat hierarchy, then folders; after - its options
 #   ndm list <TAB>            probes spikegroups programs steps
 #   ndm help <TAB>            the steps
@@ -152,7 +152,7 @@ _ndm()
     local cur=${COMP_WORDS[COMP_CWORD]} prev=${COMP_WORDS[COMP_CWORD-1]} steps IFS=$'\n'
     steps=$(ndm list steps 2>/dev/null | awk '/^  / { print $1 }')
     if [ "$COMP_CWORD" -eq 1 ]; then
-        COMPREPLY=($(_ndm_words "help create init configure list status version doctor completion"$'\n'"$steps" "$cur"))
+        COMPREPLY=($(_ndm_words "help create init configure list status version doctor completion install"$'\n'"$steps" "$cur"))
         return
     fi
     case "${COMP_WORDS[1]}" in
@@ -167,7 +167,9 @@ _ndm()
         version|doctor)
             COMPREPLY=($(_ndm_words "--json --help" "$cur")) ;;
         completion)
-            if [ "$COMP_CWORD" -eq 2 ]; then COMPREPLY=($(_ndm_words "bash zsh install" "$cur"))
+            [ "$COMP_CWORD" -eq 2 ] && COMPREPLY=($(_ndm_words "bash zsh" "$cur")) ;;
+        install)
+            if [ "$COMP_CWORD" -eq 2 ]; then COMPREPLY=($(_ndm_words "completion" "$cur"))
             elif [ "$prev" = --shell ]; then COMPREPLY=($(_ndm_words "bash zsh" "$cur"))
             else COMPREPLY=($(_ndm_words "--shell --dry-run -n" "$cur")); fi ;;
         help|-h|--help)

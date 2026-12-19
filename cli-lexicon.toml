@@ -21,10 +21,15 @@ help = "check the installation: the steps, python3, ndmanager, Klusters, KiloKlu
 options = ["--json"]
 
 [commands."completion"]
-help = "tab completion: print the bash or zsh script, or install it"
-options = ["--shell=SHELL", "-n/--dry-run"]
+help = "tab completion: print the bash or zsh script (ndm install completion installs it)"
 positionals = ["shell"]
-words = ["bash", "zsh", "install"]
+words = ["bash", "zsh"]
+
+[commands."install"]
+help = "install completion: tab completion where the shell finds it"
+options = ["--shell=SHELL", "-n/--dry-run"]
+positionals = ["what"]
+words = ["completion"]
 
 [commands."create"]
 help = "a new SESSION.yaml from the project template (= ndm init)"

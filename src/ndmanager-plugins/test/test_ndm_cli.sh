@@ -233,8 +233,15 @@ check 'ndm doctor | grep -q "the steps: all"' "ndm doctor finds every step"
 check 'ndm completion bash | bash -n && ndm completion bash | head -1 | grep -q "completion for neurosuite-3 [0-9].* (ndm)"' \
       "ndm completion bash: a script, stamped with the version"
 command -v zsh >/dev/null && check 'ndm completion zsh | zsh -n' "ndm completion zsh"
-check 'HOME="$TMP/home" XDG_DATA_HOME= SHELL=/bin/bash ndm completion install -n | grep -q "would write $TMP/home/.local/share/bash-completion/completions/ndm" && [ ! -e "$TMP/home" ]' \
-      "ndm completion install -n writes nothing"
+check 'HOME="$TMP/home" XDG_DATA_HOME= SHELL=/bin/bash ndm install completion -n | grep -q "would write $TMP/home/.local/share/bash-completion/completions/ndm" && [ ! -e "$TMP/home" ]' \
+      "ndm install completion -n writes nothing"
+check 'HOME="$TMP/home" XDG_DATA_HOME= SHELL=/bin/bash ndm completion install -n 2>&1 >/dev/null | grep -q "is now .ndm install completion." && [ ! -e "$TMP/home" ]' \
+      "ndm completion install (the old form): works, with a note"
+ndm install plugins > /dev/null 2>&1; rc=$?
+check '[ $rc -eq 2 ]' "ndm install plugins: exit 2 (control)"
+mkdir -p "$TMP/oh"; printf '%s\n' "# ndm tab completion (added by \`ndm completion install\`)" ". x" > "$TMP/oh/.bashrc"
+HOME="$TMP/oh" XDG_DATA_HOME="$TMP/oh/data" SHELL=/bin/bash ndm install completion > /dev/null 2>&1
+check '[ "$(grep -c "ndm tab completion" "$TMP/oh/.bashrc")" = 1 ]' "a line from the old form counts: no second one"
 check '[ "$(ndm list steps --json | python3 -c "import json,sys; print(len(json.load(sys.stdin)))")" = "$(ndm list steps | grep -c "^  ")" ]' \
       "ndm list steps --json: the same steps as the table"
 mkdir -p "$TMP/lx/rat02"; cd "$TMP/lx"
@@ -246,7 +253,9 @@ check 'ndm list spikegroups --session=rat02.yaml --json | python3 -c "import jso
       "ndm list spikegroups --session=SESSION --json"
 ndm list programs -s > /dev/null 2>&1; rc=$?
 check '[ $rc -eq 2 ]' "-s without a session: exit 2"
-check '[ "$(comp ndm ver)" = "version " ] && [ "$(comp ndm completion "")" = "bash install zsh " ]' "completion: version, completion's words"
+check '[ "$(comp ndm ver)" = "version " ] && [ "$(comp ndm completion "")" = "bash zsh " ]' "completion: version, completion's words"
+check '[ "$(comp ndm inst)" = "install " ] && [ "$(comp ndm install "")" = "completion " ] && [ "$(comp ndm install completion --sh)" = "--shell " ]' \
+      "completion: ndm install completion"
 cd "$HERE"
 
 [ $fails -eq 0 ] && { echo "OK (0 failures)"; exit 0; }

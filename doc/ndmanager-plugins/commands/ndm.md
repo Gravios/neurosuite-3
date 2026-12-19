@@ -109,15 +109,15 @@ it was made by this version), the session named after the current folder.
 
 Exit status: 0; 1 when a check fails; 2 for a wrong command line.
 
-### `ndm completion`
+### `ndm completion`, `ndm install completion`
 
 ```bash
 ndm completion bash | zsh
-ndm completion install [--shell bash|zsh] [-n | --dry-run]
+ndm install completion [--shell bash|zsh] [-n | --dry-run]
 ```
 
-Prints the completion script, stamped with the version (zsh: the bash script
-through `bashcompinit`), or installs it in
+`ndm completion` prints the completion script, stamped with the version (zsh: the
+bash script through `bashcompinit`); `ndm install completion` installs it in
 `~/.local/share/bash-completion/completions/ndm`, adding a line that sources it
 to `~/.bashrc` (`~/.bash_profile` on macOS, `~/.zshrc` for zsh) only where
 bash-completion does not load it by itself. A startup file is copied to
@@ -248,9 +248,10 @@ In bash, Tab completes:
 
 | After | Completes |
 |---|---|
-| `ndm ` | `help`, `create`, `init`, `configure`, `list`, `status`, `version`, `doctor`, `completion` and every step |
+| `ndm ` | `help`, `create`, `init`, `configure`, `list`, `status`, `version`, `doctor`, `completion`, `install` and every step |
 | `ndm create ` / `ndm init ` | `flat`, `hierarchy` and the folders; after `-` its options |
-| `ndm completion ` | `bash`, `zsh`, `install` |
+| `ndm completion ` | `bash`, `zsh` |
+| `ndm install ` | `completion`; then `--shell`, `-n`, `--dry-run` |
 | `ndm status ` | the sessions; after `-` its options |
 | `ndm list ` / `ndm help ` | the `list` targets / the steps |
 | `ndm <step> -` | the step's options, and `--help` |

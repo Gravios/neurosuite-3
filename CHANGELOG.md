@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-19 | [ndm install completion (was ndm completion install)](#2026-12-19--ndm-install-completion-was-ndm-completion-install) |
 | 2026-12-19 | [ndm keeps the shared command-line lexicon: version, doctor, completion, create, --json, -s](#2026-12-19--ndm-keeps-the-shared-command-line-lexicon-version-doctor-completion-create---json--s) |
 | 2026-12-17 | [A retired .fil made again: ndm_hipass writes .fil.params, ndm_lineage refil](#2026-12-17--a-retired-fil-made-again-ndm_hipass-writes-filparams-ndm_lineage-refil) |
 | 2026-12-17 | [The curated sort of a round recorded in the lineage when its gate opens](#2026-12-17--the-curated-sort-of-a-round-recorded-in-the-lineage-when-its-gate-opens) |
@@ -666,6 +667,18 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-19 — ndm install completion (was ndm completion install)
+
+- **Before:** `ndm completion install` installed tab completion, beside `ndm completion bash|zsh`.
+- **Now:** `ndm install completion [--shell bash|zsh] [-n | --dry-run]`, the lexicon's `install` verb
+  (cli-lexicon 0.4.0; `fk install completion`, `fdlc install completion`, `mufasa install completion`
+  alike). `ndm completion bash|zsh` prints the script. The old form still works, with a note on stderr,
+  until the release after next; a startup-file line it wrote counts (no second one). `ndm doctor`, the
+  usage, the tab completion, `cli-lexicon.toml` and doc/ndmanager-plugins/commands/ndm.md name the new
+  form.
+- **Tests:** test_ndm_cli.sh: `ndm install completion -n` writes nothing; the old form with its note;
+  `ndm install plugins` exits 2 (the control); an old line gets no second one; `ndm install <TAB>`.
 
 ## 2026-12-19 — ndm keeps the shared command-line lexicon: version, doctor, completion, create, --json, -s
 
