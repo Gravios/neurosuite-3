@@ -581,7 +581,7 @@
 { "ndm_pca", "method", "standard", "Optional", true,
   "standard, sdiff or stderiv (default standard): the waveform domain the PCA is fit in, stamped on the outputs (.fet.<method>.N, .pca.<method>.N). A suffix _D<lag><dims> (e.g. stderiv_C5_D34) also writes the lagged feature space -- per channel PC1 at -lag, 0 and +lag samples, plus PC2 when dims is 4 -- beside the ordinary features. stderivex is stderiv_C6_D34: it reads .spk.stderiv.N and writes .fet/.pca.stderivex.N beside .fet/.pca.stderiv.N. --method on the command line overrides it." },
 { "ndm_pca", "methodOrder", "3", "Optional", true,
-  "Spatial derivative order, 1-3 (default 3; sdiff only). The old name sdiffOrder is accepted. Every stderiv token states its order (stderiv_C4 is 4, stderiv 6, cmstd 3) and wins. --methodOrder overrides it." },
+  "Spatial derivative order, 1-3 (default 3; sdiff only). The old name sdiffOrder is accepted. Every stderiv token states its order (stderiv_C4 is 4, stderiv 6, cmstd 3) and wins. --method-order overrides it." },
 { "ndm_pca", "threadsPerGroup", "2", "Optional", false,
   "OpenMP threads per group when running all groups in parallel (`ndm_pca` with no explicit group argument launches one process per group). Default = floor(nCores / nGroups), minimum 1. Set explicitly to cap total CPU use: threadsPerGroup * nGroups <= nAvailableCores" },
 { "ndm_plx2dat", "plexonFile", "", "Mandatory", true,

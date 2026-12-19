@@ -38,7 +38,7 @@ _ndm_step_usage()
         local fn=${path%/*}/ndm_functions
         [ -f "$fn" ] || fn=$(type -P ndm_functions 2>/dev/null)
         [ -n "$fn" ] && awk '/^ndm_process_spikes\(\)/ { f = 1 } f && /^}/ { exit } f' "$fn" \
-            | grep -o 'usage: [^"]*' | grep -v -- '--allMethods'
+            | grep -o 'usage: [^"]*' | grep -v -- '--all-methods'
     fi
 }
 
@@ -66,7 +66,7 @@ _ndm_choices()
     arg=$(printf '%s\n' "$brackets" | awk -v o="$opt" '$1 == o { sub(/^[^ ]* /, ""); print; exit }')
     case "$arg" in *"|"*) printf '%s\n' "$arg" | tr '|' '\n' | grep -v '[<>]' ;; esac
     case "$opt" in
-        --methodOrder) printf '%s\n' 0 1 2 3 ;;
+        --method-order|--methodOrder) printf '%s\n' 0 1 2 3 ;;
         --method) case "$arg" in *"|"*) ;; *) printf '%s\n' standard sdiff stderiv stderivex cmstd ;; esac ;;
     esac
 }
@@ -104,7 +104,7 @@ _ndm_step()
 
     # The value of an option.
     if [ -n "$pending" ]; then
-        if [ "$pending" = --inputExtension ]; then
+        if [ "$pending" = --input-extension ] || [ "$pending" = --inputExtension ]; then
             # The extensions of the session's own files: SESSION.<ext> (not a parameter file,
             # nor a legacy SESSION.xml).
             local stem=${session:-${PWD##*/}} f exts=""

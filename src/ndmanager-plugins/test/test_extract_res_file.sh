@@ -72,7 +72,7 @@ run --resFile "$E/old.res.composite.2"; st=$?
 check '[ $st -eq 0 ] && [ "$(logged)" = "res.1 11 2,3 " ]' "cut at its times, with group 2's channels, though the session has no .res ($(logged))"
 check '[ "$(cat "$E/old.spk.standard.2")" = "new 11" ] && [ "$(cat "$E/old.nst.standard.2")" = "nst 11" ]' "written beside it: old.spk/.nst.standard.2"
 check '[ ! -e s.spk.standard.2 ] && [ ! -e s.res.standard.2 ]' "nothing written in the session"
-run --resFile "$E/old.res.composite.2.x" --method stderiv_S1 --group 2; st=$?
+run --res-file "$E/old.res.composite.2.x" --method stderiv_S1 --group 2; st=$?   # the kebab-case spelling (--resFile above: the old one)
 check '[ $st -eq 0 ] && [ "$(logged)" = "res.1 6 2,3 " ] && [ "$(cat "$E/old.spk.stderiv_S1.2.x")" = "new 6" ]' "a tag is kept, --method names the output (old.spk.stderiv_S1.2.x)"
 
 echo "any other name:"

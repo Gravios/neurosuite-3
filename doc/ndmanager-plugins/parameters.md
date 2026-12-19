@@ -115,7 +115,7 @@ ndm_pca session.yaml --method standard,stderiv_C5
 Every method runs, also after one fails; the step's exit status is the
 largest of theirs. A repeated token runs once. `ndm_detectspikes` takes one
 method (it writes the group's one shared `.res`), and `ndm_extractspikes`
-takes a list only without `--resFile`, `--stage` and `--res`.
+takes a list only without `--res-file`, `--stage` and `--res`.
 
 ## `inputExtension`
 

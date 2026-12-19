@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-19 | [The steps' options in kebab-case (--input-extension); the camelCase spellings still work](#2026-12-19--the-steps-options-in-kebab-case---input-extension-the-camelcase-spellings-still-work) |
 | 2026-12-19 | [ndm's man page names version, doctor, completion, install completion, create and -s](#2026-12-19--ndms-man-page-names-version-doctor-completion-install-completion-create-and--s) |
 | 2026-12-19 | [ndm STEP -s SESSION: the session option for every step](#2026-12-19--ndm-step--s-session-the-session-option-for-every-step) |
 | 2026-12-19 | [ndm install completion (was ndm completion install)](#2026-12-19--ndm-install-completion-was-ndm-completion-install) |
@@ -669,6 +670,20 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-19 — The steps' options in kebab-case (--input-extension); the camelCase spellings still work
+
+- **Before:** the steps mixed camelCase options from the original Neurosuite (`--methodOrder`,
+  `--inputExtension`, `--resFile`, `--resMethod`, `--allMethods`, `--wireDiameterUm`, `--estimateKnown`)
+  with kebab-case ones; fiber-kit and the shared lexicon (L7) use kebab-case (audit 2026-12-19, S2).
+- **Now:** the usage lines, messages, docs, man pages and tab completion use `--method-order`,
+  `--input-extension`, `--res-file`, `--res-method`, `--all-methods`, `--wire-diameter-um`,
+  `--estimate-known`. Every step still accepts the camelCase spelling (each `case` arm takes both),
+  so pipelines, scripts and fiber-kit's calls run unchanged.
+- **Tests:** the tests that pass the camelCase spellings are unchanged and pass (the old spellings
+  work); test_extract_res_file passes `--res-file`; test_ndm_cli completes the kebab-case options and
+  checks that no usage line spells an option in camelCase; the messages the tests read name the new
+  spellings.
 
 ## 2026-12-19 — ndm's man page names version, doctor, completion, install completion, create and -s
 

@@ -3,8 +3,8 @@
 ## Synopsis
 
 ```bash
-ndm_estimategeometry [session.yaml] [electrodeGroup] [--force] [--inputExtension EXT]
-                     [--wireDiameterUm D] [--layout bundle|free] [--estimateKnown]
+ndm_estimategeometry [session.yaml] [electrodeGroup] [--force] [--input-extension EXT]
+                     [--wire-diameter-um D] [--layout bundle|free] [--estimate-known]
 ```
 
 Without `session.yaml`, the session is the current folder's name
@@ -14,10 +14,10 @@ can be given alone (`ndm_estimategeometry 3`).
 | Option | Same as |
 |---|---|
 | `--force` | `overwrite: 1`: redo groups already estimated |
-| `--inputExtension EXT` | `inputExtension` |
-| `--wireDiameterUm D` | `wireDiameterUm` |
+| `--input-extension EXT` | `inputExtension` |
+| `--wire-diameter-um D` | `wireDiameterUm` |
 | `--layout bundle\|free` | `layout` |
-| `--estimateKnown` | `estimateKnown: 1` |
+| `--estimate-known` | `estimateKnown: 1` |
 
 An option on the command line wins over the YAML value, which wins over the
 default (as in [`ndm_pca`](pca.md) and [`ndm_detectspikes`](spike-detection.md)).

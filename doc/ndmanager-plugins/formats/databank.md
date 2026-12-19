@@ -175,7 +175,7 @@ session as if it were flat. Run it only on flat sessions.
 | Program | In a `units` session |
 |---|---|
 | Klusters | opens a group's `.clu`; reads the session's `.yaml`, `.dat`, `.fil`, `.drift`; runs plugins and drift jobs in the session directory |
-| `ndm_detectspikes`, `ndm_extractspikes` (`--allMethods` too), `ndm_pca`, `ndm_klustakwik` | yes |
+| `ndm_detectspikes`, `ndm_extractspikes` (`--all-methods` too), `ndm_pca`, `ndm_klustakwik` | yes |
 | `ndm_alignspikes`, `ndm_spikecleaner`, `ndm_denoiseuniform`, `ndm_refeaturize` | yes (their binaries, given the session's base, find the group's directory themselves) |
 | `ndm_reextractspikes`, `ndm_subcluster_unmatched` | yes (the sub-cluster's sandbox gets a flat copy of the YAML) |
 | `ndm_stripdat`, `ndm_redetectspikes` | yes (the group's files from its directory; the cleaned recording, `-es1.dat` or `-spkclean.dat`, and the `.lineage` at the session) |

@@ -1301,8 +1301,8 @@ programs:
       is skipped unless overwrite: 1 (--force).
 
       Command line: ndm_estimategeometry [parameter-file] [electrodeGroup]
-      [--force] [--inputExtension EXT] [--wireDiameterUm D]
-      [--layout bundle|free] [--estimateKnown]; an option given there wins
+      [--force] [--input-extension EXT] [--wire-diameter-um D]
+      [--layout bundle|free] [--estimate-known]; an option given there wins
       over the value set here.
 
       OPTIONAL PARAMETERS
@@ -3107,7 +3107,7 @@ programs:
 
       Spatial derivative order, 1-3 (default 3; sdiff only).  The old name
       sdiffOrder is accepted.  Every stderiv token states its order (stderiv_C4
-      is 4, stderiv 6, cmstd 3) and wins.  --methodOrder overrides it.
+      is 4, stderiv 6, cmstd 3) and wins.  --method-order overrides it.
 
       # dropLastChannel
 

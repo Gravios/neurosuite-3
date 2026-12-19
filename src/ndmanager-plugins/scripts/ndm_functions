@@ -1793,7 +1793,7 @@ ndm_shared_res_missing()
 		[ -f "$cand" ] && others="$others ${cand##*/}"
 	done
 	if [ -n "$det" ]; then
-		echo "group $group has no ${expected##*/}, the .res ndm_detectspikes writes with its method '$det' (session file); run ndm_detectspikes, set its method to the token of the .res you have, or name that token with --resMethod${others:+ (present:$others)}"
+		echo "group $group has no ${expected##*/}, the .res ndm_detectspikes writes with its method '$det' (session file); run ndm_detectspikes, set its method to the token of the .res you have, or name that token with --res-method${others:+ (present:$others)}"
 	else
 		echo "group $group has no .res of a waveform method${others:+ (present, not spike times:$others)}; run ndm_detectspikes first"
 	fi
@@ -1893,8 +1893,8 @@ ndm_extract_preflight()
 }
 
 # ─────────────────────────────────────────────────────────────────────────────
-# ndm_process_spikes <mode> [session] [--method M] [--methodOrder N]
-#                          [--inputExtension EXT] [--force]
+# ndm_process_spikes <mode> [session] [--method M] [--method-order N]
+#                          [--input-extension EXT] [--force]
 #
 # Shared spike-processing driver for ndm_detectspikes (mode=detect) and
 # ndm_extractspikes (mode=extract).  Spike times (.res) are method-independent:
@@ -1938,25 +1938,25 @@ ndm_process_spikes()
 			--supersample=*)    supersampleOverride="${1#*=}";   shift ;;
 			--interp)           interpOverride="$2";            shift 2 ;;
 			--interp=*)         interpOverride="${1#*=}";        shift ;;
-			--methodOrder)      methodOrderOverride="$2";        shift 2 ;;
-			--methodOrder=*)    methodOrderOverride="${1#*=}";    shift ;;
-			--inputExtension)   inputExtensionOverride="$2";     shift 2 ;;
-			--inputExtension=*) inputExtensionOverride="${1#*=}"; shift ;;
+			--method-order|--methodOrder)      methodOrderOverride="$2";        shift 2 ;;
+			--method-order=*|--methodOrder=*)    methodOrderOverride="${1#*=}";    shift ;;
+			--input-extension|--inputExtension)   inputExtensionOverride="$2";     shift 2 ;;
+			--input-extension=*|--inputExtension=*) inputExtensionOverride="${1#*=}"; shift ;;
 			--group|--groups|-g) groupsOverride="$groupsOverride,$2"; shift 2 ;;
 			--group=*|--groups=*) groupsOverride="$groupsOverride,${1#*=}"; shift ;;
 			--stage)            stage="$2"; stageGiven=1;        shift 2 ;;
 			--stage=*)          stage="${1#*=}"; stageGiven=1;    shift ;;
 			--res)              resOverride="$2";                shift 2 ;;
-			--resMethod)        resMethod="$2";                  shift 2 ;;
-			--resFile)          resFile="$2";                    shift 2 ;;
-			--resFile=*)        resFile="${1#*=}";                shift ;;
-			--resMethod=*)      resMethod="${1#*=}";              shift ;;
+			--res-method|--resMethod)        resMethod="$2";                  shift 2 ;;
+			--res-file|--resFile)          resFile="$2";                    shift 2 ;;
+			--res-file=*|--resFile=*)        resFile="${1#*=}";                shift ;;
+			--res-method=*|--resMethod=*)      resMethod="${1#*=}";              shift ;;
 			--res=*)            resOverride="${1#*=}";            shift ;;
 			--force)            force=1;                         shift ;;
 			--check)            checkOnly=1;                     shift ;;
 			--)                 shift; while [ $# -gt 0 ]; do positionals+=("$1"); shift; done ;;
 			-*)                 echo_error "unknown option: $1"
-			                    echo_error "usage: $program [session] [--method M] [--methodOrder 0-3] [--inputExtension EXT] [--group N[,M...]] [--resFile FILE | --resMethod M] [--stage TAG [--res FILE]] [--supersample F] [--interp smooth|spline|lanczos3] [--force] [--check]"
+			                    echo_error "usage: $program [session] [--method M] [--method-order 0-3] [--input-extension EXT] [--group N[,M...]] [--res-file FILE | --res-method M] [--stage TAG [--res FILE]] [--supersample F] [--interp smooth|spline|lanczos3] [--force] [--check]"
 			                    exit $GENERAL_ERROR ;;
 			*)                  positionals+=("$1");             shift ;;
 		esac
@@ -2015,7 +2015,7 @@ ndm_process_spikes()
 		fi
 		stageSfx=".$stage"
 	fi
-	# --resFile FILE (extract only): cut at the times in FILE as they are -- any
+	# --res-file FILE (extract only): cut at the times in FILE as they are -- any
 	# .res, wherever it is and whatever it is called -- and write the waveforms
 	# beside it.  A name <base>.res[.<token>].<group>[.<suffix>] gives the group
 	# and the output <base>.spk.<method>.<group>[.<suffix>] (and .nst) in FILE's
@@ -2024,48 +2024,48 @@ ndm_process_spikes()
 	local resFileOut= resFileNst=
 	if [ -n "$resFile" ]; then
 		if [ "$mode" != extract ]; then
-			echo_error "--resFile applies to ndm_extractspikes only"; exit $GENERAL_ERROR
+			echo_error "--res-file applies to ndm_extractspikes only"; exit $GENERAL_ERROR
 		fi
 		if [ -n "$stageGiven$resOverride$resMethod" ]; then
-			echo_error "--resFile names the spike times itself: not with --stage, --res or --resMethod"; exit $GENERAL_ERROR
+			echo_error "--res-file names the spike times itself: not with --stage, --res or --res-method"; exit $GENERAL_ERROR
 		fi
 		if [ ! -f "$resFile" ]; then
-			echo_error "--resFile: $resFile does not exist"; exit $INPUTS_MISSING
+			echo_error "--res-file: $resFile does not exist"; exit $INPUTS_MISSING
 		fi
 		if [ $(( $(wc -c < "$resFile") % 8 )) -ne 0 ]; then
-			echo_error "--resFile: $resFile is not a .res (size not a multiple of 8 bytes)"; exit $INPUTS_MISSING
+			echo_error "--res-file: $resFile is not a .res (size not a multiple of 8 bytes)"; exit $INPUTS_MISSING
 		fi
 		ndm_parse_anchor "$resFile"
 		local _rfDir; _rfDir="$(cd "$(dirname "$resFile")" && pwd)"
 		if [ "$NDM_A_OK" = 1 ] && [ "$NDM_A_TYPE" = res ]; then
 			if [ ${#onlyGroups[@]} -gt 0 ] && { [ ${#onlyGroups[@]} -ne 1 ] || [ "${onlyGroups[0]}" != "$NDM_A_GROUP" ]; }; then
-				echo_error "--resFile: ${resFile##*/} is group $NDM_A_GROUP's; --group says ${onlyGroups[*]}"; exit $GENERAL_ERROR
+				echo_error "--res-file: ${resFile##*/} is group $NDM_A_GROUP's; --group says ${onlyGroups[*]}"; exit $GENERAL_ERROR
 			fi
 			onlyGroups=("$NDM_A_GROUP")
 			resFileOut="$_rfDir/$NDM_A_BASE.spk.@M@.$NDM_A_GROUP${NDM_A_SUFFIX:+.$NDM_A_SUFFIX}"
 		else
 			if [ ${#onlyGroups[@]} -ne 1 ]; then
-				echo_error "--resFile: ${resFile##*/} does not name its group (<base>.res[.<token>].<group>[.<tag>]); give it with --group N"
+				echo_error "--res-file: ${resFile##*/} does not name its group (<base>.res[.<token>].<group>[.<tag>]); give it with --group N"
 				exit $GENERAL_ERROR
 			fi
 			resFileOut="$_rfDir/${resFile##*/}.spk.@M@"
 		fi
 	fi
-	# --resMethod M (extract only): the token of the .res to cut at,
+	# --res-method M (extract only): the token of the .res to cut at,
 	# <base>.res.<M>.N (and <base>.res.<M>.N.<stage> under --stage), in place of
 	# the one named from the session file's ndm_detectspikes method.  --method
 	# stays the waveform engine; spike times are method-independent, so the two
 	# may differ (cut standard waveforms at the stderiv detection's times).
 	if [ -n "$resMethod" ]; then
 		if [ "$mode" != extract ]; then
-			echo_error "--resMethod applies to ndm_extractspikes only"; exit $GENERAL_ERROR
+			echo_error "--res-method applies to ndm_extractspikes only"; exit $GENERAL_ERROR
 		fi
 		case "$resMethod" in
-			*[!A-Za-z0-9_]*|'') echo_error "--resMethod: '$resMethod' is not a method token"; exit $GENERAL_ERROR ;;
+			*[!A-Za-z0-9_]*|'') echo_error "--res-method: '$resMethod' is not a method token"; exit $GENERAL_ERROR ;;
 		esac
 	fi
 	if [ ${#positionals[@]} -gt 1 ]; then
-		echo_error "usage: $program [session] [--method M] [--methodOrder 0-3] [--inputExtension EXT] [--group N[,M...]] [--resFile FILE | --resMethod M] [--stage TAG [--res FILE]] [--force]"
+		echo_error "usage: $program [session] [--method M] [--method-order 0-3] [--input-extension EXT] [--group N[,M...]] [--res-file FILE | --res-method M] [--stage TAG [--res FILE]] [--force]"
 		echo_error "  M = standard | sdiff | stderiv | cmstd | stderiv_S<order> | stderiv_C<order>"
 		echo_error "      stderiv           = stderiv_C6: the session's sdiffPairs expressions"
 		echo_error "      cmstd             = stderiv_S3, with the detection preset (ndm_detectspikes)"
@@ -2094,7 +2094,7 @@ ndm_process_spikes()
 			exit $GENERAL_ERROR
 		fi
 		if [ -n "$resFile$stageGiven$resOverride" ]; then
-			echo_error "a list of methods ('$method') is not taken with --resFile, --stage or --res: name one --method"
+			echo_error "a list of methods ('$method') is not taken with --res-file, --stage or --res: name one --method"
 			exit $GENERAL_ERROR
 		fi
 	fi
@@ -2113,7 +2113,7 @@ ndm_process_spikes()
 	# sample x factor + phase) read for the phases when it exists and written
 	# (phase 0) when it does not.  Asked for by --supersample F / the node's
 	# `supersample` field, or by a _U token in --method (stderiv_C5_U4), which
-	# --allMethods passes for an existing _U space.  `interp` / --interp picks
+	# --all-methods passes for an existing _U space.  `interp` / --interp picks
 	# the interpolator (smooth = default).
 	local supersample=$supersampleOverride interp=$interpOverride outMethod
 	[ -z "$supersample" ] && [ "$mode" = extract ] && supersample=$(read_script_parameter $session supersample)
@@ -2137,11 +2137,11 @@ ndm_process_spikes()
 		echo_error "supersample applies to extraction only (ndm_extractspikes)"; exit $GENERAL_ERROR
 	fi
 	if [ "$supersample" != 1 ] && [ -n "$resFile" ]; then
-		echo_error "--resFile: super-sampled extraction takes the group's tick .res; not available with --resFile"
+		echo_error "--res-file: super-sampled extraction takes the group's tick .res; not available with --res-file"
 		exit $GENERAL_ERROR
 	fi
 	if [ "$supersample" != 1 ] && [ -n "$resMethod" ]; then
-		echo_error "--resMethod: super-sampled extraction takes the group's tick .res, named from the shared one; not available with --resMethod"
+		echo_error "--res-method: super-sampled extraction takes the group's tick .res, named from the shared one; not available with --res-method"
 		exit $GENERAL_ERROR
 	fi
 	if [ "$supersample" != 1 ] && [ -n "$stage" ]; then
@@ -2614,7 +2614,7 @@ ndm_process_spikes()
 				:
 			elif [ -n "$resMethod" ]; then
 				if [ ! -f "$r" ]; then
-					echo_error "group $group: --resMethod $resMethod: ${r##*/} does not exist"
+					echo_error "group $group: --res-method $resMethod: ${r##*/} does not exist"
 					exit $INPUTS_MISSING
 				fi
 			elif ! r=$(ndm_shared_res "$session" "$group" "$method"); then
@@ -2813,9 +2813,9 @@ ndm_process_spikes()
 }
 
 # ─────────────────────────────────────────────────────────────────────────────
-# ndm_extract_all_methods [session] [--check] [--inputExtension EXT]
+# ndm_extract_all_methods [session] [--check] [--input-extension EXT]
 #
-# ndm_extractspikes --allMethods: re-extract every group's waveforms for every
+# ndm_extractspikes --all-methods: re-extract every group's waveforms for every
 # waveform method the session already has files for.  The methods are the
 # tokens of the session's per-group .spk, .nst, .fet, .pca and .clu files, a
 # feature-space token (_D<lag><dims>) standing for its waveform method.  Each
@@ -2831,20 +2831,20 @@ ndm_extract_all_methods()
 	local -a positionals=()
 	while [ $# -gt 0 ]; do
 		case "$1" in
-			--allMethods)       shift ;;
+			--all-methods|--allMethods)       shift ;;
 			--check)            checkOnly=1; shift ;;
 			--force)            shift ;;      # implied
-			--inputExtension)   inputExtArg=(--inputExtension "$2"); shift 2 ;;
-			--inputExtension=*) inputExtArg=(--inputExtension "${1#*=}"); shift ;;
-			--method|--method=*|--methodOrder|--methodOrder=*)
-			                    echo_error "--allMethods takes the methods from the session's files; drop $1"
+			--input-extension|--inputExtension)   inputExtArg=(--input-extension "$2"); shift 2 ;;
+			--input-extension=*|--inputExtension=*) inputExtArg=(--input-extension "${1#*=}"); shift ;;
+			--method|--method=*|--method-order|--methodOrder|--method-order=*|--methodOrder=*)
+			                    echo_error "--all-methods takes the methods from the session's files; drop $1"
 			                    exit $GENERAL_ERROR ;;
 			-*)                 echo_error "unknown option: $1"; exit $GENERAL_ERROR ;;
 			*)                  positionals+=("$1"); shift ;;
 		esac
 	done
 	if [ ${#positionals[@]} -gt 1 ]; then
-		echo_error "usage: $program [session] --allMethods [--check] [--inputExtension EXT]"
+		echo_error "usage: $program [session] --all-methods [--check] [--input-extension EXT]"
 		exit $GENERAL_ERROR
 	fi
 	ndm_resolve_session "${positionals[@]}"

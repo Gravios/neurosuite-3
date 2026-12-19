@@ -3,7 +3,7 @@
 # under --stage) instead of the .res named from the session file's ndm_detectspikes
 # method, which may not be the one on disk.
 #   1. the session file says 'standard' and only .res.stderiv.N exists: without the
-#      flag the run stops (the message names --resMethod); with --resMethod stderiv
+#      flag the run stops (the message names --res-method); with --resMethod stderiv
 #      the engine cuts at .res.stderiv.N and --method still names the .spk;
 #   2. with --stage: .res.stderiv.N.<stage> is read, or written from --res;
 #   3. refusals before any engine call: the named .res missing, a bad token,
@@ -63,7 +63,7 @@ logged() { sort "$ARGLOG" 2>/dev/null | tr '\n' ' '; }
 
 echo "the session file names a .res that is not there:"
 run --method standard --group 1; st=$?
-check '[ $st -ne 0 ] && [ ! -e "$ARGLOG" ] && grep -q "s.res.standard.1" out.log && grep -q -- "--resMethod" out.log' "without the flag: stops, and the message names --resMethod"
+check '[ $st -ne 0 ] && [ ! -e "$ARGLOG" ] && grep -q "s.res.standard.1" out.log && grep -q -- "--res-method" out.log' "without the flag: stops, and the message names --res-method"
 run --method standard --group 1 --resMethod stderiv; st=$?
 check '[ $st -eq 0 ] && [ "$(logged)" = "res.1 12 " ]' "--resMethod stderiv: cut at s.res.stderiv.1 ($(logged))"
 check '[ "$(cat s.spk.standard.1)" = "new 12" ] && [ ! -e s.spk.stderiv.1 ]' "the .spk is named by --method (s.spk.standard.1)"

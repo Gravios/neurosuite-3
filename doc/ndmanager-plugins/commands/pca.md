@@ -13,7 +13,7 @@ re-project spikes later.
 ### Synopsis
 
 ```bash
-ndm_pca [session.yaml] [electrodeGroup] [--method M] [--methodOrder N] [--force] [-- process_pca flags]
+ndm_pca [session.yaml] [electrodeGroup] [--method M] [--method-order N] [--force] [-- process_pca flags]
 ```
 
 **Input:** `session.spk.<method>.N`, `session.res.<method>.N` (shared spike times, any method tag)
@@ -77,7 +77,7 @@ returned.
 **`--force`.** The group is refit and its outputs are overwritten instead of
 skipped: the `.fet` and its `.pca`, and with a `_D` token both the ordinary and
 the lag pair. Use it when the `.fet` is stale, for example after the `.spk` was
-re-extracted (`ndm_extractspikes --force` or `--allMethods`). The new basis
+re-extracted (`ndm_extractspikes --force` or `--all-methods`). The new basis
 follows the current settings, so the feature axes can change; a clustering
 keeps its assignments, but the cluster shapes in the views change with the
 axes. To re-project onto the stored basis instead, so the features stay in
@@ -86,7 +86,7 @@ the space the clustering was done in, use
 (not available for `_D` tokens).
 
 **Extra flags.** Options after the positional arguments, or after `--`, go to
-`process_pca` unchanged. `--method` and `--methodOrder` are handled by
+`process_pca` unchanged. `--method` and `--method-order` are handled by
 `ndm_pca` and override the YAML; `--force` is handled by `ndm_pca` too and is
 not passed on.
 
@@ -131,7 +131,7 @@ ndm_pca session.yaml 3 -- --varimax-max-iter 50
 | Name | Default | Meaning |
 |---|---|---|
 | `method` | `standard` | Method token. A trailing `_D<lag><dims>` also writes the lagged feature space (below). `--method` overrides it. |
-| `methodOrder` | 3 | Spatial-derivative order for `sdiff` (1–3). Ignored for `standard` and the `stderiv` tokens, which carry their own order. The deprecated name `sdiffOrder` is still read. `--methodOrder` overrides it. |
+| `methodOrder` | 3 | Spatial-derivative order for `sdiff` (1–3). Ignored for `standard` and the `stderiv` tokens, which carry their own order. The deprecated name `sdiffOrder` is still read. `--method-order` overrides it. |
 | `before` | unset (template: 12) | Samples before the peak in the PCA window. One value or one per group. |
 | `after` | unset (template: 12) | Samples after the peak. Same format as `before`. |
 | `extra` | `false` | `true` appends the spike's peak value on each channel as an extra feature (`process_pca -x`). |
@@ -222,7 +222,7 @@ per session rather than copying 3.
 ### Synopsis
 
 ```bash
-ndm_refeaturize [session.yaml] [electrodeGroup] [--method M] [--methodOrder N]
+ndm_refeaturize [session.yaml] [electrodeGroup] [--method M] [--method-order N]
 ```
 
 **Input:** `session.spk.<method>.N`, `session.pca.<method>.N`, `session.res.<method>.N` (shared, any method tag)
@@ -271,7 +271,7 @@ finds no input. Re-run `ndm_pca` for a lag feature space instead.
 | Name | Default | Meaning |
 |---|---|---|
 | `method` | `standard` | Method token, as in `ndm_pca`. `--method` overrides it. |
-| `methodOrder` | 3 | Spatial-derivative order 1–3 for `sdiff`; a `stderiv` token's own order wins. Deprecated name `sdiffOrder` is still read. `--methodOrder` overrides it. |
+| `methodOrder` | 3 | Spatial-derivative order 1–3 for `sdiff`; a `stderiv` token's own order wins. Deprecated name `sdiffOrder` is still read. `--method-order` overrides it. |
 | `extra` | `false` | Append per-channel peak values. Must match the `extra` used by `ndm_pca` when it fit the basis, or the column count disagrees. |
 | `dropLastChannel` | value of the `ndm_pca` block, else the width of the `.pca` basis | Stderiv channel drop. Read from this block first, then from `ndm_pca`; where neither sets it, the drop is made when the basis is one channel narrower than the group. A set value must match the fit; a different width projects wrongly without an error. |
 

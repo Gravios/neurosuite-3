@@ -631,13 +631,13 @@ def run(a) -> int:
         else:
             for g in sorted(measured):
                 log(f"  group {g}: geometry known ({known[g][1]}); not estimated (name the group, or "
-                    "--estimateKnown to check it)")
+                    "--estimate-known to check it)")
         targets = sorted(targets)
     calib = sorted(measured - set(asked)) if a.calibrate else []
     if a.calibration_groups:
         want = set(_parse_groups(a.calibration_groups))
         calib = [g for g in calib if g in want]
-    # --estimateKnown on a measured shank (not named) is a check: nothing is written
+    # --estimate-known on a measured shank (not named) is a check: nothing is written
     check_only = {g for g in targets if g in measured and g not in asked}
     if not targets:
         log("nothing to estimate: every group has a geometry (or fewer than 3 channels); name a group "
@@ -716,7 +716,7 @@ def run(a) -> int:
     names = accs[process[0]].feature_names()
     full = {g: accs[g].features(range(nseg)) for g in process}
     # each calibration group's Spearman per measure; a target is never part of its own
-    # calibration (with --estimateKnown it would pick the measures that match the very layout it
+    # calibration (with --estimate-known it would pick the measures that match the very layout it
     # is then compared with)
     group_rho = {c: {nm: _spearman(triu(full[c][nm]), -pair_dist(known[c][0])) for nm in names if nm in full[c]}
                  for c in calib}
@@ -800,7 +800,7 @@ def run(a) -> int:
         log(f"  group {g}: stress {stress:.3f}; site SD median {np.nanmedian(site_sd):.1f} µm"
             + (f"; low-coherence wires {suspect} (broken or high-impedance, or in another layer)" if suspect else ""))
         if g in check_only:
-            log(f"  group {g}: --estimateKnown check; {known[g][1]} not changed")
+            log(f"  group {g}: --estimate-known check; {known[g][1]} not changed")
             continue
         update_probe(params, g, live, P, info, a, session, sdir, libs)
     return 0

@@ -204,15 +204,17 @@ check '[ "$(comp ndm pca rat01 "")" = "1 2 3 4 5 " ]' "completion: groups after 
 check '[ -z "$(comp ndm pca rat01 3 "")" ]' "completion: one group only"
 check '[ "$(comp ndm applydrift rat01 1 2 "")" = "1 2 3 4 5 " ]' "completion: target groups repeat (applydrift)"
 check '[ "$(comp ndm hipass "")" = "rat01.yaml " ]' "completion: a step without groups offers the session only"
-check '[ "$(comp ndm estimategeometry -)" = "--estimateKnown --force --help --inputExtension --layout --wireDiameterUm " ]' \
+check '[ "$(comp ndm estimategeometry -)" = "--estimate-known --force --help --input-extension --layout --wire-diameter-um " ]' \
       "completion: a step's options, from its usage line"
-check '[ "$(comp ndm detectspikes --m)" = "--method --methodOrder " ]' "completion: options parsed in ndm_functions (detect/extract)"
+check '[ "$(comp ndm detectspikes --m)" = "--method --method-order " ]' "completion: options parsed in ndm_functions (detect/extract)"
 check '[ "$(comp ndm estimategeometry --layout "")" = "bundle free " ]' "completion: an option's choices"
 check '[ "$(comp ndm klustakwik --method "")" = "cmstd sdiff standard stderiv stderivex " ]' "completion: --method"
-check '[ "$(comp ndm pca 2 --methodOrder "")" = "0 1 2 3 " ]' "completion: --methodOrder"
-x=$(comp ndm estimategeometry --inputExtension "")
+check '[ "$(comp ndm pca 2 --method-order "")" = "0 1 2 3 " ]' "completion: --method-order"
+x=$(comp ndm estimategeometry --input-extension "")
 check 'printf "%s\n" $x | grep -qx fil && printf "%s\n" $x | grep -qx lfp && ! printf "%s\n" $x | grep -qx yaml' \
-      "completion: --inputExtension from the session's files (not the parameter file)"
+      "completion: --input-extension from the session's files (not the parameter file)"
+check '! grep -ohE "usage: [^\"]*" "$SCRIPTS"/ndm_* "$SCRIPTS"/ndm_functions | grep -qE -- "--[a-z]+[A-Z]"' \
+      "the steps' usage lines spell options in kebab-case (the camelCase forms are aliases)"
 check '[ "$(comp ndm help locali)" = "localise " ]' "completion: help <step>"
 check '[ "$(comp ndm ini)" = "init " ]' "completion: init"
 mkdir -p "$S/dayfolder"

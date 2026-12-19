@@ -32,10 +32,10 @@
 #//  Usage: ndm_estimategeometry [session] [electrodeGroup] [options]
 #//    Without a parameter file the session is the current folder's name.
 #//    --force               redo groups already estimated (overwrite: 1)
-#//    --inputExtension EXT  raw recording SESSION.EXT (default dat)
-#//    --wireDiameterUm D    wire diameter incl. insulation, µm (default 15)
+#//    --input-extension EXT  raw recording SESSION.EXT (default dat)
+#//    --wire-diameter-um D    wire diameter incl. insulation, µm (default 15)
 #//    --layout bundle|free  packed bundle (default) or ordering only
-#//    --estimateKnown       also check groups that have a geometry
+#//    --estimate-known       also check groups that have a geometry
 #//  An option given here wins over the YAML value.
 #//
 #//  copyright (C) 2026 neurosuite-3 contributors  GPL-3.0-or-later
@@ -49,7 +49,7 @@ program=$(basename $0)
 # As ndm_pca / ndm_detectspikes: the session is the parameter file given, else
 # the folder's name (ndm_resolve_session); an option given here wins over the
 # YAML value, which wins over the default.
-usage="usage: $program [session] [electrodeGroup] [--force] [--inputExtension EXT] [--wireDiameterUm D] [--layout bundle|free] [--estimateKnown]"
+usage="usage: $program [session] [electrodeGroup] [--force] [--input-extension EXT] [--wire-diameter-um D] [--layout bundle|free] [--estimate-known]"
 positionals=()
 force=
 inputExtensionOverride=
@@ -59,13 +59,13 @@ estimateKnownOverride=
 while [ $# -gt 0 ]; do
     case "$1" in
         --force)            force=1;                           shift ;;
-        --inputExtension)   inputExtensionOverride="$2";       shift 2 ;;
-        --inputExtension=*) inputExtensionOverride="${1#*=}";   shift ;;
-        --wireDiameterUm)   wireDiameterOverride="$2";         shift 2 ;;
-        --wireDiameterUm=*) wireDiameterOverride="${1#*=}";     shift ;;
+        --input-extension|--inputExtension)   inputExtensionOverride="$2";       shift 2 ;;
+        --input-extension=*|--inputExtension=*) inputExtensionOverride="${1#*=}";   shift ;;
+        --wire-diameter-um|--wireDiameterUm)   wireDiameterOverride="$2";         shift 2 ;;
+        --wire-diameter-um=*|--wireDiameterUm=*) wireDiameterOverride="${1#*=}";     shift ;;
         --layout)           layoutOverride="$2";               shift 2 ;;
         --layout=*)         layoutOverride="${1#*=}";           shift ;;
-        --estimateKnown)    estimateKnownOverride=1;           shift ;;
+        --estimate-known|--estimateKnown)    estimateKnownOverride=1;           shift ;;
         --)                 shift; while [ $# -gt 0 ]; do positionals+=("$1"); shift; done ;;
         -*)                 echo_error "unknown option: $1"; echo_error "$usage"; exit $GENERAL_ERROR ;;
         *)                  positionals+=("$1");               shift ;;

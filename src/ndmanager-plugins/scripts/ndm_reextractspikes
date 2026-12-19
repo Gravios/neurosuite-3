@@ -54,14 +54,14 @@ while [ $# -gt 0 ]; do
     case "$1" in
         --method)         methodOverride="$2";          shift 2 ;;
         --method=*)       methodOverride="${1#*=}";      shift ;;
-        --methodOrder)    methodOrderOverride="$2";      shift 2 ;;
-        --methodOrder=*)  methodOrderOverride="${1#*=}"; shift ;;
+        --method-order|--methodOrder)    methodOrderOverride="$2";      shift 2 ;;
+        --method-order=*|--methodOrder=*)  methodOrderOverride="${1#*=}"; shift ;;
         -*)               echo_error "unknown option: $1"; exit $GENERAL_ERROR ;;
         *)                positionals+=("$1");           shift ;;
     esac
 done
 if [ ${#positionals[@]} -gt 1 ]; then
-    echo_error "usage: $program [session] [--method M] [--methodOrder N]"
+    echo_error "usage: $program [session] [--method M] [--method-order N]"
     exit $GENERAL_ERROR
 fi
 ndm_resolve_session "${positionals[@]}"

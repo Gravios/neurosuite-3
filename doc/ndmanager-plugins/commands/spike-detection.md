@@ -29,7 +29,7 @@ ndm_extractspikes session.yaml --method standard    # a second waveform variant,
 ### Synopsis
 
 ```bash
-ndm_detectspikes [session.yaml] [--method M] [--methodOrder N] [--inputExtension EXT] [--group N[,M...]] [--force]
+ndm_detectspikes [session.yaml] [--method M] [--method-order N] [--input-extension EXT] [--group N[,M...]] [--force]
 ```
 
 **Input:** `session.fil` (or `session.<inputExtension>`); acquisition settings
@@ -51,7 +51,7 @@ The threshold is `thresholdFactor × 4σ` per channel, with
 For `standard`, `process_medianthreshold` computes the thresholds and the
 engine receives them; `sdiff` and `stderiv` compute them internally.
 
-The `--method`, `--methodOrder` and `--inputExtension` flags override the YAML
+The `--method`, `--method-order` and `--input-extension` flags override the YAML
 values.  A group is processed only if `session.res.<method>.N` for **this**
 method does not exist yet; `--force` re-detects and overwrites.  When every
 group already has its `.res`, the step prints "nothing to do" and exits 0.
@@ -320,10 +320,10 @@ Run-time log line:
 ### Synopsis
 
 ```bash
-ndm_extractspikes [session.yaml] [--method M] [--methodOrder N] [--inputExtension EXT] [--group N[,M...]] [--resMethod M] [--force] [--check]
-ndm_extractspikes [session.yaml] --stage TAG [--res FILE --group N] [--resMethod M] [--method M] [--force] [--check]
-ndm_extractspikes [session.yaml] --resFile FILE [--group N] [--method M]
-ndm_extractspikes [session.yaml] --allMethods [--check] [--inputExtension EXT]
+ndm_extractspikes [session.yaml] [--method M] [--method-order N] [--input-extension EXT] [--group N[,M...]] [--res-method M] [--force] [--check]
+ndm_extractspikes [session.yaml] --stage TAG [--res FILE --group N] [--res-method M] [--method M] [--force] [--check]
+ndm_extractspikes [session.yaml] --res-file FILE [--group N] [--method M]
+ndm_extractspikes [session.yaml] --all-methods [--check] [--input-extension EXT]
 ```
 
 **Input:** `session.fil` (or `session.<inputExtension>`); the shared
@@ -350,12 +350,12 @@ present (`--check` reports the same).  Each group's `.res` is printed with its
 spike count.  The same rule applies to `ndm_pca`, `ndm_refeaturize` and
 `ndm_reextractspikes`.
 
-`--resMethod M` names the `.res` directly: `session.res.<M>.N` is cut,
+`--res-method M` names the `.res` directly: `session.res.<M>.N` is cut,
 whatever the session file's detection method says, and a missing one is an
 error naming it. Use it when the `.res` on disk carries another token than the
 `ndm_detectspikes` node (a session file set to `standard` beside a
 `.res.stderiv.N`). `--method` still picks the waveform engine and names the
-`.spk`, so `--method standard --resMethod stderiv` writes
+`.spk`, so `--method standard --res-method stderiv` writes
 `session.spk.standard.N` cut at `session.res.stderiv.N`. With `--stage TAG` the
 stage's `.res` is `session.res.<M>.N.TAG`. Not with super-sampling.
 
@@ -399,9 +399,9 @@ and `.clu`.  A time whose window does not lie inside the `.fil` (within
 zeros and a warning; before 2026-10-17 such a time was skipped, which shifted
 every later waveform against its spike.
 
-### Any `.res` as it is (`--resFile`)
+### Any `.res` as it is (`--res-file`)
 
-`--resFile FILE` cuts at the times in `FILE` exactly as they are, one waveform
+`--res-file FILE` cuts at the times in `FILE` exactly as they are, one waveform
 per time in the file's order, wherever the file is and whatever it is called,
 and writes the waveforms beside it. Nothing else of the session is read or
 written: its own `.res` need not exist, and the post-extraction filter is not
@@ -413,12 +413,12 @@ run.
 | any other name | `--group N` (required) | `FILE.spk.<method>`, `FILE.nst.<method>` |
 
 ```bash
-ndm_extractspikes session.yaml --resFile /path/to/sirotaA-jg-000005-20120316.res.composite.8 --method standard
+ndm_extractspikes session.yaml --res-file /path/to/sirotaA-jg-000005-20120316.res.composite.8 --method standard
 # -> /path/to/sirotaA-jg-000005-20120316.spk.standard.8
 ```
 
 The group's channels and window come from the session file. Not with
-`--stage`, `--res`, `--resMethod` or super-sampling.
+`--stage`, `--res`, `--res-method` or super-sampling.
 
 ### Other spike times: a stage (`--stage`, `--res`)
 
@@ -450,7 +450,7 @@ The shared `.res`, `.spk` and every other per-spike file are not touched, and
 the shared `.res` need not exist. The post-extraction filter
 (`flatRunMax` / `dedupSamples`) is not run on a stage: its rows are kept as
 given, one waveform per time, in the file's order. `--stage` is refused with
-super-sampling, with `--allMethods` and on `ndm_detectspikes`; `--res` without
+super-sampling, with `--all-methods` and on `ndm_detectspikes`; `--res` without
 `--stage` is refused. Features are not projected by this step.
 
 ### Session-file check (`--check`)
@@ -467,15 +467,15 @@ runs the check alone and exits 0 when it passes.
 | `sdiff`, `stderiv` with a spatial order | a one-channel group |
 | `stderiv_C<n>`, `stderiv` (= `_C6`) | a group without `sdiffPairs`; a pattern of another order than `<n>` (for `stderiv`, a group not written as expressions); a pattern whose entry count differs from the group's channel count, or that names a channel beyond the group |
 | the method token | not an extraction method, or a feature-space token (`_D<lag><dims>`: extract its waveform method) |
-| spike times | a group without a `.res` (any method); not checked under `--stage`, `--resMethod` or `--resFile`, whose `.res` is checked when the run starts |
+| spike times | a group without a `.res` (any method); not checked under `--stage`, `--res-method` or `--res-file`, whose `.res` is checked when the run starts |
 
 Without the `stderiv_C<n>` checks, a group whose pattern is missing or does not
 fit its channels is differenced all-pairs by the engine without a word, under a
 name that says otherwise.
 
-### All methods (`--allMethods`)
+### All methods (`--all-methods`)
 
-`--allMethods` re-extracts the waveforms of every group for every waveform
+`--all-methods` re-extracts the waveforms of every group for every waveform
 method the session already has files for. The methods are the tokens of the
 session's per-group `.spk`, `.nst`, `.fet`, `.pca` and `.clu` files. A
 feature-space token stands for its waveform method (`stderiv_C5_D34` →
@@ -497,7 +497,7 @@ warning.
    latter.
 
 It exits non-zero when any method was refused or failed. With `--check` it
-lists and checks the methods and runs nothing. `--method` and `--methodOrder`
+lists and checks the methods and runs nothing. `--method` and `--method-order`
 are refused alongside it.
 
 Each group is cut with its own `nSamples` and `peakSampleIndex`. The engines

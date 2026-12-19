@@ -23,7 +23,10 @@ folder, as a word or as `-s/--session SESSION`. Every listing, `status`,
 those of the command-line lexicon `ndm` shares with fiber-kit's `fk`, FreeDLC's
 `fdlc` and mufasa ([cli-lexicon](https://github.com/Gravios/cli-lexicon);
 `cli-lexicon.toml` at the top of the source tree). Without it, the session is the one named after the current folder, as
-for every step: in `rat01-20261015/` it is `rat01-20261015.yaml`.
+for every step: in `rat01-20261015/` it is `rat01-20261015.yaml`. The steps' options are
+lowercase words joined by `-` (`--input-extension`, `--method-order`, `--res-file`, `--res-method`,
+`--all-methods`, `--wire-diameter-um`, `--estimate-known`); the camelCase spellings they had
+(`--inputExtension`, ...) still work, and are no longer shown.
 
 ## Description
 
@@ -255,8 +258,8 @@ In bash, Tab completes:
 | `ndm status ` | the sessions; after `-` its options |
 | `ndm list ` / `ndm help ` | the `list` targets / the steps |
 | `ndm <step> -` | the step's options, and `--help` |
-| `ndm <step> --method ` | the option's values: `standard sdiff stderiv`; `--methodOrder` 0–3, `--layout` `bundle free` |
-| `ndm <step> --inputExtension ` | the extensions of the session's files (`dat`, `fil`, `lfp`, …) |
+| `ndm <step> --method ` | the option's values: `standard sdiff stderiv`; `--method-order` 0–3, `--layout` `bundle free` |
+| `ndm <step> --input-extension ` | the extensions of the session's files (`dat`, `fil`, `lfp`, …) |
 | `ndm <step> ` | session files; for a step that takes a spike group, the session's group numbers too |
 | `ndm pca rat01 ` | the group numbers of `rat01.yaml` |
 

@@ -469,7 +469,7 @@ int main(int argc, char *argv[])
                      << channelList[g][0] << "); a spatial derivative (order "
                      << (int)args.sdiffOrder << ") needs at least two channels.\n"
                      << "       Use derivative order 0 (-d 0; ndm_detectspikes --method "
-                        "sdiff --methodOrder 0) or the standard method,\n"
+                        "sdiff --method-order 0) or the standard method,\n"
                      << "       or group the channel with its neighbours.\n";
                 exit(1);
             }

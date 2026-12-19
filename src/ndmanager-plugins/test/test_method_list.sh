@@ -92,7 +92,7 @@ check '[ $st -eq 0 ] && [ -f s.spk.standard.1 ] && [ "$(ls s.spk.* | wc -l)" -eq
 x ndm_detectspikes --method standard,stderiv_S1; st=$?
 check '[ $st -ne 0 ] && grep -q "takes one method" out.log' "ndm_detectspikes refuses a list"
 x ndm_extractspikes --method standard,stderiv_S1 --resFile s.res.standard.1; st=$?
-check '[ $st -ne 0 ] && grep -q "not taken with --resFile" out.log' "a list with --resFile is refused"
+check '[ $st -ne 0 ] && grep -q "not taken with --res-file" out.log' "a list with --resFile is refused"
 
 echo "downstream steps (each fails here for want of inputs; what counts is one run per method):"
 runs() { grep -c "^$1 --method \|header-$1" "$TMP/calls.log" 2>/dev/null; }

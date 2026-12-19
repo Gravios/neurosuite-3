@@ -3,7 +3,7 @@
 ## Synopsis
 
 ```bash
-ndm_reextractspikes [session.yaml] [--method M] [--methodOrder N]
+ndm_reextractspikes [session.yaml] [--method M] [--method-order N]
 ```
 
 **Input:** `session.fil`; per group `session.res.<method>.N` (resolved across
@@ -123,7 +123,7 @@ Set in the `ndm_reextractspikes` block (see [parameters](../parameters.md)):
 | `reextractInflationCap` | `500` | Minimum per-parent cap: the limit is `max(reextractInflationCap, reextractInflationRatio × parent size)`. `0` disables. |
 | `reextractAutoSubcluster` | `0` | `1`: run `ndm_subcluster_unmatched` on the session after a successful merge. It uses the `method` of its own block (`--method` is not passed on), so set the same method there. A failure is only a warning. |
 | `method` | `standard` | Engine and file names (see above). `--method` overrides it. |
-| `methodOrder` | `3` | Spatial-derivative order 1–3 for `sdiff`/`stderiv`. `--methodOrder` overrides it; `sdiffOrder` is read as a fallback name. |
+| `methodOrder` | `3` | Spatial-derivative order 1–3 for `sdiff`/`stderiv`. `--method-order` overrides it; `sdiffOrder` is read as a fallback name. |
 
 `thresholdFactor`, `refractoryPeriod`, `peakSearchLength`, `start` and
 `duration` are mandatory; they are read from this block and fall back to the
