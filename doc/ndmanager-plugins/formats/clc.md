@@ -53,7 +53,12 @@ atoms.
 
 ## Writers and readers
 
-- **Written** by fiber-kit's over-split stage; by Klusters' **Promote to
+- **Written** by fiber-kit: the linkers and `fiber-refiberize` build it (atoms
+  joined into fibers); `fiber-autosort` writes the merged clusters as the children
+  of their new cluster (an unchanged cluster is its own child, id + 10000; the
+  others 20000 + their old id), or keeps an existing `.clc` when its atoms stay
+  nested; the stages that relabel a `.clu` (`fiber-refine`, `fiber-autoclean`,
+  `fiber-cnn`, `fiber-morpho clu`) carry it along.  Also written by Klusters' **Promote to
   Hierarchical Session** (one atom per unit, atom id = unit id + 10000) for a flat
   `.clu`; rewritten by Klusters on Save (with a `.bak` copy) when the atom
   layer is loaded, and written under the new name on Save As.

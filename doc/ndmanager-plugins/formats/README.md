@@ -58,6 +58,16 @@ naming scheme, `SESSION.<type>.<method>.N` — start with
 | [`.evt`](evt.md) | Timestamped events (text) |
 | [`.pos`](pos.md) | Video tracking positions |
 
+## Documented elsewhere
+
+| File | Where |
+|---|---|
+| `.cur.<method>.N` | Klusters' curation log: [Klusters, files read and written](../../klusters/README.md#files-read-and-written) |
+| `.klg.N`, `.model.N` | KiloKlustaKwik's run log and model: [KiloKlustaKwik, output files](../../kiloklustakwik/README.md#output-files) |
+| `.mti.N`, `.mtf.<method>.N` | The committed template model: the [`.wti`](wti.md) / [`.wtf`](wtf.md) layouts, rendered from the [`.wtl`](wtl.md) |
+| `<session>.lineage` | The cleaning history and the curated sort of each base: [`ndm_lineage`](../commands/ndm_lineage.md#sessionlineage) |
+| fiber-kit's own files (`.cpos`, `.fk-cpos`, the `fiber-morpho` tables, stage reports, ...) | fiber-kit [`docs/files.md`](https://github.com/Gravios/fiber-kit/blob/main/docs/files.md) |
+
 The session parameter file `SESSION.yaml` is described in
 [parameters](../parameters.md) and `templates/template.yaml`.
 

@@ -56,7 +56,8 @@ Klusters finds it by replacing `.clu.` with `.clp.` in the name of the opened
 
 ## Writers and readers
 
-- **Written** by fiber-kit together with the `.clc`, by Klusters' Promote to
+- **Written** by fiber-kit together with the `.clc` (the stages listed in
+  [`.clc`](clc.md#writers-and-readers)), by Klusters' Promote to
   Hierarchical Session, and rewritten by Klusters on Save.
 - **Read** by Klusters.
 
