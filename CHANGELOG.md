@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-20 | [CI: the Python steps' tests on Python 3.9 to 3.13](#2026-12-20--ci-the-python-steps-tests-on-python-39-to-313) |
 | 2026-12-20 | [test_cli_lexicon runs on Python 3.9 and 3.10 too](#2026-12-20--test_cli_lexicon-runs-on-python-39-and-310-too) |
 | 2026-12-19 | [One spelling, American English, in the prose](#2026-12-19--one-spelling-american-english-in-the-prose) |
 | 2026-12-19 | [The deprecated shims say how they are called](#2026-12-19--the-deprecated-shims-say-how-they-are-called) |
@@ -685,6 +686,15 @@ Each entry is folded — click **Details** to expand it. Newest first.
 - **Tests:** all 124 tests in src/ndmanager-plugins/test pass on Python 3.11 (NumPy 2.0.2, SciPy
   1.13.1: the newest that install on 3.9), 3.12 and 3.13 (NumPy 2.5, SciPy 1.18); test_cli_lexicon
   also with `tomllib` hidden (tomli path) and with both hidden (SKIP).
+
+## 2026-12-20 — CI: the Python steps' tests on Python 3.9 to 3.13
+
+- **Before:** the Python steps were tested only on the Python each Ubuntu image brings: 3.12 (24.04)
+  and newer. Nothing checked 3.9 to 3.11.
+- **Now:** a `python` job in ci-linux.yml runs every test in src/ndmanager-plugins/test, with no build,
+  on Python 3.9, 3.10, 3.11, 3.12 and 3.13 (setup-python, pyyaml + numpy + scipy, zsh). The tests that
+  need a built engine skip themselves, as they do locally. One failing test fails the job and names it.
+- **Tests:** the workflow parses as YAML; the job's loop was run locally on 3.11, 3.12 and 3.13.
 
 ## 2026-12-19 — One spelling, American English, in the prose
 

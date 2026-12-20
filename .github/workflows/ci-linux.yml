@@ -60,6 +60,41 @@ jobs:
       - name: Lint
         run: scripts/lint.sh
 
+  # The Python steps and their tests (src/ndmanager-plugins/test) on each Python
+  # from 3.9 to 3.13, no build: the Ubuntu images below bring only their own
+  # Python (3.12 on 24.04, newer on the others).  Tests that need a built engine
+  # skip themselves.
+  python:
+    name: python steps (Python ${{ matrix.python }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.9', '3.10', '3.11', '3.12', '3.13']
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install zsh and the Python packages the steps use
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends zsh
+          python -m pip install pyyaml numpy scipy
+      - name: Run the tests
+        working-directory: src/ndmanager-plugins/test
+        shell: bash
+        run: |
+          python3 --version
+          failed=()
+          for t in test_*.py test_*.sh; do
+            case "$t" in
+              *.py) python3 "$t" ;;
+              *.sh) bash "$t" ;;
+            esac || failed+=("$t")
+          done
+          if (( ${#failed[@]} )); then echo "FAILED: ${failed[*]}"; exit 1; fi
+
   # One job per Ubuntu release, each in that release's container image (root,
   # no sudo), so every release gets the same steps and its own distribution
   # packages.  24.04 is the reference toolchain (Qt 6.4, the oldest Qt
