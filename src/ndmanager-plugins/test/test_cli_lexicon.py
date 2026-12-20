@@ -10,7 +10,14 @@
 import os
 import subprocess
 import sys
-import tomllib
+
+try:
+    import tomllib
+except ImportError:              # Python < 3.11: the tomli backport (a cli-lexicon dependency there)
+    try:
+        import tomli as tomllib
+    except ImportError:
+        tomllib = None
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TOP = os.path.normpath(os.path.join(HERE, "..", "..", ".."))
@@ -46,6 +53,9 @@ def described(doc, overview):
 
 
 def main():
+    if tomllib is None:
+        print("SKIP test_cli_lexicon: no TOML reader (Python < 3.11 without tomli)")
+        return
     with open(os.path.join(TOP, "cli-lexicon.toml"), "rb") as fh:
         doc = tomllib.load(fh)
     rc, overview = ndm("help")

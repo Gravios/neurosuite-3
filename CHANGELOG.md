@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-20 | [test_cli_lexicon runs on Python 3.9 and 3.10 too](#2026-12-20--test_cli_lexicon-runs-on-python-39-and-310-too) |
 | 2026-12-19 | [One spelling, American English, in the prose](#2026-12-19--one-spelling-american-english-in-the-prose) |
 | 2026-12-19 | [The deprecated shims say how they are called](#2026-12-19--the-deprecated-shims-say-how-they-are-called) |
 | 2026-12-19 | [One ruff configuration for both repositories, and the Python clean against it](#2026-12-19--one-ruff-configuration-for-both-repositories-and-the-python-clean-against-it) |
@@ -673,6 +674,17 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2026-12-20 — test_cli_lexicon runs on Python 3.9 and 3.10 too
+
+- **Before:** test_cli_lexicon imported `tomllib`, which Python has only since 3.11, so the test stopped
+  with an ImportError on 3.9 and 3.10.
+- **Now:** it falls back to the `tomli` backport (installed with cli-lexicon on those versions), and
+  without either it says SKIP. Nothing else in the Python steps or their tests needs 3.11: vermin finds
+  3.9 enough for every file; no module or API removed in 3.12 or 3.13 is used.
+- **Tests:** all 124 tests in src/ndmanager-plugins/test pass on Python 3.11 (NumPy 2.0.2, SciPy
+  1.13.1: the newest that install on 3.9), 3.12 and 3.13 (NumPy 2.5, SciPy 1.18); test_cli_lexicon
+  also with `tomllib` hidden (tomli path) and with both hidden (SKIP).
 
 ## 2026-12-19 — One spelling, American English, in the prose
 
