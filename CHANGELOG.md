@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-20 | [INSTALL: the cli-lexicon submodule in a new clone and in one you already have](#2026-12-20--install-the-cli-lexicon-submodule-in-a-new-clone-and-in-one-you-already-have) |
 | 2026-12-20 | [The cli-lexicon submodule at 95b3b07 (35e7053 is not on GitHub)](#2026-12-20--the-cli-lexicon-submodule-at-95b3b07-35e7053-is-not-on-github) |
 | 2026-12-20 | [cli-lexicon is a submodule (external/cli-lexicon)](#2026-12-20--cli-lexicon-is-a-submodule-externalcli-lexicon) |
 | 2026-12-20 | [A failed mktemp stops the script (a full /tmp let the tests overwrite the installed engines)](#2026-12-20--a-failed-mktemp-stops-the-script-a-full-tmp-let-the-tests-overwrite-the-installed-engines) |
@@ -734,6 +735,12 @@ Each entry is folded — click **Details** to expand it. Newest first.
 - **Fixed:** the submodule `external/cli-lexicon` pointed at 35e7053, a cli-lexicon commit that is not on
   GitHub (the same 0.7.0, made on other hashes of 0.5.1–0.6.1): `git submodule update --init` failed. It
   now points at 95b3b07, cli-lexicon 0.7.0 on its main.
+
+## 2026-12-20 — INSTALL: the cli-lexicon submodule in a new clone and in one you already have
+
+- **Docs:** doc/INSTALL.md, *cli-lexicon, a submodule*: a new clone with its address (`git clone
+  --recurse-submodules` alone only prints git's usage); a clone you already have: `git pull`, `git
+  submodule update --init external/cli-lexicon`, and once `git config submodule.recurse true`.
 
 ## 2026-12-19 — One spelling, American English, in the prose
 

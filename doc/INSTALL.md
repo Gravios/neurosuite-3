@@ -364,15 +364,22 @@ submodule in `external/cli-lexicon`: `src/ndmanager-plugins/test/test_cli_lexico
 (described in `cli-lexicon.toml`) against it. Nothing is built from it, and the programs run without
 it.
 
-`git clone --recurse-submodules` gets it with the source. In a clone made without it, or after a
-`git pull` that moved it:
+**A new clone:** the address is needed (`git clone --recurse-submodules` alone only prints git's usage):
 
 ```bash
-git submodule update --init external/cli-lexicon
+git clone --recurse-submodules https://github.com/Gravios/neurosuite-3.git
 ```
 
-(`git config submodule.recurse true` makes every pull and checkout do this.) To update it to
-cli-lexicon's newest `main`:
+**A clone you already have** (made without `--recurse-submodules`, or from before the submodule), in
+its folder:
+
+```bash
+git pull
+git submodule update --init external/cli-lexicon
+git config submodule.recurse true    # once: later pulls and checkouts keep the submodule in step
+```
+
+**Update** it to cli-lexicon's newest `main`:
 
 ```bash
 git submodule update --remote external/cli-lexicon
