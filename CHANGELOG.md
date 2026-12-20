@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-20 | [The cli-lexicon submodule at 95b3b07 (35e7053 is not on GitHub)](#2026-12-20--the-cli-lexicon-submodule-at-95b3b07-35e7053-is-not-on-github) |
 | 2026-12-20 | [cli-lexicon is a submodule (external/cli-lexicon)](#2026-12-20--cli-lexicon-is-a-submodule-externalcli-lexicon) |
 | 2026-12-20 | [A failed mktemp stops the script (a full /tmp let the tests overwrite the installed engines)](#2026-12-20--a-failed-mktemp-stops-the-script-a-full-tmp-let-the-tests-overwrite-the-installed-engines) |
 | 2026-12-20 | [CI: the Python steps' tests on Python 3.9 to 3.13](#2026-12-20--ci-the-python-steps-tests-on-python-39-to-313) |
@@ -727,6 +728,12 @@ Each entry is folded — click **Details** to expand it. Newest first.
   Windows' *Update* runs `git submodule update --init` after `git pull`.
 - **Changed:** ruff and test_docs leave `external/` alone.
 - **Tests:** test_cli_lexicon (cli-lexicon 0.7.0 from the submodule: no error), test_docs, lint.sh.
+
+## 2026-12-20 — The cli-lexicon submodule at 95b3b07 (35e7053 is not on GitHub)
+
+- **Fixed:** the submodule `external/cli-lexicon` pointed at 35e7053, a cli-lexicon commit that is not on
+  GitHub (the same 0.7.0, made on other hashes of 0.5.1–0.6.1): `git submodule update --init` failed. It
+  now points at 95b3b07, cli-lexicon 0.7.0 on its main.
 
 ## 2026-12-19 — One spelling, American English, in the prose
 
