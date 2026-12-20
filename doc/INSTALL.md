@@ -57,7 +57,7 @@ and may live in an environment; this section is about the build only.
 ```bash
 conda deactivate 2>/dev/null   # no conda or other environment during the build (see above)
 sudo apt install cmake ninja-build
-git clone https://github.com/Gravios/neurosuite-3.git
+git clone --recurse-submodules https://github.com/Gravios/neurosuite-3.git
 cd neurosuite-3
 cmake -B build -G Ninja -DCMAKE_INSTALL_PREFIX="$HOME/.local" -DNS_INSTALL_DEPS=ON
 cmake --build build
@@ -179,7 +179,7 @@ Install Git if you do not have it (`winget install --id Git.Git -e`), then:
 
 ```bat
 cd /d C:\src
-git clone https://github.com/Gravios/neurosuite-3.git
+git clone --recurse-submodules https://github.com/Gravios/neurosuite-3.git
 cd neurosuite-3
 ```
 
@@ -280,8 +280,8 @@ The Windows Klusters and NeuroScope open the sessions WSL2 produces.
 
 ### Updating, uninstalling
 
-- **Update:** `git pull`, then `cmake --build --preset windows` and
-  `cmake --install build`.
+- **Update:** `git pull` and `git submodule update --init`, then
+  `cmake --build --preset windows` and `cmake --install build`.
 - **Uninstall:** run
   `powershell -ExecutionPolicy Bypass -File scripts\windows-path.ps1 -Remove`
   to take `C:\ns3\bin` off your PATH, then delete `C:\ns3`.
@@ -312,7 +312,7 @@ With [Homebrew](https://brew.sh) installed:
 ```bash
 conda deactivate 2>/dev/null   # no conda or other environment during the build (see above)
 brew install cmake ninja
-git clone https://github.com/Gravios/neurosuite-3.git
+git clone --recurse-submodules https://github.com/Gravios/neurosuite-3.git
 cd neurosuite-3
 cmake -B build -G Ninja -DCMAKE_INSTALL_PREFIX="$HOME/.local" -DNS_INSTALL_DEPS=ON
 cmake --build build
@@ -355,6 +355,34 @@ macOS badge in the README); its tests are not yet required to pass, so report
 what fails.
 
 ---
+
+## cli-lexicon, a submodule
+
+[cli-lexicon](https://github.com/Gravios/cli-lexicon) is the command-line vocabulary `ndm` shares
+with fiber-kit, FreeDLC, mufasa and ns3-sort-bench, and its checker. neurosuite-3 keeps it as a git
+submodule in `external/cli-lexicon`: `src/ndmanager-plugins/test/test_cli_lexicon.py` checks `ndm`
+(described in `cli-lexicon.toml`) against it. Nothing is built from it, and the programs run without
+it.
+
+`git clone --recurse-submodules` gets it with the source. In a clone made without it, or after a
+`git pull` that moved it:
+
+```bash
+git submodule update --init external/cli-lexicon
+```
+
+(`git config submodule.recurse true` makes every pull and checkout do this.) To update it to
+cli-lexicon's newest `main`:
+
+```bash
+git submodule update --remote external/cli-lexicon
+python3 src/ndmanager-plugins/test/test_cli_lexicon.py   # ndm still keeps the lexicon
+git add external/cli-lexicon
+git commit -m "cli-lexicon <version>"
+```
+
+fiber-kit pins the same cli-lexicon in its `pyproject.toml`; keep the two at one commit when both
+are updated. cli-lexicon itself is changed in its own repository, not in `external/cli-lexicon`.
 
 ## Installing one program only
 

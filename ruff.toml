@@ -2,6 +2,7 @@
 # repositories are held to one style.  scripts/lint.sh runs `ruff check` on every tracked Python file.
 line-length = 110
 target-version = "py39"
+extend-exclude = ["external"]    # submodules (cli-lexicon): linted in their own repositories
 
 [lint]
 select = ["F", "E", "W", "B", "C4", "SIM", "RET", "PIE"]

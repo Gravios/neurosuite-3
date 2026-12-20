@@ -4,7 +4,8 @@
   - every command the manifest in cli-lexicon.toml names is one ndm knows: it is in `ndm help`, and each of
     its long options is in `ndm help` or the command's own --help (the manifest describes the script, it is
     not a wish list);
-  - `cli-lexicon check` on that manifest has no error (SKIPPED when cli-lexicon is not installed);
+  - `cli-lexicon check` on that manifest has no error: the checker of the submodule external/cli-lexicon
+    when it is checked out, else an installed cli-lexicon (SKIPPED with neither);
   - control: a manifest naming a command ndm does not have fails the first check.
 """
 import os
@@ -21,6 +22,9 @@ except ImportError:              # Python < 3.11: the tomli backport (a cli-lexi
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TOP = os.path.normpath(os.path.join(HERE, "..", "..", ".."))
+SUBMODULE = os.path.join(TOP, "external", "cli-lexicon", "src")
+if os.path.isdir(os.path.join(SUBMODULE, "cli_lexicon")):
+    sys.path.insert(0, SUBMODULE)          # the checker of the commit neurosuite-3 records
 NDM = os.path.join(HERE, "..", "scripts", "ndm")
 fails = 0
 
@@ -67,8 +71,11 @@ def main():
     try:
         from cli_lexicon import load, check as chk, model
     except ImportError:
-        print("SKIPPED: cli-lexicon is not installed (the checker part)")
+        print("SKIPPED: cli-lexicon is neither checked out (git submodule update --init external/cli-lexicon) "
+              "nor installed (the checker part)")
         return
+    import cli_lexicon
+    print(f"  cli-lexicon {cli_lexicon.__version__} from {os.path.dirname(cli_lexicon.__file__)}")
     root = model.from_manifest(doc, "ndm")
     f = chk.check(root, load(), doc)
     errors = [(x.rule, x.where, x.spelling) for x in f if x.level == "error" and not x.exempt]

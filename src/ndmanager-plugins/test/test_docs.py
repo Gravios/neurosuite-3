@@ -126,7 +126,7 @@ check("links inside doc/ndmanager-plugins resolve", not bad, "\n      " + "\n   
 
 bad = []
 for p in sorted(glob.glob(os.path.join(ROOT, "**", "*.md"), recursive=True)):
-    if p.startswith(DOC + os.sep) or "/build" in p or "/.git/" in p:
+    if p.startswith(DOC + os.sep) or "/build" in p or "/.git/" in p or "/external/" in p:   # submodules
         continue
     for _, t in links(p):
         if "ndmanager-plugins/" not in t:

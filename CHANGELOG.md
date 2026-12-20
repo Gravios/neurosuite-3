@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-20 | [cli-lexicon is a submodule (external/cli-lexicon)](#2026-12-20--cli-lexicon-is-a-submodule-externalcli-lexicon) |
 | 2026-12-20 | [A failed mktemp stops the script (a full /tmp let the tests overwrite the installed engines)](#2026-12-20--a-failed-mktemp-stops-the-script-a-full-tmp-let-the-tests-overwrite-the-installed-engines) |
 | 2026-12-20 | [CI: the Python steps' tests on Python 3.9 to 3.13](#2026-12-20--ci-the-python-steps-tests-on-python-39-to-313) |
 | 2026-12-20 | [test_cli_lexicon runs on Python 3.9 and 3.10 too](#2026-12-20--test_cli_lexicon-runs-on-python-39-and-310-too) |
@@ -712,6 +713,20 @@ Each entry is folded — click **Details** to expand it. Newest first.
   test_extract_geometry and test_redetect_geometry exit 1 at once and the engines are unchanged
   (checksums). lint.sh passes, and fails on test_help.sh with the check removed from its mktemp
   (control). All 124 tests in src/ndmanager-plugins/test pass on Python 3.12.
+
+## 2026-12-20 — cli-lexicon is a submodule (external/cli-lexicon)
+
+- **Added:** `external/cli-lexicon`, cli-lexicon (the command-line vocabulary `ndm` shares with
+  fiber-kit, FreeDLC, mufasa and ns3-sort-bench) as a git submodule, at cli-lexicon 0.7.0 (35e7053).
+  test_cli_lexicon runs the submodule's checker when it is checked out (else an installed cli-lexicon,
+  else it skips that part), and says which; the CI job for the Python steps checks the submodule out,
+  so the check runs there too. The build does not need it.
+- **Docs:** the clone lines in README and INSTALL (Linux, Windows, macOS) take `--recurse-submodules`;
+  INSTALL.md, *cli-lexicon, a submodule*: getting it later (`git submodule update --init
+  external/cli-lexicon`), updating it (`git submodule update --remote`, the test, `git add`, commit).
+  Windows' *Update* runs `git submodule update --init` after `git pull`.
+- **Changed:** ruff and test_docs leave `external/` alone.
+- **Tests:** test_cli_lexicon (cli-lexicon 0.7.0 from the submodule: no error), test_docs, lint.sh.
 
 ## 2026-12-19 — One spelling, American English, in the prose
 

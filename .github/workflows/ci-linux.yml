@@ -73,6 +73,8 @@ jobs:
         python: ['3.9', '3.10', '3.11', '3.12', '3.13']
     steps:
       - uses: actions/checkout@v7
+        with:
+          submodules: true          # external/cli-lexicon: test_cli_lexicon's checker
       - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python }}
