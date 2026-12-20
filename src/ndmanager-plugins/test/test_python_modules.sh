@@ -13,7 +13,7 @@
 # python3 is the real one behind a wrapper that cannot import numpy.
 set -u
 SCRIPTS="$(cd "$(dirname "$0")/../scripts" && pwd)"
-TMP=$(mktemp -d)
+TMP=$(mktemp -d) || exit 1
 trap 'cd /; rm -rf "$TMP"' EXIT
 fails=0
 check() { if [ "$1" = 0 ]; then echo "  ok:   $2"; else echo "  FAIL: $2"; printf '%s\n' "${3:-}" | tail -8 | sed 's/^/        /'; fails=$((fails+1)); fi; }

@@ -10,7 +10,7 @@
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SCRIPTS="$HERE/../scripts"
-TMP="$(mktemp -d)"
+TMP="$(mktemp -d)" || exit 1
 trap 'rm -rf "$TMP"' EXIT
 touch "$TMP/rat-a" "$TMP/rot-b"            # what the glob r*t would expand to
 fails=0

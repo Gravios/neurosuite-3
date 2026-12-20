@@ -24,7 +24,7 @@ touch_with() { mkdir -p "$(dirname "$1")"; printf '%b' "${2:-x}" > "$1"; }
 rel() { local r; r="$(realpath -m --relative-to="$1" "$2")"; [ "$r" = . ] && r=""; echo "$r"; }
 
 ran=0; fail=0; row=0
-TMP="$(mktemp -d)"
+TMP="$(mktemp -d)" || exit 1
 trap 'rm -rf "$TMP"' EXIT
 bad() { echo "FAIL $*"; fail=$((fail+1)); }
 

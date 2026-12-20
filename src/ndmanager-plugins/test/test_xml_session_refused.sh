@@ -8,7 +8,7 @@
 #   * NEGATIVE CONTROL: s.yaml beside a stale s.xml -> the step runs (the YAML is the session)
 set -u
 SCRIPTS="$(cd "$(dirname "$0")/../scripts" && pwd)"
-TMP=$(mktemp -d)
+TMP=$(mktemp -d) || exit 1
 trap 'rm -rf "$TMP"' EXIT
 mkdir -p "$TMP/bin"
 for b in process_butterworth process_medianfilter; do

@@ -12,7 +12,7 @@
 set -u
 BIN="${PROCESS_SHADOWCLUSTER_BIN:-$(command -v process_shadowcluster || true)}"
 if [ -z "$BIN" ] || [ ! -x "$BIN" ]; then echo "SKIPPED: no process_shadowcluster (build it or set PROCESS_SHADOWCLUSTER_BIN)"; exit 0; fi
-TMP="$(mktemp -d)"
+TMP="$(mktemp -d)" || exit 1
 trap 'rm -rf "$TMP"' EXIT
 python3 - "$TMP" <<'PY'
 import sys, numpy as np

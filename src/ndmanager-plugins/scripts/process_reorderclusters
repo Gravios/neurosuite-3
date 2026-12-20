@@ -37,7 +37,7 @@ then
 fi
 
 # Create backup name for clu file
-renamed=$(mktemp "./$cluFile.XXXXXX")
+renamed=$(mktemp "./$cluFile.XXXXXX") || exit 1
 if [ $? -ne 0 ]
 then
 	echo "error: cannot create backup name for clu file"
@@ -45,7 +45,7 @@ then
 fi
 
 # Create temporary name for renumbered clu file
-renumbered=$(mktemp "./$cluFile.XXXXXX")
+renumbered=$(mktemp "./$cluFile.XXXXXX") || exit 1
 if [ $? -ne 0 ]
 then
 	echo "error: cannot create temporary name for renumbered clu file"

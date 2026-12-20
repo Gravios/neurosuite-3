@@ -45,7 +45,7 @@ session=$(cd "$(dirname "$session")" && pwd)/$(basename "$session")
 src=$(cd "$(dirname "$src")" && pwd)/$(basename "$src")
 command -v python3 >/dev/null || { echo "python3 (with numpy) is needed"; exit 2; }
 
-tmp=$(mktemp -d "${TMPDIR:-/tmp}/metal_validate.XXXXXX")
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/metal_validate.XXXXXX") || exit 1
 [ -n "$keep" ] && echo "scratch: $tmp" || trap 'rm -rf "$tmp"' EXIT
 fails=0
 result() { printf '  [%s] %s\n' "$1" "$2"; if [ "$1" = FAIL ]; then fails=$((fails + 1)); fi; }

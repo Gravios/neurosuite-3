@@ -17,7 +17,7 @@ for v in 3.10 3.11; do command -v "python$v" > /dev/null && { PY="python$v"; bre
 fails=0
 check() { if eval "$1"; then echo "  ok:   $2"; else echo "  FAIL: $2"; fails=$((fails + 1)); fi; }
 parses() { "$PY" -c 'import ast, sys; ast.parse(open(sys.argv[1], encoding="utf-8").read(), sys.argv[1])' "$1" 2> /dev/null; }
-TMP="$(mktemp -d)"
+TMP="$(mktemp -d)" || exit 1
 trap 'rm -rf "$TMP"' EXIT
 printf 'r = {"i": 1}\nprint(f"{r["i"]}")\n' > "$TMP/new.py"
 check '! parses "$TMP/new.py"' "NEGATIVE CONTROL: $PY refuses an f-string that reuses its outer quote"

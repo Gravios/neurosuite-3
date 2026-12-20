@@ -240,7 +240,7 @@ once()
 		echo_info "Group $electrodeGroup: $(basename $lagfet) exists; writing the ordinary features only."
 		lagfet=
 	elif [ -f "$fetout" ]; then
-		scratch=$(mktemp -d "${TMPDIR:-/tmp}/ndm_pca_${session##*/}_${electrodeGroup}_XXXXXX")
+		scratch=$(mktemp -d "${TMPDIR:-/tmp}/ndm_pca_${session##*/}_${electrodeGroup}_XXXXXX") || exit $GENERAL_ERROR
 		baseOut=$scratch/$(basename "$fetout")
 		echo_info "Group $electrodeGroup: $(basename $fetout) exists and is kept; writing the lag space $(basename $lagfet) only."
 	fi
@@ -354,7 +354,7 @@ once()
 			# projection agree.
 			keepArg=-k
 		fi
-		tmpspk=$(mktemp "${TMPDIR:-/tmp}/spk_stderiv_${session##*/}_${electrodeGroup}_XXXXXX")
+		tmpspk=$(mktemp "${TMPDIR:-/tmp}/spk_stderiv_${session##*/}_${electrodeGroup}_XXXXXX") || exit $GENERAL_ERROR
 		process_pca_stderiv -n $nElectrodes -w $waveformLength -d 4 -D $methodOrder $keepArg "$spkfile" > $tmpspk
 		check_command_status process_pca_stderiv
 		pcaInput=$tmpspk

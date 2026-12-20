@@ -175,7 +175,7 @@ once()
 			# projection agree.
 			keepArg=-k
 		fi
-		tmpspk=$(mktemp /tmp/refeat_stderiv_${session##*/}_${electrodeGroup}_XXXXXX)
+		tmpspk=$(mktemp /tmp/refeat_stderiv_${session##*/}_${electrodeGroup}_XXXXXX) || exit $GENERAL_ERROR
 		process_pca_stderiv -n $nElectrodes -w $waveformLength -d 4 -D $methodOrder $keepArg "$spkfile" > $tmpspk
 		check_command_status process_pca_stderiv
 		projInput=$tmpspk

@@ -29,7 +29,7 @@ for bin in pandoc xmllint iconv python3; do
     command -v "$bin" >/dev/null 2>&1 || { echo "gen.sh: missing required tool: $bin" >&2; exit 1; }
 done
 
-work="$(mktemp -d)"
+work="$(mktemp -d)" || exit 1
 trap 'rm -rf "$work"' EXIT
 
 # 1. Make the DocBook self-contained (no external KDE DTD) and UTF-8, then

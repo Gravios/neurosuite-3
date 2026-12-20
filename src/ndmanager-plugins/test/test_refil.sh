@@ -11,7 +11,7 @@
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SCRIPTS="$(cd "$HERE/../scripts" && pwd)"
-TMP="$(mktemp -d)"
+TMP="$(mktemp -d)" || exit 1
 trap 'rm -rf "$TMP"' EXIT
 python3 -c 'import yaml' 2>/dev/null || { echo "test_refil: SKIP (PyYAML not installed)"; exit 0; }
 mkdir -p "$TMP/bin" "$TMP/s"

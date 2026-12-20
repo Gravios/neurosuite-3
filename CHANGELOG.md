@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-20 | [A failed mktemp stops the script (a full /tmp let the tests overwrite the installed engines)](#2026-12-20--a-failed-mktemp-stops-the-script-a-full-tmp-let-the-tests-overwrite-the-installed-engines) |
 | 2026-12-20 | [CI: the Python steps' tests on Python 3.9 to 3.13](#2026-12-20--ci-the-python-steps-tests-on-python-39-to-313) |
 | 2026-12-20 | [test_cli_lexicon runs on Python 3.9 and 3.10 too](#2026-12-20--test_cli_lexicon-runs-on-python-39-and-310-too) |
 | 2026-12-19 | [One spelling, American English, in the prose](#2026-12-19--one-spelling-american-english-in-the-prose) |
@@ -695,6 +696,22 @@ Each entry is folded — click **Details** to expand it. Newest first.
   on Python 3.9, 3.10, 3.11, 3.12 and 3.13 (setup-python, pyyaml + numpy + scipy, zsh). The tests that
   need a built engine skip themselves, as they do locally. One failing test fails the job and names it.
 - **Tests:** the workflow parses as YAML; the job's loop was run locally on 3.11, 3.12 and 3.13.
+
+## 2026-12-20 — A failed mktemp stops the script (a full /tmp let the tests overwrite the installed engines)
+
+- **Before:** 60 `$(mktemp ...)` in the tests, the ndm scripts (ndm_pca, ndm_refeaturize,
+  process_reorderclusters) and the developer scripts did not check that mktemp worked. With /tmp full
+  it fails and the name comes back empty, so `"$TMP/out"` is `/out`: on 2026-12-20, with a full disk,
+  the tests' engine stubs (`"$TMP/bin/process_medianthreshold"`, `process_extractspikes`, `_sdiff`,
+  `_stderiv`) overwrote the installed engines in /bin (= /usr/bin), and empty files appeared in `/`.
+  ndm_pca would have put its scratch files in `/` the same way.
+- **Now:** every one stops the script when mktemp fails (`|| exit $GENERAL_ERROR` in the ndm scripts,
+  `|| exit 1` elsewhere); mktemp's own message says why. lint.sh has a check that every `$(mktemp`
+  in a shell script has a `||` on its line, so a new one cannot come back.
+- **Tests:** with TMPDIR pointing at a missing folder, test_blank_paths, test_method_list,
+  test_extract_geometry and test_redetect_geometry exit 1 at once and the engines are unchanged
+  (checksums). lint.sh passes, and fails on test_help.sh with the check removed from its mktemp
+  (control). All 124 tests in src/ndmanager-plugins/test pass on Python 3.12.
 
 ## 2026-12-19 — One spelling, American English, in the prose
 

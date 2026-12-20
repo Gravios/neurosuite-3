@@ -26,7 +26,7 @@ split_tab() {
 }
 
 ran=0; fail=0
-TMP="$(mktemp -d)"; B="$TMP/sess"
+TMP="$(mktemp -d)" || exit 1; B="$TMP/sess"
 trap 'rm -rf "$TMP"' EXIT
 
 while IFS= read -r line; do

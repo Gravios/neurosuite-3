@@ -11,7 +11,7 @@
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SCRIPTS="$HERE/../scripts"
-TMP="$(mktemp -d)"
+TMP="$(mktemp -d)" || exit 1
 trap 'rm -rf "$TMP"' EXIT
 mkdir -p "$TMP/bin" "$TMP/s"
 printf '#!/bin/bash\ncat > /dev/null\necho 1,1,1,1:1,1\n' > "$TMP/bin/process_medianthreshold"

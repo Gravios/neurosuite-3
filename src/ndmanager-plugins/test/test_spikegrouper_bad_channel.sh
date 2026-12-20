@@ -11,7 +11,7 @@
 set -u
 BIN="${PROCESS_SPIKEGROUPER_BIN:-$(command -v process_spikegrouper || true)}"
 if [ -z "$BIN" ] || [ ! -x "$BIN" ]; then echo "SKIPPED: no process_spikegrouper (build it or set PROCESS_SPIKEGROUPER_BIN)"; exit 0; fi
-TMP="$(mktemp -d)"
+TMP="$(mktemp -d)" || exit 1
 trap 'rm -rf "$TMP"' EXIT
 head -c 64000 /dev/zero > "$TMP/s.fil"
 yaml() {   # $1 = the second spike-group channel, $2 = the second anatomical channel

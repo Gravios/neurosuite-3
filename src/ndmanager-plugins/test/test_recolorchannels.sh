@@ -11,7 +11,7 @@
 #     colors list exits 1 and changes nothing.
 set -u
 SCRIPTS="$(cd "$(dirname "$0")/../scripts" && pwd)"
-TMP=$(mktemp -d)
+TMP=$(mktemp -d) || exit 1
 trap 'rm -rf "$TMP"' EXIT
 cd "$TMP"
 fails=0

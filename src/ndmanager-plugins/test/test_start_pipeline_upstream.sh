@@ -25,7 +25,7 @@
 set -u
 SCRIPTS="$(cd "$(dirname "$0")/../scripts" && pwd)"
 python3 -c "import yaml" 2>/dev/null || { echo "SKIPPED: python3 with pyyaml is needed"; exit 0; }
-TMP=$(mktemp -d)
+TMP=$(mktemp -d) || exit 1
 trap 'cd /; rm -rf "$TMP"' EXIT
 fails=0
 check() { if [ "$1" = 0 ]; then echo "  ok:   $2"; else echo "  FAIL: $2"; printf '%s\n' "${3:-}" | tail -14 | sed 's/^/        /'; fails=$((fails+1)); fi; }
@@ -63,7 +63,7 @@ chmod +x "$TMP/bin/"*
 export PATH="$TMP/bin:$SCRIPTS:$PATH"
 start() { bash "$SCRIPTS/ndm_start" "$@" 2>&1 </dev/null; }
 setup() {   # the session file's ndm_detectspikes method
-	W=$(mktemp -d "$TMP/w.XXXX"); cd "$W" || exit 1
+	W=$(mktemp -d "$TMP/w.XXXX") || exit 1; cd "$W" || exit 1
 	cat > s.yaml <<YAML
 generalInfo:
   date: ~
@@ -160,7 +160,7 @@ check $(echo "$up" | grep -qx 'y {"ndm_detectspikes": \[\["method", "C"\]\]}'; e
 	"two equally near: only what both set to one value (method; not thresholdFactor, not start)" "$up"
 check $(echo "$up" | grep -qx 'b {}' && echo "$up" | grep -qx 'a {}'; echo $?) \
 	"a step is not given its own type's parameters from the step before it" "$up"
-D=$(mktemp -d "$TMP/e.XXXX"); python3 "$SCRIPTS/ndm_pipeline.py" emit p.pipeline "$D" > emit.out
+D=$(mktemp -d "$TMP/e.XXXX") || exit 1; python3 "$SCRIPTS/ndm_pipeline.py" emit p.pipeline "$D" > emit.out
 n=$(grep -n "^x	" emit.out | cut -d: -f1)
 check $([ "$(cat "$D/$n.upstream")" = "program: ndm_detectspikes
 method	B" ] && [ "$(head -n 1 "$D/$n.params")" = "program: ndm_extractspikes" ]; echo $?) \

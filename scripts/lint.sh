@@ -91,6 +91,18 @@ for f in "${shells[@]}"; do
 done
 [ $bad -eq 0 ] && echo "ok" || fail=1
 
+section "a failed mktemp stops the script"
+# With /tmp full (or not writable) mktemp prints an error and the name comes
+# back empty: "$TMP/out" is then /out, and a test's "$TMP/bin/<engine>" stub
+# overwrote the installed engine in /bin (2026-12-20).  Every $(mktemp ...)
+# goes with "|| exit" (or another handler) on its line.
+bad=0
+for f in "${shells[@]}" ${zshs[@]+"${zshs[@]}"}; do
+    hits=$(grep -nE '\$\(mktemp|`mktemp' "$f" | grep -vE '^[0-9]+:[[:space:]]*#' | grep -v '||' | grep -v 'ndm-lint: allow')
+    [ -n "$hits" ] && { printf 'FAIL %s: %s\n' "$f" "$hits"; bad=1; }
+done
+[ $bad -eq 0 ] && echo "ok" || fail=1
+
 if [ ${#zshs[@]} -gt 0 ]; then
     section "zsh -n (${#zshs[@]} scripts)"
     if command -v zsh >/dev/null 2>&1; then

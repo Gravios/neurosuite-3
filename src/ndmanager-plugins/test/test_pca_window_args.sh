@@ -9,7 +9,7 @@
 set -u
 PCA="${PROCESS_PCA_BIN:-$(command -v process_pca || true)}"
 if [ -z "$PCA" ] || [ ! -x "$PCA" ]; then echo "SKIPPED: no process_pca (build it or set PROCESS_PCA_BIN)"; exit 0; fi
-TMP="$(mktemp -d)"
+TMP="$(mktemp -d)" || exit 1
 trap 'rm -rf "$TMP"' EXIT
 python3 - "$TMP/s.spk" <<'PY'
 import sys, numpy as np

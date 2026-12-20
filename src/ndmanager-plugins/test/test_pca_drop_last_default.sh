@@ -19,7 +19,7 @@
 set -u
 SCRIPTS="$(cd "$(dirname "$0")/../scripts" && pwd)"
 python3 -c "import yaml" 2>/dev/null || { echo "SKIPPED: python3 with pyyaml is needed"; exit 0; }
-TMP=$(mktemp -d)
+TMP=$(mktemp -d) || exit 1
 trap 'cd /; rm -rf "$TMP"' EXIT
 fails=0
 check() { if eval "$1"; then echo "  ok:   $2"; else echo "  FAIL: $2"; fails=$((fails + 1)); sed 's/^/        /' "$TMP/s/out.log" 2>/dev/null | tail -6; cat "$ARGLOG" 2>/dev/null | sed 's/^/        /'; fi; }

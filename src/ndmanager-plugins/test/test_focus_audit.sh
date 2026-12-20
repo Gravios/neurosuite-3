@@ -19,7 +19,7 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/../../.." && pwd)"
 ND="${NDMANAGER_BIN:-$(command -v ndmanager || true)}"
 if [ -z "$ND" ] || [ ! -x "$ND" ]; then echo "test_focus_audit: SKIPPED (ndmanager not found)"; exit 0; fi
-TMP=$(mktemp -d)
+TMP=$(mktemp -d) || exit 1
 trap 'cd /; rm -rf "$TMP"' EXIT
 fails=0
 check() { if eval "$1"; then echo "  ok:   $2"; else echo "  FAIL: $2"; fails=$((fails + 1)); fi; }

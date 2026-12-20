@@ -16,7 +16,7 @@
 #   * NEGATIVE CONTROL: parameterFiles: false keeps them; its old name xml: false does too.
 set -u
 SCRIPTS="$(cd "$(dirname "$0")/../scripts" && pwd)"
-TMP=$(mktemp -d)
+TMP=$(mktemp -d) || exit 1
 trap 'cd /; rm -rf "$TMP"' EXIT
 fails=0
 check() { if [ "$1" = 0 ]; then echo "  ok:   $2"; else echo "  FAIL: $2"; echo "$3" | tail -6 | sed 's/^/        /'; fails=$((fails+1)); fi; }

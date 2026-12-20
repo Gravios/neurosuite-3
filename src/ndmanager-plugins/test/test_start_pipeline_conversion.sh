@@ -40,7 +40,7 @@
 set -u
 SCRIPTS="$(cd "$(dirname "$0")/../scripts" && pwd)"
 python3 -c "import yaml" 2>/dev/null || { echo "SKIPPED: python3 with pyyaml is needed"; exit 0; }
-TMP=$(mktemp -d)
+TMP=$(mktemp -d) || exit 1
 trap 'cd /; rm -rf "$TMP"' EXIT
 fails=0
 check() { if [ "$1" = 0 ]; then echo "  ok:   $2"; else echo "  FAIL: $2"; printf '%s\n' "${3:-}" | tail -14 | sed 's/^/        /'; fails=$((fails+1)); fi; }
@@ -82,7 +82,7 @@ start() { bash "$SCRIPTS/ndm_start" "$@" 2>&1 </dev/null; }
 B=Maze-20260101
 
 setup() {   # [merge parameters]
-	W=$(mktemp -d "$TMP/w.XXXX"); cd "$W" || exit 1
+	W=$(mktemp -d "$TMP/w.XXXX") || exit 1; cd "$W" || exit 1
 	cat > Maze.yaml <<'EOF'
 generalInfo:
   date: ~

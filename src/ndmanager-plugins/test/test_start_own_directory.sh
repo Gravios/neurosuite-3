@@ -16,7 +16,7 @@
 # ndm_start and ndm_pipeline.py are the real ones; the step is a stand-in.
 set -u
 SCRIPTS="$(cd "$(dirname "$0")/../scripts" && pwd)"
-TMP=$(mktemp -d)
+TMP=$(mktemp -d) || exit 1
 trap 'cd /; rm -rf "$TMP"' EXIT
 fails=0
 check() { if [ "$1" = 0 ]; then echo "  ok:   $2"; else echo "  FAIL: $2"; printf '%s\n' "${3:-}" | tail -8 | sed 's/^/        /'; fails=$((fails+1)); fi; }
