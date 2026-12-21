@@ -535,13 +535,10 @@ bool KlustersDoc::compactAllClusterIds(){
         // palette were the result.  Same shape as that path, including the
         // re-sort: changeItemId does not reorder, and the palette renders in
         // storage order, so without it a renamed child draws where its old id sat.
-        if (childColorList) {
-            for (auto it = childOldNew.constBegin(); it != childOldNew.constEnd(); ++it) {
-                const int idx = childColorList->itemIndex(it.key());
-                if (idx >= 0) childColorList->changeItemId(idx, it.value());
-            }
-            childColorList->sortByItemId();
-        }
+        // ItemColors::renameItems moves them all at once and replaces a stale entry left at a
+        // new id by a child that is gone: renamed one by one in place, the compaction moved a
+        // child onto such an id, and the palette drew that child twice, in two colours.
+        if (childColorList) childColorList->renameItems(childOldNew);
         syncChildColors();
 
         // The child undo stack records edits by ATOM ID, and those ids have
@@ -1062,21 +1059,8 @@ bool KlustersDoc::normaliseChildIds(QMap<int, int>* renamed)
     QSet<int> visible;
     for (const int c : std::as_const(childScopeVisible)) visible.insert(follow(c));
     childScopeVisible = visible;
-    if (childColorList) {
-        // Colours follow their child.  A swap needs every id moved before any lands, so the
-        // colours are read first and written under the new ids after.
-        QMap<int, QColor> moved;
-        for (auto it = rename.constBegin(); it != rename.constEnd(); ++it) {
-            if (!childColorList->contains(it.key())) continue;
-            moved.insert(it.value(), childColorList->color(it.key()));      // by item id
-            childColorList->remove(it.key());
-        }
-        for (auto it = moved.constBegin(); it != moved.constEnd(); ++it) {
-            if (childColorList->contains(it.key())) childColorList->remove(it.key());
-            childColorList->append(it.key(), it.value());
-        }
-        childColorList->sortByItemId();
-    }
+    // Colours follow their child; a swap moves every id before any lands (ItemColors::renameItems).
+    if (childColorList) childColorList->renameItems(rename);
     return true;
 }
 
@@ -1630,6 +1614,15 @@ bool KlustersDoc::dropChildrenToBin(const QList<int>& childrenIn, int binId, Klu
 void KlustersDoc::syncChildColors(){
     if (!childData || !childColorList) return;
     const QList<dataType> ids = childData->clusterIds();
+    // One entry per child that exists.  The child palette lists one item per colour entry, so
+    // an entry left by a child that is gone (merged, emptied by a split, dropped) both shows a
+    // phantom and, when a renumber later moves another child onto its id, a doubled child in two
+    // colours.  0 and 1 (the artifact and noise bins' children) keep theirs, and so does a gone
+    // child whose colour you changed (an undo that brings it back finds it; renameItems replaces
+    // such an entry if another child is moved onto its id, so it cannot double one).
+    QSet<int> live{0, 1};
+    for (dataType id : ids) live.insert(static_cast<int>(id));
+    childColorList->keepOnly(live, /*keepChanged*/ true);
     for (dataType id : ids){
         if (!childColorList->contains(static_cast<int>(id))){
             childColorList->append(static_cast<int>(id), defaultClusterColor(static_cast<int>(id)));

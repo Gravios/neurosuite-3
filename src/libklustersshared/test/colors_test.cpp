@@ -12,6 +12,8 @@
 #include "channelcolors.h"
 
 #include <QColor>
+#include <QMap>
+#include <QSet>
 #include <QString>
 
 #include <cstdio>
@@ -114,6 +116,49 @@ int main() {
         a.setColorChanged(4, true);
         check(a.color(4) == green && a.isColorChanged(4) && a.isColorChanged(0, ItemColors::BY_INDEX) && a.isColorChanged(),
               "NEGATIVE CONTROL: ItemColors: the same calls on an id that is there act on it");
+    }
+
+    // ---- ItemColors::renameItems / keepOnly: no id held twice -------------------------
+    // A palette lists one item per colour entry, so an id held twice is a cluster drawn twice in
+    // two colours.  It happened when a renumber renamed entries one by one in place and moved a
+    // cluster onto the id of a stale entry (left by a cluster that was gone).  NEGATIVE CONTROL:
+    // that in-place loop on the same list does hold the id twice.
+    {
+        auto count = [](ItemColors& c, int id) {
+            int n = 0;
+            for (int i = 0; i < static_cast<int>(c.numberOfItems()); ++i) n += c.itemId(i) == id;
+            return n;
+        };
+        auto build = [&](ItemColors& c) {            // children 2, 3 and 7; 4 is gone but its entry stayed
+            c.append(2, red); c.append(3, green); c.append(4, grey); c.append(7, blue);
+        };
+        const QMap<int,int> compact{{7, 4}};         // the renumber after an edit: 7 takes the free 4
+        ItemColors old;
+        build(old);
+        for (auto it = compact.constBegin(); it != compact.constEnd(); ++it)
+            old.changeItemId(old.itemIndex(it.key()), it.value());
+        check(count(old, 4) == 2, "NEGATIVE CONTROL: renaming in place onto a stale entry holds the id twice");
+        ItemColors a;
+        build(a);
+        check(a.renameItems(compact) == 1, "renameItems: one entry renamed");
+        check(count(a, 4) == 1 && count(a, 7) == 0 && a.color(4) == blue && a.numberOfItems() == 3,
+              "renameItems: the stale entry is replaced; the child keeps its colour under its new id");
+        check(a.itemId(0) == 2 && a.itemId(1) == 3 && a.itemId(2) == 4, "renameItems: sorted by id");
+        check(a.itemLabelById(4) == QString("4"), "renameItems: a label that was the old id follows it");
+        ItemColors s;
+        s.append(2, red); s.append(3, green);
+        s.renameItems(QMap<int,int>{{2, 3}, {3, 2}});
+        check(s.numberOfItems() == 2 && s.color(2) == green && s.color(3) == red, "renameItems: a swap");
+        ItemColors ch;
+        ch.append(3, red); ch.append(5, green); ch.append(6, blue);
+        ch.renameItems(QMap<int,int>{{5, 3}, {6, 5}});    // 3 is gone; 5 -> 3 and 6 -> 5 in one step
+        check(ch.numberOfItems() == 2 && ch.color(3) == green && ch.color(5) == blue, "renameItems: a chain");
+        ItemColors d;
+        d.append(2, red); d.append(2, green); d.append(5, blue); d.append(8, grey);
+        d.setColorChanged(8, true);
+        check(d.keepOnly(QSet<int>{2}, true) == 2 && d.numberOfItems() == 2 && d.color(2) == red && d.contains(8),
+              "keepOnly: one entry per id, a gone item dropped, one whose colour was changed kept");
+        check(d.keepOnly(QSet<int>{2}) == 1 && d.numberOfItems() == 1, "keepOnly without keepChanged drops it too");
     }
 
     std::printf("%d/%d checks passed\n", g_ran - g_fail, g_ran);

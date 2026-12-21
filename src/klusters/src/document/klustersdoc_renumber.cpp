@@ -140,17 +140,10 @@ void KlustersDoc::renumberClusters(){
     //through the apply loop because changeItemId only rewrites the id field, never
     //reorders.  Clusters without a colour entry (and colour entries without a data
     //cluster) are simply skipped instead of crashing.
-    {
-        QVector<QPair<int,int>> idUpdates;            // (colour-list index, new id)
-        idUpdates.reserve(clusterIdsOldNew.size());
-        for (auto it = clusterIdsOldNew.constBegin(); it != clusterIdsOldNew.constEnd(); ++it){
-            const int colorIndex = clusterColorList->itemIndex(it.key());   // by OLD id
-            if (colorIndex >= 0)
-                idUpdates.append(qMakePair(colorIndex, it.value()));
-        }
-        for (const QPair<int,int>& u : idUpdates)
-            clusterColorList->changeItemId(u.first, u.second);
-    }
+    //ItemColors::renameItems does exactly that, and also replaces an entry already holding a
+    //new id (a stale one, of a cluster that is gone): renamed in place, a cluster moved onto
+    //such an id held it twice, and the palette drew it twice in two colours.
+    clusterColorList->renameItems(clusterIdsOldNew);
 
     // Translate S-pinned cluster ids through the rename so any
     // pinning the user established before R survives the renumber.
@@ -285,13 +278,8 @@ void KlustersDoc::applyClusterRename(const QMap<int,int>& partialOldToNew,
     clusteringData->renumberPartial(partialOldToNew);
 
     // 2. Colour list — rename in place so colours persist.
-    for (auto it = partialOldToNew.constBegin();
-         it != partialOldToNew.constEnd(); ++it) {
-        const int oldId = it.key();
-        const int newId = it.value();
-        const int idx = clusterColorList->itemIndex(oldId);
-        if (idx >= 0) clusterColorList->changeItemId(idx, newId);
-    }
+    //    (ItemColors::renameItems: all at once, a stale entry at a new id replaced, re-sorted.)
+    clusterColorList->renameItems(partialOldToNew);
     // changeItemId mutates IDs in-place without re-ordering the
     // underlying itemList, so a partial rename like the T-key
     // "renumber to end" leaves the renamed entry sitting at its old
@@ -517,12 +505,7 @@ void KlustersDoc::renumberChildrenToEnd(QList<int> childrenToRenumber)
     // Colours follow their child, then re-sort: changeItemId mutates ids in place
     // without reordering, and the palette renders in storage order, so without the
     // sort a renamed child would still draw where its OLD id sat.
-    ItemColors& colors = childClusterColors();
-    for (auto it = partialOldToNew.constBegin(); it != partialOldToNew.constEnd(); ++it) {
-        const int idx = colors.itemIndex(it.key());
-        if (idx >= 0) colors.changeItemId(idx, it.value());
-    }
-    colors.sortByItemId();
+    childClusterColors().renameItems(partialOldToNew);
 
     // The rename changes childToParent's keys, so the derived maps must be
     // re-derived rather than patched; hierarchyChanged then makes the app

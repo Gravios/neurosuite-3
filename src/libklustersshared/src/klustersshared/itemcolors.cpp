@@ -243,3 +243,44 @@ void ItemColors::sortByItemId(){
 
 
 
+
+
+int ItemColors::renameItems(const QMap<int,int>& oldToNew){
+    // Read every moving entry first (all of its copies, should an id already be doubled), then
+    // write them under their new ids: done one by one in place, a new id could land on an entry
+    // not yet moved or on a stale one, and the list then held one id twice.
+    QList<ItemColor*> moving;
+    QList<int> newIds;
+    for (auto it = oldToNew.constBegin(); it != oldToNew.constEnd(); ++it) {
+        bool first = true;
+        for (int i = itemList.size() - 1; i >= 0; --i) {
+            if (itemList.at(i)->itemId != it.key()) continue;
+            ItemColor* e = itemList.takeAt(i);
+            if (first) { moving.append(e); newIds.append(it.value()); first = false; }
+            else delete e;
+        }
+    }
+    for (int k = 0; k < moving.size(); ++k) {
+        const int newId = newIds.at(k);
+        for (int i = itemList.size() - 1; i >= 0; --i)      // a stale holder of the new id goes
+            if (itemList.at(i)->itemId == newId) delete itemList.takeAt(i);
+        ItemColor* e = moving.at(k);
+        if (e->label == QString::number(e->itemId)) e->label = QString::number(newId);
+        e->itemId = newId;
+        itemList.append(e);
+    }
+    sortByItemId();
+    return static_cast<int>(moving.size());
+}
+
+int ItemColors::keepOnly(const QSet<int>& ids, bool keepChanged){
+    QSet<int> seen;
+    int dropped = 0;
+    for (int i = 0; i < itemList.size(); ) {
+        const int id = itemList.at(i)->itemId;
+        const bool wanted = ids.contains(id) || (keepChanged && itemList.at(i)->isChanged);
+        if (!wanted || seen.contains(id)) { delete itemList.takeAt(i); ++dropped; }
+        else { seen.insert(id); ++i; }
+    }
+    return dropped;
+}

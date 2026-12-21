@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-21 | [Klusters: a child no longer listed twice in two colours after an edit](#2026-12-21--klusters-a-child-no-longer-listed-twice-in-two-colours-after-an-edit) |
 | 2026-12-21 | [No pickles: ndm_autoklusta's model is a .npz of its store, the cluster scripts read with allow_pickle=False](#2026-12-21--no-pickles-ndm_autoklustas-model-is-a-npz-of-its-store-the-cluster-scripts-read-with-allow_picklefalse) |
 | 2026-12-21 | [Two developer scripts write to a new temporary file, not a fixed /tmp name](#2026-12-21--two-developer-scripts-write-to-a-new-temporary-file-not-a-fixed-tmp-name) |
 | 2026-12-21 | [KiloKlustaKwik quotes the session's paths in the commands it runs](#2026-12-21--kiloklustakwik-quotes-the-sessions-paths-in-the-commands-it-runs) |
@@ -732,6 +733,23 @@ Each entry is folded — click **Details** to expand it. Newest first.
   Windows' *Update* runs `git submodule update --init` after `git pull`.
 - **Changed:** ruff and test_docs leave `external/` alone.
 - **Tests:** test_cli_lexicon (cli-lexicon 0.7.0 from the submodule: no error), test_docs, lint.sh.
+
+## 2026-12-21 — Klusters: a child no longer listed twice in two colours after an edit
+
+- **Before:** after an edit of the children (reported after *Split burst followers*), the child
+  palette sometimes listed one child twice, in two colours. The palette lists one item per entry of
+  the child colour list. That list kept the entry of a child that was gone (merged, emptied by a
+  split), and the renumber after the edit renamed the entries one by one in place: a child moved onto
+  the gone child's id, and the id was then held twice. The parent renumbers renamed the same way.
+- **Now:** `ItemColors::renameItems` renames a whole map at once (all moving entries read before any
+  is written, so swaps and chains work), replaces an entry that already holds a new id, and re-sorts;
+  every renumber of either layer uses it (the compaction after an edit, renumber to end, the parent
+  renumbers, the child rename after a parent's children are collapsed). `syncChildColors` keeps one
+  entry per child that exists, plus a gone child's entry whose colour you changed, so an undo that
+  brings it back finds it (`ItemColors::keepOnly`).
+- **Tests:** colors_test: the stale entry replaced and the colour kept under the new id, a swap, a
+  chain, labels, `keepOnly`; NEGATIVE CONTROL: the in-place rename on the same list holds the id twice.
+  Not run here: Klusters itself (the change compiles; the UI was not driven).
 
 ## 2026-12-21 — No pickles: ndm_autoklusta's model is a .npz of its store, the cluster scripts read with allow_pickle=False
 

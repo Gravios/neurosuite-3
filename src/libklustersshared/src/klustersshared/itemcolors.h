@@ -22,6 +22,8 @@
 // include files for Qt
 #include <QColor>
 #include <QList>
+#include <QMap>
+#include <QSet>
 
 
 /**
@@ -218,6 +220,25 @@ public:
   * relative order of items with equal itemId is preserved.
   */
   virtual void sortByItemId();
+
+  /**
+  * Renames items: each entry whose id is a key of @p oldToNew takes the value as its id, keeping
+  * its colour, its changed flag and its label (a label that was the old id becomes the new one).
+  * All the moved entries are read before any is written, so a swap or a chain works; an entry
+  * already holding a new id (a stale entry, left by an item that is gone) is replaced, so no id
+  * is ever held twice -- a palette lists one item per entry, and a doubled id showed one cluster
+  * twice in two colours.  The list is re-sorted by id.
+  * @return the number of entries renamed.
+  */
+  int renameItems(const QMap<int,int>& oldToNew);
+
+  /**
+  * Keeps the entries whose id is in @p ids, and one entry per id (the first); the rest is dropped.
+  * With @p keepChanged, an entry of an id not in @p ids whose colour the user changed stays (an
+  * undo that brings the item back finds its colour), still one per id.
+  * @return the number of entries dropped.
+  */
+  int keepOnly(const QSet<int>& ids, bool keepChanged = false);
 private:
 
   /**Structure representing a color item.*/
