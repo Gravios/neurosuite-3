@@ -145,6 +145,9 @@ if [[ $DRY_RUN -eq 1 ]]; then
 fi
 
 FIXES_DIR="$REPO_ROOT/tools/clazy_fixes"
+# clazy's stderr: a new file, not a fixed /tmp name another user could have made a link of.
+err_file=$(mktemp "${TMPDIR:-/tmp}/clazy_err.XXXXXX") || { echo "mktemp failed" >&2; exit 1; }
+trap 'rm -f "$err_file"' EXIT
 rm -rf "$FIXES_DIR"
 mkdir -p "$FIXES_DIR"
 
@@ -189,14 +192,14 @@ for cpp in "${CPP_FILES[@]}"; do
             "${EXTRA_ARGS[@]}" \
             --checks="old-style-connect" \
             --export-fixes="$fixes_file" \
-            "$cpp" 2>/tmp/clazy_err.txt; then
+            "$cpp" 2>"$err_file"; then
         echo "OK"
     else
         # clazy exits non-zero when it finds issues to fix — that's expected.
         # Only treat it as a real error if there's an unrecognised argument etc.
-        if grep -q "Unknown command line argument\|error:" /tmp/clazy_err.txt; then
+        if grep -q "Unknown command line argument\|error:" "$err_file"; then
             echo "ERROR (see below)"
-            cat /tmp/clazy_err.txt | grep -v "^$" | sed 's/^/     /'
+            cat "$err_file" | grep -v "^$" | sed 's/^/     /'
             ((ERRORS++)) || true
         else
             echo "fixes exported"

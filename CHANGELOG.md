@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-21 | [Two developer scripts write to a new temporary file, not a fixed /tmp name](#2026-12-21--two-developer-scripts-write-to-a-new-temporary-file-not-a-fixed-tmp-name) |
 | 2026-12-21 | [KiloKlustaKwik quotes the session's paths in the commands it runs](#2026-12-21--kiloklustakwik-quotes-the-sessions-paths-in-the-commands-it-runs) |
 | 2026-12-20 | [INSTALL: the cli-lexicon submodule in a new clone and in one you already have](#2026-12-20--install-the-cli-lexicon-submodule-in-a-new-clone-and-in-one-you-already-have) |
 | 2026-12-20 | [The cli-lexicon submodule at 95b3b07 (35e7053 is not on GitHub)](#2026-12-20--the-cli-lexicon-submodule-at-95b3b07-35e7053-is-not-on-github) |
@@ -730,6 +731,15 @@ Each entry is folded — click **Details** to expand it. Newest first.
   Windows' *Update* runs `git submodule update --init` after `git pull`.
 - **Changed:** ruff and test_docs leave `external/` alone.
 - **Tests:** test_cli_lexicon (cli-lexicon 0.7.0 from the submodule: no error), test_docs, lint.sh.
+
+## 2026-12-21 — Two developer scripts write to a new temporary file, not a fixed /tmp name
+
+- **Before:** scripts/get_backtrace.sh wrote to `/tmp/ndmanager_crash.txt` and
+  tools/run_clazy_connect.sh to `/tmp/clazy_err.txt`. On a machine others log in to, someone could
+  make that name a link to one of your files first, and the script would overwrite it (security review
+  2026-12-21).
+- **Now:** each run makes its own file with `mktemp` (in `$TMPDIR`, else /tmp) and stops if that
+  fails; get_backtrace.sh says where the backtrace is, run_clazy_connect.sh removes its file at the end.
 
 ## 2026-12-21 — KiloKlustaKwik quotes the session's paths in the commands it runs
 
