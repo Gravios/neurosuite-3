@@ -65,6 +65,7 @@ TraceWidget::TraceWidget(long start,long dur,bool greyScale,TracesProvider& trac
 
     connect(&view,&TraceView::channelsSelected,this, &TraceWidget::slotChannelsSelected);
     connect(&view,&TraceView::selectClusterFromTrace,this, &TraceWidget::selectClusterFromTrace);
+    connect(&view,&TraceView::templatePursuitAt,this, &TraceWidget::templatePursuitAt);
     connect(&view,&TraceView::setStartAndDuration,this, &TraceWidget::slotSetStartAndDuration);
     connect(&view,&TraceView::eventModified,this, &TraceWidget::slotEventModified);
     connect(&view,&TraceView::eventRemoved,this, &TraceWidget::slotEventRemoved);

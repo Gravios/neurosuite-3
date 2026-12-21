@@ -2587,6 +2587,28 @@ void TraceView::registerInput(input::BindingRegistry& reg)
     };
     reg.addCommand(pick);
 
+    // Template Pursuit: Shift+right-click on a spike the detector missed makes it the template
+    // of a search for more like it (KlustersApp::templatePursuitAt).  Exact Shift, so a plain
+    // right-click keeps the radial menu; a right press reaches the registry through
+    // KlustersView's event filter.  Enabled in NONE only, as the spike pick.
+    input::Command pursue;
+    pursue.id       = QStringLiteral("trace.templatePursuit");
+    pursue.scopeId  = QStringLiteral("view.trace");
+    pursue.label    = tr("Template pursuit from the spike under the cursor");
+    pursue.category = tr("Traces");
+    pursue.kind     = input::Kind::Action;
+    pursue.defaultChord = input::Chord::button(Qt::RightButton, Qt::ShiftModifier,
+                                               input::Phase::Press, input::ModMatch::Exact);
+    pursue.enabled  = [](const input::Ctx& c){
+        auto* tv = qobject_cast<TraceView*>(c.view);
+        return tv && tv->mode == NONE;
+    };
+    pursue.invoke   = [](const input::Ctx& c){
+        auto* tv = qobject_cast<TraceView*>(c.view);
+        if (tv && c.event) tv->traceTemplatePursuit(static_cast<QMouseEvent*>(c.event));
+    };
+    reg.addCommand(pursue);
+
     // The ADD_EVENT press: in add-event mode a Left click records a new event at the clicked
     // sample.  Split out of trace.press; any-modifier Left, enabled only in ADD_EVENT, before
     // trace.press (and after trace.pan, so a Ctrl+Left still pans).
@@ -2780,12 +2802,25 @@ void TraceView::normalCursorSpikePick(int sampleIndex, bool extend)
     // rate — the same two cases the status-bar time read-out uses.  sampleIndex is a
     // full-resolution offset into the window (the press handler already multiplied out
     // downSampling), so it adds directly.
+    emit selectClusterFromTrace(recordingSampleOf(sampleIndex), extend);
+}
+
+long TraceView::recordingSampleOf(int sampleIndex) const
+{
     const double rate = tracesProvider.getSamplingRate();
     const long windowStart = (startTimeInRecordingUnits != 0)
             ? startTimeInRecordingUnits
             : static_cast<long>(static_cast<double>(startTime) * rate / 1000.0 + 0.5);
-    const long recordingSample = windowStart + static_cast<long>(sampleIndex);
-    emit selectClusterFromTrace(recordingSample, extend);
+    return windowStart + static_cast<long>(sampleIndex);
+}
+
+void TraceView::traceTemplatePursuit(QMouseEvent* event)
+{
+    // As the spike pick: the click's sample, only in the trace area (not the id/gain legend).
+    const TraceClickGeometry g = resolveClickGeometry(event->position().toPoint());
+    const int threshold = multiColumns ? (X0 + g.groupIndex * Xshift) : 0;
+    if(g.x >= threshold)
+        emit templatePursuitAt(recordingSampleOf(g.sampleIndex));
 }
 
 TraceView::TraceClickGeometry TraceView::resolveClickGeometry(const QPoint& viewportPos){

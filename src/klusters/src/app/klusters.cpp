@@ -3892,6 +3892,14 @@ bool KlustersApp::startSave(const QString& url, bool saveAs)
     // reads, and a recluster or plugin ending during the save changes the
     // clustering after its snapshot: none of them was checked here.
     if (refuseWhileBlocked(saveAs ? tr("Save As") : tr("Save"))) return false;
+    // Template Pursuit's rows cannot be saved for now (KlustersDoc::blockWorkingStageSave).
+    if (doc->workingStageSaveBlocked()) {
+        QMessageBox::information(this, saveAs ? tr("Save As") : tr("Save"),
+            tr("The spikes %1 added cannot be saved yet.  Close the session without saving to drop them.")
+                .arg(doc->workingStage().saveBlockedBy));
+        slotStatusMsg(tr("Ready."));
+        return false;
+    }
     if (!doc->prepareSave(url)) {
         QMessageBox::critical(this, saveAs ? tr("Save As") : tr("Save"), doc->lastSaveError());
         slotStatusMsg(tr("Ready."));

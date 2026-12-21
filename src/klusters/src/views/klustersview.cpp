@@ -2266,6 +2266,7 @@ void KlustersView::connectTraceWidget(TraceWidget* view){
     connect(this, &KlustersView::decreaseAllAmplitude, view, &TraceWidget::decreaseAllChannelsAmplitude);
     connect(view, &TraceWidget::updateStartAndDuration, this, &KlustersView::setStartAndDuration);
     connect(view, &TraceWidget::selectClusterFromTrace, this, &KlustersView::onTraceClusterActivated);
+    connect(view, &TraceWidget::templatePursuitAt, this, [this](long sample) { mainWindow.templatePursuitAt(sample); });
     connect(this, &KlustersView::showLabels, view, &TraceWidget::showLabels);
     connect(this,&KlustersView::nextCluster,traceWidget,&TraceWidget::showNextCluster);
     connect(this,&KlustersView::previousCluster,traceWidget,&TraceWidget::showPreviousCluster);

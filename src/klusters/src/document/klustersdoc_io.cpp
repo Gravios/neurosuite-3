@@ -963,6 +963,11 @@ bool KlustersDoc::prepareSave(const QString& saveUrl){
         lastSaveErrorMessage = tr("No clustering is open.");
         return false;
     }
+    if (workingStageSaveBlocked()) {
+        lastSaveErrorMessage = tr("The spikes %1 added cannot be saved yet: close without saving to drop them.")
+                                   .arg(working.saveBlockedBy);
+        return false;
+    }
     const bool isSaveAs = (docUrl != saveUrl);
 
     SavePlan plan;
@@ -1682,6 +1687,18 @@ bool KlustersDoc::canCloseView(){
         modified = false;
     // Add Residual Spikes' working stage: its rows are not in the stage until saved, edited or not.
     const bool stageToKeep = inWorkingStage() && !working.answered;
+    // Rows that may not be saved (Template Pursuit's, for now): the close drops them, and the
+    // edits made since, after a confirmation.
+    if (workingStageSaveBlocked() && !working.answered) {
+        const auto answer = QMessageBox::question(nullptr, url(),
+            tr("The spikes %1 added cannot be saved yet.  Close and drop them, with every change made since?")
+                .arg(working.saveBlockedBy), QMessageBox::Yes | QMessageBox::Cancel, QMessageBox::Cancel);
+        if (answer != QMessageBox::Yes) return false;
+        working.answered = true;
+        working.saved = false;
+        modified = false;
+        return true;
+    }
     if(isModified() || stageToKeep){
         QString saveURL;
         const QString question = stageToKeep

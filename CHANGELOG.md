@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-21 | [Klusters: Template Pursuit, from a spike the detector missed (Shift+right-click in the trace view)](#2026-12-21--klusters-template-pursuit-from-a-spike-the-detector-missed-shiftright-click-in-the-trace-view) |
 | 2026-12-21 | [Klusters: the correlogram Duration is a spin box](#2026-12-21--klusters-the-correlogram-duration-is-a-spin-box) |
 | 2026-12-21 | [Klusters: the waveform view follows a feature-space switch every time](#2026-12-21--klusters-the-waveform-view-follows-a-feature-space-switch-every-time) |
 | 2026-12-21 | [Klusters: a child no longer listed twice in two colours after an edit](#2026-12-21--klusters-a-child-no-longer-listed-twice-in-two-colours-after-an-edit) |
@@ -735,6 +736,36 @@ Each entry is folded — click **Details** to expand it. Newest first.
   Windows' *Update* runs `git submodule update --init` after `git pull`.
 - **Changed:** ruff and test_docs leave `external/` alone.
 - **Tests:** test_cli_lexicon (cli-lexicon 0.7.0 from the submodule: no error), test_docs, lint.sh.
+
+## 2026-12-21 — Klusters: Template Pursuit, from a spike the detector missed (Shift+right-click in the trace view)
+
+- **New:** in a trace display, Shift+right-click on a spike no row holds (`trace.templatePursuit`,
+  rebindable). Its window of the recording, put on its peak (within 8 samples, on any channel of
+  the group), is the template; a click with no spike under it (a peak under 4 noise SDs) is
+  refused. A dialog asks the span (± 1, 5 or 30 min, or the whole recording), the correlation (0.9)
+  and size (0.6 to 1.6) a match needs, the candidates' depth (0.5 of the template's peak) and the
+  rounds (3); the options are kept. Every extremum of the template's sign on its peak channel deep
+  enough is compared with it on all the group's channels; the template becomes the median of the
+  matches and the search is run again, until it settles. The confirmation says how many matches
+  are rows already, and of which clusters.
+- **Added as one new cluster, not saved:** the matches that are no row (within 6 samples) become
+  the rows of one new cluster in a working stage, as Add Residual Spikes adds rows (every `.spk`
+  method cut from the recording, a row in every feature space with a basis). For now that stage
+  cannot be saved: Save and Save As refuse, the title says so, and closing asks whether to drop
+  the spikes and every change made after them (Cancel keeps the session open).
+- **Code:** `KlustersDoc::pursueTemplate` (klustersdoc_residuals.cpp), `KlustersApp::templatePursuitAt`
+  / `runTemplatePursuit` (new klusters_pursuit.cpp), `WorkingStage::saveBlocked`
+  (`blockWorkingStageSave`; refused in `prepareSave` and `startSave`, asked at `canCloseView`).
+- **Tests:** selftest `test_template_pursuit` (new), on a session with 120 of unit 2's rows and 60
+  of unit 3's taken out: seeded 3 samples off one of unit 2's, 95.8 % of its missing spikes are
+  found and all that is found is one of them, and the matches that are rows are unit 2's; NEGATIVE
+  CONTROLS: seeded on unit 3, none of unit 2's is found; a click on noise is refused; a Shift+left
+  press does not open the dialog, a Shift+right one does (real presses, step `tracePress`); applied,
+  the new cluster holds exactly the spikes found, Save leaves every file as it was, the close drops
+  the working stage, and its default (Cancel) keeps it open. Self-test steps `templatePursuit` and
+  `tracePress` (new), spec key `answerYes`, and the `save` step closes a box its refusal shows.
+  Also run: test_residual_spikes, test_residual_working_stage, test_working_stage_install,
+  test_added_rows_stage, test_quit_saves_with_displays, test_hover_spike, test_command_table.
 
 ## 2026-12-21 — Klusters: the correlogram Duration is a spin box
 

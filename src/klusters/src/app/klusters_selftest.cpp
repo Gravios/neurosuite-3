@@ -107,7 +107,9 @@
  *        {"reopen": true}                close the document and open it again (unsaved changes dropped);
  *                                        {"reopen": {"replace": {file: with}}} overwrites files in between
  *                                        ("keepState": true: the displays and selections put back)
- *        {"close": true}                 File > Close (its question answered by "answerNo" or the default)
+ *        {"close": true}                 File > Close (its question answered by "answerNo" / "answerYes" or the default)
+ *        {"templatePursuit": {...}}      Template Pursuit from a sample, without dialogs ("apply": added)
+ *        {"tracePress": {...}}           a real press in the trace view ("dialogs": what it opened)
  *        {"open": "<path.clu>"}          File > Open, with no document open
  *        {"guiState": {...}}             arrange displays ("newDisplay", "addView", "dims", "label",
  *                                        "current") and report what a reload keeps
@@ -119,7 +121,8 @@
  *                                        the cluster's spikes
  * A modal dialog that opens during a step is closed (its default button) and
  * recorded in the step's result, so the run never hangs on one.  "answerNo": [texts]
- * in the spec: a message box whose title or text holds one of them gets No instead.
+ * in the spec: a message box whose title or text holds one of them gets No instead;
+ * "answerYes": [texts] the same, Yes.
  * "closeWindow" in the spec: once the steps are done Klusters leaves by closing its
  * window, as a curator does (true), saving first when the question comes ("save"; or
  * "saveDeferred", the close made to wait for a display's job as it does when one is still
@@ -140,6 +143,7 @@
 #include <QThread>
 #include "clusterview.h"
 #include "waveformview.h"
+#include "traceview.h"
 #include "clusterpalette.h"
 #include "processwidget.h"
 #include "data.h"
@@ -244,6 +248,7 @@ void KlustersApp::startSelfTest(const QString& specPath)
     if (spec.contains(QStringLiteral("realignVerbose")))
         configuration().setRealignVerbose(spec.value(QStringLiteral("realignVerbose")).toBool());
     selfTestAnswerNo_ = spec.value(QStringLiteral("answerNo")).toArray();
+    selfTestAnswerYes_ = spec.value(QStringLiteral("answerYes")).toArray();
     if (spec.contains(QStringLiteral("supersampleMode")))
         configuration().setSupersampleMode(spec.value(QStringLiteral("supersampleMode")).toInt());
     if (spec.contains(QStringLiteral("supersampleInterp"))) {      // 0 cubic spline, 1 Lanczos-3, 2 smoothing spline
@@ -390,10 +395,12 @@ void KlustersApp::selfTestTick()
             selfTestResults_.append(note);
             // "answerNo": [texts] in the spec: a box whose title or text holds one of them
             // gets No instead of its default.
-            bool no = false;
+            bool no = false, yes = false;
             for (const QJsonValue& v : selfTestAnswerNo_)
                 no = no || note.value(QStringLiteral("dialog")).toString().contains(v.toString());
-            if (QAbstractButton* b = no ? box->button(QMessageBox::No) : nullptr) b->click();
+            for (const QJsonValue& v : selfTestAnswerYes_)
+                yes = yes || note.value(QStringLiteral("dialog")).toString().contains(v.toString());
+            if (QAbstractButton* b = no ? box->button(QMessageBox::No) : yes ? box->button(QMessageBox::Yes) : nullptr) b->click();
             else if (QPushButton* b2 = box->defaultButton()) b2->click(); else box->reject();
         } else {
             w->close();
@@ -551,9 +558,10 @@ bool KlustersApp::selfTestRunStep(const QJsonObject& step, QJsonObject& result)
             if (!box) return;
             const QString text = box->windowTitle() + QStringLiteral(": ") + box->text();
             result.insert(QStringLiteral("dialog"), text);
-            bool no = false;
+            bool no = false, yes = false;
             for (const QJsonValue& v : selfTestAnswerNo_) no = no || text.contains(v.toString());
-            if (QAbstractButton* b = no ? box->button(QMessageBox::No) : nullptr) b->click();
+            for (const QJsonValue& v : selfTestAnswerYes_) yes = yes || text.contains(v.toString());
+            if (QAbstractButton* b = no ? box->button(QMessageBox::No) : yes ? box->button(QMessageBox::Yes) : nullptr) b->click();
             else if (QPushButton* b2 = box->defaultButton()) b2->click(); else box->reject();
         });
         answer.start(50);
@@ -656,7 +664,18 @@ bool KlustersApp::selfTestRunStep(const QJsonObject& step, QJsonObject& result)
             // Save works from any space (the .clu keeps its method); the GUI path
             // is the same slot.
         }
+        // A refusal the slot shows (a message box) is shown inside this step, while the tick
+        // that would close it waits: a timer of the step's own closes it ("dialog": its text).
+        QTimer answer;
+        connect(&answer, &QTimer::timeout, this, [&result]() {
+            auto* box = qobject_cast<QMessageBox*>(QApplication::activeModalWidget());
+            if (!box) return;
+            result.insert(QStringLiteral("dialog"), box->windowTitle() + QStringLiteral(": ") + box->text());
+            if (QPushButton* b = box->defaultButton()) b->click(); else box->reject();
+        });
+        answer.start(50);
         slotFileSave();
+        answer.stop();
         return true;                                  // the next step waits for the save thread
     }
     if (step.contains(QStringLiteral("saveas"))) {
@@ -703,6 +722,41 @@ bool KlustersApp::selfTestRunStep(const QJsonObject& step, QJsonObject& result)
             slotRecommendationActivated(ids);
         }
         result.insert(QStringLiteral("consideredDwell"), doc->consideredMinDwell());
+        return true;
+    }
+    if (step.contains(QStringLiteral("tracePress"))) {
+        // {"tracePress": {"at": [fx, fy], "button": "right"|"left", "shift": bool}}: a real press
+        // (and release) at that fraction of the active display's trace view, as a click there.
+        // A modal dialog it opens is recorded ("dialogs": title and text) and closed; a popup too.
+        TraceView* tv = nullptr;
+        if (KlustersView* v = activeView())
+            for (TraceView* t : v->findChildren<TraceView*>()) if (t->isVisible() || !tv) tv = t;
+        if (!tv) { result.insert(QStringLiteral("error"), QStringLiteral("no trace view")); return false; }
+        const QJsonObject o = step.value(QStringLiteral("tracePress")).toObject();
+        const QJsonArray at = o.value(QStringLiteral("at")).toArray();
+        const QPointF p(std::round(at.at(0).toDouble(0.5) * tv->width()), std::round(at.at(1).toDouble(0.5) * tv->height()));
+        const Qt::MouseButton button = o.value(QStringLiteral("button")).toString() == QLatin1String("left") ? Qt::LeftButton : Qt::RightButton;
+        const Qt::KeyboardModifiers mods = o.value(QStringLiteral("shift")).toBool(false) ? Qt::ShiftModifier : Qt::NoModifier;
+        QJsonArray dialogs;
+        QTimer answer;
+        connect(&answer, &QTimer::timeout, this, [&dialogs]() {
+            if (QWidget* w = QApplication::activePopupWidget()) { dialogs.append(QStringLiteral("popup")); w->close(); return; }
+            QWidget* w = QApplication::activeModalWidget();
+            if (!w) return;
+            const auto* box = qobject_cast<QMessageBox*>(w);
+            dialogs.append(w->windowTitle() + (box ? QStringLiteral(": ") + box->text() : QString()));
+            w->close();
+        });
+        answer.start(50);
+        const QPointF origin = tv->mapToGlobal(QPoint(0, 0));
+        QMouseEvent press(QEvent::MouseButtonPress, p, p + origin, button, button, mods);
+        QApplication::sendEvent(tv, &press);
+        QMouseEvent release(QEvent::MouseButtonRelease, p, p + origin, button, Qt::NoButton, mods);
+        QApplication::sendEvent(tv, &release);
+        for (int k = 0; k < 4; ++k) QApplication::processEvents();
+        answer.stop();
+        result.insert(QStringLiteral("dialogs"), dialogs);
+        result.insert(QStringLiteral("status"), statusBar()->currentMessage());
         return true;
     }
     if (step.contains(QStringLiteral("featureDrag"))) {
@@ -1180,6 +1234,65 @@ bool KlustersApp::selfTestRunStep(const QJsonObject& step, QJsonObject& result)
         if (!shownBefore.isEmpty()) showFeatureSpace(shownBefore, false);   // the stage is written, not opened
         result.insert(QStringLiteral("activeAfter"), doc->activeFeatureMethod());
         return R.ok;
+    }
+    if (step.contains(QStringLiteral("templatePursuit"))) {
+        // {"templatePursuit": {"time": sample, "from": sample, "to": sample, "minCorrelation", "minScale",
+        // "maxScale", "detect", "rounds", "maxSpikes", "apply": bool}}: Template Pursuit as a
+        // Shift+right-click at `time` starts it, without its dialogs -- what was found, and with
+        // "apply" the new cluster added in the working stage, which cannot be saved
+        // (runTemplatePursuit; "working": the working stage).
+        const QJsonObject o = step.value(QStringLiteral("templatePursuit")).toObject();
+        KlustersDoc::PursuitOptions opt;
+        opt.seed = static_cast<qint64>(o.value(QStringLiteral("time")).toDouble());
+        opt.from = static_cast<qint64>(o.value(QStringLiteral("from")).toDouble(0));
+        opt.to = static_cast<qint64>(o.value(QStringLiteral("to")).toDouble(-1));
+        opt.minCorrelation = o.value(QStringLiteral("minCorrelation")).toDouble(opt.minCorrelation);
+        opt.minScale = o.value(QStringLiteral("minScale")).toDouble(opt.minScale);
+        opt.maxScale = o.value(QStringLiteral("maxScale")).toDouble(opt.maxScale);
+        opt.detect = o.value(QStringLiteral("detect")).toDouble(opt.detect);
+        opt.rounds = o.value(QStringLiteral("rounds")).toInt(opt.rounds);
+        opt.maxSpikes = static_cast<qint64>(o.value(QStringLiteral("maxSpikes")).toDouble(static_cast<double>(opt.maxSpikes)));
+        KlustersDoc::PursuitResult P;
+        QString summary;
+        int made = 0;
+        bool added = false;
+        if (o.value(QStringLiteral("apply")).toBool(false)) added = runTemplatePursuit(opt, /*ask*/ false, summary, &P, &made);
+        else P = doc->pursueTemplate(opt, availableSpkVariants());
+        for (int k = 0; k < 4; ++k) QApplication::processEvents();
+        result.insert(QStringLiteral("ok"), P.ok);
+        result.insert(QStringLiteral("reason"), P.reason);
+        result.insert(QStringLiteral("seed"), static_cast<double>(P.seed));
+        result.insert(QStringLiteral("channel"), P.channel);
+        result.insert(QStringLiteral("sign"), P.sign);
+        result.insert(QStringLiteral("seedPeak"), P.seedPeak);
+        result.insert(QStringLiteral("from"), static_cast<double>(P.from));
+        result.insert(QStringLiteral("to"), static_cast<double>(P.to));
+        result.insert(QStringLiteral("rounds"), P.rounds);
+        result.insert(QStringLiteral("candidates"), static_cast<double>(P.candidates));
+        result.insert(QStringLiteral("matches"), static_cast<double>(P.matches));
+        result.insert(QStringLiteral("rows"), static_cast<double>(P.rows));
+        QJsonObject byCluster;
+        for (auto it = P.rowsByCluster.constBegin(); it != P.rowsByCluster.constEnd(); ++it)
+            byCluster.insert(QString::number(it.key()), static_cast<double>(it.value()));
+        result.insert(QStringLiteral("rowsByCluster"), byCluster);
+        result.insert(QStringLiteral("added"), static_cast<double>(P.added));
+        result.insert(QStringLiteral("dropped"), static_cast<double>(P.dropped));
+        result.insert(QStringLiteral("medianCorrelation"), P.medianCorrelation);
+        result.insert(QStringLiteral("templateDrift"), P.templateDrift);
+        QJsonArray times;
+        for (const KlustersDoc::ResidualSpike& s : P.found.spikes) times.append(static_cast<double>(s.time));
+        result.insert(QStringLiteral("times"), times);
+        result.insert(QStringLiteral("methods"), QJsonArray::fromStringList(P.found.methods));
+        QJsonArray spaces;
+        for (const KlustersDoc::ResidualSpace& sp : P.found.spaces) spaces.append(sp.method);
+        result.insert(QStringLiteral("spaces"), spaces);
+        result.insert(QStringLiteral("spacesSkipped"), P.found.spacesSkipped.join(QStringLiteral("; ")));
+        result.insert(QStringLiteral("added"), static_cast<double>(P.added));
+        result.insert(QStringLiteral("applied"), added);
+        result.insert(QStringLiteral("newCluster"), made);
+        result.insert(QStringLiteral("summary"), summary);
+        result.insert(QStringLiteral("working"), selfTestWorkingStage());
+        return P.ok;
     }
     if (step.contains(QStringLiteral("duplicates"))) {
         // {"duplicates": {"clusters": [..], "children": bool, "toleranceMs": 0.2, "apply": bool}}:
@@ -2338,6 +2451,7 @@ QJsonObject KlustersApp::selfTestWorkingStage() const
     w.insert(QStringLiteral("work"), doc->workingStage().work);
     w.insert(QStringLiteral("target"), doc->workingStage().target);
     w.insert(QStringLiteral("saved"), doc->workingStage().saved);
+    w.insert(QStringLiteral("saveBlocked"), doc->workingStageSaveBlocked());
     w.insert(QStringLiteral("title"), windowTitle());
     return w;
 }

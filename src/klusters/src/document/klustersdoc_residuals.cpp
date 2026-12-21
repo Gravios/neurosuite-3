@@ -63,7 +63,9 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <functional>
 #include <memory>
+#include <random>
 #include <vector>
 
 using namespace klustersdoc_internal;   // featureMethod, methodIsStderiv
@@ -1250,6 +1252,319 @@ KlustersDoc::ResidualSpikes KlustersDoc::alignedResidualSpikes(const QList<int>&
         qInfo().noquote() << "[residual spikes] doubtful: of the" << S.matchOf[partner].scored << "spikes named for cluster" << partner
                           << "it fits" << S.matchOf[partner].best << "best;" << S.matchOf[partner].looksLikeCount << "fit cluster" << S.matchOf[partner].looksLike << "best";
     return S;
+}
+
+// ── Template Pursuit ─────────────────────────────────────────────────────────
+// A spike the detector missed, clicked in the trace view, is the template.  The recording is
+// read in blocks; on the template's peak channel every extremum of its sign at least
+// `detect` x its peak deep is a candidate, and its window -- on all the group's channels, in
+// the recording's own domain (what a standard .spk holds) -- matches when its correlation with
+// the template and its scale on it are within the options.  The template is then the median of
+// the matches (a sample of them), and the search is repeated, so that it becomes the unit's
+// rather than the one noisy spike's.  The matches that are rows already (within kTwin) are
+// counted per cluster -- they say whose spike it may be -- and the others are made ready to be
+// rows: cut in every method the recording can be cut in, projected in every space with a basis.
+namespace {
+constexpr int    kPursuitAlign   = 8;        ///< samples either side of the click the seed's peak is looked for
+constexpr qint64 kPursuitBlock   = 1 << 18;  ///< samples read at a time
+constexpr int    kPursuitSample  = 1000;     ///< matches the next template is the median of, at most
+constexpr double kPursuitNoise   = 4.0;      ///< a seed's peak must be this many noise SDs (median |x| / 0.6745)
+
+double correlation(const double* a, const double* b, std::size_t n, double nb, double* dot)
+{
+    double ab = 0.0, aa = 0.0;
+    for (std::size_t i = 0; i < n; ++i) { ab += a[i] * b[i]; aa += a[i] * a[i]; }
+    if (dot) *dot = ab;
+    return (aa > 0.0 && nb > 0.0) ? ab / std::sqrt(aa * nb) : 0.0;
+}
+} // namespace
+
+KlustersDoc::PursuitResult KlustersDoc::pursueTemplate(const PursuitOptions& o, const QStringList& spkMethods)
+{
+    PursuitResult P;
+    QElapsedTimer clock;
+    clock.start();
+    if (!clusteringData) { P.reason = tr("No session is open."); return P; }
+    const QString recording = rawRecordingPath();
+    if (!QFileInfo::exists(recording)) {
+        P.reason = tr("There is no recording (%1) to look in.").arg(QFileInfo(recording).fileName());
+        return P;
+    }
+    const qint64 nSpikes = static_cast<qint64>(clusteringData->totalNbOfSpikes());
+    const int nSamp = clusteringData->nbSamplesPerWaveform();
+    const int nChan = clusteringData->nbOfChannels();
+    const std::size_t rec = static_cast<std::size_t>(nSamp) * nChan;
+    const int timeDim = clusteringData->nbOfDimensionsTotal();
+    auto timeOf = [&](qint64 row) { return static_cast<qint64>(clusteringData->featureValue(static_cast<dataType>(row + 1), timeDim)); };
+    if (nSamp != clusteringData->baseNbSamplesPerWaveform()) {
+        P.reason = tr("The space shown is super-sampled: show one at the recording's rate first.");
+        return P;
+    }
+
+    // ── the methods the new rows get a record in, as Add Residual Spikes cuts them ──
+    const QString shownMethod = featureMethod(clusteringData->getSpkFileName());
+    QStringList methods = spkMethods;
+    if (!methods.contains(shownMethod)) methods.prepend(shownMethod);
+    std::map<QString, std::unique_ptr<SpikeCutSpec>> cutOf;      // filled in place: a spec is not copied
+    ResidualSpikes& S = P.found;
+    for (const QString& m : methods) {
+        const auto token = neurosuite::custody::parseMethodToken(m.toStdString());
+        const bool cuttable = methodIsStderiv(m) || (token.family == "standard" && token.kind == '\0' && token.lag == 0);
+        auto cut = std::make_unique<SpikeCutSpec>();
+        QString cutLog;
+        QTextStream log(&cutLog);
+        if (cuttable) spikeCutSpecFor(m, nullptr, *cut, log);
+        if (!cuttable || cut->window.nSamp != nSamp || cut->window.nChan != nChan || cut->window.supersample > 1) {
+            if (m != shownMethod) { S.methodsSkipped << tr("%1: cannot be cut from the recording").arg(m); continue; }
+            P.reason = tr("The shown .spk (method %1) cannot be cut from the recording (only the standard and the stderiv "
+                          "spaces can), so the new rows would have no record.").arg(m);
+            return P;
+        }
+        cutOf[m] = std::move(cut);
+    }
+    methods.clear();
+    for (const auto& entry : cutOf) methods << entry.first;
+    methods.sort();
+    S.methods = methods;
+
+    // ── the domain the template is matched in: the recording's own, at its rate ──
+    SpikeCutSpec raw;
+    {
+        QString cutLog;
+        QTextStream log(&cutLog);
+        spikeCutSpecFor(QStringLiteral("standard"), nullptr, raw, log);
+    }
+    const int peak = raw.window.peakSample;
+    const int totalNbChan = raw.window.totalNbChannels;
+    if (raw.window.nSamp != nSamp || raw.window.nChan != nChan || totalNbChan < nChan || raw.groupChannels.size() != nChan) {
+        P.reason = tr("The group's channels and window do not fit the recording.");
+        return P;
+    }
+    FILE* fil = std::fopen(recording.toLocal8Bit().constData(), "rb");
+    if (!fil) { P.reason = tr("Could not open %1.").arg(recording); return P; }
+    struct Closer { FILE* f; ~Closer() { if (f) std::fclose(f); } } closer{fil};
+    const qint64 frame = static_cast<qint64>(totalNbChan) * static_cast<qint64>(sizeof(int16_t));
+    const qint64 total = neurosuite::core::detail::sizeOf(fil) / frame;
+    P.from = std::clamp<qint64>(o.from, 0, total);
+    P.to = o.to < 0 ? total : std::clamp<qint64>(o.to, P.from, total);
+    if (o.seed - peak < 0 || o.seed - peak + nSamp > total) { P.reason = tr("The click is too near the recording's edge."); return P; }
+
+    // Samples [a, b) of every channel of the group, as doubles, sample-major.
+    std::vector<int16_t> frames;
+    auto readSpan = [&](qint64 a, qint64 b, std::vector<double>& out) {
+        a = std::max<qint64>(0, a);
+        b = std::min(total, b);
+        out.assign(static_cast<std::size_t>(std::max<qint64>(0, b - a)) * nChan, 0.0);
+        if (b <= a) return true;
+        frames.resize(static_cast<std::size_t>(b - a) * totalNbChan);
+        if (neurosuite::core::detail::seek64(fil, a * frame) != 0
+            || std::fread(frames.data(), static_cast<std::size_t>(frame), static_cast<std::size_t>(b - a), fil) != static_cast<std::size_t>(b - a))
+            return false;
+        for (qint64 s = 0; s < b - a; ++s)
+            for (int c = 0; c < nChan; ++c)
+                out[static_cast<std::size_t>(s) * nChan + c] = frames[static_cast<std::size_t>(s) * totalNbChan + raw.groupChannels[c]];
+        return true;
+    };
+
+    // ── the seed: its peak near the click, on the channel where it is largest ──
+    std::vector<double> buf;
+    std::vector<double> tpl(rec);
+    {
+        const qint64 a = o.seed - peak - kPursuitAlign;
+        if (!readSpan(a, a + nSamp + 2 * kPursuitAlign, buf) || a < 0) { P.reason = tr("Could not read the recording at the click."); return P; }
+        double best = -1.0;
+        int at = 0;
+        for (int s = peak; s <= peak + 2 * kPursuitAlign; ++s)
+            for (int c = 0; c < nChan; ++c) {
+                const double v = buf[static_cast<std::size_t>(s) * nChan + c];
+                if (std::fabs(v) > best) { best = std::fabs(v); at = s; P.channel = c; P.sign = v < 0.0 ? -1 : 1; }
+            }
+        P.seed = o.seed + (at - (peak + kPursuitAlign));
+        P.seedPeak = best;
+        std::copy(buf.begin() + static_cast<std::ptrdiff_t>(static_cast<std::size_t>(at - peak) * nChan),
+                  buf.begin() + static_cast<std::ptrdiff_t>(static_cast<std::size_t>(at - peak) * nChan + rec), tpl.begin());
+    }
+    // its depth against the noise of its channel around it (the median |x| of a second of it)
+    {
+        const qint64 half = static_cast<qint64>(std::max(1.0, getSamplingRate()) / 2);
+        if (!readSpan(P.seed - half, P.seed + half, buf)) { P.reason = tr("Could not read the recording at the click."); return P; }
+        std::vector<double> v;
+        for (std::size_t s = 0; s < buf.size() / nChan; ++s) v.push_back(std::fabs(buf[s * nChan + P.channel]));
+        const double sd = medianOf(v) / 0.6745;
+        if (sd > 0.0 && P.seedPeak < kPursuitNoise * sd) {
+            P.reason = tr("No spike under the click: its largest value near it (%1, channel %2) is %3 noise SDs deep, under %4.")
+                           .arg(qRound(P.seedPeak)).arg(raw.groupChannels[P.channel]).arg(P.seedPeak / sd, 0, 'f', 1).arg(kPursuitNoise);
+            return P;
+        }
+    }
+    const std::vector<double> seedWindow = tpl;
+
+    // ── every row by time: what is a row already ──
+    std::vector<int> clu(static_cast<std::size_t>(nSpikes), 0);
+    for (const dataType id : clusteringData->clusterIds())
+        for (const int r : clusteringData->clusterSpkIndices(static_cast<int>(id)))
+            if (r >= 0 && r < nSpikes) clu[static_cast<std::size_t>(r)] = static_cast<int>(id);
+    residualtwins::Rows allRows;
+    allRows.reserve(static_cast<std::size_t>(nSpikes));
+    for (qint64 i = 0; i < nSpikes; ++i) allRows.emplace_back(timeOf(i), i);
+    std::sort(allRows.begin(), allRows.end());
+
+    // ── the rounds ──
+    struct Match { qint64 time; double corr; };
+    std::vector<Match> matches;
+    std::vector<qint64> previous;
+    const qint64 span = P.to - P.from;
+    const qint64 work = std::max<qint64>(1, span) * std::max(1, o.rounds);
+    std::mt19937 rng(12345);
+    for (int round = 0; round < std::max(1, o.rounds); ++round) {
+        double tt = 0.0;
+        for (double v : tpl) tt += v * v;
+        const double depth = o.detect * P.sign * tpl[static_cast<std::size_t>(peak) * nChan + P.channel];
+        if (tt <= 0.0 || depth <= 0.0) { P.reason = tr("The template has no peak of its sign on its channel."); return P; }
+        matches.clear();
+        P.candidates = 0;
+        std::vector<double> next;                                // a sample of the matches, for the next template
+        qint64 seen = 0;
+        auto score = [&](qint64 t, const std::vector<double>& b, qint64 b0) {
+            const double* w = &b[static_cast<std::size_t>(t - peak - b0) * nChan];
+            double dot = 0.0;
+            const double r = correlation(w, tpl.data(), rec, tt, &dot);
+            const double scale = dot / tt;
+            ++P.candidates;
+            if (r < o.minCorrelation || scale < o.minScale || scale > o.maxScale) return;
+            matches.push_back(Match{t, r});
+            // reservoir: every match equally likely to be in the sample
+            ++seen;
+            if (static_cast<qint64>(next.size() / rec) < kPursuitSample) next.insert(next.end(), w, w + rec);
+            else {
+                const qint64 k = std::uniform_int_distribution<qint64>(0, seen - 1)(rng);
+                if (k < kPursuitSample) std::copy(w, w + rec, next.begin() + static_cast<std::ptrdiff_t>(static_cast<std::size_t>(k) * rec));
+            }
+        };
+        std::vector<std::pair<qint64, double>> extrema;
+        for (qint64 b0 = P.from; b0 < P.to; b0 += kPursuitBlock) {
+            const qint64 b1 = std::min(P.to, b0 + kPursuitBlock);
+            const qint64 r0 = b0 - nSamp - 1;                    // the block with a window's margin either side
+            if (!readSpan(r0, b1 + nSamp + 1, buf)) { P.reason = tr("Could not read the recording."); return P; }
+            const qint64 lo = std::max<qint64>(0, r0);
+            const qint64 n = static_cast<qint64>(buf.size() / nChan);
+            auto x = [&](qint64 t) { return P.sign * buf[static_cast<std::size_t>(t - lo) * nChan + P.channel]; };
+            // the extrema deep enough, one per kTwin samples (the deepest), then their windows
+            extrema.clear();
+            for (qint64 t = std::max(b0, lo + peak + 1); t < b1 && t - peak + nSamp < lo + n; ++t) {
+                const double v = x(t);
+                if (v < depth || v < x(t - 1) || v <= x(t + 1)) continue;
+                if (!extrema.empty() && t - extrema.back().first <= kTwin) {
+                    if (v > extrema.back().second) extrema.back() = {t, v};
+                    continue;
+                }
+                extrema.emplace_back(t, v);
+            }
+            for (const auto& e : extrema) score(e.first, buf, lo);
+            if (o.progress && !o.progress(static_cast<qint64>(round) * span + (b1 - P.from), work)) {
+                P.cancelled = true;
+                P.reason = tr("Cancelled.");
+                return P;
+            }
+        }
+        P.rounds = round + 1;
+        std::vector<qint64> times;
+        for (const Match& m : matches) times.push_back(m.time);
+        const qint64 kept = static_cast<qint64>(next.size() / rec);
+        if (times == previous || kept < 3) break;                // settled, or too few to make a template of
+        previous = times;
+        // the next template: the median of the sample, value by value
+        std::vector<double> column(static_cast<std::size_t>(kept));
+        for (std::size_t i = 0; i < rec; ++i) {
+            for (qint64 k = 0; k < kept; ++k) column[static_cast<std::size_t>(k)] = next[static_cast<std::size_t>(k) * rec + i];
+            tpl[i] = medianOf(column);
+        }
+        if (round + 1 == std::max(1, o.rounds)) break;
+    }
+    {
+        double ss = 0.0;
+        for (double v : seedWindow) ss += v * v;
+        P.templateDrift = correlation(tpl.data(), seedWindow.data(), rec, ss, nullptr);
+    }
+
+    // ── the matches that are rows already, and the others: the spikes to make ──
+    std::vector<Match> fresh;
+    for (const Match& m : matches) {
+        const long long row = residualtwins::nearestRow(allRows, m.time, kTwin, -1);
+        if (row >= 0) { ++P.rows; ++P.rowsByCluster[clu[static_cast<std::size_t>(row)]]; continue; }
+        fresh.push_back(m);
+    }
+    P.matches = static_cast<qint64>(matches.size());
+    if (static_cast<qint64>(fresh.size()) > o.maxSpikes) {
+        std::sort(fresh.begin(), fresh.end(), [](const Match& a, const Match& b) { return a.corr > b.corr; });
+        P.dropped = static_cast<qint64>(fresh.size()) - o.maxSpikes;
+        fresh.resize(static_cast<std::size_t>(o.maxSpikes));
+    }
+    std::sort(fresh.begin(), fresh.end(), [](const Match& a, const Match& b) { return a.time < b.time; });
+    P.added = static_cast<qint64>(fresh.size());
+    {
+        std::vector<double> c;
+        for (const Match& m : fresh) c.push_back(m.corr);
+        P.medianCorrelation = medianOf(c);
+    }
+    if (fresh.empty()) {
+        P.ok = true;
+        P.milliseconds = clock.elapsed();
+        return P;
+    }
+
+    // ── the new rows: a record in every method, a feature row in every space with a basis ──
+    S.source = QFileInfo(recording).fileName();
+    S.margin = 0;                                                // the records are the recording's: none extended
+    S.spikes.resize(fresh.size());
+    for (std::size_t j = 0; j < fresh.size(); ++j) {
+        ResidualSpike& out = S.spikes[j];
+        out.time = fresh[j].time;
+        out.partner = -1;                                        // one new cluster for them all
+        // the row nearest in time, which the new row is put beside (KlustersApp::writeResidualStage)
+        auto at = std::lower_bound(allRows.begin(), allRows.end(), std::make_pair(static_cast<long long>(out.time), -1LL));
+        if (at == allRows.end()) --at;
+        else if (at != allRows.begin() && out.time - std::prev(at)->first < at->first - out.time) --at;
+        out.sourceRow = nSpikes > 0 ? at->second : 0;
+    }
+    if (nSpikes <= 0) { P.reason = tr("The session has no row to put the new ones beside."); S.spikes.clear(); return P; }
+    S.perPartner[-1] = static_cast<qint64>(S.spikes.size());
+    for (const QString& m : methods) {
+        std::vector<std::vector<qint64>> times(S.spikes.size());
+        for (std::size_t j = 0; j < S.spikes.size(); ++j) times[j].push_back(S.spikes[j].time);
+        WindowSet ws;
+        int64_t outOfRange = 0;
+        cutWindows(fil, cutOf.at(m)->window, rec, times, ws, &outOfRange);
+        for (std::size_t j = 0; j < S.spikes.size(); ++j)
+            S.spikes[j].records[m].assign(ws.windows.begin() + static_cast<std::ptrdiff_t>(ws.first[j] * rec),
+                                          ws.windows.begin() + static_cast<std::ptrdiff_t>(ws.first[j] * rec + rec));
+    }
+    std::vector<neurosuite::core::PcaBasis> bases;
+    S.spaces = residualSpacesOf(*this, methods, nChan, nSamp, bases, S.spacesSkipped, /*withDetached*/ false);
+    if (S.spaces.isEmpty() || S.spaces.front().method != cluMethod()) {
+        P.reason = tr("The session's own feature space (%1) has no basis that fits its records: the new rows would have no features.%2")
+                       .arg(cluMethod(), S.spacesSkipped.isEmpty() ? QString() : QStringLiteral("  ") + S.spacesSkipped.join(QStringLiteral("; ")));
+        S.spikes.clear();
+        return P;
+    }
+    for (qsizetype q = 0; q < S.spaces.size(); ++q) {
+        const ResidualSpace& space = S.spaces[q];
+        const std::size_t nd = static_cast<std::size_t>(space.nDims);
+        for (ResidualSpike& spike : S.spikes) {
+            std::vector<qint64>& row = spike.features[space.method];
+            row.assign(nd, 0);                                   // a column the projection does not give: 0
+            projectRecord(bases[static_cast<std::size_t>(q)], spike.records[space.spkMethod].data(), nChan, row.data());
+            row[nd - 1] = spike.time;
+        }
+    }
+    S.ok = true;
+    P.ok = true;
+    P.milliseconds = clock.elapsed();
+    qInfo().noquote() << "[template pursuit] seed" << P.seed << "channel" << raw.groupChannels[P.channel] << "sign" << P.sign
+                      << "span" << P.from << ".." << P.to << ":" << P.rounds << "round(s)," << P.candidates << "candidates,"
+                      << P.matches << "matches," << P.rows << "rows already," << P.added << "new (" << P.dropped << "left out),"
+                      << "template vs seed r =" << P.templateDrift << "," << P.milliseconds << "ms";
+    return P;
 }
 
 KlustersDoc::ExtendedRebuild KlustersDoc::rebuildExtendedRecords(const QStringList& spkMethods, bool write)

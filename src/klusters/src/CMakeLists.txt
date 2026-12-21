@@ -76,6 +76,7 @@ set(klusters_SRCS
     app/klusters_featurespace.cpp   # KlustersApp feature-space switcher (Parameters toolbar combo)
     app/klusters_collisions.cpp     # KlustersApp Mark Collisions (scan the selection, confirm, mark)
     app/klusters_residualspikes.cpp # KlustersApp Add Residual Spikes as Clusters (grow a stage)
+    app/klusters_pursuit.cpp        # KlustersApp Template Pursuit (trace view Shift+right-click)
     app/klusters_reload.cpp         # KlustersApp the displays and selections kept across a reload
     app/klusters_workingstage.cpp   # KlustersApp Add Residual Spikes' working stage, made the open stage's at Save
     app/klusters_selftest.cpp       # headless self-test driver (NS3_KLUSTERS_SELFTEST=<spec.json>)

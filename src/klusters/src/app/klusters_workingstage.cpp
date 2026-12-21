@@ -136,9 +136,14 @@ int removeStage(const CluName& c, const QString& stage)
 bool KlustersApp::refuseInWorkingStage(const QString& what)
 {
     if (!doc || !doc->inWorkingStage()) return false;
-    QMessageBox::information(this, what,
-        tr("The residual spikes added are not saved yet (stage \"%1\").  Save them first, or close "
-           "without saving to drop them.").arg(doc->workingStage().target));
+    if (doc->workingStageSaveBlocked())
+        QMessageBox::information(this, what,
+            tr("The spikes %1 added are open and cannot be saved yet.  Close without saving to drop them.")
+                .arg(doc->workingStage().saveBlockedBy));
+    else
+        QMessageBox::information(this, what,
+            tr("The residual spikes added are not saved yet (stage \"%1\").  Save them first, or close "
+               "without saving to drop them.").arg(doc->workingStage().target));
     return true;
 }
 
@@ -148,7 +153,10 @@ void KlustersApp::updateDocumentTitle()
     if (!doc->inWorkingStage()) { setWindowTitle(doc->documentName()); return; }
     const CluName c = cluName(doc->url());
     const QString target = c.ok ? QFileInfo(cluOfStage(c, doc->workingStage().target)).fileName() : doc->workingStage().target;
-    setWindowTitle(tr("%1 (residual spikes added, not saved)").arg(target));
+    if (doc->workingStageSaveBlocked())
+        setWindowTitle(tr("%1 (%2 spikes added, cannot be saved)").arg(target, doc->workingStage().saveBlockedBy));
+    else
+        setWindowTitle(tr("%1 (residual spikes added, not saved)").arg(target));
 }
 
 bool KlustersApp::addResidualSpikesInWorkingStage(const KlustersDoc::ResidualSpikes& found, const QString& space,

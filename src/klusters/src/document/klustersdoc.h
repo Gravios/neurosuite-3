@@ -137,11 +137,18 @@ public:
         QString workClu, work, target;
         bool saved = false;
         bool answered = false;
+        /** The rows may not be saved (Template Pursuit's, for now): Save is refused, and a close
+         *  drops them.  @c saveBlockedBy names what added them, for the messages. */
+        bool saveBlocked = false;
+        QString saveBlockedBy;
     };
     const WorkingStage& workingStage() const { return working; }
     bool inWorkingStage() const { return !working.work.isEmpty(); }
     void setWorkingStage(const QString& workClu, const QString& work, const QString& target)
-    { working = WorkingStage{workClu, work, target, false, false}; }
+    { working = WorkingStage{workClu, work, target, false, false, false, QString()}; }
+    /** The working stage's rows may not be saved: Save refuses, a close drops them. */
+    void blockWorkingStageSave(const QString& by) { working.saveBlocked = true; working.saveBlockedBy = by; }
+    bool workingStageSaveBlocked() const { return inWorkingStage() && working.saveBlocked; }
     /** Saved: the next close keeps the rows, without asking. */
     void markWorkingStageSaved() { working.saved = true; working.answered = true; }
     /** Replaced by another working stage (a second Add): the next close drops it, without asking. */
@@ -2331,6 +2338,50 @@ public:
      *  another spike of the set, is left out: nothing is made that a row already holds.
      *  Changes nothing; KlustersApp::addResidualSpikes writes them as a new stage. */
     ResidualSpikes alignedResidualSpikes(const QList<int>& clusters, bool children, const QStringList& spkMethods);
+    /** Template Pursuit (klustersdoc_residuals.cpp): what to look for, and where. */
+    struct PursuitOptions {
+        qint64 seed = 0;               ///< the recording sample clicked
+        qint64 from = 0, to = -1;      ///< the span searched (samples; to < 0: the recording's end)
+        double minCorrelation = 0.9;   ///< a match: the window's correlation with the template, all channels
+        double minScale = 0.6;         ///< ... and its scale (its projection on the template / the template's)
+        double maxScale = 1.6;
+        double detect = 0.5;           ///< a candidate: an extremum of the template's sign on its peak channel this deep, of the template's
+        int    rounds = 3;             ///< match, the template the median of the matches, again; stops early when nothing changes
+        qint64 maxSpikes = 20000;      ///< spikes made at most (the best by correlation)
+        /** Called now and then with (done, total) samples; false stops the search. */
+        std::function<bool(qint64, qint64)> progress;
+    };
+    /** What pursueTemplate() found.  @c found is ready for KlustersApp::addResidualSpikesInWorkingStage:
+     *  one partner (-1), each spike's record the recording's window at its time (nothing
+     *  subtracted, so no extended record), its feature rows the projections of those records. */
+    struct PursuitResult {
+        bool    ok = false;
+        QString reason;
+        ResidualSpikes found;
+        qint64  seed = 0;              ///< the seed's time once aligned on its peak
+        int     channel = 0;           ///< the template's peak channel (0-based, in the group)
+        int     sign = -1;             ///< and the sign of its peak there
+        double  seedPeak = 0.0;        ///< |peak| of the seed's window there
+        qint64  from = 0, to = 0;      ///< the span searched
+        int     rounds = 0;            ///< rounds run
+        qint64  candidates = 0;        ///< extrema looked at, last round
+        qint64  matches = 0;           ///< ... that match the template
+        qint64  rows = 0;              ///< ... that are rows already (within 0.3 ms)
+        QMap<int, qint64> rowsByCluster;   ///< those rows, per cluster
+        qint64  added = 0;             ///< matches that are no row: the spikes made
+        qint64  dropped = 0;           ///< ... beyond maxSpikes, left out
+        double  medianCorrelation = 0.0;   ///< of the spikes made
+        double  templateDrift = 1.0;   ///< the last template's correlation with the seed's window
+        bool    cancelled = false;
+        qint64  milliseconds = 0;
+    };
+    /** Template Pursuit: the window of the recording at @p o.seed is the template; every
+     *  extremum of its sign on its peak channel in the span that is deep enough is cut and
+     *  compared with it on all the group's channels, the template becomes the median of the
+     *  matches, and that is repeated.  The matches that are no row (within 0.3 ms) are made
+     *  ready to be rows of one new cluster, in every method of @p spkMethods the recording
+     *  can be cut in and every feature space with a basis.  Changes nothing. */
+    PursuitResult pursueTemplate(const PursuitOptions& o, const QStringList& spkMethods);
     /** What rebuildExtendedRecords() found (and wrote). */
     struct ExtendedRebuild {
         bool        ok = false;

@@ -580,6 +580,7 @@ private:
     QJsonArray  selfTestSteps_;
     QJsonArray  selfTestResults_;
     QJsonArray  selfTestAnswerNo_;      ///< "answerNo" of the spec: boxes holding one of these texts get No
+    QJsonArray  selfTestAnswerYes_;     ///< "answerYes" of the spec: boxes holding one of these texts get Yes
     QString     selfTestReport_;
     int         selfTestCloseWindow_ = 0;   // spec "closeWindow": 1 leave by closing the window, 2 saving first, 3 saving first and deferred
     QTimer*     selfTestTimer_ = nullptr;
@@ -660,6 +661,16 @@ public:
      *  False when nothing was opened (@p summary says why). */
     bool addResidualSpikesInWorkingStage(const KlustersDoc::ResidualSpikes& found, const QString& space,
                                          QString& summary, QMap<int, int>* newClusters = nullptr);
+    /** Template Pursuit (klusters_pursuit.cpp), from Shift+right-click in a trace view: the
+     *  spike at @p recordingSample is the template, its options asked, the recording searched
+     *  (KlustersDoc::pursueTemplate) and, on confirmation, the matches that are no row added as
+     *  ONE new cluster in a working stage that cannot be saved for now (a close drops it). */
+    void templatePursuitAt(long recordingSample);
+    /** The search and the add, without dialogs when @p ask is false (the self-test).  @p result
+     *  gets what was found; @p newCluster the new cluster's id (0: none).  False when nothing
+     *  was added (@p summary says why). */
+    bool runTemplatePursuit(const KlustersDoc::PursuitOptions& options, bool ask, QString& summary,
+                            KlustersDoc::PursuitResult* result = nullptr, int* newCluster = nullptr);
     /** After the document of a working stage is closed: its files become the target's (saved),
      *  all of them in one commit, the target's row-indexed files they do not replace set aside
      *  as `.stalebkp`; or they are removed (not saved).  A commit that fails leaves both stages

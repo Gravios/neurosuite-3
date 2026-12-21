@@ -506,6 +506,9 @@ Q_SIGNALS:
   * (Overview redesign step 6.)*/
     void selectClusterFromTrace(long recordingSample, bool extend);
 
+    /**Template Pursuit asked for from the spike at @p recordingSample (TraceView::templatePursuitAt).*/
+    void templatePursuitAt(long recordingSample);
+
     /**Informs that the starting time and/or the timeWindow have changed.
   * @param startTime starting time.
   * @param timeWindow time window.

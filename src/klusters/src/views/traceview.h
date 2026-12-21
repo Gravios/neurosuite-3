@@ -549,6 +549,9 @@ Q_SIGNALS:
      *  document, so it only reports the sample; the search lives where data() does.
      *  (Overview redesign step 6.) */
     void selectClusterFromTrace(long recordingSample, bool extend);
+    /** Template Pursuit (trace.templatePursuit, Shift+right-click): the recording-unit sample
+     *  clicked, whose spike is to be the template (KlustersApp::templatePursuitAt). */
+    void templatePursuitAt(long recordingSample);
     void setStartAndDuration(long time,long duration);
     void eventModified(QString providerName,int selectedEventId,double time,double newTime);
     void eventRemoved(QString providerName,int selectedEventId,double time);
@@ -593,6 +596,8 @@ protected:
      *  marks/extends) via normalCursorSpikePick.  The nearest-spike search + selection run in
      *  KlustersView. */
     void tracePickSpike(QMouseEvent* event);
+    /** trace.templatePursuit: the click's recording-unit sample, emitted as templatePursuitAt. */
+    void traceTemplatePursuit(QMouseEvent* event);
     /** The ADD_EVENT press (trace.addEvent command): record the clicked sample as the new
      *  event position (committed on release); an out-of-trace-area click sets startingIndex
      *  instead, as the old channel-else fallthrough did. */
@@ -632,6 +637,9 @@ protected:
      *  done in KlustersView, which — unlike the trace view — has the clustering document.
      *  @p extend false = highlight / replace, true = mark / extend. */
     void normalCursorSpikePick(int sampleIndex, bool extend);
+    /** The ABSOLUTE recording-unit sample of @p sampleIndex, a full-resolution offset into the
+     *  window (what a click's geometry gives). */
+    long recordingSampleOf(int sampleIndex) const;
 
     /**The view responds to a mouse release.
   * @param event mouse event.

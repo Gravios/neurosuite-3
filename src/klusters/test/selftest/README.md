@@ -145,7 +145,11 @@ once), `test_settings_file.py` (a snapshot of every key of the settings file aft
 seven cases -- `configWrite`, with `"dialog"` / `"defaults"` to pass through Preferences;
 `settings.golden.json`; `--update` rewrites it), `test_realign_threshold_migration.py` (a stored
 0.70, the old default, becomes 0.10 once), `test_pref_keyboard.py` (Preferences from the keyboard,
-its two levels -- `prefKeys`, a list of key names sent to the dialog one by one).
+its two levels -- `prefKeys`, a list of key names sent to the dialog one by one),
+`test_template_pursuit.py` (Template Pursuit from a spike no row holds -- the `templatePursuit`
+step, with `"apply"` the new cluster added; `tracePress`, a real press in the trace view: the
+missing spikes of the clicked unit found and none of the other's, a click on noise refused, the
+working stage that cannot be saved, dropped at the close -- answered by the spec's `"answerYes"`).
 
 The tests here (`test_*.py`) build a synthetic session (`session.py`: a `.fil`/`.dat`, two
 units on four channels placed at sub-sample offsets with a jittered `.res`, and the

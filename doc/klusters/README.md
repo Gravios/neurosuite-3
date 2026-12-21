@@ -844,6 +844,9 @@ Shows raw or high-pass filtered signal (`session.dat` or `session.fil`). Spike t
 - **View → Traces → Increase / Decrease Channel Amplitudes** (`Ctrl+Shift+I` / `Ctrl+Shift+D`) scale the selected channels.
 - **View → Traces → Show Labels** (`Ctrl+L`): display channel names on the trace view.
 - A click in the Cluster Display (no tool on) scrolls the trace to the nearest spike.
+- **`Shift`+right-click** on a spike no row holds starts [Template Pursuit](#template-pursuit):
+  more spikes like it are looked for in the recording and added as one new cluster (not saved,
+  for now).
 
 ---
 
@@ -1670,6 +1673,41 @@ that part of the session are in another cluster, is not found. A partner whose p
 samples of the window, or outside it, is not searched for. Two spikes of look-alike clusters are
 not told apart. The marks add nothing to the partner's cluster: its own spike in that row is
 still missing from its train.
+
+##### Template Pursuit
+
+A spike the detector missed can be the start of a search for more like it. In a trace display
+(no tool on), **`Shift`+right-click** on the spike (`trace.templatePursuit`, rebindable in
+Preferences → Input). Save first: the new rows are written from the files on disk.
+
+- **The template.** The recording's window at the click (what a `standard` `.spk` row holds:
+  the group's channels of the `.fil`, else the `.dat`), put on its peak: the largest value
+  within 8 samples of the click, on any channel of the group. That channel and the peak's sign
+  are the template's. A click whose peak is less than 4 noise SDs deep on its channel (the
+  median |x| of the second around it / 0.6745) is refused: there is no spike under it.
+- **The search.** Over the span asked for (± 1, 5 or 30 minutes around the click, or the whole
+  recording), every extremum of the template's sign on its channel at least *Candidate depth*
+  (default 0.5) of the template's peak deep is a candidate, one per 6 samples (the deepest). Its
+  window, on all the group's channels, matches when its correlation with the template is at
+  least *Correlation at least* (0.9) and its size on the template (its projection on it over the
+  template's own) is within *Size, from* / *to* (0.6 to 1.6). The template then becomes the
+  median of the matches (of 1000 of them at most), and the search is run again, *Rounds* times
+  (3) or until the matches no longer change: the unit's template rather than one noisy spike's.
+  The options are kept for the next time.
+- **What it says.** The confirmation gives the matches, how many are rows already (within 6
+  samples) and of which clusters — they say whose spike it may be: mostly one cluster's, it is
+  that unit's missing spikes, or that unit itself — and how far the last template moved from
+  the spike clicked (its correlation with it).
+- **One new cluster.** The matches that are no row (at most 20000, the best by correlation)
+  become rows of ONE new cluster, as [Add Residual Spikes](#adding-the-residual-spikes) adds
+  them: in a working stage opened with the displays kept, each row cut from the recording at
+  its time in every `.spk` method that can be cut there, with a row in every feature space that
+  has a basis (a column the projection does not give is 0; a space without a basis is not
+  grown). Nothing is subtracted, so no `.spkx` record is kept.
+- **Not saved, for now.** The title says the spikes cannot be saved. Save and Save As are
+  refused while they are open, and closing asks whether to drop them — and every change made
+  after them; the answer Cancel keeps the session open. Another Template Pursuit from there
+  replaces the working stage. In a working stage of Add Residual Spikes, save that first.
 
 ### Plugins
 
