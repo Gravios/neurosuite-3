@@ -92,7 +92,7 @@ the run with 12 until the gate is released.
 | Python 3 with PyYAML, NumPy | YAML access from the scripts; the Python steps (drift, localization, collisions, set-up, priors, curation) | yes |
 | OpenMP | parallel processing throughout | recommended |
 | SciPy | the waveform-adaptation fit (`adaptmodel.py`, used by `process_reassignspikes`) and `ndm_autoklusta`; elsewhere a refinement with a fallback — sub-sample drift in `ndm_estimatedrift`, least-squares in `ndm_localise`, the curve fit in `process_subtractspikes` | yes for those steps |
-| scikit-learn, joblib | `ndm_autoklusta` | yes for that step |
+| scikit-learn | `ndm_autoklusta` (joblib too, once, to convert a model from before 2026-12-21) | yes for that step |
 | libhdf5 | `process_aomconvert` (`ndm_aom2dat`); skipped at configure time without it | optional |
 | ruamel.yaml | keeps comments when `ndm_plx2dat` or `ndm_edf2lfp` edits the YAML | optional |
 | CUDA ≥ 12.8 | GPU paths of `process_butterworth`, `process_medianfilter`, `process_medianthreshold`, `process_spikegrouper`, `process_decomposecollisions` and `process_extractemg` (which also has HIP and SYCL paths); CPU path otherwise. See [install/linux-cuda.md](install/linux-cuda.md) | optional |

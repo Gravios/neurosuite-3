@@ -669,7 +669,7 @@ def main():
         sampling_rate=np.float32(sampling_rate),
         peak_sample=np.int32(peak_sample),
         peak_sample_per_cluster=peak_sample_per_cluster,
-        source=spk_path, session=session_basename,
+        source=str(spk_path), session=str(session_basename),   # text, not a Path object: no pickle in the file
         group=np.int32(args.group),
         meta=meta,
     )

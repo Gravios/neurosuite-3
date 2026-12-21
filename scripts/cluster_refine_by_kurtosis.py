@@ -250,7 +250,7 @@ def main():
           f"range [{int(clu.min())}, {int(clu.max())}]")
 
     # Candidate selection
-    npz = np.load(args.npz, allow_pickle=True)
+    npz = np.load(args.npz)   # numbers only; never unpickle a file
     candidates = find_candidates(npz, args.kurt_thresh, args.min_spikes,
                                   peak_sample)
     print(f"\nCandidates: {len(candidates)} clusters meet "

@@ -8,7 +8,7 @@ ndm_extractspikes --allMethods, ndm_alignspikes (re-cut from the session's .fil)
 ndm_klustakwik when KiloKlustaKwik is found; then ndm_spikecleaner, ndm_denoiseuniform, ndm_stripdat,
 ndm_redetectspikes, ndm_pca_multichannel, process_localise and ndm_drifttracker on the untagged
 names, ndm_autoklusta (train, then apply) on .clu.<g>.K/.final pairs (when python3 has scikit-learn
-and joblib), and whether ndm_lfp sees the
+), and whether ndm_lfp sees the
 groups' spikes
 (KILOKLUSTAKWIK_BIN, else KiloKlustaKwik or KiloKlustaKwik_cpu on PATH) -- KiloKlustaKwik is given
 the session's base and finds the group's directory and the session's YAML itself.
@@ -70,7 +70,7 @@ if KK and not os.path.isfile(KK):
     KK = None
 # ndm_autoklusta refuses to run without these, in the python3 it runs (the one on PATH)
 AK_PY = shutil.which("python3") is not None and subprocess.run(
-    ["python3", "-c", "import yaml, numpy, scipy, sklearn, joblib"], capture_output=True).returncode == 0
+    ["python3", "-c", "import yaml, numpy, scipy, sklearn"], capture_output=True).returncode == 0
 
 SR, NCH, NS, PEAK = 20000, 8, 32, 11
 fails = 0
@@ -333,7 +333,7 @@ def main():
         elif not KK:
             print("  skip: KiloKlustaKwik not found; ndm_autoklusta not run")
         else:
-            print("  skip: python3 lacks one of pyyaml numpy scipy scikit-learn joblib; ndm_autoklusta not run")
+            print("  skip: python3 lacks one of pyyaml numpy scipy scikit-learn; ndm_autoklusta not run")
 
         # the steps that work on the untagged legacy names (<base>.res.<g>, <base>.spk.<g>)
         logs = {}

@@ -27,7 +27,7 @@ sudo apt install \
 |---|---|---|
 | `libavcodec-dev libavformat-dev libavutil-dev libswscale-dev` | `process_extractleds` (`ndm_extractleds`) | `process_extractleds` is skipped at configure time |
 | `libhdf5-dev` | `process_aomconvert` (`ndm_aom2dat`) | `process_aomconvert` is skipped at configure time |
-| `python3-sklearn python3-joblib` | `ndm_autoklusta` | `ndm_autoklusta` stops with an error |
+| `python3-sklearn` (`python3-joblib` to convert an old model once) | `ndm_autoklusta` | `ndm_autoklusta` stops with an error |
 | `xsltproc docbook-xsl-ns` (installed by `-DNS_INSTALL_DEPS=ON`) | the man pages written in DocBook (`ndm`, `ndm_start`, `ndm_setupgroups`, the `process_*` programs, …) | those man pages are not built; configure says "DocBook XSL not found" |
 
 `ndm_transcodevideo` is a script and is always installed; it runs the

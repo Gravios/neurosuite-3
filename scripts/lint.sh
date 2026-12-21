@@ -125,6 +125,19 @@ else
     echo "FAIL ruff not installed (python3 -m pip install ruff)"; fail=1
 fi
 
+section "no Python reads a pickle (${#pys[@]} files)"
+# np.load(..., allow_pickle=True), pickle.load and joblib.load run whatever code a file carries: a .npz
+# or a model from a shared folder could run code when it is opened (security review 2026-12-21).  What
+# neurosuite-3 writes holds numbers and text; the one conversion of an old pickled model the user
+# trusts is marked "ndm-lint: allow-pickle".
+bad=0
+for f in "${pys[@]}"; do
+    hits=$(grep -nE 'allow_pickle *= *True|pickle\.loads?\(|joblib\.load\(|dill\.load|shelve\.open' "$f" \
+           | grep -vE '^[0-9]+:[[:space:]]*#' | grep -v 'ndm-lint: allow-pickle')
+    [ -n "$hits" ] && { printf 'FAIL %s: %s\n' "$f" "$hits"; bad=1; }
+done
+[ $bad -eq 0 ] && echo "ok" || fail=1
+
 section "no generated files tracked"
 # A tracked file that .gitignore would ignore is generated output that was
 # committed by hand (configure logs, Doxygen HTML, compile databases, ...).

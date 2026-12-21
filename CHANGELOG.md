@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-21 | [No pickles: ndm_autoklusta's model is a .npz of its store, the cluster scripts read with allow_pickle=False](#2026-12-21--no-pickles-ndm_autoklustas-model-is-a-npz-of-its-store-the-cluster-scripts-read-with-allow_picklefalse) |
 | 2026-12-21 | [Two developer scripts write to a new temporary file, not a fixed /tmp name](#2026-12-21--two-developer-scripts-write-to-a-new-temporary-file-not-a-fixed-tmp-name) |
 | 2026-12-21 | [KiloKlustaKwik quotes the session's paths in the commands it runs](#2026-12-21--kiloklustakwik-quotes-the-sessions-paths-in-the-commands-it-runs) |
 | 2026-12-20 | [INSTALL: the cli-lexicon submodule in a new clone and in one you already have](#2026-12-20--install-the-cli-lexicon-submodule-in-a-new-clone-and-in-one-you-already-have) |
@@ -731,6 +732,34 @@ Each entry is folded — click **Details** to expand it. Newest first.
   Windows' *Update* runs `git submodule update --init` after `git pull`.
 - **Changed:** ruff and test_docs leave `external/` alone.
 - **Tests:** test_cli_lexicon (cli-lexicon 0.7.0 from the submodule: no error), test_docs, lint.sh.
+
+## 2026-12-21 — No pickles: ndm_autoklusta's model is a .npz of its store, the cluster scripts read with allow_pickle=False
+
+- **Before:** `ndm_autoklusta` kept its model as a `joblib` pickle (`<modelKey>.curatemodel.joblib`), and
+  five scripts (`scripts/cluster_merge_recommend.py`, `cluster_refine_by_kurtosis.py`,
+  `cluster_separability_compare.py`, `cluster_split_collisions.py`, `tools/eigen_merge_probe.py`) opened
+  `cluster_waveform_stats.py`'s `.npz` with `allow_pickle=True`, because it stored its `source` path as a
+  Python object. A pickle runs whatever code the file carries: a model or a `.npz` from a shared folder
+  could run code when it was opened (security review 2026-12-21).
+- **Now:**
+  - The model is `<modelKey>.curatemodel.npz`: the training store (features, labels, session:group of
+    each cluster, pair and split) and, as JSON, the configuration, the feature names and the groups seen.
+    The classifiers are fitted again from it when it is read; the fit is deterministic, so `apply`
+    gets what `train` reported on. A model trained on other features is refused (train with
+    `reset=true`). `joblib` is no longer needed.
+  - An old `.curatemodel.joblib` is not read unless `NEUROSUITE_AUTOKLUSTA_TRUST_PICKLE=1`; with it, any
+    mode converts it once to the `.npz` beside it and leaves the old file. Without it autoklusta stops
+    and says so, instead of starting a new model over the old one.
+  - `cluster_waveform_stats.py` writes `source` and `session` as text; the five readers open the file
+    with `allow_pickle=False` (they never read `source`, so files written before still open).
+  - lint.sh: *no Python reads a pickle*: `allow_pickle=True`, `pickle.load`, `joblib.load` and the like
+    fail it, except a line marked `ndm-lint: allow-pickle` (the conversion above).
+  - Docs: commands/ndm_autoklusta.md (*Model*), the install pages and the README's dependency table;
+    the template's help for `modelPath` (and parametercatalog.inc from it).
+- **Tests:** test_autoklusta_model.py: the model file holds no objects and reads back as classifiers that
+  predict exactly what train's did; an old pickled model is refused and nothing in it runs (control:
+  `joblib.load` of the file runs it); with the variable it is converted and the next read takes the
+  `.npz`; a model of other features is refused. lint.sh's new check fails on an unmarked `joblib.load`.
 
 ## 2026-12-21 — Two developer scripts write to a new temporary file, not a fixed /tmp name
 

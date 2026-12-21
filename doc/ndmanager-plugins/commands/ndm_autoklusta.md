@@ -35,8 +35,8 @@ output. The work is done by `process_autoklusta.py`; the bash driver
 reads the parameters and the per-group geometry (`nSamples`, channel
 count) from the YAML.
 
-Requires `python3` with `pyyaml`, `numpy`, `scipy`, `scikit-learn` and
-`joblib`.
+Requires `python3` with `pyyaml`, `numpy`, `scipy` and `scikit-learn`
+(`joblib` only to convert a model from before 2026-12-21, below).
 
 ### Decisions recovered
 
@@ -122,18 +122,35 @@ Rand index against the curation. Nothing is written.
 
 ## Model
 
-The model is a `joblib` bundle holding the classifiers
-(scikit-learn `HistGradientBoostingClassifier`, class-balanced, NaN
-tolerant; a constant predictor when only one class has been seen), the
-training store, and the configuration used at training time
-(`noiseClusters`, `refractoryMs`, `splitPurity` and the thresholds).
+The model is a `.npz` holding the training store (each cluster's,
+pair's and split's features, its label and its session:group) and, as
+JSON, the configuration used at training time (`noiseClusters`,
+`refractoryMs`, `splitPurity` and the thresholds), the feature names
+and the groups already seen. It holds numbers and text only and is read
+with `allow_pickle=False`. The classifiers (scikit-learn
+`HistGradientBoostingClassifier`, class-balanced, NaN tolerant; a
+constant predictor when only one class has been seen) are fitted again
+from the store when the model is read: the fit is deterministic
+(`random_state=0`, no early stopping), so `apply` gets the classifiers
+`train` reported on. A model trained on other features (an older
+autoklusta) is refused: train with `reset=true`.
+
+Before 2026-12-21 the model was a `joblib` pickle,
+`<modelKey>.curatemodel.joblib`. A pickle can run code when it is read,
+so autoklusta does not read one unless told to: run any mode once with
+`NEUROSUITE_AUTOKLUSTA_TRUST_PICKLE=1` and it converts the old file to
+the `.npz` beside it (the old file is left as it is; this needs
+`joblib`). Without it, autoklusta stops and says so, rather than
+starting a new model over the old one.
 
 Its location is, in order:
 
 1. `modelPath`, if set (`~` is expanded; a directory, or a path ending
-   in `/`, gets `<modelKey>.curatemodel.joblib` inside it);
+   in `/`, gets `<modelKey>.curatemodel.npz` inside it; a name ending
+   in `.joblib` is read as an old model's and the model goes beside it
+   as `.npz`);
 2. `$NEUROSUITE_AUTOKLUSTA_MODEL`;
-3. `${XDG_DATA_HOME:-~/.local/share}/neurosuite/autoklusta/<modelKey>.curatemodel.joblib`.
+3. `${XDG_DATA_HOME:-~/.local/share}/neurosuite/autoklusta/<modelKey>.curatemodel.npz`.
 
 Use `modelKey` to keep separate models, e.g. per probe type. Because
 training accumulates, re-running `train` on further sessions or shanks

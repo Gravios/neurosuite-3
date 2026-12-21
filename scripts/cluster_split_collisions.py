@@ -218,7 +218,7 @@ def main():
     n_samples   = geom["nSamples"]
 
     # NPZ for cluster means + dominant channels
-    d = np.load(args.npz, allow_pickle=True)
+    d = np.load(args.npz)   # numbers only; never unpickle a file
     means = d["means"]              # (T, C, K_npz)
     ptp_mean = d["ptp_mean"]        # (C, K_npz)
     clusters_npz = d["clusters"]    # (K_npz,)

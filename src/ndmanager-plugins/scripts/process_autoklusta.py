@@ -130,7 +130,6 @@ except ImportError:
     sys.exit(1)
 
 try:
-    import joblib
     from scipy.stats import chi2 as _chi2
     from sklearn.ensemble import HistGradientBoostingClassifier
     from sklearn.dummy import DummyClassifier
@@ -141,12 +140,16 @@ try:
     )
 except ImportError:
     sys.stderr.write(
-        "ERROR: scikit-learn + joblib required "
-        "(pip install scikit-learn joblib)\n")
+        "ERROR: scikit-learn required (pip install scikit-learn)\n")
     sys.exit(1)
 
 
-MODEL_VERSION = 4
+# 5: the model file is a .npz of the training store (numbers and text, no pickle); the classifiers
+#    are fitted again from it when it is read (deterministic: random_state=0, no early stopping).
+#    4 and before: a joblib pickle of the fitted classifiers and the store (<key>.curatemodel.joblib).
+MODEL_VERSION = 5
+MODEL_KINDS = ("cluster", "merge", "split")
+TRUST_PICKLE_ENV = "NEUROSUITE_AUTOKLUSTA_TRUST_PICKLE"
 EPS = 1e-12
 
 CLUSTER_FEATURES = [
@@ -759,16 +762,108 @@ def empty_store():
     )
 
 
+class ModelError(Exception):
+    """A model that cannot be used as it is (an old pickled one, features of another version)."""
+
+
+def model_paths(path):
+    """(the model file, the pickled model of before 2026-12-21 at the same place or None): a name
+    ending in .joblib is the old one's, and the model is written beside it as .npz."""
+    if path.endswith(".joblib"):
+        return path[:-len(".joblib")] + ".npz", path
+    if path.endswith(".npz"):
+        return path, path[:-len(".npz")] + ".joblib"
+    return path, None
+
+
+def _features():
+    return dict(cluster=list(CLUSTER_FEATURES), merge=list(MERGE_FEATURES), split=list(SPLIT_FEATURES))
+
+
+def save_model(path, store, config):
+    """The model as a .npz holding the training store and the configuration (JSON): numbers and
+    text only, so it loads with allow_pickle=False.  Written to a temporary file and moved."""
+    feats = _features()
+    arrays = {}
+    for kind in MODEL_KINDS:
+        X = np.asarray(store.get(f"{kind}_X", []), np.float64)
+        arrays[f"{kind}_X"] = X if X.size else np.zeros((0, len(feats[kind])))
+        arrays[f"{kind}_y"] = np.asarray(store.get(f"{kind}_y", []), np.int64)
+        arrays[f"{kind}_g"] = np.array([str(g) for g in store.get(f"{kind}_g", [])] or [""])[:len(arrays[f"{kind}_y"])]
+    meta = dict(version=MODEL_VERSION, features=feats, config=config,
+                seen_groups=[str(g) for g in store.get("seen_groups", [])],
+                split_seen=[str(g) for g in store.get("split_seen", [])])
+    arrays["meta"] = np.array(json.dumps(meta, sort_keys=True))
+    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+    tmp = os.path.join(os.path.dirname(os.path.abspath(path)), f".{os.path.basename(path)}.tmp{os.getpid()}")
+    with open(tmp, "wb") as fh:
+        np.savez_compressed(fh, **arrays)
+    os.replace(tmp, path)
+
+
+def read_store(path):
+    """(store, config) of a model .npz (allow_pickle=False); ModelError when its features are not
+    this version's."""
+    with np.load(path, allow_pickle=False) as z:
+        meta = json.loads(str(z["meta"]))
+        store = empty_store()
+        for kind in MODEL_KINDS:
+            store[f"{kind}_X"] = z[f"{kind}_X"].tolist()
+            store[f"{kind}_y"] = [int(v) for v in z[f"{kind}_y"]]
+            store[f"{kind}_g"] = [str(v) for v in z[f"{kind}_g"]]
+    store["seen_groups"] = list(meta.get("seen_groups", []))
+    store["split_seen"] = list(meta.get("split_seen", []))
+    if meta.get("features") != _features():
+        raise ModelError(f"{path} was trained on other features (an older autoklusta): "
+                         "train with reset=true to start a new model")
+    return store, dict(meta.get("config", {}))
+
+
+def bundle_of(store, config):
+    """The classifiers fitted on the store, as the model holds them."""
+    cclf = fit_classifier("cluster", store["cluster_X"], store["cluster_y"], store["cluster_g"], verbose=False)
+    mclf = fit_classifier("merge", store["merge_X"], store["merge_y"], store["merge_g"], verbose=False)
+    sclf = (fit_classifier("split", store["split_X"], store["split_y"], store["split_g"], verbose=False)
+            if store["split_y"] else None)
+    return dict(version=MODEL_VERSION, cluster_clf=cclf, merge_clf=mclf, split_clf=sclf,
+                cluster_features=CLUSTER_FEATURES, merge_features=MERGE_FEATURES,
+                split_features=SPLIT_FEATURES, store=store, config=config)
+
+
+def _legacy_bundle(old, new):
+    """The pickled model of before 2026-12-21, read only when the user says it is theirs
+    ($NEUROSUITE_AUTOKLUSTA_TRUST_PICKLE=1); its store is written at once as the new .npz."""
+    if os.environ.get(TRUST_PICKLE_ENV, "").lower() not in ("1", "true", "yes"):
+        raise ModelError(
+            f"{old} is a model from before 2026-12-21, stored as a pickle, which can run code when it is "
+            f"read. If it is yours, run once with {TRUST_PICKLE_ENV}=1 to convert it to {new} (the old "
+            f"file is left as it is); or train with reset=true to start a new model.")
+    try:
+        import joblib  # only for this conversion
+    except ImportError:
+        raise ModelError(f"{old}: converting a pickled model needs joblib (pip install joblib)") from None
+    bundle = joblib.load(old)  # ndm-lint: allow-pickle (the user said it is theirs)
+    store = bundle.get("store") or empty_store()
+    for k, v in empty_store().items():
+        store.setdefault(k, v)
+    save_model(new, store, bundle.get("config", {}))
+    print(f"Converted the pickled model {old} -> {new}")
+    return bundle
+
+
 def load_bundle(path):
-    if path and os.path.isfile(path):
-        try:
-            return joblib.load(path)
-        except Exception as e:
-            sys.stderr.write(f"WARNING: could not load model {path}: {e}\n")
+    """The model at `path` (from model_paths): its classifiers fitted again from its store; None when
+    there is none; ModelError for one that cannot be used."""
+    new, old = model_paths(path)
+    if os.path.isfile(new):
+        store, config = read_store(new)
+        return bundle_of(store, config)
+    if old and os.path.isfile(old):
+        return _legacy_bundle(old, new)
     return None
 
 
-def fit_classifier(name, X, y, groups):
+def fit_classifier(name, X, y, groups, verbose=True):
     X = np.asarray(X, dtype=np.float64)
     y = np.asarray(y, dtype=np.int64)
     groups = np.asarray(groups)
@@ -778,8 +873,9 @@ def fit_classifier(name, X, y, groups):
     if classes.size < 2:
         clf = DummyClassifier(strategy="constant", constant=int(classes[0]))
         clf.fit(X, y)
-        print(f"  [{name}] only class {classes.tolist()} present -> "
-              f"constant predictor")
+        if verbose:
+            print(f"  [{name}] only class {classes.tolist()} present -> "
+                  f"constant predictor")
         return clf
 
     w = np.ones(len(y))
@@ -791,6 +887,9 @@ def fit_classifier(name, X, y, groups):
         early_stopping=False, random_state=0)
 
     n_groups = len(set(groups.tolist()))
+    if not verbose:                                   # the model read back: the same fit, no report
+        clf.fit(X, y, sample_weight=w)
+        return clf
     print(f"  [{name}] {len(y)} samples, {X.shape[1]} features, "
           f"{n_groups} (session:group) fold(s)")
     if n_groups >= 2 and min(np.bincount(y)) >= 2:
@@ -1250,36 +1349,27 @@ def mode_train(args):
           f"{len(store['merge_y'])} pairs "
           f"({int(np.sum(store['merge_y']))} merge), "
           f"{len(set(store['seen_groups']))} (session:group) fold(s).")
+    # The fits report the grouped cross-validation; the model file holds the store, from which a
+    # read fits the same classifiers again (load_bundle).
     print("\nFitting cluster classifier:")
-    cclf = fit_classifier("cluster", store["cluster_X"], store["cluster_y"],
-                          store["cluster_g"])
+    fit_classifier("cluster", store["cluster_X"], store["cluster_y"], store["cluster_g"])
     print("Fitting merge classifier:")
-    mclf = fit_classifier("merge", store["merge_X"], store["merge_y"],
-                          store["merge_g"])
-    sclf = None
+    fit_classifier("merge", store["merge_X"], store["merge_y"], store["merge_g"])
     if store["split_y"]:
         print("Fitting split classifier (from curation log):")
-        sclf = fit_classifier("split", store["split_X"], store["split_y"],
-                              store["split_g"])
+        fit_classifier("split", store["split_X"], store["split_y"], store["split_g"])
 
-    out = dict(
-        version=MODEL_VERSION, cluster_clf=cclf, merge_clf=mclf, split_clf=sclf,
-        cluster_features=CLUSTER_FEATURES, merge_features=MERGE_FEATURES,
-        split_features=SPLIT_FEATURES,
-        store=store,
-        config=dict(
-            noise_clusters=[int(x) for x in args.noise_clusters.split(",") if x != ""],
-            refractory_ms=args.refractory_ms,
-            keep_threshold=args.keep_threshold,
-            merge_threshold=args.merge_threshold,
-            split_purity=args.split_purity,
-            split_threshold=(args.split_threshold if args.split_threshold >= 0
-                             else 0.5),
-        ),
+    config = dict(
+        noise_clusters=[int(x) for x in args.noise_clusters.split(",") if x != ""],
+        refractory_ms=args.refractory_ms,
+        keep_threshold=args.keep_threshold,
+        merge_threshold=args.merge_threshold,
+        split_purity=args.split_purity,
+        split_threshold=(args.split_threshold if args.split_threshold >= 0 else 0.5),
     )
-    os.makedirs(os.path.dirname(os.path.abspath(args.model_path)), exist_ok=True)
-    joblib.dump(out, args.model_path)
-    print(f"\nModel saved -> {args.model_path}")
+    path, _ = model_paths(args.model_path)
+    save_model(path, store, config)
+    print(f"\nModel saved -> {path}")
     return 0
 
 
@@ -1420,21 +1510,25 @@ def main():
     args = parse_args()
     # Normalize the model location: expand a leading ~, and if a directory was
     # given (explicit trailing sep, or an existing dir) place the per-key model
-    # file inside it — so modelPath: ~/models/ -> ~/models/<key>.curatemodel.joblib
+    # file inside it — so modelPath: ~/models/ -> ~/models/<key>.curatemodel.npz
     # rather than trying to open a directory for writing.
     args.model_path = os.path.expanduser(args.model_path)
     if args.model_path.endswith(os.sep) or os.path.isdir(args.model_path):
         args.model_path = os.path.join(args.model_path.rstrip(os.sep),
-                                       f"{args.model_key}.curatemodel.joblib")
+                                       f"{args.model_key}.curatemodel.npz")
     if args.keep_threshold < 0 and args.mode == "train":
         args.keep_threshold = 0.5
     if args.merge_threshold < 0 and args.mode == "train":
         args.merge_threshold = 0.5
-    if args.mode == "train":
-        return mode_train(args)
-    if args.mode == "apply":
-        return mode_apply(args)
-    return mode_eval(args)
+    try:
+        if args.mode == "train":
+            return mode_train(args)
+        if args.mode == "apply":
+            return mode_apply(args)
+        return mode_eval(args)
+    except ModelError as e:
+        sys.stderr.write(f"ERROR: {e}\n")
+        return 1
 
 
 if __name__ == "__main__":

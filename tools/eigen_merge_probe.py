@@ -511,7 +511,7 @@ def npz_split_targets(npz_path, n_min=100, kurt_thr=-0.7):
     """Cluster ids from a cluster_waveforms npz flagged internally bimodal,
     gated to n>=n_min so the kurtosis statistic is meaningful (it is forced
     toward its -2 floor at small n)."""
-    z = np.load(npz_path, allow_pickle=True)
+    z = np.load(npz_path)   # numbers only; never unpickle a file
     clu = z["clusters"]; nspk = z["nspikes"]; mk = z["min_kurt_dom"]
     sel = (nspk >= n_min) & (mk < kurt_thr)
     order = np.argsort(mk[sel])

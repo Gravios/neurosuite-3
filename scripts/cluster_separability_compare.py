@@ -64,7 +64,7 @@ def per_cluster_stats(npz_path: Path, top_channels: int):
       mean_flat           — (K, T*top_channels) flattened mean waveforms
                             on top channels, for pairwise distance
     """
-    d = np.load(npz_path, allow_pickle=True)
+    d = np.load(npz_path)   # numbers only; never unpickle a file
     means = d['means']            # (T, C, K)
     stds  = d['stds']             # (T, C, K)
     ptp   = d['ptp_mean']         # (C, K)

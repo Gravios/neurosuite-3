@@ -51,8 +51,8 @@ ndm_resolve_session "$@"
 print_header "$session - Automatic cluster curation (ndm_autoklusta)"
 
 check_commands_installed python3
-python3 -c "import yaml, numpy, scipy, sklearn, joblib" 2>/dev/null || {
-    echo_error "Python packages missing: install pyyaml numpy scipy scikit-learn joblib"
+python3 -c "import yaml, numpy, scipy, sklearn" 2>/dev/null || {
+    echo_error "Python packages missing: install pyyaml numpy scipy scikit-learn"
     exit $GENERAL_ERROR; }
 
 # Resolve the YAML parameter file — required; no XML fallback
@@ -124,7 +124,7 @@ if [ -z "$modelPath" ]; then
         modelPath="$NEUROSUITE_AUTOKLUSTA_MODEL"
     else
         modeldir="${XDG_DATA_HOME:-$HOME/.local/share}/neurosuite/autoklusta"
-        modelPath="${modeldir}/${modelKey}.curatemodel.joblib"
+        modelPath="${modeldir}/${modelKey}.curatemodel.npz"
     fi
 fi
 

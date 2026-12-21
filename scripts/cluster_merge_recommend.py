@@ -489,7 +489,7 @@ def main():
     print(f"cluster_merge_recommend — {args.session.name} group {args.group}")
 
     # Load NPZ
-    d = np.load(args.npz, allow_pickle=True)
+    d = np.load(args.npz)   # numbers only; never unpickle a file
     means = d["means"]            # (T, C, K)
     stds  = d["stds"]
     ptp_mean = d["ptp_mean"]      # (C, K)

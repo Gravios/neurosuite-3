@@ -40,7 +40,7 @@ scripts call `python3` from `PATH`:
 python3 -m venv ~/.venvs/ns3
 source ~/.venvs/ns3/bin/activate
 pip install pyyaml numpy scipy
-pip install scikit-learn joblib    # optional: ndm_autoklusta
+pip install scikit-learn           # optional: ndm_autoklusta
 ```
 
 Check with `python3 -c "import yaml, numpy, scipy; print('ok')"`.

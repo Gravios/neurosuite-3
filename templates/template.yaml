@@ -3642,8 +3642,10 @@ programs:
       modelKey namespaces the default model file so different probe types can
       keep separate models. modelPath overrides the location entirely. When
       both are empty the model lives at
-      $XDG_DATA_HOME/neurosuite/autoklusta/<modelKey>.curatemodel.joblib
-      (overridable via $NEUROSUITE_AUTOKLUSTA_MODEL).
+      $XDG_DATA_HOME/neurosuite/autoklusta/<modelKey>.curatemodel.npz
+      (overridable via $NEUROSUITE_AUTOKLUSTA_MODEL). A model from before
+      2026-12-21 (.curatemodel.joblib, a pickle) is converted once with
+      NEUROSUITE_AUTOKLUSTA_TRUST_PICKLE=1.
 
       # noiseClusters
 
