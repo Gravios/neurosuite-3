@@ -1945,9 +1945,10 @@ private:
     /**Length of the recording in milliseconds.*/
     long maximumTime;
     
-    /**Small box where the user can enter the width of half the time frame to use
-    * to compute the correlograms.*/
-    QLineEdit* correlogramsHalfDuration;
+    /**Spin box with half the time frame used to compute the correlograms (ms).
+    * It steps by the bin size, so every step stays on a time frame of
+    * (2k + 1) bins; a typed value is snapped to the nearest one.*/
+    SpinBox* correlogramsHalfDuration;
 
     /**Small box where the user can enter the size of the bins to use
     * to compute the correlograms.*/
@@ -2005,42 +2006,9 @@ private:
     */
     BinSizeValidator binSizeValidator;
 
-    class CorrelogramsHalfTimeFrameValidator;
-    friend class CorrelogramsHalfTimeFrameValidator;
-
-    /**
-    * Represents a validator for the correlogramTimeFrame lineEdit which fix any bad entry
-    * by setting the last correct value and update it
-    * to ensure the relation correlogramsTimeFrame = k * binSize.
-    */
-    class CorrelogramsHalfTimeFrameValidator: public QIntValidator{
-
-    public:
-        explicit CorrelogramsHalfTimeFrameValidator(QObject* parent):QIntValidator(parent){
-            klusters = dynamic_cast<KlustersApp*>(parent);
-        }
-        CorrelogramsHalfTimeFrameValidator(int minimum,int maximum,QObject* parent):
-            QIntValidator(minimum,maximum,parent){
-            klusters = dynamic_cast<KlustersApp*>(parent);
-        }
-        ~CorrelogramsHalfTimeFrameValidator(){}
-        void fixup (QString& input) const{
-            int halfTimeFrame = input.toInt();
-
-            //The value entered was not an integer
-            if(halfTimeFrame == 0){
-                input = QString::fromLatin1("%1").arg((klusters->correlogramTimeFrame - klusters->binSize) / 2);
-                return;
-            }
-        }
-
-    private:
-        KlustersApp* klusters;
-    };
-
-    /**A validator for the time frame used to compute the correlations.
-    */
-    CorrelogramsHalfTimeFrameValidator correlogramsHalfTimeFrameValidator;
+    /**Shows @p halfMs in the correlogram Duration box without running
+    * slotUpdateCorrelogramsHalfDuration(), and keeps its step at the bin size.*/
+    void showCorrelogramsHalfDuration(int halfMs);
 
     /**Settings dialog.*/
     PrefDialog* prefDialog;

@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-21 | [Klusters: the correlogram Duration is a spin box](#2026-12-21--klusters-the-correlogram-duration-is-a-spin-box) |
 | 2026-12-21 | [Klusters: the waveform view follows a feature-space switch every time](#2026-12-21--klusters-the-waveform-view-follows-a-feature-space-switch-every-time) |
 | 2026-12-21 | [Klusters: a child no longer listed twice in two colours after an edit](#2026-12-21--klusters-a-child-no-longer-listed-twice-in-two-colours-after-an-edit) |
 | 2026-12-21 | [No pickles: ndm_autoklusta's model is a .npz of its store, the cluster scripts read with allow_pickle=False](#2026-12-21--no-pickles-ndm_autoklustas-model-is-a-npz-of-its-store-the-cluster-scripts-read-with-allow_picklefalse) |
@@ -734,6 +735,23 @@ Each entry is folded — click **Details** to expand it. Newest first.
   Windows' *Update* runs `git submodule update --init` after `git pull`.
 - **Changed:** ruff and test_docs leave `external/` alone.
 - **Tests:** test_cli_lexicon (cli-lexicon 0.7.0 from the submodule: no error), test_docs, lint.sh.
+
+## 2026-12-21 — Klusters: the correlogram Duration is a spin box
+
+- **Before:** the Duration (ms) box of the ACG/CCG (half the correlogram time frame) was a text
+  field: a new time limit had to be typed and confirmed with Enter.
+- **Now:** it is a spin box. The arrows and the mouse wheel step it by the bin size (Page Up/Down
+  by ten steps, held arrows accelerate), so each step adds one bin on each side and the frame stays
+  (2k + 1) bins wide; every step redraws the correlograms. A typed value is applied on Enter or when
+  the box loses focus, snapped to the nearest such frame as before. Its step follows the Bin size
+  box. Past the longest frame the recording allows, it stops there (it used to jump back to the
+  previous value). The validator class the text field needed is gone.
+- **Tests:** selftest `test_correlogram_duration_spin` (new): arrow steps, a bin size change, typed
+  values (snapped; not applied without Enter), the arrows held past the end; every applied state
+  keeps frame == (2k + 1) × bin and box == frame / 2. NEGATIVE CONTROL: the invariant check rejects
+  an even frame and a box that does not show half of it. Self-test step `correlogramDuration` (new).
+  Also run: test_command_table, test_command_ids_stable, test_settings_file, test_matrix_views,
+  test_quit_saves_with_displays, test_close_many_displays, lint.sh.
 
 ## 2026-12-21 — Klusters: the waveform view follows a feature-space switch every time
 

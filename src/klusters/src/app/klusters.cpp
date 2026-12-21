@@ -176,7 +176,6 @@ KlustersApp::KlustersApp()
       correlogramTimeFrame(INITIAL_CORRELOGRAMS_HALF_TIME_FRAME.toInt() * 2 + 1),
       binSize(DEFAULT_BIN_SIZE.toInt()),
       binSizeValidator(this),
-      correlogramsHalfTimeFrameValidator(this),
       prefDialog(nullptr),
       processWidget(nullptr),
       processFinished(true),
@@ -1272,20 +1271,27 @@ void KlustersApp::initSelectionBoxes(){
     binSizeBoxAction = paramBar->addWidget(binSizeBox);
     connect(binSizeBox, &QLineEdit::returnPressed,this, &KlustersApp::slotUpdateBinSize);
 
-    correlogramsHalfDuration = new QLineEdit(paramBar);
+    //Half the correlogram time frame, in ms: a spin box that steps by the bin
+    //size (arrows, wheel, Page Up/Down for ten steps), so each step keeps the
+    //time frame (2k + 1) bins wide.  A typed value is applied on Enter or when
+    //the box loses focus (no keyboard tracking), and snapped to the nearest
+    //such frame.  The maximum is half the recording (set when a document opens).
+    correlogramsHalfDuration = new SpinBox(paramBar);
     correlogramsHalfDuration->setObjectName("INITIAL_CORRELOGRAMS_HALF_TIME_FRAME");
-    correlogramsHalfDuration->setMaxLength(12);
-    //correlogramsHalfDuration will only accept integers between 1 and a max equal
-    //to half the maximum of time for the current document in milliseconds (set when the document will be opened)
-    correlogramsHalfDuration->setValidator(&correlogramsHalfTimeFrameValidator);
+    correlogramsHalfDuration->setRange(1,std::numeric_limits<int>::max());
+    correlogramsHalfDuration->setSingleStep(binSize);
+    correlogramsHalfDuration->setKeyboardTracking(false);
+    correlogramsHalfDuration->setAccelerated(true);
+    correlogramsHalfDuration->setFocusPolicy(Qt::StrongFocus);
+    connect(correlogramsHalfDuration, &SpinBox::valueChanged, correlogramsHalfDuration, &SpinBox::deselect, Qt::QueuedConnection);
     correlogramsHalfDurationLabel = new QLabel("  Duration (ms)",paramBar);
     correlogramsHalfDurationLabel->setFrameStyle(QFrame::StyledPanel|QFrame::Plain);
     correlogramsHalfDurationLabel->setFont(font);
     correlogramsHalfDurationLabelAction = paramBar->addWidget(correlogramsHalfDurationLabel);
-    correlogramsHalfDuration->setMinimumSize(70,correlogramsHalfDuration->minimumHeight());
-    correlogramsHalfDuration->setMaximumSize(70,correlogramsHalfDuration->maximumHeight());
+    correlogramsHalfDuration->setMinimumSize(80,correlogramsHalfDuration->minimumHeight());
+    correlogramsHalfDuration->setMaximumSize(80,correlogramsHalfDuration->maximumHeight());
     correlogramsHalfDurationAction = paramBar->addWidget(correlogramsHalfDuration);
-    connect(correlogramsHalfDuration, &QLineEdit::returnPressed,this, &KlustersApp::slotUpdateCorrelogramsHalfDuration);
+    connect(correlogramsHalfDuration, &SpinBox::valueChanged, this, &KlustersApp::slotUpdateCorrelogramsHalfDuration);
 
     // Auto-select N-features spinbox — appended at end of paramBar,
     // visible only when the feature selectors are visible AND autoSelectFeatures is on.
@@ -2929,7 +2935,7 @@ void KlustersApp::initDisplay(){
     autoNFeaturesSpinBoxAction->setVisible(autoSelectFeatures);
     spikesTodisplayAction->setVisible(true);
     spikesTodisplayLabelAction->setVisible(true);
-    correlogramsHalfDuration->setText(INITIAL_CORRELOGRAMS_HALF_TIME_FRAME);
+    showCorrelogramsHalfDuration(INITIAL_CORRELOGRAMS_HALF_TIME_FRAME.toInt());
     correlogramsHalfDurationAction->setVisible(true);
     correlogramsHalfDurationLabelAction->setVisible(true);
     binSizeBox->setText(DEFAULT_BIN_SIZE);
@@ -2957,7 +2963,7 @@ void KlustersApp::initDisplay(){
     // binSize), and the comments where these boxes are built already promise
     // "integers between 1 and a max".  Accepting 0 made typing one reachable and
     // crashed the correlation view with SIGFPE.
-    correlogramsHalfTimeFrameValidator.setRange(1,static_cast<int>((maximumTime - 1) / 2));
+    correlogramsHalfDuration->setRange(1,static_cast<int>(std::max(1L,(maximumTime - 1) / 2)));
     binSizeValidator.setRange(1,static_cast<int>(maximumTime));
 
 
@@ -7775,7 +7781,7 @@ void KlustersApp::slotTabChange(int index){
                 //Update the lineEdit
                 correlogramTimeFrame = activeView->correlationTimeFrameWidth();
                 binSize = activeView->sizeOfBin();
-                correlogramsHalfDuration->setText(QString::fromLatin1("%1").arg(correlogramTimeFrame / 2));
+                showCorrelogramsHalfDuration(correlogramTimeFrame / 2);
                 binSizeBox->setText(QString::fromLatin1("%1").arg(binSize));
                 correlogramsHalfDurationAction->setVisible(true);
                 correlogramsHalfDurationLabelAction->setVisible(true);
@@ -8067,35 +8073,40 @@ void KlustersApp::resetState(){
         prefDialog->enableChannelSettings(false);
 }
 
+void KlustersApp::showCorrelogramsHalfDuration(int halfMs){
+    const QSignalBlocker block(correlogramsHalfDuration);
+    correlogramsHalfDuration->setSingleStep(std::max(1, binSize));
+    correlogramsHalfDuration->setValue(halfMs);
+}
+
 void KlustersApp::slotUpdateCorrelogramsHalfDuration(){
     if(!isInit){
-        const int halfTimeFrame = (correlogramsHalfDuration->displayText()).toInt();
+        const int halfTimeFrame = correlogramsHalfDuration->value();
         // Symmetric with slotUpdateBinSize: refuse a non-positive Duration and
-        // put the last good value back.  The validator's minimum is 1, but an
-        // empty box still reads back as 0, and setText() (used below and by
-        // slotUpdateBinSize) does not run the validator at all.
+        // put the last good value back (the spin box's minimum is 1; kept as a
+        // guard, since the value feeds the bin count's division).
         if(halfTimeFrame <= 0){
-            correlogramsHalfDuration->setText(
-                QString::fromLatin1("%1").arg(std::max(1, correlogramTimeFrame / 2)));
+            showCorrelogramsHalfDuration(std::max(1, correlogramTimeFrame / 2));
             return;
         }
-        if(halfTimeFrame > (maximumTime - binSize) / 2){
-            correlogramsHalfDuration->setText(QString::fromLatin1("%1").arg((correlogramTimeFrame - binSize) / 2));
-            return;
-        }
-
         if(binSize <= 0) return;   // nothing sensible to snap to; see slotUpdateBinSize
-        float x = (2*static_cast<float>(halfTimeFrame)
+        //Past the longest frame the recording allows (the arrows held down, a
+        //long number typed): the longest one, not the previous value.
+        const bool pastEnd = halfTimeFrame > (maximumTime - binSize) / 2;
+        const int wanted = pastEnd ? static_cast<int>((maximumTime - binSize) / 2) : halfTimeFrame;
+        float x = (2*static_cast<float>(wanted)
                    /static_cast<float>(binSize)-1) * 0.5;
         int k = static_cast<int>(x + 0.5);
         if(k < 0) k = 0;
+        while(k > 0 && static_cast<long>(2*k+2) * binSize > maximumTime) --k;
+        if(pastEnd) x = -1;        // the box shows the frame chosen, not what was asked
 
-        // See slotUpdateBinSize: keep the written half-duration at or above the
-        // box's own minimum, which setText() would otherwise bypass.
+        // See slotUpdateBinSize: keep the shown half-duration at or above the
+        // box's own minimum.
         if((2*k+1)*binSize < 2) k = 1;
         correlogramTimeFrame = (2*k+1)*binSize;
         if(static_cast<float>(k) != x){
-            correlogramsHalfDuration->setText(QString::fromLatin1("%1").arg(std::max(1, correlogramTimeFrame / 2)));
+            showCorrelogramsHalfDuration(std::max(1, correlogramTimeFrame / 2));
         }
         activeView()->updateBinSizeAndTimeFrame(binSize,correlogramTimeFrame);
     }
@@ -8113,11 +8124,13 @@ void KlustersApp::slotUpdateBinSize(){
             return;
         }
         binSize = sizeOfBin;
+        // The Duration box steps by the bin size (one bin each side per step).
+        correlogramsHalfDuration->setSingleStep(binSize);
 
         // correlogramTimeFrame (2 * correlogramsHalfDuration) has to be
         // (2k + 1) * binSize.  Applied here, once, rather than from inside the
         // validator on every keystroke.
-        const int halfTimeFrame = (correlogramsHalfDuration->displayText()).toInt();
+        const int halfTimeFrame = correlogramsHalfDuration->value();
         const float x = (2*static_cast<float>(halfTimeFrame)
                          /static_cast<float>(binSize)-1)*0.5;
         int k = static_cast<int>(x + 0.5);
@@ -8129,8 +8142,7 @@ void KlustersApp::slotUpdateBinSize(){
         if((2*k+1) * binSize < 2) k = 1;
         correlogramTimeFrame = (2*k+1) * binSize;
         if(static_cast<float>(k) != x)
-            correlogramsHalfDuration->setText(
-                QString::fromLatin1("%1").arg(std::max(1, correlogramTimeFrame / 2)));
+            showCorrelogramsHalfDuration(std::max(1, correlogramTimeFrame / 2));
 
         activeView()->updateBinSizeAndTimeFrame(binSize,correlogramTimeFrame);
     }
@@ -8336,7 +8348,7 @@ void KlustersApp::widgetAddToDisplay(KlustersView::DisplayType displayType){
             scaleByMax->setChecked(true);
             correlogramTimeFrame = INITIAL_CORRELOGRAMS_HALF_TIME_FRAME.toInt() * 2 + 1;
             binSize = DEFAULT_BIN_SIZE.toInt();
-            correlogramsHalfDuration->setText(QString::fromLatin1("%1").arg(correlogramTimeFrame / 2));
+            showCorrelogramsHalfDuration(correlogramTimeFrame / 2);
             binSizeBox->setText(QString::fromLatin1("%1").arg(binSize));
             correlogramsHalfDurationAction->setVisible(true);
             correlogramsHalfDurationLabelAction->setVisible(true);
@@ -8522,7 +8534,7 @@ void KlustersApp::updateCorrelogramViewVariables(int bin,int corrWindow,bool isS
     correlogramTimeFrame = corrWindow;
     //int k = ((static_cast<float>(correlogramTimeFrame) / static_cast<float>(binSize)) - 1) / 2;
     //correlogramsHalfDuration->setText(QString::fromLatin1("%1").arg(k * binSize));
-    correlogramsHalfDuration->setText(QString::fromLatin1("%1").arg(static_cast<int>(correlogramTimeFrame / 2)));
+    showCorrelogramsHalfDuration(static_cast<int>(correlogramTimeFrame / 2));
     shoulderLine->setChecked(isShoulderLine);
 
     switch(correlationScale){

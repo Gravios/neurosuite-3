@@ -95,6 +95,11 @@
  *                                        shows, whether their waveforms are in the current data,
  *                                        its geometry against the data's, and the grabbed picture
  *                                        (pixels that are not background, a hash); "saveTo": path
+ *        {"correlogramDuration": {...}} the correlogram boxes: "binSize": ms (as typed + Enter),
+ *                                        "stepBy": n (the Duration arrows, n steps), "type": text
+ *                                        (typed into Duration, then Enter unless "enter": false);
+ *                                        reports the box's value
+ *                                        and step and the active display's bin and time frame
  *        {"curationLog": {...}}          "consideredDwell": seconds a comparison must be shown to
  *                                        be logged as CONSIDERED; "recommend": [ids] the
  *                                        Recommended-merges panel activating that pair
@@ -128,6 +133,7 @@
 #include "klustersdoc.h"
 #include "klustersview.h"
 #include <qextendtabwidget.h>
+#include <QKeyEvent>
 #include <QToolBar>
 #include <QDir>
 #include <QElapsedTimer>
@@ -1445,6 +1451,38 @@ bool KlustersApp::selfTestRunStep(const QJsonObject& step, QJsonObject& result)
         result.insert(QStringLiteral("pending"), static_cast<double>(doc->pendingCollisionMarkCount()));
         result.insert(QStringLiteral("modified"), doc->isModified());
         return scan.ok;
+    }
+    if (step.contains(QStringLiteral("correlogramDuration"))) {
+        const QJsonObject o = step.value(QStringLiteral("correlogramDuration")).toObject();
+        if (!activeView()) { result.insert(QStringLiteral("error"), QStringLiteral("no display")); return false; }
+        if (o.contains(QStringLiteral("binSize"))) {
+            binSizeBox->setText(QString::number(o.value(QStringLiteral("binSize")).toInt()));
+            slotUpdateBinSize();
+        }
+        if (o.contains(QStringLiteral("stepBy"))) {
+            correlogramsHalfDuration->stepBy(o.value(QStringLiteral("stepBy")).toInt());
+        }
+        if (o.contains(QStringLiteral("type"))) {
+            // As the user types: select all, the characters, Enter (the box
+            // applies a typed value on Enter, not per keystroke).
+            correlogramsHalfDuration->setFocus();
+            correlogramsHalfDuration->selectAll();
+            for (const QChar ch : o.value(QStringLiteral("type")).toString()) {
+                QKeyEvent press(QEvent::KeyPress, Qt::Key_0 + (ch.unicode() - '0'), Qt::NoModifier, QString(ch));
+                QApplication::sendEvent(correlogramsHalfDuration, &press);
+            }
+            if (o.value(QStringLiteral("enter")).toBool(true)) {
+                QKeyEvent enter(QEvent::KeyPress, Qt::Key_Return, Qt::NoModifier);
+                QApplication::sendEvent(correlogramsHalfDuration, &enter);
+            }
+        }
+        QApplication::processEvents();
+        result.insert(QStringLiteral("box"), correlogramsHalfDuration->value());
+        result.insert(QStringLiteral("boxStep"), correlogramsHalfDuration->singleStep());
+        result.insert(QStringLiteral("boxMax"), correlogramsHalfDuration->maximum());
+        result.insert(QStringLiteral("bin"), static_cast<qint64>(activeView()->sizeOfBin()));
+        result.insert(QStringLiteral("timeFrame"), static_cast<qint64>(activeView()->correlationTimeFrameWidth()));
+        return true;
     }
     if (step.contains(QStringLiteral("waveformState"))) {
         if (!activeView()) { result.insert(QStringLiteral("error"), QStringLiteral("no display")); return false; }

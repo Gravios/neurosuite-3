@@ -2594,7 +2594,7 @@ The **Parameters** toolbar (View → Toolbars and Panels → Show Parameters) sh
 | Duration (s) | Waveform View (Time Frame mode) | Length of the time window shown |
 | # spikes | Waveform View (Sample mode) | Maximum number of spikes displayed per cluster |
 | Bin size (ms) | Correlogram View | Width of each correlogram bin |
-| Half duration (ms) | Correlogram View | Half-width of the correlogram time window |
+| Duration (ms) | Correlogram View | Half-width of the correlogram time window: a spin box that steps by the bin size (arrows, wheel; Page Up/Down for ten steps), so the window stays an odd number of bins; a typed value is applied on Enter and snapped to the nearest such window |
 | N feat | All (when auto-select is on) | Maximum number of features passed to KiloKlustaKwik |
 | time (checkbox) | Next to **N feat** (when auto-select is on) | Include the spike timestamp as a clustering feature (off by default; time over-fits within-session drift) |
 | Space | Always (far right, document open) | Method space whose features and waveforms are loaded; pick another to view the same clusters in it — see [Feature spaces](#feature-spaces--one-clu-through-another-method) |
