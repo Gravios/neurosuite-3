@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-21 | [KiloKlustaKwik quotes the session's paths in the commands it runs](#2026-12-21--kiloklustakwik-quotes-the-sessions-paths-in-the-commands-it-runs) |
 | 2026-12-20 | [INSTALL: the cli-lexicon submodule in a new clone and in one you already have](#2026-12-20--install-the-cli-lexicon-submodule-in-a-new-clone-and-in-one-you-already-have) |
 | 2026-12-20 | [The cli-lexicon submodule at 95b3b07 (35e7053 is not on GitHub)](#2026-12-20--the-cli-lexicon-submodule-at-95b3b07-35e7053-is-not-on-github) |
 | 2026-12-20 | [cli-lexicon is a submodule (external/cli-lexicon)](#2026-12-20--cli-lexicon-is-a-submodule-externalcli-lexicon) |
@@ -729,6 +730,22 @@ Each entry is folded — click **Details** to expand it. Newest first.
   Windows' *Update* runs `git submodule update --init` after `git pull`.
 - **Changed:** ruff and test_docs leave `external/` alone.
 - **Tests:** test_cli_lexicon (cli-lexicon 0.7.0 from the submodule: no error), test_docs, lint.sh.
+
+## 2026-12-21 — KiloKlustaKwik quotes the session's paths in the commands it runs
+
+- **Before:** the inline drift step (`process_estimatedrift.py`, `process_applydrift.py`) and the
+  re-extraction after the time-shift probe built shell commands with the session's paths in `"..."`,
+  and the spike-group count was read by `python3 -c "...open('<path>')..."`. A shell still runs
+  `$(...)` and `` `...` `` inside `"..."`, and a `'` in the path ended the Python string: a directory
+  named `rat $(cmd)` or `it's` ran `cmd`, or Python code, or broke the step (security review
+  2026-12-21).
+- **Now:** `kk::shell_quote` (kk_platform.h) quotes every path: `'...'` on Linux and macOS; on
+  Windows `"..."` with a `"` doubled, and a path with a `%` (cmd.exe expands `%NAME%` in quotes) is
+  refused and the step skipped, with a message. The YAML path is passed to Python as `sys.argv[1]`.
+  `KKEXP_REEXTRACT_TOOL` and `KKEXP_REEXTRACT_SDIFF_ORDER` come from your own environment and are used
+  as written.
+- **Tests:** kk_test_platform: a path with `'`, `"`, `$(...)`, `` `...` ``, `;` and blanks reaches
+  `printf` as itself; negative control: the old `"..."` quoting runs the `$(...)`.
 
 ## 2026-12-20 — The cli-lexicon submodule at 95b3b07 (35e7053 is not on GitHub)
 

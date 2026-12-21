@@ -2695,7 +2695,16 @@ static void AutoReextractAfterFinalize(int nChan,
     }
     cmd << " -R";
     if (getenv("KKEXP_REEXTRACT_VERBOSE")) cmd << " -v";
-    cmd << " " << tmpStem;
+    // The scratch directory is beside the session's .fil, so its path holds the session's directory
+    // name: quoted (kk_platform.h), as it is not shell syntax.  The tool and the sdiff order come
+    // from the user's own environment and stay as written there.
+    const std::string stemArg = kk::shell_quote(tmpStem);
+    if (stemArg.empty()) {
+        Output("[Stage 3.5 reextract] auto-reextract: the path has a %% that cmd.exe would expand — skipping\n");
+        dropTmp();
+        return;
+    }
+    cmd << " " << stemArg;
     cmd << " 2>&1";  // fold stderr into stdout for popen capture
 
     Output("[Stage 3.5 reextract] auto-reextract: %s\n", cmd.str().c_str());

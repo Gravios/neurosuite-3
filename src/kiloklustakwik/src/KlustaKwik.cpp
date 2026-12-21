@@ -1628,19 +1628,33 @@ void SaveOutput(const Array<int> &OutputClass) {
     const std::string estimateScript = findScript("process_estimatedrift.py");
     const std::string applyScript    = findScript("process_applydrift.py");
 
+    // Every path in the commands below goes through kk::shell_quote (kk_platform.h): the session's
+    // directory name is not shell syntax, and inside "..." the shell would still run $(...) and
+    // `...` in it.  On Windows a path with a % cannot be quoted for cmd.exe: the step is skipped.
+    bool unquotable = false;
+    auto Q = [&unquotable](const std::string& s) {
+        std::string q = kk::shell_quote(s);
+        if (q.empty()) unquotable = true;
+        return q;
+    };
+    auto refuse = [&unquotable](const char* step) {
+        if (!unquotable) return false;
+        fprintf(stderr, "KlustaKwik: a path has a %% that cmd.exe would expand — %s skipped.\n", step);
+        return true;
+    };
+
     // ── Count spike groups (for --n-groups arg) ─────────────────────────
     // Read from YAML: acquisitionSystem fields already loaded by SetupParams.
     // We need nSpikeGroups and nSamples per group for the script.
     // Use a quick Python one-liner rather than duplicating YAML parsing in C++.
     int nSpikeGroups = elecNo;  // conservative lower bound
     {
-        char cmd[STRLEN * 3];
-        snprintf(cmd, sizeof(cmd),
-                 "python3 -c \"import yaml; d=yaml.safe_load(open('%s')); "
-                 "print(len(d.get('spikeDetection',{}).get('channelGroups',[])))\" "
-                 "2>%s",
-                 yamlPath, kk::null_device());
-        FILE* fp = kk_popen(cmd, "r");
+        // The path is an argument (sys.argv[1]), not part of the Python: a ' in it was code.
+        const std::string cmd =
+            std::string("python3 -c \"import sys, yaml; d=yaml.safe_load(open(sys.argv[1])); "
+                        "print(len(d.get('spikeDetection',{}).get('channelGroups',[])))\" ")
+            + Q(yamlPath) + " 2>" + kk::null_device();
+        FILE* fp = unquotable ? nullptr : kk_popen(cmd.c_str(), "r");
         if (fp) {
             int ng = 0;
             if (fscanf(fp, "%d", &ng) == 1 && ng > 0) nSpikeGroups = ng;
@@ -1665,18 +1679,19 @@ void SaveOutput(const Array<int> &OutputClass) {
     // ── Step 1: process_estimatedrift.py ────────────────────────────────
     {
         std::ostringstream cmd;
-        cmd << "python3 \"" << estimateScript << "\"";
-        cmd << " --session \""       << fileBase  << "\"";
-        cmd << " --param-file \""    << yamlPath  << "\"";
+        cmd << "python3 "            << Q(estimateScript);
+        cmd << " --session "         << Q(fileBase);
+        cmd << " --param-file "      << Q(yamlPath);
         cmd << " --sampling-rate "     << SamplingRate;
         cmd << " --n-channels "        << (NbChannels > 0 ? NbChannels : 1);
         cmd << " --n-bits "            << 16;
         cmd << " --n-groups "          << nSpikeGroups;
-        cmd << " --n-samples-per-group \"" << nSamplesArg << "\"";
+        cmd << " --n-samples-per-group " << Q(nSamplesArg);
         cmd << " --source-group "      << elecNo;
-        cmd << " --output \""        << fileBase << ".drift\"";
+        cmd << " --output "          << Q(std::string(fileBase) + ".drift");
         if (!yp.probeLibraryPath.empty())
-            cmd << " --probe-library \"" << yp.probeLibraryPath << "\"";
+            cmd << " --probe-library " << Q(yp.probeLibraryPath);
+        if (refuse("drift estimation")) return;
         const std::string cmdStr = cmd.str();
         fprintf(stderr, "  %s\n", cmdStr.c_str());
         int rc = system(cmdStr.c_str());
@@ -1703,13 +1718,14 @@ void SaveOutput(const Array<int> &OutputClass) {
         }
 
         std::ostringstream cmd;
-        cmd << "python3 \"" << applyScript << "\"";
-        cmd << " --session \""      << fileBase << "\"";
-        cmd << " --drift-file \""   << fileBase << ".drift\"";
+        cmd << "python3 "            << Q(applyScript);
+        cmd << " --session "         << Q(fileBase);
+        cmd << " --drift-file "      << Q(std::string(fileBase) + ".drift");
         cmd << " --source-group "     << elecNo;
         if (!targetGroups.empty())
             cmd << " --target-groups " << targetGroups;
         cmd << " --sampling-rate "    << SamplingRate;
+        if (refuse("applying the drift")) return;
         const std::string cmdStr = cmd.str();
         fprintf(stderr, "  %s\n", cmdStr.c_str());
         int rc = system(cmdStr.c_str());

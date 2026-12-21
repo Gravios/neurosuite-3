@@ -55,6 +55,24 @@ inline const char* null_device() {
 #endif
 }
 
+// One word of a command line for system() / kk_popen(), whatever it holds.  A session path is a
+// directory name someone chose: inside "..." the shell still runs $(...) and `...` and stops at
+// a ", so a path is quoted here and nowhere by hand.  POSIX: '...', a ' written as '\''.
+// Windows (cmd.exe): "...", a " doubled; cmd still expands %NAME% inside quotes, which no
+// quoting stops, so a word with a % is refused (empty), and the caller does not run it.
+inline std::string shell_quote(const std::string& s) {
+#if defined(_WIN32)
+    if (s.find('%') != std::string::npos) return {};
+    std::string q = "\"";
+    for (char c : s) q += (c == '"') ? std::string("\"\"") : std::string(1, c);
+    return q + "\"";
+#else
+    std::string q = "'";
+    for (char c : s) q += (c == '\'') ? std::string("'\\''") : std::string(1, c);
+    return q + "'";
+#endif
+}
+
 inline bool file_exists(const char* path) {
     std::error_code ec;
     return std::filesystem::exists(path, ec);

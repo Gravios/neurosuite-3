@@ -13,6 +13,9 @@
 //   6. executable_path names this program (Linux / Windows; empty on macOS by design).
 //   7. kk_fseeko / kk_ftello: an offset past 4 GiB (32 bits on Windows' off_t) round-trips.
 //   8. null_device opens for writing; kk_popen reads a command's output.
+//   9. shell_quote: a path with ', ", $(...), `...`, ; and blanks reaches the command as itself
+//      (POSIX); NEGATIVE CONTROL: the "..." quoting it replaced runs the $(...) in the path.
+//      Windows: a word with a % is refused, a " is doubled.
 #include "kk_platform.h"
 
 #include <cerrno>
@@ -152,6 +155,28 @@ int main(int, char** argv)
         check(kk_pclose(p) == 0, "kk_pclose: the command's status is 0");
     }
     check(out.rfind("kk-popen", 0) == 0, "kk_popen: reads the command's output");
+
+    // 9. shell_quote
+    auto run = [](const std::string& cmd) {
+        std::string got;
+        if (FILE* p = kk_popen(cmd.c_str(), "r")) {
+            char buf[256];
+            while (std::fgets(buf, sizeof(buf), p)) got += buf;
+            kk_pclose(p);
+        }
+        return got;
+    };
+#if defined(_WIN32)
+    check(kk::shell_quote("a%PATH%b").empty(), "shell_quote: a word with a % is refused (cmd.exe)");
+    check(kk::shell_quote("a\"b c") == "\"a\"\"b c\"", "shell_quote: a \" is doubled, the word in \"...\"");
+#else
+    const std::string nasty = "/data/rat 1/it's \"$(echo INJECTED)\" `echo TICK`; x/s";
+    check(run("printf '%s' " + kk::shell_quote(nasty)) == nasty,
+          "shell_quote: a path with ' \" $(...) `...` ; and blanks arrives as itself");
+    check(kk::shell_quote("") == "''", "shell_quote: an empty word stays one word");
+    check(run("printf '%s' \"" + nasty + "\"").find("INJECTED") != std::string::npos,
+          "control: the old \"...\" quoting runs the $(...) in the path");
+#endif
 
     std::error_code ec;
     fs::remove_all(base, ec);
