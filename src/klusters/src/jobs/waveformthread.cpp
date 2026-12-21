@@ -95,14 +95,15 @@ void WaveformThread::process(){
         const bool meanReq = meanRequested;
         const bool lwm     = snapMeanPresentation;
         const WaveformView::PresentationMode m = snapPresentationMode;
-        ticket->post = [tok, viewPtr, gen, single, cid, cids, meanReq, lwm, m](bool failed){
+        const quint64 ep = snapshot ? snapshot->epoch : 0;
+        ticket->post = [tok, viewPtr, gen, single, cid, cids, meanReq, lwm, m, ep](bool failed){
             QMutexLocker lock(&tok->postMutex);
             if(tok->viewDead) return;
             if(failed)
                 threadhandoff::post(viewPtr, new NoWaveformDataEvent(gen));
             else
                 threadhandoff::post(viewPtr, new GetWaveformsEvent(gen, single, cid, cids,
-                                                                       meanReq, lwm, m));
+                                                                       meanReq, lwm, m, ep));
         };
     }
 

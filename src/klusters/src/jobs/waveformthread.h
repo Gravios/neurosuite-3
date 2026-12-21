@@ -96,21 +96,26 @@ public:
         /** Returns the PresentationMode snapshotted at enqueue time. Use in getMean()
      *  calls from customEvent instead of the live presentationMode field. */
         WaveformView::PresentationMode snapshotMode() const {return snapMode;}
+        /** The epoch of the snapshot the job read.  A publish while the job ran
+     *  leaves the entries it was filling out of the newer epoch the view draws
+     *  from (see WaveformView::customEvent). */
+        quint64 epoch() const {return snapEpoch;}
 
     private:
         explicit GetWaveformsEvent(const WaveformThread& job):QEvent(QEvent::Type(QEvent::User + 200)),
             eventGeneration(job.jobGeneration),single(job.treatSingleCluster),clusterId(job.clusterId),
             clusterIds(job.clusterIds),meanRequested(job.meanRequested),
-            launchedWithMean(job.snapMeanPresentation),snapMode(job.snapPresentationMode){}
+            launchedWithMean(job.snapMeanPresentation),snapMode(job.snapPresentationMode),
+            snapEpoch(job.snapshot ? job.snapshot->epoch : 0){}
 
         /**Field form, for the ticket closure: the completion may fire from a
         * waiter flush long after the job object is gone (epoch-snapshot
         * step 3a).*/
         GetWaveformsEvent(int gen,bool isSingle,int id,const QList<int>& ids,
-                          bool meanWanted,bool withMean,WaveformView::PresentationMode m)
+                          bool meanWanted,bool withMean,WaveformView::PresentationMode m,quint64 ep)
             :QEvent(QEvent::Type(QEvent::User + 200)),
             eventGeneration(gen),single(isSingle),clusterId(id),clusterIds(ids),
-            meanRequested(meanWanted),launchedWithMean(withMean),snapMode(m){}
+            meanRequested(meanWanted),launchedWithMean(withMean),snapMode(m),snapEpoch(ep){}
 
         int eventGeneration;
         bool single;
@@ -119,6 +124,7 @@ public:
         bool meanRequested;
         bool launchedWithMean;
         WaveformView::PresentationMode snapMode;
+        quint64 snapEpoch;
     };
 
     /**

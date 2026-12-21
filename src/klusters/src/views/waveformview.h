@@ -23,6 +23,7 @@
 #include <QStyle>
 #include <QPixmap>
 #include <QList>
+#include <QJsonObject>
 
 #include <QResizeEvent>
 #include <QMouseEvent>
@@ -280,6 +281,10 @@ public Q_SLOTS:
     void clearHoverSpike();
     int  hoverSpikeCluster() const { return hoverCluster_; }
     long hoverSpikeRow() const { return hoverRow0_; }
+    /** Self-test: the clusters shown, the geometry the view draws with and the data layer's, whether
+     *  each shown cluster's waveforms are in the CURRENT epoch's store, and what the last paint drew
+     *  (dataReady, the pending draw level).  Read-only. */
+    QJsonObject selfTestState();
     /** The hovered spike's samples as drawn (channel-major, raw .spk units); empty when none. */
     const std::vector<float>& hoverSpikeWaveform() const { return hoverWave_; }
     /** A colour that stands out from both @p cluster and @p background: of white, yellow,
@@ -657,6 +662,11 @@ private:
   * @param clusterIds ids of the clusters to ask waveform information for.
   */
     void askForWaveformInformation(const QList<int>& clusterIds);
+
+    /**True when the epoch now published holds what the view draws for
+    * @p clusterId: its mean and standard deviation (@p mean) or its spikes,
+    * in the current presentation mode.*/
+    bool hasShownData(int clusterId, bool mean);
 
 
     /**Draws the clusters identifiers.

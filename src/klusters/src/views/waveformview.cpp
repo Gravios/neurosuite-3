@@ -52,6 +52,8 @@
 #include <QKeyEvent>
 #include <cmath>
 #include "threadhandoff.h"
+#include <QJsonArray>
+#include <QJsonObject>
 
 
 const int WaveformView::XMARGIN = 0;
@@ -346,6 +348,28 @@ void WaveformView::customEvent(QEvent *event){
         // Use the value snapshotted when the job was enqueued, not the current
         // live view field (which may have changed while the job was running).
         const bool launchedWithMean = waveformsEvent->wasLaunchedWithMeanPresentation();
+
+        //The job filled the store of the epoch it captured.  A publish while
+        //it ran (the collision rows rebuilt once a feature-space switch has
+        //unwound, any other republish) starts an epoch without the entries
+        //that were still in flight, and the view draws from the epoch now
+        //published: the completion would draw nothing for those clusters, and
+        //nobody would ask again.  So ask again, in the current epoch.  The
+        //silent mean precomputation draws nothing and is not retried.  Bounded:
+        //the new request's completion carries the current epoch, and only
+        //another publish can make it stale.
+        if((launchedWithMean || !meanRequested) &&
+           waveformsEvent->epoch() != doc.data().currentSnapshot()->epoch){
+            const QList<int> asked = waveformsEvent->isSingleTriggeringCluster()
+                ? QList<int>{waveformsEvent->triggeringCluster()}
+                : waveformsEvent->triggeringClusters();
+            for(int c : asked){
+                if(view.clusters().contains(c) && !hasShownData(c, launchedWithMean)){
+                    askForWaveformInformation(view.clusters());
+                    return;
+                }
+            }
+        }
 
         //The data have been retrieved but the means and standard deviations
         //have not been calculated (a plain fetch while the view showed the
@@ -1734,4 +1758,48 @@ void WaveformView::setSideBySidePresentation(){
         askForWaveformInformation(view.clusters());
     }
 
+}
+
+
+bool WaveformView::hasShownData(int clusterId, bool mean){
+    Data& d = doc.data();
+    Data::WaveformIterator* it = nullptr;
+    if (presentationMode == SAMPLE) it = d.sampleWaveformIterator(static_cast<dataType>(clusterId), nbSpkToDisplay);
+    else it = d.timeFrameWaveformIterator(static_cast<dataType>(clusterId), startTime, endTime);
+    const bool ok = mean ? it->isMeanAvailable() : it->areSpikesAvailable();
+    delete it;
+    return ok;
+}
+
+QJsonObject WaveformView::selfTestState(){
+    QJsonObject o;
+    Data& d = doc.data();
+    o.insert(QStringLiteral("viewSamples"), nbSamplesInWaveform);
+    o.insert(QStringLiteral("dataSamples"), d.nbOfSampleInWaveform());
+    o.insert(QStringLiteral("dataReady"), dataReady);
+    o.insert(QStringLiteral("drawLevel"), static_cast<int>(drawContentsMode));
+    o.insert(QStringLiteral("mean"), meanPresentation);
+    o.insert(QStringLiteral("overlay"), overLayPresentation);
+    QJsonArray shown, missing;
+    for (int c : view.clusters()) {
+        shown.append(c);
+        if (!hasShownData(c, meanPresentation)) missing.append(c);
+    }
+    //What the current epoch's store holds for each shown cluster:
+    //[spikes, mean] statuses (3 ready, 2 in process, 1 not available), or
+    //nothing when the epoch has no entry for it.
+    {
+        QJsonObject entries;
+        qint64 epoch = 0;
+        for (int c : view.clusters()) {
+            int spikes = 0, mean = 0;
+            if (d.waveformEntryStatus(c, presentationMode == SAMPLE, epoch, spikes, mean))
+                entries.insert(QString::number(c), QJsonArray{spikes, mean});
+        }
+        o.insert(QStringLiteral("epoch"), epoch);
+        o.insert(QStringLiteral("store"), entries);
+    }
+    o.insert(QStringLiteral("clusters"), shown);
+    o.insert(QStringLiteral("notInStore"), missing);
+    return o;
 }

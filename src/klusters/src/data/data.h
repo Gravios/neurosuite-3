@@ -1723,6 +1723,11 @@ public:
     bool loadSampleWaveformTable(int clusterId, dataType nbSpkToDisplay){
         return getSampleWaveformPoints(currentSnapshot(), clusterId, nbSpkToDisplay) == READY;
     }
+    /**For the self-tests: the published epoch's number, and what its waveform
+    * store holds for @p clusterId in the sample (@p sampleMode) or time-frame
+    * mode — the spikes' and the mean's Status.  False when the epoch has no
+    * entry for the cluster.*/
+    bool waveformEntryStatus(int clusterId, bool sampleMode, qint64& epoch, int& spikes, int& mean) const;
     /**The residual records now shown, or null.*/
     std::shared_ptr<const SpkOverlay> residualRecords() const;
     /**True when corrected rows are held but were built against another

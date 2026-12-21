@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-21 | [Klusters: the waveform view follows a feature-space switch every time](#2026-12-21--klusters-the-waveform-view-follows-a-feature-space-switch-every-time) |
 | 2026-12-21 | [Klusters: a child no longer listed twice in two colours after an edit](#2026-12-21--klusters-a-child-no-longer-listed-twice-in-two-colours-after-an-edit) |
 | 2026-12-21 | [No pickles: ndm_autoklusta's model is a .npz of its store, the cluster scripts read with allow_pickle=False](#2026-12-21--no-pickles-ndm_autoklustas-model-is-a-npz-of-its-store-the-cluster-scripts-read-with-allow_picklefalse) |
 | 2026-12-21 | [Two developer scripts write to a new temporary file, not a fixed /tmp name](#2026-12-21--two-developer-scripts-write-to-a-new-temporary-file-not-a-fixed-tmp-name) |
@@ -733,6 +734,28 @@ Each entry is folded — click **Details** to expand it. Newest first.
   Windows' *Update* runs `git submodule update --init` after `git pull`.
 - **Changed:** ruff and test_docs leave `external/` alone.
 - **Tests:** test_cli_lexicon (cli-lexicon 0.7.0 from the submodule: no error), test_docs, lint.sh.
+
+## 2026-12-21 — Klusters: the waveform view follows a feature-space switch every time
+
+- **Before:** after a switch of feature space (the Space box), the waveform view sometimes stayed
+  empty or showed only some of the clusters; in the mean ± std presentation it was so after nearly
+  every switch. The view asked for the new space's waveforms, and the job filled the waveform store
+  of the epoch it had captured. The switch then rebuilds the collision rows once it has unwound
+  (`refreshCollisionRows` → `Data::setSpkcOverlay`), which publishes a new epoch; a publish carries
+  only the settled store entries, not the ones still in flight. The view draws from the epoch now
+  published, so the job's completion drew nothing for those clusters, and nothing asked again.
+- **Now:** a waveform job's completion carries the epoch it read. When that epoch is no longer the
+  published one and the clusters it brought are not in the current store, the view asks again, in the
+  current epoch (the silent mean precomputation, which draws nothing, is not retried). This covers
+  any republish during a load, not only the switch.
+- **Tests:** selftest `test_waveforms_follow_space` (new; samples, mean ± std and overlay; eight
+  switches each): after every switch the view's geometry is the space's, every shown cluster is in
+  the current store, the view drew, and each space gives one picture each time it is shown.
+  NEGATIVE CONTROL: before the fix, mean ± std failed on 6 of 8 switches and overlay and samples gave
+  different pictures for the same space. The self-test step `waveformState` (new) reports the view's
+  state, the store's entries and a hash of the picture. Also run: test_waveform_quality,
+  test_follow_supersampled, test_collision_spaces, test_collision_rows, test_local_pca_space,
+  test_detached_space, test_spaces_behind, test_residual_spikes_spaces.
 
 ## 2026-12-21 — Klusters: a child no longer listed twice in two colours after an edit
 

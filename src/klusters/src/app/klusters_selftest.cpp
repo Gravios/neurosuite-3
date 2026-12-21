@@ -91,6 +91,10 @@
  *        {"group": [ids]}                the palette's Group on those parents (the automatic
  *                                        realign / renumber of the result run as configured)
  *        {"wait": ms}                    let time pass with events running
+ *        {"waveformState": {...}}       every waveform view of the active display: the clusters it
+ *                                        shows, whether their waveforms are in the current data,
+ *                                        its geometry against the data's, and the grabbed picture
+ *                                        (pixels that are not background, a hash); "saveTo": path
  *        {"curationLog": {...}}          "consideredDwell": seconds a comparison must be shown to
  *                                        be logged as CONSIDERED; "recommend": [ids] the
  *                                        Recommended-merges panel activating that pair
@@ -1441,6 +1445,29 @@ bool KlustersApp::selfTestRunStep(const QJsonObject& step, QJsonObject& result)
         result.insert(QStringLiteral("pending"), static_cast<double>(doc->pendingCollisionMarkCount()));
         result.insert(QStringLiteral("modified"), doc->isModified());
         return scan.ok;
+    }
+    if (step.contains(QStringLiteral("waveformState"))) {
+        if (!activeView()) { result.insert(QStringLiteral("error"), QStringLiteral("no display")); return false; }
+        const QJsonObject o = step.value(QStringLiteral("waveformState")).toObject();
+        QJsonArray views;
+        for (ViewWidget* w : activeView()->getViewList())
+            if (WaveformView* wv = qobject_cast<WaveformView*>(w)) {
+                QJsonObject v = wv->selfTestState();
+                const QImage img = wv->grab().toImage();
+                const QRgb bg = wv->palette().color(wv->backgroundRole()).rgb();
+                qint64 drawn = 0;
+                for (int y = 0; y < img.height(); ++y)
+                    for (int x = 0; x < img.width(); ++x)
+                        if ((img.pixel(x, y) & 0x00ffffff) != (bg & 0x00ffffff)) ++drawn;
+                v.insert(QStringLiteral("drawnPixels"), static_cast<double>(drawn));
+                v.insert(QStringLiteral("hash"), QString::fromLatin1(QCryptographicHash::hash(
+                    QByteArray(reinterpret_cast<const char*>(img.constBits()), img.sizeInBytes()),
+                    QCryptographicHash::Md5).toHex().left(12)));
+                if (o.contains(QStringLiteral("saveTo"))) img.save(o.value(QStringLiteral("saveTo")).toString());
+                views.append(v);
+            }
+        result.insert(QStringLiteral("waveformViews"), views);
+        return true;
     }
     if (step.contains(QStringLiteral("waveformQuality"))) {
         // {"waveformQuality": {...}}: the quality dots of every waveform view of the active display.

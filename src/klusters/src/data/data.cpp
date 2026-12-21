@@ -199,6 +199,17 @@ void Data::reopenSpkReader(){
     publishSnapshot();
 }
 
+bool Data::waveformEntryStatus(int clusterId, bool sampleMode, qint64& epoch, int& spikes, int& mean) const{
+    const std::shared_ptr<const ClusteringSnapshot> snap = currentSnapshot();
+    epoch = static_cast<qint64>(snap->epoch);
+    QMutexLocker lk(&snap->waveforms->m);
+    if(!snap->waveforms->status.contains(clusterId)) return false;
+    const WaveformStatus st = snap->waveforms->status.value(clusterId);
+    spikes = static_cast<int>(sampleMode ? st.sampleStatus() : st.timeFrameStatus());
+    mean   = static_cast<int>(sampleMode ? st.sampleMeanStatus() : st.timeFrameMeanStatus());
+    return true;
+}
+
 void Data::publishSnapshot(){
     auto snap      = std::make_shared<ClusteringSnapshot>();
     auto store     = std::make_shared<WaveformCacheStore>();
