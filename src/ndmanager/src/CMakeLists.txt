@@ -152,3 +152,7 @@ if(EXISTS "${_session_template}")
         DESTINATION "${CMAKE_INSTALL_DATADIR}/ndmanager/templates"
         RENAME session-template.yaml)
 endif()
+
+# The Pipeline tab's presets that are whole pipeline files (loops, rows, values).
+file(GLOB _pipelines "${CMAKE_CURRENT_SOURCE_DIR}/../../../templates/pipelines/*.pipeline")
+install(FILES ${_pipelines} DESTINATION "${CMAKE_INSTALL_DATADIR}/ndmanager/templates/pipelines")

@@ -1,0 +1,110 @@
+#!/usr/bin/env python3
+"""The Pipeline tab's presets that are whole pipeline files (templates/pipelines).
+
+  - the Preset combo lists the shipped files by their comment's first sentence, after the built-in chains;
+  - choosing one brings its nodes, rows, loops and table, the file's comment with them, and Undo brings the
+    graph before it back; Save writes the session's own file and never the template;
+  - every shipped file is one ndm_start takes (ndm_pipeline.py check), and saving it as loaded keeps its plan;
+  - the cluster-morpho pipeline: the profile, rounds reading fc_cluster_final, round 1 subtracting the sort the
+    gate recorded;
+  - NEGATIVE CONTROLS: a name that is no preset is refused; with an empty folder only the chains are listed.
+
+Needs the ndmanager binary (NDMANAGER_BIN, set by ctest, else on PATH); SKIPPED without it.
+"""
+import hashlib
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+import yaml
+
+HERE = Path(__file__).resolve().parent
+FILES = HERE.parents[2] / "templates" / "pipelines"
+CHECKER = HERE.parent / "scripts" / "ndm_pipeline.py"
+OWN = ("nodes:\n  - {id: n1, type: ndm_start, pos: [40, 40]}\n"
+       "  - {id: n2, type: ndm_hipass, pos: [300, 40], params: {highPassHz: '800'}}\nedges:\n  - {from: n1, to: n2}\n")
+fails = 0
+
+
+def check(what, ok, detail=""):
+    global fails
+    print(("  ok:   " if ok else "  FAIL: ") + what)
+    if not ok and detail:
+        print("        " + str(detail)[-1500:].replace("\n", "\n        "))
+    fails += not ok
+
+
+def plan(path):
+    """What the file says, without the places of its nodes."""
+    d = yaml.safe_load(Path(path).read_text())
+    nodes = {n["id"]: (n["type"], {k: str(v) for k, v in (n.get("params") or {}).items() if v not in (None, "")},
+                       [{k: str(v) for k, v in r.items() if v not in (None, "")} for r in n.get("rows") or []],
+                       str(n.get("rounds") or ""))
+             for n in d["nodes"]}
+    loops = [(x["id"], int(x["rounds"]), sorted(x["nodes"]),
+              {k: [str(v) for v in q] for k, q in (x.get("table") or {}).items()}) for x in d.get("loops") or []]
+    return nodes, sorted((e["from"], e["to"], int(e.get("row") or 0)) for e in d["edges"]), loops
+
+
+def main():
+    files = sorted(FILES.glob("*.pipeline"))
+    check("two pipeline files ship", len(files) >= 2, files)
+    for f in files:
+        r = subprocess.run([sys.executable, str(CHECKER), "check", str(f)], capture_output=True, text=True)
+        check(f"{f.name}: ndm_start takes it", r.returncode == 0 and not r.stdout.strip(), r.stdout + r.stderr)
+    nodes, _edges, loops = plan(FILES / "two-round-cluster-morpho.pipeline")
+    fk = [p for t, p, _r, _n in nodes.values() if t == "ndm_fiber-kit"]
+    check("cluster-morpho: the profile, updated with fiber-kit, and `rounds` on fc_cluster_final",
+          any(p.get("profile") == "cluster-morpho" and p.get("profileUpdate") == "auto" for p in fk)
+          and any("FK_ROUNDS_IN=fc_cluster_final" in p.get("profileOverrides", "") for p in fk), fk)
+    strip = next(i for i, n in nodes.items() if n[0] == "ndm_stripdat")
+    check("... round 1 subtracts the sort the gate recorded, round 2 stage r1",
+          loops[0][3].get(f"{strip}.cluStage") == ["", "r1"], loops)
+
+    nd = os.environ.get("NDMANAGER_BIN") or shutil.which("ndmanager")
+    if not nd or not os.path.isfile(nd):
+        print("test_pipeline_presets: the combo SKIPPED (ndmanager not found)")
+        return 1 if fails else 0
+    before = {f: hashlib.sha256(f.read_bytes()).hexdigest() for f in files}
+    with tempfile.TemporaryDirectory() as d:
+        own = Path(d, "rat01.ndm.default.pipeline")
+        own.write_text(OWN)
+        os.mkdir(os.path.join(d, "none"))
+
+        def nd_run(*args, folder=FILES):
+            env = dict(os.environ, QT_QPA_PLATFORM="offscreen", HOME=d, NEUROSUITE_PIPELINE_TEMPLATES=str(folder))
+            return subprocess.run([nd, "--pipeline-links", str(own), *args], capture_output=True, text=True, env=env,
+                                  cwd=d, timeout=180)
+
+        def listed(r):
+            return [x[len("preset: "):] for x in r.stdout.splitlines() if x.startswith("preset: ")]
+        names = listed(nd_run("presets"))
+        check("the combo lists them after the chains, by their first sentence",
+              names[-2:] == ["Two cleaning rounds", "Two cleaning rounds with the cluster-morpho sort"]
+              and names[0].startswith("Pipeline A"), names)
+        check("NEGATIVE CONTROL: with an empty folder only the chains",
+              listed(nd_run("presets", folder=Path(d, "none"))) == names[:len(names) - len(files)])
+        for f in files:
+            out = Path(d, "out.pipeline")
+            r = nd_run(f"preset:{f.stem}", f"save:{out}")
+            check(f"{f.name}: chosen and saved, the same nodes, rows, edges, loops and table",
+                  r.returncode == 0 and plan(out) == plan(f), r.stdout + r.stderr)
+            check("... and its comment", out.read_text().splitlines()[0] == f.read_text().splitlines()[0])
+        r = nd_run(f"preset:{names[-1]}", "undo", f"save:{d}/undone.pipeline")
+        check("chosen by its name in the combo; Undo brings the graph before it back",
+              r.returncode == 0 and "undo: done" in r.stdout and plan(f"{d}/undone.pipeline") == plan(own),
+              r.stdout + r.stderr)
+        check("the session's own file is written only by Save", own.read_text() == OWN)
+        r = nd_run("preset:nothing")
+        check("NEGATIVE CONTROL: no such preset is refused", r.returncode == 1 and "no preset 'nothing'" in r.stdout + r.stderr,
+              r.stdout + r.stderr)
+    check("the shipped files are unchanged", before == {f: hashlib.sha256(f.read_bytes()).hexdigest() for f in files})
+    print("test_pipeline_presets: " + ("PASS" if not fails else f"FAIL ({fails} failed)"))
+    return 1 if fails else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

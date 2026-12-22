@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-22 | [ndmanager: the pipeline files as presets; two rounds with the cluster-morpho sort](#2026-12-22--ndmanager-the-pipeline-files-as-presets-two-rounds-with-the-cluster-morpho-sort) |
 | 2026-12-22 | [Klusters: Template Pursuit leaves collisions out](#2026-12-22--klusters-template-pursuit-leaves-collisions-out) |
 | 2026-12-22 | [Klusters: the trace view draws every detected spike in grey](#2026-12-22--klusters-the-trace-view-draws-every-detected-spike-in-grey) |
 | 2026-12-22 | [Klusters: Template Pursuit compares on the template's channels, looser in its first round](#2026-12-22--klusters-template-pursuit-compares-on-the-templates-channels-looser-in-its-first-round) |
@@ -741,6 +742,25 @@ Each entry is folded — click **Details** to expand it. Newest first.
   Windows' *Update* runs `git submodule update --init` after `git pull`.
 - **Changed:** ruff and test_docs leave `external/` alone.
 - **Tests:** test_cli_lexicon (cli-lexicon 0.7.0 from the submodule: no error), test_docs, lint.sh.
+
+## 2026-12-22 — ndmanager: the pipeline files as presets; two rounds with the cluster-morpho sort
+
+- **Before:** the Pipeline tab's **Preset** combo held four built-in chains; the shipped pipeline file had
+  to be copied beside the session by hand.
+- **Now:** below a line, the combo lists the shipped files (`templates/pipelines/*.pipeline`, installed as
+  `share/ndmanager/templates/pipelines/`; another folder with `$NEUROSUITE_PIPELINE_TEMPLATES`) by their
+  comment's first sentence, the comment as tooltip. Choosing one brings its nodes, rows, loops, values and
+  comment as one edit, which Undo takes back; Save writes the session's own file, never the template.
+- **New file:** `two-round-cluster-morpho.pipeline`, *Two cleaning rounds with the cluster-morpho sort*: EMG
+  removed, then two rounds of high-pass, detection (cmstd, hybrid), extraction, PCA, fiber-kit's
+  `cluster-morpho` (>= 0.164: 30-min chunks, fiber-pursue last), gate and strip, with `rounds` in round 2 on
+  `fc_cluster_final`. Curate `fc_cluster_final`: `ndm_stripdat` and `rounds` do not read an added-rows
+  stage (`fc_cluster_final_pursue`).
+- **Code:** `PipelineDesignerPage::presetNames` / `choosePreset` / `loadTemplate`; `--pipeline-links`
+  commands `presets` and `preset:<name>`.
+- **Tests:** `test_pipeline_presets.py` (new): each file is taken by `ndm_pipeline.py check` and comes back
+  unchanged from choose + Save; Undo; NEGATIVE CONTROLS: an unknown name, an empty folder. Also run:
+  test_pipeline_commands, test_ndm_status.
 
 ## 2026-12-22 — Klusters: Template Pursuit leaves collisions out
 

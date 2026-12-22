@@ -121,6 +121,36 @@ static QList<PipelineNode> topoSort(const QList<PipelineNode>& nodes,
 // PipelineDesignerPage
 // ═══════════════════════════════════════════════════════════════════════════
 
+namespace {
+QStringList leadingComment(const QString& path);             // below, with the file's reading and writing
+
+/** The shipped pipeline files: $NEUROSUITE_PIPELINE_TEMPLATES (a folder), else
+ *  <datadir>/ndmanager/templates/pipelines of the install, sorted by name. */
+QStringList pipelineTemplates()
+{
+    const QString rel = QStringLiteral("ndmanager/templates/pipelines");
+    QString dir = QString::fromLocal8Bit(qgetenv("NEUROSUITE_PIPELINE_TEMPLATES"));
+    if (dir.isEmpty())
+        dir = QStandardPaths::locate(QStandardPaths::GenericDataLocation, rel, QStandardPaths::LocateDirectory);
+    if (dir.isEmpty())
+        dir = QDir::cleanPath(QCoreApplication::applicationDirPath() + QStringLiteral("/../share/") + rel);
+    QStringList files;
+    const QDir folder(dir);
+    for (const QString& name : folder.entryList({ QStringLiteral("*.pipeline") }, QDir::Files, QDir::Name))
+        files << folder.absoluteFilePath(name);
+    return files;
+}
+
+/** What the combo calls a template: its comment's first sentence, else the file's name. */
+QString templateTitle(const QString& file, const QStringList& about)
+{
+    QString first = about.isEmpty() ? QString() : about.first().mid(1).trimmed();
+    static const QRegularExpression end(QStringLiteral("\\s*(\\(|\\.(\\s|$)).*$"));
+    first.remove(end);
+    return first.isEmpty() ? QFileInfo(file).completeBaseName() : first;
+}
+}  // namespace
+
 PipelineDesignerPage::PipelineDesignerPage(QWidget* parent)
     : QWidget(parent), fileHeader(graph.header), nodes(graph.nodes), edges(graph.edges), loops(graph.loops)
 {
@@ -161,6 +191,15 @@ PipelineDesignerPage::PipelineDesignerPage(QWidget* parent)
                               "ndm_alignspikes","ndm_pca","ndm_klustakwik",
                               "ndm_reextractspikes","ndm_subcluster_unmatched",
                               "ndm_estimatedrift","ndm_decomposecollisions","ndm_lfp"}));
+    // The shipped pipeline files (templates/pipelines), whole: loops, rows and values.
+    const QStringList files = pipelineTemplates();
+    if (!files.isEmpty()) presetCombo->insertSeparator(presetCombo->count());
+    for (const QString& file : files) {
+        const QStringList about = leadingComment(file);
+        presetCombo->addItem(templateTitle(file, about), QVariant(file));
+        presetCombo->setItemData(presetCombo->count() - 1, about.join(QLatin1Char('\n')), Qt::ToolTipRole);
+    }
+    presetCombo->view()->setMinimumWidth(presetCombo->view()->sizeHintForColumn(0) + 24);
     connect(presetCombo, QOverload<int>::of(&QComboBox::activated),
             this, &PipelineDesignerPage::onPresetChanged);
 
@@ -1026,6 +1065,13 @@ void PipelineDesignerPage::onPresetChanged(int index)
     const QVariant data_ = presetCombo->itemData(index);
     if (!data_.isValid()) return;
     if (!mayEdit()) { presetCombo->setCurrentIndex(0); return; }
+    if (data_.typeId() == QMetaType::QString) {              // a pipeline file
+        presetCombo->setCurrentIndex(0);
+        QString message;
+        if (!loadTemplate(data_.toString(), &message) || !message.isEmpty())
+            QMessageBox::warning(this, tr("Preset"), message);
+        return;
+    }
     const QStringList types = data_.toStringList();
     if (types.isEmpty()) return;
     QVector<QString> tv(types.begin(), types.end());
@@ -1033,6 +1079,43 @@ void PipelineDesignerPage::onPresetChanged(int index)
     if (canvas) canvas->loadPreset(tv);
     if (canvas) canvas->fitToGraph();
     presetCombo->setCurrentIndex(0); // reset combo after loading
+}
+
+QStringList PipelineDesignerPage::presetNames() const
+{
+    QStringList names;
+    for (int i = 1; i < presetCombo->count(); ++i)
+        if (presetCombo->itemData(i).isValid()) names << presetCombo->itemText(i);
+    return names;
+}
+
+bool PipelineDesignerPage::choosePreset(const QString& name)
+{
+    for (int i = 1; i < presetCombo->count(); ++i) {
+        const QVariant what = presetCombo->itemData(i);
+        const bool file = what.typeId() == QMetaType::QString;
+        if (!what.isValid() || (presetCombo->itemText(i) != name
+                                && !(file && QFileInfo(what.toString()).completeBaseName() == name)))
+            continue;
+        onPresetChanged(i);
+        return true;
+    }
+    return false;
+}
+
+// A template into the graph as one edit (Undo brings the graph before it back).  The session's own
+// pipeline file stays the current one: Save writes there, never into the template.
+bool PipelineDesignerPage::loadTemplate(const QString& path, QString* error)
+{
+    QString message;
+    const bool ok = readPipelineFile(path, &message, true);
+    if (ok) {
+        fileHeader = leadingComment(path);
+        onGraphModified();
+        if (canvas) canvas->fitToGraph();
+    }
+    if (error) *error = message;
+    return ok;
 }
 
 void PipelineDesignerPage::addFromPalette(const QString& type)
@@ -2430,7 +2513,7 @@ bool PipelineDesignerPage::loadPipelineFile(const QString& path, QString* error)
     return ok;
 }
 
-bool PipelineDesignerPage::readPipelineFile(const QString& path, QString* error)
+bool PipelineDesignerPage::readPipelineFile(const QString& path, QString* error, bool asEdit)
 {
     QFile f(path);
     if (!f.open(QIODevice::ReadOnly | QIODevice::Text)) {
@@ -2704,9 +2787,11 @@ bool PipelineDesignerPage::readPipelineFile(const QString& path, QString* error)
     clearInspector();
 
     if (canvas) canvas->update();
-    resetGraph();
-    applyPending = false;
-    refreshApplyState();
+    if (!asEdit) {                         // a template is an edit of the graph on screen (loadTemplate)
+        resetGraph();
+        applyPending = false;
+        refreshApplyState();
+    }
 
     QStringList warnings;
     if (!unknownTypes.isEmpty()) {

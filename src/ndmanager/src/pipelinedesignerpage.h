@@ -118,6 +118,12 @@ public:
      *  path is remembered as failedLoadPath(). */
     bool loadPipelineFile(const QString& path, QString* error = nullptr);
 
+    /** The Preset combo's entries: the chains built in, then the shipped pipeline files. */
+    QStringList presetNames() const;
+    /** Load the preset of that name (a pipeline file also by its file name, without .pipeline), as
+     *  choosing it in the combo does.  False when there is none. */
+    bool choosePreset(const QString& name);
+
     /** Absolute path of the last pipeline file that failed to load, or
      *  empty.  Cleared by a successful load, and by a successful save to
      *  that same path.  ParameterView::savePipelineDefault asks before
@@ -336,7 +342,8 @@ private:
     void restyle();
     bool styledDark = true;      ///< the theme the page is styled for
     bool restyling = false;
-    bool readPipelineFile(const QString& path, QString* error);
+    bool readPipelineFile(const QString& path, QString* error, bool asEdit = false);
+    bool loadTemplate(const QString& path, QString* error);
     void populateInspector(const QString& id);
     void clearInspector();
     void refreshApplyState();

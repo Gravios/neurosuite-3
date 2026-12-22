@@ -98,7 +98,7 @@ gives the stage, the command to go on and every step's status, also as `--json`.
 
 | # | Feature | Size |
 |---|---|---|
-| B1 | **Templates instead of presets.** The combo lists `templates/pipelines/*.pipeline` (first comment line as tooltip); a session without a pipeline file opens on "Start from a template". The hard-coded presets go. | S |
+| B1 | *(partly, 2026-12-22: the combo lists the pipeline files after the chains, the comment as tooltip; still to do: the start page, and the built-in chains go)* **Templates instead of presets.** The combo lists `templates/pipelines/*.pipeline` (first comment line as tooltip); a session without a pipeline file opens on "Start from a template". The hard-coded presets go. | S |
 | B2 | *(done 2026-12-10)* **Node subtitles that tell nodes apart**: method, or profile and overrides (as `ndm status` shows), plus a round badge (`r1`, `r2`) and the node id. | S |
 | B3 | *(partly, 2026-12-11: the catalog's help on hover; profiles that fill a plugin's parameters, for Detect Spikes; parameters that follow the steps before; a list of values for a parameter that has one, the fiber-kit node's `profile` first ([parameter-choices.md](../ndmanager/parameter-choices.md)). Still to do: choices for `method`, `subtractionMode`, `waitFor`, checkboxes, Add parameter)* **Typed parameters.** A choice for enumerated values (`method`, `subtractionMode`, `waitFor`), a checkbox for booleans, the default as gray placeholder, the catalog's help as tooltip, and *Add parameter* from the catalog (`parametercatalog.inc` has all of this). | M |
 | B4 | **Workflow lanes.** Three light bands behind the nodes (Raw `.dat`, Spike ELT, Curation rounds), named as in `doc/workflows/`; the palette gets a search field. | M |

@@ -258,6 +258,16 @@ const QVector<Command>& commands()
               c.page.refreshRunStatus(true);
               return kGoOn;
           } },
+        { "presets", "presets", "print the Preset combo's entries",
+          [](Context& c, const QString&, const QString&) {
+              for (const QString& name : c.page.presetNames()) c.out << "preset: " << name << "\n";
+              return kGoOn;
+          } },
+        { "preset:", "preset:<name>", "choose a preset (a shipped pipeline also by its file's name)",
+          [](Context& c, const QString&, const QString& name) {
+              if (!c.page.choosePreset(name)) return fail(QStringLiteral("no preset '%1'").arg(name));
+              return kGoOn;
+          } },
         { "save:", "save:<file>", "write the graph to a pipeline file",
           [](Context& c, const QString&, const QString& file) {
               QString said;

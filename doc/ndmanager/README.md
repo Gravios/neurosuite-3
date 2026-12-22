@@ -959,9 +959,13 @@ fails stops the steps that depend on it; the others still run.
 - Disabling a node in the inspector skips it at runtime — the topo-sort still emits the
   node (so positions are preserved), but the dispatcher checks `enabled` and skips it.
   (`ndm_start` itself is never disable-able.)
-- The toolbar's **Preset** combo loads canonical chains (Pipeline A / C / D / Full); each
-  preset prepends `ndm_start` automatically. Save Pipeline after loading a preset to
-  persist it.
+- The toolbar's **Preset** combo loads canonical chains (Pipeline A / C / D / Full; each gets
+  `ndm_start` in front) and, below a line, the shipped pipeline files whole, with their loops,
+  rows and values: *Two cleaning rounds* and *Two cleaning rounds with the cluster-morpho sort*
+  (`templates/pipelines/*.pipeline`, installed as `share/ndmanager/templates/pipelines/`; another
+  folder with `$NEUROSUITE_PIPELINE_TEMPLATES`, so a `.pipeline` of yours put there is a preset
+  too). The tooltip is the file's comment. A preset is one edit: Undo brings the graph before it
+  back. Save Pipeline afterwards writes it to the session's own file, never to the template.
 - For the full design, see [`../design/ndm-start-root.md`](../design/ndm-start-root.md).
 
 ---

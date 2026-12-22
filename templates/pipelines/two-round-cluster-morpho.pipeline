@@ -1,0 +1,169 @@
+# Two cleaning rounds with the cluster-morpho sort.  EMG removed, then in each round detect, sort (fiber-kit's
+# cluster-morpho profile), curate and subtract; then the LFP without spikes.
+#
+#   dat -> e (EMG removed) -> [round r: high-pass 420-12000 Hz, detect (cmstd, hybrid), extract
+#   standard + stderiv, PCA (standard; stderivex, which writes stderiv too), fiber-kit,
+#   gate (curate in Klusters), strip (-> s<r>)] x 2 -> ndm_lfp
+#   Round 2 only: fiber-kit's `rounds` profile gives round 2's spikes to round 1's curated
+#   units before the gate (n15), and merges both rounds after it (n16).
+#
+# fiber-kit >= 0.164: cluster-morpho sorts in 30-min time chunks sharing 10 and ends with fiber-pursue.
+# The config of each round, fiber-kit-r<round>.yaml, is written by the node and written anew when
+# fiber-kit is updated, unless you edited it by hand.
+#
+# CURATE fc_cluster_final, not fc_cluster_final_pursue: that stage keeps the spikes it adds in files of
+# its own (formats/addedrows.md), which Klusters reads and ndm_stripdat and `rounds` do not.  The gate
+# records the curated sort, and n11 (cluStage empty in round 1) subtracts that one.
+#
+connectors: vertical
+
+nodes:
+  - id: n1
+    type: ndm_start
+    pos: [300.0, 40.0]
+    enabled: true
+    params: {}
+  - id: n2
+    type: ndm_extractemg
+    pos: [300.0, 140.0]
+    enabled: true
+    params:
+      method: 'bands'
+      naming: 'lineage'
+  - id: n3
+    type: ndm_hipass
+    pos: [300.0, 280.0]
+    enabled: true
+    params:
+      filter: 'butterworth'
+      highPassHz: '420'
+      lowPassHz: '12000'
+  - id: n4
+    type: ndm_detectspikes
+    pos: [300.0, 380.0]
+    enabled: true
+    params:
+      thresholdFactor: '1.3'
+      refractoryPeriod: '32'
+      peakSearchLength: '32'
+      start: '0'
+      duration: '60'
+      method: 'cmstd'
+      thresholdNoise: 'stderiv'
+      detectArms: 'hybrid'
+      recenterMode: 'raw'
+      recenterHalfWidth: '8'
+      recenterTopChannels: '2'
+      dedupSamples: '3'
+  - id: n5
+    type: ndm_extractspikes
+    pos: [160.0, 480.0]
+    enabled: true
+    params:
+      method: 'standard'
+      noiseWindows: '20000'
+  - id: n6
+    type: ndm_extractspikes
+    pos: [440.0, 480.0]
+    enabled: true
+    params:
+      method: 'stderiv'
+      noiseWindows: '20000'
+  - id: n7
+    type: ndm_pca
+    pos: [160.0, 580.0]
+    enabled: true
+    params:
+      before: '8'
+      after: '8'
+      extra: 'false'
+      dropLastChannel: 'false'
+      varimax: 'true'
+      method: 'standard'
+  - id: n8
+    type: ndm_pca
+    pos: [440.0, 580.0]
+    enabled: true
+    params:
+      before: '8'
+      after: '8'
+      extra: 'false'
+      dropLastChannel: 'false'
+      varimax: 'true'
+      method: 'stderivex'
+  - id: n9
+    type: ndm_fiber-kit
+    pos: [300.0, 700.0]
+    enabled: true
+    params:
+      profile: 'cluster-morpho'
+      profileFile: 'fiber-kit-r${round}.yaml'
+      profileUpdate: 'auto'
+  - id: n15
+    type: ndm_fiber-kit
+    pos: [560.0, 780.0]
+    enabled: true
+    params:
+      profile: 'rounds'
+      profileFile: 'fiber-kit-rounds-assign.yaml'
+      profileOverrides: 'FK_ROUNDS_DO=assign; FK_ROUNDS_IN=fc_cluster_final'
+    rounds: '2'
+  - id: n10
+    type: ndm_gate
+    pos: [300.0, 880.0]
+    enabled: true
+    params:
+      waitFor: 'manual'
+      note: 'curate round ${round} in Klusters (from fc_cluster_final), then ndm_gate --release <key>'
+  - id: n16
+    type: ndm_fiber-kit
+    pos: [560.0, 980.0]
+    enabled: true
+    params:
+      profile: 'rounds'
+      profileFile: 'fiber-kit-rounds-merge.yaml'
+      profileOverrides: 'FK_ROUNDS_DO=merge'
+    rounds: '2'
+  - id: n11
+    type: ndm_stripdat
+    pos: [300.0, 1080.0]
+    enabled: true
+    params:
+      subtractionMode: 'model'
+      naming: 'lineage'
+      round: '${round}'
+      inPlace: 'auto'
+      retireFil: 'yes'
+      method: 'stderiv'
+      autoStrip: 'true'
+      qualityTags: 'good,great,excellent'
+  - id: n18
+    type: ndm_lfp
+    pos: [300.0, 1240.0]
+    enabled: true
+    params:
+      samplingRate: '1250'
+      subtractSpikes: 'auto'
+      inputExtension: 'dat'
+edges:
+  - {from: n1, to: n2}
+  - {from: n2, to: n3}
+  - {from: n3, to: n4}
+  - {from: n4, to: n5}
+  - {from: n4, to: n6}
+  - {from: n5, to: n7}
+  - {from: n6, to: n8}
+  - {from: n7, to: n9}
+  - {from: n8, to: n9}
+  - {from: n9, to: n10}
+  - {from: n9, to: n15}
+  - {from: n15, to: n10}
+  - {from: n10, to: n16}
+  - {from: n10, to: n11}
+  - {from: n11, to: n18}
+loops:
+  - id: L1
+    rounds: 2
+    nodes: [n3, n4, n5, n6, n7, n8, n9, n15, n10, n16, n11]
+    table:
+      n11.cluStage: ['', 'r1']

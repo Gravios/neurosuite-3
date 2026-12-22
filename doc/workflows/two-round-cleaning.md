@@ -43,7 +43,12 @@ from the raw one, for instance to look at round 1's traces again.
 holds the chain. Copy it as `rat01.ndm.default.pipeline` beside the parameter file
 `rat01.yaml`, in the directory that holds the session directory `rat01/` (with `rat01/rat01.dat`),
 and open it in ndmanager's
-[Pipeline tab](../ndmanager/README.md#run-flow-multi-nodes-loops-gates):
+[Pipeline tab](../ndmanager/README.md#run-flow-multi-nodes-loops-gates) -- or choose it there in the
+**Preset** combo. *Two cleaning rounds with the cluster-morpho sort*
+([`two-round-cluster-morpho.pipeline`](../../templates/pipelines/two-round-cluster-morpho.pipeline)) is the
+same chain with fiber-kit's `cluster-morpho` profile in both rounds: curate its `fc_cluster_final`
+(`ndm_stripdat` and `rounds` do not read `fc_cluster_final_pursue`, which keeps the spikes it adds in files of
+its own). The first one:
 
 - **Extract Spikes** is a multi-node with rows `standard` and `stderiv`.
 - *PCA* `standard` hangs on row 1, and two *PCA* nodes (`stderiv`, `stderivex`) hang on row 2.
