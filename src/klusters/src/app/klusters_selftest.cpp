@@ -1267,7 +1267,8 @@ bool KlustersApp::selfTestRunStep(const QJsonObject& step, QJsonObject& result)
         return R.ok;
     }
     if (step.contains(QStringLiteral("templatePursuit"))) {
-        // {"templatePursuit": {"time": sample, "from": sample, "to": sample, "minCorrelation", "minScale",
+        // {"templatePursuit": {"time": sample, "from": sample, "to": sample, "minCorrelation",
+        // "seedCorrelation", "channelFraction", "minScale",
         // "maxScale", "detect", "rounds", "maxSpikes", "apply": bool}}: Template Pursuit as a
         // Shift+right-click at `time` starts it, without its dialogs -- what was found, and with
         // "apply" the new cluster added in the working stage, the group's files backed up first
@@ -1278,6 +1279,8 @@ bool KlustersApp::selfTestRunStep(const QJsonObject& step, QJsonObject& result)
         opt.from = static_cast<qint64>(o.value(QStringLiteral("from")).toDouble(0));
         opt.to = static_cast<qint64>(o.value(QStringLiteral("to")).toDouble(-1));
         opt.minCorrelation = o.value(QStringLiteral("minCorrelation")).toDouble(opt.minCorrelation);
+        opt.seedCorrelation = o.value(QStringLiteral("seedCorrelation")).toDouble(opt.seedCorrelation);
+        opt.channelFraction = o.value(QStringLiteral("channelFraction")).toDouble(opt.channelFraction);
         opt.minScale = o.value(QStringLiteral("minScale")).toDouble(opt.minScale);
         opt.maxScale = o.value(QStringLiteral("maxScale")).toDouble(opt.maxScale);
         opt.detect = o.value(QStringLiteral("detect")).toDouble(opt.detect);
@@ -1294,6 +1297,9 @@ bool KlustersApp::selfTestRunStep(const QJsonObject& step, QJsonObject& result)
         result.insert(QStringLiteral("reason"), P.reason);
         result.insert(QStringLiteral("seed"), static_cast<double>(P.seed));
         result.insert(QStringLiteral("channel"), P.channel);
+        QJsonArray channels;
+        for (const int c : P.channels) channels.append(c);
+        result.insert(QStringLiteral("channels"), channels);
         result.insert(QStringLiteral("sign"), P.sign);
         result.insert(QStringLiteral("seedPeak"), P.seedPeak);
         result.insert(QStringLiteral("from"), static_cast<double>(P.from));

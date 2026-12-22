@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-22 | [Klusters: Template Pursuit compares on the template's channels, looser in its first round](#2026-12-22--klusters-template-pursuit-compares-on-the-templates-channels-looser-in-its-first-round) |
 | 2026-12-22 | [Klusters: no crash when Template Pursuit's spikes are added from a click](#2026-12-22--klusters-no-crash-when-template-pursuits-spikes-are-added-from-a-click) |
 | 2026-12-22 | [Klusters: Template Pursuit's Save puts the spikes in the session's own files, backed up first](#2026-12-22--klusters-template-pursuits-save-puts-the-spikes-in-the-sessions-own-files-backed-up-first) |
 | 2026-12-21 | [Klusters: Template Pursuit, from a spike the detector missed (Shift+right-click in the trace view)](#2026-12-21--klusters-template-pursuit-from-a-spike-the-detector-missed-shiftright-click-in-the-trace-view) |
@@ -738,6 +739,30 @@ Each entry is folded — click **Details** to expand it. Newest first.
   Windows' *Update* runs `git submodule update --init` after `git pull`.
 - **Changed:** ruff and test_docs leave `external/` alone.
 - **Tests:** test_cli_lexicon (cli-lexicon 0.7.0 from the submodule: no error), test_docs, lint.sh.
+
+## 2026-12-22 — Klusters: Template Pursuit compares on the template's channels, looser in its first round
+
+- **Before:** on a real session the search found only the spike clicked ("1 of 397227
+  candidate(s) match", correlation 1.000, one round). A window was compared with the template on
+  all the group's channels, at 0.9 from the first round; the first template is the one noisy spike
+  clicked, and a noisy spike's correlation with another of its unit's, over channels that are mostly
+  noise, is well under 0.9. With fewer than 3 matches no median template is made, so the search
+  stopped there.
+- **Now:** a window is compared on the template's channels only: those where its peak-to-peak is
+  at least 0.3 of its largest (*Channels from*; its peak channel always; 0 for all), chosen again
+  from each round's template. The first round, when there are more, takes a looser correlation
+  (*First round, at least*, 0.75); the next ones, and the matches kept, the one asked for (0.9). The
+  summary names the channels compared. Self-test step `templatePursuit`: `seedCorrelation`,
+  `channelFraction`, and `channels` in its result.
+- **Tests:** selftest `test_template_pursuit`, on its session with noise of SD 45 added to the
+  recording: the old settings (all channels, 0.9 from the first round) find only the spike clicked
+  and stop after one round (NEGATIVE CONTROL: the real session's symptom); the new ones leave out
+  channel 3 (where the unit is small), run 3 rounds and find 31 % of the unit's missing spikes and
+  nothing else (precision 100 %), with its rows among the matches. At noise SD 30 the share found
+  goes from 75 % to 87 %, at 20 it stays 95 %; at 60 neither finds them: a true match's
+  correlation with the median template is then about 0.83 (with the spike clicked, 0.65) while
+  windows of noise stay under 0.35 (by hand, on the same session), so the 0.9 of the later
+  rounds is too high there.
 
 ## 2026-12-22 — Klusters: no crash when Template Pursuit's spikes are added from a click
 

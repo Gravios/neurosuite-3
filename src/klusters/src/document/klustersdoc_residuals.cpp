@@ -1257,11 +1257,14 @@ KlustersDoc::ResidualSpikes KlustersDoc::alignedResidualSpikes(const QList<int>&
 // ── Template Pursuit ─────────────────────────────────────────────────────────
 // A spike the detector missed, clicked in the trace view, is the template.  The recording is
 // read in blocks; on the template's peak channel every extremum of its sign at least
-// `detect` x its peak deep is a candidate, and its window -- on all the group's channels, in
-// the recording's own domain (what a standard .spk holds) -- matches when its correlation with
-// the template and its scale on it are within the options.  The template is then the median of
-// the matches (a sample of them), and the search is repeated, so that it becomes the unit's
-// rather than the one noisy spike's.  The matches that are rows already (within kTwin) are
+// `detect` x its peak deep is a candidate, and its window -- in the recording's own domain
+// (what a standard .spk holds), on the template's channels: those where its peak-to-peak is at
+// least `channelFraction` of its largest, the others being noise that only lowers the
+// correlation -- matches when its correlation with the template and its scale on it are within
+// the options.  The template is then the median of the matches (a sample of them), and the
+// search is repeated, so that it becomes the unit's rather than the one noisy spike's.  The
+// first round, whose template is the one spike, takes a looser correlation
+// (`seedCorrelation`); the next ones the one asked for, and so do the matches kept.  The matches that are rows already (within kTwin) are
 // counted per cluster -- they say whose spike it may be -- and the others are made ready to be
 // rows: cut in every method the recording can be cut in, projected in every space with a basis.
 namespace {
@@ -1270,10 +1273,12 @@ constexpr qint64 kPursuitBlock   = 1 << 18;  ///< samples read at a time
 constexpr int    kPursuitSample  = 1000;     ///< matches the next template is the median of, at most
 constexpr double kPursuitNoise   = 4.0;      ///< a seed's peak must be this many noise SDs (median |x| / 0.6745)
 
-double correlation(const double* a, const double* b, std::size_t n, double nb, double* dot)
+/** The correlation of @p a with @p b over the values @p idx (b's energy there @p nb); @p dot
+ *  gets their dot product. */
+double correlation(const double* a, const double* b, const std::vector<std::size_t>& idx, double nb, double* dot)
 {
     double ab = 0.0, aa = 0.0;
-    for (std::size_t i = 0; i < n; ++i) { ab += a[i] * b[i]; aa += a[i] * a[i]; }
+    for (const std::size_t i : idx) { ab += a[i] * b[i]; aa += a[i] * a[i]; }
     if (dot) *dot = ab;
     return (aa > 0.0 && nb > 0.0) ? ab / std::sqrt(aa * nb) : 0.0;
 }
@@ -1416,9 +1421,35 @@ KlustersDoc::PursuitResult KlustersDoc::pursueTemplate(const PursuitOptions& o, 
     const qint64 span = P.to - P.from;
     const qint64 work = std::max<qint64>(1, span) * std::max(1, o.rounds);
     std::mt19937 rng(12345);
-    for (int round = 0; round < std::max(1, o.rounds); ++round) {
+    const int rounds = std::max(1, o.rounds);
+    std::vector<std::size_t> idx;                                // the values compared: the template's channels'
+    double lastThreshold = o.minCorrelation;
+    for (int round = 0; round < rounds; ++round) {
+        // the template's channels: its peak-to-peak at least channelFraction of its largest (its
+        // peak channel always)
+        std::vector<double> ptp(static_cast<std::size_t>(nChan), 0.0);
+        for (int c = 0; c < nChan; ++c) {
+            double lo = 0.0, hi = 0.0;
+            for (int t = 0; t < nSamp; ++t) {
+                const double v = tpl[static_cast<std::size_t>(t) * nChan + c];
+                lo = t == 0 ? v : std::min(lo, v);
+                hi = t == 0 ? v : std::max(hi, v);
+            }
+            ptp[static_cast<std::size_t>(c)] = hi - lo;
+        }
+        const double top = *std::max_element(ptp.begin(), ptp.end());
+        idx.clear();
+        P.channels.clear();
+        for (int c = 0; c < nChan; ++c) {
+            if (c != P.channel && ptp[static_cast<std::size_t>(c)] < o.channelFraction * top) continue;
+            P.channels << raw.groupChannels[c];
+            for (int t = 0; t < nSamp; ++t) idx.push_back(static_cast<std::size_t>(t) * nChan + c);
+        }
+        // the first round's template is the one spike: a looser correlation (when there is a next round)
+        const double threshold = (round == 0 && rounds > 1) ? std::min(o.seedCorrelation, o.minCorrelation) : o.minCorrelation;
+        lastThreshold = threshold;
         double tt = 0.0;
-        for (double v : tpl) tt += v * v;
+        for (const std::size_t i : idx) tt += tpl[i] * tpl[i];
         const double depth = o.detect * P.sign * tpl[static_cast<std::size_t>(peak) * nChan + P.channel];
         if (tt <= 0.0 || depth <= 0.0) { P.reason = tr("The template has no peak of its sign on its channel."); return P; }
         matches.clear();
@@ -1428,10 +1459,10 @@ KlustersDoc::PursuitResult KlustersDoc::pursueTemplate(const PursuitOptions& o, 
         auto score = [&](qint64 t, const std::vector<double>& b, qint64 b0) {
             const double* w = &b[static_cast<std::size_t>(t - peak - b0) * nChan];
             double dot = 0.0;
-            const double r = correlation(w, tpl.data(), rec, tt, &dot);
+            const double r = correlation(w, tpl.data(), idx, tt, &dot);
             const double scale = dot / tt;
             ++P.candidates;
-            if (r < o.minCorrelation || scale < o.minScale || scale > o.maxScale) return;
+            if (r < threshold || scale < o.minScale || scale > o.maxScale) return;
             matches.push_back(Match{t, r});
             // reservoir: every match equally likely to be in the sample
             ++seen;
@@ -1479,12 +1510,17 @@ KlustersDoc::PursuitResult KlustersDoc::pursueTemplate(const PursuitOptions& o, 
             for (qint64 k = 0; k < kept; ++k) column[static_cast<std::size_t>(k)] = next[static_cast<std::size_t>(k) * rec + i];
             tpl[i] = medianOf(column);
         }
-        if (round + 1 == std::max(1, o.rounds)) break;
+        if (round + 1 == rounds) break;
     }
+    // the search stopped after the loose first round (too few matches for a template): the
+    // matches kept are those as close as asked
+    if (lastThreshold < o.minCorrelation)
+        matches.erase(std::remove_if(matches.begin(), matches.end(), [&](const Match& m) { return m.corr < o.minCorrelation; }),
+                      matches.end());
     {
         double ss = 0.0;
-        for (double v : seedWindow) ss += v * v;
-        P.templateDrift = correlation(tpl.data(), seedWindow.data(), rec, ss, nullptr);
+        for (const std::size_t i : idx) ss += seedWindow[i] * seedWindow[i];
+        P.templateDrift = correlation(tpl.data(), seedWindow.data(), idx, ss, nullptr);
     }
 
     // ── the matches that are rows already, and the others: the spikes to make ──
@@ -1560,7 +1596,10 @@ KlustersDoc::PursuitResult KlustersDoc::pursueTemplate(const PursuitOptions& o, 
     S.ok = true;
     P.ok = true;
     P.milliseconds = clock.elapsed();
+    QStringList compared;
+    for (const int c : P.channels) compared << QString::number(c);
     qInfo().noquote() << "[template pursuit] seed" << P.seed << "channel" << raw.groupChannels[P.channel] << "sign" << P.sign
+                      << "channels" << compared.join(QLatin1Char(','))
                       << "span" << P.from << ".." << P.to << ":" << P.rounds << "round(s)," << P.candidates << "candidates,"
                       << P.matches << "matches," << P.rows << "rows already," << P.added << "new (" << P.dropped << "left out),"
                       << "template vs seed r =" << P.templateDrift << "," << P.milliseconds << "ms";

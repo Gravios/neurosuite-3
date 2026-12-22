@@ -19,6 +19,11 @@ row holds them.
   - NEGATIVE CONTROL, specificity: seeded on one of unit 3's missing spikes, unit 3's are found
     and none of unit 2's;
   - NEGATIVE CONTROL, no spike: a click on noise alone is refused (nothing under it);
+  - a noisier recording (noise SD 45 added): compared on all the group's channels at 0.9 from the
+    first round, only the spike clicked matches (NEGATIVE CONTROL: what a real session showed);
+    on the template's channels (channel 3, where the unit is small, left out) and at 0.75 in the
+    first round, a quarter or more of the missing spikes are found, nothing else, with the unit's
+    rows among the matches;
   - a real Shift+right press in a trace view opens Template Pursuit's dialog; NEGATIVE CONTROL: a
     Shift+left press there does not; one on a missing spike, accepted and answered Yes, adds the
     spikes and Klusters goes on (the reopen closes the view the click came from);
@@ -251,6 +256,35 @@ def main():
               "(the reopen closed the view the click came from)",
               f"rc {rep.get('rc')}; press {pr.get('dialogs') or pr.get('error')} x={pr.get('x')}; "
               + rep.get("stderr", "")[-400:])
+
+    # ── a noisier recording (noise SD 45 added): the seed is one noisy spike ──
+    with tempfile.TemporaryDirectory() as d:
+        base, missing, kept, allt = build(d)
+        fil = np.fromfile(f"{base}.fil", np.int16).reshape(-1, S.NTOT).astype(float)
+        fil += np.random.default_rng(3).normal(0, 45.0, fil.shape)
+        np.clip(fil, -32768, 32767).astype(np.int16).tofile(f"{base}.fil")
+        seed2 = int(missing[2][10])
+        rep = R.run(klusters, f"{base}.clu.standard.1",
+                    [{"templatePursuit": {"time": seed2, "channelFraction": 0.0, "seedCorrelation": 0.9}},
+                     {"templatePursuit": {"time": seed2}}], d)
+        res = [x for x in rep.get("results", []) if "templatePursuit" in x.get("step", {})]
+        if len(res) == 2:
+            old_, new_ = res
+            to = np.array(old_.get("times", []), np.int64)
+            tn = np.array(new_.get("times", []), np.int64)
+            check(old_.get("ok") is True and old_.get("matches", 0) <= 2,
+                  "NEGATIVE CONTROL, noisy: on all channels at 0.9 from the first round, only the spike clicked "
+                  "matches (the search stops after one round)", str({k: old_.get(k) for k in ("rounds", "matches", "added")}))
+            rec = near(missing[2], tn).mean() if len(tn) else 0.0
+            pre = near(tn, missing[2]).mean() if len(tn) else 0.0
+            check(new_.get("ok") is True and new_.get("rounds", 0) >= 2 and 3 not in new_.get("channels", [3])
+                  and rec >= 0.25 and pre >= 0.95 and new_.get("rowsByCluster", {}).get("2", 0) >= 50
+                  and len(tn) > 10 * max(1, len(to)),
+                  f"noisy: on the template's channels and looser in the first round, {rec:.0%} of the missing spikes "
+                  f"found, {pre:.0%} of what is found theirs, and the unit's rows matched",
+                  str({k: new_.get(k) for k in ("rounds", "channels", "matches", "rowsByCluster", "added", "templateDrift")}))
+        else:
+            check(False, "noisy: the two searches ran", rep.get("stderr", "")[-600:])
 
     print("FAILED: %d" % len(FAILED) if FAILED else "all checks passed")
     return 1 if FAILED else 0

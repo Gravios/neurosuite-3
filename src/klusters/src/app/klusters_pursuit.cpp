@@ -96,6 +96,18 @@ void KlustersApp::templatePursuitAt(long recordingSample)
     corr->setValue(settings.value(QStringLiteral("minCorrelation"), 0.9).toDouble());
     corr->setToolTip(tr("A match: its window's correlation with the template on all the group's channels."));
     form->addRow(tr("Correlation at least"), corr);
+    auto* first = new QDoubleSpinBox;
+    first->setRange(0.3, 0.99); first->setSingleStep(0.01); first->setDecimals(2);
+    first->setValue(settings.value(QStringLiteral("seedCorrelation"), 0.75).toDouble());
+    first->setToolTip(tr("The first round's: its template is the one spike clicked, noisier than the median of the matches "
+                         "that the next rounds compare with (and the matches kept need the correlation above)."));
+    form->addRow(tr("First round, at least"), first);
+    auto* chans = new QDoubleSpinBox;
+    chans->setRange(0.0, 1.0); chans->setSingleStep(0.05); chans->setDecimals(2);
+    chans->setValue(settings.value(QStringLiteral("channelFraction"), 0.3).toDouble());
+    chans->setToolTip(tr("The channels compared: those where the template's peak-to-peak is at least this part of its "
+                         "largest (0: all the group's channels)."));
+    form->addRow(tr("Channels from"), chans);
     auto* lo = new QDoubleSpinBox;
     lo->setRange(0.1, 1.0); lo->setSingleStep(0.05); lo->setDecimals(2);
     lo->setValue(settings.value(QStringLiteral("minScale"), 0.6).toDouble());
@@ -123,6 +135,8 @@ void KlustersApp::templatePursuitAt(long recordingSample)
     if (dialog.exec() != QDialog::Accepted) return;
     settings.setValue(QStringLiteral("span"), span->currentIndex());
     settings.setValue(QStringLiteral("minCorrelation"), corr->value());
+    settings.setValue(QStringLiteral("seedCorrelation"), first->value());
+    settings.setValue(QStringLiteral("channelFraction"), chans->value());
     settings.setValue(QStringLiteral("minScale"), lo->value());
     settings.setValue(QStringLiteral("maxScale"), hi->value());
     settings.setValue(QStringLiteral("detect"), depth->value());
@@ -137,6 +151,8 @@ void KlustersApp::templatePursuitAt(long recordingSample)
         o.to = recordingSample + half;
     }
     o.minCorrelation = corr->value();
+    o.seedCorrelation = first->value();
+    o.channelFraction = chans->value();
     o.minScale = lo->value();
     o.maxScale = std::max(hi->value(), lo->value());
     o.detect = depth->value();
@@ -182,11 +198,15 @@ bool KlustersApp::runTemplatePursuit(const KlustersDoc::PursuitOptions& options,
     if (result) *result = P;
     if (!P.ok) { summary = tr("Template pursuit: %1").arg(P.reason); return false; }
     const double rate = doc->getSamplingRate() > 0 ? doc->getSamplingRate() : 1.0;
-    const QString found = tr("%1 round(s) over %2 s: %3 of %4 candidate(s) match the template (median correlation of the new "
-                             "ones %5; the last template against the spike clicked: %6).  Rows already: %7%8.")
+    QStringList channelNames;
+    for (const int c : P.channels) channelNames << QString::number(c);
+    const QString found = tr("%1 round(s) over %2 s, on channel(s) %9: %3 of %4 candidate(s) match the template (median "
+                             "correlation of the new ones %5; the last template against the spike clicked: %6).  Rows "
+                             "already: %7%8.")
                               .arg(P.rounds).arg((P.to - P.from) / rate, 0, 'f', 1).arg(P.matches).arg(P.candidates)
                               .arg(P.medianCorrelation, 0, 'f', 3).arg(P.templateDrift, 0, 'f', 3).arg(P.rows)
-                              .arg(P.rows > 0 ? tr(" (%1)").arg(rowsText(P.rowsByCluster)) : QString());
+                              .arg(P.rows > 0 ? tr(" (%1)").arg(rowsText(P.rowsByCluster)) : QString())
+                              .arg(channelNames.join(QStringLiteral(", ")));
     if (P.added == 0) {
         summary = tr("Template pursuit: nothing to add.  %1").arg(found);
         return false;

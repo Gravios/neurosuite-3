@@ -2345,7 +2345,9 @@ public:
     struct PursuitOptions {
         qint64 seed = 0;               ///< the recording sample clicked
         qint64 from = 0, to = -1;      ///< the span searched (samples; to < 0: the recording's end)
-        double minCorrelation = 0.9;   ///< a match: the window's correlation with the template, all channels
+        double minCorrelation = 0.9;   ///< a match: the window's correlation with the template, on its channels
+        double seedCorrelation = 0.75; ///< ... in the first round, whose template is the one spike (when rounds > 1)
+        double channelFraction = 0.3;  ///< the template's channels: its peak-to-peak there at least this part of its largest
         double minScale = 0.6;         ///< ... and its scale (its projection on the template / the template's)
         double maxScale = 1.6;
         double detect = 0.5;           ///< a candidate: an extremum of the template's sign on its peak channel this deep, of the template's
@@ -2363,6 +2365,7 @@ public:
         ResidualSpikes found;
         qint64  seed = 0;              ///< the seed's time once aligned on its peak
         int     channel = 0;           ///< the template's peak channel (0-based, in the group)
+        QList<int> channels;           ///< the channels compared, last round (the recording's numbers)
         int     sign = -1;             ///< and the sign of its peak there
         double  seedPeak = 0.0;        ///< |peak| of the seed's window there
         qint64  from = 0, to = 0;      ///< the span searched
@@ -2380,8 +2383,8 @@ public:
     };
     /** Template Pursuit: the window of the recording at @p o.seed is the template; every
      *  extremum of its sign on its peak channel in the span that is deep enough is cut and
-     *  compared with it on all the group's channels, the template becomes the median of the
-     *  matches, and that is repeated.  The matches that are no row (within 0.3 ms) are made
+     *  compared with it on the template's channels (looser in the first round), the template
+     *  becomes the median of the matches, and that is repeated.  The matches that are no row (within 0.3 ms) are made
      *  ready to be rows of one new cluster, in every method of @p spkMethods the recording
      *  can be cut in and every feature space with a basis.  Changes nothing. */
     PursuitResult pursueTemplate(const PursuitOptions& o, const QStringList& spkMethods);

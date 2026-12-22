@@ -1688,12 +1688,18 @@ Preferences → Input). Save first: the new rows are written from the files on d
 - **The search.** Over the span asked for (± 1, 5 or 30 minutes around the click, or the whole
   recording), every extremum of the template's sign on its channel at least *Candidate depth*
   (default 0.5) of the template's peak deep is a candidate, one per 6 samples (the deepest). Its
-  window, on all the group's channels, matches when its correlation with the template is at
-  least *Correlation at least* (0.9) and its size on the template (its projection on it over the
-  template's own) is within *Size, from* / *to* (0.6 to 1.6). The template then becomes the
-  median of the matches (of 1000 of them at most), and the search is run again, *Rounds* times
-  (3) or until the matches no longer change: the unit's template rather than one noisy spike's.
-  The options are kept for the next time.
+  window is compared with the template on the **template's channels**: those where the template's
+  peak-to-peak is at least *Channels from* (0.3) of its largest, its peak channel always (0: all
+  the group's channels); the others hold noise that only lowers the correlation. It matches when
+  its correlation with the template there is at least *Correlation at least* (0.9) and its size
+  on the template (its projection on it over the template's own) is within *Size, from* / *to*
+  (0.6 to 1.6). The template then becomes the median of the matches (of 1000 of them at most),
+  and the search is run again, *Rounds* times (3) or until the matches no longer change: the
+  unit's template rather than one noisy spike's. The **first round**, whose template is the one
+  spike clicked, takes *First round, at least* (0.75) instead: a noisy spike's correlation with
+  another of its unit's is lower than with the median. When it finds too few matches to make a
+  template of (fewer than 3), the matches kept are those at *Correlation at least*. The channels
+  are chosen again from each round's template. The options are kept for the next time.
 - **What it says.** The confirmation gives the matches, how many are rows already (within 6
   samples) and of which clusters — they say whose spike it may be: mostly one cluster's, it is
   that unit's missing spikes, or that unit itself — and how far the last template moved from
