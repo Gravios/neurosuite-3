@@ -118,8 +118,9 @@ deltas and ignores any full copy beside them.
 custody type list is closed and shared with fiber-kit's conformance vectors. The
 files are resolved beside the group's files, never by `custody::resolve`.
 
-fiber-kit does not read or write them. Its dedup, which drops rows of the group,
-sets aside a stage's `.clu` whose row count no longer matches (as it did a full
+fiber-kit's `fiber-pursue` (0.162.0: the spikes the detector missed, added to a sort by
+each cluster's median waveform) writes such a stage; no fiber-kit stage reads one. Its
+dedup, which drops rows of the group, sets aside a stage's `.clu` whose row count no longer matches (as it did a full
 copy). The index and deltas are left behind. Their `nShared` is no longer the
 group's row count, so nothing reads them.
 
@@ -127,4 +128,4 @@ group's row count, so nothing reads them.
 
 `golden.addrows.1.rs` (an index of three added rows among six), written by the C++ writer and read back field by field in
 `core_test_golden_formats`; neurobox reads it too, and `contract.yaml` records its
-hash (fiber-kit carries a copy).
+hash (fiber-kit carries a copy, and its `test_pursue.py` writes the same bytes).
