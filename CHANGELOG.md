@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-22 | [Klusters: no crash when Template Pursuit's spikes are added from a click](#2026-12-22--klusters-no-crash-when-template-pursuits-spikes-are-added-from-a-click) |
 | 2026-12-22 | [Klusters: Template Pursuit's Save puts the spikes in the session's own files, backed up first](#2026-12-22--klusters-template-pursuits-save-puts-the-spikes-in-the-sessions-own-files-backed-up-first) |
 | 2026-12-21 | [Klusters: Template Pursuit, from a spike the detector missed (Shift+right-click in the trace view)](#2026-12-21--klusters-template-pursuit-from-a-spike-the-detector-missed-shiftright-click-in-the-trace-view) |
 | 2026-12-21 | [Klusters: the correlogram Duration is a spin box](#2026-12-21--klusters-the-correlogram-duration-is-a-spin-box) |
@@ -737,6 +738,21 @@ Each entry is folded — click **Details** to expand it. Newest first.
   Windows' *Update* runs `git submodule update --init` after `git pull`.
 - **Changed:** ruff and test_docs leave `external/` alone.
 - **Tests:** test_cli_lexicon (cli-lexicon 0.7.0 from the submodule: no error), test_docs, lint.sh.
+
+## 2026-12-22 — Klusters: no crash when Template Pursuit's spikes are added from a click
+
+- **Before:** answering Yes to add the spikes Template Pursuit found crashed Klusters (a
+  segmentation fault). The search ran inside the trace view's mouse handler; adding the spikes
+  reopens the document, which deletes the displays, so the press returned into deleted widgets
+  and Qt's delivery of the event went on with them.
+- **Now:** the click only queues the search (`QTimer::singleShot(0, …)` on the main window); it
+  runs once the press has been delivered.
+- **Tests:** selftest `test_template_pursuit`: a real Shift+right-click on a missing spike, its
+  dialog accepted and the question answered Yes, adds the spikes and Klusters goes on; the step
+  `tracePress` now delivers the press through the top-level window, as the window system does
+  (options `window`, `sample`, `accept`). NEGATIVE CONTROL: without the fix the same run ends in a
+  segmentation fault (3 of 3 runs), with it it passes (3 of 3), on a flat and on a hierarchical
+  session.
 
 ## 2026-12-22 — Klusters: Template Pursuit's Save puts the spikes in the session's own files, backed up first
 

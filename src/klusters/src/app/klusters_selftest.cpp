@@ -172,6 +172,10 @@
 #include <QMessageBox>
 #include <QPushButton>
 #include <QTimer>
+#include <QProgressDialog>
+#include <QPointer>
+#include <QWindow>
+#include "tracewidget.h"
 #include <QEventLoop>
 #include <QCryptographicHash>
 #include <QDockWidget>
@@ -725,34 +729,61 @@ bool KlustersApp::selfTestRunStep(const QJsonObject& step, QJsonObject& result)
         return true;
     }
     if (step.contains(QStringLiteral("tracePress"))) {
-        // {"tracePress": {"at": [fx, fy], "button": "right"|"left", "shift": bool}}: a real press
-        // (and release) at that fraction of the active display's trace view, as a click there.
-        // A modal dialog it opens is recorded ("dialogs": title and text) and closed; a popup too.
+        // {"tracePress": {"at": [fx, fy], "button": "right"|"left", "shift": bool, "window": [startMs,
+        // durationMs], "sample": n, "accept": bool}}: a real press (and release) at that fraction of
+        // the active display's trace view, as a click there -- or, with "sample", at the x whose
+        // click names that recording sample, once the trace shows "window".  A modal dialog it opens
+        // is recorded ("dialogs": title and text) and closed -- with "accept", a dialog accepted and a
+        // message box answered Yes, so that what the click starts runs to its end; a popup closed.
         TraceView* tv = nullptr;
         if (KlustersView* v = activeView())
             for (TraceView* t : v->findChildren<TraceView*>()) if (t->isVisible() || !tv) tv = t;
         if (!tv) { result.insert(QStringLiteral("error"), QStringLiteral("no trace view")); return false; }
         const QJsonObject o = step.value(QStringLiteral("tracePress")).toObject();
         const QJsonArray at = o.value(QStringLiteral("at")).toArray();
-        const QPointF p(std::round(at.at(0).toDouble(0.5) * tv->width()), std::round(at.at(1).toDouble(0.5) * tv->height()));
+        QPointF p(std::round(at.at(0).toDouble(0.5) * tv->width()), std::round(at.at(1).toDouble(0.5) * tv->height()));
+        const QJsonArray win = o.value(QStringLiteral("window")).toArray();
+        if (win.size() == 2) {
+            for (TraceWidget* tw : activeView()->findChildren<TraceWidget*>())
+                tw->slotSetStartAndDuration(static_cast<long>(win.at(0).toDouble()), static_cast<long>(win.at(1).toDouble()));
+            QElapsedTimer t; t.start();
+            while (t.elapsed() < 1500) { QApplication::processEvents(QEventLoop::AllEvents, 50); QThread::msleep(10); }
+        }
+        if (o.contains(QStringLiteral("sample"))) {
+            const int x = tv->viewportXOfSample(static_cast<long>(o.value(QStringLiteral("sample")).toDouble()));
+            result.insert(QStringLiteral("x"), x);
+            if (x < 0) { result.insert(QStringLiteral("error"), QStringLiteral("the trace does not show that sample")); return false; }
+            p = QPointF(x, tv->height() / 2);
+        }
+        const bool accept = o.value(QStringLiteral("accept")).toBool(false);
         const Qt::MouseButton button = o.value(QStringLiteral("button")).toString() == QLatin1String("left") ? Qt::LeftButton : Qt::RightButton;
         const Qt::KeyboardModifiers mods = o.value(QStringLiteral("shift")).toBool(false) ? Qt::ShiftModifier : Qt::NoModifier;
         QJsonArray dialogs;
         QTimer answer;
-        connect(&answer, &QTimer::timeout, this, [&dialogs]() {
+        connect(&answer, &QTimer::timeout, this, [&dialogs, accept]() {
             if (QWidget* w = QApplication::activePopupWidget()) { dialogs.append(QStringLiteral("popup")); w->close(); return; }
             QWidget* w = QApplication::activeModalWidget();
-            if (!w) return;
-            const auto* box = qobject_cast<QMessageBox*>(w);
+            if (!w || qobject_cast<QProgressDialog*>(w)) return;
+            auto* box = qobject_cast<QMessageBox*>(w);
             dialogs.append(w->windowTitle() + (box ? QStringLiteral(": ") + box->text() : QString()));
-            w->close();
+            if (accept && box && box->button(QMessageBox::Yes)) box->button(QMessageBox::Yes)->click();
+            else if (accept && box && box->defaultButton()) box->defaultButton()->click();
+            else if (auto* dlg = qobject_cast<QDialog*>(w); accept && dlg && !box) dlg->accept();
+            else w->close();
         });
         answer.start(50);
         const QPointF origin = tv->mapToGlobal(QPoint(0, 0));
-        QMouseEvent press(QEvent::MouseButtonPress, p, p + origin, button, button, mods);
-        QApplication::sendEvent(tv, &press);
-        QMouseEvent release(QEvent::MouseButtonRelease, p, p + origin, button, Qt::NoButton, mods);
-        QApplication::sendEvent(tv, &release);
+        QPointer<TraceView> alive(tv);                   // what the press starts may close the display
+        // Delivered as the window system delivers it (to the top-level window, which finds the
+        // widget under the point), so that what Qt does with the widget after its handler -- the
+        // path a real click takes -- runs too.
+        QWidget* topWidget = static_cast<QWidget*>(tv)->window();
+        QWindow* top = topWidget ? topWidget->windowHandle() : nullptr;
+        const QPointF inTop = top ? QPointF(tv->mapTo(topWidget, p.toPoint())) : p;
+        QMouseEvent press(QEvent::MouseButtonPress, inTop, p + origin, button, button, mods);
+        QApplication::sendEvent(top ? static_cast<QObject*>(top) : tv, &press);
+        QMouseEvent release(QEvent::MouseButtonRelease, inTop, p + origin, button, Qt::NoButton, mods);
+        if (alive) QApplication::sendEvent(top ? static_cast<QObject*>(top) : tv, &release);
         for (int k = 0; k < 4; ++k) QApplication::processEvents();
         answer.stop();
         result.insert(QStringLiteral("dialogs"), dialogs);

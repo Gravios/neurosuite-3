@@ -20,7 +20,8 @@ row holds them.
     and none of unit 2's;
   - NEGATIVE CONTROL, no spike: a click on noise alone is refused (nothing under it);
   - a real Shift+right press in a trace view opens Template Pursuit's dialog; NEGATIVE CONTROL: a
-    Shift+left press there does not;
+    Shift+left press there does not; one on a missing spike, accepted and answered Yes, adds the
+    spikes and Klusters goes on (the reopen closes the view the click came from);
   - applied: one new cluster (4) holds exactly the spikes found, at their times; the group's files
     are backed up first (klusters-backup/), byte for byte;
   - saved: the rows are in the session's own files -- the .res holds the old times and the new
@@ -233,6 +234,23 @@ def main():
               "NEGATIVE CONTROL: added, closed without saving (No): every file as it was, no stage left",
               str(sorted(set(after) ^ set(before)) + [f for f in before if after.get(f) != before[f]])[:400]
               + str({k: v for k, v in c.items() if k != "step"})[:400] + str(step(rep, "templatePursuit").get("summary"))[:300])
+
+        # ── the click itself, answered to its end: Shift+right on a missing spike, the dialog accepted,
+        #    the spikes added (Yes) -- the reopen closes the trace view the click came from ──
+        ms = int(seed2 * 1000 // S.SR)
+        rep = R.run(klusters, clu, [{"guiState": {"newDisplay": "traces"}},
+                                    {"tracePress": {"window": [max(0, ms - 25), 50], "sample": seed2, "shift": True,
+                                                    "accept": True}},
+                                    {"dump": True, "cluster": 4}, {"close": True}], d,
+                    answerNo=["are not saved: the session"])
+        pr = step(rep, "tracePress")
+        dump = step(rep, "dump").get("dump", {})
+        check(rep.get("rc") in (0, 1) and dump.get("working", {}).get("fold") is True
+              and len(dump.get("cluster", {}).get("times", [])) > 0 and step(rep, "close").get("closed") is True,
+              "a real Shift+right-click, accepted and answered Yes: the spikes are added and Klusters goes on "
+              "(the reopen closed the view the click came from)",
+              f"rc {rep.get('rc')}; press {pr.get('dialogs') or pr.get('error')} x={pr.get('x')}; "
+              + rep.get("stderr", "")[-400:])
 
     print("FAILED: %d" % len(FAILED) if FAILED else "all checks passed")
     return 1 if FAILED else 0

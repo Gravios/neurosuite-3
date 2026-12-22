@@ -2814,6 +2814,17 @@ long TraceView::recordingSampleOf(int sampleIndex) const
     return windowStart + static_cast<long>(sampleIndex);
 }
 
+int TraceView::viewportXOfSample(long recordingSample)
+{
+    const int y = height() / 2;
+    for (int x = 0; x < width(); ++x) {
+        const TraceClickGeometry g = resolveClickGeometry(QPoint(x, y));
+        const int threshold = multiColumns ? (X0 + g.groupIndex * Xshift) : 0;
+        if (g.x >= threshold && recordingSampleOf(g.sampleIndex) >= recordingSample) return x;
+    }
+    return -1;
+}
+
 void TraceView::traceTemplatePursuit(QMouseEvent* event)
 {
     // As the spike pick: the click's sample, only in the trace area (not the id/gain legend).

@@ -2266,7 +2266,12 @@ void KlustersView::connectTraceWidget(TraceWidget* view){
     connect(this, &KlustersView::decreaseAllAmplitude, view, &TraceWidget::decreaseAllChannelsAmplitude);
     connect(view, &TraceWidget::updateStartAndDuration, this, &KlustersView::setStartAndDuration);
     connect(view, &TraceWidget::selectClusterFromTrace, this, &KlustersView::onTraceClusterActivated);
-    connect(view, &TraceWidget::templatePursuitAt, this, [this](long sample) { mainWindow.templatePursuitAt(sample); });
+    // Queued: Template Pursuit reopens the document when it adds spikes, which deletes this view
+    // and the trace view the click came from -- run inside their mouse handler, the press would
+    // return into deleted widgets (a crash in Qt's event delivery).
+    connect(view, &TraceWidget::templatePursuitAt, this, [app = &mainWindow](long sample) {
+        QTimer::singleShot(0, app, [app, sample]() { app->templatePursuitAt(sample); });
+    });
     connect(this, &KlustersView::showLabels, view, &TraceWidget::showLabels);
     connect(this,&KlustersView::nextCluster,traceWidget,&TraceWidget::showNextCluster);
     connect(this,&KlustersView::previousCluster,traceWidget,&TraceWidget::showPreviousCluster);

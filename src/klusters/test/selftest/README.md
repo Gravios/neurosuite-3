@@ -147,7 +147,9 @@ seven cases -- `configWrite`, with `"dialog"` / `"defaults"` to pass through Pre
 0.70, the old default, becomes 0.10 once), `test_pref_keyboard.py` (Preferences from the keyboard,
 its two levels -- `prefKeys`, a list of key names sent to the dialog one by one),
 `test_template_pursuit.py` (Template Pursuit from a spike no row holds -- the `templatePursuit`
-step, with `"apply"` the new cluster added; `tracePress`, a real press in the trace view: the
+step, with `"apply"` the new cluster added; `tracePress`, a real press in the trace view, delivered
+through the top-level window as the window system delivers it, at a sample, answered to its end
+with `"accept"`: the
 missing spikes of the clicked unit found and none of the other's, a click on noise refused, the
 backup, the Save that puts the rows into the session's own files and every stage's `.clu` and
 `.eap`, and the close without saving that leaves every file as it was).

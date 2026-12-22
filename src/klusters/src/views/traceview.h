@@ -139,6 +139,10 @@ public:
    */
     void displayTimeFrame(long start,long timeFrameWidth);
 
+    /** The viewport x (at half the height) whose click names the recording-unit sample
+     *  @p recordingSample, or -1 when the window does not show it (the self-test's real clicks). */
+    int viewportXOfSample(long recordingSample);
+
     /**
   * Updates the list of channels shown with @p channelsToShow.
   * @param channelsToShow new list of channels to be shown.
