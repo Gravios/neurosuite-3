@@ -1265,8 +1265,9 @@ KlustersDoc::ResidualSpikes KlustersDoc::alignedResidualSpikes(const QList<int>&
 // search is repeated, so that it becomes the unit's rather than the one noisy spike's.  The
 // first round, whose template is the one spike, takes a looser correlation
 // (`seedCorrelation`); the next ones the one asked for, and so do the matches kept.  The matches that are rows already (within kTwin) are
-// counted per cluster -- they say whose spike it may be -- and the others are made ready to be
-// rows: cut in every method the recording can be cut in, projected in every space with a basis.
+// counted per cluster -- they say whose spike it may be.  Of the others, those with another
+// spike in their window (a row of any cluster, or another match: `collision`) are left out --
+// their records would be two spikes' -- and the rest are made ready to be rows: cut in every method the recording can be cut in, projected in every space with a basis.
 namespace {
 constexpr int    kPursuitAlign   = 8;        ///< samples either side of the click the seed's peak is looked for
 constexpr qint64 kPursuitBlock   = 1 << 18;  ///< samples read at a time
@@ -1283,6 +1284,16 @@ double correlation(const double* a, const double* b, const std::vector<std::size
     return (aa > 0.0 && nb > 0.0) ? ab / std::sqrt(aa * nb) : 0.0;
 }
 } // namespace
+
+int KlustersDoc::pursuitCollisionReach() const
+{
+    if (!clusteringData) return 0;
+    SpikeCutSpec raw;
+    QString cutLog;
+    QTextStream log(&cutLog);
+    spikeCutSpecFor(QStringLiteral("standard"), nullptr, raw, log);
+    return std::max(raw.window.peakSample, raw.window.nSamp - 1 - raw.window.peakSample);
+}
 
 KlustersDoc::PursuitResult KlustersDoc::pursueTemplate(const PursuitOptions& o, const QStringList& spkMethods)
 {
@@ -1529,6 +1540,20 @@ KlustersDoc::PursuitResult KlustersDoc::pursueTemplate(const PursuitOptions& o, 
         const long long row = residualtwins::nearestRow(allRows, m.time, kTwin, -1);
         if (row >= 0) { ++P.rows; ++P.rowsByCluster[clu[static_cast<std::size_t>(row)]]; continue; }
         fresh.push_back(m);
+    }
+    // a collision: another spike within reach -- a row, of any cluster, or another match (both go)
+    P.collision = o.collision < 0 ? std::max(peak, nSamp - 1 - peak) : o.collision;
+    if (P.collision > 0) {
+        std::vector<Match> alone;
+        for (std::size_t j = 0; j < fresh.size(); ++j) {           // fresh is in time order
+            const qint64 t = fresh[j].time;
+            const bool hit = residualtwins::nearestRow(allRows, t, P.collision, -1) >= 0
+                             || (j > 0 && t - fresh[j - 1].time <= P.collision)
+                             || (j + 1 < fresh.size() && fresh[j + 1].time - t <= P.collision);
+            if (hit) ++P.collided;
+            else alone.push_back(fresh[j]);
+        }
+        fresh.swap(alone);
     }
     P.matches = static_cast<qint64>(matches.size());
     if (static_cast<qint64>(fresh.size()) > o.maxSpikes) {

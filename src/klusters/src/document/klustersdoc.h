@@ -2352,6 +2352,8 @@ public:
         double maxScale = 1.6;
         double detect = 0.5;           ///< a candidate: an extremum of the template's sign on its peak channel this deep, of the template's
         int    rounds = 3;             ///< match, the template the median of the matches, again; stops early when nothing changes
+        qint64 collision = -1;         ///< a match with another spike (a row of any cluster, or another match) within this many
+                                       ///< samples is a collision, left out; 0: kept; < 0: the window (pursuitCollisionReach())
         qint64 maxSpikes = 20000;      ///< spikes made at most (the best by correlation)
         /** Called now and then with (done, total) samples; false stops the search. */
         std::function<bool(qint64, qint64)> progress;
@@ -2374,7 +2376,9 @@ public:
         qint64  matches = 0;           ///< ... that match the template
         qint64  rows = 0;              ///< ... that are rows already (within 0.3 ms)
         QMap<int, qint64> rowsByCluster;   ///< those rows, per cluster
-        qint64  added = 0;             ///< matches that are no row: the spikes made
+        qint64  collision = 0;         ///< the distance used (samples; 0: collisions kept)
+        qint64  collided = 0;          ///< matches that are no row, left out: another spike within that distance
+        qint64  added = 0;             ///< matches that are no row (nor a collision): the spikes made
         qint64  dropped = 0;           ///< ... beyond maxSpikes, left out
         double  medianCorrelation = 0.0;   ///< of the spikes made
         double  templateDrift = 1.0;   ///< the last template's correlation with the seed's window
@@ -2384,10 +2388,13 @@ public:
     /** Template Pursuit: the window of the recording at @p o.seed is the template; every
      *  extremum of its sign on its peak channel in the span that is deep enough is cut and
      *  compared with it on the template's channels (looser in the first round), the template
-     *  becomes the median of the matches, and that is repeated.  The matches that are no row (within 0.3 ms) are made
-     *  ready to be rows of one new cluster, in every method of @p spkMethods the recording
+     *  becomes the median of the matches, and that is repeated.  The matches that are no row
+     *  (within 0.3 ms) and have no other spike in their window (@c collision) are made ready to be rows of one new cluster, in every method of @p spkMethods the recording
      *  can be cut in and every feature space with a basis.  Changes nothing. */
     PursuitResult pursueTemplate(const PursuitOptions& o, const QStringList& spkMethods);
+    /** The distance (samples) within which another spike's peak is in a spike's window: the
+     *  longer of its two sides of the peak. */
+    int pursuitCollisionReach() const;
     /** What rebuildExtendedRecords() found (and wrote). */
     struct ExtendedRebuild {
         bool        ok = false;

@@ -1296,7 +1296,7 @@ bool KlustersApp::selfTestRunStep(const QJsonObject& step, QJsonObject& result)
     if (step.contains(QStringLiteral("templatePursuit"))) {
         // {"templatePursuit": {"time": sample, "from": sample, "to": sample, "minCorrelation",
         // "seedCorrelation", "channelFraction", "minScale",
-        // "maxScale", "detect", "rounds", "maxSpikes", "apply": bool}}: Template Pursuit as a
+        // "maxScale", "detect", "rounds", "collision", "maxSpikes", "apply": bool}}: Template Pursuit as a
         // Shift+right-click at `time` starts it, without its dialogs -- what was found, and with
         // "apply" the new cluster added in the working stage, the group's files backed up first
         // (runTemplatePursuit; "working": the working stage, with its "backup").
@@ -1312,6 +1312,7 @@ bool KlustersApp::selfTestRunStep(const QJsonObject& step, QJsonObject& result)
         opt.maxScale = o.value(QStringLiteral("maxScale")).toDouble(opt.maxScale);
         opt.detect = o.value(QStringLiteral("detect")).toDouble(opt.detect);
         opt.rounds = o.value(QStringLiteral("rounds")).toInt(opt.rounds);
+        opt.collision = static_cast<qint64>(o.value(QStringLiteral("collision")).toDouble(static_cast<double>(opt.collision)));
         opt.maxSpikes = static_cast<qint64>(o.value(QStringLiteral("maxSpikes")).toDouble(static_cast<double>(opt.maxSpikes)));
         KlustersDoc::PursuitResult P;
         QString summary;
@@ -1339,6 +1340,8 @@ bool KlustersApp::selfTestRunStep(const QJsonObject& step, QJsonObject& result)
         for (auto it = P.rowsByCluster.constBegin(); it != P.rowsByCluster.constEnd(); ++it)
             byCluster.insert(QString::number(it.key()), static_cast<double>(it.value()));
         result.insert(QStringLiteral("rowsByCluster"), byCluster);
+        result.insert(QStringLiteral("collision"), static_cast<double>(P.collision));
+        result.insert(QStringLiteral("collided"), static_cast<double>(P.collided));
         result.insert(QStringLiteral("added"), static_cast<double>(P.added));
         result.insert(QStringLiteral("dropped"), static_cast<double>(P.dropped));
         result.insert(QStringLiteral("medianCorrelation"), P.medianCorrelation);

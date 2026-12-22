@@ -123,6 +123,14 @@ void KlustersApp::templatePursuitAt(long recordingSample)
     depth->setValue(settings.value(QStringLiteral("detect"), 0.5).toDouble());
     depth->setToolTip(tr("A candidate: a peak of the template's sign on its peak channel at least this part of the template's."));
     form->addRow(tr("Candidate depth"), depth);
+    auto* apart = new QDoubleSpinBox;
+    const double reachMs = 1000.0 * doc->pursuitCollisionReach() / rate;
+    apart->setRange(0.0, 10.0); apart->setSingleStep(0.1); apart->setDecimals(2); apart->setSuffix(tr(" ms"));
+    apart->setSpecialValueText(tr("off (collisions added too)"));
+    apart->setValue(settings.value(QStringLiteral("collisionMs"), reachMs).toDouble());
+    apart->setToolTip(tr("A match with another spike this near -- a row of any cluster, or another match -- is a collision and "
+                         "is left out.  The window reaches %1 ms from the peak.  0: they are added too.").arg(reachMs, 0, 'f', 2));
+    form->addRow(tr("No other spike within"), apart);
     auto* rounds = new QSpinBox;
     rounds->setRange(1, 10);
     rounds->setValue(settings.value(QStringLiteral("rounds"), 3).toInt());
@@ -141,6 +149,7 @@ void KlustersApp::templatePursuitAt(long recordingSample)
     settings.setValue(QStringLiteral("maxScale"), hi->value());
     settings.setValue(QStringLiteral("detect"), depth->value());
     settings.setValue(QStringLiteral("rounds"), rounds->value());
+    settings.setValue(QStringLiteral("collisionMs"), apart->value());
 
     KlustersDoc::PursuitOptions o;
     o.seed = recordingSample;
@@ -157,6 +166,7 @@ void KlustersApp::templatePursuitAt(long recordingSample)
     o.maxScale = std::max(hi->value(), lo->value());
     o.detect = depth->value();
     o.rounds = rounds->value();
+    o.collision = qRound64(apart->value() * rate / 1000.0);
     QProgressDialog progress(tr("Looking for spikes like the one clicked…"), tr("Cancel"), 0, 1000, this);
     progress.setWindowTitle(title);
     progress.setWindowModality(Qt::WindowModal);
@@ -200,13 +210,15 @@ bool KlustersApp::runTemplatePursuit(const KlustersDoc::PursuitOptions& options,
     const double rate = doc->getSamplingRate() > 0 ? doc->getSamplingRate() : 1.0;
     QStringList channelNames;
     for (const int c : P.channels) channelNames << QString::number(c);
-    const QString found = tr("%1 round(s) over %2 s, on channel(s) %9: %3 of %4 candidate(s) match the template (median "
+    QString found = tr("%1 round(s) over %2 s, on channel(s) %9: %3 of %4 candidate(s) match the template (median "
                              "correlation of the new ones %5; the last template against the spike clicked: %6).  Rows "
                              "already: %7%8.")
                               .arg(P.rounds).arg((P.to - P.from) / rate, 0, 'f', 1).arg(P.matches).arg(P.candidates)
                               .arg(P.medianCorrelation, 0, 'f', 3).arg(P.templateDrift, 0, 'f', 3).arg(P.rows)
                               .arg(P.rows > 0 ? tr(" (%1)").arg(rowsText(P.rowsByCluster)) : QString())
                               .arg(channelNames.join(QStringLiteral(", ")));
+    if (P.collided > 0)
+        found += tr("  Left out as collisions (another spike within %1 ms): %2.").arg(1000.0 * P.collision / rate, 0, 'f', 2).arg(P.collided);
     if (P.added == 0) {
         summary = tr("Template pursuit: nothing to add.  %1").arg(found);
         return false;

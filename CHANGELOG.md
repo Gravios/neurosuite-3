@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-22 | [Klusters: Template Pursuit leaves collisions out](#2026-12-22--klusters-template-pursuit-leaves-collisions-out) |
 | 2026-12-22 | [Klusters: the trace view draws every detected spike in grey](#2026-12-22--klusters-the-trace-view-draws-every-detected-spike-in-grey) |
 | 2026-12-22 | [Klusters: Template Pursuit compares on the template's channels, looser in its first round](#2026-12-22--klusters-template-pursuit-compares-on-the-templates-channels-looser-in-its-first-round) |
 | 2026-12-22 | [Klusters: no crash when Template Pursuit's spikes are added from a click](#2026-12-22--klusters-no-crash-when-template-pursuits-spikes-are-added-from-a-click) |
@@ -740,6 +741,22 @@ Each entry is folded — click **Details** to expand it. Newest first.
   Windows' *Update* runs `git submodule update --init` after `git pull`.
 - **Changed:** ruff and test_docs leave `external/` alone.
 - **Tests:** test_cli_lexicon (cli-lexicon 0.7.0 from the submodule: no error), test_docs, lint.sh.
+
+## 2026-12-22 — Klusters: Template Pursuit leaves collisions out
+
+- **Before:** a match more than 6 samples from every row was added even with another spike in its
+  window, when it still passed the correlation and size limits; its record then held both spikes.
+- **Now:** a match that is no row, with another spike (a row of any cluster, or another match) within
+  *No other spike within* of its peak, is left out and counted in the confirmation. Default: the
+  longer side of the window; 0: off. Collisions are the pipeline's to resolve. A neighbor that no row
+  holds and that does not match the template is not seen.
+- **Code:** `PursuitOptions::collision`, `PursuitResult::collision` / `collided`,
+  `KlustersDoc::pursuitCollisionReach`; self-test option `collision`; setting
+  `templatePursuit/collisionMs`.
+- **Tests:** selftest `test_template_pursuit`: unit-2 spikes put 10 samples after detected ones, and
+  in pairs 10 samples apart: by default none is added, exactly the matches with another spike in the
+  window are left out, and the lone missing spikes are still found; NEGATIVE CONTROL: with the rule off
+  both kinds are added.
 
 ## 2026-12-22 — Klusters: the trace view draws every detected spike in grey
 

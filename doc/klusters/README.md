@@ -1711,7 +1711,13 @@ Preferences → Input). Save first: the new rows are written from the files on d
   samples) and of which clusters — they say whose spike it may be: mostly one cluster's, it is
   that unit's missing spikes, or that unit itself — and how far the last template moved from
   the spike clicked (its correlation with it).
-- **One new cluster.** The matches that are no row (at most 20000, the best by correlation)
+- **Collisions are left out.** A match that is no row but has another spike within *No other
+  spike within* of its peak -- a row of any cluster (0 and 1 too), or another match (then both) --
+  is not added: its record would hold two spikes. The default is what the window reaches from the
+  peak (its longer side), so that no such spike's peak is in it; 0 adds them too. The confirmation
+  says how many were left out. An overlapping spike that no row holds and that does not match the
+  template is not seen by this: only the correlation and the size limits stand against it.
+- **One new cluster.** The other matches that are no row (at most 20000, the best by correlation)
   become rows of ONE new cluster, as [Add Residual Spikes](#adding-the-residual-spikes) adds
   them: in a working stage opened with the displays kept, each row cut from the recording at
   its time in every `.spk` method that can be cut there, with a row in every feature space that

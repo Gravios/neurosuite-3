@@ -24,6 +24,9 @@ row holds them.
     on the template's channels (channel 3, where the unit is small, left out) and at 0.75 in the
     first round, a quarter or more of the missing spikes are found, nothing else, with the unit's
     rows among the matches;
+  - collisions: a unit-2 spike put 10 samples after a detected unit-3 spike, and pairs of them 10
+    samples apart in the noise: none is added (counted as left out), the lone missing spikes all
+    still are; NEGATIVE CONTROL: with the rule off (collision 0) they are;
   - a real Shift+right press in a trace view opens Template Pursuit's dialog; NEGATIVE CONTROL: a
     Shift+left press there does not; one on a missing spike, accepted and answered Yes, adds the
     spikes and Klusters goes on (the reopen closes the view the click came from);
@@ -285,6 +288,42 @@ def main():
                   str({k: new_.get(k) for k in ("rounds", "channels", "matches", "rowsByCluster", "added", "templateDrift")}))
         else:
             check(False, "noisy: the two searches ran", rep.get("stderr", "")[-600:])
+
+    # ── collisions: spikes on top of another are left out, the lone ones kept ──
+    with tempfile.TemporaryDirectory() as d:
+        base, missing, kept, allt = build(d)
+        fil = np.fromfile(f"{base}.fil", np.int16).reshape(-1, S.NTOT).astype(float)
+        wave = S.template(0, S.NSAMP, 1).T                # unit 2's, [sample][channel], its peak at PEAK - 1
+        alone = [int(t) for t in kept[3] if (np.abs(allt - t) < 80).sum() == 1][5:25]
+        gap = np.flatnonzero(np.diff(allt) > 600)[5:15]
+        pairs = [int(allt[g]) + 300 + k for g in gap for k in (0, 10)]
+        on_row = [t + 10 for t in alone]
+        for t in on_row + pairs:
+            fil[t - S.PEAK + 1:t - S.PEAK + 1 + S.NSAMP, S.CHANS] += wave
+        np.clip(fil, -32768, 32767).astype(np.int16).tofile(f"{base}.fil")
+        put = np.sort(np.array(on_row + pairs))
+        lone = np.array([t for t in missing[2] if (np.abs(allt - t) <= 40).sum() == 1])
+        seed = {"time": int(lone[10]), "minCorrelation": 0.6, "seedCorrelation": 0.6, "minScale": 0.5}
+        rep = R.run(klusters, f"{base}.clu.standard.1",
+                    [{"templatePursuit": {**seed, "collision": 0}}, {"templatePursuit": seed}], d)
+        res = [x for x in rep.get("results", []) if "templatePursuit" in x.get("step", {})]
+        if len(res) == 2:
+            off, on = res
+            t0, t1 = (np.sort(np.array(x.get("times", []), np.int64)) for x in res)
+            r = np.sort(np.fromfile(f"{base}.res.standard.1", np.int64))
+            check(near(np.array(on_row), t0).sum() >= 10 and near(np.array(pairs), t0).sum() >= 10 and off.get("collided") == 0,
+                  "NEGATIVE CONTROL, collisions: with the rule off, spikes on a detected one and pairs of missed ones are added",
+                  f"{near(np.array(on_row), t0).sum()}/{len(on_row)} on rows, {near(np.array(pairs), t0).sum()}/{len(pairs)} in pairs")
+            reach = on.get("collision", 0)
+            check(reach == max(S.PEAK - 1, S.NSAMP - S.PEAK) and not near(put, t1).any()
+                  and on.get("collided") == len(t0) - len(t1) > 0
+                  and np.array_equal(t1, [t for t in t0 if np.abs(r - t).min() > reach and (np.abs(t0 - t) <= reach).sum() == 1]),
+                  "collisions: by default none of them is; exactly the matches with another spike in the window are left out",
+                  str({k: on.get(k) for k in ("collision", "collided", "added", "matches", "rows")}) + f" {near(put, t1).sum()} of them added")
+            check(near(lone, t1).mean() >= 0.95, f"collisions: {near(lone, t1).mean():.1%} of the {len(lone)} lone missing spikes "
+                  "still found (>= 95 %)")
+        else:
+            check(False, "collisions: the two searches ran", rep.get("stderr", "")[-600:])
 
     print("FAILED: %d" % len(FAILED) if FAILED else "all checks passed")
     return 1 if FAILED else 0
