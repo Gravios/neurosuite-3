@@ -38,6 +38,9 @@
 
 //include files for c/c++ libraries
 #include <math.h>
+#include <vector>
+#include <QHash>
+#include <QJsonObject>
 
 // forward declaration of the Neuroscope classes
 class ChannelColors;
@@ -142,6 +145,11 @@ public:
     /** The viewport x (at half the height) whose click names the recording-unit sample
      *  @p recordingSample, or -1 when the window does not show it (the self-test's real clicks). */
     int viewportXOfSample(long recordingSample);
+
+    /** The self-test's look at a drawn spike: at viewport column @p x, how many pixels have the
+     *  detected spikes' grey for channel @p channelId's trace colour, how many the trace's own colour
+     *  (as drawn, grey-scaled), and the detected spikes in the window. */
+    QJsonObject detectedSpikeProbe(int x, int channelId);
 
     /**
   * Updates the list of channels shown with @p channelsToShow.
@@ -1056,6 +1064,26 @@ private:
 
     /*Number of samples after the sample of the peak are contained in the waveform of a spike.*/
     int nbSamplesAfter;
+
+    /** Detected spikes: every spike of every cluster in the window, per cluster file (the
+     *  provider's name), as indices from the window's start -- drawn over the trace in a grey
+     *  between the trace's colour and the background's, so that the spikes no row holds keep the
+     *  trace's own colour and stand out.  The shown clusters' spikes are drawn in their colour on
+     *  top, as before. */
+    QHash<QString, std::vector<long>> detectedSpikes;
+    /** Takes the detected spikes of the window from the cluster providers. */
+    void refreshDetectedSpikes();
+    /** The grey a detected spike is drawn in over a trace of colour @p trace: half way to the
+     *  background, as grey -- darker than the trace on a dark background, lighter on a light one. */
+    QColor detectedSpikeColor(const QColor& trace) const;
+    /** The detected spikes of @p channelId's cluster file, or nullptr. */
+    const std::vector<long>* detectedOf(int channelId) const;
+    /** Draws the detected spikes over a full-rate @p trace (point i - 1 is the window's sample i)
+     *  with the painter's pen width, in detectedSpikeColor of the pen's colour. */
+    void drawDetectedOnTrace(QPainter& painter, const QPolygon& trace, int channelId);
+    /** The same over a down-sampled trace, drawn as drawTrace draws it (a column per pixel,
+     *  the first at @p X). */
+    void drawDetectedColumns(QPainter& painter, int limit, int basePosition, int X, int channelId, int nbSamplesToDraw);
 
     /*True if the view is currently been printed, false otherwise.**/
     bool printState;

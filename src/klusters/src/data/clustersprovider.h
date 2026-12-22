@@ -29,6 +29,8 @@
 
 #include <QList>
 
+#include <vector>
+
 
 /**
   *@author Lynn Hazan
@@ -86,6 +88,11 @@ public:
 
     /**Sets the list of cluster Ids to be used when providing data.*/
     void setClusterIdList(QList<int>* list){clusterIds = list;}
+
+    /** The times of every spike, of every cluster, between @p startTime and @p endTime (ms), as
+     *  indices from the window's start (the convention of the data requestData emits), ascending:
+     *  what the trace view draws as detected (TraceView::refreshDetectedSpikes). */
+    std::vector<long> allSpikeIndices(long startTime, long endTime, long startTimeInRecordingUnits);
 
 
     /**Returns the name of the provider which is the cluster file number.

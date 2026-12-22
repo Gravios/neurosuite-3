@@ -839,6 +839,13 @@ See [Template library](#template-library).
 
 Shows raw or high-pass filtered signal (`session.dat` or `session.fil`). Spike timestamps from the current electrode group are overlaid as colored tick marks.
 
+**Detected spikes are grey.** Every spike a row holds, of any cluster, shown or not, is drawn
+over the trace (from the samples before its peak to those after it, as the cluster's waveforms
+are) in a grey half way between the trace's colour and the background: darker than the trace on
+a dark background, lighter on a light one. A shown cluster's spikes are drawn in its colour on
+top, as before. So a spike that keeps the trace's own colour is one no row holds: a spike the
+detector missed, for [Template Pursuit](#template-pursuit).
+
 - Navigate with the start / duration fields in the Parameters toolbar.
 - **View → Traces → Next Spike** (`Ctrl+Shift+Right`) and **Previous Spike** (`Ctrl+Shift+Left`) scroll the trace to the next or previous spike of the selected clusters.
 - **View → Traces → Increase / Decrease Channel Amplitudes** (`Ctrl+Shift+I` / `Ctrl+Shift+D`) scale the selected channels.

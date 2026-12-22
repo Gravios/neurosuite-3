@@ -146,7 +146,9 @@ seven cases -- `configWrite`, with `"dialog"` / `"defaults"` to pass through Pre
 `settings.golden.json`; `--update` rewrites it), `test_realign_threshold_migration.py` (a stored
 0.70, the old default, becomes 0.10 once), `test_pref_keyboard.py` (Preferences from the keyboard,
 its two levels -- `prefKeys`, a list of key names sent to the dialog one by one),
-`test_template_pursuit.py` (Template Pursuit from a spike no row holds -- the `templatePursuit`
+`test_trace_detected_spikes.py` (every detected spike drawn grey in the trace view, a missing
+one in the trace's colour, on a dark and a white background -- `traceProbe`, the pixels of a few
+columns), `test_template_pursuit.py` (Template Pursuit from a spike no row holds -- the `templatePursuit`
 step, with `"apply"` the new cluster added; `tracePress`, a real press in the trace view, delivered
 through the top-level window as the window system delivers it, at a sample, answered to its end
 with `"accept"`: the

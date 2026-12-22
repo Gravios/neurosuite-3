@@ -110,6 +110,7 @@
  *        {"close": true}                 File > Close (its question answered by "answerNo" / "answerYes" or the default)
  *        {"templatePursuit": {...}}      Template Pursuit from a sample, without dialogs ("apply": added)
  *        {"tracePress": {...}}           a real press in the trace view ("dialogs": what it opened)
+ *        {"traceProbe": {...}}           the trace view's pixels at samples: detected grey, trace colour
  *        {"open": "<path.clu>"}          File > Open, with no document open
  *        {"guiState": {...}}             arrange displays ("newDisplay", "addView", "dims", "label",
  *                                        "current") and report what a reload keeps
@@ -726,6 +727,32 @@ bool KlustersApp::selfTestRunStep(const QJsonObject& step, QJsonObject& result)
             slotRecommendationActivated(ids);
         }
         result.insert(QStringLiteral("consideredDwell"), doc->consideredMinDwell());
+        return true;
+    }
+    if (step.contains(QStringLiteral("traceProbe"))) {
+        // {"traceProbe": {"window": [startMs, durationMs], "samples": [n, ...], "channel": c}}: the trace
+        // view drawn, then at the column of each recording sample, the pixels of the detected spikes'
+        // grey and of the trace's own colour on channel c's trace (TraceView::detectedSpikeProbe).
+        TraceView* tv = nullptr;
+        if (KlustersView* v = activeView())
+            for (TraceView* t : v->findChildren<TraceView*>()) if (t->isVisible() || !tv) tv = t;
+        if (!tv) { result.insert(QStringLiteral("error"), QStringLiteral("no trace view")); return false; }
+        const QJsonObject o = step.value(QStringLiteral("traceProbe")).toObject();
+        const QJsonArray win = o.value(QStringLiteral("window")).toArray();
+        if (win.size() == 2)
+            for (TraceWidget* tw : activeView()->findChildren<TraceWidget*>())
+                tw->slotSetStartAndDuration(static_cast<long>(win.at(0).toDouble()), static_cast<long>(win.at(1).toDouble()));
+        QElapsedTimer t; t.start();
+        while (t.elapsed() < 1500) { QApplication::processEvents(QEventLoop::AllEvents, 50); QThread::msleep(10); }
+        QJsonArray probes;
+        for (const QJsonValue& v : o.value(QStringLiteral("samples")).toArray()) {
+            const int x = tv->viewportXOfSample(static_cast<long>(v.toDouble()));
+            QJsonObject p = x >= 0 ? tv->detectedSpikeProbe(x, o.value(QStringLiteral("channel")).toInt(0)) : QJsonObject();
+            p.insert(QStringLiteral("sample"), v.toDouble());
+            p.insert(QStringLiteral("x"), x);
+            probes.append(p);
+        }
+        result.insert(QStringLiteral("probes"), probes);
         return true;
     }
     if (step.contains(QStringLiteral("tracePress"))) {

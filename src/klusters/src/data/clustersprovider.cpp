@@ -76,6 +76,23 @@ void ClustersProvider::requestData(long startTime,long endTime,QObject* initiato
     retrieveData(startTime,endTime,initiator,startTimeInRecordingUnits);
 }
 
+std::vector<long> ClustersProvider::allSpikeIndices(long startTime, long endTime, long startTimeInRecordingUnits){
+    syncWithFeatureSpace();
+    std::vector<long> out;
+    const dataType start = startTimeInRecordingUnits != 0 ? startTimeInRecordingUnits
+                                                          : static_cast<dataType>(startTime * samplingRate / 1000.0);
+    const dataType end = std::min(static_cast<dataType>(endTime * samplingRate / 1000.0), fileMaxTime);
+    if (start > fileMaxTime) return out;
+    // every row of the feature table: its time is its last column (a row of no cluster is none)
+    const dataType n = clusteringData.totalNbOfSpikes();
+    for (dataType row = 1; row <= n; ++row) {
+        const dataType time = static_cast<dataType>(clusteringData.features(row, nbOfDimensions));
+        if (time >= start && time <= end) out.push_back(static_cast<long>(time - start));
+    }
+    std::sort(out.begin(), out.end());
+    return out;
+}
+
 void ClustersProvider::retrieveData(long startTime,long endTime,QObject* initiator,long startTimeInRecordingUnits){
     syncWithFeatureSpace();
     SortableTable data;

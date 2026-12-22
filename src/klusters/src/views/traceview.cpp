@@ -18,6 +18,9 @@
 
 //include files for the application
 #include "traceview.h"
+
+#include <QImage>
+#include <QJsonObject>
 #include <klustersshared/channelcolors.h>
 #include "input/bindingregistry.h"   // registerInput: the primary-press trigger (seam)
 #include <QScopedValueRollback>       // re-entrancy guard for the MEASURE press (traceMeasurePress)
@@ -199,6 +202,7 @@ void TraceView::dataAvailable(Array<dataType>& newData,QObject* initiator){
 
     this->data = newData;
     dataReady = true;
+    refreshDetectedSpikes();
 
     updateWindow();
 
@@ -268,6 +272,7 @@ void TraceView::dataAvailable(Array<dataType>& newData,QObject* initiator,QStrin
     ClusterData* clusterData = clustersData[providerName];
     clusterData->setStatus(true);
     clusterData->setData(newData);
+    refreshDetectedSpikes();                                   // the rows may have moved (a realign)
 
     //The following code was done in case of threads, without thread the trace data arrive always last
     bool ready = false;
@@ -1036,6 +1041,12 @@ void TraceView::updateWindow(){
 
 
 void TraceView::drawTrace(QPainter& painter,int limit,int basePosition,int X,int channelId,int nbSamplesToDraw,bool mouseMoveEvent){
+    const int firstX = X;
+    // the detected spikes over the trace just drawn -- not over the erasing pass (the background's pen)
+    auto detected = [&]() {
+        if (painter.pen().color() != palette().color(backgroundRole()))
+            drawDetectedColumns(painter, limit, basePosition, firstX, channelId, nbSamplesToDraw);
+    };
     bool areClustersToDraw = false;
     int clusterFileId = 0;
     QString providerName;
@@ -1097,6 +1108,7 @@ void TraceView::drawTrace(QPainter& painter,int limit,int basePosition,int X,int
             }
             X += Xstep;
         }
+        detected();
     }
     else{
         //Array containing 4 lines: sample starting index, abscissa, ordinate min, ordinate max
@@ -1165,6 +1177,7 @@ void TraceView::drawTrace(QPainter& painter,int limit,int basePosition,int X,int
 
             X += Xstep;
         }
+        detected();
 
         //Draw the waveforms on top of the trace
         ItemColors* colors = providerItemColors[providerName];
@@ -1296,6 +1309,7 @@ void TraceView::drawTraces(const QList<int> &channels,bool highlight){
                     pen.setCosmetic(true);
                     painter.setPen(pen);
                     painter.drawPolyline(trace);
+                    drawDetectedOnTrace(painter,trace,*iterator);
                 }
                 else{
                     QPen pen(palette().color(backgroundRole()),2);
@@ -1306,6 +1320,7 @@ void TraceView::drawTraces(const QList<int> &channels,bool highlight){
                     pen.setWidth(1);
                     painter.setPen(pen);
                     painter.drawPolyline(trace);
+                    drawDetectedOnTrace(painter,trace,*iterator);
                 }
             }
             else{
@@ -1325,6 +1340,7 @@ void TraceView::drawTraces(const QList<int> &channels,bool highlight){
                     pen.setCosmetic(true);
                     painter.setPen(pen);
                     painter.drawPolyline(trace);
+                    drawDetectedOnTrace(painter,trace,*iterator);
                 }
                 else{
                     QPen pen(palette().color(backgroundRole()),2);
@@ -1336,6 +1352,7 @@ void TraceView::drawTraces(const QList<int> &channels,bool highlight){
                     pen.setWidth(1);
                     painter.setPen(pen);
                     painter.drawPolyline(trace);
+                    drawDetectedOnTrace(painter,trace,*iterator);
                 }
 
                 //Draw the waveforms on top of the trace
@@ -1588,6 +1605,7 @@ void TraceView::drawTraces(QPainter& painter){
                             x += Xstep;
                         }
                         painter.drawPolyline(trace);
+                        drawDetectedOnTrace(painter,trace,channelId);
                     }
                     else{
                         //Array containing 3 lines: sample index, abscissa and ordinate
@@ -1602,6 +1620,7 @@ void TraceView::drawTraces(QPainter& painter){
                             x += Xstep;
                         }
                         painter.drawPolyline(trace);
+                        drawDetectedOnTrace(painter,trace,channelId);
 
                         //Draw the waveforms on top of the trace
                         ItemColors* colors = providerItemColors[providerName];
@@ -1817,6 +1836,7 @@ void TraceView::drawTraces(QPainter& painter){
                             X += Xstep;
                         }
                         painter.drawPolyline(trace);
+                        drawDetectedOnTrace(painter,trace,channelId);
                     }
                     else{
                         //Array containing 3 lines: sample index, abscissa and ordinate
@@ -1831,6 +1851,7 @@ void TraceView::drawTraces(QPainter& painter){
                             X += Xstep;
                         }
                         painter.drawPolyline(trace);
+                        drawDetectedOnTrace(painter,trace,channelId);
 
                         //Draw the waveforms on top of the trace
                         ItemColors* colors = providerItemColors[providerName];
@@ -2812,6 +2833,113 @@ long TraceView::recordingSampleOf(int sampleIndex) const
             ? startTimeInRecordingUnits
             : static_cast<long>(static_cast<double>(startTime) * rate / 1000.0 + 0.5);
     return windowStart + static_cast<long>(sampleIndex);
+}
+
+void TraceView::refreshDetectedSpikes()
+{
+    detectedSpikes.clear();
+    for (auto it = clusterProviders.constBegin(); it != clusterProviders.constEnd(); ++it)
+        if (auto* p = static_cast<ClustersProvider*>(it.value()))
+            detectedSpikes.insert(it.key(), p->allSpikeIndices(startTime, endTime, startTimeInRecordingUnits));
+}
+
+QColor TraceView::detectedSpikeColor(const QColor& trace) const
+{
+    const QColor bg = palette().color(backgroundRole());
+    const int g = qGray(qRgb((trace.red() + bg.red()) / 2, (trace.green() + bg.green()) / 2, (trace.blue() + bg.blue()) / 2));
+    return QColor(g, g, g);
+}
+
+const std::vector<long>* TraceView::detectedOf(int channelId) const
+{
+    if (clusterProviders.isEmpty() || !channelClusterFiles || !channelClusterFiles->contains(channelId)) return nullptr;
+    const auto it = detectedSpikes.constFind(QString::number((*channelClusterFiles)[channelId]));
+    return it == detectedSpikes.constEnd() || it->empty() ? nullptr : &it.value();
+}
+
+void TraceView::drawDetectedOnTrace(QPainter& painter, const QPolygon& trace, int channelId)
+{
+    const std::vector<long>* spikes = detectedOf(channelId);
+    if (!spikes || trace.isEmpty()) return;
+    const QPen was = painter.pen();
+    QPen pen(detectedSpikeColor(was.color()), was.width());
+    pen.setCosmetic(true);
+    painter.setPen(pen);
+    const long n = trace.size();
+    for (const long index : *spikes) {                         // the window's samples index - before .. index + after
+        const long a = std::max(1L, index - nbSamplesBefore), b = std::min(n, index + nbSamplesAfter);
+        if (b > a) painter.drawPolyline(trace.mid(static_cast<int>(a - 1), static_cast<int>(b - a + 1)));
+    }
+    painter.setPen(was);
+}
+
+void TraceView::drawDetectedColumns(QPainter& painter, int limit, int basePosition, int X, int channelId, int nbSamplesToDraw)
+{
+    const std::vector<long>* spikes = detectedOf(channelId);
+    if (!spikes) return;
+    const int nbSamples = tracesProvider.getNbSamples(startTime, endTime, startTimeInRecordingUnits);
+    // drawTrace's columns: column i (1-based) holds the window's samples first(i) .. last(i)
+    auto first = [&](int i) { return i == 1 ? 1 : static_cast<int>(floor((i - 1) * downSampling + 0.5 + 1)); };
+    auto last = [&](int i) { return qMin(static_cast<int>(floor(i * downSampling + 0.5)), nbSamples); };
+    auto range = [&](int i, long& mn, long& mx) {
+        mn = mx = data(first(i), channelId + 1);
+        for (int k = first(i) + 1; k <= last(i); ++k) { const long v = data(k, channelId + 1); mn = qMin(mn, v); mx = qMax(mx, v); }
+    };
+    const QPen was = painter.pen();
+    QPen pen(detectedSpikeColor(was.color()), was.width());
+    pen.setCosmetic(true);
+    painter.setPen(pen);
+    for (const long index : *spikes) {
+        const long a = std::max(1L, index - nbSamplesBefore), b = std::min(static_cast<long>(nbSamples), index + nbSamplesAfter);
+        if (b < a) continue;
+        int i = qMax(1, static_cast<int>(floor((a - 1) / downSampling)));
+        while (i > 1 && first(i) > a) --i;
+        for (; i <= nbSamplesToDraw && first(i) <= b; ++i) {
+            if (last(i) < a) continue;
+            long mn, mx;
+            range(i, mn, mx);
+            if (i > 1) {                                       // joined to the column before, as drawTrace does
+                long pmn, pmx;
+                range(i - 1, pmn, pmx);
+                if (mn > pmx) mn = pmx;
+                if (mx < pmn) mx = pmn;
+            }
+            const int x = X + (i - 1) * Xstep;
+            const int yMin = basePosition - static_cast<long>(mx * channelFactors[channelId]);
+            const int yMax = basePosition - static_cast<long>(mn * channelFactors[channelId]);
+            if ((yMax - yMin) <= limit) painter.drawPoint(x, yMin);
+            else painter.drawLine(x, yMin, x, yMax);
+        }
+    }
+    painter.setPen(was);
+}
+
+QJsonObject TraceView::detectedSpikeProbe(int x, int channelId)
+{
+    QJsonObject o;
+    QColor trace = channelColors->color(channelId);
+    if (greyScaleMode) trace.setHsv(0, 0, qGray(trace.rgb()));
+    const QColor grey = detectedSpikeColor(trace);
+    const QImage img = grab().toImage();
+    int greyPixels = 0, tracePixels = 0;
+    for (int dx = -2; dx <= 2; ++dx) {
+        const int xx = x + dx;
+        if (xx < 0 || xx >= img.width()) continue;
+        for (int y = 0; y < img.height(); ++y) {
+            const QRgb p = img.pixel(xx, y);
+            if (p == grey.rgb()) ++greyPixels;
+            else if (p == trace.rgb()) ++tracePixels;
+        }
+    }
+    long n = 0;
+    for (const auto& v : detectedSpikes) n += static_cast<long>(v.size());
+    o.insert(QStringLiteral("grey"), greyPixels);
+    o.insert(QStringLiteral("trace"), tracePixels);
+    o.insert(QStringLiteral("greyColor"), grey.name());
+    o.insert(QStringLiteral("traceColor"), trace.name());
+    o.insert(QStringLiteral("background"), palette().color(backgroundRole()).name());
+    o.insert(QStringLiteral("detected"), static_cast<double>(n));
+    return o;
 }
 
 int TraceView::viewportXOfSample(long recordingSample)

@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-22 | [Klusters: the trace view draws every detected spike in grey](#2026-12-22--klusters-the-trace-view-draws-every-detected-spike-in-grey) |
 | 2026-12-22 | [Klusters: Template Pursuit compares on the template's channels, looser in its first round](#2026-12-22--klusters-template-pursuit-compares-on-the-templates-channels-looser-in-its-first-round) |
 | 2026-12-22 | [Klusters: no crash when Template Pursuit's spikes are added from a click](#2026-12-22--klusters-no-crash-when-template-pursuits-spikes-are-added-from-a-click) |
 | 2026-12-22 | [Klusters: Template Pursuit's Save puts the spikes in the session's own files, backed up first](#2026-12-22--klusters-template-pursuits-save-puts-the-spikes-in-the-sessions-own-files-backed-up-first) |
@@ -739,6 +740,27 @@ Each entry is folded — click **Details** to expand it. Newest first.
   Windows' *Update* runs `git submodule update --init` after `git pull`.
 - **Changed:** ruff and test_docs leave `external/` alone.
 - **Tests:** test_cli_lexicon (cli-lexicon 0.7.0 from the submodule: no error), test_docs, lint.sh.
+
+## 2026-12-22 — Klusters: the trace view draws every detected spike in grey
+
+- **Before:** the trace view drew the shown clusters' spikes in their colours; every other spike,
+  detected or not, was drawn as the trace, so a spike the detector missed did not stand out.
+- **Now:** every spike a row holds, of any cluster, is drawn over the trace (nbSamplesBefore to
+  nbSamplesAfter around its time) in a grey half way between the trace's colour and the
+  background's: darker than the trace on a dark background, lighter on a light one. The shown
+  clusters' spikes are drawn in their colours on top, as before. A spike in the trace's own colour
+  is one no row holds. Both the down-sampled and the full-rate drawing, in every layout.
+- **Code:** `ClustersProvider::allSpikeIndices` (every row's time in the window);
+  `TraceView::refreshDetectedSpikes` (when the traces or the cluster data arrive),
+  `detectedSpikeColor`, `drawDetectedOnTrace`, `drawDetectedColumns`; self-test step
+  `traceProbe` (`TraceView::detectedSpikeProbe`: the pixels of a column).
+- **Tests:** selftest `test_trace_detected_spikes` (new), on the session of test_template_pursuit
+  in a 40 ms window around a missing spike, no cluster shown: a detected spike's column holds the
+  grey; NEGATIVE CONTROLS: the missing spike's holds none of it (the trace's colour instead), nor
+  does a stretch of noise; on the dark background the grey (#444444) is darker than the trace
+  (#888888), on a white one lighter; with the detected spike's cluster shown its colour covers the
+  grey. Also run: test_template_pursuit, test_hover_spike, test_edit_lock, test_close_many_displays,
+  test_quit_saves_with_displays.
 
 ## 2026-12-22 — Klusters: Template Pursuit compares on the template's channels, looser in its first round
 
