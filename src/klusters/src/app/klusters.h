@@ -660,11 +660,19 @@ public:
      *  makes the rows the target's (finishWorkingStage), a close without saving drops them.
      *  False when nothing was opened (@p summary says why). */
     bool addResidualSpikesInWorkingStage(const KlustersDoc::ResidualSpikes& found, const QString& space,
-                                         QString& summary, QMap<int, int>* newClusters = nullptr);
+                                         QString& summary, QMap<int, int>* newClusters = nullptr,
+                                         const QString& foldBy = QString(), const QString& backup = QString());
+    /** Copies the group's files that a folded Save rewrites or sets aside (every row-indexed file
+     *  of the group, of every stage, with the stages' .clp, .cli, .cur and template marks) into a
+     *  new folder `klusters-backup/<base>.<group>.<date-time>/` beside them.  Refused when the disk
+     *  has not room for them.  The folder, or "" (@p error says why). */
+    QString backupGroupFiles(QString& error);
     /** Template Pursuit (klusters_pursuit.cpp), from Shift+right-click in a trace view: the
      *  spike at @p recordingSample is the template, its options asked, the recording searched
      *  (KlustersDoc::pursueTemplate) and, on confirmation, the matches that are no row added as
-     *  ONE new cluster in a working stage that cannot be saved for now (a close drops it). */
+     *  ONE new cluster in a working stage.  The first add backs the group's files up
+     *  (backupGroupFiles); Save puts the rows in the session's own files (a fold, see
+     *  finishWorkingStage); a close without saving drops them. */
     void templatePursuitAt(long recordingSample);
     /** The search and the add, without dialogs when @p ask is false (the self-test).  @p result
      *  gets what was found; @p newCluster the new cluster's id (0: none).  False when nothing
@@ -676,6 +684,10 @@ public:
      *  as `.stalebkp`; or they are removed (not saved).  A commit that fails leaves both stages
      *  as they were and says so.  @p log gets what was done. */
     void finishWorkingStage(QString* log = nullptr);
+    /** finishWorkingStage of a folded working stage (Template Pursuit's): its rows go into the
+     *  session's own files (klusters_workingstage.cpp says how).  False when the commit failed:
+     *  the files are as they were and the working stage is kept (said, and in @p log). */
+    bool foldWorkingStage(const KlustersDoc::WorkingStage& w, QStringList& done, QString* log);
     /** The working stage's .clu when its install failed at the close: the rows are there, and a
      *  reopen that was to open the target opens it instead (reopenKeepingState). */
     QString workingStageKeptAt;

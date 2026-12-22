@@ -84,6 +84,11 @@ The merged file Klusters builds while the stage is open is
   Sort Spikes by Time (a reorder would move the group's rows under every other
   stage; the added rows are put in time order when they are added), and building
   a super-sampled space.
+- **Template Pursuit** (Klusters) adds its rows in such a working stage too, but its Save
+  *merges* every delta into the group file it adds to: the group's `.res`, `.spk` and `.fet` then
+  hold the added rows, the open stage's `.clu` is the working stage's, every other stage's `.clu`
+  and `.clc` get the rows as `1` and its `.eap` as no class, and no index or delta is left. The
+  group's files are copied to `klusters-backup/` first.
 - **Add Residual Spikes** writes a stage that keeps only its added rows when the
   open stage does too, when it has no rows of its own, or when it is a full copy
   whose group rows are the group's files' rows. It finds the added rows from the

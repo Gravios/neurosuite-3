@@ -845,8 +845,8 @@ Shows raw or high-pass filtered signal (`session.dat` or `session.fil`). Spike t
 - **View → Traces → Show Labels** (`Ctrl+L`): display channel names on the trace view.
 - A click in the Cluster Display (no tool on) scrolls the trace to the nearest spike.
 - **`Shift`+right-click** on a spike no row holds starts [Template Pursuit](#template-pursuit):
-  more spikes like it are looked for in the recording and added as one new cluster (not saved,
-  for now).
+  more spikes like it are looked for in the recording and added as one new cluster; Save puts
+  them in the session's own files, backed up first.
 
 ---
 
@@ -1704,10 +1704,27 @@ Preferences → Input). Save first: the new rows are written from the files on d
   its time in every `.spk` method that can be cut there, with a row in every feature space that
   has a basis (a column the projection does not give is 0; a space without a basis is not
   grown). Nothing is subtracted, so no `.spkx` record is kept.
-- **Not saved, for now.** The title says the spikes cannot be saved. Save and Save As are
-  refused while they are open, and closing asks whether to drop them — and every change made
-  after them; the answer Cancel keeps the session open. Another Template Pursuit from there
-  replaces the working stage. In a working stage of Add Residual Spikes, save that first.
+- **Backed up first.** Before the first of them is added, every file of the group that a Save
+  rewrites or sets aside is copied to a new folder beside the session,
+  `klusters-backup/<base>.<group>.<date-time>/`: every row-indexed file of every stage
+  (`.res`, `.spk`, `.fet`, `.clu`, `.clc`, `.eap`, `.spkx`, `.spkc`, ... and the added-rows
+  index and deltas), with the stages' `.clp`, `.cli`, `.cur` and template marks. Not the
+  `.pca`, `.nst` and the recording, which no Save changes. Refused, with nothing added, when the
+  disk has not room for the copies. Another Template Pursuit before the Save keeps that backup.
+  To go back, copy its files over the session's (and remove the `.pending` working copies).
+- **Saved into the session's own files.** The title says the spikes are not saved. Save puts
+  them in the open stage itself (for an untagged session, the session's own files), in one
+  commit (the journal a save uses): the group's `.res`, every `.spk` and every `.fet` get the
+  new rows among theirs (merged from the working stage's [added rows](../ndmanager-plugins/formats/addedrows.md)),
+  the open stage's `.clu` / `.clc` / `.clp` / `.eap` are the working stage's, and every other
+  stage that reads the group's rows gets them too: in its `.clu` and `.clc` as `1` (unsorted),
+  in its `.eap` as no class. What no longer matches the rows is set aside as `.stalebkp`: the
+  group's `.spk` / `.fet` of a space not cut (a super-sampled one, rebuilt when it is next shown),
+  a stage's `.spkx`, `.spkc`, `.spkr`, `.fetr`, `.col`. A stage with its own `.res` (a full copy)
+  is left as it is; one with an added-rows index of its own no longer opens, and the status says
+  which. The session then reopens on its own files. Closing without saving (No) drops the
+  spikes and leaves every file as it was. In that working stage, Add Residual Spikes is
+  refused (save first).
 
 ### Plugins
 

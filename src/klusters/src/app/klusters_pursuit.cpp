@@ -9,9 +9,11 @@
 
     Adding rows changes every row-indexed file, so -- as Add Residual Spikes
     does -- they go to a working stage beside the open one, opened with the
-    displays kept (addResidualSpikesInWorkingStage).  For now that stage cannot
-    be saved: Save refuses (KlustersDoc::prepareSave), and closing drops it and
-    every change made in it.
+    displays kept (addResidualSpikesInWorkingStage).  Before the first of them
+    is added, the group's files are copied to a backup folder
+    (backupGroupFiles).  Save puts the rows into the session's own files: the
+    group's .res, .spk and .fet, and the open stage's .clu (a fold:
+    KlustersApp::foldWorkingStage).  Closing without saving drops them.
 
     Copyright (C) 2026  neurosuite-3 contributors
     SPDX-License-Identifier: GPL-3.0-or-later
@@ -62,16 +64,14 @@ void KlustersApp::templatePursuitAt(long recordingSample)
         statusBar()->showMessage(tr("Wait for the running job to finish first."), 5000);
         return;
     }
-    if (doc->inWorkingStage() && !doc->workingStageSaveBlocked()) {
+    if (doc->inWorkingStage() && !doc->workingStageFolds()) {
         QMessageBox::information(this, title, tr("The residual spikes added are not saved yet (stage \"%1\").  Save them "
                                                  "first, or close without saving to drop them.").arg(doc->workingStage().target));
         return;
     }
     if (doc->isModified()) {
-        QMessageBox::information(this, title, doc->workingStageSaveBlocked()
-            ? tr("The session has changes made after the last Template Pursuit, which cannot be saved.  Close it "
-                 "(dropping them) to search again.")
-            : tr("The session has changes that are not saved.  The new rows are written from the files on disk: save first."));
+        QMessageBox::information(this, title,
+            tr("The session has changes that are not saved.  The new rows are written from the files on disk: save first."));
         return;
     }
 
@@ -84,6 +84,9 @@ void KlustersApp::templatePursuitAt(long recordingSample)
     const double rate = doc->getSamplingRate() > 0 ? doc->getSamplingRate() : 1.0;
     form->addRow(new QLabel(tr("The spike at %1 s is the template.  The recording is searched for more like it; "
                                "those that are no row become one new cluster.").arg(recordingSample / rate, 0, 'f', 4)));
+    if (!doc->workingStageFolds())
+        form->addRow(new QLabel(tr("Before they are added, the group's files are copied to a backup folder; Save then "
+                                   "writes the new rows into the session's own .res, .spk, .fet and .clu.")));
     auto* span = new QComboBox;
     for (const int m : kSpans) span->addItem(m > 0 ? tr("± %1 min around the click").arg(m) : tr("The whole recording"), m);
     span->setCurrentIndex(std::clamp(settings.value(QStringLiteral("span"), 1).toInt(), 0, span->count() - 1));
@@ -194,8 +197,9 @@ bool KlustersApp::runTemplatePursuit(const KlustersDoc::PursuitOptions& options,
             QMessageBox::Yes | QMessageBox::No, this);
         box.setInformativeText(
             tr("%1%2\n\nEach is the recording's window at its peak (%3), cut in %4 and given a row in every feature "
-               "space with a basis.  The session reopens with them, the displays kept.\n\nThey cannot be saved for now: "
-               "Save is off while they are open, and closing drops them, with every change made after.")
+               "space with a basis.  The session reopens with them, the displays kept.\n\nThe group's files are backed "
+               "up first.  Save writes the new rows into the session's own files (.res, .spk, .fet, .clu, and every "
+               "stage's .clu as unsorted); closing without saving drops them.")
                 .arg(found,
                      P.dropped > 0 ? tr("  %1 more left out (only the best %2 are made).").arg(P.dropped).arg(options.maxSpikes) : QString(),
                      P.found.source, P.found.methods.join(QStringLiteral(", "))));
@@ -203,10 +207,22 @@ bool KlustersApp::runTemplatePursuit(const KlustersDoc::PursuitOptions& options,
         if (box.exec() != QMessageBox::Yes) { summary = tr("Template pursuit: not added.  %1").arg(found); return false; }
     }
     if (ask) QApplication::setOverrideCursor(Qt::WaitCursor);
+    // the first add since the files were last saved: they are copied first
+    QString backup = doc->workingStageFolds() ? doc->workingStage().backup : QString();
+    if (backup.isEmpty()) {
+        QString why;
+        backup = backupGroupFiles(why);
+        if (backup.isEmpty()) {
+            if (ask) QApplication::restoreOverrideCursor();
+            summary = tr("Template pursuit: nothing added, the backup failed (%1).").arg(why);
+            if (ask) QMessageBox::warning(this, title, summary);
+            return false;
+        }
+    }
     QString stage;
     QMap<int, int> made;
     const QString was = doc->url();
-    const bool ok = addResidualSpikesInWorkingStage(P.found, back.method, stage, &made);
+    const bool ok = addResidualSpikesInWorkingStage(P.found, back.method, stage, &made, tr("Template Pursuit"), backup);
     if (ask) QApplication::restoreOverrideCursor();
     if (!doc || doc->url() != was) back.method.clear();          // reopened: the reopen shows the space again
     if (!ok) {
@@ -214,12 +230,10 @@ bool KlustersApp::runTemplatePursuit(const KlustersDoc::PursuitOptions& options,
         if (ask) QMessageBox::warning(this, title, summary);
         return false;
     }
-    doc->blockWorkingStageSave(tr("Template Pursuit"));
-    updateDocumentTitle();
     const int id = made.value(-1);
     if (newCluster) *newCluster = id;
-    summary = tr("Template pursuit: %1 spike(s) added as cluster %2 -- not saved; Save is off for now, closing drops them.  %3")
-                  .arg(P.added).arg(id).arg(found);
+    summary = tr("Template pursuit: %1 spike(s) added as cluster %2 -- not saved: Save writes them into the session's "
+                 "files (backup: %3), closing drops them.  %4").arg(P.added).arg(id).arg(backup, found);
     qInfo().noquote() << "[template pursuit]" << summary;
     return true;
 }

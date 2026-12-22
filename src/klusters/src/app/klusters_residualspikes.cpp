@@ -476,6 +476,12 @@ void KlustersApp::slotAddResidualSpikes()
             tr("The session has changes that are not saved.  The new stage is written from the files on disk: save first."));
         return;
     }
+    if (doc->workingStageFolds()) {                             // Template Pursuit's rows go elsewhere at Save
+        QMessageBox::information(this, tr("Add Residual Spikes as Clusters"),
+            tr("The spikes %1 added are not saved yet: save them first, or close without saving to drop them.")
+                .arg(doc->workingStage().foldBy));
+        return;
+    }
     KlustersView* view = activeView();
     if (!view) return;
     const bool childScope = doc->isChildClusteringActive();

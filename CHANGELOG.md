@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-22 | [Klusters: Template Pursuit's Save puts the spikes in the session's own files, backed up first](#2026-12-22--klusters-template-pursuits-save-puts-the-spikes-in-the-sessions-own-files-backed-up-first) |
 | 2026-12-21 | [Klusters: Template Pursuit, from a spike the detector missed (Shift+right-click in the trace view)](#2026-12-21--klusters-template-pursuit-from-a-spike-the-detector-missed-shiftright-click-in-the-trace-view) |
 | 2026-12-21 | [Klusters: the correlogram Duration is a spin box](#2026-12-21--klusters-the-correlogram-duration-is-a-spin-box) |
 | 2026-12-21 | [Klusters: the waveform view follows a feature-space switch every time](#2026-12-21--klusters-the-waveform-view-follows-a-feature-space-switch-every-time) |
@@ -736,6 +737,35 @@ Each entry is folded — click **Details** to expand it. Newest first.
   Windows' *Update* runs `git submodule update --init` after `git pull`.
 - **Changed:** ruff and test_docs leave `external/` alone.
 - **Tests:** test_cli_lexicon (cli-lexicon 0.7.0 from the submodule: no error), test_docs, lint.sh.
+
+## 2026-12-22 — Klusters: Template Pursuit's Save puts the spikes in the session's own files, backed up first
+
+- **Before:** the spikes Template Pursuit added could not be saved: Save and Save As refused, and
+  a close dropped them.
+- **Now:** before the first of them is added, the group's files that a Save rewrites or sets
+  aside (every row-indexed file of every stage, with the stages' `.clp`, `.cli`, `.cur` and
+  template marks) are copied to `klusters-backup/<base>.<group>.<date-time>/` beside the session;
+  without room for the copies nothing is added. Save then puts the rows in the open stage itself
+  (an untagged session's own files), in one commit: the working stage's added-rows deltas are
+  merged into the group's `.res`, `.spk` and `.fet`, the open stage's `.clu` / `.clc` / `.clp` /
+  `.eap` are the working stage's, every other stage's `.clu` and `.clc` get the rows as 1
+  (unsorted) and its `.eap` as no class, and what no longer matches (a super-sampled space's
+  files, a stage's `.spkx` / `.spkc` / `.spkr` / `.fetr` / `.col`) is set aside as `.stalebkp`. A
+  stage with its own `.res` is left alone; one with an added-rows index of its own no longer
+  opens, and is named. Closing without saving still drops them. Add Residual Spikes is refused in
+  that working stage (save first).
+- **Code:** `WorkingStage::fold` / `backup` (was `saveBlocked`), `KlustersApp::backupGroupFiles`,
+  `KlustersApp::foldWorkingStage` (klusters_workingstage.cpp), `addResidualSpikesInWorkingStage`'s
+  `foldBy` / `backup` (the target an untagged session's own files: working stage `tp_rw`).
+- **Tests:** selftest `test_template_pursuit`: the backup is the group's files byte for byte;
+  saved, the `.res` holds the old times and the new ones, the `.spk` and `.fet` the old rows
+  unchanged and in order with the new among them, the `.clu` cluster 4 at the new rows, another
+  stage's `.clu` the new rows as 1 and its `.eap` no class, the `.pca` untouched, no working stage
+  left, cluster 4 there after the reopen, and a second search finds them rows of cluster 4;
+  NEGATIVE CONTROL: the files put back from the backup, added and closed without saving, every
+  file is as it was. Also run: test_residual_working_stage, test_residual_spikes,
+  test_working_stage_install, test_added_rows_stage, test_residual_working_copies,
+  test_quit_saves_with_displays.
 
 ## 2026-12-21 — Klusters: Template Pursuit, from a spike the detector missed (Shift+right-click in the trace view)
 

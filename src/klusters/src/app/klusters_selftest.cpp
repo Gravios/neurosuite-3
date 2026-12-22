@@ -1239,8 +1239,8 @@ bool KlustersApp::selfTestRunStep(const QJsonObject& step, QJsonObject& result)
         // {"templatePursuit": {"time": sample, "from": sample, "to": sample, "minCorrelation", "minScale",
         // "maxScale", "detect", "rounds", "maxSpikes", "apply": bool}}: Template Pursuit as a
         // Shift+right-click at `time` starts it, without its dialogs -- what was found, and with
-        // "apply" the new cluster added in the working stage, which cannot be saved
-        // (runTemplatePursuit; "working": the working stage).
+        // "apply" the new cluster added in the working stage, the group's files backed up first
+        // (runTemplatePursuit; "working": the working stage, with its "backup").
         const QJsonObject o = step.value(QStringLiteral("templatePursuit")).toObject();
         KlustersDoc::PursuitOptions opt;
         opt.seed = static_cast<qint64>(o.value(QStringLiteral("time")).toDouble());
@@ -2451,7 +2451,8 @@ QJsonObject KlustersApp::selfTestWorkingStage() const
     w.insert(QStringLiteral("work"), doc->workingStage().work);
     w.insert(QStringLiteral("target"), doc->workingStage().target);
     w.insert(QStringLiteral("saved"), doc->workingStage().saved);
-    w.insert(QStringLiteral("saveBlocked"), doc->workingStageSaveBlocked());
+    w.insert(QStringLiteral("fold"), doc->workingStageFolds());
+    w.insert(QStringLiteral("backup"), doc->workingStage().backup);
     w.insert(QStringLiteral("title"), windowTitle());
     return w;
 }

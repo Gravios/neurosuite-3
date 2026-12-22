@@ -137,18 +137,21 @@ public:
         QString workClu, work, target;
         bool saved = false;
         bool answered = false;
-        /** The rows may not be saved (Template Pursuit's, for now): Save is refused, and a close
-         *  drops them.  @c saveBlockedBy names what added them, for the messages. */
-        bool saveBlocked = false;
-        QString saveBlockedBy;
+        /** Template Pursuit's: Save puts the rows into the open stage's own files -- the group's
+         *  .res, .spk and .fet get them (KlustersApp::finishWorkingStage) -- rather than into a
+         *  stage beside it.  @c foldBy names what added them; @c backup is the folder the files
+         *  were copied to before the first of them was added. */
+        bool fold = false;
+        QString foldBy, backup;
     };
     const WorkingStage& workingStage() const { return working; }
     bool inWorkingStage() const { return !working.work.isEmpty(); }
     void setWorkingStage(const QString& workClu, const QString& work, const QString& target)
-    { working = WorkingStage{workClu, work, target, false, false, false, QString()}; }
-    /** The working stage's rows may not be saved: Save refuses, a close drops them. */
-    void blockWorkingStageSave(const QString& by) { working.saveBlocked = true; working.saveBlockedBy = by; }
-    bool workingStageSaveBlocked() const { return inWorkingStage() && working.saveBlocked; }
+    { working = WorkingStage{workClu, work, target, false, false, false, QString(), QString()}; }
+    /** Save puts the working stage's rows into the open stage's own files (see WorkingStage::fold). */
+    void foldWorkingStageOnSave(const QString& by, const QString& backup)
+    { working.fold = true; working.foldBy = by; working.backup = backup; }
+    bool workingStageFolds() const { return inWorkingStage() && working.fold; }
     /** Saved: the next close keeps the rows, without asking. */
     void markWorkingStageSaved() { working.saved = true; working.answered = true; }
     /** Replaced by another working stage (a second Add): the next close drops it, without asking. */

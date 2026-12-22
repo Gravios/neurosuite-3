@@ -3665,17 +3665,18 @@ void KlustersApp::customEvent (QEvent* event){
                 doc->markWorkingStageSaved();
                 const KlustersDoc::WorkingStage w = doc->workingStage();
                 QString target = w.workClu;
-                target.chop(w.work.size());
-                target += w.target;
+                target.chop(w.work.size() + 1);                  // the target: an untagged one has no tag
+                if (!w.target.isEmpty()) target += QLatin1Char('.') + w.target;
                 ++saveTail;
-                QTimer::singleShot(0, this, [this, target]() {
+                QTimer::singleShot(0, this, [this, target, w]() {
                     QElapsedTimer t; t.start();
                     if (!doc || !doc->inWorkingStage()) { saveTailDone(QString()); return; }
                     const bool installed = reopenKeepingState(target) && doc && doc->url() == target;
                     saveTailDone(tr("working stage installed and reopened %1 ms").arg(t.elapsed()));
                     if (installed)
-                        statusBar()->showMessage(tr("The residual spikes are saved in stage \"%1\".")
-                                                     .arg(QFileInfo(target).fileName()), 8000);
+                        statusBar()->showMessage(w.fold
+                            ? tr("The spikes %1 added are saved in %2.").arg(w.foldBy, QFileInfo(target).fileName())
+                            : tr("The residual spikes are saved in stage \"%1\".").arg(QFileInfo(target).fileName()), 8000);
                 });
             }
         } else {
@@ -3892,14 +3893,6 @@ bool KlustersApp::startSave(const QString& url, bool saveAs)
     // reads, and a recluster or plugin ending during the save changes the
     // clustering after its snapshot: none of them was checked here.
     if (refuseWhileBlocked(saveAs ? tr("Save As") : tr("Save"))) return false;
-    // Template Pursuit's rows cannot be saved for now (KlustersDoc::blockWorkingStageSave).
-    if (doc->workingStageSaveBlocked()) {
-        QMessageBox::information(this, saveAs ? tr("Save As") : tr("Save"),
-            tr("The spikes %1 added cannot be saved yet.  Close the session without saving to drop them.")
-                .arg(doc->workingStage().saveBlockedBy));
-        slotStatusMsg(tr("Ready."));
-        return false;
-    }
     if (!doc->prepareSave(url)) {
         QMessageBox::critical(this, saveAs ? tr("Save As") : tr("Save"), doc->lastSaveError());
         slotStatusMsg(tr("Ready."));

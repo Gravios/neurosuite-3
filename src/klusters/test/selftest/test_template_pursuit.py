@@ -4,8 +4,9 @@
 Shift+right-click in the trace view (trace.templatePursuit) on a spike no row holds: the
 recording's window there is the template, every peak of its sign on its peak channel deep enough
 is compared with it on all the group's channels, the template becomes the median of the matches,
-and again.  The matches that are no row become the rows of ONE new cluster, in a working stage
-that cannot be saved for now: Save refuses, a close drops it.
+and again.  The matches that are no row become the rows of ONE new cluster, in a working stage;
+the group's files are backed up first, Save puts the rows into the session's own files, and a
+close without saving drops them.
 
 The session of session.make_session (units 2 and 3, 400 spikes each), with 120 of unit 2's rows
 and 60 of unit 3's taken out of every row file: their spikes are still in the recording, and no
@@ -20,10 +21,16 @@ row holds them.
   - NEGATIVE CONTROL, no spike: a click on noise alone is refused (nothing under it);
   - a real Shift+right press in a trace view opens Template Pursuit's dialog; NEGATIVE CONTROL: a
     Shift+left press there does not;
-  - applied: one new cluster (4) holds exactly the spikes found, at their times; the working
-    stage is open and cannot be saved -- Save leaves every file as it was and writes no stage;
-    the close (answered Yes) drops the working stage; answered with the default (Cancel), the
-    session stays open.
+  - applied: one new cluster (4) holds exactly the spikes found, at their times; the group's files
+    are backed up first (klusters-backup/), byte for byte;
+  - saved: the rows are in the session's own files -- the .res holds the old times and the new
+    ones, the .spk and .fet the old rows unchanged in order with the new ones among them (their
+    time column the new times), the .clu cluster 4 at the new rows and the old labels elsewhere;
+    another stage's .clu (alt) gets the new rows as 1 (unsorted) and its .eap no class; the .pca
+    is untouched; no working stage is left; reopened, cluster 4 is there;
+  - searched again after the save, nothing is to add: the spikes found are rows of cluster 4;
+  - NEGATIVE CONTROL: the files put back from the backup, added and closed without saving (No):
+    every file is as it was.
 """
 import hashlib
 import os
@@ -134,40 +141,98 @@ def main():
               "Shift+right-click in the trace view opens Template Pursuit; NEGATIVE CONTROL: Shift+left-click does not",
               str([x.get("dialogs") or x.get("error") for x in presses]) + rep.get("stderr", "")[-300:])
 
-        # ── applied: one new cluster, a working stage that cannot be saved ──
+        # ── another stage reading the group's rows: a .clu and a .eap of its own ──
+        n0 = len(np.fromfile(f"{base}.res.standard.1", np.int64))
+        Path(f"{base}.clu.standard.1.alt").write_bytes(Path(clu).read_bytes())
+        T = 3
+        eap = np.full((n0, T), -128, np.int8)
+        eap[::7, 0] = 0
+        with open(f"{base}.eap.standard.1.alt", "wb") as fh:
+            fh.write(b"EAP\x01" + np.array([n0, T, 1, 0], np.uint32).tobytes() + bytes(12))
+            fh.write(eap.tobytes())
+        old = {k: Path(f"{base}.{k}").read_bytes() for k in
+               ("res.standard.1", "spk.standard.1", "fet.standard.1", "clu.standard.1", "pca.standard.1",
+                "clu.standard.1.alt", "eap.standard.1.alt")}
         before = hashes(d)
+
+        # ── applied and saved: the rows go into the session's own files, backed up first ──
         rep = R.run(klusters, clu, [{"templatePursuit": {"time": seed2 + 3, "apply": True}},
                                     {"dump": True, "cluster": 4}, {"save": True}, {"dump": True, "cluster": 4},
-                                    {"close": True}], d, answerYes=["cannot be saved yet.  Close"])
+                                    {"close": True}], d)
         p = step(rep, "templatePursuit")
         dumps = [x.get("dump", {}) for x in rep.get("results", []) if "dump" in x.get("step", {})]
-        c = step(rep, "close")
         w = p.get("working", {})
-        check(p.get("applied") is True and p.get("newCluster") == 4 and w.get("saveBlocked") is True
-              and w.get("work") == "rs_rw" and "cannot be saved" in w.get("title", ""),
-              "applied: cluster 4 made, in the working stage rs_rw, which cannot be saved",
+        check(p.get("applied") is True and p.get("newCluster") == 4 and w.get("fold") is True
+              and w.get("work") == "tp_rw" and w.get("target") == "",
+              "applied: cluster 4 made, in the working stage tp_rw, to be saved into the session's own files",
               str({k: p.get(k) for k in ("applied", "newCluster", "summary", "reason", "working")}))
+        found = np.sort(np.array(p.get("times", []), np.int64))
         got = np.sort(np.array(dumps[0].get("cluster", {}).get("times", []) if dumps else [], np.int64))
-        want = np.sort(np.array(p.get("times", []), np.int64))
-        check(len(want) > 0 and np.array_equal(got, want), "cluster 4 holds exactly the spikes found, at their times",
-              f"{len(got)} rows vs {len(want)} found")
-        notes = " | ".join(x.get("dialog", "") for x in rep.get("results", []) if "dialog" in x)
-        check("cannot be saved yet" in notes and len(dumps) == 2 and dumps[1].get("working", {}).get("saveBlocked") is True,
-              "Save refuses, the working stage stays open", notes[:400])
-        check(c.get("closed") is True, "the close, answered Yes, closes", str(c)[:400])
-        after = hashes(d)
-        check({f: h for f, h in after.items() if f in before} == before,
-              "the session's files are as they were", str(sorted(f for f in before if after.get(f) != before[f])))
-        left = sorted(f for f in os.listdir(d) if f.endswith((".rs", ".rs_rw")) or ".1.rs" in f)
-        check(not left, "no stage is left: nothing was saved and the working stage is dropped", str(left))
+        check(len(found) > 0 and np.array_equal(got, found), "cluster 4 holds exactly the spikes found, at their times",
+              f"{len(got)} rows vs {len(found)} found")
+        bdir = w.get("backup", "")
+        saved = {f: Path(bdir, f).read_bytes() for f in os.listdir(bdir)} if bdir and os.path.isdir(bdir) else {}
+        check(all(saved.get(os.path.basename(f"{base}.{k}")) == v for k, v in old.items() if not k.startswith("pca")),
+              "the backup holds the group's files as they were, byte for byte", f"{bdir}: {sorted(saved)}")
 
-        # ── NEGATIVE CONTROL for the drop: the close's default (Cancel) keeps the session open ──
-        rep = R.run(klusters, clu, [{"templatePursuit": {"time": seed2 + 3, "apply": True}}, {"close": True}], d)
+        n1 = n0 + len(found)
+        res = np.fromfile(f"{base}.res.standard.1", np.int64)
+        check(len(res) == n1 and np.array_equal(np.sort(res), np.sort(np.concatenate(
+              [np.frombuffer(old["res.standard.1"], np.int64), found]))),
+              f"saved: the .res holds the {n0} old times and the {len(found)} new ones", f"{len(res)} rows")
+        # the new rows: where the .clu says 4
+        cl = np.fromfile(clu, np.int32)[1:]
+        is_new = cl == 4
+        check(len(cl) == n1 and is_new.sum() == len(found) and np.array_equal(np.sort(res[is_new]), found)
+              and np.array_equal(cl[~is_new], np.frombuffer(old["clu.standard.1"], np.int32)[1:]),
+              "saved: the .clu has cluster 4 at the new rows and the old labels elsewhere")
+        rec = len(old["spk.standard.1"]) // n0
+        spk1 = np.frombuffer(Path(f"{base}.spk.standard.1").read_bytes(), np.uint8).reshape(-1, rec)
+        check(len(spk1) == n1 and spk1[~is_new].tobytes() == old["spk.standard.1"],
+              "saved: the .spk holds the old rows unchanged and in order, the new ones among them")
+        fb = Path(f"{base}.fet.standard.1").read_bytes()
+        nd = int(np.frombuffer(fb[:4], np.int32)[0])
+        fet1 = np.frombuffer(fb[4:], np.int64).reshape(-1, nd)
+        fet0 = np.frombuffer(old["fet.standard.1"][4:], np.int64).reshape(-1, nd)
+        check(len(fet1) == n1 and np.array_equal(fet1[~is_new], fet0) and np.array_equal(fet1[is_new, -1], res[is_new]),
+              "saved: the .fet holds the old rows unchanged, the new ones with their times")
+        alt = np.fromfile(f"{base}.clu.standard.1.alt", np.int32)[1:]
+        check(len(alt) == n1 and (alt[is_new] == 1).all() and np.array_equal(alt[~is_new], np.frombuffer(old["clu.standard.1.alt"], np.int32)[1:]),
+              "saved: another stage's .clu gets the new rows as 1 (unsorted)")
+        eb = Path(f"{base}.eap.standard.1.alt").read_bytes()
+        e1 = np.frombuffer(eb[32:], np.int8).reshape(-1, T)
+        check(int(np.frombuffer(eb[4:8], np.uint32)[0]) == n1 and len(e1) == n1 and (e1[is_new] == -128).all()
+              and np.array_equal(e1[~is_new], eap), "saved: its .eap gets the new rows with no class")
+        check(Path(f"{base}.pca.standard.1").read_bytes() == old["pca.standard.1"], "saved: the .pca is untouched")
+        left = sorted(f for f in os.listdir(d) if ".tp_rw" in f or ".1.rs" in f or f.endswith((".saving", ".rollback")))
+        check(not left, "saved: no working stage is left", str(left))
+        check(len(dumps) == 2 and not dumps[1].get("working") and len(dumps[1].get("cluster", {}).get("times", [])) == len(found)
+              and step(rep, "close").get("closed") is True,
+              "saved: reopened on the session's own files, cluster 4 there", str(dumps[1:])[:400])
+
+        # ── searched again: what was added is rows now, of cluster 4 ──
+        rep = R.run(klusters, clu, [{"templatePursuit": {"time": seed2 + 3}}], d)
+        a = step(rep, "templatePursuit")
+        check(a.get("ok") is True and a.get("added") == 0 and a.get("rowsByCluster", {}).get("4", 0) == len(found),
+              "searched again after the save: nothing to add, the spikes found are rows of cluster 4",
+              str({k: a.get(k) for k in ("added", "rowsByCluster", "reason")}))
+
+        # ── NEGATIVE CONTROL: the files put back from the backup, added and closed without saving:
+        #    every file is as it was ──
+        for f in os.listdir(bdir):
+            Path(d, f).write_bytes(Path(bdir, f).read_bytes())
+        for f in os.listdir(d):                       # what the save set aside, and the working copies of the open
+            if f.endswith((".stalebkp", ".pending")):
+                os.remove(os.path.join(d, f))
+        before = hashes(d)
+        rep = R.run(klusters, clu, [{"templatePursuit": {"time": seed2 + 3, "apply": True}}, {"close": True}], d,
+                    answerNo=["are not saved: the session"])
         c = step(rep, "close")
-        check(c.get("closed") is False and "cannot be saved yet" in c.get("dialog", "")
-              and "cannot be saved" in c.get("title", ""),
-              "NEGATIVE CONTROL: the close answered with its default (Cancel) leaves the working stage open",
-              str(c)[:300])
+        after = {f: h for f, h in hashes(d).items() if not f.endswith(".pending")}   # the open's working copies
+        check(step(rep, "templatePursuit").get("applied") is True and c.get("closed") is True and after == before,
+              "NEGATIVE CONTROL: added, closed without saving (No): every file as it was, no stage left",
+              str(sorted(set(after) ^ set(before)) + [f for f in before if after.get(f) != before[f]])[:400]
+              + str({k: v for k, v in c.items() if k != "step"})[:400] + str(step(rep, "templatePursuit").get("summary"))[:300])
 
     print("FAILED: %d" % len(FAILED) if FAILED else "all checks passed")
     return 1 if FAILED else 0
