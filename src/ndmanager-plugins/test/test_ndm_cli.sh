@@ -169,6 +169,39 @@ check 'grep -E "^  1 .*not found" "$TMP/p" >/dev/null' "... a missing file"
 check 'grep -E "^  2 .*template" "$TMP/p" >/dev/null' "... a wire-bundle template"
 ( cd "$TMP" && ndm list spikegroups rat01/rat01.yaml >"$TMP/g" 2>&1 ); rc=$?
 check '[ $rc -eq 0 ] && grep -q "5 spike group(s)" "$TMP/g"' "list spikegroups: a session given by path"
+
+# ── list clusters: the sorts on disk, one sort's clusters ──
+mkdir -p "$TMP/cl/rat07/units/probe_0000/spk_group_0002"
+printf 'acquisitionSystem: {samplingRate: 1000}\n' >"$TMP/cl/rat07.yaml"
+python3 - "$TMP/cl/rat07" <<'PY'
+import sys
+import numpy as np
+d = sys.argv[1]
+def clu(path, labels):
+    np.array([len(set(labels)), *labels], "<i4").tofile(path)
+clu(d + "/rat07.clu.stderiv.1.final", [0] + [1] * 3 + [2] * 5 + [9] * 11)     # 20 spikes
+clu(d + "/rat07.clu.stderiv.1", [2] * 20)
+clu(d + "/rat07-es1.clu.stderiv.1.r1", [3] * 4)
+clu(d + "/rat07x.clu.stderiv.1.final", [5] * 7)                               # another session
+clu(d + "/units/probe_0000/spk_group_0002/rat07.clu.stderiv.2.final", [4] * 6)
+clu(d + "/rat07.clu.stderiv.1.final.prev", [2] * 20)
+(np.arange(20, dtype="<i8") * 100).tofile(d + "/rat07.res.cmstd.1")           # 1.9 s at 1 kHz
+open(d + "/rat07.clu.3", "w").write("2\n1\n5\n5\n")                          # the old text form
+PY
+( cd "$TMP/cl" && ndm list clusters rat07 --json >"$TMP/cj"; ndm list clusters rat07 >"$TMP/ct"
+  ndm list clusters rat07 -g 1 --stage final >"$TMP/c1"; ndm list clusters rat07 --group=3 --json >"$TMP/c3"
+  ndm list clusters rat07 -g 8 >"$TMP/c8"; ndm list clusters rat07 -g two >"$TMP/cx" 2>&1; echo $? >"$TMP/cxrc" )
+check 'python3 - "$TMP/cj" <<PY
+import json, sys
+r = {(q["session"], q["group"], q["stage"]): (q["spikes"], {c["cluster"]: c["spikes"] for c in q["clusters"]}) for q in json.load(open(sys.argv[1]))}
+assert r[("rat07", 1, "final")] == (20, {0: 1, 1: 3, 2: 5, 9: 11}), r
+assert r[("rat07", 2, "final")] == (6, {4: 6}) and r[("rat07-es1", 1, "r1")] == (4, {3: 4}), r
+assert r[("rat07", 3, "")] == (3, {1: 1, 5: 2}) and len(r) == 5, r
+PY' "list clusters --json: every sort of the session, its derived recordings, a databank group folder and the text form; no other session, no .prev"
+check 'grep -Eq "^  rat07 +1 +stderiv +final +20 +2 +1 +3 +8 " "$TMP/ct" && [ "$(grep -c "^  rat07" "$TMP/ct")" = 5 ]' "list clusters: a row per sort (spikes, clusters above 1, in 0, in 1, median)"
+check 'grep -Eq "^  9 +11 +55.0 +5.79" "$TMP/c1" && grep -Eq "^  1 +3 +15.0 .*noise" "$TMP/c1" && ! grep -q median "$TMP/c1"' "list clusters -g 1 --stage final: the clusters of that sort, share and rate"
+check 'grep -q "no .clu found for group 8" "$TMP/c8"' "list clusters: nothing for that group is said"
+check '[ "$(cat "$TMP/cxrc")" = 2 ] && grep -q "is a number" "$TMP/cx"' "NEGATIVE CONTROL: -g two is refused, exit 2"
 check 'grep -E "^  1 +0-7 +8 +32 +16 .*probe file \(estimated 2026-11-04\)" "$TMP/g" >/dev/null' "... channels, window, estimated geometry"
 check 'grep -E "^  2 .*nowhere.probe not found" "$TMP/g" >/dev/null' "... a probe file not found"
 check 'grep -E "^  3 .*probe file \(template\)" "$TMP/g" >/dev/null' "... a template"
@@ -199,6 +232,8 @@ comp() {   # comp WORD... : the completions of the last word, space-separated
         [ ${#COMPREPLY[@]} -gt 0 ] && printf "%s\n" "${COMPREPLY[@]}" | sort | tr "\n" " "' _ "$SCRIPTS/ndm.bash-completion" "$@" )
 }
 check '[ "$(comp ndm klusta)" = "klustakwik " ]' "completion: a step"
+check '[ "$(comp ndm list cl)" = "clusters " ] && S="$TMP/cl" && [ "$(comp ndm list clusters rat07 --stage f)" = "final " ] && [ "$(comp ndm list clusters rat07 -g "")" = "1 2 3 " ]' "completion: list clusters, the stages and groups of the session's sorts"
+S="$TMP/rat01"
 check '[ "$(comp ndm klustakwik "")" = "1 2 3 4 5 rat01.yaml " ]' "completion: a group step offers the session and its groups"
 check '[ "$(comp ndm pca rat01 "")" = "1 2 3 4 5 " ]' "completion: groups after the session"
 check '[ -z "$(comp ndm pca rat01 3 "")" ]' "completion: one group only"

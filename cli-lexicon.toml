@@ -52,7 +52,7 @@ options = ["-s/--session=SESSION"]
 positionals = ["session"]
 
 [commands."list"]
-help = "probes, spikegroups, programs, steps"
-options = ["--json", "-s/--session=SESSION"]
+help = "probes, spikegroups, programs, clusters, steps"
+options = ["--json", "-s/--session=SESSION", "-g/--group=GROUP", "--stage=STAGE", "-m/--method=METHOD"]
 positionals = ["what"]
-words = ["probes", "spikegroups", "programs", "steps"]
+words = ["probes", "spikegroups", "programs", "clusters", "steps"]

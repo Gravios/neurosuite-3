@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-22 | [ndm list clusters: the sorts on disk, and the spikes of each cluster](#2026-12-22--ndm-list-clusters-the-sorts-on-disk-and-the-spikes-of-each-cluster) |
 | 2026-12-22 | [ndmanager: the pipeline files as presets; two rounds with the cluster-morpho sort](#2026-12-22--ndmanager-the-pipeline-files-as-presets-two-rounds-with-the-cluster-morpho-sort) |
 | 2026-12-22 | [Klusters: Template Pursuit leaves collisions out](#2026-12-22--klusters-template-pursuit-leaves-collisions-out) |
 | 2026-12-22 | [Klusters: the trace view draws every detected spike in grey](#2026-12-22--klusters-the-trace-view-draws-every-detected-spike-in-grey) |
@@ -742,6 +743,18 @@ Each entry is folded — click **Details** to expand it. Newest first.
   Windows' *Update* runs `git submodule update --init` after `git pull`.
 - **Changed:** ruff and test_docs leave `external/` alone.
 - **Tests:** test_cli_lexicon (cli-lexicon 0.7.0 from the submodule: no error), test_docs, lint.sh.
+
+## 2026-12-22 — ndm list clusters: the sorts on disk, and the spikes of each cluster
+
+- **New:** `ndm list clusters [session]` lists every `.clu` of the session and of its derived recordings
+  (`rat01-e`, `rat01-es1`): spikes, clusters, the spikes in 0 and 1, the median cluster, when it was
+  written. When `-g/--group`, `--stage` and `-m/--method` leave one sort, its clusters: spikes, share, rate.
+  `--json`; tab completion of the groups, stages and methods on disk; old text `.clu` files too.
+- `ndm list` takes a session folder whose parameter file lies beside it (`rat01/` and `rat01.yaml`), as
+  `ndm status` does.
+- **Tests:** test_ndm_cli.sh: the counts from planted sorts (a derived recording, a databank group folder,
+  the text form; another session and a `.prev` left out), the rate, completion; NEGATIVE CONTROL: `-g two`.
+  test_cli_lexicon.py.
 
 ## 2026-12-22 — ndmanager: the pipeline files as presets; two rounds with the cluster-morpho sort
 

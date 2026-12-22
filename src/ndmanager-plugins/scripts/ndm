@@ -10,6 +10,7 @@
 #//    ndm configure [session]    open the session in NDManager
 #//    ndm list probes [session]       the probes: entries and their files
 #//    ndm list spikegroups [session]  the spike groups, channels and geometry
+#//    ndm list clusters [session]     the sorts on disk; one sort's clusters and their spikes
 #//    ndm list programs [session]     the steps configured under programs:
 #//    ndm list steps             every step, by stage
 #//    ndm help [step]            this overview, or a step's own help
@@ -139,6 +140,8 @@ usage: ndm <step> [-s SESSION] [arguments]
        ndm configure [session]         open the session in NDManager
        ndm list probes [session]       probes: entries, their files and the groups on them
        ndm list spikegroups [session]  spike groups: channels, window, site positions
+       ndm list clusters [session] [-g|--group GROUP] [--stage STAGE] [-m|--method METHOD]
+                                       the sorts on disk; of one sort, the spikes of each cluster
        ndm list programs [session]     the steps under programs:, with the values set
        ndm list steps                  every step, by stage
        ndm help [step]                 this overview, or the step's own help
@@ -203,7 +206,7 @@ run_list() {
                 "") list_steps ;;
                 *) err "usage: ndm list steps [--json]"; exit 2 ;;
             esac ;;
-        probes|spikegroups|groups|programs|groupids)
+        probes|spikegroups|groups|programs|clusters|groupids)
             [ "$what" = groups ] && what=spikegroups
             local helper="$HERE/ndm_list.py"
             [ -f "$helper" ] || helper=$(command -v ndm_list.py 2>/dev/null)
@@ -211,9 +214,9 @@ run_list() {
             command -v python3 >/dev/null || { err "python3 is needed"; exit 1; }
             exec python3 "$helper" "$what" "$@" ;;
         "")
-            err "list what? probes, spikegroups, programs or steps"; exit 2 ;;
+            err "list what? probes, spikegroups, programs, clusters or steps"; exit 2 ;;
         *)
-            err "cannot list '$what': probes, spikegroups, programs or steps"; exit 2 ;;
+            err "cannot list '$what': probes, spikegroups, programs, clusters or steps"; exit 2 ;;
     esac
 }
 

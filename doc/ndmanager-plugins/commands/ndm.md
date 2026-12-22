@@ -10,6 +10,8 @@ ndm configure [session]           # open the session in ndmanager
 ndm list probes [session]         # probes: entries, their files, the groups on them
 ndm list spikegroups [session]    # spike groups: channels, window, site positions
 ndm list programs [session]       # the steps under programs:, with the values set
+ndm list clusters [session] [-g GROUP] [--stage STAGE] [-m METHOD]
+                                  # the sorts on disk; of one sort, the spikes of each cluster
 ndm list steps                    # every step, by stage
 ndm help [step]                   # the overview, or the step's own help
 ndm version [--json]              # neurosuite-3's version, the contract with fiber-kit, the lexicon
@@ -239,6 +241,21 @@ or nowhere (`none`, or why the probe file did not give them).
 
 Every step under `programs:`, how many of its parameters have a value, and
 those values (long ones cut at 70 characters).
+
+### `ndm list clusters`
+
+```bash
+ndm list clusters rat01                                    # every sort (.clu) of the session
+ndm list clusters rat01 -g 6                               # those of spike group 6
+ndm list clusters rat01 -g 6 --stage fc_cluster_final      # one sort: its clusters
+```
+
+Without a choice, one row per `.clu` of the session and of the recordings derived from it (`rat01-e`,
+`rat01-es1`, ...), in the session's folder, beside the parameter file and in a databank layout's group
+folders: spikes, clusters (0 and 1 aside), the spikes in 0 and in 1, the median cluster and when it was
+written. When `-g/--group`, `--stage` and `-m/--method` leave one sort, its clusters instead: the spikes of
+each, their share, and the rate between the group's first and last spike. `--stage ''` is the `.clu` without
+a stage. `--json` gives every cluster of every sort chosen. Text `.clu` files of old sorts are read too.
 
 ### `ndm list groupids`
 
