@@ -8,8 +8,9 @@ Clean a recording in rounds from one pipeline file. First remove the EMG.
 Then, in round 1, sort and curate, and subtract the curated units. Detect again
 at lower thresholds, because the large spikes are gone. Sort that second round,
 curate it, and subtract it too. Finally make the LFP from what is left. The
-whole chain is one pipeline file. It stops where you curate, and it never keeps
-more than two recordings on disk.
+whole chain is one pipeline file. It stops where you curate. It never keeps more
+than two recordings on disk, or three files of that size with the round's `.fil`,
+and when it is done no `.fil` is left.
 
 ```
 rat01.dat ──ndm_extractemg──► rat01-e.dat ──round 1──► rat01-es1.dat ──round 2──► rat01-es1s2.dat ──ndm_lfp──► rat01-es1s2.lfp
@@ -32,7 +33,8 @@ takes its base, so the rounds never collide:
 `ndm_stripdat` subtracts **in place**: `rat01-e.dat` becomes `rat01-es1.dat`,
 and the round's `rat01-e.fil` is removed (`retireFil: no` keeps it). Only the
 raw and the newest cleaned recording are on disk, with at most the current
-round's `.fil`.
+round's `.fil`: three recording-size files at any step, and no `.fil` once the
+last round is subtracted.
 `rat01.lineage` records every step. `ndm_lineage show rat01-es1s2` prints
 the chain. `ndm_lineage replay rat01-es1` rebuilds a retired recording
 from the raw one, for instance to look at round 1's traces again.
@@ -124,6 +126,16 @@ second time. The template runs it twice in round 2:
     a round-1 spike from round 2's `.fil`, which the strip then retires. If the
     merge fails, the strip waits for it. Without the edge the two steps had no
     order of their own and ran in the order the file lists its nodes.
+  - The merged sort has **no `.fil` under it**. Round 1's strip retired
+    `rat01-e.fil`, and the merge does not make it again (`FK_ROUNDS_REFIL=off`
+    on n15): the `.fil` is not needed once the pipeline is done. Making it means
+    replaying `rat01-e.dat` and filtering it, a fourth and a fifth
+    recording-size file on disk while that runs and four once it is done.
+    Klusters opens the merged stage from its own files, and cuts a moved
+    round-2 row near a round-1 spike from the stage's `.spkx`. To realign or
+    re-featurize other rows there, or to see its traces, make the `.fil` by
+    hand: `ndm_lineage refil rat01-e`. fiber-kit's merge runs that command
+    itself when the override is left out (its default, `FK_ROUNDS_REFIL=auto`).
 
 The guards, the ids and the merge rules are in fiber-kit's `docs/stages.md`
 (`fiber-rounds`).

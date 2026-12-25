@@ -155,7 +155,11 @@ From the three audits (`claude/rounds-pipeline-audit-2026-12-09`,
   (`ndm_lineage refil`: a replayed `.dat`, filtered with the settings in
   `.fil.params`, removed again).  The newest base (decided 2026-12-10) has
   round 1's spikes subtracted from its `.fil`, so Klusters would realign and
-  re-featurize them on what the subtraction left.
+  re-featurize them on what the subtraction left.  Decided on 2026-12-25: the
+  `.fil` is not needed once the pipeline is done, and the session keeps to
+  three recording-size files.  The two-round pipeline files switch the
+  rebuild off (`FK_ROUNDS_REFIL=off` on the merge node); `ndm_lineage refil`
+  makes the `.fil` by hand.
 - **The round files in the contract and the format docs**: `.rnd`, the assign
   manifest (`.rounds.<method>.<g>.<stage>.tsv`), `.lineage`, the stage names
   `r1` / `rounds`.

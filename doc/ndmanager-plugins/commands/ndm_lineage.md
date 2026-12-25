@@ -67,6 +67,14 @@ Only the raw recording and the newest cleaned one stay on disk:
 The retired signal's per-group files (its sort) stay. A step that is
 interrupted in place leaves `.partial`: rebuild the signal with `replay`.
 
+With the `.fil` of the round that is being sorted, that is three
+recording-size files. `ndm_stripdat` removes that `.fil` when it carries the
+recording on in place (`retireFil`), so none is left after the last round. A
+strip of the raw recording itself makes a copy and keeps the raw recording's
+`.fil`. The shipped two-round pipeline files, which remove the EMG first,
+keep to three at every step (`test_pipeline_three_recordings.sh`). `replay`
+puts one more on disk; `refil` up to two while it runs and one once it is done.
+
 ## `<session>.lineage`
 
 An append-only YAML list, one entry per base made. Each entry holds:
@@ -110,7 +118,7 @@ named) and fiber-kit's rounds (`assign`, `merge`).
 | `curate BASE --group G ...` | records the curated sort of `G`: `--stage S` that stage's `.clu` (`<GB>.clu.[<method>.]<G>.<S>`; an error when there is none), else the newest `.clu` of the group saved after `--after EPOCH` (nothing recorded when there is none).  `--files GB`: the base of the group's files (databank layout; default `BASE`).  Prints the recorded name |
 | `curated BASE GROUP` | the recorded `.clu` of `GROUP` (path), or nothing |
 | `show BASE` | the chain from the raw recording, each signal on disk or retired |
-| `refil BASE` | makes `BASE.fil` again after the strip retired it: replays `BASE.dat` when it is gone, runs `ndm_hipass BASE` with the settings in `BASE.fil.params` (without one: the session's, with a warning), and removes the replayed `.dat` again (`--keep-dat` keeps it), so two recordings are on disk once it is done.  Refuses a `.fil` filtered from another input than `.dat`.  A failure leaves no replayed `.dat` and no partial `.fil`.  Prints the `.fil` last; `--dry-run` only says what it would do.  fiber-kit's round merge runs it so Klusters can read the signal under the merged sort |
+| `refil BASE` | makes `BASE.fil` again after the strip retired it: replays `BASE.dat` when it is gone, runs `ndm_hipass BASE` with the settings in `BASE.fil.params` (without one: the session's, with a warning), and removes the replayed `.dat` again (`--keep-dat` keeps it), so two recordings are on disk once it is done.  Refuses a `.fil` filtered from another input than `.dat`.  A failure leaves no replayed `.dat` and no partial `.fil`.  Prints the `.fil` last; `--dry-run` only says what it would do.  fiber-kit's round merge runs it by default, so Klusters can read the signal under the merged sort; the shipped two-round pipeline files switch that off (`FK_ROUNDS_REFIL=off` on the merge node), because the `.fil` is not needed once the pipeline is done and a fourth and a fifth recording-size file are on disk while it is made |
 | `replay BASE` | rebuilds `BASE.dat`: from the newest ancestor on disk, runs each recorded command in the session directory, with `NDM_REPLAY=1` (the step makes its base even where the lineage says it was carried on, and `record` keeps the base's first record); warns when an input's digest changed. `--dry-run` only lists them |
 
 Exit 1 on an error, with the reason on stderr.

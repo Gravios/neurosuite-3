@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-25 | [Pipeline presets: the merge of the rounds makes no .fil again](#2026-12-25--pipeline-presets-the-merge-of-the-rounds-makes-no-fil-again) |
 | 2026-12-25 | [Pipeline plan: the steps behind a left-out node with two parents run once](#2026-12-25--pipeline-plan-the-steps-behind-a-left-out-node-with-two-parents-run-once) |
 | 2026-12-25 | [Pipeline presets: the merge of the rounds comes before the strip](#2026-12-25--pipeline-presets-the-merge-of-the-rounds-comes-before-the-strip) |
 | 2026-12-25 | [ndm_lfp on a signal base starts no strip and removes no recording](#2026-12-25--ndm_lfp-on-a-signal-base-starts-no-strip-and-removes-no-recording) |
@@ -751,6 +752,30 @@ Each entry is folded — click **Details** to expand it. Newest first.
   Windows' *Update* runs `git submodule update --init` after `git pull`.
 - **Changed:** ruff and test_docs leave `external/` alone.
 - **Tests:** test_cli_lexicon (cli-lexicon 0.7.0 from the submodule: no error), test_docs, lint.sh.
+
+## 2026-12-25 — Pipeline presets: the merge of the rounds makes no .fil again
+
+- **Before:** the rounds' merge (fiber-kit's `rounds` profile, `FK_ROUNDS_DO=merge`) ended by making round 1's
+  retired `.fil` again, for Klusters under the merged sort (`ndm_lineage refil`; fiber-kit's default,
+  `FK_ROUNDS_REFIL=auto`). That replays round 1's `.dat` and filters it. While it runs five recording-size files
+  are on disk: the raw recording, round 2's `.dat` and `.fil`, the replayed `.dat` and the new `.fil` (660 GB for
+  a 132 GB recording). Four are left once it is done, and round 1's `.fil` stays when the pipeline ends.
+- **Now:** both two-round presets set `FK_ROUNDS_REFIL=off` on the merge node. The `.fil` is not needed once the
+  pipeline is done (decided 2026-12-25). Three recording-size files at most are on disk at any step: the raw
+  recording, the newest cleaned one and the `.fil` of the round that is being sorted. None of them is a `.fil`
+  when the pipeline is done. `ndm_lineage refil <session>-e` still makes the `.fil` by hand.
+- A session's own pipeline file made from a preset before this change keeps its merge node as it was. Add
+  `; FK_ROUNDS_REFIL=off` to that node's `profileOverrides` (fiber-kit 0.133 or later has the setting; the
+  node's settings file is written anew with it).
+- **Tests:** `test_pipeline_three_recordings.sh` (new, 8 checks) runs each shipped file to its end with the real
+  `ndm_start`, `ndm_pipeline.py`, `ndm_gate` and `ndm_lineage`, and with stand-in steps that make and remove the
+  recording-size files as the real steps do. Three at most after any step; the merge on round 2's base with that
+  round's `.fil` on disk; at the end the raw recording and the last cleaned one. NEGATIVE CONTROL: with the
+  override taken off, the merge leaves four and round 1's `.fil` stays to the end. `test_pipeline_presets.py`:
+  the merge, and no other node, has the override. On the presets before the change all 8 fail, and both checks
+  added to `test_pipeline_presets.py`.
+- **Docs:** `workflows/two-round-cleaning.md`, `ndm_lineage.md` (*Two recordings at most*, `refil`),
+  `ndm_stripdat.md` (`retireFil`), the Pipeline tab's page, `dev/ROADMAP.md`.
 
 ## 2026-12-25 — Pipeline plan: the steps behind a left-out node with two parents run once
 

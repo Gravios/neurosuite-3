@@ -11,6 +11,8 @@
   - in every shipped file the rounds' merge comes before the last round's strip, whatever order the file lists its
     nodes in (the strip retires the .fil the merge cuts records from);
     NEGATIVE CONTROL: without the edge between them the order is the order of the list;
+  - in every shipped file the rounds' merge, and no other node, has FK_ROUNDS_REFIL=off: it makes no .fil again
+    (test_pipeline_three_recordings.sh runs the files and counts the recordings);
   - NEGATIVE CONTROLS: a name that is no preset is refused; with an empty folder only the chains are listed.
 
 Needs the ndmanager binary (NDMANAGER_BIN, set by ctest, else on PATH); SKIPPED without it.
@@ -108,6 +110,10 @@ def main():
                   a[0] < a[1] and b[0] < b[1] and a[2] and b[2] and a[3] and b[3], (a, b))
             check("... NEGATIVE CONTROL: without the edge between them, listed after the strip it is planned after it",
                   len(cut["edges"]) == len(doc["edges"]) - 1 and c[0] > c[1] and not c[2], c)
+            refil = [n["id"] for n in doc["nodes"]
+                     if "FK_ROUNDS_REFIL=off" in str((n.get("params") or {}).get("profileOverrides", ""))]
+            check(f"{f.name}: the merge, and no other node, makes no .fil again (FK_ROUNDS_REFIL=off)",
+                  refil == [merge], refil)
 
     nd = os.environ.get("NDMANAGER_BIN") or shutil.which("ndmanager")
     if not nd or not os.path.isfile(nd):

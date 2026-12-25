@@ -8,6 +8,10 @@
 #   units before the gate (n15), and merges both rounds after it (n16).
 #   The merge comes before the round's strip (the edge n16 -> n11): it cuts the records of the
 #   round-2 spikes near a round-1 spike from round 2's .fil, which the strip then retires.
+#   The merge does not make round 1's .fil again (FK_ROUNDS_REFIL=off on n16), so three
+#   recording-size files at most are on disk at any step -- the raw recording, the newest
+#   cleaned one and the round's .fil -- and no .fil is left when the pipeline is done.
+#   Should Klusters need the signal under the merged sort: ndm_lineage refil <session>-e.
 #   The last round's strip also takes out the spikes that are in no unit (clusters 0, 1 and
 #   the reserved ones), with their stored windows (stripRest: windows in the loop's table),
 #   so no detected spike stays in the last recording.  Round 1 leaves them in, for round 2.
@@ -130,7 +134,7 @@ nodes:
     params:
       profile: 'rounds'
       profileFile: 'fiber-kit-rounds-merge.yaml'
-      profileOverrides: 'FK_ROUNDS_DO=merge'
+      profileOverrides: 'FK_ROUNDS_DO=merge; FK_ROUNDS_REFIL=off'
     rounds: '2'
   - id: n11
     type: ndm_stripdat
