@@ -8,6 +8,10 @@
   - the cluster-morpho pipeline: the profile, rounds reading fc_cluster_final, round 1 subtracting the sort the
     gate recorded;
   - in every shipped file the strip of the last round, and of no other, has stripRest windows;
+  - the cluster-morpho pipeline's last pass: after the loop a high-pass, a detection, an extraction and a strip
+    on the base the last round made, the strip without a sort (cluStage base, allowNoClusters yes) and in the
+    next round, the LFP on the base it makes;
+    NEGATIVE CONTROL: with those four nodes disabled the LFP is made from the last round's base;
   - in every shipped file the rounds' merge comes before the last round's strip, whatever order the file lists its
     nodes in (the strip retires the .fil the merge cuts records from);
     NEGATIVE CONTROL: without the edge between them the order is the order of the list;
@@ -55,21 +59,32 @@ def plan(path):
     return nodes, sorted((e["from"], e["to"], int(e.get("row") or 0)) for e in d["edges"]), loops
 
 
+def in_loop(doc):
+    """The ids of the nodes a pipeline file's loops hold."""
+    return {m for lp in doc.get("loops") or [] for m in lp["nodes"]}
+
+
 def merge_and_strip(doc):
-    """The rounds' merge node and the strip node of a pipeline file."""
+    """The rounds' merge node and the rounds' strip node of a pipeline file (the strip in the loop; one after
+    the loop is the last pass's)."""
     merge = next(n["id"] for n in doc["nodes"] if n["type"] == "ndm_fiber-kit"
                  and "FK_ROUNDS_DO=merge" in str((n.get("params") or {}).get("profileOverrides", "")))
-    return merge, next(n["id"] for n in doc["nodes"] if n["type"] == "ndm_stripdat")
+    return merge, next(n["id"] for n in doc["nodes"] if n["type"] == "ndm_stripdat" and n["id"] in in_loop(doc))
+
+
+def planned(doc, d):
+    """The steps ndm_pipeline.py plans for `doc`."""
+    import json
+    f = Path(d) / "variant.pipeline"
+    f.write_text(yaml.safe_dump(doc, sort_keys=False))
+    r = subprocess.run([sys.executable, str(CHECKER), "plan", str(f)], capture_output=True, text=True)
+    return [json.loads(ln) for ln in r.stdout.splitlines() if ln.startswith("{")]
 
 
 def order(doc, d):
     """In the plan of `doc`: (position of the merge in the last round, position of that round's strip, whether the
     strip waits for the merge, whether every step has its own key)."""
-    import json
-    f = Path(d) / "variant.pipeline"
-    f.write_text(yaml.safe_dump(doc, sort_keys=False))
-    r = subprocess.run([sys.executable, str(CHECKER), "plan", str(f)], capture_output=True, text=True)
-    steps = [json.loads(ln) for ln in r.stdout.splitlines() if ln.startswith("{")]
+    steps = planned(doc, d)
     merge, strip = merge_and_strip(doc)
     last = max(s["round"] for s in steps)
     keys = [s["key"] for s in steps]
@@ -88,12 +103,12 @@ def main():
     check("cluster-morpho: the profile, updated with fiber-kit, and `rounds` on fc_cluster_final",
           any(p.get("profile") == "cluster-morpho" and p.get("profileUpdate") == "auto" for p in fk)
           and any("FK_ROUNDS_IN=fc_cluster_final" in p.get("profileOverrides", "") for p in fk), fk)
-    strip = next(i for i, n in nodes.items() if n[0] == "ndm_stripdat")
+    strip = next(i for i, n in nodes.items() if n[0] == "ndm_stripdat" and i in loops[0][2])
     check("... round 1 subtracts the sort the gate recorded, round 2 stage r1",
           loops[0][3].get(f"{strip}.cluStage") == ["", "r1"], loops)
     for f in files:
         nodes_f, _e, loops_f = plan(f)
-        strips = [i for i, n in nodes_f.items() if n[0] == "ndm_stripdat"]
+        strips = [i for i, n in nodes_f.items() if n[0] == "ndm_stripdat" and loops_f and i in loops_f[0][2]]
         rest = [loops_f[0][3].get(f"{i}.stripRest") for i in strips] if loops_f else []
         check(f"{f.name}: only the last round's strip takes the spikes of no unit out (stripRest: no, then windows)",
               len(strips) == 1 and rest == [["no"] * (loops_f[0][1] - 1) + ["windows"]]
@@ -114,6 +129,31 @@ def main():
                      if "FK_ROUNDS_REFIL=off" in str((n.get("params") or {}).get("profileOverrides", ""))]
             check(f"{f.name}: the merge, and no other node, makes no .fil again (FK_ROUNDS_REFIL=off)",
                   refil == [merge], refil)
+
+        doc = yaml.safe_load((FILES / "two-round-cluster-morpho.pipeline").read_text())
+        _merge, strip = merge_and_strip(doc)
+        after = [n["id"] for n in doc["nodes"] if n["id"] not in in_loop(doc)
+                 and n["type"] in ("ndm_hipass", "ndm_detectspikes", "ndm_extractspikes", "ndm_stripdat")]
+
+        def tail(steps):
+            return [(s["type"], s["base"]) for s in steps if not s["round"] and s["type"] != "ndm_extractemg"]
+        steps = planned(doc, d)
+        check("cluster-morpho: the last pass after the loop: high-pass, detection, extraction and strip on es1s2, "
+              "the LFP on es1s2s3",
+              tail(steps) == [("ndm_hipass", "es1s2"), ("ndm_detectspikes", "es1s2"), ("ndm_extractspikes", "es1s2"),
+                              ("ndm_stripdat", "es1s2"), ("ndm_lfp", "es1s2s3")]
+              and len({s["key"] for s in steps}) == len(steps), tail(steps))
+        last = dict(next((s for s in reversed(steps) if s["type"] == "ndm_stripdat"), {"params": []})["params"])
+        check("... its strip takes every detection out without a sort (cluStage base, allowNoClusters yes; raw "
+              "waveforms of method standard), in the next round",
+              last.get("cluStage") == "base" and last.get("allowNoClusters") == "yes" and not last.get("round")
+              and last.get("method") == "standard", last)
+        off = dict(doc, nodes=[dict(n, enabled=False) if n["id"] in after else n for n in doc["nodes"]])
+        steps_off = planned(off, d)
+        check("NEGATIVE CONTROL: with the pass's four nodes disabled the LFP is made from es1s2 and waits for the "
+              "last round's strip",
+              len(after) == 4 and tail(steps_off) == [("ndm_lfp", "es1s2")]
+              and steps_off[-1]["deps"] == [f"{strip}@r2"], (after, tail(steps_off), steps_off[-1]["deps"] if steps_off else None))
 
     nd = os.environ.get("NDMANAGER_BIN") or shutil.which("ndmanager")
     if not nd or not os.path.isfile(nd):

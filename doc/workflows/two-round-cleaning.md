@@ -50,7 +50,7 @@ and open it in ndmanager's
 ([`two-round-cluster-morpho.pipeline`](../../templates/pipelines/two-round-cluster-morpho.pipeline)) is the
 same chain with fiber-kit's `cluster-morpho` profile in both rounds: curate its `fc_cluster_final`
 (`ndm_stripdat` and `rounds` do not read `fc_cluster_final_pursue`, which keeps the spikes it adds in files of
-its own). The first one:
+its own). It ends with a [last pass](#the-last-pass) that takes out what the rounds left. The first one:
 
 - **Extract Spikes** is a multi-node with rows `standard` and `stderiv`.
 - *PCA* `standard` hangs on row 1, and two *PCA* nodes (`stderiv`, `stderivex`) hang on row 2.
@@ -139,6 +139,36 @@ second time. The template runs it twice in round 2:
 
 The guards, the ids and the merge rules are in fiber-kit's `docs/stages.md`
 (`fiber-rounds`).
+
+## The last pass
+
+After the last round the recording still holds spikes that have no row: a
+second spike beside one that is subtracted now, and what a detection finds only
+on the cleaned recording. *Two cleaning rounds with the cluster-morpho sort*
+ends with a pass that takes them out, four nodes after its loop:
+
+| Node | Step | Runs on | What it does |
+|---|---|---|---|
+| n19 | *High-pass* | `rat01-es1s2` | filters the recording the last round made, as the rounds do |
+| n20 | *Detect Spikes* | `rat01-es1s2` | detects once more; its `thresholdFactor` is the pass's one setting |
+| n21 | *Extract Spikes* | `rat01-es1s2` | cuts the raw windows (`method: standard`) |
+| n22 | *Strip DAT* | `rat01-es1s2` | takes every detection's stored window out, without a sort: `rat01-es1s2s3.dat` |
+
+- The strip has `cluStage: base` and `allowNoClusters: yes`. There is no `.clu`
+  on that base, so every detected spike is subtracted with its stored window. It
+  names no `round`: its code is the next one, `s3`. Without `cluStage: base` it
+  would look for the stage that the fiber-kit step before it ends with.
+- The pass's detections stay on disk, unsorted, as `rat01-es1s2.res.<method>.N`
+  and `rat01-es1s2.spk.standard.N`: a place to look for units that no round
+  sorted.
+- The LFP is made from `rat01-es1s2s3.dat`.
+- On disk during the pass: the raw recording, `rat01-es1s2.dat` and
+  `rat01-es1s2.fil`. Its strip removes that `.fil`, so the raw recording and
+  `rat01-es1s2s3.dat` are left.
+- The pass filters, detects and extracts the whole recording once more. To leave
+  it out, disable the four nodes: the LFP is then made from `rat01-es1s2.dat`.
+- To add it to another pipeline file, the first preset included, put the same
+  four nodes between the loop's *Strip DAT* and *LFP*.
 
 ## See also
 

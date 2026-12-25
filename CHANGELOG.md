@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-25 | [Pipeline preset cluster-morpho: a last pass takes out what the rounds left](#2026-12-25--pipeline-preset-cluster-morpho-a-last-pass-takes-out-what-the-rounds-left) |
 | 2026-12-25 | [Pipeline presets: the merge of the rounds makes no .fil again](#2026-12-25--pipeline-presets-the-merge-of-the-rounds-makes-no-fil-again) |
 | 2026-12-25 | [Pipeline plan: the steps behind a left-out node with two parents run once](#2026-12-25--pipeline-plan-the-steps-behind-a-left-out-node-with-two-parents-run-once) |
 | 2026-12-25 | [Pipeline presets: the merge of the rounds comes before the strip](#2026-12-25--pipeline-presets-the-merge-of-the-rounds-comes-before-the-strip) |
@@ -752,6 +753,36 @@ Each entry is folded — click **Details** to expand it. Newest first.
   Windows' *Update* runs `git submodule update --init` after `git pull`.
 - **Changed:** ruff and test_docs leave `external/` alone.
 - **Tests:** test_cli_lexicon (cli-lexicon 0.7.0 from the submodule: no error), test_docs, lint.sh.
+
+## 2026-12-25 — Pipeline preset cluster-morpho: a last pass takes out what the rounds left
+
+- **Before:** after the last round the recording still held spikes with no row: a second spike beside a
+  subtracted one, and what a detection finds only on the cleaned recording. `stripRest: windows` takes out the
+  detected spikes of no unit; it cannot reach these. The LFP was made from `<session>-es1s2`.
+- **Now:** *Two cleaning rounds with the cluster-morpho sort* (`two-round-cluster-morpho.pipeline`) has four
+  nodes after its loop: high-pass (n19), detection (n20), extraction of the raw windows (n21) and a strip
+  without a sort (n22: `cluStage: base`, `allowNoClusters: yes`, no `round`, so `s3`). They run on
+  `<session>-es1s2`, and the strip takes every detection's stored window out. The LFP is made from
+  `<session>-es1s2s3`. The pass's detections stay on disk, unsorted, as that base's `.res` and `.spk`.
+- No new code: the steps and the planner are the ones the rounds use. Three recording-size files are on disk
+  during the pass, two after it, and no `.fil`.
+- n20's `thresholdFactor` is the pass's one setting. With the four nodes disabled there is no pass and the LFP
+  is made from `<session>-es1s2`. *Two cleaning rounds* (`two-round-cleaning.pipeline`) is not changed; the
+  workflow page says how to add the pass to a pipeline file.
+- **Tests:** `test_stripdat_last_pass.py` (new, 9 checks) runs the real `ndm_stripdat` with the parameters and
+  upstream parameters `ndm_pipeline.py` emits for n22 from the shipped file, on a recording carried on to
+  `s-es1s2` with no `.clu`: it makes `s-es1s2s3` in place and removes the pass's `.fil`; the 1,800 detections
+  are taken out (RMS in their windows 148 to 0.0) and no sample outside changes; the same behind a sort.
+  NEGATIVE CONTROLS: without `cluStage: base`, behind a sort, the step looks for that sort's last stage, stops
+  and writes nothing; with `allowNoClusters` at its pipeline default it stops and the recording and its `.fil`
+  are as they were. `test_pipeline_presets.py`: the pass's plan (four steps on `es1s2`, the LFP on `es1s2s3`);
+  NEGATIVE CONTROL: the four nodes disabled, the LFP on `es1s2`. `test_pipeline_three_recordings.sh` (10 checks):
+  the file run with its pass, three files at most, `rat01-es1s2s3.dat` and the raw recording at the end;
+  NEGATIVE CONTROL: the pass disabled. `test_pipeline_left_out_nodes.py`: its three-round variant of the file
+  now ends with the pass's strip (`es1s2s3`) and the LFP on `es1s2s3s4`. On the file before the change
+  `test_stripdat_last_pass.py` stops at its first check (no such node) and the three checks added to
+  `test_pipeline_presets.py` fail.
+- **Docs:** `workflows/two-round-cleaning.md` (*The last pass*), `ndm_stripdat.md`.
 
 ## 2026-12-25 — Pipeline presets: the merge of the rounds makes no .fil again
 

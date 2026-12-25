@@ -1,9 +1,9 @@
 # Two cleaning rounds with the cluster-morpho sort.  EMG removed, then in each round detect, sort (fiber-kit's
-# cluster-morpho profile), curate and subtract; then the LFP without spikes.
+# cluster-morpho profile), curate and subtract; a last pass without a sort; then the LFP without spikes.
 #
 #   dat -> e (EMG removed) -> [round r: high-pass 420-12000 Hz, detect (cmstd, hybrid), extract
 #   standard + stderiv, PCA (standard; stderivex, which writes stderiv too), fiber-kit,
-#   gate (curate in Klusters), strip (-> s<r>)] x 2 -> ndm_lfp
+#   gate (curate in Klusters), strip (-> s<r>)] x 2 -> the last pass (-> s3) -> ndm_lfp
 #   Round 2 only: fiber-kit's `rounds` profile gives round 2's spikes to round 1's curated
 #   units before the gate (n15), and merges both rounds after it (n16).
 #   The merge comes before the round's strip (the edge n16 -> n11): it cuts the records of the
@@ -12,6 +12,13 @@
 #   recording-size files at most are on disk at any step -- the raw recording, the newest
 #   cleaned one and the round's .fil -- and no .fil is left when the pipeline is done.
 #   Should Klusters need the signal under the merged sort: ndm_lineage refil <session>-e.
+#   The last pass (n19 to n22, after the loop): the last recording is filtered and detected once
+#   more, and every detection is taken out with its stored window, without a sort (n22: cluStage
+#   base, allowNoClusters yes; its round is the next one, s3).  It takes out what no round could
+#   detect: a spike beside one that is subtracted now, and what crosses the threshold in what is
+#   left.  Its detections stay on disk, unsorted, as the .res and .spk of <session>-es1s2.  The
+#   LFP is made from <session>-es1s2s3.  n20's thresholdFactor is the pass's one setting.  With
+#   the four nodes disabled there is no pass, and the LFP is made from <session>-es1s2.
 #   The last round's strip also takes out the spikes that are in no unit (clusters 0, 1 and
 #   the reserved ones), with their stored windows (stripRest: windows in the loop's table),
 #   so no detected spike stays in the last recording.  Round 1 leaves them in, for round 2.
@@ -149,9 +156,52 @@ nodes:
       method: 'stderiv'
       autoStrip: 'true'
       qualityTags: 'good,great,excellent'
+  - id: n19
+    type: ndm_hipass
+    pos: [300.0, 1240.0]
+    enabled: true
+    params:
+      filter: 'butterworth'
+      highPassHz: '420'
+      lowPassHz: '12000'
+  - id: n20
+    type: ndm_detectspikes
+    pos: [300.0, 1340.0]
+    enabled: true
+    params:
+      thresholdFactor: '1.3'
+      refractoryPeriod: '32'
+      peakSearchLength: '32'
+      start: '0'
+      duration: '60'
+      method: 'cmstd'
+      thresholdNoise: 'stderiv'
+      detectArms: 'hybrid'
+      recenterMode: 'raw'
+      recenterHalfWidth: '8'
+      recenterTopChannels: '2'
+      dedupSamples: '3'
+  - id: n21
+    type: ndm_extractspikes
+    pos: [300.0, 1440.0]
+    enabled: true
+    params:
+      method: 'standard'
+  - id: n22
+    type: ndm_stripdat
+    pos: [300.0, 1540.0]
+    enabled: true
+    params:
+      subtractionMode: 'raw'
+      naming: 'lineage'
+      inPlace: 'auto'
+      retireFil: 'yes'
+      method: 'standard'
+      cluStage: 'base'
+      allowNoClusters: 'yes'
   - id: n18
     type: ndm_lfp
-    pos: [300.0, 1240.0]
+    pos: [300.0, 1700.0]
     enabled: true
     params:
       samplingRate: '1250'
@@ -173,7 +223,11 @@ edges:
   - {from: n10, to: n16}
   - {from: n10, to: n11}
   - {from: n16, to: n11}
-  - {from: n11, to: n18}
+  - {from: n11, to: n19}
+  - {from: n19, to: n20}
+  - {from: n20, to: n21}
+  - {from: n21, to: n22}
+  - {from: n22, to: n18}
 loops:
   - id: L1
     rounds: 2

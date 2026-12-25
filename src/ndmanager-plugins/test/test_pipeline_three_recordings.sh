@@ -22,7 +22,13 @@
 #     the raw recording and the last cleaned one are left, and no .fil;
 #   * NEGATIVE CONTROL: with FK_ROUNDS_REFIL=off taken off the merge node, the
 #     merge leaves four (round 1's .fil is back), and that .fil is left at the
-#     end.
+#     end;
+#   * a file with a last pass after its loop (a strip outside the loop, as in
+#     two-round-cluster-morpho.pipeline): the pass filters the base the last
+#     round made (three files), its strip carries the recording on once more
+#     and removes that .fil (two), and the LFP is made from the base it made;
+#     NEGATIVE CONTROL: with the pass's nodes disabled none of its steps runs
+#     and the LFP is made from the last round's base.
 set -u
 SCRIPTS="$(cd "$(dirname "$0")/../scripts" && pwd)"
 FILES="$(cd "$(dirname "$0")/../../.." && pwd)/templates/pipelines"
@@ -95,6 +101,28 @@ import sys, yaml
 d = yaml.safe_load(open(sys.argv[1]))
 print(next(n["id"] for n in d["nodes"] if n["type"] == "ndm_fiber-kit"
            and "FK_ROUNDS_DO=merge" in str((n.get("params") or {}).get("profileOverrides", ""))))' "$1"; }
+# pass_of FILE [OUT]: the ids of the nodes of the last pass -- the signal steps outside the
+# loops, when a strip is among them -- in the file's order; with OUT, also writes the file
+# with those nodes disabled.
+pass_of() { python3 -c '
+import sys, yaml
+d = yaml.safe_load(open(sys.argv[1]))
+inside = {m for lp in d.get("loops") or [] for m in lp["nodes"]}
+ids = [n["id"] for n in d["nodes"] if n["id"] not in inside
+       and n["type"] in ("ndm_hipass", "ndm_detectspikes", "ndm_extractspikes", "ndm_stripdat")]
+if not any(n["type"] == "ndm_stripdat" for n in d["nodes"] if n["id"] in ids):
+    ids = []
+if len(sys.argv) > 2:
+    for n in d["nodes"]:
+        if n["id"] in ids:
+            n["enabled"] = False
+    open(sys.argv[2], "w").write(yaml.safe_dump(d, sort_keys=False))
+print(" ".join(ids))' "$@"; }
+# lfp_base FILE: the base the plan makes the LFP from, as a file name's stem
+lfp_base() { python3 "$SCRIPTS/ndm_pipeline.py" plan "$1" | python3 -c '
+import sys, json
+steps = [json.loads(ln) for ln in sys.stdin if ln.startswith("{")]
+print("rat01-" + next(s["base"] for s in steps if s["type"] == "ndm_lfp"))'; }
 
 for f in "$FILES"/*.pipeline
 do
@@ -106,9 +134,9 @@ $OUT
 $(cat "$LOG")"
 	grep -q "^$merge@r2 ndm_fiber-kit rat01-es1 | rat01-es1.dat rat01-es1.fil rat01.dat $" "$LOG"
 	check $? "... the merge ($merge) runs on round 2's base with that round's .fil on disk, and makes no other" "$(grep ndm_fiber-kit "$LOG")"
-	last=$(on_disk)
-	[ "$(echo $last | wc -w)" = 2 ] && [[ "$last" == rat01-es1s2*.dat\ rat01.dat\  ]]
-	check $? "... at the end the raw recording and the last cleaned one, and no .fil ($last)" "$(cat "$LOG")"
+	last=$(on_disk); lfp=$(lfp_base "$f")
+	[ "$last" = "$lfp.dat rat01.dat " ] && grep -q " ndm_lfp $lfp | $lfp.dat rat01.dat $" "$LOG"
+	check $? "... at the end the raw recording and the last cleaned one, $lfp.dat, from which the LFP is made, and no .fil ($last)" "$(cat "$LOG")"
 
 	sed 's/; FK_ROUNDS_REFIL=off//' "$f" > "$TMP/refil.pipeline"
 	run "$TMP/refil.pipeline"
@@ -116,6 +144,23 @@ $(cat "$LOG")"
 		&& grep -q "^$merge@r2 ndm_fiber-kit rat01-es1 | rat01-e.fil rat01-es1.dat rat01-es1.fil rat01.dat $" "$LOG" \
 		&& [[ "$(on_disk)" == rat01-e.fil\ * ]]
 	check $? "NEGATIVE CONTROL: without FK_ROUNDS_REFIL=off the merge leaves four, and round 1's .fil stays to the end ($(on_disk))" "rc=$RC
+$(cat "$LOG")"
+
+	last_pass=$(pass_of "$f")
+	[ -n "$last_pass" ] || continue
+	run "$f"
+	first=${last_pass%% *}; strip=${last_pass##* }
+	[ $RC = 0 ] && [ "$lfp" = rat01-es1s2s3 ] \
+		&& grep -q "^$first ndm_hipass rat01-es1s2 | rat01-es1s2.dat rat01-es1s2.fil rat01.dat $" "$LOG" \
+		&& grep -q "^$strip ndm_stripdat rat01-es1s2 | rat01-es1s2s3.dat rat01.dat $" "$LOG" \
+		&& [ "$(grep -c -E "^($(echo $last_pass | tr ' ' '|')) " "$LOG")" = "$(echo $last_pass | wc -w)" ]
+	check $? "$name: the last pass ($last_pass) filters rat01-es1s2 (three files); its strip carries the recording on as rat01-es1s2s3.dat and removes that .fil (two)" "rc=$RC
+$(cat "$LOG")"
+	pass_of "$f" "$TMP/nopass.pipeline" >/dev/null
+	run "$TMP/nopass.pipeline"
+	[ $RC = 0 ] && ! grep -q -E "^($(echo $last_pass | tr ' ' '|')) " "$LOG" \
+		&& grep -q " ndm_lfp rat01-es1s2 | rat01-es1s2.dat rat01.dat $" "$LOG" && [ "$(on_disk)" = "rat01-es1s2.dat rat01.dat " ]
+	check $? "NEGATIVE CONTROL: with the pass's nodes disabled none of its steps runs, and the LFP is made from rat01-es1s2 ($(on_disk))" "rc=$RC
 $(cat "$LOG")"
 done
 

@@ -162,6 +162,9 @@
 #//       of a fiber-kit run is its first over-clustering.
 #//     - no .clu for a group (a method that is not the sort's variant):
 #//       stops instead of subtracting every spike raw (allowNoClusters).
+#//     - a last pass after the rounds, with no sort on purpose: cluStage
+#//       base and allowNoClusters yes.  Every detection of that pass is
+#//       taken out with its stored window (two-round-cluster-morpho.pipeline).
 #//   Always: the sort must be of the group's rows, one entry per spike of
 #//   its .res.  A stage with added rows (<group base>.addrows.<g>.<stage>:
 #//   Klusters' Add Residual Spikes as Clusters, fiber-kit's fiber-pursue)

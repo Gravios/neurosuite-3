@@ -13,7 +13,8 @@ copy on a base one strip further (s1s2 in round 2).  `check` said nothing.
   2. A parent that is one row of a multi-node and a parent without rows, through a left-out node:
      the child runs once (it ran as d and as d#1).
   3. The shipped cluster-morpho pipeline with a third round that leaves the sort, its PCA and the
-     gate out: one strip per round, on bases e, es1 and es1s2, and the LFP on es1s2s3.
+     gate out: one strip per round, on bases e, es1 and es1s2; the strip of the file's last pass
+     after the loop on es1s2s3, and the LFP on es1s2s3s4.
   4. Every shipped pipeline: each step has its own key.
   5. A plan with two steps under one key is refused (unique_keys).
   NEGATIVE CONTROL: the rows of one multi-node through a left-out node still run the child once per
@@ -136,13 +137,14 @@ def main():
         lp["rounds"] = 3
         lp["table"] = {k: v + v[-1:] for k, v in lp["table"].items()}
         steps, c, r, err = plan(yaml.safe_dump(three, sort_keys=False), d)
-        strips = [(s["key"], s["base"]) for s in steps if s["type"] == "ndm_stripdat"]
+        strips = [(s["key"], s["base"]) for s in steps if s["type"] == "ndm_stripdat" and s["round"]]
+        after = [s["base"] for s in steps if s["type"] == "ndm_stripdat" and not s["round"]]
         lfp = [s["base"] for s in steps if s["type"] == "ndm_lfp"]
         keys = [s["key"] for s in steps]
         check(c == 0 and r == 0 and strips == [("n11@r1", "e"), ("n11@r2", "es1"), ("n11@r3", "es1s2")]
-              and lfp == ["es1s2s3"] and len(keys) == len(set(keys)),
+              and after == ["es1s2s3"] and lfp == ["es1s2s3s4"] and len(keys) == len(set(keys)),
               "the cluster-morpho pipeline with a third round without sort and gate: one strip per round (e, es1, es1s2), "
-              "the LFP on es1s2s3", f"{strips} {lfp}\n{err}")
+              "the last pass's strip after the loop on es1s2s3, the LFP on es1s2s3s4", f"{strips} {after} {lfp}\n{err}")
 
         for f in sorted(FILES.glob("*.pipeline")):
             steps, c, r, err = plan(f.read_text(), d)

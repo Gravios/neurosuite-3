@@ -225,6 +225,14 @@ recording, so the window loses that band and keeps the slow signal under it.
 
 Both two-round pipeline files set it in their last round.
 
+**A last pass for the spikes with no row.** After the last round, filter the
+recording it made, detect once more, extract the raw windows, and run this step
+with no sort: `cluStage: base` and `allowNoClusters: yes`, no `round` (the next
+one). Every detection's stored window is then taken out: the second spike beside
+a stripped one, and what a detection finds only on the cleaned recording.
+`two-round-cluster-morpho.pipeline` has it as four nodes after its loop; see
+[the workflow](../../workflows/two-round-cleaning.md#the-last-pass).
+
 ## Parameters
 
 Set in the `ndm_stripdat` block (see [parameters](../parameters.md)):
