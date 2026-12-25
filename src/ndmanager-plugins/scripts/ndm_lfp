@@ -10,6 +10,15 @@
 #//   subtractSpikes parameter can trigger ndm_stripdat automatically when
 #//   the cleaned dat is not yet present.
 #//
+#//   Run on a signal base (<session>-<lineage>: rat01-e, rat01-es1s2; a
+#//   pipeline's ndm_lfp after the cleaning steps), it resamples that base's
+#//   own recording and nothing else: it does not look for another base,
+#//   does not run ndm_stripdat and removes no recording.  A strip started
+#//   from here would carry the base on in place under another name
+#//   (rat01-e.dat -> rat01-es1.dat), and "the cleaned dat this step made",
+#//   removed afterwards, would be the session's only cleaned recording.
+#//   subtractSpikes: yes is refused there: the strip is a step of its own.
+#//
 #//   inputExtension (default dat) names the file to downsample:
 #//   <session>.<inputExtension>.  Set to anything but dat and it selects
 #//   the source outright — the spike-cleaned dat is not consulted, because
@@ -86,6 +95,9 @@ spike_cleaned_dat()
 cleanDat=$(spike_cleaned_dat) || exit $GENERAL_ERROR
 created_clean_dat=false
 
+# the lineage codes of the base this step runs on: empty for the session itself
+read -r lineageRoot lineageCodes <<< "$(ndm_lineage parse "$session")"
+
 if [ "$inputExtension" != dat ]
 then
 	# inputExtension names the source outright, so it wins over the cleaned-dat
@@ -100,6 +112,34 @@ then
 		exit $GENERAL_ERROR
 	fi
 	[ -f "$cleanDat" ] && echo_info "Ignoring $cleanDat: inputExtension selects $session.$inputExtension"
+	dat_source=$session.$inputExtension
+elif [ -n "$lineageCodes" ]
+then
+	# A signal base: its recording is the lineage's, and it is resampled as it
+	# is.  ndm_stripdat run from here would carry it on in place under another
+	# name, and the clean-up below would then remove that recording: the only
+	# cleaned one the session has.
+	base=$(basename "$session")
+	if [ "$subtractSpikes" = "yes" ]
+	then
+		echo_error "subtractSpikes=yes on the signal base $base: ndm_lfp does not subtract spikes from a cleaned recording"
+		echo_error "(the strip would carry $base.dat on in place under another name). Run ndm_stripdat as a step before"
+		echo_error "ndm_lfp, which then runs on the base it makes; or set subtractSpikes to auto or no."
+		exit $GENERAL_ERROR
+	fi
+	if [[ " $lineageCodes " != *" s"[0-9]* ]] && [ "$subtractSpikes" != "no" ]
+	then
+		# no spike round in this base: say so when there are spikes to subtract
+		while IFS= read -r gb
+		do
+			if ls "$gb".spk.* >/dev/null 2>&1
+			then
+				echo_warning "No spike round is subtracted from $base: the LFP is made from $base.dat as it is, spikes included."
+				echo_warning "For an LFP without spikes, run ndm_stripdat as a step before ndm_lfp."
+				break
+			fi
+		done < <(ndm_all_gbases "$session")
+	fi
 	dat_source=$session.$inputExtension
 elif [ -f "$cleanDat" ]
 then

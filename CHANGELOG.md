@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-25 | [ndm_lfp on a signal base starts no strip and removes no recording](#2026-12-25--ndm_lfp-on-a-signal-base-starts-no-strip-and-removes-no-recording) |
 | 2026-12-25 | [ndm_stripdat stops on a sort of another length than the group](#2026-12-25--ndm_stripdat-stops-on-a-sort-of-another-length-than-the-group) |
 | 2026-12-25 | [ndm_stripdat: stored windows that overlap are subtracted once](#2026-12-25--ndm_stripdat-stored-windows-that-overlap-are-subtracted-once) |
 | 2026-12-25 | [ndm_stripdat: the last round takes the spikes of no unit out (stripRest)](#2026-12-25--ndm_stripdat-the-last-round-takes-the-spikes-of-no-unit-out-striprest) |
@@ -748,6 +749,29 @@ Each entry is folded — click **Details** to expand it. Newest first.
   Windows' *Update* runs `git submodule update --init` after `git pull`.
 - **Changed:** ruff and test_docs leave `external/` alone.
 - **Tests:** test_cli_lexicon (cli-lexicon 0.7.0 from the submodule: no error), test_docs, lint.sh.
+
+## 2026-12-25 — ndm_lfp on a signal base starts no strip and removes no recording
+
+- **Before:** without a spike-cleaned recording `ndm_lfp` runs `ndm_stripdat` itself (`subtractSpikes: auto` when
+  the groups have spikes, or `yes`) and removes the cleaned recording "it made" once the `.lfp` is written. That
+  was written for a copy, `<session>-spkclean.dat`. On a signal base the strip works in place: `rat01-e.dat`
+  became `rat01-es1.dat`, `rat01-e.fil` was retired, and the clean-up then removed `rat01-es1.dat`, the session's
+  only cleaned recording. The step ended with exit 0, and `ndm_lineage current` answered the raw session.
+- A pipeline with the EMG removed, a sort, no strip step and `ndm_lfp` at its default came to it, when the
+  session's parameter file holds the strip's settings.
+- With a newer base on disk the step also read that base's recording and wrote it under the name of the base
+  it was run on (`rat01-e.lfp` made from `rat01-es1.dat`).
+- **Now:** on a signal base `ndm_lfp` resamples that base's own recording. It starts no strip and removes no
+  recording. `auto` and `no` resample it as it is; when the base has no spike round and its groups have spikes
+  the step says that the LFP holds them. `yes` is refused: for an LFP without spikes `ndm_stripdat` is a step
+  before `ndm_lfp`, as in the two-round presets. Run on a session itself the step is unchanged: it still runs
+  the strip for a recording without spikes and removes the copy it made.
+- **Tests:** `test_lfp_signal_base.py` (new, 7 checks; the resampler is a stand-in that copies its input): on
+  `s-e` with `auto` the recordings and the `.fil` are as they were, the `.lfp` is made from `s-e.dat`, the step
+  says that no spike round is subtracted, and the lineage's newest base is `s-e`; `yes` is refused and changes
+  nothing; after a strip step `ndm_lfp` on `s-es1` reads `s-es1.dat` and removes nothing; a base that is not
+  the newest reads its own recording. NEGATIVE CONTROL: on a session itself the strip is run from `ndm_lfp`
+  and its copy removed. On the scripts before the change 6 of the 7 fail.
 
 ## 2026-12-25 — ndm_stripdat stops on a sort of another length than the group
 

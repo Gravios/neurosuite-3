@@ -184,15 +184,31 @@ The source is chosen in this order:
    spike-cleaned dat is not used even when it exists, because `ndm_stripdat`
    cleans `SESSION.dat` only and cannot produce a spike-free version of
    another file. Combining it with `subtractSpikes: yes` is an error.
-2. **the newest spike-cleaned [signal base](ndm_lineage.md)** (`SESSION-…s<r>.dat`), else
+2. **Run on a [signal base](ndm_lineage.md)** (`rat01-e`, `rat01-es1s2`: a
+   pipeline's `ndm_lfp` after the cleaning steps) — that base's own
+   recording, and nothing else. See below.
+3. **the newest spike-cleaned signal base** (`SESSION-…s<r>.dat`), else
    **`SESSION-spkclean.dat`** (from [`ndm_stripdat`](ndm_stripdat.md)), if it
    exists.
-3. Otherwise `subtractSpikes` decides: `auto` (or unset) means `yes` when any
+4. Otherwise `subtractSpikes` decides: `auto` (or unset) means `yes` when any
    `SESSION.spk.*` file exists and `no` otherwise; `yes` runs `ndm_stripdat`
    first and resamples its output; `no` resamples `SESSION.dat`.
 
-A `SESSION-spkclean.dat` that `ndm_lfp` created itself is deleted once the
+A cleaned recording that `ndm_lfp` made itself (case 4) is deleted once the
 `.lfp` is written; one produced beforehand is left in place.
+
+**On a signal base the step starts no strip and removes no recording.** The
+recording of a signal base belongs to the lineage: a strip started from
+`ndm_lfp` would carry it on in place under another name (`rat01-e.dat` becomes
+`rat01-es1.dat`, and `rat01-e.fil` is retired), and the recording "it made",
+deleted afterwards, would be the session's only cleaned one. So there:
+
+- `auto` (or unset) and `no` resample the base's recording as it is. When the
+  base has no spike round (`rat01-e`) and its groups have spikes, the step says
+  that the LFP holds them.
+- `yes` is refused. For an LFP without spikes, run `ndm_stripdat` as a step
+  before `ndm_lfp`, as the two-round presets do; `ndm_lfp` then runs on the
+  base the strip makes.
 
 The source must be wide-band, not the `.fil`: the `.fil` has lost everything
 below the spike band, which is what the LFP is made of.
