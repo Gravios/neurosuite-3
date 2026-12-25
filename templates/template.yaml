@@ -2253,8 +2253,12 @@ programs:
       Default cluster list used when no per-group sidecar or autostrip file
       is found.  Accepts:
 
-        default           Strip every cluster except 0 (artifact) and 1 (MUA).
-        all               Strip every cluster including 0 and 1.
+        default           Strip the units: every cluster except 0 (artifact),
+                          1 (MUA) and the reserved ids 16777116-16777215,
+                          where a sort keeps spikes it did not sort (a chunk
+                          left out, the collided spikes that fit no unit).
+        all               Strip every cluster including 0, 1 and the
+                          reserved ids.
         2,3,5             Comma-separated explicit ID list.
         -  or  (empty)    Same as default.
         @/path/to/file    Read the list from the file (one ID per line).

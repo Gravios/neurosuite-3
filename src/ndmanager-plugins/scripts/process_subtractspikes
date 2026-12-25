@@ -123,10 +123,16 @@
 #//              (Layer 0: raw waveform subtraction only).
 #//  driftfile = '-' or missing disables drift compensation for that group.
 #//  strip_spec controls which clusters get subtracted:
-#//    '-' or missing   strip every cluster except 0 (artifact) and 1 (MUA)
-#//                     — the neurosuite convention default.
-#//    'all'            strip every cluster including noise/MUA.
-#//    '2,3,5'          strip only the listed cluster ids.
+#//    '-' or missing   strip the units: every cluster except 0 (artifact),
+#//                     1 (MUA) and the reserved ids 16777116-16777215, where
+#//                     a sort keeps spikes it did not sort (formats/clu.md:
+#//                     a chunk left out, the collided spikes that fit no
+#//                     unit).  Such a cluster is a mixture; its template
+#//                     would be subtracted from spikes it does not fit.
+#//    'all'            strip every cluster including noise/MUA and the
+#//                     reserved ids.
+#//    '2,3,5'          strip only the listed cluster ids (a reserved id
+#//                     that is listed is stripped).
 #//    '@file'          read one integer cluster id per line from file.
 #//
 #//  Cluster models are still built for EVERY cluster that appears in
@@ -175,6 +181,22 @@ KNN_MIN_NEIGHBOURS        = 10    # knn mode: fewer -> the cluster's model templ
 KNN_SPAN                  = 4     # knn mode: candidates looked at, in units of k
 VCACHE_BYTES             = 96 * 1024 * 1024
 VCACHE_TARGET_FRAC       = 0.70
+
+# Reserved cluster ids (formats/clu.md; kReservedClusterLo/Hi in libklustersshared's types.h, RESERVED_LO/HI
+# in fiber-kit's fiber_chunks.py): the top 100 ids a float32 holds exactly.  A sort keeps there the spikes
+# it did not sort -- a chunk fiber-kit left out, the collided spikes that fit no unit (16777215).  Such a
+# cluster is no unit: like 0 and 1 it is not stripped by default and is no partner of the pair fit.
+RESERVED_CLUSTER_LO      = 16777116   # 2^24 - 100
+RESERVED_CLUSTER_HI      = 16777215   # 2^24 - 1
+
+
+def is_reserved_cluster(cid) -> bool:
+    return RESERVED_CLUSTER_LO <= int(cid) <= RESERVED_CLUSTER_HI
+
+
+def is_unit(cid) -> bool:
+    """A cluster that stands for a unit: not 0 (artifact), not 1 (MUA), not a reserved id."""
+    return int(cid) >= 2 and not is_reserved_cluster(cid)
 
 
 # ──────────────────────────────────────────────────────────────────────────────
@@ -254,7 +276,8 @@ def _parse_strip_spec(spec_str, clufile):
     Parse the strip-cluster specification for one group.
 
     Accepts:
-      None, '', '-'      → default: strip every cluster except 0 and 1
+      None, '', '-'      → default: strip the units (every cluster except 0, 1
+                           and the reserved ids)
       'all' / 'ALL'      → strip every cluster (including noise/MUA)
       '2,3,5'            → strip only the listed cluster ids
       '@path/to/file'    → read one integer cluster id per line from file
@@ -265,7 +288,7 @@ def _parse_strip_spec(spec_str, clufile):
       mode      : human-readable string for logging
     """
     if spec_str is None or spec_str in ('', '-'):
-        return ('NON_NOISE', 'strip non-noise clusters (exclude 0, 1)')
+        return ('NON_NOISE', 'strip the units (every cluster but 0, 1 and the reserved ids)')
     if spec_str.lower() == 'all':
         return (None, 'strip ALL clusters (including noise/MUA)')
     if spec_str.startswith('@'):
@@ -1139,7 +1162,7 @@ class GroupData:
     site_depths     : np.ndarray           # (nChanGrp,) electrode depths µm
     # ── Cluster-id filter ────────────────────────────────────────────────
     # strip_set : frozenset[int] of cluster ids whose spikes get subtracted,
-    #             sentinel 'NON_NOISE' = strip everything except 0 and 1,
+    #             sentinel 'NON_NOISE' = strip the units (is_unit: everything except 0, 1 and the reserved ids),
     #             or None = strip every cluster present.
     strip_set       : object = None
     strip_mode      : str = ''
@@ -1387,14 +1410,21 @@ def load_group(resfile, spkfile, clufile, channels, nSamples, peakSample,
     # ── Resolve strip_set for this group ──────────────────────────────────
     # The sentinel string 'NON_NOISE' (neurosuite convention: cluster 0 =
     # artifact, cluster 1 = MUA) gets resolved here to the concrete set of
-    # cluster ids 2+ that appear in .clu.  None means "strip every cluster
-    # present including noise/MUA".  A frozenset is used as-is.
+    # the units that appear in .clu (is_unit: ids 2+ below the reserved
+    # block).  None means "strip every cluster present including noise/MUA
+    # and the reserved ids".  A frozenset is used as-is.
     if use_clusters and isinstance(strip_set, str) and strip_set == 'NON_NOISE':
         uniq = {int(c) for c in np.unique(clu_ids)}
-        resolved = frozenset(uniq - {0, 1})
+        resolved = frozenset(c for c in uniq if is_unit(c))
         if not resolved:
-            print(f'    WARNING: no non-noise clusters (2+) in {clufile!r}; '
+            print(f'    WARNING: no unit (a cluster 2+ below the reserved ids) in {clufile!r}; '
                   f'no spikes will be subtracted for this group',
+                  file=sys.stderr)
+        left = sorted(c for c in uniq if is_reserved_cluster(c))
+        if left:
+            n_left = int(np.isin(clu_ids, left).sum())
+            print(f'    reserved cluster(s) {",".join(map(str, left))}: {n_left} spike(s) a sort set aside, '
+                  f'left in the recording (name them in the strip list to subtract them)',
                   file=sys.stderr)
         strip_set = resolved
     elif not use_clusters:
@@ -1714,7 +1744,7 @@ def plan_model_fits(grp, subsample_shift=True, pair_fit=False,
     if pair_fit:
         span = pair_max_lag + PAIR_LAG_MARGIN
         for cid in stats:
-            if cid < 2:
+            if not is_unit(cid):                # a reserved cluster's template is a mixture: no partner
                 continue
             M = grp.cluster_models[cid].template.astype(np.float64)
             for L in range(-span, span + 1):
@@ -1763,7 +1793,7 @@ def plan_model_fits(grp, subsample_shift=True, pair_fit=False,
         x, t, d = obs.ravel(), T.ravel(), D.ravel()
         a, b, J1 = _fit_own(x, t, d)
         own[i] = (a * T + b * D).astype(np.float32)
-        if pair_fit and cid >= 2 and len(bank):
+        if pair_fit and is_unit(cid) and len(bank):
             excl = bank_cid == cid
             J2, m, a2, b2, c2 = joint(x, t, d, bank, bank_g33, excl)
             Jc, mc, _, _, cc = joint(x, t, d, bank_ctrl, ctrl_g33, excl)

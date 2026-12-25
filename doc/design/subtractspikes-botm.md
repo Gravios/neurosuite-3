@@ -37,7 +37,8 @@ underneath" workflow structurally impossible.
 After: `process_subtractspikes` accepts an 8th colon-separated field in
 each group's spec string specifying which clusters to subtract:
 
-  - `-` or missing: strip every cluster EXCEPT 0 and 1 (default)
+  - `-` or missing: strip every cluster EXCEPT 0 and 1 (default; since
+                    2026-12-25 also not the reserved ids 16777116-16777215)
   - `all`:          strip every cluster including noise/MUA
   - `2,3,5`:        strip only the listed cluster ids
   - `@path`:        read one integer cluster id per line from file

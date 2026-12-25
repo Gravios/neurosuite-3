@@ -32,10 +32,15 @@
 #//   Parameters (read from ndm_stripdat block of the YAML)
 #//   -----------------------------------------------------
 #//     stripClusters   : Which clusters to subtract (per group).
-#//                       "default"  strip every cluster except 0 and 1
-#//                                  (neurosuite convention: 0=artifact,
-#//                                  1=MUA).  This is the default.
-#//                       "all"      strip every cluster including noise/MUA.
+#//                       "default"  strip the units: every cluster except
+#//                                  0 and 1 (neurosuite convention:
+#//                                  0=artifact, 1=MUA) and the reserved
+#//                                  ids 16777116-16777215, where a sort
+#//                                  keeps spikes it did not sort (the
+#//                                  collided spikes that fit no unit, a
+#//                                  chunk left out).  This is the default.
+#//                       "all"      strip every cluster including noise/MUA
+#//                                  and the reserved ids.
 #//                       "2,3,5"    strip only the listed cluster ids.
 #//                       Only used when no per-group sidecar exists AND
 #//                       auto-generation (see below) does not find any
@@ -246,8 +251,8 @@ nBits=$(yaml_read $session "//acquisitionSystem/nBits")
 redetectSpikes=$(read_script_parameter $session redetectSpikes)
 
 # New optional parameters (ndm_stripdat block):
-#   stripClusters : "default" (strip non-noise, excluding 0 and 1 — the
-#                   neurosuite convention), "all" (strip every cluster),
+#   stripClusters : "default" (strip the units: every cluster but 0, 1 — the
+#                   neurosuite convention — and the reserved ids), "all" (strip every cluster),
 #                   or a comma-separated list like "2,3,5".  This is the
 #                   global default for every group that does NOT have
 #                   a per-group sidecar file (see below).  Defaults to
@@ -750,7 +755,7 @@ do
 	#   2. Auto-generated from YAML 'units' quality labels (if autoStrip=true
 	#      and at least one 'units' entry exists for this group)
 	#   3. Global YAML stripClusters parameter
-	#   4. Built-in default: strip non-noise (exclude 0, 1)
+	#   4. Built-in default: strip the units (exclude 0, 1 and the reserved ids)
 	sidecar="$gb.strip.$group"
 	autoSidecar="$gb.autostrip.$group"
 	# Remove stale auto-generated file from previous runs — we rebuild it

@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-25 | [ndm_stripdat leaves the reserved clusters in the recording](#2026-12-25--ndm_stripdat-leaves-the-reserved-clusters-in-the-recording) |
 | 2026-12-25 | [ndm_stripdat subtracts the raw waveforms, whatever the sort's method](#2026-12-25--ndm_stripdat-subtracts-the-raw-waveforms-whatever-the-sorts-method) |
 | 2026-12-22 | [ndm list clusters: the sorts on disk, and the spikes of each cluster](#2026-12-22--ndm-list-clusters-the-sorts-on-disk-and-the-spikes-of-each-cluster) |
 | 2026-12-22 | [ndmanager: the pipeline files as presets; two rounds with the cluster-morpho sort](#2026-12-22--ndmanager-the-pipeline-files-as-presets-two-rounds-with-the-cluster-morpho-sort) |
@@ -744,6 +745,24 @@ Each entry is folded — click **Details** to expand it. Newest first.
   Windows' *Update* runs `git submodule update --init` after `git pull`.
 - **Changed:** ruff and test_docs leave `external/` alone.
 - **Tests:** test_cli_lexicon (cli-lexicon 0.7.0 from the submodule: no error), test_docs, lint.sh.
+
+## 2026-12-25 — ndm_stripdat leaves the reserved clusters in the recording
+
+- **Before:** the default strip set was every cluster but 0 and 1. That took in the reserved ids
+  (16777116 to 16777215), where a sort keeps the spikes it did not sort: a chunk fiber-kit left out, the collided
+  spikes that fit no unit (16777215). Such a cluster is a mixture, and its mean template was subtracted from every
+  one of its spikes. On sirotaA-jg-000005-20120312-e group 6 (`fc_cluster_final`) that is 19,388 spikes. With
+  `pairFit` the cluster's template was also offered as a partner.
+- **Now:** the default set is the units: every cluster but 0, 1 and the reserved ids. The reserved clusters' spikes
+  stay in the recording as they are, where the next round can detect them, and the log gives their number. With
+  `pairFit` a reserved cluster is neither a partner nor a host. `all`, a list and a `.strip.N` file are unchanged:
+  a reserved id named there is stripped.
+- A sort without reserved clusters gives the same output as before.
+- **Tests:** `test_subtractspikes_reserved.py` (new): by default the spikes of cluster 16777215 are left sample for
+  sample and the units are subtracted (RMS 149 -> 30); NEGATIVE CONTROLS: a list that names 16777215 subtracts it
+  (147 -> 42), `all` does too, and the same spikes under an ordinary id are subtracted by default. With
+  `--pair-fit` the cluster is named as a partner 0 times; NEGATIVE CONTROL: the same unit under an ordinary id is
+  named 41 times. The range equals `kReservedClusterLo/Hi` in `types.h`.
 
 ## 2026-12-25 — ndm_stripdat subtracts the raw waveforms, whatever the sort's method
 

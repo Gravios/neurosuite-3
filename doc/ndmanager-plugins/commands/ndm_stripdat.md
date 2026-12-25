@@ -166,10 +166,17 @@ such a group, create an empty `session.strip.N`.
 
 | Value | Clusters stripped |
 |---|---|
-| `default`, `-` or empty | every cluster except 0 (artifact) and 1 (MUA) |
-| `all` | every cluster, including 0 and 1 |
-| `2,3,5` | the listed IDs |
+| `default`, `-` or empty | the units: every cluster except 0 (artifact), 1 (MUA) and the [reserved ids](../formats/clu.md#reserved-ids) |
+| `all` | every cluster, including 0, 1 and the reserved ids |
+| `2,3,5` | the listed IDs (a reserved id that is listed is stripped) |
 | `@/path/to/file` | IDs read from the file, one per line |
+
+A reserved cluster (16777116 to 16777215) holds spikes a sort did not sort: a
+chunk fiber-kit left out, or the collided spikes that fit no unit (16777215,
+R99 in Klusters). It is a mixture, so its template would be subtracted from
+spikes it does not fit. By default its spikes stay in the recording, where
+the next round can detect them, and the step's log gives their number. With
+`pairFit` such a cluster is neither a partner nor a host.
 
 ## Parameters
 

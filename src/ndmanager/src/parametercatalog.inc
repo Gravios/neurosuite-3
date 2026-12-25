@@ -695,7 +695,7 @@
 { "ndm_stripdat", "redetectSpikes", "no", "Optional", true,
   "Whether to immediately run a second round of spike detection on the cleaned dat after writing it.\n\nno Write session-spkclean.dat and stop (default). yes Call ndm_redetectspikes: high-pass filters cleaned dat, detects missed spikes, merges into .res.N/.spk.N/.clu.N (new spikes get cluster ID 0), deletes stale .fet.N, removes the cleaned dat. After this, re-run ndm_pca and ndm_klustakwik." },
 { "ndm_stripdat", "stripClusters", "default", "Optional", true,
-  "Default cluster list used when no per-group sidecar or autostrip file is found. Accepts:\n\ndefault Strip every cluster except 0 (artifact) and 1 (MUA). all Strip every cluster including 0 and 1. 2,3,5 Comma-separated explicit ID list. - or (empty) Same as default. @/path/to/file Read the list from the file (one ID per line)." },
+  "Default cluster list used when no per-group sidecar or autostrip file is found. Accepts:\n\ndefault Strip the units: every cluster except 0 (artifact), 1 (MUA) and the reserved ids 16777116-16777215, where a sort keeps spikes it did not sort (a chunk left out, the collided spikes that fit no unit). all Strip every cluster including 0, 1 and the reserved ids. 2,3,5 Comma-separated explicit ID list. - or (empty) Same as default. @/path/to/file Read the list from the file (one ID per line)." },
 { "ndm_stripdat", "overwrite", "false", "Optional", true,
   "If false (default), ndm_stripdat checks whether <session>-spkclean.dat already exists and skips re-running. Stripping a multi-hour recording can take tens of minutes; this guards against accidental re-runs that would clobber a hand-verified result. Set to true to force regeneration." },
 { "ndm_stripdat", "subtractionMode", "raw", "Optional", true,

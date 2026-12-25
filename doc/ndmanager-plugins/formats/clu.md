@@ -49,6 +49,14 @@ matrices leave them out. Klusters shows them as R0 … R99: R14 is chunk 14's
 cluster, 16 777 130; the file keeps the number. See
 [Reserved chunk clusters](../../klusters/README.md#reserved-chunk-clusters).
 
+fiber-kit's `fiber-cluster` also keeps the collided spikes there until they
+are placed: 16 777 215 (R99). After `fiber-place-collided` it holds those that
+fit no unit.
+
+A reserved cluster is not a unit. `ndm_stripdat` leaves its spikes in the
+recording unless the strip list names it, and fiber-kit's `fiber-rounds`
+(0.186.1 on) gives it no spikes of the second round.
+
 ## Naming
 
 `.clu` is **MethodSpecific** in the [naming convention](naming.md):

@@ -57,7 +57,7 @@ with `autoStrip: true` (the default), every unit in the YAML `units:`
 table whose quality text matches one of `qualityTags`
 (case-insensitive; default `good,great,excellent` — the quality field
 of Klusters' cluster information dialog); otherwise `stripClusters`
-(default: every cluster except 0 and 1). The original `.dat` is
+(default: every cluster except 0, 1 and the reserved ids). The original `.dat` is
 **never modified**. The output is a
 [signal base](../ndmanager-plugins/commands/ndm_lineage.md):
 `session-s1.dat` for round 1 on the raw recording (a copy; an existing one
