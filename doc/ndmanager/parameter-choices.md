@@ -12,6 +12,7 @@ what it prints, asked when the list is first opened; the values below stand when
 | `ndm_fiber-kit` | `profile` | `klusters`, `best`, `exp`, `base`, `cluster`, `rounds`, `klusters-manifold`, `morpho` | `fk list profiles --names` | fiber-kit's shipped profiles, as the installed fiber-kit lists them (fk list profiles --names); a path to a profile file of your own can be typed instead. |
 | `ndm_fiber-kit` | `overwrite` | `no`, `yes` | — | no: a spike group already sorted (every .clu of its plan there, newer than its .res) is skipped; yes: every group is sorted again. |
 | `ndm_stripdat` | `subtractionMode` | `raw`, `model`, `knn`, `botm` | — | raw: each spike's own window; model: one template per cluster (Layer 1/2); knn: each spike's template the median of its knnK nearest-in-time spikes of its atom or cluster; botm: Bayes-optimal template matching. |
+| `ndm_stripdat` | `stripRest` | `no`, `windows` | — | The spikes of the clusters that are not stripped (by default 0, 1 and the reserved ids). no: they stay in the recording, for the next round; windows: each one's stored window is taken out (the last round). |
 | `ndm_stripdat` | `knnBy` | `atom`, `cluster` | — | atom: the neighbors come from the spike's .clc child within its cluster; cluster: from its cluster. |
 | `ndm_hipass` | `filter` | `butterworth`, `median` | — | butterworth (default): zero-phase Butterworth; median: the historical median-subtraction high-pass. |
 | `ndm_detectspikes` | `detectArms` | `stderiv`, `hybrid` | — | stderiv engine only: stderiv detects on the stderiv signal alone; hybrid adds a pass on the group-referenced raw signal. |
@@ -39,6 +40,8 @@ the field is empty) of every parameter that applies with the node's other values
 - `ndm_stripdat` `subtractionMode` = `model`: one template per cluster (Layer 1 mean or Layer 2 model), drift-shifted, with a per-spike amplitude and sub-sample shift
 - `ndm_stripdat` `subtractionMode` = `knn`: each spike's template is the median of its knnK nearest-in-time spikes of its atom or cluster, with model mode's amplitude and sub-sample fit
 - `ndm_stripdat` `subtractionMode` = `botm`: Bayes-optimal template matching: a per-cluster matched filter from the noise covariance between spikes, and the Bayes-optimal amplitude
+- `ndm_stripdat` `stripRest` = `no`: the spikes outside the strip list stay in the recording, where the next round can detect and sort them
+- `ndm_stripdat` `stripRest` = `windows`: each spike outside the strip list has its stored window taken out of the recording: for the last round, after which no detected spike is to stay
 - `ndm_stripdat` `knnBy` = `atom`: the neighbors come from the spike's .clc child within its cluster (its cluster when there is no .clc)
 - `ndm_stripdat` `knnBy` = `cluster`: the neighbors come from the spike's cluster
 - `ndm_hipass` `filter` = `butterworth`: zero-phase Butterworth, run forward then backward: linear, no phase distortion, -6 dB at each corner

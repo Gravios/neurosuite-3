@@ -7,6 +7,7 @@
   - every shipped file is one ndm_start takes (ndm_pipeline.py check), and saving it as loaded keeps its plan;
   - the cluster-morpho pipeline: the profile, rounds reading fc_cluster_final, round 1 subtracting the sort the
     gate recorded;
+  - in every shipped file the strip of the last round, and of no other, has stripRest windows;
   - NEGATIVE CONTROLS: a name that is no preset is refused; with an empty folder only the chains are listed.
 
 Needs the ndmanager binary (NDMANAGER_BIN, set by ctest, else on PATH); SKIPPED without it.
@@ -63,6 +64,13 @@ def main():
     strip = next(i for i, n in nodes.items() if n[0] == "ndm_stripdat")
     check("... round 1 subtracts the sort the gate recorded, round 2 stage r1",
           loops[0][3].get(f"{strip}.cluStage") == ["", "r1"], loops)
+    for f in files:
+        nodes_f, _e, loops_f = plan(f)
+        strips = [i for i, n in nodes_f.items() if n[0] == "ndm_stripdat"]
+        rest = [loops_f[0][3].get(f"{i}.stripRest") for i in strips] if loops_f else []
+        check(f"{f.name}: only the last round's strip takes the spikes of no unit out (stripRest: no, then windows)",
+              len(strips) == 1 and rest == [["no"] * (loops_f[0][1] - 1) + ["windows"]]
+              and "stripRest" not in nodes_f[strips[0]][1], rest)
 
     nd = os.environ.get("NDMANAGER_BIN") or shutil.which("ndmanager")
     if not nd or not os.path.isfile(nd):

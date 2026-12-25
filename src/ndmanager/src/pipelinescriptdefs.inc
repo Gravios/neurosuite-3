@@ -384,6 +384,7 @@
 { "ndm_stripdat", "Strip DAT", "Remove sorted spikes: the signal base + s<round>", "postprocess", "spikes",
     {{ "redetectSpikes", "no", "Optional" },
      { "stripClusters", "default", "Optional" },
+     { "stripRest", "no", "Optional" },
      { "overwrite", "false", "Optional" },
      { "subtractionMode", "raw", "Optional" },
      { "botmRidge", "1e-3", "Optional", "subtractionMode = botm" },

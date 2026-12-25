@@ -111,6 +111,7 @@
 #//  process_subtractspikes -n nChannels [-b nBits] [-s samplingRate]
 #//      [--no-burst-correction] [--no-subsample-shift] [--in-place] [--cleaned-spk]
 #//      [--pair-fit [--pair-max-lag L] [--pair-fpr F]] [--min-template-spikes N]
+#//      [--strip-rest windows]
 #//      [--burst-isi-threshold-ms T] [--min-exp-spikes N]
 #//      [--exp-terms K] [--min-clean-frac F] [--chunk-frames N]
 #//      input.dat output.dat spec1 [spec2 ...]
@@ -140,6 +141,17 @@
 #//  template observation cleaner needs them to subtract overlapping
 #//  contributions from adjacent non-stripped clusters' spikes before
 #//  projecting each stripped spike onto its own template.
+#//
+#//  --strip-rest windows  (the last round: no detected spike is to stay)
+#//    The spikes of the clusters OUTSIDE the strip set -- by default 0, 1
+#//    and the reserved ids -- have no unit's template: such a cluster is a
+#//    mixture.  With this option each one's stored window is taken out of
+#//    the recording: the window's samples are set to the input minus the
+#//    stored waveform, after the group's other subtractions.  Set, not
+#//    accumulated: a sample that two such windows share, or that a
+#//    subtracted unit's window shares, loses the stored signal once.
+#//    Without the option (the default) those spikes stay in the recording,
+#//    where the next round can detect and sort them.
 #//
 #////////////////////////////////////////////////////////////////////////////
 
@@ -256,6 +268,13 @@ def build_parser():
                    help='model mode: also write each group\'s collision-'
                         'cleaned windows, X.spk.<method>_dc.N (every other '
                         'subtracted spike removed, the own spike kept)')
+    p.add_argument('--strip-rest', choices=['no', 'windows'], default='no',
+                   help='the spikes of clusters outside the strip set (by default '
+                        '0, 1 and the reserved ids): "no" (default) leaves them in '
+                        'the recording, for the next round; "windows" takes each '
+                        'one\'s stored window out (the samples are set to the input '
+                        'minus the stored waveform, once, also where windows overlap) '
+                        '-- for the last round, when no detected spike is to stay')
     p.add_argument('--min-template-spikes', type=int, default=DEFAULT_MIN_TPL_SPIKES)
     p.add_argument('--burst-isi-threshold-ms', type=float, default=DEFAULT_BURST_ISI_MS)
     p.add_argument('--min-exp-spikes', type=int, default=DEFAULT_MIN_EXP_SPIKES)
@@ -1174,11 +1193,23 @@ class GroupData:
     group_id        : int = 0
     # ── knn mode: the local median templates (KnnTemplates) ──────────────
     knn             : object = None
+    # ── --strip-rest windows: (nSpikes,) bool, the spikes of clusters outside
+    #    the strip set, whose stored windows are taken out; None: none ──────
+    rest_rows       : np.ndarray | None = None
 
 
 # ──────────────────────────────────────────────────────────────────────────────
 # Group loading
 # ──────────────────────────────────────────────────────────────────────────────
+
+def rest_rows(grp):
+    """(nSpikes,) bool: the spikes of clusters outside the strip set, or None when there are none
+    (no .clu, every cluster stripped, or no such spike)."""
+    if not grp.use_clusters or grp.strip_set is None:
+        return None
+    rest = ~np.isin(grp.clu_ids, list(grp.strip_set))
+    return rest if rest.any() else None
+
 
 def load_group(resfile, spkfile, clufile, channels, nSamples, peakSample,
                samplingRate, use_burst_correction, min_template_spikes,
@@ -1187,7 +1218,7 @@ def load_group(resfile, spkfile, clufile, channels, nSamples, peakSample,
                strip_set=None, strip_mode='',
                subtraction_mode='model',
                input_dat_path=None, nChannels=0, nBits=16,
-               botm_ridge=1e-3):
+               botm_ridge=1e-3, strip_rest='no'):
     nChanGrp = len(channels)
 
     spike_times = np.fromfile(resfile, dtype='<i8')
@@ -1421,7 +1452,7 @@ def load_group(resfile, spkfile, clufile, channels, nSamples, peakSample,
                   f'no spikes will be subtracted for this group',
                   file=sys.stderr)
         left = sorted(c for c in uniq if is_reserved_cluster(c))
-        if left:
+        if left and strip_rest != 'windows':            # with it, main says what becomes of them
             n_left = int(np.isin(clu_ids, left).sum())
             print(f'    reserved cluster(s) {",".join(map(str, left))}: {n_left} spike(s) a sort set aside, '
                   f'left in the recording (name them in the strip list to subtract them)',
@@ -1970,9 +2001,24 @@ def subtract_all_groups_chunked(out_mm, groups, nChannels, dtype,
             nSamples   = grp.nSamples
             peakSample = grp.peakSample
 
+            # --strip-rest windows: the spikes outside the strip set that touch
+            # this chunk, and the group's channels as they are before its
+            # subtractions (their windows are set from it below).
+            rest      = grp.rest_rows
+            rest_here = None
+            if rest is not None:
+                idx_here  = grp.sort_idx[lo:hi]
+                rest_here = idx_here[rest[idx_here]]
+                if rest_here.size:
+                    base = buf[:, channels].copy()
+                else:
+                    rest_here = None
+
             for si in range(lo, hi):
                 i          = int(grp.sort_idx[si])
                 t          = int(grp.spike_times[i])
+                if rest is not None and rest[i]:
+                    continue                    # its stored window, after the others
 
                 # ── Strip-cluster filter ─────────────────────────────────
                 # When strip_set is populated, only spikes whose cluster id
@@ -2047,6 +2093,30 @@ def subtract_all_groups_chunked(out_mm, groups, nChannels, dtype,
 
                 for ci in range(nChanGrp):
                     buf[buf_s:buf_e, channels[ci]] -= to_sub[:, ci]
+
+            # ── --strip-rest windows ─────────────────────────────────────
+            # Each such spike's window is SET to the input minus its stored
+            # waveform.  Accumulating, as above, would subtract a sample that
+            # two of these windows share twice (the stored waveforms are cut
+            # from one signal, so both hold it), and one that a subtracted
+            # unit's window shares once too often: the stored waveform holds
+            # that unit's spike as well.
+            if rest_here is not None:
+                for i in rest_here:
+                    i = int(i)
+                    if grp.duplicate is not None and grp.duplicate[i]:
+                        continue
+                    wf_abs_start = int(grp.spike_times[i]) - peakSample
+                    dat_start    = max(wf_abs_start, chunk_start)
+                    dat_end      = min(wf_abs_start + nSamples, chunk_end)
+                    if dat_end <= dat_start:
+                        continue
+                    wf_s  = dat_start - wf_abs_start
+                    buf_s = dat_start - chunk_start
+                    n_in  = dat_end - dat_start
+                    stored = grp.spk[i, wf_s:wf_s + n_in, :].astype(np.float32)
+                    for ci in range(nChanGrp):
+                        buf[buf_s:buf_s + n_in, channels[ci]] = base[buf_s:buf_s + n_in, ci] - stored[:, ci]
 
         if chunk_modified:
             rounded = np.round(buf)
@@ -2193,8 +2263,20 @@ def main():
                 input_dat_path   = args.input_dat,
                 nChannels        = args.n,
                 nBits            = args.b,
-                botm_ridge       = args.botm_ridge)
+                botm_ridge       = args.botm_ridge,
+                strip_rest       = args.strip_rest)
             grp.group_id = group_id(resfile, g_idx + 1)
+            if args.strip_rest == 'windows':
+                grp.rest_rows = rest_rows(grp)
+                if grp.rest_rows is None:
+                    print('    strip-rest: no spike outside the strip set', file=sys.stderr)
+                else:
+                    c = grp.clu_ids[grp.rest_rows]
+                    rsv = (c >= RESERVED_CLUSTER_LO) & (c <= RESERVED_CLUSTER_HI)
+                    other = int(((c != 0) & (c != 1) & ~rsv).sum())
+                    print(f'    strip-rest: {len(c)} spike(s) outside the strip set (cluster 0: {int((c == 0).sum())}, '
+                          f'cluster 1: {int((c == 1).sum())}, reserved: {int(rsv.sum())}, other clusters: {other}) '
+                          f'→ their stored windows are taken out', file=sys.stderr)
             if args.knn and grp.use_clusters:
                 print('    ' + attach_knn(grp, clufile, args.knn_k, args.knn_by), file=sys.stderr)
             groups.append(grp)

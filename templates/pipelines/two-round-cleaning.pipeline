@@ -11,6 +11,9 @@
 #   spikes to round 1's curated units before the gate (n14, FK_ROUNDS_DO=assign, onto
 #   round 2's fiber-kit sort fc_unmix), and merges both curated rounds into one sort
 #   on round 1's base after it (n15, FK_ROUNDS_DO=merge: stage `rounds`).
+#   The last round's strip also takes out the spikes that are in no unit (clusters 0, 1 and
+#   the reserved ones), with their stored windows (stripRest: windows in the loop's table),
+#   so no detected spike stays in <session>-es1s2.dat.  Round 1 leaves them in, for round 2.
 nodes:
   - {id: n1, type: ndm_start, pos: [40, 60], params: {}}
   - {id: n2, type: ndm_extractemg, pos: [280, 60], params: {naming: lineage}}
@@ -56,3 +59,4 @@ loops:
     table:
       n4.thresholdFactor: ['4.5', '3.5']
       n12.cluStage: ['', r1]
+      n12.stripRest: ['no', windows]

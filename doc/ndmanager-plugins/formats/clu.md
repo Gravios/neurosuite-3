@@ -55,7 +55,9 @@ fit no unit.
 
 A reserved cluster is not a unit. `ndm_stripdat` leaves its spikes in the
 recording unless the strip list names it, and fiber-kit's `fiber-rounds`
-(0.186.1 on) gives it no spikes of the second round.
+(0.186.1 on) gives it no spikes of the second round. In the last round
+`stripRest: windows` takes those spikes out with their stored windows
+([`ndm_stripdat`](../commands/ndm_stripdat.md#the-last-round-the-spikes-that-are-not-stripped)).
 
 ## Naming
 

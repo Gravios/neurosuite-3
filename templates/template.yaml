@@ -2120,6 +2120,9 @@ programs:
       - name: stripClusters
         value: 'default'
         status: Optional
+      - name: stripRest
+        value: 'no'
+        status: Optional
       - name: overwrite
         value: 'false'
         status: Optional
@@ -2262,6 +2265,20 @@ programs:
         2,3,5             Comma-separated explicit ID list.
         -  or  (empty)    Same as default.
         @/path/to/file    Read the list from the file (one ID per line).
+
+      # stripRest
+
+      What happens to the spikes of the clusters that are NOT stripped: by
+      default 0, 1 and the reserved ids; with a list, every other cluster.
+
+        no       They stay in the recording (default).  The next round can
+                 detect and sort them.
+        windows  Each one's stored window (.spk) is taken out: the window's
+                 samples are set to the recording minus the stored waveform,
+                 once, also where two windows overlap or a stripped unit's
+                 window overlaps one.  Such a cluster is a mixture and has no
+                 template.  For the LAST round, after which the recording is
+                 to hold no detected spike.  Works in every subtractionMode.
 
       # overwrite
 

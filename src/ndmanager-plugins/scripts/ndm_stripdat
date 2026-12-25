@@ -45,6 +45,18 @@
 #//                       Only used when no per-group sidecar exists AND
 #//                       auto-generation (see below) does not find any
 #//                       curated units for that group.
+#//     stripRest       : What happens to the spikes of the clusters that
+#//                       are NOT stripped (by default 0, 1 and the
+#//                       reserved ids; with a list, every other cluster).
+#//                       "no"       they stay in the recording (default):
+#//                                  the next round can detect and sort
+#//                                  them.
+#//                       "windows"  each one's stored window (.spk) is
+#//                                  taken out of the recording.  Such a
+#//                                  cluster is a mixture and has no
+#//                                  template to subtract.  For the LAST
+#//                                  round, after which the recording is
+#//                                  to hold no detected spike.
 #//     subtractionMode : Four strategies available (knn: model mode with
 #//                       each spike's template the median of its knnK
 #//                       nearest-in-time spikes of its atom or cluster).
@@ -402,6 +414,15 @@ method=$(read_script_parameter $session method)
 check_optional_variable $method || method=""
 cluStage=$(read_script_parameter $session cluStage)
 check_optional_variable $cluStage || cluStage=""
+# stripRest: "windows" takes the stored window of every spike outside the
+# strip list out of the recording (the last round); "no" (default) leaves
+# those spikes in, for the next round.
+stripRest=$(read_script_parameter $session stripRest)
+check_optional_variable $stripRest || stripRest="no"
+case "$stripRest" in no|windows) ;; *)
+	echo_error "stripRest must be 'no' or 'windows', got '$stripRest'"; exit $GENERAL_ERROR ;; esac
+restArgs=""
+[ "$stripRest" = "windows" ] && restArgs="--strip-rest windows"
 inPipeline=""; [ -n "${NDM_NODE:-}" ] && inPipeline=1
 allowNoClusters=$(read_script_parameter $session allowNoClusters)
 check_optional_variable $allowNoClusters || allowNoClusters=$([ -n "$inPipeline" ] && echo no || echo yes)
@@ -819,6 +840,7 @@ echo_info "Subtraction mode: $subtractionMode"
 [ "$subtractionMode" = "knn" ] && echo_info "knn templates:    median of the $knnK nearest in time, by $knnBy"
 [ "$cleanedSpk" = "yes" ] && echo_info "Cleaned windows:  <group base>.spk.dc.<g>"
 [ "$pairFit" = "yes" ] && echo_info "Pair fit:         lag <= $pairMaxLag samples, control quantile $pairFpr; list in $outputDat.pairs"
+[ "$stripRest" = "windows" ] && echo_info "Other spikes:     their stored windows are taken out (stripRest: windows)"
 echo_info "Output:           $outputDat"
 
 [ -n "$inPlaceArg" ] && echo_info "In place:         $session.dat becomes $outputDat"
@@ -827,7 +849,7 @@ subtractCmd=(process_subtractspikes
 	-s $samplingRate
 	--subtraction-mode $subtractionMode
 	--botm-ridge $botmRidge
-	$modelArgs $inPlaceArg
+	$modelArgs $restArgs $inPlaceArg
 	$session.dat $outputDat
 	$groupSpecs)
 "${subtractCmd[@]}"
@@ -846,6 +868,7 @@ then
 		--node "${NDM_NODE:-}" $( [ -n "$inPlaceArg" ] && echo --in-place ) $lineageInputs \
 		--param subtractionMode=$subtractionMode --param method=$method \
 		$( [ "$subtractionMode" = "knn" ] && echo --param knnK=$knnK --param knnBy=$knnBy ) \
+		$( [ "$stripRest" = "windows" ] && echo --param stripRest=windows ) \
 		${retiredFil:+--param retiredFil=$retiredFil} \
 		-- "${subtractCmd[@]}" || echo_warning "could not record $outBase in $lineageRoot.lineage"
 	ndm_lineage ensure-yaml "$outBase" >/dev/null || echo_warning "could not link $outBase.$param_ext"

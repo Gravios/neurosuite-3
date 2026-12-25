@@ -55,6 +55,15 @@ ndm_stripdat:
       model: "one template per cluster (Layer 1 mean or Layer 2 model), drift-shifted, with a per-spike amplitude and sub-sample shift"
       knn: "each spike's template is the median of its knnK nearest-in-time spikes of its atom or cluster, with model mode's amplitude and sub-sample fit"
       botm: "Bayes-optimal template matching: a per-cluster matched filter from the noise covariance between spikes, and the Bayes-optimal amplitude"
+  stripRest:
+    values: ['no', windows]
+    about: >-
+      The spikes of the clusters that are not stripped (by default 0, 1 and
+      the reserved ids).  no: they stay in the recording, for the next round;
+      windows: each one's stored window is taken out (the last round).
+    describe:
+      'no': "the spikes outside the strip list stay in the recording, where the next round can detect and sort them"
+      windows: "each spike outside the strip list has its stored window taken out of the recording: for the last round, after which no detected spike is to stay"
   knnBy:
     values: [atom, cluster]
     about: >-

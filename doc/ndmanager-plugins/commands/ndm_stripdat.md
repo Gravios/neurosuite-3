@@ -178,6 +178,35 @@ spikes it does not fit. By default its spikes stay in the recording, where
 the next round can detect them, and the step's log gives their number. With
 `pairFit` such a cluster is neither a partner nor a host.
 
+### The last round: the spikes that are not stripped
+
+`stripRest` says what happens to the spikes of the clusters that are not
+stripped: by default 0, 1 and the reserved ids, and with a list every cluster
+that is not on it.
+
+| Value | Those spikes |
+|---|---|
+| `no` (default) | stay in the recording, where the next round can detect and sort them |
+| `windows` | each one's stored window (`.spk`) is taken out of the recording |
+
+Use `windows` in the last round, after which the recording is to hold no
+detected spike. Such a cluster is a mixture and has no template to subtract.
+The stored window is the spike as the extraction cut it from the filtered
+recording, so the window loses that band and keeps the slow signal under it.
+
+- The window's samples are set to the recording minus the stored waveform,
+  after the group's other subtractions. They are set and not added up: a
+  sample that two such windows share, or that a stripped unit's window
+  shares, loses the stored signal once.
+- A spike with no row is not touched: a second spike beside a stripped unit's
+  spike stays, and so does anything below the detection threshold. A second
+  spike inside a window that is taken out goes with it.
+- It works in every `subtractionMode`. The log gives the number of such
+  spikes by kind (cluster 0, cluster 1, reserved, other clusters), and the
+  lineage records `stripRest: windows`.
+
+Both two-round pipeline files set it in their last round.
+
 ## Parameters
 
 Set in the `ndm_stripdat` block (see [parameters](../parameters.md)):
@@ -186,6 +215,7 @@ Set in the `ndm_stripdat` block (see [parameters](../parameters.md)):
 |---|---|---|
 | `redetectSpikes` | `no` | `yes`: run [`ndm_redetectspikes`](ndm_redetectspikes.md) after writing the cleaned file. |
 | `stripClusters` | `default` | Fallback cluster list (see above). |
+| `stripRest` | `no` | `windows`: take the stored window of every spike that is not stripped out of the recording, for [the last round](#the-last-round-the-spikes-that-are-not-stripped). `no`: leave those spikes in. |
 | `overwrite` | `false` | `true`: regenerate the output even if it exists (not in place). |
 | `naming` | `lineage` | `lineage`: write the next [signal base](ndm_lineage.md), `<base>s<round>.dat`. `legacy`: `session-spkclean.dat`. |
 | `round` | *(next)* | The round *r* of `s<r>`; default 1 + the highest in the base, or `NDM_ROUND`. |

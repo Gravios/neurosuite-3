@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-25 | [ndm_stripdat: the last round takes the spikes of no unit out (stripRest)](#2026-12-25--ndm_stripdat-the-last-round-takes-the-spikes-of-no-unit-out-striprest) |
 | 2026-12-25 | [ndm_stripdat leaves the reserved clusters in the recording](#2026-12-25--ndm_stripdat-leaves-the-reserved-clusters-in-the-recording) |
 | 2026-12-25 | [ndm_stripdat subtracts the raw waveforms, whatever the sort's method](#2026-12-25--ndm_stripdat-subtracts-the-raw-waveforms-whatever-the-sorts-method) |
 | 2026-12-22 | [ndm list clusters: the sorts on disk, and the spikes of each cluster](#2026-12-22--ndm-list-clusters-the-sorts-on-disk-and-the-spikes-of-each-cluster) |
@@ -745,6 +746,30 @@ Each entry is folded — click **Details** to expand it. Newest first.
   Windows' *Update* runs `git submodule update --init` after `git pull`.
 - **Changed:** ruff and test_docs leave `external/` alone.
 - **Tests:** test_cli_lexicon (cli-lexicon 0.7.0 from the submodule: no error), test_docs, lint.sh.
+
+## 2026-12-25 — ndm_stripdat: the last round takes the spikes of no unit out (stripRest)
+
+- **Before:** the spikes of the clusters that are not stripped (0, 1 and the reserved ids) stayed in the recording
+  in every round, so the last recording, and the LFP made from it, still held them. Stripping them as clusters
+  (`stripClusters: all`) subtracts a mixture's mean template, which does not remove them.
+- **Now:** `stripRest: windows` takes each such spike's stored window (`.spk`) out of the recording: the window's
+  samples are set to the recording minus the stored waveform, after the group's other subtractions. They are set
+  and not added up, so a sample that two such windows share, or that a stripped unit's window shares, loses the
+  stored signal once. `no` (the default) leaves those spikes in, for the next round.
+- `process_subtractspikes --strip-rest windows`, in every subtraction mode. The log gives the spikes by kind
+  (cluster 0, cluster 1, reserved, other clusters) and the lineage records `stripRest: windows`.
+- Both two-round pipeline files set it in their last round (the loop's table: `no`, then `windows`).
+- A spike with no row is not touched: a second spike beside a stripped unit's spike, and anything below the
+  detection threshold.
+- Without the setting the output is the same byte for byte (model, model with the pair fit, raw, knn, botm and
+  small chunks; the default set, `all` and a list).
+- **Tests:** `test_subtractspikes_strip_rest.py` (new), a slow wave plus a high-pass band with two units and
+  2,005 spikes in clusters 0, 1 and 16777215: the band is gone from every such window sample for sample (127 -> 0),
+  also in the 8,512 samples two of them share and the 8,070 a unit's window shares, and the slow wave is left;
+  outside those windows the output is the one without the setting; windows cut by a chunk border and the raw, knn
+  and botm modes give the same. NEGATIVE CONTROLS: without the setting the spikes stay sample for sample; stripped as clusters
+  (`all`, model mode) the band goes from 127 to 60 (the noise is 12). `ndm_stripdat` passes the setting on, and
+  another value stops the step. `test_pipeline_presets.py`: only the last round of each shipped file has it.
 
 ## 2026-12-25 — ndm_stripdat leaves the reserved clusters in the recording
 

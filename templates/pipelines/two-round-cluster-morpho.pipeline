@@ -6,6 +6,9 @@
 #   gate (curate in Klusters), strip (-> s<r>)] x 2 -> ndm_lfp
 #   Round 2 only: fiber-kit's `rounds` profile gives round 2's spikes to round 1's curated
 #   units before the gate (n15), and merges both rounds after it (n16).
+#   The last round's strip also takes out the spikes that are in no unit (clusters 0, 1 and
+#   the reserved ones), with their stored windows (stripRest: windows in the loop's table),
+#   so no detected spike stays in the last recording.  Round 1 leaves them in, for round 2.
 #
 # fiber-kit >= 0.164: cluster-morpho sorts in 30-min time chunks sharing 10 and ends with fiber-pursue.
 # The config of each round, fiber-kit-r<round>.yaml, is written by the node and written anew when
@@ -167,3 +170,4 @@ loops:
     nodes: [n3, n4, n5, n6, n7, n8, n9, n15, n10, n16, n11]
     table:
       n11.cluStage: ['', 'r1']
+      n11.stripRest: ['no', 'windows']
