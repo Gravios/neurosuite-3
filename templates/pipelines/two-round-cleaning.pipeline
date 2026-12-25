@@ -11,6 +11,8 @@
 #   spikes to round 1's curated units before the gate (n14, FK_ROUNDS_DO=assign, onto
 #   round 2's fiber-kit sort fc_unmix), and merges both curated rounds into one sort
 #   on round 1's base after it (n15, FK_ROUNDS_DO=merge: stage `rounds`).
+#   The merge comes before the round's strip (the edge n15 -> n12): it cuts the records of the
+#   round-2 spikes near a round-1 spike from round 2's .fil, which the strip then retires.
 #   The last round's strip also takes out the spikes that are in no unit (clusters 0, 1 and
 #   the reserved ones), with their stored windows (stripRest: windows in the loop's table),
 #   so no detected spike stays in <session>-es1s2.dat.  Round 1 leaves them in, for round 2.
@@ -51,6 +53,7 @@ edges:
   - {from: n14, to: n11}
   - {from: n11, to: n15}
   - {from: n11, to: n12}
+  - {from: n15, to: n12}
   - {from: n12, to: n13}
 loops:
   - id: L1

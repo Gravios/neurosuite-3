@@ -6,6 +6,8 @@
 #   gate (curate in Klusters), strip (-> s<r>)] x 2 -> ndm_lfp
 #   Round 2 only: fiber-kit's `rounds` profile gives round 2's spikes to round 1's curated
 #   units before the gate (n15), and merges both rounds after it (n16).
+#   The merge comes before the round's strip (the edge n16 -> n11): it cuts the records of the
+#   round-2 spikes near a round-1 spike from round 2's .fil, which the strip then retires.
 #   The last round's strip also takes out the spikes that are in no unit (clusters 0, 1 and
 #   the reserved ones), with their stored windows (stripRest: windows in the loop's table),
 #   so no detected spike stays in the last recording.  Round 1 leaves them in, for round 2.
@@ -166,6 +168,7 @@ edges:
   - {from: n15, to: n10}
   - {from: n10, to: n16}
   - {from: n10, to: n11}
+  - {from: n16, to: n11}
   - {from: n11, to: n18}
 loops:
   - id: L1

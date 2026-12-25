@@ -8,6 +8,9 @@
   - the cluster-morpho pipeline: the profile, rounds reading fc_cluster_final, round 1 subtracting the sort the
     gate recorded;
   - in every shipped file the strip of the last round, and of no other, has stripRest windows;
+  - in every shipped file the rounds' merge comes before the last round's strip, whatever order the file lists its
+    nodes in (the strip retires the .fil the merge cuts records from);
+    NEGATIVE CONTROL: without the edge between them the order is the order of the list;
   - NEGATIVE CONTROLS: a name that is no preset is refused; with an empty folder only the chains are listed.
 
 Needs the ndmanager binary (NDMANAGER_BIN, set by ctest, else on PATH); SKIPPED without it.
@@ -50,6 +53,28 @@ def plan(path):
     return nodes, sorted((e["from"], e["to"], int(e.get("row") or 0)) for e in d["edges"]), loops
 
 
+def merge_and_strip(doc):
+    """The rounds' merge node and the strip node of a pipeline file."""
+    merge = next(n["id"] for n in doc["nodes"] if n["type"] == "ndm_fiber-kit"
+                 and "FK_ROUNDS_DO=merge" in str((n.get("params") or {}).get("profileOverrides", "")))
+    return merge, next(n["id"] for n in doc["nodes"] if n["type"] == "ndm_stripdat")
+
+
+def order(doc, d):
+    """In the plan of `doc`: (position of the merge in the last round, position of that round's strip, whether the
+    strip waits for the merge, whether every step has its own key)."""
+    import json
+    f = Path(d) / "variant.pipeline"
+    f.write_text(yaml.safe_dump(doc, sort_keys=False))
+    r = subprocess.run([sys.executable, str(CHECKER), "plan", str(f)], capture_output=True, text=True)
+    steps = [json.loads(ln) for ln in r.stdout.splitlines() if ln.startswith("{")]
+    merge, strip = merge_and_strip(doc)
+    last = max(s["round"] for s in steps)
+    keys = [s["key"] for s in steps]
+    im, i_s = keys.index(f"{merge}@r{last}"), keys.index(f"{strip}@r{last}")
+    return im, i_s, f"{merge}@r{last}" in steps[i_s]["deps"], len(keys) == len(set(keys))
+
+
 def main():
     files = sorted(FILES.glob("*.pipeline"))
     check("two pipeline files ship", len(files) >= 2, files)
@@ -71,6 +96,18 @@ def main():
         check(f"{f.name}: only the last round's strip takes the spikes of no unit out (stripRest: no, then windows)",
               len(strips) == 1 and rest == [["no"] * (loops_f[0][1] - 1) + ["windows"]]
               and "stripRest" not in nodes_f[strips[0]][1], rest)
+
+    with tempfile.TemporaryDirectory() as d:
+        for f in files:
+            doc = yaml.safe_load(f.read_text())
+            merge, strip = merge_and_strip(doc)
+            moved = dict(doc, nodes=[n for n in doc["nodes"] if n["id"] != merge] + [n for n in doc["nodes"] if n["id"] == merge])
+            cut = dict(moved, edges=[e for e in doc["edges"] if (e["from"], e["to"]) != (merge, strip)])
+            a, b, c = order(doc, d), order(moved, d), order(cut, d)
+            check(f"{f.name}: the merge ({merge}) comes before the last round's strip ({strip}), also listed after it",
+                  a[0] < a[1] and b[0] < b[1] and a[2] and b[2] and a[3] and b[3], (a, b))
+            check("... NEGATIVE CONTROL: without the edge between them, listed after the strip it is planned after it",
+                  len(cut["edges"]) == len(doc["edges"]) - 1 and c[0] > c[1] and not c[2], c)
 
     nd = os.environ.get("NDMANAGER_BIN") or shutil.which("ndmanager")
     if not nd or not os.path.isfile(nd):

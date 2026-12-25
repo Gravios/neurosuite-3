@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-25 | [Pipeline presets: the merge of the rounds comes before the strip](#2026-12-25--pipeline-presets-the-merge-of-the-rounds-comes-before-the-strip) |
 | 2026-12-25 | [ndm_lfp on a signal base starts no strip and removes no recording](#2026-12-25--ndm_lfp-on-a-signal-base-starts-no-strip-and-removes-no-recording) |
 | 2026-12-25 | [ndm_stripdat stops on a sort of another length than the group](#2026-12-25--ndm_stripdat-stops-on-a-sort-of-another-length-than-the-group) |
 | 2026-12-25 | [ndm_stripdat: stored windows that overlap are subtracted once](#2026-12-25--ndm_stripdat-stored-windows-that-overlap-are-subtracted-once) |
@@ -749,6 +750,20 @@ Each entry is folded — click **Details** to expand it. Newest first.
   Windows' *Update* runs `git submodule update --init` after `git pull`.
 - **Changed:** ruff and test_docs leave `external/` alone.
 - **Tests:** test_cli_lexicon (cli-lexicon 0.7.0 from the submodule: no error), test_docs, lint.sh.
+
+## 2026-12-25 — Pipeline presets: the merge of the rounds comes before the strip
+
+- **Before:** in both two-round presets the merge of the rounds (fiber-kit's `rounds` profile,
+  `FK_ROUNDS_DO=merge`) and round 2's strip both followed the gate, with no edge between them. Their order was
+  the order the file lists its nodes in. With the strip first, round 2's `.fil` is retired before the merge cuts
+  the extended records (`.spkx`) of the round-2 spikes near a round-1 spike from it: the merge then writes none
+  and says so in one log line.
+- **Now:** an edge from the merge to the strip (`n16 -> n11` in two-round-cluster-morpho, `n15 -> n12` in
+  two-round-cleaning). The strip waits for the merge, also when the merge fails. Round 1 is unchanged: the merge
+  is left out of it.
+- **Tests:** `test_pipeline_presets.py`: in each shipped file the merge is planned before the last round's
+  strip, which waits for it, also with the merge listed after the strip. NEGATIVE CONTROL: without the edge,
+  listed after the strip it is planned after it. On the presets before the change the checks fail.
 
 ## 2026-12-25 — ndm_lfp on a signal base starts no strip and removes no recording
 

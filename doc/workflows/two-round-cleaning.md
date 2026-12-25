@@ -119,6 +119,11 @@ second time. The template runs it twice in round 2:
   - The stage holds full copies of round 1's rows;
     [`process_compactstage`](../ndmanager-plugins/commands/process_compactstage.md)
     turns it into an [added-rows stage](../ndmanager-plugins/formats/addedrows.md).
+  - The merge runs **before** round 2's *Strip DAT*: the pipeline has an edge
+    from n15 to the strip (n12). It cuts the records of the round-2 spikes near
+    a round-1 spike from round 2's `.fil`, which the strip then retires. If the
+    merge fails, the strip waits for it. Without the edge the two steps had no
+    order of their own and ran in the order the file lists its nodes.
 
 The guards, the ids and the merge rules are in fiber-kit's `docs/stages.md`
 (`fiber-rounds`).
