@@ -18,6 +18,10 @@ Klusters decollide commit (collision constituents); Klusters' template-class
 editing, its **Mark Collisions** (partners found on the waveforms) and its
 Save (the fitted offsets); fiber-kit's `fiber-unmix` (every kept spike's own
 class and the explained detections; a table made anew by each run),
+`fiber-collide` (every spike of a unit its class at the fitted shift, a
+collision also the partner's at its lag; made anew),
+`fiber-place-collided` (a unit's spikes their class at 0, a collided spike
+given to a unit that unit's class and the partner's at its lag; made anew),
 `fiber-decollide` and `fiber-envelope` (cells added to the stage they
 analyze), `fiber-spkc --write-offsets`, and `fiber-unmix-children` (a copy of
 the stage's table under `<tag>_h`). **Readers:** Klusters; fiber-kit's

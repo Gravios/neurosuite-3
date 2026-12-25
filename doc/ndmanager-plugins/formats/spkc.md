@@ -16,7 +16,9 @@ when the row is listed there, and from the `.spk` otherwise.
 `libneurosuite-core`; the subtraction itself is `core/decollide_fit.hpp`.
 Klusters builds the rows when a session opens and writes the file at Save
 (*Preferences > Cluster view > Subtract the partner from collision rows*);
-fiber-kit follows.
+fiber-kit follows: `fiber-spkc` for a stage that has an `.eap`, and
+`fiber-unmix`, `fiber-collide` and `fiber-place-collided` for the stage they
+write.
 
 ## Layout
 
