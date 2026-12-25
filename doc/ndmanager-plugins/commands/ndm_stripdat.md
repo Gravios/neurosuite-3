@@ -92,6 +92,13 @@ subtraction. In `model` mode every spike is fitted once, before the
 recording is read; a cluster with fewer than 5 spikes (too few to model) is
 subtracted with its stored windows.
 
+A stored window is set into the recording, as the recording minus the stored
+waveform, after the group's fits are subtracted. It is not added up. So where
+two stored windows overlap, or a fitted unit's window overlaps one, the shared
+samples lose the stored signal once. This holds for `raw` mode, for a group
+without a `.clu`, for a cluster too small to model and for
+[`stripRest: windows`](#the-last-round-the-spikes-that-are-not-stripped).
+
 ### Collision-cleaned windows
 
 With `cleanedSpk: yes` (`model` mode), each group also gets
@@ -195,9 +202,9 @@ The stored window is the spike as the extraction cut it from the filtered
 recording, so the window loses that band and keeps the slow signal under it.
 
 - The window's samples are set to the recording minus the stored waveform,
-  after the group's other subtractions. They are set and not added up: a
-  sample that two such windows share, or that a stripped unit's window
-  shares, loses the stored signal once.
+  after the group's other subtractions. They are set and not added up, as
+  every stored window is: a sample that two such windows share, or that a
+  stripped unit's window shares, loses the stored signal once.
 - A spike with no row is not touched: a second spike beside a stripped unit's
   spike stays, and so does anything below the detection threshold. A second
   spike inside a window that is taken out goes with it.

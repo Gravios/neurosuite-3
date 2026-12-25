@@ -14,6 +14,12 @@
 #//     including spikes of other units the detector missed there (partners
 #//     within its dead time): a re-detection after it cannot find those.
 #//     Use model mode when the re-detection should recover them.
+#//     A stored window is SET into the recording (input minus the stored
+#//     waveform), not added up: where the windows of two spikes overlap,
+#//     the shared samples lose the stored signal once.  Added up, they lost
+#//     it twice, which left the spikes there with their sign turned.  The
+#//     same holds wherever a stored window is subtracted: a group without
+#//     a .clu, a cluster too small to model, --strip-rest windows.
 #//
 #//   model — Layer 1 / Layer 2  (--subtraction-mode model)
 #//
@@ -148,8 +154,9 @@
 #//    mixture.  With this option each one's stored window is taken out of
 #//    the recording: the window's samples are set to the input minus the
 #//    stored waveform, after the group's other subtractions.  Set, not
-#//    accumulated: a sample that two such windows share, or that a
-#//    subtracted unit's window shares, loses the stored signal once.
+#//    accumulated (as every stored window is, see raw mode): a sample that
+#//    two such windows share, or that a subtracted unit's window shares,
+#//    loses the stored signal once.
 #//    Without the option (the default) those spikes stay in the recording,
 #//    where the next round can detect and sort them.
 #//
@@ -1193,9 +1200,9 @@ class GroupData:
     group_id        : int = 0
     # ── knn mode: the local median templates (KnnTemplates) ──────────────
     knn             : object = None
-    # ── --strip-rest windows: (nSpikes,) bool, the spikes of clusters outside
-    #    the strip set, whose stored windows are taken out; None: none ──────
-    rest_rows       : np.ndarray | None = None
+    # ── (nSpikes,) bool: the spikes whose stored window is taken out of the
+    #    recording (window_rows); None: none ────────────────────────────────
+    window_rows     : np.ndarray | None = None
 
 
 # ──────────────────────────────────────────────────────────────────────────────
@@ -1209,6 +1216,33 @@ def rest_rows(grp):
         return None
     rest = ~np.isin(grp.clu_ids, list(grp.strip_set))
     return rest if rest.any() else None
+
+
+def window_rows(grp, subtraction_mode, strip_rest):
+    """(nSpikes,) bool: the spikes whose stored window (.spk) is taken out of the recording, or None when
+    there are none.  subtract_all_groups_chunked SETS such a window's samples to the input minus the stored
+    waveform, after the group's other subtractions, so samples that windows share lose the stored signal
+    once.  They are:
+      - in a group without a .clu: every spike;
+      - raw mode: every stripped spike;
+      - botm mode: the stripped spikes of clusters without a BOTM model;
+      - model and knn modes: the stripped spikes of clusters too small to model (ModelPlan.stored);
+      - with --strip-rest windows: the spikes outside the strip set."""
+    n = len(grp.spike_times)
+    if not grp.use_clusters:
+        return np.ones(n, bool) if n else None
+    stripped = np.ones(n, bool) if grp.strip_set is None else np.isin(grp.clu_ids, list(grp.strip_set))
+    rows = np.zeros(n, bool)
+    if subtraction_mode == 'raw':
+        rows |= stripped
+    elif subtraction_mode == 'botm':
+        modelled = [c for c, m in grp.botm_models.items() if m is not None]
+        rows |= stripped & ~np.isin(grp.clu_ids, modelled)
+    elif grp.plan is not None and grp.plan.stored is not None:
+        rows |= grp.plan.stored
+    if strip_rest == 'windows':
+        rows |= ~stripped
+    return rows if rows.any() else None
 
 
 def load_group(resfile, spkfile, clufile, channels, nSamples, peakSample,
@@ -1565,6 +1599,7 @@ class ModelPlan:
     partner  : dict           # i -> (partner cid, lag, gain, delta, (nSamples, nChanGrp) float32 in i's window, threshold)
     stats    : dict           # cid -> sigma2: residual variance per sample of its fits
     pair_threshold : float = float('nan')   # median of the per-unit thresholds (log only)
+    stored   : np.ndarray | None = None     # (N,) bool: subtracted with its stored window (a cluster too small to model)
 
 
 def _is_stripped(grp, cid: int) -> bool:
@@ -1883,12 +1918,14 @@ def plan_model_fits(grp, subsample_shift=True, pair_fit=False,
     # is subtracted with its stored windows, as raw mode does: the group's
     # average spike, which the loop used before, is not its shape.
     n_small = 0
+    plan.stored = np.zeros(N, bool)
     for i in range(N):
         cid = int(grp.clu_ids[i])
         if dup[i]:
             continue
         if cid not in stats and _is_stripped(grp, cid):
             own[i] = grp.spk[i].astype(np.float32)
+            plan.stored[i] = True               # its window is set, not added up (window_rows)
             n_small += 1
         if _is_stripped(grp, cid):
             sub[i] += own[i]; has_sub[i] = True
@@ -2001,24 +2038,24 @@ def subtract_all_groups_chunked(out_mm, groups, nChannels, dtype,
             nSamples   = grp.nSamples
             peakSample = grp.peakSample
 
-            # --strip-rest windows: the spikes outside the strip set that touch
-            # this chunk, and the group's channels as they are before its
-            # subtractions (their windows are set from it below).
-            rest      = grp.rest_rows
-            rest_here = None
-            if rest is not None:
-                idx_here  = grp.sort_idx[lo:hi]
-                rest_here = idx_here[rest[idx_here]]
-                if rest_here.size:
+            # The spikes whose stored window is taken out (window_rows) that
+            # touch this chunk, and the group's channels as they are before
+            # its subtractions: their windows are set from it below.
+            win      = grp.window_rows
+            win_here = None
+            if win is not None:
+                idx_here = grp.sort_idx[lo:hi]
+                win_here = idx_here[win[idx_here]]
+                if win_here.size:
                     base = buf[:, channels].copy()
                 else:
-                    rest_here = None
+                    win_here = None
 
             for si in range(lo, hi):
                 i          = int(grp.sort_idx[si])
                 t          = int(grp.spike_times[i])
-                if rest is not None and rest[i]:
-                    continue                    # its stored window, after the others
+                if win is not None and win[i]:
+                    continue                    # its stored window, after the fits
 
                 # ── Strip-cluster filter ─────────────────────────────────
                 # When strip_set is populated, only spikes whose cluster id
@@ -2049,16 +2086,9 @@ def subtract_all_groups_chunked(out_mm, groups, nChannels, dtype,
 
                 obs_wf_full = grp.spk[i].astype(np.float32)   # (nSamples, nChanGrp)
 
-                # ── Raw subtraction mode ─────────────────────────────────
-                # Bypass all template modeling (Layer 1/2 + drift + contam
-                # cleaning).  Subtract the raw .spk.N waveform directly —
-                # near-exact cancellation at the spike window.  An undetected
-                # spike inside the window (a collision partner) goes with it.
-                if subtraction_mode == 'raw':
-                    to_sub = obs_wf_full[wf_s:wf_e, :]
-                    for ci in range(nChanGrp):
-                        buf[buf_s:buf_e, channels[ci]] -= to_sub[:, ci]
-                    continue
+                # (Raw mode, a group without a .clu, and a cluster without a
+                # model subtract the stored window: those spikes are window
+                # rows, skipped above and set after this loop.)
 
                 # ── BOTM mode ────────────────────────────────────────────
                 # Bayes-optimal matched-filter amplitude subtraction.
@@ -2069,40 +2099,35 @@ def subtract_all_groups_chunked(out_mm, groups, nChannels, dtype,
                     cid    = int(grp.clu_ids[i])
                     botm_m = grp.botm_models.get(cid)
                     if botm_m is None:
-                        # Fallback to raw for this spike if BOTM model is
-                        # missing (e.g. cluster built with < min_template_spikes
-                        # and for which BOTM didn't build a proper model).
-                        to_sub = obs_wf_full[wf_s:wf_e, :]
-                    else:
-                        obs_flat = obs_wf_full.ravel().astype(np.float64)
-                        a        = botm_m.amplitude(obs_flat)
-                        to_sub   = (a * botm_m.template[wf_s:wf_e, :]
-                                   ).astype(np.float32)
+                        continue                # no model: a window row (window_rows)
+                    obs_flat = obs_wf_full.ravel().astype(np.float64)
+                    a        = botm_m.amplitude(obs_flat)
+                    to_sub   = (a * botm_m.template[wf_s:wf_e, :]
+                               ).astype(np.float32)
                     for ci in range(nChanGrp):
                         buf[buf_s:buf_e, channels[ci]] -= to_sub[:, ci]
                     continue
 
                 # ── Model mode: the window planned for this spike ─────────
-                if plan is not None:
-                    if not plan.has_sub[i]:
-                        continue
-                    to_sub = plan.sub[i, wf_s:wf_e, :]
-                else:
-                    # Layer 0: raw waveform (no clusters, no model)
-                    to_sub = obs_wf_full[wf_s:wf_e, :]
+                if plan is None or not plan.has_sub[i]:
+                    continue
+                to_sub = plan.sub[i, wf_s:wf_e, :]
 
                 for ci in range(nChanGrp):
                     buf[buf_s:buf_e, channels[ci]] -= to_sub[:, ci]
 
-            # ── --strip-rest windows ─────────────────────────────────────
-            # Each such spike's window is SET to the input minus its stored
-            # waveform.  Accumulating, as above, would subtract a sample that
-            # two of these windows share twice (the stored waveforms are cut
-            # from one signal, so both hold it), and one that a subtracted
-            # unit's window shares once too often: the stored waveform holds
-            # that unit's spike as well.
-            if rest_here is not None:
-                for i in rest_here:
+            # ── The stored windows ───────────────────────────────────────
+            # Raw mode, a group without a .clu, a cluster without a model
+            # and --strip-rest windows take a spike out with its stored
+            # waveform.  Its window is SET to the input minus that waveform.
+            # Adding up, as the loop above does for the fits, would subtract
+            # a sample that two such windows share twice -- both stored
+            # waveforms are cut from one signal and hold it -- which leaves
+            # the signal there with its sign turned; and one that a fitted
+            # spike's window shares once too often, since the stored waveform
+            # holds that spike as well.
+            if win_here is not None:
+                for i in win_here:
                     i = int(i)
                     if grp.duplicate is not None and grp.duplicate[i]:
                         continue
@@ -2267,11 +2292,11 @@ def main():
                 strip_rest       = args.strip_rest)
             grp.group_id = group_id(resfile, g_idx + 1)
             if args.strip_rest == 'windows':
-                grp.rest_rows = rest_rows(grp)
-                if grp.rest_rows is None:
+                rest = rest_rows(grp)
+                if rest is None:
                     print('    strip-rest: no spike outside the strip set', file=sys.stderr)
                 else:
-                    c = grp.clu_ids[grp.rest_rows]
+                    c = grp.clu_ids[rest]
                     rsv = (c >= RESERVED_CLUSTER_LO) & (c <= RESERVED_CLUSTER_HI)
                     other = int(((c != 0) & (c != 1) & ~rsv).sum())
                     print(f'    strip-rest: {len(c)} spike(s) outside the strip set (cluster 0: {int((c == 0).sum())}, '
@@ -2297,6 +2322,8 @@ def main():
                     pair_fit=args.pair_fit,
                     pair_max_lag=args.pair_max_lag, pair_fpr=args.pair_fpr,
                     min_template_spikes=args.min_template_spikes)
+    for grp in groups:                                  # after the plans: model mode's stored rows are theirs
+        grp.window_rows = window_rows(grp, args.subtraction_mode, args.strip_rest)
 
     # ── the output: a copy of the input, or the input itself (--in-place) ──
     # Made only now, after every model is built and every fit planned, so a

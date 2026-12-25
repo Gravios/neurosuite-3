@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-25 | [ndm_stripdat: stored windows that overlap are subtracted once](#2026-12-25--ndm_stripdat-stored-windows-that-overlap-are-subtracted-once) |
 | 2026-12-25 | [ndm_stripdat: the last round takes the spikes of no unit out (stripRest)](#2026-12-25--ndm_stripdat-the-last-round-takes-the-spikes-of-no-unit-out-striprest) |
 | 2026-12-25 | [ndm_stripdat leaves the reserved clusters in the recording](#2026-12-25--ndm_stripdat-leaves-the-reserved-clusters-in-the-recording) |
 | 2026-12-25 | [ndm_stripdat subtracts the raw waveforms, whatever the sort's method](#2026-12-25--ndm_stripdat-subtracts-the-raw-waveforms-whatever-the-sorts-method) |
@@ -746,6 +747,30 @@ Each entry is folded — click **Details** to expand it. Newest first.
   Windows' *Update* runs `git submodule update --init` after `git pull`.
 - **Changed:** ruff and test_docs leave `external/` alone.
 - **Tests:** test_cli_lexicon (cli-lexicon 0.7.0 from the submodule: no error), test_docs, lint.sh.
+
+## 2026-12-25 — ndm_stripdat: stored windows that overlap are subtracted once
+
+- **Before:** where a spike is taken out with its stored window (`.spk`), the windows were added up. A sample
+  that two windows share was subtracted twice, which left the signal there with its sign turned; one that three
+  share, three times. This held in `raw` mode (the default `subtractionMode`), for a group without a `.clu`, and
+  in `model` and `knn` modes for a cluster too small to model, whose stored window was added to the fit of a
+  unit's spike beside it.
+- On a synthetic recording (pairs of spikes 10 samples apart, threes 8 apart): raw mode left the high-pass band
+  in the samples of two windows at an RMS of 183, as large as before the subtraction, and in those of three at
+  511, twice as large. On sirotaA-jg-000005-20120312-e group 6, 139,208 of the 1,354,419 spikes (10.3 %) have
+  another spike within their 48-sample window.
+- **Now:** every stored window is set into the recording, as the input minus the stored waveform, after the
+  group's fits are subtracted. Shared samples lose the stored signal once: the band there is 0. `stripRest:
+  windows` already worked this way.
+- Where no windows overlap the output is the same byte for byte (25 runs: model, model with the pair fit, raw,
+  knn, botm, small chunks, the cleaned windows, `stripRest: windows`; the default set, `all` and a list; no
+  `.clu`). Where they do, only the shared samples change. `botm` mode builds a model for every cluster and is
+  not changed.
+- **Tests:** `test_subtractspikes_overlap.py` (new): raw mode empties every window sample for sample, also the
+  28,106 samples two windows share and the 7,618 three share; a group without a `.clu` and small chunks give the
+  same; in model mode the windows of a cluster of three spikes are emptied and the units are subtracted as
+  before. NEGATIVE CONTROLS: the stored windows added up leave the band in the shared samples (183 -> 183 and
+  255 -> 511), and added to the units' fits 183 -> 145. On the program before the fix the test fails.
 
 ## 2026-12-25 — ndm_stripdat: the last round takes the spikes of no unit out (stripRest)
 

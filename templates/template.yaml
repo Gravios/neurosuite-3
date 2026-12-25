@@ -2199,7 +2199,9 @@ programs:
                            any spike the detector missed inside a stripped
                            window (a collision partner), so a re-detection
                            after it finds only spikes away from the stripped
-                           ones; use model when it should find those.
+                           ones; use model when it should find those.  Where
+                           the windows of two spikes overlap, the shared
+                           samples lose the stored signal once.
 
         model              Layer 1 (mean template + ISI burst compensation)
                            or Layer 2 (exponential PC1 shape model) with
