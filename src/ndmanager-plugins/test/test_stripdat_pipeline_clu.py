@@ -84,7 +84,7 @@ def main():
         subprocess.run([sys.executable, os.path.join(SCRIPTS, "ndm_lineage"), "ensure-yaml", "s-e"],
                        cwd=d, capture_output=True, env=ENV)
         times.astype(np.int64).tofile(f"{d}/s-e.res.stderiv.1")
-        np.stack([x[r - PF.PEAK:r - PF.PEAK + PF.NS] for r in times]).tofile(f"{d}/s-e.spk.stderiv.1")
+        np.stack([x[r - PF.PEAK:r - PF.PEAK + PF.NS] for r in times]).tofile(f"{d}/s-e.spk.standard.1")   # raw: what the strip subtracts
         np.r_[2, np.ones(times.size)].astype(np.int32).tofile(f"{d}/s-e.clu.stderiv.1")          # over-clustering stand-in
         np.r_[lab.max() + 1, lab].astype(np.int32).tofile(f"{d}/s-e.clu.stderiv.1.fc_cluster")   # the units
         Path(f"{d}/fk-r1.yaml").write_text("pipeline:\n  - {stage: fiber-cluster, name: cluster, out: fc_cluster}\n")
@@ -115,8 +115,8 @@ def main():
               "a profile whose last entry names no out: gives no stage: stops", out[-600:])
 
         r, out = strip(d, dict(base, method="standard"), up)
-        check(r.returncode != 0 and ("no clustering at" in out or "Missing" in out),
-              "a method that is not the sort's variant: stops", out[-600:])
+        check(r.returncode != 0 and "s-e.clu.standard.1.fc_cluster not found" in out and not os.path.exists(f"{d}/s-es1.dat"),
+              "a method that is not the sort's variant: stops (no clustering of that method)", out[-600:])
         for f in ("s-e.clu.stderiv.1", "s-e.clu.stderiv.1.fc_cluster"):
             os.remove(f"{d}/{f}")
         r, out = strip(d, base, None)

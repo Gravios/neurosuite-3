@@ -110,10 +110,16 @@
 #//                       lineage).  The next round filters its own base.
 #//                       Its .fil.params stays (ndm_lineage refil makes
 #//                       the .fil again).  "no" keeps it.  Not used when the input is kept.
-#//     method          : the sort's method token: its .res.<m>.N,
-#//                       .spk.<m>.N and .clu.<m>.N are read (custody
-#//                       resolution).  Default "": the untagged .res.N,
-#//                       .spk.N, .clu.N.
+#//     method          : the sort's method token: its .res.<m>.N and
+#//                       .clu.<m>.N are read (custody resolution).  The
+#//                       waveforms are always the RAW ones, whatever the
+#//                       method: .spk.standard.N, else the untagged
+#//                       .spk.N.  The recording is raw, and an extractor
+#//                       writes .spk.<m>.N in its own domain (stderiv:
+#//                       the spatial and temporal derivative), which
+#//                       subtracted would leave the spikes in.  A group
+#//                       without raw waveforms stops the step.  Default
+#//                       "": the untagged .res.N, .spk.N, .clu.N.
 #//     cluStage        : the curated stage whose .clu is read, e.g. r1:
 #//                       <.clu file>.r1 (a stage after the group, as
 #//                       Klusters saves it).  "base": the .clu itself.
@@ -625,7 +631,11 @@ do
 	if [ -n "$method" ]
 	then
 		resFile=$(ndm_resolve_any "$gb" res "$group" "$method")
-		spkFile=$(ndm_resolve "$gb" spk "$group" "$method")
+		# The recording is raw, so the raw waveforms are subtracted from it, whatever space the sort
+		# was made in: .spk.standard.N, else the untagged .spk.N.  The method's own .spk.<method>.N
+		# is in the extractor's domain (stderiv: the spatial and temporal derivative): subtracted,
+		# it leaves the spikes in and alters the recording.
+		spkFile=$(ndm_resolve "$gb" spk "$group" "$NDM_DEFAULT_METHOD")
 		cluFile=$(ndm_method_path "$gb" clu "$group" "$method")
 	else
 		resFile=$gb.res.$group
@@ -633,11 +643,23 @@ do
 		cluFile=$gb.clu.$group
 	fi
 
+	if [ -n "$method" ] && [ -f "$resFile" ] && [ ! -f "$spkFile" ]
+	then
+		sortSpk=$(ndm_resolve "$gb" spk "$group" "$method")
+		if [ -f "$sortSpk" ]
+		then
+			echo_error "  Group $group: no raw waveforms ($(basename "$spkFile")).  $(basename "$sortSpk") holds the waveforms of the"
+			echo_error "  sort's space ($method), not the recording's: subtracted, they would leave the spikes in."
+			echo_error "  Extract the group's waveforms with method $NDM_DEFAULT_METHOD (ndm_extractspikes) and run the step again."
+			exit $INPUTS_MISSING
+		fi
+	fi
 	if [ ! -f "$resFile" ] || [ ! -f "$spkFile" ]
 	then
 		echo_error "  Missing $resFile or $spkFile"
 		exit $INPUTS_MISSING
 	fi
+	[ -n "$method" ] && echo_info "  Group $group: waveforms from $(basename "$spkFile") (raw)"
 
 	channels=$(yaml_read $session \
 		"//spikeDetection/channelGroups/group[$group]/channels/channel")

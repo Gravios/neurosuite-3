@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-25 | [ndm_stripdat subtracts the raw waveforms, whatever the sort's method](#2026-12-25--ndm_stripdat-subtracts-the-raw-waveforms-whatever-the-sorts-method) |
 | 2026-12-22 | [ndm list clusters: the sorts on disk, and the spikes of each cluster](#2026-12-22--ndm-list-clusters-the-sorts-on-disk-and-the-spikes-of-each-cluster) |
 | 2026-12-22 | [ndmanager: the pipeline files as presets; two rounds with the cluster-morpho sort](#2026-12-22--ndmanager-the-pipeline-files-as-presets-two-rounds-with-the-cluster-morpho-sort) |
 | 2026-12-22 | [Klusters: Template Pursuit leaves collisions out](#2026-12-22--klusters-template-pursuit-leaves-collisions-out) |
@@ -743,6 +744,23 @@ Each entry is folded — click **Details** to expand it. Newest first.
   Windows' *Update* runs `git submodule update --init` after `git pull`.
 - **Changed:** ruff and test_docs leave `external/` alone.
 - **Tests:** test_cli_lexicon (cli-lexicon 0.7.0 from the submodule: no error), test_docs, lint.sh.
+
+## 2026-12-25 — ndm_stripdat subtracts the raw waveforms, whatever the sort's method
+
+- **Before:** with `method` set, the step read the sort's own waveform file when it was there. Both two-round
+  pipeline files set `method: stderiv`, and `.spk.stderiv.N` holds the spatial and temporal derivative, which does
+  not cancel a spike in the raw recording. On a synthetic session with both files the RMS at the spikes stayed at
+  215 and the recording changed there by an RMS of 134, in model and in raw mode. On
+  sirotaA-jg-000005-20120312-e group 6 a spike's two records correlate 0.13.
+- **Now:** the waveforms are always the raw ones, `.spk.standard.N`, else the untagged `.spk.N`; `method` names the
+  `.res` and the `.clu`. The step says which file it reads. A group that has only the sort's waveform file stops
+  the step (exit 11), which names the file and what to extract.
+- The collision-cleaned windows (`cleanedSpk`) take their name from the file read: `X.spk.standard_dc.N`.
+- **Tests:** `test_stripdat_raw_spk.py` (new): with both files the raw one is read and the units are subtracted
+  (215 -> 29 in model mode, -> 0 in raw mode); NEGATIVE CONTROLS: `process_subtractspikes` given the
+  derivative-domain file leaves the spikes in (215 -> 215); only the sort's file: the step stops; with the untagged
+  raw file beside it, it runs. `test_stripdat_pipeline_clu.py` and `test_curated_pointer.py` kept raw windows under
+  `.spk.stderiv.1`; they now keep them under `.spk.standard.1`.
 
 ## 2026-12-22 — ndm list clusters: the sorts on disk, and the spikes of each cluster
 

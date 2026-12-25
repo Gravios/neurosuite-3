@@ -727,7 +727,7 @@
 { "ndm_stripdat", "allowNoClusters", "", "Optional", true,
   "yes lets a group with no .clu be subtracted raw (every detected spike, no cluster model). Empty (default): yes when run by hand, no in a pipeline run, where a missing .clu means the method is not the sort's variant." },
 { "ndm_stripdat", "method", "", "Optional", true,
-  "The sort's method token: its .res.<m>.N, .spk.<m>.N and .clu.<m>.N are subtracted (custody resolution). Empty (default): the untagged .res.N, .spk.N, .clu.N." },
+  "The sort's method token: its .res.<m>.N and .clu.<m>.N are read (custody resolution). The waveforms subtracted are always the raw ones, .spk.standard.N (else the untagged .spk.N): the recording is raw, and .spk.<m>.N is in the extractor's own domain (stderiv: the spatial and temporal derivative). A group with only the sort's waveform file stops the step. Empty (default): the untagged .res.N, .spk.N, .clu.N." },
 { "ndm_stripdat", "autoStrip", "true", "Optional", true,
   "Master switch for auto-generation of the per-group <session>.autostrip.<g> sidecar from the session YAML's top-level units: block. When true (default), ndm_stripdat reads every unit's quality: field and emits the cluster IDs whose labels match qualityTags. Auto-generated files are regenerated every run so they stay in sync with the current YAML curation. When false, only explicit <session>.strip.<g> sidecars and the global stripClusters parameter are consulted." },
 { "ndm_stripdat", "qualityTags", "good,great,excellent", "Optional", true,

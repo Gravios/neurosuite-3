@@ -8,7 +8,8 @@ ndm_stripdat [session.yaml]
 
 **Input:** `base.dat` — the session, or a [signal base](ndm_lineage.md) such as
 `session-e`; per group `base.res.N` and `base.spk.N` (required),
-`base.clu.N` (optional; with `method`, `base.<type>.<method>.N`); optional
+`base.clu.N` (optional); with `method`, `base.res.<method>.N`,
+`base.clu.<method>.N` and the raw waveforms `base.spk.standard.N`; optional
 `base.strip.N` sidecars, `session.dat.drift.P` drift signals and the YAML
 `units:` block
 
@@ -47,12 +48,22 @@ The cleaned file is used by:
 
 The per-group files are read under their **untagged** names
 (`base.res.N`, `base.spk.N`, `base.clu.N`), or with `method` set under the
-method-tagged names (`.res` and `.spk` resolved as Shared, `.clu` strict; see
-[file naming](../formats/naming.md)). Every group in
-`spikeDetection.channelGroups` must have its `.res` and `.spk`, otherwise the
-script exits 11 without writing anything. A group without a `.clu` (or whose
-`.clu` length does not match the `.res`) is stripped with its raw waveforms,
-all spikes included.
+sort's names: `base.res.<method>.N` (any detection method's, as every step
+finds it) and `base.clu.<method>.N` (strict; see
+[file naming](../formats/naming.md)).
+
+**The waveforms are always the raw ones**, whatever the method:
+`base.spk.standard.N`, else the untagged `base.spk.N`. The recording is raw, and
+an extractor writes `base.spk.<method>.N` in its own domain (`stderiv`: the
+spatial and temporal derivative), so the sort's own waveform file does not
+cancel a spike: subtracted, it leaves the spikes in and alters the recording.
+The step names the file it reads. A group that has the sort's waveform file
+but no raw one stops the step (exit 11): extract it with `method: standard`.
+
+Every group in `spikeDetection.channelGroups` must have its `.res` and `.spk`,
+otherwise the script exits 11 without writing anything. A group without a
+`.clu` (or whose `.clu` length does not match the `.res`) is stripped with its
+raw waveforms, all spikes included.
 
 If the output already exists and `overwrite` is not `true` (or the step would
 run in place), the step is skipped (exit 10). A cleaned recording that was
@@ -84,7 +95,8 @@ subtracted with its stored windows.
 ### Collision-cleaned windows
 
 With `cleanedSpk: yes` (`model` mode), each group also gets
-`<group base>.spk.dc.<g>` (`X.spk.<method>_dc.N` for a method-named `.spk`):
+`<group base>.spk.dc.<g>` (`X.spk.standard_dc.N` when the raw waveforms are
+`X.spk.standard.N`: the name follows the file read):
 every spike's window with every other subtracted spike's fitted template
 removed and its own spike left in. This is DARTsort's collision-cleaned
 waveform (the residual plus the spike's own fit). It has the `.spk`'s layout
@@ -173,7 +185,7 @@ Set in the `ndm_stripdat` block (see [parameters](../parameters.md)):
 | `inPlace` | `auto` | `auto`: in place for a cleaned input, a copy for the raw recording. `yes` / `no` force it (`yes` is refused on the raw recording). |
 | `cluStage` | `""` | The curated stage whose `.clu` is read, e.g. `r1`: `SESSION.clu.<method>.N.r1`, as Klusters saves a stage. A missing stage file stops the step (it would otherwise strip without clusters). Empty: the curated sort recorded for the base and group in `<session>.lineage` ([`ndm_gate`](ndm_gate.md#the-curated-sort) records it when released; it must be a `.clu` of this group and method, beside it, else it is not used); without one, in a pipeline run, the stage the nearest fiber-kit step ends with; by hand, the `.clu` itself. `base`: the `.clu` itself. |
 | `retireFil` | `yes` | After an in-place run, remove the input's `.fil` (`session-e.fil`, filtered for the round just subtracted), recorded in the lineage as `retiredFil`. `no` keeps it. A copy keeps it. Its `.fil.params` stays: `ndm_lineage refil` makes the `.fil` again (fiber-kit's round merge does, for Klusters). |
-| `method` | *(empty)* | The sort's method token (`.res.<m>.N`, `.spk.<m>.N`, `.clu.<m>.N`); empty: the untagged names. |
+| `method` | *(empty)* | The sort's method token: its `.res.<m>.N` and `.clu.<m>.N` are read. The waveforms are the raw ones whatever the method (`.spk.standard.N`, else `.spk.N`). Empty: the untagged names. |
 | `subtractionMode` | `raw` | `raw`, `model`, `knn` or `botm`; anything else is an error. |
 | `knnK` | `75` | `knn` only: neighbors in time per template, at least 10. The template's noise is about 1.25 sd / sqrt(`knnK`). |
 | `knnBy` | `atom` | `knn` only: `atom` (the spike's `.clc` child within its cluster) or `cluster`. |

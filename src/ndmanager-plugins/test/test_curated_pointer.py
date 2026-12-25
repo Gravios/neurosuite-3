@@ -222,7 +222,7 @@ def main():
                    "--", "cp", "s.dat", "s-e.dat"], d)
         run(LIN + ["ensure-yaml", "s-e"], d)
         times.astype(np.int64).tofile(f"{d}/s-e.res.stderiv.1")
-        np.stack([x[r - PF.PEAK:r - PF.PEAK + PF.NS] for r in times]).tofile(f"{d}/s-e.spk.stderiv.1")
+        np.stack([x[r - PF.PEAK:r - PF.PEAK + PF.NS] for r in times]).tofile(f"{d}/s-e.spk.standard.1")   # raw: what the strip subtracts
         np.r_[2, np.ones(times.size)].astype(np.int32).tofile(f"{d}/s-e.clu.stderiv.1")
         np.r_[lab.max() + 1, lab].astype(np.int32).tofile(f"{d}/s-e.clu.stderiv.1.fc_cluster")
         old = time.time() - 3600

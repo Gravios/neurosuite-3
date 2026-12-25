@@ -2365,9 +2365,13 @@ programs:
 
       # method
 
-      The sort's method token: its .res.<m>.N, .spk.<m>.N and .clu.<m>.N are
-      subtracted (custody resolution).  Empty (default): the untagged
-      .res.N, .spk.N, .clu.N.
+      The sort's method token: its .res.<m>.N and .clu.<m>.N are read
+      (custody resolution).  The waveforms subtracted are always the raw
+      ones, .spk.standard.N (else the untagged .spk.N): the recording is
+      raw, and .spk.<m>.N is in the extractor's own domain (stderiv: the
+      spatial and temporal derivative).  A group with only the sort's
+      waveform file stops the step.  Empty (default): the untagged .res.N,
+      .spk.N, .clu.N.
 
       # autoStrip
 

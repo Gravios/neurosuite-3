@@ -25,7 +25,7 @@ takes its base, so the rounds never collide:
 
 | Round | Runs on | Its files |
 |---|---|---|
-| 1 | `rat01-e.dat` | `rat01-e.fil`, `rat01-e.res.standard.N`, `rat01-e.spk.stderiv.N`, `rat01-e.clu.stderiv.N` |
+| 1 | `rat01-e.dat` | `rat01-e.fil`, `rat01-e.res.standard.N`, `rat01-e.spk.standard.N` (raw), `rat01-e.spk.stderiv.N`, `rat01-e.clu.stderiv.N` |
 | 2 | `rat01-es1.dat` | `rat01-es1.fil`, `rat01-es1.res.standard.N`, …, `rat01-es1.clu.<fiber-kit method>.N` |
 | LFP | `rat01-es1s2.dat` | `rat01-es1s2.lfp` |
 
@@ -58,7 +58,7 @@ its own). The first one:
   - fiber-kit writes `fiber-kit-r2.yaml` from its `klusters` profile (`profile`, `profileFile`; the profile
     the ground-truth sorts were made with) and runs with it;
   - in round 2, fiber-kit's `rounds` profile gives the new spikes to round 1's units before the gate and merges the rounds after it ([below](#merging-the-rounds)).
-- The **gate** pauses each round for curation. *Strip DAT* subtracts the curated units (`subtractionMode: model`, `method: stderiv`).
+- The **gate** pauses each round for curation. *Strip DAT* subtracts the curated units (`subtractionMode: model`, `method: stderiv`). `method` names the sort; the waveforms it subtracts are the raw ones (`.spk.standard.N`, from the `standard` row of *Extract Spikes*).
 
 Run it from that directory (`ndm_start rat01` processes the directory named like the parameter file):
 
