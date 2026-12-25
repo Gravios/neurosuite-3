@@ -124,6 +124,11 @@ dedup, which drops rows of the group, sets aside a stage's `.clu` whose row coun
 copy). The index and deltas are left behind. Their `nShared` is no longer the
 group's row count, so nothing reads them.
 
+[`ndm_stripdat`](../commands/ndm_stripdat.md) does not read such a stage: it
+subtracts the group's rows, and the stage's `.clu` labels more rows than the
+group has. Given one, it stops and names the stage and its index. Strip with the
+stage it was made from.
+
 ## Reference file
 
 `golden.addrows.1.rs` (an index of three added rows among six), written by the C++ writer and read back field by field in

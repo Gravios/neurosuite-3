@@ -185,6 +185,17 @@ spikes it does not fit. By default its spikes stay in the recording, where
 the next round can detect them, and the step's log gives their number. With
 `pairFit` such a cluster is neither a partner nor a host.
 
+**The sort must be of the group's rows**: one entry per spike of the group's
+`.res`. A `.clu` that is named and is not there, cannot be read or has another
+number of entries stops the step before the recording is touched; the message
+gives both counts. It used to be a warning, after which every detected spike of
+the group was subtracted with its stored window, clusters 0 and 1 and the
+reserved ones included. A [stage with added rows](../formats/addedrows.md)
+(Klusters' *Add Residual Spikes as Clusters*, fiber-kit's `fiber-pursue`) is
+such a sort, and is refused by name: strip with the stage it was made from, and
+curate that one. To subtract every spike of a group on purpose, give it no
+`.clu` (`allowNoClusters: yes`).
+
 ### The last round: the spikes that are not stripped
 
 `stripRest` says what happens to the spikes of the clusters that are not

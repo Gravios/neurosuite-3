@@ -162,6 +162,11 @@
 #//       of a fiber-kit run is its first over-clustering.
 #//     - no .clu for a group (a method that is not the sort's variant):
 #//       stops instead of subtracting every spike raw (allowNoClusters).
+#//   Always: the sort must be of the group's rows, one entry per spike of
+#//   its .res.  A stage with added rows (<group base>.addrows.<g>.<stage>:
+#//   Klusters' Add Residual Spikes as Clusters, fiber-kit's fiber-pursue)
+#//   is refused by name; a sort of another length for any other reason
+#//   stops process_subtractspikes.  Nothing is subtracted in either case.
 #//     redetectSpikes  : "yes" to chain ndm_redetectspikes afterwards.
 #//
 #//   Per-group sidecars and auto-generation
@@ -668,6 +673,7 @@ do
 		spkFile=$gb.spk.$group
 		cluFile=$gb.clu.$group
 	fi
+	cluBase=$(basename "$cluFile")     # the group's own .clu: a stage's is <this>.<stage>
 
 	if [ -n "$method" ] && [ -f "$resFile" ] && [ ! -f "$spkFile" ]
 	then
@@ -744,6 +750,24 @@ do
 		then
 			echo_error "  Group $group: no cluStage, and $(basename "$cluFile") has stages: $stages"
 			echo_error "  Name the stage to strip with (cluStage, a loop table gives one per round), or base for $(basename "$cluFile") itself."
+			exit $INPUTS_MISSING
+		fi
+	fi
+	# A stage with added rows (formats/addedrows.md: Klusters' Add Residual
+	# Spikes as Clusters, fiber-kit's fiber-pursue) labels more rows than the
+	# group has: the spikes it added are in files of its own, not in the .res
+	# and .spk this step reads.  Named here; a sort of another length for any
+	# other reason is refused by process_subtractspikes.
+	cluName=$(basename "$cluFile")
+	if [ -f "$cluFile" ] && [ "$cluName" != "$cluBase" ] && [ "${cluName#"$cluBase".}" != "$cluName" ]
+	then
+		stageTag=${cluName#"$cluBase".}
+		addIndex=$gb.addrows.$group.$stageTag
+		if [ -f "$addIndex" ]
+		then
+			echo_error "  Group $group: $cluName is a stage with added rows ($(basename "$addIndex")):"
+			echo_error "  it labels spikes that are not rows of $(basename "$resFile"), and the strip reads the group's rows."
+			echo_error "  Strip with the stage it was made from, and curate that one (cluStage, or save it while the gate waits); not $stageTag."
 			exit $INPUTS_MISSING
 		fi
 	fi

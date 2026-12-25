@@ -128,6 +128,12 @@
 #//
 #//  clufile   = '-' disables cluster-based modeling for that group
 #//              (Layer 0: raw waveform subtraction only).
+#//              A clufile that is named must be that group's sort: one
+#//              entry per spike of resfile.  One that is not there, cannot
+#//              be read or has another number of entries (a stage that adds
+#//              rows, another detection) stops the run before the recording
+#//              is touched.  It used to be a warning, after which every
+#//              spike of the group was subtracted with its stored window.
 #//  driftfile = '-' or missing disables drift compensation for that group.
 #//  strip_spec controls which clusters get subtracted:
 #//    '-' or missing   strip the units: every cluster except 0 (artifact),
@@ -207,6 +213,9 @@ VCACHE_TARGET_FRAC       = 0.70
 # cluster is no unit: like 0 and 1 it is not stripped by default and is no partner of the pair fit.
 RESERVED_CLUSTER_LO      = 16777116   # 2^24 - 100
 RESERVED_CLUSTER_HI      = 16777215   # 2^24 - 1
+
+# What the message of a sort that cannot be used ends with: the way to ask for no clusters.
+NO_SORT_HOW = "'-' in its place subtracts every spike with its stored window, on purpose"
 
 
 def is_reserved_cluster(cid) -> bool:
@@ -1267,21 +1276,28 @@ def load_group(resfile, spkfile, clufile, channels, nSamples, peakSample,
     spk = spk_raw.reshape(nSpikes, nSamples, nChanGrp)
 
     # ── cluster IDs ──────────────────────────────────────────────────────
+    # A sort that is named must be this group's: one entry per spike of the
+    # .res.  One that is not there, cannot be read or has another number of
+    # entries stops the run here, before the recording is touched.  Carrying
+    # on without clusters would take every detected spike out with its stored
+    # window: the artifact and unsorted clusters and the reserved ones too.
     use_clusters = False
     clu_ids      = None
-    if clufile != '-' and os.path.exists(clufile):
+    if clufile != '-':
+        if not os.path.exists(clufile):
+            raise RuntimeError(f'not found: {clufile!r} ({NO_SORT_HOW})')
         try:
             ids = load_clu(clufile)
-            if len(ids) != nSpikes:
-                print(f'    WARNING: {os.path.basename(clufile)} has {len(ids)} '
-                      f'entries vs {nSpikes} spikes — raw waveform fallback',
-                      file=sys.stderr)
-            else:
-                clu_ids      = ids
-                use_clusters = True
         except Exception as exc:
-            print(f'    WARNING: {clufile!r}: {exc} — raw waveform fallback',
-                  file=sys.stderr)
+            raise RuntimeError(f'{clufile!r} cannot be read as a .clu ({exc}); nothing is subtracted '
+                               f'({NO_SORT_HOW})') from exc
+        if len(ids) != nSpikes:
+            raise RuntimeError(
+                f'{os.path.basename(clufile)} has {len(ids)} entries, {os.path.basename(resfile)} has {nSpikes} '
+                f'spikes: it is not a sort of these rows (a stage that adds rows, another detection, a file '
+                f'left from an earlier run); nothing is subtracted ({NO_SORT_HOW})')
+        clu_ids      = ids
+        use_clusters = True
 
     # ── sort for binary search ────────────────────────────────────────────
     sort_idx      = np.argsort(spike_times)
@@ -2253,6 +2269,9 @@ def main():
             if not os.path.exists(path):
                 print(f'process_subtractspikes: not found: {path!r}', file=sys.stderr)
                 sys.exit(1)
+        if _clufile != '-' and not os.path.exists(_clufile):       # a sort that is named must be there
+            print(f'process_subtractspikes: not found: {_clufile!r} ({NO_SORT_HOW})', file=sys.stderr)
+            sys.exit(1)
         for ch in channels:
             if ch < 0 or ch >= nChannels:
                 print(f'process_subtractspikes: channel {ch} out of range '
@@ -2264,7 +2283,7 @@ def main():
                 drift_path, strip_set, strip_mode) in \
             enumerate(group_specs):
         nSpikes_est = os.path.getsize(resfile) // 8
-        has_clu     = (clufile != '-' and os.path.exists(clufile))
+        has_clu     = clufile != '-'
         has_drift   = drift_path is not None
         print(f'process_subtractspikes: loading group {g_idx+1}/{len(group_specs)}  '
               f'ch={channels}  ~{nSpikes_est} spikes  clu={"yes" if has_clu else "no"}'

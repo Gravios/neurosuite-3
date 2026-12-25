@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-25 | [ndm_stripdat stops on a sort of another length than the group](#2026-12-25--ndm_stripdat-stops-on-a-sort-of-another-length-than-the-group) |
 | 2026-12-25 | [ndm_stripdat: stored windows that overlap are subtracted once](#2026-12-25--ndm_stripdat-stored-windows-that-overlap-are-subtracted-once) |
 | 2026-12-25 | [ndm_stripdat: the last round takes the spikes of no unit out (stripRest)](#2026-12-25--ndm_stripdat-the-last-round-takes-the-spikes-of-no-unit-out-striprest) |
 | 2026-12-25 | [ndm_stripdat leaves the reserved clusters in the recording](#2026-12-25--ndm_stripdat-leaves-the-reserved-clusters-in-the-recording) |
@@ -747,6 +748,31 @@ Each entry is folded — click **Details** to expand it. Newest first.
   Windows' *Update* runs `git submodule update --init` after `git pull`.
 - **Changed:** ruff and test_docs leave `external/` alone.
 - **Tests:** test_cli_lexicon (cli-lexicon 0.7.0 from the submodule: no error), test_docs, lint.sh.
+
+## 2026-12-25 — ndm_stripdat stops on a sort of another length than the group
+
+- **Before:** `process_subtractspikes` answered a `.clu` with another number of entries than the group's `.res`
+  with a warning ("raw waveform fallback") and carried on without clusters: every detected spike of the group
+  was taken out with its stored window, clusters 0 and 1 and the reserved ones included, and the run ended with
+  exit 0. The same for a `.clu` it could not read, and for one that was named and not there. In a pipeline run
+  that is the outcome `allowNoClusters: no` is there to stop.
+- A stage with added rows is such a sort: its `.clu` labels the group's rows and the rows it added (Klusters'
+  *Add Residual Spikes as Clusters*, fiber-kit's `fiber-pursue`). The two-round-cluster-morpho preset came to
+  one two ways: a group not saved in Klusters while the gate waits (the strip then takes the fiber-kit
+  profile's last step, `fc_cluster_final_pursue`), and that stage curated.
+- On a synthetic recording (1,800 spikes, 255 of them in cluster 1; a `.clu` of 1,805 entries) cluster 1's
+  spikes went from an RMS of 147 to 0 and the units' from 149 to 0.
+- **Now:** a sort that is named must be the group's, one entry per spike. One of another length, one that cannot
+  be read and one that is not there each stop `process_subtractspikes` before the recording is touched, with
+  both counts in the message. `ndm_stripdat` refuses a stage with added rows by name (its index,
+  `<group base>.addrows.<g>.<stage>`) and says to strip with the stage it was made from. `-` in the sort's place
+  (the step: a group without a `.clu` and `allowNoClusters: yes`) still subtracts every spike, on purpose.
+- **Tests:** `test_stripdat_sort_rows.py` (new, 12 checks): the four kinds of unusable `.clu` stop the engine
+  and write nothing, also with `--in-place` (the input as it was, no `.partial`); the step refuses the stage
+  named as `cluStage`, taken from the profile, and recorded as the curated sort, the recording as it was.
+  NEGATIVE CONTROLS: the group's own `.clu` leaves cluster 1 sample for sample and subtracts the units; `-`
+  subtracts every spike; without its index the stage reaches the engine, which stops on its length; a stage of
+  the group's rows runs. On the scripts before the change 10 of the 12 fail.
 
 ## 2026-12-25 — ndm_stripdat: stored windows that overlap are subtracted once
 

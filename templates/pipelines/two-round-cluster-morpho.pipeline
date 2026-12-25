@@ -17,6 +17,9 @@
 # CURATE fc_cluster_final, not fc_cluster_final_pursue: that stage keeps the spikes it adds in files of
 # its own (formats/addedrows.md), which Klusters reads and ndm_stripdat and `rounds` do not.  The gate
 # records the curated sort, and n11 (cluStage empty in round 1) subtracts that one.
+# A group that is not saved while the gate waits has no such record: n11 then comes to the pursue stage,
+# the profile's last step, and stops, naming it (it subtracts nothing).  Save every group in Klusters, or
+# give round 1 its stage: n11.cluStage: ['fc_cluster_final', 'r1'] in the loop's table.
 #
 connectors: vertical
 
