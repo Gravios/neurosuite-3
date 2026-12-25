@@ -147,6 +147,12 @@ file; nodes are sorted with Kahn's algorithm, ties in file order):
   of `<node>.<param>` values per round. The loop's nodes run round after round
   (`NDM_ROUND`, `${round}`); a node with `rounds: '2'` runs in that round
   only. A node after the loop follows its last round.
+- **Nodes that do not run.** A disabled node, and a node left out of a round,
+  pass their parents on to their children. Each parent stays a dependency of
+  its own: a child behind a left-out node with two parents runs once and waits
+  for both. Only the rows of one multi-node run a child once per row. Every
+  step of a plan has its own key; a plan with two steps under one key is
+  refused.
 - **Signal bases.** A signal step (filtering, detection, extraction, features,
   sorting, drift, `ndm_stripdat`, `ndm_lfp`, gates) runs on the [signal
   base](ndm_lineage.md) the plan has reached at that step (`B-e` after

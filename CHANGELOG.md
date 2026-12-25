@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-25 | [Pipeline plan: the steps behind a left-out node with two parents run once](#2026-12-25--pipeline-plan-the-steps-behind-a-left-out-node-with-two-parents-run-once) |
 | 2026-12-25 | [Pipeline presets: the merge of the rounds comes before the strip](#2026-12-25--pipeline-presets-the-merge-of-the-rounds-comes-before-the-strip) |
 | 2026-12-25 | [ndm_lfp on a signal base starts no strip and removes no recording](#2026-12-25--ndm_lfp-on-a-signal-base-starts-no-strip-and-removes-no-recording) |
 | 2026-12-25 | [ndm_stripdat stops on a sort of another length than the group](#2026-12-25--ndm_stripdat-stops-on-a-sort-of-another-length-than-the-group) |
@@ -750,6 +751,30 @@ Each entry is folded — click **Details** to expand it. Newest first.
   Windows' *Update* runs `git submodule update --init` after `git pull`.
 - **Changed:** ruff and test_docs leave `external/` alone.
 - **Tests:** test_cli_lexicon (cli-lexicon 0.7.0 from the submodule: no error), test_docs, lint.sh.
+
+## 2026-12-25 — Pipeline plan: the steps behind a left-out node with two parents run once
+
+- **Before:** a disabled node, and a node left out of a round (`rounds:`), pass their parents on to their
+  children. `ndm_pipeline.py` passed them on as one list, and a child takes a parent that brings several steps
+  for a multi-node's rows, to run once per row. Behind a left-out node with two parents the child therefore ran
+  twice: under one key where the parents have no rows (`d@r2` and `d@r2`), under two where one of them is a row
+  (`d` and `d#1`). The second copy of a strip was planned one base further (`s1s2` in round 2), and every step
+  after it with it. `check` reported nothing.
+- The cluster-morpho preset with a third round that leaves the sort and the gate out planned four strips in
+  that round, on `es1s2`, `es1s2s3`, `es1s2s3s3` and `es1s2s3s3s3`. The shipped presets were not hit: the nodes
+  they leave out of a round have one parent each.
+- **Now:** each parent is passed on by itself. A child behind a node that does not run takes every such parent
+  as a dependency and runs once; only the rows of one multi-node run it once per row, as before. The same steps
+  reached by two paths count once. A plan with two steps under one key is refused (`unique_keys`).
+- The plans of both shipped presets are the same, byte for byte. Of 1,200 variants of them (nodes left out of
+  rounds or disabled at random, two or three rounds), 758 plan as before; the 442 that differ all have a node
+  with two parents that does not run. The planner before the change gave two steps one key in 431 of them, this
+  one in none.
+- **Tests:** `test_pipeline_left_out_nodes.py` (new, 7 checks): the four-node case (one `d@r2`, on `s1`, waiting
+  for `a@r2` and `b@r2`); a row and a node without rows through a left-out node; the preset with a third round
+  without sort and gate (one strip per round on `e`, `es1`, `es1s2`; the LFP on `es1s2s3`); every shipped file
+  has a key per step; two steps under one key are refused. NEGATIVE CONTROL: the rows of one multi-node through
+  a left-out node still run the node behind it once per row. On the planner before the change 4 of the 7 fail.
 
 ## 2026-12-25 — Pipeline presets: the merge of the rounds comes before the strip
 

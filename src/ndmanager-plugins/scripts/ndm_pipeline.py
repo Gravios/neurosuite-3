@@ -35,7 +35,10 @@ stays empty: the plugin's default.  A step's key is <node>[@r<round>], with
 has rows of its own; a node on one row keys as itself (n7@r1).
 Nodes of a loop run round after round, in graph order within each round; a node
 after the loop follows its last round.  A disabled node, or one not run in a
-round, passes its parents on to its children.  The graph is acyclic (the
+round, passes its parents on to its children, each parent as a dependency of
+its own: a child behind such a node with two parents runs once and waits for
+both; only the rows of one multi-node run a child once per row.  Every step
+has a key of its own (unique_keys).  The graph is acyclic (the
 designer refuses cycles); a loop is the only repetition.
 
   ndm_pipeline.py plan FILE          the steps as JSON (one object per line):
@@ -245,6 +248,18 @@ def _topo(ids, edges, order):
     return out
 
 
+def unique_keys(steps):
+    """The steps, when each has a key of its own.  A key names a step's state, its gate and what it
+    writes; two steps under one key would run twice and be recorded once."""
+    seen = set()
+    for st in steps:
+        if st["key"] in seen:
+            raise PipelineError(f"two steps of the plan are both {st['key']} (node {st['node']}): "
+                                f"the pipeline cannot be run as it is")
+        seen.add(st["key"])
+    return steps
+
+
 RUNTIME = {"base"}                     # ${...} the step itself replaces (ndm_gate)
 SUB_RE = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}")
 
@@ -268,31 +283,48 @@ def plan(nodes, edges, loops):
         parents[e["to"]].append(e)
 
     inst = {n: [] for n in order}          # node -> its instances in the latest round it ran
+    # node -> what its children hang on, as groups: [its own instances] for a
+    # node that runs; for one that does not (disabled, the root, left out of
+    # this round) the groups of its parents, each kept apart.  A group of
+    # several instances is always one node's rows, which a child fans out
+    # over; two parents seen through a node that does not run are two groups,
+    # each a dependency, not a fan of two.
+    groups_of = {n: [] for n in order}
     steps = []
 
-    def parent_instances(e, rnd, lp):
-        """The instances of e's source this node hangs on (through skipped nodes)."""
+    def parent_groups(e, rnd, lp):
+        """The groups of instances this node hangs on through edge e (through skipped nodes)."""
         src = e["from"]
-        got = inst_round.get((src, rnd)) if (lp is not None and src in lp["nodes"]) else None
+        got = groups_round.get((src, rnd)) if (lp is not None and src in lp["nodes"]) else None
         if got is None:
-            got = inst[src]
+            got = groups_of[src]
         if e["row"] is not None:
-            got = [i for i in got if i["own_row"] == e["row"]]
+            got = [[i for i in g if i["own_row"] == e["row"]] for g in got]
         return got
 
     inst_round = {}
+    groups_round = {}
 
     def instantiate(nid, rnd, lp):
         node = by[nid]
-        plist = []
+        plist, seen = [], set()
         for e in parents[nid]:
-            plist.append(parent_instances(e, rnd, lp))
+            for g in parent_groups(e, rnd, lp):
+                sig = tuple(i["key"] for i in g)
+                if sig not in seen:                # the same instances by another path count once
+                    seen.add(sig)
+                    plist.append(g)
         runs = node["enabled"] and node["type"] != ROOT_TYPE and \
             (lp is None or node["rounds"] is None or rnd in node["rounds"])
         if not runs:
-            # pass the parents through: the children hang on them
-            through = [i for pl in plist for i in pl]
-            res = through
+            # pass the parents through: the children hang on them, group by group
+            res, had = [], set()
+            for g in plist:
+                for i in g:
+                    if i["key"] not in had:
+                        had.add(i["key"])
+                        res.append(i)
+            mine = [g for g in plist if g]
         else:
             # one run per instance of the first parent that has several (a
             # multi-node's rows fan out); every other parent's instances are deps
@@ -345,9 +377,12 @@ def plan(nodes, edges, loops):
                          "loop": lp["id"] if lp is not None else ""}
                     res.append(i)
                     steps.append(i)
+            mine = [res]
         inst[nid] = res
+        groups_of[nid] = mine
         if lp is not None:
             inst_round[(nid, rnd)] = res
+            groups_round[(nid, rnd)] = mine
 
     for g in groups:
         lp = next((x for x in loops if x["id"] == g), None)
@@ -360,7 +395,7 @@ def plan(nodes, edges, loops):
                 instantiate(nid, rnd, lp)
     for s in steps:
         s.pop("own_row", None)
-    return assign_bases(steps)
+    return assign_bases(unique_keys(steps))
 
 
 def step_digest(st):
