@@ -123,6 +123,24 @@ filtered block by block while they are read. Nothing is written.
 | `nChannels`, `samplingRate` | its shape and rate |
 | `highPassHz`, `lowPassHz`, `order`, `precision` | the Butterworth filter's, as in [`ndm_hipass`](../commands/signal-processing.md) |
 | `windowHalfLength` | the median filter's |
+| `recording` | another recording to filter, in place of `SESSION.<inputExtension>` |
+| `subtract` | a [`.sub`](sub.md) record to take off the recording before the filter; one line per record |
+
+`recording` and `subtract` give the filtered recording after a strip while only
+the one before it is on disk. The files are named from the directory of the settings:
+
+```
+recording	rat01-e.dat
+subtract	rat01-es1.sub.1
+subtract	rat01-es1.sub.2
+```
+
+in `rat01-es1.fil.params` is the signal of `rat01-es1.fil`, with neither that file
+nor `rat01-es1.dat`. All records are summed and subtracted before the result is
+clipped to 16 bits, so it is the stripped recording exactly. A record that is
+missing, not finished, or of another recording is an error. No step writes these
+two lines yet: list every group's record yourself, since a group left out stays in
+the signal without a word.
 
 ## Readers
 

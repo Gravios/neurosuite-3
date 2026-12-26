@@ -10,7 +10,10 @@ sdiff, stderiv, and super-sampled), ndm_alignspikes (the bounded shift and the c
   2. a .fil that is there is used, whatever its .fil.params say;
   3. a .fil.params from before the channels and the rate were in it is completed, and used;
   4. process_medianthreshold -f -o -s is the threshold of that window: the same as the bytes piped in;
-     process_spikegrouper reads the same window either way.
+     process_spikegrouper reads the same window either way;
+  5. after a strip (process_subtractspikes --sub-record), settings that name the recording before it
+     and the strip's records give the spikes of the stripped recording, with neither its .dat nor its
+     .fil.  CONTROL: with one group's record left out, that group's waveforms differ.
   NEGATIVE CONTROLS: settings of 800 Hz give other waveforms; no .fil.params: the step is skipped, with
   the way out named; no .dat: skipped; flatRunMax, which needs the raw windows, is refused before
   anything is written.
@@ -183,6 +186,47 @@ def main():
                              "--sampling-rate", str(SR), "--window-sec", "10"], capture_output=True, text=True) for d in (a, b)]
         y = [Path(os.path.join(d, "g.yaml")).read_text() for d in (a, b)]
         check(r[0].returncode == 0 and r[1].returncode == 0 and y[0] == y[1], "process_spikegrouper finds the same groups", r)
+
+        print("5. after a strip, from the recording before it and the records")
+        t = session("strip")                           # s-s1: s less the spikes of both groups
+        specs = []
+        for g, chans in ((1, "0,1,2,3"), (2, "4,5,6,7")):
+            for typ in ("res", "spk"):
+                shutil.copy(os.path.join(e, f"s.{typ}.standard.{g}"), os.path.join(t, f"x.{typ}.{g}"))
+            n = os.path.getsize(os.path.join(t, f"x.res.{g}")) // 8
+            np.concatenate([[3], np.full(n, 2)]).astype("<i4").tofile(os.path.join(t, f"x.clu.{g}"))
+            specs.append(f"x.res.{g}:x.spk.{g}:x.clu.{g}:{chans}:{NS}:{PEAK}")
+        r = subprocess.run([sys.executable, os.path.join(SCRIPTS, "process_subtractspikes"), "-n", str(NCH), "-s", str(SR), "--subtraction-mode", "raw", "--sub-record",
+                            "s.dat", "s-s1.dat", *specs], cwd=t, env=ENV, capture_output=True, text=True)
+        check(r.returncode == 0 and all(os.path.exists(os.path.join(t, f"s-s1.sub.{g}")) for g in (1, 2)), "a strip wrote the recording and its records", r.stderr)
+        os.remove(os.path.join(t, "s.fil"))
+        keep = os.path.join(tmp, "stripped")           # the reference: s-s1.dat as a session of its own, with its .fil
+        os.makedirs(keep)
+        shutil.copy(os.path.join(t, "s.yaml"), keep)
+        os.replace(os.path.join(t, "s-s1.dat"), os.path.join(keep, "s.dat"))
+        rc, out = step(keep, "ndm_hipass")
+        few = STEPS[2:3] + STEPS[5:6]
+        okk, lk = run(keep, few)
+        fk = spikes(keep)
+        check(rc == 0 and okk and len(fk) == 6 and fk != {f: fa.get(f) for f in fk}, "(the stripped recording's own .fil and spikes)", lk)
+        p = os.path.join(t, "s.fil.params")
+        with open(p, "a") as fh:
+            fh.write("recording\ts.dat\nsubtract\ts-s1.sub.1\nsubtract\ts-s1.sub.2\n")
+        ok, log = run(t, few)
+        check(ok and spikes(t) == fk and "less 2 records" in log, "detection and extraction write the same files with neither its .dat nor its .fil", log)
+        for f in spikes(t):
+            os.remove(os.path.join(t, f))
+        text = Path(p).read_text()
+        Path(p).write_text(text.replace("subtract\ts-s1.sub.2\n", ""))
+        ok, log = run(t, few)
+        ft = spikes(t)
+        check(ok and ft["s.spk.stderiv_S3.1"] == fk["s.spk.stderiv_S3.1"] and ft["s.spk.stderiv_S3.2"] != fk["s.spk.stderiv_S3.2"],
+              "CONTROL: with group 2's record left out, group 2 differs and group 1 does not", log)
+        for f in ft:
+            os.remove(os.path.join(t, f))
+        Path(p).write_text(text.replace("recording\ts.dat", "recording\tgone.dat"))
+        rc, out = step(t, "ndm_detectspikes")
+        check(rc != 0 and not spikes(t), "the recording it names is gone: skipped", (rc, out))
 
         print("NEGATIVE CONTROLS")
         c = session("other")

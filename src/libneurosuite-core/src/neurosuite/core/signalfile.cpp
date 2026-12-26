@@ -9,6 +9,7 @@
 
 #include "butterworth.hpp"
 #include "fileio64.hpp"
+#include "subrecord.hpp"
 
 #include <algorithm>
 #include <array>
@@ -37,6 +38,8 @@ namespace {
 // silently lack it.
 struct Settings {
     std::string filter = "butterworth", extension = "dat", precision = "auto";
+    std::string recording;                 // a file in place of <stem>.<extension>
+    std::vector<std::string> subtract;     // .sub records of what is taken off it before the filter
     double highPass = 800.0, lowPass = 0.0, samplingRate = 0.0;
     int order = 3, nChannels = 0;
 };
@@ -67,6 +70,8 @@ bool readSettings(const std::string& path, Settings& s, std::string& why)
         if      (name == "filter")         s.filter = value;
         else if (name == "inputExtension") s.extension = value;
         else if (name == "precision")      s.precision = value;
+        else if (name == "recording")      s.recording = value;
+        else if (name == "subtract")       s.subtract.push_back(value);
         else if (name == "highPassHz")   { ok = number(value, v); s.highPass = v; }
         else if (name == "lowPassHz")    { ok = number(value, v); s.lowPass = v; }
         else if (name == "samplingRate") { ok = number(value, v); s.samplingRate = v; }
@@ -137,6 +142,16 @@ public:
             return false;
         }
         B_ = bwCpuBlock(M_);
+        records_.resize(s.subtract.size());
+        for (std::size_t i = 0; i < records_.size(); ++i) {
+            if (!records_[i].open(s.subtract[i], &why)) return false;
+            if (records_[i].recordingChannels() != nCh_ || records_[i].recordingSamples() != nRows_) {
+                why = s.subtract[i] + ": the record of a recording of " + std::to_string(records_[i].recordingSamples())
+                      + " samples of " + std::to_string(records_[i].recordingChannels()) + " channels; " + path + " has "
+                      + std::to_string(nRows_) + " of " + std::to_string(nCh_);
+                return false;
+            }
+        }
         single_ = s.precision == "single" || s.precision == "float";
         if (single_) cf_ = bwToCoefs<float>(sos); else cd_ = bwToCoefs<double>(sos);
         nThreads_ = std::min(threadCount(), nCh_);
@@ -189,6 +204,18 @@ private:
         for (std::thread& t : pool) t.join();
     }
 
+    /** Takes the records off raw_, which holds the rows [row0, row1). */
+    bool subtractRecords(long long row0, long long row1)
+    {
+        if (records_.empty()) return true;
+        const std::size_t n = static_cast<std::size_t>((row1 - row0) * nCh_);
+        wide_.assign(raw_.begin(), raw_.begin() + static_cast<std::ptrdiff_t>(n));
+        for (SubRecord& r : records_)
+            if (!r.subtractFrom(wide_.data(), nCh_, row0, row1 - row0)) return false;
+        for (std::size_t i = 0; i < n; ++i) raw_[i] = static_cast<short>(std::clamp<std::int32_t>(wide_[i], -32768, 32767));
+        return true;
+    }
+
     const Block* block(long long k)
     {
         Block* slot = &blocks_[0];
@@ -202,7 +229,8 @@ private:
         const std::size_t want = static_cast<std::size_t>((r1 - r0) * nCh_);
         slot->k = -1;
         if (fseek64(in_, r0 * rowBytes(), SEEK_SET) != 0
-            || std::fread(raw_.data(), sizeof(short), want, in_) != want)
+            || std::fread(raw_.data(), sizeof(short), want, in_) != want
+            || !subtractRecords(r0, r1))
             return nullptr;
         slot->data.resize(static_cast<std::size_t>(B_ * nCh_));
         if (single_) filterRows<float>(cf_, r0, s, e, slot->data.data());
@@ -221,6 +249,8 @@ private:
     BwCoefs<double> cd_{};
     BwCoefs<float> cf_{};
     std::vector<short> raw_;
+    std::vector<std::int32_t> wide_;
+    std::vector<SubRecord> records_;
     std::array<Block, 3> blocks_;
     unsigned long long clock_ = 0;
 };
@@ -301,7 +331,10 @@ std::FILE* fromRecording(const std::string& path, std::string& why)
     Settings s;
     if (!readSettings(fil + ".params", s, why)) { why = "no " + fil + ", and " + why; return nullptr; }
     auto stream = std::make_unique<Stream>();
-    const std::string source = stem + "." + s.extension;
+    // Files named in the settings are named from the settings' directory.
+    const fs::path dir = fs::path(fil).parent_path();
+    const std::string source = s.recording.empty() ? stem + "." + s.extension : (dir / s.recording).string();
+    for (std::string& r : s.subtract) r = (dir / r).string();
     if (!stream->signal.open(source, s, why)) { why = "no " + fil + ", and " + why; return nullptr; }
     std::FILE* f = makeStream(stream.get());
     if (!f) { why = "no " + fil + ", and no stream for it"; return nullptr; }
@@ -315,8 +348,10 @@ std::FILE* fromRecording(const std::string& path, std::string& why)
         char text[64];
         if (s.highPass > 0.0) { std::snprintf(text, sizeof text, "high-pass %g Hz", s.highPass); band += text; }
         if (s.lowPass > 0.0)  { std::snprintf(text, sizeof text, "%slow-pass %g Hz", band.empty() ? "" : ", ", s.lowPass); band += text; }
-        std::fprintf(stderr, "no %s: filtering %s while reading (%s, order %d)\n",
-                     fil.c_str(), source.c_str(), band.c_str(), s.order);
+        const std::string less = s.subtract.empty() ? std::string()
+            : " less " + std::to_string(s.subtract.size()) + " record" + (s.subtract.size() == 1 ? "" : "s") + " of a strip";
+        std::fprintf(stderr, "no %s: filtering %s%s while reading (%s, order %d)\n",
+                     fil.c_str(), source.c_str(), less.c_str(), band.c_str(), s.order);
     }
     return f;
 }

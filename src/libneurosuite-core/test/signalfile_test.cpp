@@ -13,7 +13,12 @@
  *     each other; band-pass, another input extension; single precision within
  *     one count;
  *   - a link to a .fil that is gone is read from the target's recording;
- *   - refused, with a reason: no settings, no recording, settings without the
+ *   - settings that name another recording and records of a strip (.sub files,
+ *     written here byte by byte from formats/sub.md): the stream is the filtered
+ *     recording after the strip; runs over a block border, a further run over the
+ *     same samples, two records on one channel, clipping once at the end;
+ *   - refused, with a reason: a record that is not finished, of another
+ *     recording, cut short, or missing; no settings, no recording, settings without the
  *     recording's shape, the median filter, an unknown setting, a corner that is
  *     not a number, a recording shorter than the filter's settling length.
  *   CONTROL: other settings give another signal.
@@ -24,6 +29,7 @@
 #include <neurosuite/core/butterworth.hpp>
 #include <neurosuite/core/fileio64.hpp>
 #include <neurosuite/core/signalfile.hpp>
+#include <neurosuite/core/subrecord.hpp>
 
 #include <algorithm>
 #include <cstdint>
@@ -60,6 +66,27 @@ static void settings(const fs::path& p, const std::string& body, bool shape = tr
     std::ofstream f(p);
     f << "program: ndm_hipass\n" << body;
     if (shape) f << "nChannels\t" << nCh << "\nsamplingRate\t" << rate << "\n";
+}
+
+struct Run { std::int64_t start; std::vector<short> values; };        // values: samples x channels
+
+/** A .sub file; @p nRuns, when given, goes into the header in place of the runs' number. */
+static void writeRecord(const fs::path& p, const std::vector<std::uint32_t>& channels, const std::vector<Run>& runs,
+                        std::int64_t recSamples = nRows, std::int64_t nRuns = -2)
+{
+    std::ofstream f(p, std::ios::binary);
+    const auto put = [&](auto v) { f.write(reinterpret_cast<const char*>(&v), sizeof v); };
+    std::int64_t held = 0;
+    for (const Run& r : runs) held += static_cast<std::int64_t>(r.values.size() / channels.size());
+    f.write("SUB\x01", 4);
+    for (std::uint32_t v : {static_cast<std::uint32_t>(64 + 4 * channels.size()), 1u, static_cast<std::uint32_t>(channels.size()),
+                            static_cast<std::uint32_t>(nCh), 0u}) put(v);
+    for (std::int64_t v : {recSamples, nRuns == -2 ? static_cast<std::int64_t>(runs.size()) : nRuns, held}) put(v);
+    for (int i = 0; i < 16; ++i) put('\0');
+    for (std::uint32_t c : channels) put(c);
+    for (const Run& r : runs) for (short v : r.values) put(v);
+    for (const Run& r : runs) put(r.start);
+    for (const Run& r : runs) put(static_cast<std::int64_t>(r.values.size() / channels.size()));
 }
 
 template <typename T>
@@ -172,6 +199,51 @@ int main()
     check(readAll((dir / "p.fil").string(), 1u << 20) == reference<double>(x, 800, 6000, 4), "... in double precision, value for value");
     settings(dir / "p.fil.params", "inputExtension\tcar\nhighPassHz\t800\norder\t3\n");
     check(readAll((dir / "p.fil").string(), 1u << 20) != want, "CONTROL: 800 Hz is not the signal of 420 Hz");
+
+    // Records of a strip, taken off before the filter
+    {
+        const std::string head = "inputExtension\tdat\nhighPassHz\t420\norder\t3\n", two = "recording\ts.dat\nsubtract\tq.sub.1\nsubtract\tq.sub.2\n";
+        std::vector<Run> one, other;
+        for (long long at : {0LL, 65536LL - 20, 131072LL, nRows - 40})
+            one.push_back({at, std::vector<short>(2 * 40, static_cast<short>(700 + at % 300))});
+        one.insert(one.begin() + 2, {one[1].start, std::vector<short>(2 * 40, 32000)});       // a further run over the same samples
+        for (std::int64_t at = 1000; at < nRows - 100; at += 5000) other.push_back({at, std::vector<short>(50, static_cast<short>(-(at % 777)))});
+        writeRecord(dir / "q.sub.1", {2, 0}, one);
+        writeRecord(dir / "q.sub.2", {2}, other);
+        std::vector<std::int32_t> w(x.begin(), x.end());
+        for (const Run& r : one)
+            for (std::size_t t = 0; t < 40; ++t) {
+                w[(static_cast<std::size_t>(r.start) + t) * nCh + 2] -= r.values[2 * t];
+                w[(static_cast<std::size_t>(r.start) + t) * nCh + 0] -= r.values[2 * t + 1];
+            }
+        for (const Run& r : other)
+            for (std::size_t t = 0; t < 50; ++t) w[(static_cast<std::size_t>(r.start) + t) * nCh + 2] -= r.values[t];
+        std::vector<short> after(w.size());
+        bool clipped = false;
+        for (std::size_t i = 0; i < w.size(); ++i) {
+            after[i] = static_cast<short>(std::clamp(w[i], -32768, 32767));
+            clipped = clipped || after[i] != w[i];
+        }
+        const std::string q = (dir / "q.fil").string();
+        settings(q + ".params", head + two);
+        const std::vector<short> stripped = reference<double>(after, 420, 0, 3);
+        check(clipped && readAll(q, 1u << 20) == stripped, "two records: the filtered recording after the strip, with no .dat of it");
+        settings(q + ".params", head + "recording\ts.dat\nsubtract\tq.sub.1\n");
+        check(readAll(q, 1u << 20) != stripped && stripped != want, "CONTROL: with one record left out it is another signal");
+        settings(q + ".params", head + two);
+        writeRecord(dir / "q.sub.2", {2}, other, nRows, -1);
+        check(refused(q, "not finished"), "refused: a record that is not finished");
+        writeRecord(dir / "q.sub.2", {2}, other, nRows + 5);
+        check(refused(q, "the record of a recording of"), "refused: a record of another recording");
+        writeRecord(dir / "q.sub.2", {2}, other);
+        fs::resize_file(dir / "q.sub.2", fs::file_size(dir / "q.sub.2") - 8);
+        check(refused(q, "its size is not what its header says"), "refused: a record cut short");
+        std::swap(other[0], other[1]);
+        writeRecord(dir / "q.sub.2", {2}, other);
+        check(refused(q, "out of order"), "refused: runs that are not in order");
+        fs::remove(dir / "q.sub.2");
+        check(refused(q, "q.sub.2"), "refused: a record that is gone");
+    }
 
     writeAll(dir / "s.fil", std::vector<short>{1, 2, 3});
     check(readAll(fil, 100) == std::vector<short>({1, 2, 3}), "with a .fil, the file is read, not the recording");

@@ -171,7 +171,11 @@ rec.add_to(buf, first_sample)           # the other way
 rec.dense(a, b)                         # (b - a, nChannels) int32
 ```
 
-`SubRecord` refuses a file with another magic or version, a size that is not
+In C++, `neurosuite/core/subrecord.hpp` reads the same files (`open`,
+`subtractFrom`). [`openSignal`](dat.md#without-a-fil) uses it to filter a recording
+less its records while it is read.
+
+Both `SubRecord`s refuse a file with another magic or version, a size that is not
 what its header says, `nRuns` −1, runs that are not in order of start, an empty
 run, a run beyond `recSamples`, counts that do not add up to `nSamples`, and a
 channel at or beyond `recChannels` or listed twice.

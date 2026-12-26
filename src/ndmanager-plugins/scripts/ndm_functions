@@ -534,11 +534,17 @@ ndm_complete_fil_params()
 #  usage: ndm_fil_from_recording session
 ndm_fil_from_recording()
 {
-	local ext
+	local ext recording
 	[ -f "$1.fil" ] && return 1
 	if [ -f "$1.fil.params" ]; then
 		ext=$(awk -F'\t' '$1 == "inputExtension" { print $2 }' "$1.fil.params")
-		[ -f "$1.${ext:-dat}" ] || return 1
+		recording=$(awk -F'\t' '$1 == "recording" { print $2 }' "$1.fil.params")
+		case "$recording" in
+			'') recording=$1.${ext:-dat} ;;
+			/*) ;;
+			*)  recording=$(dirname "$1")/$recording ;;
+		esac
+		[ -f "$recording" ] || return 1
 		ndm_complete_fil_params "$1"
 	elif [ -f "$1.dat" ]; then
 		echo_info "No $1.fil: ndm_hipass makes it; with ndm_hipass --settings-only the next steps filter $1.dat while they read it"

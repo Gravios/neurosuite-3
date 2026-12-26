@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-26 | [A recording is filtered less its strip records while it is read](#2026-12-26--a-recording-is-filtered-less-its-strip-records-while-it-is-read) |
 | 2026-12-26 | [Spike detection, extraction and alignment run without a .fil](#2026-12-26--spike-detection-extraction-and-alignment-run-without-a-fil) |
 | 2026-12-26 | [A filtered recording can be read without its .fil: openSignal](#2026-12-26--a-filtered-recording-can-be-read-without-its-fil-opensignal) |
 | 2026-12-26 | [Klusters: T in the child view can be undone, and the curation log has it](#2026-12-26--klusters-t-in-the-child-view-can-be-undone-and-the-curation-log-has-it) |
@@ -760,6 +761,19 @@ Each entry is folded — click **Details** to expand it. Newest first.
   Windows' *Update* runs `git submodule update --init` after `git pull`.
 - **Changed:** ruff and test_docs leave `external/` alone.
 - **Tests:** test_cli_lexicon (cli-lexicon 0.7.0 from the submodule: no error), test_docs, lint.sh.
+
+## 2026-12-26 — A recording is filtered less its strip records while it is read
+
+- **New:** `neurosuite/core/subrecord.hpp`, the C++ reader of the `.sub` files (`formats/sub.md`). It refuses
+  what `ndm_subrecord.py` refuses.
+- `SESSION.fil.params` can name another recording (`recording`) and the records of a strip (`subtract`, one
+  line each). Without a `.fil`, the spike steps then get the filtered recording after the strip from the one
+  before it: neither the stripped `.dat` nor its `.fil` has to exist.
+- No step writes these two lines yet, and `ndm_stripdat` has no parameter for the records.
+- **Tests:** `core_test_signalfile` (7 more checks), `test_signal_fallback.py` (5 more): after a strip by
+  `process_subtractspikes --sub-record`, detection and extraction from the recording before it write the files
+  they write from the stripped one, byte for byte; with one record left out they do not.
+- **Docs:** `formats/dat.md`, `formats/sub.md`.
 
 ## 2026-12-26 — Spike detection, extraction and alignment run without a .fil
 

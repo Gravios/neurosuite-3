@@ -13,6 +13,14 @@
 // single precision (a GPU's .fil, or precision: single) a few values per ten
 // thousand differ by one count.
 //
+// The settings can name another recording, and records of what a strip took out
+// (subrecord.hpp), which are subtracted before the filter:
+//
+//   recording<TAB>rat01-e.dat
+//   subtract<TAB>rat01-es1.sub.6          (one line per record)
+//
+// The stream is then the filtered recording after the strip, without a .dat of it.
+//
 // It is a FILE*: fread, fseek64 (SEEK_SET / CUR / END), ftell64, feof and
 // fclose work as on the file; fileno() does not.  Two streams on one recording
 // are independent.  A read behind the last one is served from the last few
