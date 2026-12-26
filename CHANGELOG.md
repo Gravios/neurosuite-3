@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-26 | [ndm_redetectspikes reads and writes the binary .clu](#2026-12-26--ndm_redetectspikes-reads-and-writes-the-binary-clu) |
 | 2026-12-26 | [The two-round presets subtract with local templates, collisions held out](#2026-12-26--the-two-round-presets-subtract-with-local-templates-collisions-held-out) |
 | 2026-12-26 | [A paused gate prints a command that works](#2026-12-26--a-paused-gate-prints-a-command-that-works) |
 | 2026-12-26 | [ndm_stripdat holds every collided spike out of the templates](#2026-12-26--ndm_stripdat-holds-every-collided-spike-out-of-the-templates) |
@@ -767,6 +768,14 @@ Each entry is folded — click **Details** to expand it. Newest first.
   Windows' *Update* runs `git submodule update --init` after `git pull`.
 - **Changed:** ruff and test_docs leave `external/` alone.
 - **Tests:** test_cli_lexicon (cli-lexicon 0.7.0 from the submodule: no error), test_docs, lint.sh.
+
+## 2026-12-26 — ndm_redetectspikes reads and writes the binary .clu
+
+- **Was:** `process_mergespikes` read and wrote the `.clu` as plain text. A `.clu` of any current program stopped
+  the merge, and one it made for a group without a sort could not be read by the next step
+  ("spike count mismatch" in `ndm_drifttracker`).
+- **Now:** the binary form of `formats/clu.md`. The text form is still read.
+- **Tests:** test_mergespikes_clu.py; test_steps_units_layout.py accepts a group with nothing new to merge.
 
 ## 2026-12-26 — The two-round presets subtract with local templates, collisions held out
 

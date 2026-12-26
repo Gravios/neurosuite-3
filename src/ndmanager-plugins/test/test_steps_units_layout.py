@@ -377,7 +377,8 @@ def main():
               and "rc=0" in logs[units] and "rc=1" not in logs[units] and "rc=1" not in logs[flat],
               "ndm_stripdat: the units session's s-s1.dat (at the top) is the flat one's -- the group's .res, .spk "
               "and .clu read from its directory", logs[units][-2000:] + logs[flat][-800:])
-        merged = legacy + [f"s.clu.{g}" for g in (1, 2)]
+        # a group with no new spike and no .clu keeps none: raw mode leaves nothing of group 1 to detect
+        merged = legacy + [f"s.clu.{g}" for g in (1, 2) if os.path.exists(os.path.join(flat, f"s.clu.{g}"))]
         check(same_legacy(merged) == merged,
               "ndm_redetectspikes: the new spikes merged into each group's .res, .spk, .clu in its directory, "
               "the flat run's bytes", sorted(set(merged) - set(same_legacy(merged))))

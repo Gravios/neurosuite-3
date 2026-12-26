@@ -81,30 +81,28 @@ def parse_spec(s):
 
 
 # ──────────────────────────────────────────────────────────────────────────────
-# .clu text I/O
+# .clu I/O (doc/ndmanager-plugins/formats/clu.md: int32 header, then one int32 per spike)
 # ──────────────────────────────────────────────────────────────────────────────
 
 def read_clu(path):
-    """Return (nClusters_header, clu_ids_array) or (0, None) if file absent."""
+    """Return the cluster ids, or None if the file is absent or empty.  The
+    plain-text form (this program wrote it once) is read too."""
     if not os.path.exists(path):
-        return 0, None
-    with open(path) as fh:
-        lines = [l.strip() for l in fh if l.strip()]
-    if not lines:
-        return 0, None
-    nClusters = int(lines[0])
-    ids = np.array([int(x) for x in lines[1:]], dtype=np.int32)
-    return nClusters, ids
+        return None
+    with open(path, 'rb') as fh:
+        raw = fh.read()
+    if not raw:
+        return None
+    if all(b in b'0123456789 \t\r\n' for b in raw[:4]):
+        return np.array(raw.split()[1:], dtype=np.int32)
+    if len(raw) % 4:
+        raise RuntimeError(f'{path}: {len(raw)} bytes, not a whole number of int32')
+    return np.frombuffer(raw, '<i4')[1:].astype(np.int32)
 
 
 def write_clu(path, ids):
-    """Write .clu file.  nClusters = number of distinct non-zero IDs."""
-    unique_nonzero = np.unique(ids[ids != 0])
-    n = len(unique_nonzero)
-    with open(path + '.tmp', 'w') as fh:
-        fh.write(f'{n}\n')
-        for cid in ids:
-            fh.write(f'{cid}\n')
+    """Write the .clu (atomic): the number of distinct ids, then the ids."""
+    np.concatenate([[np.unique(ids).size], ids]).astype('<i4').tofile(path + '.tmp')
     os.replace(path + '.tmp', path)
 
 
@@ -141,7 +139,7 @@ def merge_group(orig_stem, new_stem, group, nSamples, nChanGrp,
             f'({n_orig}×{nSamples}×{nChanGrp}), got {len(orig_spk_data)}')
     orig_spk_arr = orig_spk_data.reshape(n_orig, nSamples, nChanGrp)
 
-    _, orig_clu_arr = read_clu(orig_clu)
+    orig_clu_arr = read_clu(orig_clu)
     if orig_clu_arr is None:
         # No .clu — treat all as cluster 0
         orig_clu_arr = np.zeros(n_orig, dtype=np.int32)
