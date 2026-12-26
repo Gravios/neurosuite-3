@@ -1892,7 +1892,7 @@ actions per kind, undone ones included; gestures as `GESTURE:<name>`).
 | `DELETE_REGION_ARTEFACT` | Lasso → cluster 0 (`Ctrl+3` tool) | 1+ | — | No |
 | `MOVE_SPIKES` | Manual subset reassignment | 1 | 1 | No |
 | `RENUMBER_PARTIAL` | Renumber selected to end (`T`) | renamed | renamed | No |
-| `SORT_ALL` | Any renumbering sort: **Clusters → Sort Clusters**, `Shift+S` | — | — | Yes (the id map) |
+| `SORT_ALL` | Any renumbering sort: **Clusters → Sort Clusters**, `Shift+S`; in the child view the children's exchange of ids | — | — | Yes (the id map) |
 | `GESTURE` | A hierarchy command (see Layers, gestures) | — | — | Yes (plan, outcome) |
 | `HIERARCHY_EDIT` | `mergeChildren` (atom layer) | N atoms | 1 atom | Yes: the edit, and one `pair` record per pair of children merged |
 | `UNDO`, `REDO` | Reverts/replays a previous action | — | — | No |
@@ -2141,6 +2141,20 @@ moves no spikes, so it writes no `before` / `after` cluster records.
  "sort":"waveform nearest-neighbour","n_clusters":80,"n_renamed":77,
  "old_to_new":{"2":2,"3":12,"4":55,"5":22,"6":5, ...}}
 ```
+
+A sort in the child view writes the same record for the children, which
+exchange their ids: `"layer":"child"`, the parents whose children were sorted,
+and what the sort went by. The parents' record has no `layer`.
+
+```json
+{"event":"ACTION_DETAIL","action":"SORT_ALL","action_idx":13,"status":"good",
+ "layer":"child","parents":[2],"sort":"spike count","detail":"largest first",
+ "n_clusters":4,"n_renamed":3,
+ "old_to_new":{"10002":20002,"20000":10002,"20001":20001,"20002":20000}}
+```
+
+When the sort is undone its `status` becomes `bad`, and the `UNDO` record
+names it in `reverts_action_idx`.
 
 ### Logs are append-only
 

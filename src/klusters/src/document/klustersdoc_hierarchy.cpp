@@ -718,9 +718,10 @@ void KlustersDoc::adoptJointChildren(const QList<int>& ids)
 
 void KlustersDoc::setScopeSortOrder(const QList<int>& orderedIds)
 {
-    // Meaningful only while a scope is on: an unscoped sort is a renumber and
-    // needs no held order.  Replaces, not merges -- each sort states the whole
-    // order it wants.
+    // Meaningful only while a scope is on: a sort of the parents is a renumber and
+    // needs no held order, and neither does a sort of children whose ids read in
+    // its order.  Replaces, not merges -- each sort states the whole order it wants;
+    // an empty one drops what was held.
     if (!matrixScopeActive()) return;
     if (scopeSortOrder == orderedIds) return;
     scopeSortOrder = orderedIds;
@@ -1047,6 +1048,12 @@ bool KlustersDoc::normaliseChildIds(QMap<int, int>* renamed)
     childData->restoreClusterLabels(labels);
     if (renamed) *renamed = rename;
 
+    carryChildRename(rename);
+    return true;
+}
+
+void KlustersDoc::carryChildRename(const QMap<int, int>& rename)
+{
     const auto follow = [&rename](int id) { return rename.value(id, id); };
     if (childPrimaryOn) {                     // the stored child->parent map is keyed by child id
         QMap<int, int> rekeyed;
@@ -1061,7 +1068,6 @@ bool KlustersDoc::normaliseChildIds(QMap<int, int>* renamed)
     childScopeVisible = visible;
     // Colours follow their child; a swap moves every id before any lands (ItemColors::renameItems).
     if (childColorList) childColorList->renameItems(rename);
-    return true;
 }
 
 void KlustersDoc::collapseToSelfChildren(){

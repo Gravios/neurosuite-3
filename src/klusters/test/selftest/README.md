@@ -79,6 +79,10 @@ super-sample mode, the session stays in the `.clu`'s space; it is held once show
 reports its question and the number of clusters the batch took -- takes the children of the parents
 selected in the parent palette and no other child; with none selected, the parents of the children
 shown; the noise cluster only when it is among them; the parent view takes every parent, as before),
+`test_child_sort_exchanges_ids.py` (a sort in the child view exchanges the children's ids -- the .clc, the
+palette, the colors, the shown children and the matrices follow -- with one curation-log entry that holds the
+exchange, one undo step, and self children's ids kept with their parents; the `childPalette` step reports
+`colors`),
 `test_child_ids.py` (the numbering of children, disjoint from the parents': an old-numbering `.clc`
 converted on load and written on Save, the names kept through parent renumbering, sorting, merging,
 child merging, promotion, Flatten, undo and a parent split -- the `hierarchy` step),

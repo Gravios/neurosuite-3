@@ -511,12 +511,11 @@ void ClusterPalette::updateClusterList(){
     // selection and colour editing (which resolve by data role, not row) are
     // unaffected by the reordering.
     //
-    // A CHILD palette follows the document's held child-scope sort order instead
-    // (KlustersDoc::scopeSortOrderList, set by Sort Clusters / Shift+S under the
-    // child scope): the same child ids the four curation matrices derive their
-    // display order from, so the palette and the matrices read in one order.
-    // Display only -- ids are untouched -- and transient: the doc drops it at the
-    // scope's exits, and this palette is rebuilt then and lists naturally again.
+    // A CHILD palette lists by id -- a sort of the children exchanges their ids --
+    // unless the document holds a display order (KlustersDoc::scopeSortOrderList:
+    // several parents in scope, whose self children's ids stay with their parent):
+    // then the one the four curation matrices derive theirs from.  The doc drops it
+    // at the scope's exits, and this palette is rebuilt then and lists by id again.
     QList<int> visitOrder;
     visitOrder.reserve(nbClusters);
     const QList<int> heldOrder = showsChildScope

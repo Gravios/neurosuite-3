@@ -59,6 +59,7 @@
 #include <QTextStream>
 
 // application specific includes
+#include "hierarchyfiles.h"
 #include "processwidget.h"
 #include "klusters.h"
 #include "reservedclusters.h"
@@ -523,6 +524,128 @@ void KlustersDoc::renumberChildrenToEnd(QList<int> childrenToRenumber)
 }
 
 // ---------------------------------------------------------------------------
+// KlustersDoc::sortChildrenByExchange
+//
+// A sort under the child scope.  The sorted children exchange their ids among
+// themselves: the set of ids stays, no spike changes parent, and no child outside
+// the scope is touched.  (The parents' sort hands out 2, 3, ...; children cannot do
+// that, their ids are disjoint from the parents' and shared by the whole session.)
+//
+// Like renumberChildrenToEnd this is not applyClusterRename() on the other layer;
+// see there.
+// ---------------------------------------------------------------------------
+int KlustersDoc::sortChildrenByExchange(const QList<int>& order, const QString& sortName, const QString& detail)
+{
+    if (!childData || !matrixScopeActive() || order.isEmpty()) return -1;
+
+    // Every entry a child in scope, named once.
+    const QList<int> scopeList = matrixScopeClusters();
+    const QSet<int> scope(scopeList.constBegin(), scopeList.constEnd());
+    QSet<int> ids;
+    for (const int c : order) {
+        if (c <= 1 || ids.contains(c) || !scope.contains(c) || !childToParent.contains(c)) return -1;
+        ids.insert(c);
+    }
+
+    // Who takes which id.  A self child's id goes to the first of that parent's children
+    // in the order, all others in ascending order to the rest.  With one parent in scope
+    // that is ascending ids throughout: self ids are below the other children's.
+    QMap<int, int> to;                                  // child -> the id it takes
+    QSet<int> taken;
+    for (const int c : order) {
+        const int p = childToParent.value(c);
+        if (!hierarchyfiles::hasOffsetSelfChild(p)) continue;
+        const int self = static_cast<int>(hierarchyfiles::selfChildOf(p));
+        if (!ids.contains(self) || taken.contains(self) || childToParent.value(self) != p) continue;
+        to.insert(c, self);
+        taken.insert(self);
+    }
+    QList<int> free;
+    for (const int id : std::as_const(ids))
+        if (!taken.contains(id)) free.append(id);
+    std::sort(free.begin(), free.end());
+    int next = 0;
+    QMap<int, int> rename;                              // only the children whose id changes
+    QList<int> newOrder;                                // the order, in the new ids
+    for (const int c : order) {
+        if (!to.contains(c)) to.insert(c, free.at(next++));
+        newOrder.append(to.value(c));
+        if (to.value(c) != c) rename.insert(c, to.value(c));
+    }
+    const QList<int> held = std::is_sorted(newOrder.constBegin(), newOrder.constEnd()) ? QList<int>() : newOrder;
+    if (rename.isEmpty()) { setScopeSortOrder(held); return 0; }
+
+    // The rename rebuilds the child layer's row table under any reader.
+    for (KlustersView* view : *viewList)
+        view->supersedeAllViewThreads();
+
+    const QVector<dataType> before = childData->labelByFeatureRow();
+    childData->renumberPartial(rename);
+    if (childData->labelByFeatureRow() == before) return -1;      // refused (it said why)
+
+    // One SORT_ALL entry with the id of every sorted child before and after.  No cluster
+    // snapshots, as for the parents' sort: no spike moves.  Its undo step is a child entry,
+    // so its status is flipped by index (logChildUndoRedo).
+    int logIdx = -1;
+    if (curationLogger && curationLogger->isOpen()) {
+        QVariantMap oldToNew;
+        for (auto it = to.constBegin(); it != to.constEnd(); ++it)
+            oldToNew.insert(QString::number(it.key()), it.value());
+        QList<int> sortedParents = matrixScopeParents();
+        std::sort(sortedParents.begin(), sortedParents.end());
+        QVariantList parents;
+        for (const int p : std::as_const(sortedParents)) parents << p;
+        logIdx = lastLoggedActionIdx =
+            curationLogger->beginAction(CurationLogger::ActionType::SORT_ALL, QList<ClusterSnapshot>());
+        curationLogger->recordActionDetails({
+            { QStringLiteral("layer"),      QStringLiteral("child") },
+            { QStringLiteral("parents"),    parents },
+            { QStringLiteral("sort"),       sortName },
+            { QStringLiteral("detail"),     detail },
+            { QStringLiteral("n_clusters"), static_cast<int>(order.size()) },
+            { QStringLiteral("n_renamed"),  static_cast<int>(rename.size()) },
+            { QStringLiteral("old_to_new"), oldToNew },
+        });
+        curationLogger->markCurrentActionRevertedByIndex();
+    }
+
+    UndoEntry u;
+    u.child       = true;
+    u.childLabels = before;
+    u.childRename = rename;
+    u.childOrder  = held;
+    u.edit.logIdx = logIdx;
+    pushUndoEntry(u);
+
+    carryChildRename(rename);
+    rebuildHierarchyFromData();                         // the maps are keyed by child id
+    setScopeSortOrder(held);
+    emit childPaletteRefreshRequested();                // not hierarchyChanged: no edit to follow up
+    showRenamedChildren(rename);
+    updateSimilarityMatrices();                         // their rows are under the old ids
+    setModified(true);
+    return static_cast<int>(rename.size());
+}
+
+void KlustersDoc::showRenamedChildren(const QMap<int, int>& rename)
+{
+    // Child ids and parent ids are disjoint, so a display that shows parents holds none
+    // of these.  The ids are taken out and put back: a swap leaves the same SET of ids
+    // shown, and the display would keep what it drew for the other child.
+    KlustersView* active = app()->activeView();
+    for (KlustersView* view : *viewList) {
+        QList<int> shown = view->clusters();
+        bool hit = false;
+        for (int& c : shown)
+            if (rename.contains(c)) { c = rename.value(c); hit = true; }
+        if (!hit) continue;
+        view->shownClustersUpdate(QList<int>());
+        view->shownClustersUpdate(shown);
+        if (view == active && childScopeActive) emit hierarchyChildSelectionRequested(shown);
+    }
+}
+
+// ---------------------------------------------------------------------------
 // KlustersDoc::reorderClustersByPermutation
 //
 // Drives the rename pipeline (SORT_ALL log entry + prepareUndo +
@@ -551,7 +674,7 @@ int KlustersDoc::reorderClustersByPermutation(const QList<int>& requestedOrder,
     // check below cannot catch that -- after a compaction most child numerals
     // exist as parents too -- so a child-derived permutation would rename
     // unrelated parents, entirely plausibly.  Every scoped caller routes to
-    // the display-only path before reaching here; refusing is for the one
+    // sortChildrenByExchange before reaching here; refusing is for the one
     // that forgets.
     if (matrixScopeActive()) {
         qWarning("reorderClustersByPermutation: refused under a child scope "

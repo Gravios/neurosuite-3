@@ -689,7 +689,16 @@ bool KlustersDoc::stepOneEntry(UndoHistory::Direction d, KlustersView& activeVie
     }
     if (childData && !e.childLabels.isEmpty() && e.childLabels != now) {
         childData->restoreClusterLabels(e.childLabels);
+        QMap<int, int> rename;                     // a sort of the children: its ids, this way
+        for (auto it = e.childRename.constBegin(); it != e.childRename.constEnd(); ++it)
+            if (isRedo) rename.insert(it.key(), it.value()); else rename.insert(it.value(), it.key());
+        if (!rename.isEmpty()) carryChildRename(rename);
         afterChildLabelsRestored(activeView);
+        if (!rename.isEmpty()) {
+            clearScopeSortOrder();
+            if (isRedo) setScopeSortOrder(e.childOrder);
+            showRenamedChildren(rename);
+        }
     } else if (childData && !e.child) {
         afterChildLabelsRestored(activeView);      // the parents moved under the children: re-derive
     }

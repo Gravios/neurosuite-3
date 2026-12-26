@@ -14,6 +14,10 @@ step that rewrites the `.clu` IDs and updates every view and the palette,
 via `reorderClustersByPermutation`). The curation log gets one **Sort All
 Clusters** (`SORT_ALL`) entry with the old → new id map.
 
+With the curation matrices at the child level (`V`) the same commands sort the
+children of the selected parents, which exchange their ids among themselves
+([Sorting at the atom level](hierarchical-clustering.md#sorting-at-the-atom-level)).
+
 A renumbering sort leaves the open curation matrices (error, template,
 residual, drift) under the old ids, so it updates them, in every display,
 as `U` would; nothing is computed where no matrix is open. Undoing the

@@ -128,16 +128,28 @@ amplitude by channel, error p-value, residual (count-gated), waveform
 nearest-neighbour and waveform spectral, and **Reorder by Similarity**
 (`Shift+S`, from the error or the template matrix, whichever was last used),
 all of them also in the right-click wheel's *Sort* ring -- sorts the **fiber's
-atoms**. The sort
-is a **display order only**: no atom is renumbered, nothing is written. The
-error, template, residual and drift matrices all rearrange their rows and
-columns to the sorted order, and the child palette lists the atoms in the same
-order, so a cell in one matrix is at the same place in the others and in the
-list. The order is held while the child view lasts -- it survives matrix
-recomputes and edits (a merged or split atom lands in place, a new atom
-appends) -- and is dropped when the child view is left (`V`) or another fiber
-is selected: coming back shows the atoms in their natural id order again. At
-the fiber level the same sorts renumber the fibers, as before.
+atoms**. The atoms **exchange their ids**, so that the ids read in the sorted
+order: the first atom takes the lowest of their ids, and so on. No id is made
+or lost, no spike changes its atom's fiber, and the atoms of other fibers keep
+their ids. The child palette and the error, template, residual and drift
+matrices list atoms by id, so all of them show the order, also after the child
+view is left (`V`), and *Save* writes it to the `.clc` and `.clp`. (Before
+2026-12-26 a sort only rearranged the display, until the child view was left.)
+
+- An atom keeps its color, and the atoms that were shown stay shown. The open
+  matrices are updated.
+- The sort is one undo step.
+- The curation log gets one `SORT_ALL` entry with `"layer": "child"`, the
+  fibers, and the old → new id of every sorted atom.
+- With several fibers selected the atoms of all of them are sorted together. A
+  self child's id (*p* + 10000) stays with its fiber: the fiber's first atom in
+  the order takes it. The ids alone can then not read in the whole order, so
+  the matrices and the palette hold it as a display order until the child view
+  is left.
+- *Reorder matrix display only* in the preferences concerns the fibers; the
+  atoms exchange ids with it on or off.
+
+At the fiber level the same sorts renumber the fibers, as before.
 
 **One matrix refresh per gesture.** A hierarchy gesture (drop an atom to noise,
 merge or promote atoms, dissolve or break up a fiber, atom undo / redo) reaches
@@ -149,8 +161,7 @@ flash from the child view to the fiber view and back.
 
 **Where a delete lands.** Dropping atoms to noise lands on the next surviving
 sibling after the lowest dropped one *in the order the child palette lists
-them* -- the held sort order when a child-scope sort is in force, else id
-order -- and, when the dropped atom was the last row, on the row before it,
+them* -- id order, or the display order a sort over several fibers holds -- and, when the dropped atom was the last row, on the row before it,
 which is now the last; the landing is scrolled into view. When the fiber's
 last atom goes, the landing is the fiber's neighbor (the next fiber above,
 else the nearest below) in the fiber palette.

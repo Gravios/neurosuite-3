@@ -243,7 +243,8 @@ public:
         RENUMBER_PARTIAL = 13, ///< T-key palette rename to tail; pure ID rename, no spike movement
         WATERSHED       = 14, ///< 2D density-watershed split: M source → N basin clusters + residual
         SORT_ALL        = 15, ///< A cluster sort renumbered the clusters; one ACTION_DETAIL with the
-                              ///< old → new id map, no cluster snapshots (no spike moves)
+                              ///< old → new id map, no cluster snapshots (no spike moves).  A sort
+                              ///< in the child view, whose children exchange ids: layer=child
         GESTURE         = 16, ///< A hierarchy command (promote, drop to noise, break up, merge orphan
                               ///< parents/children, dissolve, collapse, flatten, compact, promote to
                               ///< hierarchy): one entry per command, with the plan as details; the

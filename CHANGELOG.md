@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-26 | [Klusters: a sort in the child view exchanges the children's ids](#2026-12-26--klusters-a-sort-in-the-child-view-exchanges-the-childrens-ids) |
 | 2026-12-26 | [Klusters: Clusters > Realign in the child view takes the children of the selected parents](#2026-12-26--klusters-clusters--realign-in-the-child-view-takes-the-children-of-the-selected-parents) |
 | 2026-12-26 | [process_subtractspikes --sub-record: the strip writes the record of what it subtracted](#2026-12-26--process_subtractspikes---sub-record-the-strip-writes-the-record-of-what-it-subtracted) |
 | 2026-12-26 | [A record of what a strip subtracted: the .sub file and ndm_subrecord.py](#2026-12-26--a-record-of-what-a-strip-subtracted-the-sub-file-and-ndm_subrecordpy) |
@@ -756,6 +757,28 @@ Each entry is folded — click **Details** to expand it. Newest first.
   Windows' *Update* runs `git submodule update --init` after `git pull`.
 - **Changed:** ruff and test_docs leave `external/` alone.
 - **Tests:** test_cli_lexicon (cli-lexicon 0.7.0 from the submodule: no error), test_docs, lint.sh.
+
+## 2026-12-26 — Klusters: a sort in the child view exchanges the children's ids
+
+- **Was:** with the matrices at the child level (`V`), a sort rearranged the display alone: the child palette
+  and the matrices, until the child view was left. Nothing was renamed, saved or logged.
+- **Now:** the sorted children exchange their ids, so that the ids read in the sorted order. No id is made or
+  lost, no spike changes parent, other parents' children keep their ids. The order stays when the child view
+  is left and is saved in the `.clc` and `.clp`. Holds for every sort and for Reorder by Similarity
+  (`Shift+S`), whatever *Reorder matrix display only* says: that preference is the parents'.
+- **Log:** one `SORT_ALL` entry with `"layer": "child"`, the parents, the sort and the old → new id of every
+  sorted child.
+- One undo step; Undo marks the log's entry `bad` and Redo `good` again. Colors, the children shown and the
+  open matrices follow, both ways.
+- With several parents selected, a self child's id (parent + 10000) stays with its parent, for that parent's
+  first child in the order. The ids alone cannot read in the whole order then, and it is held for the display
+  as well.
+- A sort of children already in order renames nothing and writes nothing.
+- **Tests:** `test_child_sort_exchanges_ids.py` (new, 26 checks): one parent, the log, after `V` and reopened,
+  undo and redo, already in order, two parents, two other sorts; CONTROL: the parents' sort. Which spikes a
+  child id holds is read from the saved `.clc`. On Klusters from before the change 15 of them fail, those of
+  the exchange and of its log entry among them.
+- **Docs:** `doc/klusters/hierarchical-clustering.md`, `cluster-sorting.md`, `README.md` (the log's record).
 
 ## 2026-12-26 — Klusters: Clusters > Realign in the child view takes the children of the selected parents
 

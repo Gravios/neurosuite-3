@@ -12,6 +12,7 @@
 #define UNDOHISTORY_H
 
 #include <QList>
+#include <QMap>
 #include <memory>
 #include <QVector>
 
@@ -39,6 +40,11 @@ public:
         int  group = 0;
         QVector<dataType> childLabels;   ///< empty: no child layer when it was pushed
         ChildEdit edit;                  ///< child entries: the ids, for the log
+        /// A sort of the children: the ids it exchanged (old -> new) and the display
+        /// order it left (empty: the order of the ids).  What is keyed by child id
+        /// beside the labelling (colors, shown children) follows them both ways.
+        QMap<int, int> childRename;
+        QList<int>     childOrder;
         /// A change of one cluster's information on the layer `child` says: no
         /// labelling, no level, and not counted against the depth.
         bool annotation = false;

@@ -532,8 +532,7 @@ void KlustersApp::slotSortClustersByErrorPval()
     if (!view) return;
 
     // Under the child scope the matrix rows are the scope's ATOMS and the sort
-    // is display-only through applySortedOrder (the held order every curation
-    // matrix and the child palette follow); unscoped it is the parent renumber.
+    // exchanges their ids (applySortedOrder); unscoped it is the parent renumber.
     ErrorMatrixView* emv = view->findChild<ErrorMatrixView*>();
     if (!emv || !emv->hasComputedData()) {
         QMessageBox::information(this, tr("Sort by Error p-value"),
@@ -606,7 +605,7 @@ void KlustersApp::slotSortByResidualGated()
     if (!view) return;
 
     // Under the child scope the residual matrix's rows are the scope's ATOMS
-    // and the sort is display-only through applySortedOrder; unscoped it is
+    // and the sort exchanges their ids (applySortedOrder); unscoped it is
     // the parent renumber.
     ResidualMatrixView* rmv = view->findChild<ResidualMatrixView*>();
     if (!rmv || !rmv->hasComputedData()) {
@@ -1069,26 +1068,12 @@ void KlustersApp::slotReorderClustersBySimilarity()
     targetOrder.reserve(N);
     for (int leaf : orderIdx) targetOrder.append(nodeCids[leaf]);
 
-    // Child scope: the matrix rows are ATOMS, so the reorder is display-only
-    // REGARDLESS of the preference -- the renumber below is the parent
-    // layer's, and a child-derived permutation fed to it renames whichever
-    // parents inherited the numerals (after a compaction, most of them).
-    // Display-only through the HELD order: the doc holds the child ids in
-    // similarity order (whichever matrix was the source), and every curation
-    // matrix -- error, template, residual, drift -- and the child palette
-    // derive their display order from them, now and after every recompute,
-    // so the sort persists within this child view and dies only at its exits
-    // (V, or another parent).  The parent palette is never mirrored here:
-    // targetOrder is ATOM ids, and pushing those onto the parent palette
-    // reorders whichever parents share the numerals -- the same cross-layer
-    // pollution the renumber guard above exists for, one layer down.
+    // Child scope: the matrix rows are ATOMS, and the renumber below is the parent
+    // layer's.  The children exchange their ids, REGARDLESS of the display-only
+    // preference, which is the parents'.
     if (doc->matrixScopeActive()) {
-        doc->setScopeSortOrder(targetOrder);
-        statusBar()->showMessage(
-            tr("Reorder (child scope): rearranged the matrices and the child "
-               "palette (%1 atoms) by %2-matrix similarity — held for this child "
-               "view; cleared on leaving it (V) or curating another parent.")
-                .arg(targetOrder.size()).arg(QString::fromLatin1(matrixLabel)), 4000);
+        applyChildSort(targetOrder, QStringLiteral("similarity"),
+                       tr("%1 matrix").arg(QString::fromLatin1(matrixLabel)));
         return;
     }
 
@@ -1285,9 +1270,9 @@ void KlustersApp::reorderClustersByFeatureSpace()
     std::stable_sort(clusters.begin(), clusters.end(),
         [&proj](int a, int b){ return proj.value(a) < proj.value(b); });
 
-    // Child scope: children, so display-only -- same reason as applySortedOrder.
+    // Child scope: the children exchange their ids, as in applySortedOrder.
     if (doc->matrixScopeActive()) {
-        applyScopedDisplayOrder(clusters, tr("feature-space similarity"),
+        applyChildSort(clusters, tr("feature-space similarity"),
                                 tr("PC1 of fet centroids"));
         return;
     }
@@ -1384,21 +1369,19 @@ Data& KlustersApp::sortMetricData() const
     return doc->matrixScopeActive() ? doc->childClusterData() : doc->parentData();
 }
 
-void KlustersApp::applyScopedDisplayOrder(const QList<int>& orderedIds,
-                                          const QString& sortName,
-                                          const QString& detail)
+void KlustersApp::applyChildSort(const QList<int>& orderedIds, const QString& sortName,
+                                 const QString& detail)
 {
-    // The doc HOLDS the sorted ids; every curation matrix (error, template,
-    // residual, drift) derives its display permutation from them
-    // (applyScopeSortOrder, on the doc's scopeSortOrderChanged and after every
-    // accepted recompute) and the child palette relists in the same order, so
-    // the sort persists across edits within this child view and dies only at
-    // its exits (V, or another parent).  No matrix needs to be computed for
-    // the palette to follow; a matrix opened later picks the order up.
-    doc->setScopeSortOrder(orderedIds);
-    slotStatusMsg(tr("Sorted the matrices and the child palette by %1 (%2) — "
-                     "held for this child view; cleared on leaving it (V) or "
-                     "curating another parent.").arg(sortName, detail));
+    // The children exchange their ids, so the order stays when the child view is left
+    // and is saved with the .clc.  Undo, log, palette, views and matrices are the doc's.
+    const int n = doc->sortChildrenByExchange(orderedIds, sortName, detail);
+    if (n < 0)
+        slotStatusMsg(tr("Sort children by %1: rejected (cluster set changed?).").arg(sortName));
+    else if (n == 0)
+        slotStatusMsg(tr("Sort children by %1 (%2): already in order.").arg(sortName, detail));
+    else
+        slotStatusMsg(tr("Sorted %1 children by %2 (%3): %4 of them exchanged ids.")
+                          .arg(orderedIds.size()).arg(sortName, detail).arg(n));
 }
 
 void KlustersApp::applySortedOrder(const QList<int>& order, const QString& sortName,
@@ -1406,12 +1389,10 @@ void KlustersApp::applySortedOrder(const QList<int>& order, const QString& sortN
 {
     if (order.isEmpty()) return;
     // Child scope: the order names ATOMS, and reorderClustersByPermutation is
-    // the PARENT renumber -- the wrong layer entirely.  The scoped sort is a
-    // display-only rearrangement instead ("it doesn't have to be persistent"
-    // is the requested behaviour, and a persistent child renumber would be the
-    // child layer's own machinery, not this path).
+    // the PARENT renumber -- the wrong layer entirely.  The children exchange
+    // their ids instead.
     if (doc->matrixScopeActive()) {
-        applyScopedDisplayOrder(order, sortName, detail);
+        applyChildSort(order, sortName, detail);
         return;
     }
     const int nRenamed = doc->reorderClustersByPermutation(order, sortName);
@@ -1477,8 +1458,8 @@ bool KlustersApp::computeWaveformDistances(QList<int>& clustersOut,
                                                  std::vector<float>& distOut)
 {
     if (!activeView()) return false;
-    // Feeds the two waveform sorts: the parent renumber unscoped, the
-    // display-only child order under the child scope.  The layer and its
+    // Feeds the two waveform sorts: the parent renumber unscoped, the exchange
+    // of the children's ids under the child scope.  The layer and its
     // sortable clusters are the same facts the metric sorts use.
     Data& d = sortMetricData();
     QList<int> clusters = clustersToSort(nullptr, tr("waveform"));
@@ -1657,9 +1638,9 @@ void KlustersApp::slotSortByWaveformNN()
             if (!visited[static_cast<size_t>(k)]) ordered.append(clusters[k]);
 
     const bool useMean = configuration().getWaveformSortMean();
-    if (doc->matrixScopeActive()) {   // child scope: display-only, held order
-        applyScopedDisplayOrder(ordered, tr("waveform nearest-neighbour"),
-                                useMean ? tr("mean waveform chain") : tr("median waveform chain"));
+    if (doc->matrixScopeActive()) {   // child scope: the children exchange their ids
+        applyChildSort(ordered, tr("waveform nearest-neighbour"),
+                       useMean ? tr("mean waveform chain") : tr("median waveform chain"));
         return;
     }
     const int nRenamed = doc->reorderClustersByPermutation(ordered,
@@ -1717,9 +1698,9 @@ void KlustersApp::slotSortByWaveformSpectral()
         ordered = clusters;
 
     const bool useMean = configuration().getWaveformSortMean();
-    if (doc->matrixScopeActive()) {   // child scope: display-only, held order
-        applyScopedDisplayOrder(ordered, tr("waveform spectral"),
-                                useMean ? tr("Fiedler seriation of mean waveforms") : tr("Fiedler seriation of median waveforms"));
+    if (doc->matrixScopeActive()) {   // child scope: the children exchange their ids
+        applyChildSort(ordered, tr("waveform spectral"),
+                       useMean ? tr("Fiedler seriation of mean waveforms") : tr("Fiedler seriation of median waveforms"));
         return;
     }
     const int nRenamed = doc->reorderClustersByPermutation(ordered,

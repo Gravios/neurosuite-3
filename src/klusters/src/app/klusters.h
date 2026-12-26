@@ -2231,9 +2231,7 @@ private:
     /**Common epilogue: hand @p order to the doc layer, which owns the undo, log,
      * palette and view bookkeeping, and report the outcome.  @p detail is the
      * parenthetical ("largest first").  Under a CHILD scope the order names
-     * children and a renumber is the wrong layer entirely, so it becomes a
-     * display-only rearrangement of the error matrix instead
-     * (applyScopedDisplayOrder).*/
+     * children, and they exchange their ids instead (applyChildSort).*/
     void applySortedOrder(const QList<int>& order, const QString& sortName,
                           const QString& detail);
 
@@ -2246,16 +2244,10 @@ private:
      * layer's numerals into the other's tables, the id-collision family. */
     Data& sortMetricData() const;
 
-    /**Child-scope application of a sort: hold @p orderedIds as the doc's
-     * scope sort order; every curation matrix (error, template, residual,
-     * drift) derives its display permutation from them (applyScopeSortOrder,
-     * on scopeSortOrderChanged and after every accepted recompute) and the
-     * child palette relists in the same order, without renumbering anything.
-     * The sort PERSISTS across edits within the child view and is dropped
-     * only at its exits: the V toggle, or a change of curated parent(s).*/
-    void applyScopedDisplayOrder(const QList<int>& orderedIds,
-                                 const QString& sortName,
-                                 const QString& detail);
+    /**Child-scope application of a sort: the children @p orderedIds exchange
+     * their ids so that the ids read in that order (one undo step, one log
+     * entry: KlustersDoc::sortChildrenByExchange), and the outcome is said.*/
+    void applyChildSort(const QList<int>& orderedIds, const QString& sortName, const QString& detail);
 
     void beginSortProgress(const QString& format);
     /** Nesting depth for the shared progress bar.  Both long operations that use

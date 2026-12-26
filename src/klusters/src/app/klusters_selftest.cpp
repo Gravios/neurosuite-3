@@ -1891,6 +1891,11 @@ bool KlustersApp::selfTestRunStep(const QJsonObject& step, QJsonObject& result)
         result.insert(QStringLiteral("visible"), childPanel && childPanel->isVisible());
         result.insert(QStringLiteral("listed"), listed);
         result.insert(QStringLiteral("childSelection"), sel);
+        QJsonObject colors;                                 // of the listed children, by id
+        for (int id : childPalette ? childPalette->listedClusters() : QList<int>())
+            if (doc->childClusterColors().contains(id))
+                colors.insert(QString::number(id), doc->childClusterColors().color(id).name());
+        result.insert(QStringLiteral("colors"), colors);
         result.insert(QStringLiteral("childScope"), doc->isChildClusteringActive());
         return true;
     }

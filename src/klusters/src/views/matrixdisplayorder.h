@@ -4,7 +4,8 @@
  *
  * A matrix view keeps its rows in the order its thread computed them
  * (clusterList[i] is the cluster of 0-based matrix row i).  A SORT under the
- * child scope must not renumber children, so it rearranges the DISPLAY instead:
+ * child scope exchanges the children's ids, and where the ids alone cannot read
+ * in its order (several parents in scope, KlustersDoc::sortChildrenByExchange)
  * the document holds the sorted child ids (KlustersDoc::scopeSortOrderList) and
  * every matrix derives, from those ids and its own clusterList, a permutation
  * "display position -> matrix row".  The four matrices therefore read in the

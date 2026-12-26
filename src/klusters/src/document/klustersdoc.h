@@ -611,8 +611,11 @@ public:
      *  no landing of their own. */
     void adoptJointChildren(const QList<int>& ids);
 
-    /** The held CHILD-SCOPE sort order: the scope's children in the order the
-     *  user last sorted them (Sort Clusters under a child scope).  Held so
+    /** The held CHILD-SCOPE display order.  A sort of the children exchanges
+     *  their ids (sortChildrenByExchange), so as a rule nothing is held and
+     *  the order is that of the ids.  Held only when the ids cannot read in
+     *  the sorted order: several parents in scope, one of them with a self
+     *  child, whose id stays with its parent.  Held so
      *  the sort SURVIVES matrix recomputes -- after every accepted compute
      *  each curation matrix (error, template, residual, drift) re-derives
      *  its display permutation from this list (applyScopeSortOrder, via
@@ -3043,7 +3046,7 @@ Q_SIGNALS:
      *  matrixScopeClusters(), or clear if matrixScopeActive() has become false. */
     void matrixScopeChanged();
 
-    /** The HELD child-scope sort order changed (set by a scoped sort, cleared
+    /** The HELD child-scope display order changed (set by a scoped sort, cleared
      *  at the scope's exits): every curation matrix re-derives its display
      *  permutation from scopeSortOrderList(), and the child palette relists
      *  in that order.  Display only; no cluster is renumbered. */
@@ -3121,6 +3124,21 @@ public Q_SLOTS:
      *  rename -- see the implementation comment.
      */
     void renumberChildrenToEnd(QList<int> childrenToRenumber);
+
+    /** A sort of the children in the matrix scope: they exchange their ids, so that
+     *  ascending ids read in the order of @p order (every child of it > 1, each once,
+     *  all in the child layer).  No id is made and none is lost.  A self child's id
+     *  (parent + 10000) stays with its parent: the first of that parent's children in
+     *  the order takes it.  With several parents in scope the ids alone can then not
+     *  read in the whole order, and the order is held for the display as well.
+     *
+     *  One undo step; one SORT_ALL entry in the curation log, with "layer" child and
+     *  the old -> new id of every sorted child.  @p sortName and @p detail name the sort
+     *  there.  Colors, the shown children and the open matrices follow.
+     *
+     *  Returns the number of children whose id changed (0: already in order, nothing
+     *  happens), -1 when the order is refused. */
+    int sortChildrenByExchange(const QList<int>& order, const QString& sortName, const QString& detail);
 
     /** Single primitive for "rename a set of clusters" doc-level updates.
      *  Drives Data::renumberPartial + colour-list rename + view rewrite +
@@ -3757,6 +3775,13 @@ private:
     void logRealignUndoRedo(const PendingRealign& batch, bool redo);
     /// The child layer was replaced wholesale: colours, maps, views.
     void afterChildLabelsRestored(KlustersView& activeView);
+    /** Everything held by child id outside the labelling follows @p rename (old -> new,
+     *  one-to-one, swaps included): the stored parent map, the joint palette's children,
+     *  the held order, the visible scope, the colors.  Emits nothing. */
+    void carryChildRename(const QMap<int, int>& rename);
+    /** After a rename of children: the displays that show some of them show the same
+     *  children under their new ids, and the child palette selects them. */
+    void showRenamedChildren(const QMap<int, int>& rename);
     // Record one child-layer edit: push it on the undo history as a child entry
     // (with the child labels from before it), invalidate the redo, and refresh the
     // Undo/Redo enable.  The single funnel for child edits.
