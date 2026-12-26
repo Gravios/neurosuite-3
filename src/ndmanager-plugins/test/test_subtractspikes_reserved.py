@@ -48,7 +48,7 @@ def run(d, xi, times, lab, out, strip="-", *flags):
     times.astype(np.int64).tofile(f"{d}/s.res.1")
     np.stack([xi[r - PF.PEAK:r - PF.PEAK + PF.NS] for r in times]).tofile(f"{d}/s.spk.1")
     np.concatenate([[4], lab]).astype(np.int32).tofile(f"{d}/s.clu.1")
-    spec = f"{d}/s.res.1:{d}/s.spk.1:{d}/s.clu.1:0,1,2,3:{PF.NS}:{PF.PEAK}:-:{strip}"
+    spec = f"{d}/s.res.1:{d}/s.spk.1:{d}/s.clu.1:0,1,2,3:{PF.NS}:{PF.PEAK + 1}:-:{strip}"
     p = subprocess.run([sys.executable, SCRIPT, "-n", str(PF.NCH), "-s", str(PF.SR), "--subtraction-mode", "model",
                         *flags, f"{d}/s.dat", f"{d}/{out}", spec], capture_output=True, text=True)
     y = np.fromfile(f"{d}/{out}", np.int16).reshape(-1, PF.NCH).astype(np.float64) if p.returncode == 0 else None

@@ -38,7 +38,7 @@ spikeDetection:
   channelGroups:
     - channels: [0, 1, 2, 3]
       nSamples: 42
-      peakSampleIndex: 20
+      peakSampleIndex: 21
 """
 
 

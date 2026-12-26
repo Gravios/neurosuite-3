@@ -42,7 +42,7 @@ def main():
         xi.tofile(f"{d}/s.dat"); res.tofile(f"{d}/s.res.1")
         np.stack([xi[r - PEAK:r - PEAK + NS] for r in res]).tofile(f"{d}/s.spk.1")
         np.concatenate([[3], np.full(res.size, 2)]).astype(np.int32).tofile(f"{d}/s.clu.1")
-        spec = f"{d}/s.res.1:{d}/s.spk.1:{d}/s.clu.1:0,1,2,3:{NS}:{PEAK}"
+        spec = f"{d}/s.res.1:{d}/s.spk.1:{d}/s.clu.1:0,1,2,3:{NS}:{PEAK + 1}"
         straddle = np.sum((res - PEAK) // CHUNK != (res - PEAK + NS - 1) // CHUNK)
         check(straddle >= 5, f"{straddle} spike windows straddle a {CHUNK}-frame chunk boundary")
         outs = {}

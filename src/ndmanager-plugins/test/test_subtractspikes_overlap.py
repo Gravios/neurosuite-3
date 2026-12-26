@@ -91,7 +91,7 @@ def run(d, x, f, times, lab, out, *flags, strip="-", clu=True):
     times.astype(np.int64).tofile(f"{d}/s.res.1")
     np.stack([f[t - PEAK:t - PEAK + NS] for t in times]).astype(np.int16).tofile(f"{d}/s.spk.1")
     np.concatenate([[len(np.unique(lab))], lab]).astype(np.int32).tofile(f"{d}/s.clu.1")
-    spec = f"{d}/s.res.1:{d}/s.spk.1:{(d + '/s.clu.1') if clu else '-'}:0,1,2,3:{NS}:{PEAK}:-:{strip}"
+    spec = f"{d}/s.res.1:{d}/s.spk.1:{(d + '/s.clu.1') if clu else '-'}:0,1,2,3:{NS}:{PEAK + 1}:-:{strip}"
     p = subprocess.run([sys.executable, PSS, "-n", str(NCH), "-s", str(SR), *flags, f"{d}/s.dat", f"{d}/{out}", spec],
                        capture_output=True, text=True)
     y = np.fromfile(f"{d}/{out}", np.int16).reshape(-1, NCH).astype(np.int64) if p.returncode == 0 else None

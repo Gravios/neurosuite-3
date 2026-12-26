@@ -55,7 +55,7 @@ spikeDetection:
   channelGroups:
     - channels: [0, 1, 2, 3]
       nSamples: 42
-      peakSampleIndex: 20
+      peakSampleIndex: 21
 programs:
   - name: ndm_stripdat
     parameters:
@@ -133,7 +133,7 @@ def main():
         # what process_subtractspikes writes copying, for comparison
         ref = subprocess.run([sys.executable, os.path.join(SCRIPTS, "process_subtractspikes"), "-n", "4", "-b", "16",
                               "-s", "32552", "--subtraction-mode", "model", "--botm-ridge", "1e-3",
-                              f"{d}/s-e.dat", f"{d}/ref.x", f"{d}/s-e.res.1:{d}/s-e.spk.1:{d}/s-e.clu.1:0,1,2,3:42:20:-:-"],
+                              f"{d}/s-e.dat", f"{d}/ref.x", f"{d}/s-e.res.1:{d}/s-e.spk.1:{d}/s-e.clu.1:0,1,2,3:42:21:-:-"],
                              capture_output=True, text=True)
         ref1 = Path(f"{d}/ref.x").read_bytes()
         os.remove(f"{d}/ref.x")

@@ -52,7 +52,7 @@ def check(ok, what, detail=""):
 
 def engine(d, clu, out, *flags, inp="s.dat"):
     """Run the engine on group 1 with `clu` as the spec's sort ('-' or a path); (exit, text, output or None)."""
-    spec = f"{d}/s.res.1:{d}/s.spk.1:{clu}:0,1,2,3:{PF.NS}:{PF.PEAK}:-:-"
+    spec = f"{d}/s.res.1:{d}/s.spk.1:{clu}:0,1,2,3:{PF.NS}:{PF.PEAK + 1}:-:-"
     p = subprocess.run([sys.executable, SCRIPT, "-n", str(PF.NCH), "-s", str(PF.SR), "--subtraction-mode", "model",
                         *flags, f"{d}/{inp}", f"{d}/{out}", spec], capture_output=True, text=True)
     y = None

@@ -59,7 +59,7 @@ def group_files(d, name, g, x, times, lab, channels):
     times.astype(np.int64).tofile(res)
     np.stack([x[r - PEAK:r - PEAK + NS][:, channels] for r in times]).tofile(spk)
     np.concatenate([[lab.max() + 1], lab]).astype(np.int32).tofile(clu)
-    return f"{res}:{spk}:{clu}:{','.join(map(str, channels))}:{NS}:{PEAK}"
+    return f"{res}:{spk}:{clu}:{','.join(map(str, channels))}:{NS}:{PEAK + 1}"
 
 
 def engine(nch, inp, out, specs, *flags):

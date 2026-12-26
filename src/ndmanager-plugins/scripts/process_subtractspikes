@@ -127,6 +127,9 @@
 #//    resfile:spkfile[:clufile]:ch0,ch1,...:nSamples:peakSample
 #//                                           [:driftfile[:strip_spec]]
 #//
+#//  peakSample = the group's peakSampleIndex as in the session .yaml, 1-based:
+#//              the stored window of a spike at t starts at t - (peakSample - 1),
+#//              where the extractors cut it (doc/ndmanager-plugins/formats/spk.md).
 #//  clufile   = '-' disables cluster-based modeling for that group
 #//              (Layer 0: raw waveform subtraction only).
 #//              A clufile that is named must be that group's sort: one
@@ -394,6 +397,10 @@ def parse_group_spec(spec):
       7 fields: resfile:spkfile:clufile:ch0,...:nSamples:peakSample:driftfile
       8 fields: resfile:spkfile:clufile:ch0,...:nSamples:peakSample:driftfile:strip_spec
 
+    peakSample is the session's peakSampleIndex, 1-based; what is returned is
+    the 0-based row of the spike time in the stored window.  The extractors cut
+    a window from t - (peakSampleIndex - 1) (formats/spk.md); taken as 0-based,
+    each waveform would go out of the recording one sample early.
     driftfile='-' disables drift correction for that group.
     strip_spec controls which clusters get subtracted; see _parse_strip_spec.
     When the 8th field is missing, the default is "strip all clusters except
@@ -417,9 +424,12 @@ def parse_group_spec(spec):
     if drift_path in ('-', '', None):
         drift_path = None
     strip_set, strip_mode = _parse_strip_spec(strip_spec, clufile)
+    nSamples, peakIndex = int(nsamples_str), int(peaksample_str)
+    if not 1 <= peakIndex <= nSamples:
+        raise ValueError(f'peakSample must be 1 to nSamples ({nSamples}), got {peakIndex}: {spec!r}')
     return (resfile, spkfile, clufile,
             list(map(int, channels_str.split(','))),
-            int(nsamples_str), int(peaksample_str),
+            nSamples, peakIndex - 1,
             drift_path, strip_set, strip_mode)
 
 

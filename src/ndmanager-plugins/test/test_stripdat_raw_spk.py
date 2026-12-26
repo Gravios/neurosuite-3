@@ -41,7 +41,7 @@ spikeDetection:
   channelGroups:
     - channels: [0, 1, 2, 3]
       nSamples: 42
-      peakSampleIndex: 20
+      peakSampleIndex: 21
 """
 UP = "program: ndm_fiber-kit\nprofile\tcluster\nprofileFile\tfk-r1.yaml\n"
 BASE = dict(method="stderiv", subtractionMode="model", inPlace="no", overwrite="true", naming="lineage",
@@ -114,7 +114,7 @@ def main():
         check(r.returncode == 0 and rms(y) < 0.1 * rms(x0),
               f"raw mode: the raw windows cancel the spikes ({rms(x0):.0f} -> {rms(y):.0f})", out[-800:])
 
-        spec = f"{d}/s-e.res.stderiv.1:{d}/s-e.spk.stderiv.1:{d}/s-e.clu.stderiv.1.fc_cluster:0,1,2,3:42:20:-:-"
+        spec = f"{d}/s-e.res.stderiv.1:{d}/s-e.spk.stderiv.1:{d}/s-e.clu.stderiv.1.fc_cluster:0,1,2,3:42:21:-:-"
         p = subprocess.run([sys.executable, os.path.join(SCRIPTS, "process_subtractspikes"), "-n", "4", "-s", "32552",
                             "--subtraction-mode", "model", f"{d}/s-e.dat", f"{d}/fault.dat", spec],
                            capture_output=True, text=True, env=ENV)

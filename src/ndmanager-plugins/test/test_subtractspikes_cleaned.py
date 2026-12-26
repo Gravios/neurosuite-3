@@ -83,7 +83,7 @@ def main():
         xi.tofile(f"{d}/s.dat"); res.astype(np.int64).tofile(f"{d}/s.res.1")
         spk = np.stack([xi[r - PEAK:r - PEAK + NS] for r in res]); spk.tofile(f"{d}/s.spk.1")
         np.concatenate([[5], clu]).astype(np.int32).tofile(f"{d}/s.clu.1")
-        spec = f"{d}/s.res.1:{d}/s.spk.1:{d}/s.clu.1:0,1,2,3:{NS}:{PEAK}"
+        spec = f"{d}/s.res.1:{d}/s.spk.1:{d}/s.clu.1:0,1,2,3:{NS}:{PEAK + 1}"
         base = [sys.executable, SCRIPT, "-n", str(NCH), "-s", str(SR), "--subtraction-mode", "model"]
         p = subprocess.run(base + ["--cleaned-spk", f"{d}/s.dat", f"{d}/o.dat", spec], capture_output=True, text=True)
         if p.returncode:

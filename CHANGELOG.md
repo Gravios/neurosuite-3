@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-26 | [ndm_stripdat subtracted every spike one sample early](#2026-12-26--ndm_stripdat-subtracted-every-spike-one-sample-early) |
 | 2026-12-26 | [ndmanager: Run Pipeline no longer saves the pipeline unasked](#2026-12-26--ndmanager-run-pipeline-no-longer-saves-the-pipeline-unasked) |
 | 2026-12-26 | [The filter settings in .fil.params are the pipeline's](#2026-12-26--the-filter-settings-in-filparams-are-the-pipelines) |
 | 2026-12-26 | [A recording is filtered less its strip records while it is read](#2026-12-26--a-recording-is-filtered-less-its-strip-records-while-it-is-read) |
@@ -763,6 +764,22 @@ Each entry is folded — click **Details** to expand it. Newest first.
   Windows' *Update* runs `git submodule update --init` after `git pull`.
 - **Changed:** ruff and test_docs leave `external/` alone.
 - **Tests:** test_cli_lexicon (cli-lexicon 0.7.0 from the submodule: no error), test_docs, lint.sh.
+
+## 2026-12-26 — ndm_stripdat subtracted every spike one sample early
+
+- **Was:** `process_subtractspikes` took `peakSampleIndex` as 0-based. It is 1-based: the extractors cut a
+  window from `t - (peakSampleIndex - 1)` (`formats/spk.md`). So every stored
+  waveform and every template went out one sample early, in all modes, since the program was written, and a
+  large part of each spike stayed in the recording to be detected again.
+- **Measured** on 0312 group 6 (18 units, a piece of the filtered recording): of a unit's median waveform
+  42 % of the peak was left (10-90 %: 36-50), in place 3.5 % (1.4-11).
+- **Now:** the window is subtracted where it was cut. A `peakSample` outside 1 to `nSamples` is refused.
+- **What to redo:** a recording stripped before this (`-es1.dat`, ...) still holds those remainders, and so
+  does what was detected in it. Run the strip again from the recording before it, and the rounds after it.
+- **Why the tests did not see it:** they cut their own windows with the same reading. Their specs name the
+  1-based index now, and `test_stripdat_place.py` takes its windows from `process_extractspikes`.
+- **Tests:** test_stripdat_place.py (raw mode leaves zero; 5 of its checks fail on the program from before);
+  the strip tests.
 
 ## 2026-12-26 — ndmanager: Run Pipeline no longer saves the pipeline unasked
 

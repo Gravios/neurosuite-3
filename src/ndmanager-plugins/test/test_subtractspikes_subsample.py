@@ -66,7 +66,7 @@ def make(d):
 
 
 def run(d, out, *flags, mode="model"):
-    spec = f"{d}/s.res.1:{d}/s.spk.1:{d}/s.clu.1:0,1,2,3:{NS}:{PEAK}"
+    spec = f"{d}/s.res.1:{d}/s.spk.1:{d}/s.clu.1:0,1,2,3:{NS}:{PEAK + 1}"
     p = subprocess.run([sys.executable, SCRIPT, "-n", str(NCH), "-s", str(SR), "--subtraction-mode", mode,
                         *flags, f"{d}/s.dat", f"{d}/{out}", spec], capture_output=True, text=True)
     if p.returncode:

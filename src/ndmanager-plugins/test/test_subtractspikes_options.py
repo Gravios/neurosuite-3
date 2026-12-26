@@ -49,7 +49,7 @@ def write_group(d, x, times, lab, tag="1"):
     times.astype(np.int64).tofile(f"{d}/s.res.{tag}")
     np.stack([x[r - PF.PEAK:r - PF.PEAK + PF.NS] for r in times]).tofile(f"{d}/s.spk.{tag}")
     np.concatenate([[lab.max() + 1], lab]).astype(np.int32).tofile(f"{d}/s.clu.{tag}")
-    return f"{d}/s.res.{tag}:{d}/s.spk.{tag}:{d}/s.clu.{tag}:0,1,2,3:{PF.NS}:{PF.PEAK}"
+    return f"{d}/s.res.{tag}:{d}/s.spk.{tag}:{d}/s.clu.{tag}:0,1,2,3:{PF.NS}:{PF.PEAK + 1}"
 
 
 def run(d, out, specs, *flags):
@@ -195,7 +195,7 @@ def main():
         spec5 = write_group(d, x, times, lab, tag="5")
         times[:200].astype(np.int64).tofile(f"{d}/s.res.2")
         np.stack([x[r - PF.PEAK:r - PF.PEAK + PF.NS] for r in times[:200]]).tofile(f"{d}/s.spk.2")
-        spec2 = f"{d}/s.res.2:{d}/s.spk.2:-:0,1,2,3:{PF.NS}:{PF.PEAK}"
+        spec2 = f"{d}/s.res.2:{d}/s.spk.2:-:0,1,2,3:{PF.NS}:{PF.PEAK + 1}"
         rc, err = run(d, "g.dat", [spec2, spec5], "--pair-fit")
         rows = pairs_rows(f"{d}/g.dat.pairs") or []
         gs = sorted({r[0] for r in rows})

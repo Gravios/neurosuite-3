@@ -64,7 +64,7 @@ def run(d, xi, times, lab, out, *flags):
     xi.tofile(f"{d}/s.dat"); times.astype(np.int64).tofile(f"{d}/s.res.1")
     np.stack([xi[r - PEAK:r - PEAK + NS] for r in times]).tofile(f"{d}/s.spk.1")
     np.concatenate([[lab.max() + 1], lab]).astype(np.int32).tofile(f"{d}/s.clu.1")
-    spec = f"{d}/s.res.1:{d}/s.spk.1:{d}/s.clu.1:0,1,2,3:{NS}:{PEAK}"
+    spec = f"{d}/s.res.1:{d}/s.spk.1:{d}/s.clu.1:0,1,2,3:{NS}:{PEAK + 1}"
     p = subprocess.run([sys.executable, SCRIPT, "-n", str(NCH), "-s", str(SR), "--subtraction-mode", "model",
                         *flags, f"{d}/s.dat", f"{d}/{out}", spec], capture_output=True, text=True)
     if p.returncode:

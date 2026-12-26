@@ -73,6 +73,8 @@ set(_ndm_bin_test_signal_fallback
     PROCESS_EXTRACTSPIKES_STDERIV_BIN process_extractspikes_stderiv
     PROCESS_ALIGNSPIKES_BIN           process_alignspikes
     PROCESS_SPIKEGROUPER_BIN          process_spikegrouper)
+set(_ndm_bin_test_stripdat_place
+    PROCESS_EXTRACTSPIKES_BIN         process_extractspikes)
 set(_ndm_bin_test_recenter_top_channels
     PROCESS_EXTRACTSPIKES_STDERIV_BIN process_extractspikes_stderiv)
 set(_ndm_bin_test_extract_rsf

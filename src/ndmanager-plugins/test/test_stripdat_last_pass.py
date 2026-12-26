@@ -44,7 +44,7 @@ spikeDetection:
   channelGroups:
     - channels: [0, 1, 2, 3]
       nSamples: {PF.NS}
-      peakSampleIndex: {PF.PEAK}
+      peakSampleIndex: {PF.PEAK + 1}
 """
 SORT = "program: ndm_fiber-kit\nprofile\tcluster-morpho\nprofileFile\tfiber-kit-r2.yaml\n"
 
