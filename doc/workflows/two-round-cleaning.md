@@ -48,7 +48,7 @@ and open it in ndmanager's
 [Pipeline tab](../ndmanager/README.md#run-flow-multi-nodes-loops-gates) -- or choose it there in the
 **Preset** combo. *Two cleaning rounds with the cluster-morpho sort*
 ([`two-round-cluster-morpho.pipeline`](../../templates/pipelines/two-round-cluster-morpho.pipeline)) is the
-same chain with fiber-kit's `cluster-morpho` profile in both rounds: curate its `fc_cluster_final`
+same chain with fiber-kit's `cluster-morpho` profile in both rounds: in round 1 curate its `fc_cluster_final`, in round 2 `r1`
 (`ndm_stripdat` and `rounds` do not read `fc_cluster_final_pursue`, which keeps the spikes it adds in files of
 its own). It ends with a [last pass](#the-last-pass) that takes out what the rounds left. The first one:
 
@@ -60,7 +60,7 @@ its own). It ends with a [last pass](#the-last-pass) that takes out what the rou
   - fiber-kit writes `fiber-kit-r2.yaml` from its `klusters` profile (`profile`, `profileFile`; the profile
     the ground-truth sorts were made with) and runs with it;
   - in round 2, fiber-kit's `rounds` profile gives the new spikes to round 1's units before the gate and merges the rounds after it ([below](#merging-the-rounds)).
-- The **gate** pauses each round for curation. *Strip DAT* subtracts the curated units (`subtractionMode: model`, `method: stderiv`). `method` names the sort; the waveforms it subtracts are the raw ones (`.spk.standard.N`, from the `standard` row of *Extract Spikes*).
+- The **gate** pauses each round for curation. *Strip DAT* subtracts the curated units (`subtractionMode: knn`, `method: stderiv`): from each spike the median of the 100 spikes of its unit nearest in time, with every collided spike [held out](../ndmanager-plugins/commands/ndm_stripdat.md#which-spikes-make-a-template), those with a second spike within 4 samples too (`pairFit`). `method` names the sort; the waveforms it subtracts are the raw ones (`.spk.standard.N`, from the `standard` row of *Extract Spikes*).
 - The strip of round 1 leaves the spikes that are in no unit (clusters 0 and 1, and the reserved clusters of a fiber-kit sort) in the recording, so round 2 can detect and sort them. The strip of the **last round** takes them out too, each with its stored window (`stripRest: windows`, from the loop's table), so no detected spike stays in `rat01-es1s2.dat`. See [`ndm_stripdat`](../ndmanager-plugins/commands/ndm_stripdat.md#the-last-round-the-spikes-that-are-not-stripped).
 
 Run it from that directory (`ndm_start rat01` processes the directory named like the parameter file):

@@ -39,8 +39,8 @@ nodes:
   - {id: n10, type: ndm_fiber-kit, pos: [1040, 340], rounds: '2', params: {profile: klusters, profileFile: fiber-kit-r2.yaml}}
   - {id: n14, type: ndm_fiber-kit, pos: [1280, 340], rounds: '2', params: {profile: rounds, profileFile: fiber-kit-rounds-assign.yaml, profileOverrides: 'FK_ROUNDS_DO=assign; FK_ROUNDS_IN=fc_unmix'}}
   - {id: n15, type: ndm_fiber-kit, pos: [1760, 200], rounds: '2', params: {profile: rounds, profileFile: fiber-kit-rounds-merge.yaml, profileOverrides: 'FK_ROUNDS_DO=merge; FK_ROUNDS_REFIL=off'}}
-  - {id: n11, type: ndm_gate, pos: [1520, 270], params: {waitFor: manual, note: 'curate round ${round} in Klusters, then ndm_gate --release <key>'}}
-  - {id: n12, type: ndm_stripdat, pos: [1760, 340], params: {subtractionMode: model, method: stderiv, round: '${round}'}}
+  - {id: n11, type: ndm_gate, pos: [1520, 270], params: {waitFor: manual, note: 'curate round ${round} in Klusters'}}
+  - {id: n12, type: ndm_stripdat, pos: [1760, 340], params: {subtractionMode: knn, knnK: '100', pairFit: 'yes', pairMaxLag: '4', pairFpr: '0.01', method: stderiv, round: '${round}'}}
   - {id: n13, type: ndm_lfp, pos: [1760, 520], params: {}}
 edges:
   - {from: n1, to: n2}
@@ -65,5 +65,6 @@ loops:
     nodes: [n3, n4, n5, n6, n7, n8, n9, n10, n14, n11, n15, n12]
     table:
       n4.thresholdFactor: ['4.5', '3.5']
+      n11.note: ['curate round 1 in Klusters, and save it for every group', 'curate round 2 in Klusters: stage r1, and save it for every group']
       n12.cluStage: ['', r1]
       n12.stripRest: ['no', windows]

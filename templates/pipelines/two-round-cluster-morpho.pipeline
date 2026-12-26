@@ -27,12 +27,24 @@
 # The config of each round, fiber-kit-r<round>.yaml, is written by the node and written anew when
 # fiber-kit is updated, unless you edited it by hand.
 #
-# CURATE fc_cluster_final, not fc_cluster_final_pursue: that stage keeps the spikes it adds in files of
-# its own (formats/addedrows.md), which Klusters reads and ndm_stripdat and `rounds` do not.  The gate
-# records the curated sort, and n11 (cluStage empty in round 1) subtracts that one.
-# A group that is not saved while the gate waits has no such record: n11 then comes to the pursue stage,
-# the profile's last step, and stops, naming it (it subtracts nothing).  Save every group in Klusters, or
-# give round 1 its stage: n11.cluStage: ['fc_cluster_final', 'r1'] in the loop's table.
+# WHAT TO CURATE, and save for every group before the gate is released:
+#   round 1   fc_cluster_final, not fc_cluster_final_pursue: that stage keeps the spikes it adds in files of
+#             its own (formats/addedrows.md), which Klusters reads and ndm_stripdat and `rounds` do not.
+#   round 2   r1: round 2's spikes with round 1's units given to them (n15).  The merge (n16) and the strip
+#             (n11) read this stage; what is changed in round 2's fc_cluster_final reaches neither.
+# The gate records round 1's curated sorts, and n11 (cluStage empty in round 1) subtracts those.  For a group
+# that was not saved while the gate waited, n11 takes the pursue stage, the profile's last step; when that
+# stage has added spikes n11 stops and names it.  To subtract fc_cluster_final uncurated, give round 1 its
+# stage: n11.cluStage: ['fc_cluster_final', 'r1'] in the loop's table.
+#
+# BEFORE THE FIRST RUN: every spike group needs its sdiffPairs in the session file (method stderiv; without
+# them n6 stops, after the detection), and the morphology stages need fiber-morpho's morph_pyr_est folder
+# (without it fiber-kit leaves them out, says so in one line, and goes on).
+#
+# THE STRIP (n11) subtracts from each spike the median of the 100 spikes of its unit nearest in time.  No
+# collided spike is among them: not one with another detected spike in its window, nor one the sort recorded as
+# a collision (.eap), nor one that is found to hold a second spike within 4 samples (pairFit; listed in
+# <session>-es<r>.dat.pairs).
 #
 connectors: vertical
 
@@ -133,7 +145,7 @@ nodes:
     enabled: true
     params:
       waitFor: 'manual'
-      note: 'curate round ${round} in Klusters (from fc_cluster_final), then ndm_gate --release <key>'
+      note: 'curate round ${round} in Klusters'
   - id: n16
     type: ndm_fiber-kit
     pos: [560.0, 980.0]
@@ -148,7 +160,11 @@ nodes:
     pos: [300.0, 1080.0]
     enabled: true
     params:
-      subtractionMode: 'model'
+      subtractionMode: 'knn'
+      knnK: '100'
+      pairFit: 'yes'
+      pairMaxLag: '4'
+      pairFpr: '0.01'
       naming: 'lineage'
       round: '${round}'
       inPlace: 'auto'
@@ -233,5 +249,6 @@ loops:
     rounds: 2
     nodes: [n3, n4, n5, n6, n7, n8, n9, n15, n10, n16, n11]
     table:
+      n10.note: ['curate round 1 in Klusters: fc_cluster_final, and save it for every group', 'curate round 2 in Klusters: stage r1, and save it for every group']
       n11.cluStage: ['', 'r1']
       n11.stripRest: ['no', 'windows']

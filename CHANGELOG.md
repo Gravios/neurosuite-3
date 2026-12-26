@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-26 | [The two-round presets subtract with local templates, collisions held out](#2026-12-26--the-two-round-presets-subtract-with-local-templates-collisions-held-out) |
 | 2026-12-26 | [A paused gate prints a command that works](#2026-12-26--a-paused-gate-prints-a-command-that-works) |
 | 2026-12-26 | [ndm_stripdat holds every collided spike out of the templates](#2026-12-26--ndm_stripdat-holds-every-collided-spike-out-of-the-templates) |
 | 2026-12-26 | [ndm_stripdat subtracted every spike one sample early](#2026-12-26--ndm_stripdat-subtracted-every-spike-one-sample-early) |
@@ -766,6 +767,18 @@ Each entry is folded — click **Details** to expand it. Newest first.
   Windows' *Update* runs `git submodule update --init` after `git pull`.
 - **Changed:** ruff and test_docs leave `external/` alone.
 - **Tests:** test_cli_lexicon (cli-lexicon 0.7.0 from the submodule: no error), test_docs, lint.sh.
+
+## 2026-12-26 — The two-round presets subtract with local templates, collisions held out
+
+- **Strip DAT** of both presets: `subtractionMode: knn`, `knnK: 100`, `pairFit: yes`, `pairMaxLag: 4`, `pairFpr: 0.01`
+  (was `model`). On 0312 group 6 the exponential templates of `model` left 11.5 % of the peak of a unit's median
+  waveform (median of 101 units), the median of the nearest spikes 2.4 %.
+- **Lags under 5** are the ones fiber-kit's collided-spike test cannot see, hence `pairMaxLag: 4`.
+- **The gate's note** names what to curate in each round: round 1 `fc_cluster_final`, round 2 `r1`. It named
+  `fc_cluster_final` in round 2 too, which neither the merge nor the strip reads there.
+- **The comments** say what an unsaved group comes to, and what a session needs before the first run
+  (`sdiffPairs`, the `morph_pyr_est` folder).
+- An existing session keeps its own copy of the pipeline: load the preset again, or change its Strip DAT node.
 
 ## 2026-12-26 — A paused gate prints a command that works
 
