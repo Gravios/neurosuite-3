@@ -423,8 +423,9 @@ QList<CommandSpec> KlustersApp::commandTable()
     // (The id is from when this was Spikes > Clusters > Realign Clusters; an id is permanent.)
     t << CommandSpec("action.pcaAlignAllClusters", "Clusters", tr("R&ealign"), ON(triggered, slotPcaAlignAllClusters))
             .shortcut(Qt::SHIFT | Qt::Key_P)
-            .toolTip(tr("Run Spikes > Realign Spikes on every cluster of the layer shown (the "
-                     "children in the child view; skipping noise=0 and artifact=1) with its "
+            .toolTip(tr("Run Spikes > Realign Spikes on every parent or, in the child view, on "
+                     "every child of the parents selected in the cluster palette (skipping "
+                     "noise=0 and artifact=1), with its "
                      "settings: the Refinement preferences and the Top-Channels spin box.  "
                      "Each cluster's result is auto-accepted as a pending change; the batch "
                      "can be stopped with Edit > Cancel Running Job (Ctrl+.).")).editing();

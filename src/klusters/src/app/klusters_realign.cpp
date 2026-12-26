@@ -683,12 +683,40 @@ void KlustersApp::flushRealignBatchRefresh()
 }
 
 // ---------------------------------------------------------------------------
+// The parents whose children Clusters > Realign takes in the child view: the
+// parents selected in the cluster palette.  With none selected there (the
+// palette's selection can be empty while children are shown), the parents of
+// the children the view shows; *fromShown says so.  Parents without spikes and
+// the reserved chunk clusters (no unit to align to) are left out.  Ascending.
+// ---------------------------------------------------------------------------
+static QList<int> childViewRealignParents(KlustersDoc* doc, ClusterPalette* parentPalette,
+                                          KlustersView* view, bool* fromShown)
+{
+    QList<int> parents;
+    *fromShown = false;
+    const auto take = [&](int p) {
+        if (p >= 0 && !isReservedClusterId(p) && doc->clusterHasMembers(p) && !parents.contains(p))
+            parents.append(p);
+    };
+    if (parentPalette)
+        for (int p : parentPalette->selectedClusters()) take(p);
+    if (parents.isEmpty() && view) {
+        for (int c : view->clusters()) take(doc->parentOfChild(c));
+        *fromShown = !parents.isEmpty();
+    }
+    std::sort(parents.begin(), parents.end());
+    return parents;
+}
+
+// ---------------------------------------------------------------------------
 // slotPcaAlignAllClusters
 //
 // Iterates every cluster ID > 1 (noise=0 and artifact=1 only with the preference
 // "Also align the noise and artifact clusters", each spike on its own peak) and runs
 // PCA-centered spike realignment on each, sequentially, using the channel count
 // from the Top-Channels spin box (--topchannels N; 0 = all channels).
+// In the parent view these are all the parents; in the child view, the children
+// of the selected parents (childViewRealignParents) and no other child.
 // A single batch worker loops over the list (startRealignBatchWorker); here we
 // only set up state and launch it.
 // ---------------------------------------------------------------------------
@@ -723,23 +751,52 @@ void KlustersApp::slotPcaAlignAllClusters()
     // run left unsorted, so there is no unit to align them to.  clusterIds()
     // returns a QMap key list, so it's already sorted ascending; we iterate in
     // that order to give the user a predictable progression in the log.
+    //
+    // The child view: the children of the selected parents, and no other child.
+    // The curator is looking at one parent's children (or a few parents'), and
+    // the batch used to take every child of every parent of the session.
     QList<int> clusters;
-    {
+    const bool childView = doc->isChildClusteringActive();
+    bool parentsFromShown = false;
+    QList<int> scopeParents;            // child view: the parents whose children are taken
+    QString scopeNames;                 // ... as the question and the messages name them
+    if (childView) {
+        scopeParents = childViewRealignParents(doc, clusterPalette, activeView(), &parentsFromShown);
+        for (int kid : doc->childrenOf(scopeParents))
+            if (kid > 1 && !isReservedClusterId(kid)) clusters.append(kid);
+        QStringList names;
+        for (int p : scopeParents) names << clusterLabel(p);
+        const int named = 12;
+        if (names.size() > named) {
+            const int more = names.size() - named;
+            names = names.mid(0, named);
+            names << tr("… and %1 more").arg(more);
+        }
+        scopeNames = names.join(QStringLiteral(", "));
+    } else {
         const QList<dataType> ids = doc->data().clusterIds();
         for (dataType id : ids) {
             if (id > 1 && !isReservedClusterId(id)) clusters.append(static_cast<int>(id));
         }
     }
     // The noise and artifact clusters, first, with the preference on: each spike on its own peak.
+    // (In the child view only when they are among the selected parents; their one child
+    // carries the cluster's id.)
     const bool withNoise = configuration().getRealignNoiseArtifact();
     const QString noiseArgs = withNoise ? buildRealignNoiseArgs() : QString();
     int nNoise = 0;
     if (withNoise)
         for (int id : { 1, 0 })
-            if (doc->clusterHasMembers(id)) { clusters.prepend(id); ++nNoise; }
+            if (doc->clusterHasMembers(id) && (!childView || scopeParents.contains(id))) { clusters.prepend(id); ++nNoise; }
     if (clusters.isEmpty()) {
         QMessageBox::information(this, tr("Realign"),
-            tr("No clusters with id > 1 found in the current document."));
+            !childView ? tr("No clusters with id > 1 found in the current document.")
+            : scopeParents.isEmpty()
+                ? tr("In the child view Realign takes the children of the parents selected in the "
+                     "cluster palette.  Select a parent first.")
+                : tr("Parent(s) %1: no children that Realign takes.  The noise and artifact "
+                     "clusters are aligned only with Preferences > Realignment > "
+                     "\"Also align the noise and artifact clusters\" on.").arg(scopeNames));
         return;
     }
 
@@ -755,13 +812,20 @@ void KlustersApp::slotPcaAlignAllClusters()
     // Confirm — this commits a pending change to every cluster.  No per-cluster
     // review dialog is shown during the batch, so we want the user to opt in
     // up front rather than discover the commit mid-flight.
-    const QString question = tr(
-        "Realign %1 cluster(s) with the Realign Spikes settings (%2)?\n\n"
+    const QString what = !childView
+        ? tr("Realign %1 cluster(s) with the Realign Spikes settings (%2)?")
+              .arg(clusters.size()).arg(realignBatchArgs)
+        : (parentsFromShown
+               ? tr("Realign the %1 child cluster(s) of the parent(s) of the children shown (%2) "
+                    "with the Realign Spikes settings (%3)?")
+               : tr("Realign the %1 child cluster(s) of the selected parent(s) (%2) "
+                    "with the Realign Spikes settings (%3)?"))
+              .arg(clusters.size()).arg(scopeNames, realignBatchArgs);
+    const QString question = what + tr(
+        "\n\n"
         "Each cluster's result is auto-accepted as a pending change. "
         "Save the document to commit or close without saving to discard "
         "the batch.  Edit > Cancel Running Job (Ctrl+.) stops it after the cluster in progress.")
-        .arg(clusters.size())
-        .arg(realignBatchArgs)
         + (nNoise > 0 ? tr("\n\nThe noise and artifact clusters (%1 of them) are aligned spike by spike "
                            "on each spike's largest channels (%2).").arg(nNoise).arg(noiseArgs)
                       : QString());

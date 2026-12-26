@@ -75,6 +75,10 @@ the *Time chunks* preference reaches the command line; needs `KiloKlustaKwik_cpu
 build tree's -- and skips without it)),
 `test_supersampled_on_demand.py` (a `_U` space is not held in memory after its build or at open in
 super-sample mode, the session stays in the `.clu`'s space; it is held once shown and stays held),
+`test_child_view_realign_batch.py` (Clusters > Realign in the child view -- the `alignAll` step, which
+reports its question and the number of clusters the batch took -- takes the children of the parents
+selected in the parent palette and no other child; with none selected, the parents of the children
+shown; the noise cluster only when it is among them; the parent view takes every parent, as before),
 `test_child_ids.py` (the numbering of children, disjoint from the parents': an old-numbering `.clc`
 converted on load and written on Save, the names kept through parent renumbering, sorting, merging,
 child merging, promotion, Flatten, undo and a parent split -- the `hierarchy` step),

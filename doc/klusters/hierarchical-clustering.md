@@ -164,6 +164,16 @@ fiber as well as the atom. It used to select the atom's *number* in the fiber
 palette, which picked whichever fiber carried it and moved the views and the
 focus up to the fiber layer.
 
+**Realigning the atoms of the selected fibers.** *Clusters → Realign*
+(`Shift+P`) with the child view showing realigns every atom of the fibers
+selected in the fiber palette, each against its own template, and no atom of
+another fiber. Its question names the fibers and the number of atoms. With no
+fiber selected in the palette it takes the fibers of the atoms shown. The
+noise and artifact clusters are taken only when they are among the selected
+fibers and the preference that aligns them is on. The view stays on the atoms
+it showed. Before 2026-12-26 it took every atom of every fiber of the session.
+With the fiber view showing it takes every fiber, as before.
+
 **Leaving the children by clicking a fiber.** With atoms selected in the child
 palette, clicking a fiber in the fiber palette -- the same fiber or another --
 is the user leaving the atoms: the child view exits (the curation matrices

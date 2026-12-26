@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-26 | [Klusters: Clusters > Realign in the child view takes the children of the selected parents](#2026-12-26--klusters-clusters--realign-in-the-child-view-takes-the-children-of-the-selected-parents) |
 | 2026-12-26 | [process_subtractspikes --sub-record: the strip writes the record of what it subtracted](#2026-12-26--process_subtractspikes---sub-record-the-strip-writes-the-record-of-what-it-subtracted) |
 | 2026-12-26 | [A record of what a strip subtracted: the .sub file and ndm_subrecord.py](#2026-12-26--a-record-of-what-a-strip-subtracted-the-sub-file-and-ndm_subrecordpy) |
 | 2026-12-25 | [Pipeline preset cluster-morpho: a last pass takes out what the rounds left](#2026-12-25--pipeline-preset-cluster-morpho-a-last-pass-takes-out-what-the-rounds-left) |
@@ -755,6 +756,28 @@ Each entry is folded — click **Details** to expand it. Newest first.
   Windows' *Update* runs `git submodule update --init` after `git pull`.
 - **Changed:** ruff and test_docs leave `external/` alone.
 - **Tests:** test_cli_lexicon (cli-lexicon 0.7.0 from the submodule: no error), test_docs, lint.sh.
+
+## 2026-12-26 — Klusters: Clusters > Realign in the child view takes the children of the selected parents
+
+- **Was:** in the child view, Clusters → Realign (`Shift+P`) took every child of every parent of the session,
+  whatever was selected. With one parent's children on the screen, the whole session was realigned.
+- **Now:** it takes the children of the parents selected in the cluster palette, and no other child. Its
+  question names those parents and the number of children. With no parent selected in the palette it takes the
+  parents of the children shown. The noise and artifact clusters are taken in the child view only when they are
+  among the selected parents (and the preference that aligns them is on). When the selected parents have no
+  child to take, a box says so and nothing starts. The parent view takes every parent, as before.
+- The command's tool tip says the same (`commands.golden.json`: that one line, in both states).
+- **Self-test harness:** the `alignAll` step reports the question and how many clusters the batch took. It also
+  closes a box that asks nothing; such a box used to stay open, because it is open inside the step, where the
+  tick that closes boxes waits.
+- **Tests:** `test_child_view_realign_batch.py` (new, 15 checks), on the session of `test_child_ids.py` (four
+  parents, six children, every spike off by up to 2 samples): the child view of one parent; two parents
+  selected; no parent selected; the noise cluster among the selected parents and not, with the preference on
+  and off; CONTROL: the parent view takes all four parents. Which clusters were realigned is read from the
+  saved spike times. NEGATIVE CONTROL: on Klusters built before the change, with the harness's report, 11 of
+  the 15 checks fail (the spikes of every parent move) and the parent view's pass.
+- **Docs:** `doc/klusters/README.md` (Spike realignment; The noise and artifact clusters),
+  `doc/klusters/hierarchical-clustering.md`, the self-tests' README.
 
 ## 2026-12-26 — process_subtractspikes --sub-record: the strip writes the record of what it subtracted
 

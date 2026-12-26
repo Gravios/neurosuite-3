@@ -73,7 +73,8 @@
  *                                        and the parents' "sizes" afterwards
  *        {"undo": true} / {"redo": true} Edit > Undo / Redo; report the steps left each way and the status line
  *        {"undoState": true}             the steps Undo and Redo can take now
- *        {"alignAll": true}              Clusters > Realign, confirmed
+ *        {"alignAll": true}              Clusters > Realign, confirmed; reports its question and
+ *                                        how many clusters the batch took
  *        {"featureDrag": {...}}          a press-drag-release on the active cluster view with real mouse
  *                                        events: "at": [x, y] (fractions of the view), "button": "right" |
  *                                        "left", "ctrl": bool, "moves": [[dx, dy], ...] (pixels from the
@@ -162,6 +163,7 @@
 #include "input/chord.h"
 
 #include <cmath>
+#include <memory>
 #include <vector>
 #include <QApplication>
 #include <QFile>
@@ -1838,13 +1840,26 @@ bool KlustersApp::selfTestRunStep(const QJsonObject& step, QJsonObject& result)
         return true;
     }
     if (step.contains(QStringLiteral("alignAll"))) {
-        // {"alignAll": true}: Clusters > Realign, its question answered yes.
-        QTimer::singleShot(0, this, []() {
-            if (auto* box = qobject_cast<QMessageBox*>(QApplication::activeModalWidget()))
+        // {"alignAll": true}: Clusters > Realign, its question answered yes.  Reports the
+        // question (the box's text) and how many clusters the batch took.  A box that asks
+        // nothing (the command found no cluster to take) is closed, its text reported the
+        // same way: the box is open inside this step, where the tick that closes boxes waits.
+        // (The text is kept outside the step's result: the timer can fire after the step
+        // has returned, when the command opened no box.)
+        const auto question = std::make_shared<QString>();
+        QTimer::singleShot(0, this, [question]() {
+            if (auto* box = qobject_cast<QMessageBox*>(QApplication::activeModalWidget())) {
+                *question = box->text();
                 if (QAbstractButton* yes = box->button(QMessageBox::Yes)) yes->click();
+                else if (QAbstractButton* ok = box->button(QMessageBox::Ok)) ok->click();
+                else box->reject();
+            }
         });
         slotPcaAlignAllClusters();
-        result.insert(QStringLiteral("started"), realignRunning || realignBatchActive);
+        const bool started = realignRunning || realignBatchActive;
+        result.insert(QStringLiteral("started"), started);
+        result.insert(QStringLiteral("question"), *question);
+        if (started) result.insert(QStringLiteral("clusters"), realignBatchTotal);
         return true;
     }
     if (step.contains(QStringLiteral("purge"))) {

@@ -2391,8 +2391,13 @@ settings (including the Parameters toolbar's top-channels box and the
 post-alignment mode), over every cluster except 0 and 1 of the layer shown
 (those too, spike by spike, with the preference described in
 [The noise and artifact clusters](#the-noise-and-artifact-clusters)):
-the parents in the parent view, and in the child view every child of every
-parent, each aligned to its own template (the view stays on the children). Before 2026-10-21 it
+the parents in the parent view, and in the child view the children of the
+parents selected in the cluster palette, each aligned to its own template (the
+view stays on the children; before 2026-12-26 it took every child of every
+parent, whatever was selected). Its question names those parents and the
+number of children. With no parent selected in the palette it takes the
+parents of the children shown. The noise and artifact clusters are taken in
+the child view only when they are among the selected parents. Before 2026-10-21 it
 always added the PCA refine pass whatever the mode, so its results differed
 from Realign Spikes'; choose the PCA refine as the post-alignment mode to get
 that behavior.
@@ -2440,7 +2445,9 @@ peak**:
 
 **Spikes → Realign Spikes** aligns cluster 0 or 1 this way when no other
 cluster is shown; **Clusters → Realign** aligns them first, then the other
-clusters with their usual settings (its question says so). The threshold,
+clusters with their usual settings (its question says so); in the child view
+it takes them only when they are among the parents selected in the cluster
+palette. The threshold,
 passes, correlation window, post-alignment mode and the toolbar's
 top-channels box do not apply to them. The automatic realign after an edit
 never touches them. Argument form: `--align-peak --topchannels N`. With the
