@@ -37,9 +37,22 @@ with (`filter`, `inputExtension`, `nChannels`, `samplingRate` and the filter's o
 `.fil`, so [`ndm_lineage refil`](ndm_lineage.md#commands) can make the same `.fil` again,
 and a program can [filter the recording while it reads](../formats/dat.md#without-a-fil).
 
-`--settings-only` writes `SESSION.fil.params` and no `.fil`. A `.fil.params` that is
-there keeps its settings; one from before 2026-12-26 gets the `nChannels` and
-`samplingRate` it does not have. For the `median` filter it is an error.
+`--settings-only` writes `SESSION.fil.params` and no `.fil`. For the `median` filter it
+is an error. One from before 2026-12-26 gets the `nChannels` and `samplingRate` it does
+not have.
+
+**The settings are the pipeline's.** In a run of [`ndm_start`](ndm_start.md) they are the
+node's. Typed by hand, `ndm_hipass` takes them from the filter node that runs on this
+[signal base](ndm_lineage.md) in the session's pipeline file
+(`SESSION.ndm.default.pipeline`, or `$NDM_PIPELINE`), and says which node. What the node
+leaves open is the session file's, as in a run; so is everything when there is no pipeline
+file, or no filter node for this base and the others differ.
+
+- `--settings-only` on a `.fil.params` that differs from the pipeline sets it to the
+  pipeline's and prints what changed. The `recording` and `subtract` lines stay.
+- While there is a `.fil`, its `.fil.params` stay what it was made with, and a difference
+  is only said.
+- The pipeline file is only read. Edits in ndmanager count once you have saved them there.
 
 ### Description
 

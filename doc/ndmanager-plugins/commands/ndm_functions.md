@@ -122,6 +122,8 @@ reads the same settings as the main sort.
 | `ndm_input_extension default [override]` | `$inputExtension` from `override`, else the `inputExtension` parameter, else `default`; leading dots removed. `$NDM_INPUT_EXPLICIT=1` when the value was given rather than defaulted |
 | `ndm_input_missing` | Like `inputs_missing "$session.$param_ext" "$session.$inputExtension"`, except that an explicitly given input that does not exist **exits 1** with an error instead of returning 0 for a skip; a `.fil` may also be [read from the recording](../formats/dat.md#without-a-fil) |
 | `ndm_fil_from_recording session` | Returns 0 when there is no `SESSION.fil` but its settings (`SESSION.fil.params`) and the recording they name: the programs filter it while they read. Without the settings it says how to get them |
+| `ndm_pipeline_fil_settings session file` | Writes the filter settings the pipeline gives this base to `file`; returns 1 when it sets none |
+| `ndm_sync_fil_settings session` | Compares `SESSION.fil.params` with them: in a run sets it, typed by hand warns |
 | `ndm_complete_fil_params session` | Adds `nChannels` and `samplingRate` to a `SESSION.fil.params` that has none; its settings are left as they are |
 | `ndm_parse_method "$@"` | `$NDM_METHOD` from `--method M` / `--method=M`; the other arguments in `$NDM_ARGS` |
 | `ndm_method_list VALUE` | The method tokens of `VALUE` (`a`, `a,b`, `a, b`, `[a, b]` or the reader's `['a', 'b']`), one per line, in order, each once |

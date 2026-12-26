@@ -409,7 +409,7 @@ def refil(base, keep_dat=False, dry_run=False, out=sys.stdout):
             raise LineageError(f"{name}.fil was filtered from .{ext}, not .dat: make it again by hand")
     else:
         out.write(f"warning: no {name}.fil.params (a .fil made before ndm_hipass wrote it): the filter "
-                  f"settings are the session's parameter file's, which may not be the ones the .fil had\n")
+                  f"settings are the pipeline's or the session's parameter file's, which may not be the ones the .fil had\n")
     made = not os.path.exists(dat)
     import shutil
     # ndm_hipass beside this script (the same installation), else on PATH; run with bash, as

@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-26 | [The filter settings in .fil.params are the pipeline's](#2026-12-26--the-filter-settings-in-filparams-are-the-pipelines) |
 | 2026-12-26 | [A recording is filtered less its strip records while it is read](#2026-12-26--a-recording-is-filtered-less-its-strip-records-while-it-is-read) |
 | 2026-12-26 | [Spike detection, extraction and alignment run without a .fil](#2026-12-26--spike-detection-extraction-and-alignment-run-without-a-fil) |
 | 2026-12-26 | [A filtered recording can be read without its .fil: openSignal](#2026-12-26--a-filtered-recording-can-be-read-without-its-fil-opensignal) |
@@ -761,6 +762,23 @@ Each entry is folded — click **Details** to expand it. Newest first.
   Windows' *Update* runs `git submodule update --init` after `git pull`.
 - **Changed:** ruff and test_docs leave `external/` alone.
 - **Tests:** test_cli_lexicon (cli-lexicon 0.7.0 from the submodule: no error), test_docs, lint.sh.
+
+## 2026-12-26 — The filter settings in .fil.params are the pipeline's
+
+- **Was:** `ndm_hipass` typed by hand took its settings from the session file, whatever the filter node of the
+  pipeline said (420 Hz in the shipped presets, 800 Hz in the session template). `--settings-only` kept the
+  settings of a `.fil.params` that was there, also after the pipeline had changed.
+- **Now:** both take the settings of the filter node that runs on this signal base in the session's pipeline
+  file, rounds and per-round values included, and say which node. What the node leaves open, and a session
+  without a pipeline file, takes the session file's.
+- `--settings-only` sets a differing `.fil.params` to the pipeline's and prints each change. While there is a
+  `.fil`, its `.fil.params` stay what it was made with.
+- With no `.fil`, a spike step in a run sets `.fil.params` to its filter node's before it reads. Typed by hand
+  it reads with what is there and warns when the pipeline has other settings.
+- The pipeline file is only read, never written.
+- **New:** `ndm_pipeline.py params TYPE SESSION [LINEAGE]`: what the pipeline gives a step on a base.
+- **Tests:** `test_fil_settings_pipeline.sh` (new, 13 checks).
+- **Docs:** `commands/signal-processing.md`, `formats/dat.md`, `ndm_functions.md`, `ndm_lineage.md`.
 
 ## 2026-12-26 — A recording is filtered less its strip records while it is read
 

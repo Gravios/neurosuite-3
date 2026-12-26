@@ -103,6 +103,9 @@ filtered block by block while they are read. Nothing is written.
 - The values are those of a `.fil` made on the CPU, sample for sample. In single
   precision (`precision: single`, or a `.fil` made on a GPU) a few values per ten
   thousand differ by one count.
+- **The settings follow the [pipeline](../commands/signal-processing.md).** A step in a run
+  sets a differing `.fil.params` to its filter node's before it reads. A step typed by hand
+  reads with the settings that are there and warns when the pipeline has others.
 - **It costs time.** Each pass over the signal filters the recording again: 250 MB in
   1.3 s on two cores, as long as `process_butterworth` takes for the file. A
   detection makes two passes (the search and the waveforms; three with the raw arm)

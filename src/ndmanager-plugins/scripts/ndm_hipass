@@ -19,8 +19,13 @@
 #//   With .fil.params and the recording beside it a .fil is not needed: the
 #//   programs that read it filter the recording while they read
 #//   (core/signalfile.hpp).  --settings-only writes .fil.params and no .fil.
-#//   A .fil.params that is there keeps its settings, and gets the nChannels
-#//   and samplingRate that one from before 2026-12-26 does not have.
+#//   While there is a .fil, its .fil.params is what it was made with and stays.
+#//
+#//   The settings are the pipeline's: run by ndm_start, the node's; typed by
+#//   hand, those of the filter node for this base in the session's pipeline
+#//   file ($NDM_PIPELINE, else default), which is only read.  What the node
+#//   leaves open, and a session without such a node, takes the session's
+#//   parameter file, as every step does.
 #//
 #//   copyright       (C) 2007-2010 by Michaël Zugaro
 #//   email           michael.zugaro@college-de-france.fr
@@ -67,20 +72,44 @@ write_fil_params()
 		printf 'nChannels\t%s\n' "$nChannels"
 		printf 'samplingRate\t%s\n' "$samplingRate"
 		while [ $# -ge 2 ]; do printf '%s\t%s\n' "$1" "$2"; shift 2; done
+		if [ -n "$oldParams" ]; then printf '%s\n' "$oldParams"; fi
 	} > "$session.fil.params.partial" && mv -f "$session.fil.params.partial" "$session.fil.params"
 }
 
 # Check input and output files
-if [ -n "$settingsOnly" ]; then
-	if [ -f "$session.fil.params" ]; then
+[ -n "$settingsOnly" ] || { outputs_exist $session.fil && exit $OUTPUTS_EXIST; }
+
+# The pipeline's settings, also when typed by hand (read_script_parameter takes
+# them from NDM_NODE_PARAMS)
+nodeSettings=$(mktemp) || exit $GENERAL_ERROR
+trap 'rm -f "$nodeSettings"' EXIT
+fromPipeline=
+ndm_pipeline_fil_settings "$session" "$nodeSettings"
+case $? in
+	0) fromPipeline=$NDM_FIL_SOURCE
+	   export NDM_NODE_PARAMS=$nodeSettings
+	   echo_info " Settings                   : $fromPipeline"
+	   ndm_input_extension dat ;;
+	1) [ -n "$NDM_FIL_SOURCE" ] && echo_warning "$NDM_FIL_SOURCE: the filter settings of the session's parameter file are used" ;;
+	*) exit $GENERAL_ERROR ;;
+esac
+
+oldParams=
+if [ -n "$settingsOnly" ] && [ -f "$session.fil.params" ]; then
+	changes=
+	[ -n "$fromPipeline" ] && changes=$(ndm_fil_settings_changes "$session" "$nodeSettings" | tr '\n' ',' | sed 's/,$//; s/,/, /g')
+	if [ -z "$changes" ] || [ -f "$session.fil" ]; then
 		ndm_complete_fil_params "$session" || exit $GENERAL_ERROR
-		echo_info "$session.fil.params is there; its settings are kept"
+		if [ -z "$changes" ]; then echo_info "$session.fil.params is there; its settings are kept"
+		else echo_warning "$session.fil was made with other settings than the pipeline's ($changes): it and its .fil.params are kept; without the .fil, --settings-only takes the pipeline's"
+		fi
 		exit $NO_ERROR
 	fi
-else
-	outputs_exist $session.fil && exit $OUTPUTS_EXIST
+	echo_info " Changed in .fil.params     : $changes"
+	oldParams=$(grep -e '^recording	' -e '^subtract	' "$session.fil.params")   # what is filtered stays
 fi
-ndm_input_missing && exit $INPUTS_MISSING
+if [ -n "$settingsOnly" ] && [ -n "$oldParams" ]; then inputs_missing "$session.$param_ext" && exit $INPUTS_MISSING
+else ndm_input_missing && exit $INPUTS_MISSING; fi
 
 filter=$(read_script_parameter $session filter)
 filter=${filter:-butterworth}

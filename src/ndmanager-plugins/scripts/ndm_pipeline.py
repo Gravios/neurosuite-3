@@ -54,6 +54,12 @@ designer refuses cycles); a loop is the only repetition.
       key, type, round, base, params file, deps (comma-separated), loop,
       digest (step_digest: what the step does; ndm_start re-runs a step done
       before when it changed), chain digest (chain_digests)
+  ndm_pipeline.py params TYPE SESSION [LINEAGE]   what the session's pipeline file
+      gives the step TYPE on the signal base SESSION-LINEAGE (without one: the
+      session itself), for a step that is not run by ndm_start: "program: TYPE", then "<name><TAB><value>" per
+      line, then "node<TAB><key><TAB><file>" on stderr (step_settings).  Exit 3
+      when there is no pipeline file, or no such step in it for this base.
+      The pipeline file is only read, never written.
   ndm_pipeline.py status [--pipeline NAME] [--short | --json] [SESSION [DIR ...]]
       where the run is, from the plan and the run's .state and .gates files
       (`ndm status`; see STATUS_HELP)
@@ -473,6 +479,63 @@ def emit(steps, outdir, out=sys.stdout):
         out.write("\t".join([st["key"], st["type"], str(st["round"]), st["base"] or "-", pf,
                               ",".join(st["deps"]) or "-", st["loop"] or "-", step_digest(st),
                               chain[st["key"]]]) + "\n")
+
+
+def pipeline_file(root, name=None):
+    """The pipeline file of the session <root> (<dir>/<session>): beside the
+    parameter file, which is beside the session directory or in it, as ndm_start
+    looks for it.  NAME: $NDM_PIPELINE, or default.  None when there is none."""
+    name = name or os.environ.get("NDM_PIPELINE") or "default"
+    d, s = os.path.split(os.path.abspath(root))
+    for home in ([os.path.dirname(d)] if os.path.basename(d) == s else []) + [d]:
+        f = os.path.join(home, f"{s}.ndm.{name}.pipeline")
+        if os.path.isfile(f):
+            return f
+    return None
+
+
+def step_settings(steps, typ, lineage):
+    """(key, [[name, value], ...]) of the last step TYP the plan runs on the base
+    with this lineage ("" = the session itself).  When the plan has none there,
+    the parameters all steps TYP agree on -- a base the plan does not reach is
+    given what every other base gets -- or None when they differ or there is no
+    such step.  Values that are not set (empty) are left out."""
+    of = [st for st in steps if st["type"] == typ]
+    here = [st for st in of if st["base"] == (lineage or "-")]
+    given = [[[n, v] for n, v in st["params"] if v != ""] for st in of]
+    if here:
+        return here[-1]["key"], given[of.index(here[-1])]
+    if of and all(sorted(g) == sorted(given[0]) for g in given[1:]):
+        return of[-1]["key"], given[-1]
+    return None
+
+
+def params_main(argv):
+    if len(argv) not in (2, 3):
+        sys.stderr.write("usage: ndm_pipeline.py params TYPE SESSION [LINEAGE]\n")
+        return 2
+    typ, root = argv[:2]
+    f = pipeline_file(root)
+    if f is None:
+        return 3
+    import yaml
+    try:
+        steps = plan(*load(f))
+        found = step_settings(steps, typ, argv[2] if len(argv) == 3 else "")
+    except (PipelineError, OSError, yaml.YAMLError) as exc:
+        sys.stderr.write(f"{f}: {exc}\n")
+        return 1
+    if found is None:
+        if any(st["type"] == typ for st in steps):
+            sys.stderr.write(f"the {typ} nodes of {os.path.basename(f)} differ, and none runs on "
+                             f"{'-'.join([os.path.basename(root)] + argv[2:])}\n")
+        return 3
+    key, params = found
+    sys.stdout.write(f"program: {typ}\n")
+    for n, v in params:
+        sys.stdout.write(f"{n}\t{v.replace(chr(10), ' ').replace(chr(9), ' ')}\n")
+    sys.stderr.write(f"node\t{key}\t{f}\n")
+    return 0
 
 
 # ── status: where a run is ────────────────────────────────────────────────────
@@ -941,6 +1004,8 @@ under it.  Nothing is changed by this command.
 def main(argv):
     if argv and argv[0] == "status":
         return status_main(argv[1:])
+    if argv and argv[0] == "params":
+        return params_main(argv[1:])
     if len(argv) < 2 or argv[0] not in ("plan", "check", "emit"):
         sys.stdout.write(__doc__)
         return 2

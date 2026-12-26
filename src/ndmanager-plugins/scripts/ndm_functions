@@ -528,6 +528,78 @@ ndm_complete_fil_params()
 	} > "$params.partial" && mv -f "$params.partial" "$params"
 }
 
+# The filter settings the pipeline gives the signal base $1, written to the file
+# $2 as a node parameter file of ndm_hipass.  In a run of ndm_start: this step's
+# own node, or the filter node before it.  For a step typed by hand: the filter
+# node of the session's pipeline file, for this base (ndm_pipeline.py params).
+# The pipeline file is only read.  Sets NDM_FIL_SOURCE, where they are from.
+# Returns 1 when the pipeline sets none (NDM_FIL_SOURCE: why, when it has filter
+# nodes and they differ), 2 when its file cannot be read.
+#  usage: ndm_pipeline_fil_settings session file
+ndm_pipeline_fil_settings()
+{
+	local lineage err status
+	NDM_FIL_SOURCE=
+	if [ -n "${NDM_NODE_PARAMS:-}" ] && [ -f "$NDM_NODE_PARAMS" ]; then
+		if [ "$(head -n 1 "$NDM_NODE_PARAMS")" = "program: ndm_hipass" ]; then
+			cat "$NDM_NODE_PARAMS" > "$2"
+			NDM_FIL_SOURCE="the pipeline node"
+			return 0
+		fi
+		[ -s "${NDM_UPSTREAM_PARAMS:-}" ] || return 1
+		awk '/^program: / { on = ($0 == "program: ndm_hipass") } on' "$NDM_UPSTREAM_PARAMS" > "$2"
+		NDM_FIL_SOURCE="the filter node before ${NDM_NODE:-this step}"
+		[ -s "$2" ]
+		return
+	fi
+	lineage=$(ndm_lineage parse "$1" 2>/dev/null | sed 's/^.*\///') ; lineage=${lineage#* }
+	case "$1" in *-"${lineage// /}") lineage=${lineage// /} ;; *) lineage= ;; esac
+	err=$(python3 "$(dirname "${BASH_SOURCE[0]}")/ndm_pipeline.py" params ndm_hipass "${1%${lineage:+-$lineage}}" $lineage 2>&1 >"$2"); status=$?
+	case $status in
+		0) NDM_FIL_SOURCE=$(printf '%s' "$err" | awk -F'\t' '$1 == "node" { n = split($3, f, "/"); print "node " $2 " of " f[n] }')
+		   return 0 ;;
+		3) NDM_FIL_SOURCE=$err                  # why there is none, when the file has filter nodes
+		   return 1 ;;
+		*) echo_error "the filter settings of the session's pipeline cannot be read: $err"; return 2 ;;
+	esac
+}
+
+# What the settings in the file $2 (ndm_pipeline_fil_settings) change in
+# $1.fil.params: "name old -> new", one per line; nothing when they agree.
+#  usage: ndm_fil_settings_changes session file
+ndm_fil_settings_changes()
+{
+	awk -F'\t' '
+		BEGIN { split("filter butterworth inputExtension dat highPassHz 800 lowPassHz 0 order 3 precision auto", d, " ")
+		        for (i = 1; i < 13; i += 2) { name[++n] = d[i]; is[d[i]] = d[i + 1] } }
+		NR == FNR { if (FNR > 1) is[$1] = $2; next }
+		FNR > 1 && $2 != "" { want[$1] = $2 }
+		END { for (i = 1; i <= n; ++i) { k = name[i]
+		        if (!(k in want) || (k == "inputExtension" && ("recording" in is))) continue
+		        if (k ~ /Hz$|^order$/ ? want[k] + 0 != is[k] + 0 : want[k] != is[k]) print k " " is[k] " -> " want[k] } }
+	' "$1.fil.params" "$2"
+}
+
+# $1.fil.params against the pipeline, before the recording is filtered with them:
+# in a run they are set to the pipeline's; typed by hand, a difference is said.
+#  usage: ndm_sync_fil_settings session
+ndm_sync_fil_settings()
+{
+	local file changes status=0
+	file=$(mktemp) || return 1
+	if ndm_pipeline_fil_settings "$1" "$file"; then
+		changes=$(ndm_fil_settings_changes "$1" "$file")
+		if [ -n "$changes" ] && [ -n "${NDM_NODE:-}" ]; then
+			NDM_NODE_PARAMS=$file bash "$(dirname "${BASH_SOURCE[0]}")/ndm_hipass" --settings-only "$1" || status=1
+		elif [ -n "$changes" ]; then
+			echo_warning "$1.fil.params is not what the pipeline sets ($NDM_FIL_SOURCE): $(echo "$changes" | tr '\n' ',' | sed 's/,$//; s/,/, /g')"
+			echo_warning "  the recording is filtered with $1.fil.params; ndm_hipass --settings-only $1 takes the pipeline's"
+		fi
+	fi
+	rm -f "$file"
+	return $status
+}
+
 # Whether $1.fil is read from the recording: there is no $1.fil, but the
 # settings of one ($1.fil.params, ndm_hipass) and the recording they name.  The
 # programs then filter it while they read (core/signalfile.hpp).
@@ -545,7 +617,7 @@ ndm_fil_from_recording()
 			*)  recording=$(dirname "$1")/$recording ;;
 		esac
 		[ -f "$recording" ] || return 1
-		ndm_complete_fil_params "$1"
+		ndm_sync_fil_settings "$1" && ndm_complete_fil_params "$1"
 	elif [ -f "$1.dat" ]; then
 		echo_info "No $1.fil: ndm_hipass makes it; with ndm_hipass --settings-only the next steps filter $1.dat while they read it"
 		return 1
