@@ -67,6 +67,7 @@ else()
     endif()
 endif()
 target_compile_features(process_spikegrouper PRIVATE cxx_std_20)
+target_link_libraries(process_spikegrouper PRIVATE Neurosuite::core)   # signalfile: a recording without its .fil
 if(_sg_cpu_only)
     # The SYCL path against the host stand-in, for the tests (NdmSyclHost.cmake).
     ndm_sycl_host_twin(process_spikegrouper process_spikegrouper_sycl.cpp)

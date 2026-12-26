@@ -44,6 +44,7 @@
 #include <neurosuite/core/fileops.hpp>
 #include <cmath>
 #include <neurosuite/core/fileio64.hpp>
+#include <neurosuite/core/signalfile.hpp>
 #include <cstdlib>
 #include <cstring>
 #include <neurosuite/core/strsep.hpp>
@@ -207,7 +208,7 @@ int main(int argc,char *argv[]) {
 
 	parseArgs(argc, argv, arguments); // get arguments
 	buffer_size *= arguments.totalChannelNumber; // increase buffer size
-	inputFile = fopen(arguments.inputFileName,"rb");
+	inputFile = neurosuite::core::openSignal(arguments.inputFileName);
 
 	if ( verbose ) {
 		cout << endl;
@@ -1088,7 +1089,7 @@ int main(int argc,char *argv[]) {
 		// Discard buffer for skipping gaps — reuse frameBuf-sized chunks.
 		const size_t discardChunk = (size_t)rawLen * sizeof(short);
 
-		FILE *seqFile = fopen(arguments.inputFileName, "rb");
+		FILE *seqFile = neurosuite::core::openSignal(arguments.inputFileName);
 		if(!seqFile) {
 			fprintf(stderr, "error: cannot open '%s' for sequential read\n",
 			        arguments.inputFileName);

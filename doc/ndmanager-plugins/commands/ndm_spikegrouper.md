@@ -6,7 +6,8 @@
 ndm_spikegrouper [session.yaml]
 ```
 
-**Input:** `session.fil`; `acquisitionSystem`, `anatomicalDescription` and
+**Input:** `session.fil` (without one, [the recording, filtered while it is
+read](../formats/dat.md#without-a-fil)); `acquisitionSystem`, `anatomicalDescription` and
 `spikeDetection` groups from the session YAML
 
 **Output:** the session YAML, with `spikeDetection.channelGroups` rewritten

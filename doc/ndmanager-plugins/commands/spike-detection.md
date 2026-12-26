@@ -32,7 +32,8 @@ ndm_extractspikes session.yaml --method standard    # a second waveform variant,
 ndm_detectspikes [session.yaml] [--method M] [--method-order N] [--input-extension EXT] [--group N[,M...]] [--force]
 ```
 
-**Input:** `session.fil` (or `session.<inputExtension>`); acquisition settings
+**Input:** `session.fil` (or `session.<inputExtension>`; without a `.fil`,
+[the recording, filtered while it is read](../formats/dat.md#without-a-fil)); acquisition settings
 and `spikeDetection` groups (`channels`, `nSamples`, `peakSampleIndex`,
 optional `sdiffPairs`) from the session YAML
 
@@ -326,7 +327,8 @@ ndm_extractspikes [session.yaml] --res-file FILE [--group N] [--method M]
 ndm_extractspikes [session.yaml] --all-methods [--check] [--input-extension EXT]
 ```
 
-**Input:** `session.fil` (or `session.<inputExtension>`); the shared
+**Input:** `session.fil` (or `session.<inputExtension>`; without a `.fil`,
+[the recording, filtered while it is read](../formats/dat.md#without-a-fil)); the shared
 `session.res.<m>.N` from `ndm_detectspikes`; `spikeDetection` groups from the
 session YAML
 

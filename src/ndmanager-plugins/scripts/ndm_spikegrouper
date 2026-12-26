@@ -55,7 +55,7 @@ print_header "$session - Discovering optimal spikeDetection groups from .fil"
 check_commands_installed process_spikegrouper
 
 # Check required input files
-inputs_missing $session.fil && exit $INPUTS_MISSING
+ndm_fil_from_recording "$session" || { inputs_missing $session.fil && exit $INPUTS_MISSING; }
 
 # Locate YAML parameter file (required — we will rewrite it)
 yamlfile=$(find_yaml_file "$session")

@@ -48,6 +48,7 @@
 #include <fstream>
 #include <neurosuite/core/fileio64.hpp>
 #include <neurosuite/core/fileops.hpp>
+#include <neurosuite/core/signalfile.hpp>
 #include <neurosuite/core/stagetimer.hpp>
 #include <algorithm>
 #include <vector>
@@ -101,6 +102,7 @@ void help(const char* name) {
 	cout << "usage: " << name << " [options] [input]" << endl;
 	cout << " -f input_file \t input file" << endl;
 	cout << " -s size \t input size in bytes (ex : 32000000)" << endl;
+	cout << " -o offset \t with -f: start at this byte, and read -s bytes (default: the whole file)" << endl;
 	cout << " -n nb \t\t Total number of channels (ex : 10)" << endl;
 	cout << " -c list \t Grouped channel list (e.g. 0,1,2:4,5,7 for 2 groups of 3 channels each)" << endl;
 	cout << " -v \t\t verbose mode" << endl;
@@ -141,13 +143,21 @@ int main(int argc,char *argv[]) {
 	parseArgs(argc, argv, arguments); // Parse command-line
 	// open input & output files
 	if(arguments.isInputFileProvided) {
-		inputFile = fopen(arguments.inputFileName,"rb");
+		inputFile = neurosuite::core::openSignal(arguments.inputFileName);
 		if(inputFile == NULL) {
 			cerr<<"Error when opening Input File "<< arguments.inputFileName <<endl;
 			exit(1);
 		} // if
-		neurosuite::core::fseek64(inputFile, 0, SEEK_END);  // put the position indicator at the end of the stream
-		arguments.inputSize = neurosuite::core::ftell64(inputFile); // value of the position indicator (file size)
+		if(arguments.isOffsetProvided) {
+			// a window of the file: -s bytes from byte -o on
+			if(!arguments.isInputSizeprovided || arguments.offset < 0) {
+				cerr << "Error : -o needs a start of 0 or more, and the size of the window (-s)" << endl;
+				exit(1);
+			}
+		} else {
+			neurosuite::core::fseek64(inputFile, 0, SEEK_END);  // put the position indicator at the end of the stream
+			arguments.inputSize = neurosuite::core::ftell64(inputFile); // value of the position indicator (file size)
+		}
 	} // if
 	if(arguments.isOutputFileProvided) {
 		outputFile = fopen(arguments.outputFileName,"wb");
@@ -205,8 +215,8 @@ int main(int argc,char *argv[]) {
 	size_t gotBytes;
 	auto readTime = std::make_unique<neurosuite::core::StageTimer::Scope>(timer, "read");
 	if(arguments.isInputFileProvided) {
-		if (neurosuite::core::fseek64(inputFile, 0, SEEK_SET) != 0) {   // rewind() would not report it
-			cerr << "error: cannot seek to the start of the input file" << endl;
+		if (neurosuite::core::fseek64(inputFile, arguments.offset, SEEK_SET) != 0) {   // rewind() would not report it
+			cerr << "error: cannot seek to byte " << arguments.offset << " of the input file" << endl;
 			exit(1);
 		}
 		gotBytes = fread(input, 1, wantBytes, inputFile);
@@ -530,6 +540,12 @@ void parseArgs(const int argc, char **argv, arguments &arguments) {
 				arguments.inputFileName = argv[++i];
 				arguments.isInputFileProvided = true;
 				break;
+
+				case 'o': // first byte of the window, with -f
+					if ( i+1 > nOptions ) error(argv[0]);
+					arguments.offset = atoll(argv[++i]);
+					arguments.isOffsetProvided = true;
+					break;
 
 				case 's': // input size
 					if ( i+1 > nOptions ) error(argv[0]);

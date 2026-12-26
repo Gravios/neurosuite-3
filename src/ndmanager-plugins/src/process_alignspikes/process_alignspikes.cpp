@@ -92,6 +92,7 @@
 #include <cstdio>
 #include <neurosuite/core/databank.hpp>
 #include <neurosuite/core/fileio64.hpp>
+#include <neurosuite/core/signalfile.hpp>
 #include <neurosuite/core/fileops.hpp>
 #include <cstdlib>
 #include <cstring>
@@ -183,6 +184,14 @@ static void die(const char* msg)
 {
     fprintf(stderr, "process_alignspikes: %s\n", msg);
     exit(1);
+}
+
+// The .fil, or without one the recording filtered while it is read.
+static FILE* openRecording(const std::string& path)
+{
+    FILE* f = neurosuite::core::openSignal(path);
+    if (!f) exit(1);                                   // openSignal said why
+    return f;
 }
 
 static FILE* xfopen(const char* path, const char* mode)
@@ -795,7 +804,7 @@ int main(int argc, char* argv[])
         }
     } else {
         // Path B (stderiv): read .fil and apply the spatial operator only.
-        FILE* filShift = xfopen(filPath.c_str(), "rb");
+        FILE* filShift = openRecording(filPath);
         neurosuite::core::fseek64(filShift, 0, SEEK_END);
         const std::int64_t filShiftSize = neurosuite::core::ftell64(filShift);
         neurosuite::core::fseek64(filShift, 0, SEEK_SET);
@@ -859,7 +868,7 @@ int main(int argc, char* argv[])
 
     // ── Re-extract shifted spikes from .fil ───────────────────────────────
     if (nToRextract > 0) {
-        FILE* filF = xfopen(filPath.c_str(), "rb");
+        FILE* filF = openRecording(filPath);
 
         // Window geometry and transform, exactly as the extractor cuts them
         // (shared core: neurosuite/core/spike_extract.hpp).

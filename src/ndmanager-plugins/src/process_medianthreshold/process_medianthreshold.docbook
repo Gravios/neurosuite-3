@@ -17,6 +17,9 @@
 				<option>-f</option> <replaceable>input</replaceable>
 			</arg>
 			<arg choice="plain">
+				<option>-o</option> <replaceable>offset</replaceable>
+			</arg>
+			<arg choice="opt">
 				<option>-s</option> <replaceable>size</replaceable>
 			</arg>
 		</group>
@@ -53,6 +56,15 @@
 				<listitem>
 					<para>
 						input file
+					</para>
+				</listitem>
+			</varlistentry>
+			<varlistentry>
+				<term><option>-o</option> <replaceable>offset</replaceable></term>
+				<listitem>
+					<para>
+						first byte to read, with <option>-f</option> and <option>-s</option>: the
+						threshold of a window of the file (by default the whole file is read)
 					</para>
 				</listitem>
 			</varlistentry>

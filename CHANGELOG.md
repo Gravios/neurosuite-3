@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-26 | [Spike detection, extraction and alignment run without a .fil](#2026-12-26--spike-detection-extraction-and-alignment-run-without-a-fil) |
 | 2026-12-26 | [A filtered recording can be read without its .fil: openSignal](#2026-12-26--a-filtered-recording-can-be-read-without-its-fil-opensignal) |
 | 2026-12-26 | [Klusters: T in the child view can be undone, and the curation log has it](#2026-12-26--klusters-t-in-the-child-view-can-be-undone-and-the-curation-log-has-it) |
 | 2026-12-26 | [Klusters: a sort in the child view exchanges the children's ids](#2026-12-26--klusters-a-sort-in-the-child-view-exchanges-the-childrens-ids) |
@@ -759,6 +760,24 @@ Each entry is folded — click **Details** to expand it. Newest first.
   Windows' *Update* runs `git submodule update --init` after `git pull`.
 - **Changed:** ruff and test_docs leave `external/` alone.
 - **Tests:** test_cli_lexicon (cli-lexicon 0.7.0 from the submodule: no error), test_docs, lint.sh.
+
+## 2026-12-26 — Spike detection, extraction and alignment run without a .fil
+
+- `process_extractspikes`, `_sdiff`, `_stderiv`, `process_alignspikes`, `process_medianthreshold` and
+  `process_spikegrouper` open the signal with `openSignal`. With no `SESSION.fil` they filter the recording
+  while they read it, with the settings in `SESSION.fil.params`. While there is a `.fil`, nothing changes.
+- `ndm_detectspikes`, `ndm_extractspikes`, `ndm_alignspikes` and `ndm_spikegrouper` no longer skip a session
+  that has the settings and the recording but no `.fil`. With a `.dat` and no settings they name the way out:
+  `ndm_hipass`, or `ndm_hipass --settings-only`.
+- `process_medianthreshold -o OFFSET`: with `-f` and `-s`, the threshold of a window of the file. The standard
+  detection uses it when there is no `.fil` to pipe the window from.
+- `flatRunMax` in `ndm_extractspikes` compares the raw windows of the `.fil`. Without one it is refused before
+  the extraction.
+- **Cost:** every pass filters the recording again (`formats/dat.md`).
+- Not changed: KiloKlustaKwik, Klusters, `ndm_reextractspikes` and `ndm_estimategeometry` read the `.fil`
+  itself.
+- **Tests:** `test_signal_fallback.py` (new, 17 checks): the steps in three waveform spaces with the `.fil`
+  and without it write the same 25 files, byte for byte; with other settings they do not.
 
 ## 2026-12-26 — A filtered recording can be read without its .fil: openSignal
 

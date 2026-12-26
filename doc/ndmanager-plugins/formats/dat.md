@@ -92,6 +92,9 @@ there is no `SESSION.fil`, a program that opens it with `openSignal()`
 filtered block by block while they are read. Nothing is written.
 
 - **A `.fil` that is there is always used**, whatever is beside it.
+- **Who does:** the programs behind `ndm_detectspikes`, `ndm_extractspikes`, `ndm_alignspikes` and
+  `ndm_spikegrouper`. KiloKlustaKwik, Klusters, fiber-kit, `ndm_reextractspikes` and
+  `ndm_estimategeometry` read the `.fil` itself, and `flatRunMax` in `ndm_extractspikes` needs it.
 - It needs `SESSION.fil.params` and the recording it names
   (`SESSION.<inputExtension>`, default `.dat`).
   [`ndm_hipass`](../commands/signal-processing.md) writes the settings with the
@@ -101,7 +104,11 @@ filtered block by block while they are read. Nothing is written.
   precision (`precision: single`, or a `.fil` made on a GPU) a few values per ten
   thousand differ by one count.
 - **It costs time.** Each pass over the signal filters the recording again: 250 MB in
-  1.3 s on two cores, as long as `process_butterworth` takes for the file.
+  1.3 s on two cores, as long as `process_butterworth` takes for the file. A
+  detection makes two passes (the search and the waveforms; three with the raw arm)
+  and reads its noise window. An extraction makes up to one per spike group, and one more
+  for the group's noise statistics. For several steps on one recording the `.fil` is
+  faster.
 - Refused, with the reason: no settings, no recording, the `median` filter, and a
   setting the reader does not know.
 - Linux and macOS. On Windows a `.fil` is needed.

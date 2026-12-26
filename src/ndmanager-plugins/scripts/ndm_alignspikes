@@ -84,7 +84,8 @@ print_header "$session - Spike waveform alignment (pre-PCA)"
 
 check_commands_installed process_alignspikes
 
-inputs_missing "$session.$param_ext" "$session.fil" && exit $INPUTS_MISSING
+inputExtension=fil
+ndm_input_missing && exit $INPUTS_MISSING
 
 # ── Session-level parameters ──────────────────────────────────────────────
 

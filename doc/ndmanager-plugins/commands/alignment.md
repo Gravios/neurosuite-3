@@ -21,7 +21,7 @@ here, `ndm_alignspikes_pca`, was removed on 2026-11-24.
 ndm_alignspikes [session.yaml] [--method M]
 ```
 
-**Input:** `session.fil`, `session.res.<method>.N` (shared spike times, any method tag), `session.spk.<method>.N`
+**Input:** `session.fil` (without one, [the recording, filtered while it is read](../formats/dat.md#without-a-fil)), `session.res.<method>.N` (shared spike times, any method tag), `session.spk.<method>.N`
 
 **Output:** `session.spk.<method>.N` and `session.res.<method>.N` rewritten in place; `session.res.<method>.N.prealign` (original times, first run only); stale `session.fet.<method>.N` / `session.pca.<method>.N` renamed to `*.prealign`
 

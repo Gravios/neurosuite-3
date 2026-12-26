@@ -528,13 +528,39 @@ ndm_complete_fil_params()
 	} > "$params.partial" && mv -f "$params.partial" "$params"
 }
 
+# Whether $1.fil is read from the recording: there is no $1.fil, but the
+# settings of one ($1.fil.params, ndm_hipass) and the recording they name.  The
+# programs then filter it while they read (core/signalfile.hpp).
+#  usage: ndm_fil_from_recording session
+ndm_fil_from_recording()
+{
+	local ext
+	[ -f "$1.fil" ] && return 1
+	if [ -f "$1.fil.params" ]; then
+		ext=$(awk -F'\t' '$1 == "inputExtension" { print $2 }' "$1.fil.params")
+		[ -f "$1.${ext:-dat}" ] || return 1
+		ndm_complete_fil_params "$1"
+	elif [ -f "$1.dat" ]; then
+		echo_info "No $1.fil: ndm_hipass makes it; with ndm_hipass --settings-only the next steps filter $1.dat while they read it"
+		return 1
+	else
+		return 1
+	fi
+}
+
 # Like inputs_missing for the parameter file and $session.$inputExtension,
 # except that an input named explicitly by inputExtension must exist: a
 # missing one stops the step with an error instead of the usual "skipping
-# this step" warning, which is easy to overlook in a pipeline log.
+# this step" warning, which is easy to overlook in a pipeline log.  A .fil may
+# also be read from the recording (ndm_fil_from_recording).
 #  usage: ndm_input_missing && exit $INPUTS_MISSING
 ndm_input_missing()
 {
+	if [ "$inputExtension" = fil ] && ndm_fil_from_recording "$session"
+	then
+		inputs_missing "$session.$param_ext"
+		return
+	fi
 	if [ "$NDM_INPUT_EXPLICIT" = 1 ] && [ ! -f "$session.$inputExtension" ]
 	then
 		echo_error "inputExtension is '$inputExtension' but '$session.$inputExtension' does not exist"
@@ -2552,6 +2578,10 @@ ndm_process_spikes()
 		if [ "$xFilter" = 1 ]; then
 			# before the extraction: the filter runs after it, per group
 			check_python_modules numpy
+			if [ "$xFlatRunMax" -gt 0 ] && [ ! -f "$session.$inputExtension" ]; then
+				echo_error "flatRunMax reads the raw windows from $session.$inputExtension, which does not exist: run ndm_hipass, or set flatRunMax to 0"
+				exit $INPUTS_MISSING
+			fi
 			SPIKEFILTER="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/process_spikefilter.py"
 			[ -f "$SPIKEFILTER" ] || SPIKEFILTER="process_spikefilter.py"
 			xMsg="flat runs > $xFlatRunMax samples"; [ "$xFlatRunMax" -gt 0 ] || xMsg="flat runs off"
@@ -2734,7 +2764,11 @@ ndm_process_spikes()
 				if [ "$mode" = detect ]; then
 					echo_info " Threshold factor           : $thresholdFactor"
 					echo_info " 1. Computing thresholds (process_medianthreshold)"
-					baseline=$(tail -c +$((startInBytes+1)) "$session.$inputExtension" | head -c $durationInBytes | process_medianthreshold -s $durationInBytes -n $nChannels -c $bList)
+					if [ -f "$session.$inputExtension" ]; then
+						baseline=$(tail -c +$((startInBytes+1)) "$session.$inputExtension" | head -c $durationInBytes | process_medianthreshold -s $durationInBytes -n $nChannels -c $bList)
+					else                                     # no .fil: from the recording (core/signalfile.hpp)
+						baseline=$(process_medianthreshold -f "$session.$inputExtension" -o $startInBytes -s $durationInBytes -n $nChannels -c $bList)
+					fi
 					check_command_status process_medianthreshold
 					baseline=$(unset LANG && echo $baseline | awk 'BEGIN{RS=":";FS=","};{for (i=1;i<=NF;i++){printf "%f,",$i*'$thresholdFactor'};printf ":"}' | sed 's/,:/:/g;s/:$//')
 					echo_info "    threshold $baseline"

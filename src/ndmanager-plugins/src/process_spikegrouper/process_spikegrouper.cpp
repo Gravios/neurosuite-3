@@ -70,6 +70,7 @@
 
 #include <neurosuite/core/fileio64.hpp>
 #include <neurosuite/core/fileops.hpp>
+#include <neurosuite/core/signalfile.hpp>
 #include <neurosuite/core/stagetimer.hpp>
 
 #include <algorithm>
@@ -772,8 +773,8 @@ static vector<short> loadFilWindow(const string& path, int nChannels,
                                     int nBits, double windowSec,
                                     double samplingRate, long int& nSamplesOut)
 {
-    FILE* f = fopen(path.c_str(), "rb");
-    if (!f) { perror(path.c_str()); exit(11); }
+    FILE* f = neurosuite::core::openSignal(path);
+    if (!f) exit(11);                                  // openSignal said why
 
     neurosuite::core::fseek64(f, 0, SEEK_END);
     long long fileSize = neurosuite::core::ftell64(f);

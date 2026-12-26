@@ -50,6 +50,7 @@ else()
     message(STATUS "process_medianthreshold: CPU build")
 endif()
 target_compile_features(process_medianthreshold PRIVATE cxx_std_20)
+target_link_libraries(process_medianthreshold PRIVATE Neurosuite::core)   # signalfile: a recording without its .fil
 if(_mt_cpu_only)
     # The SYCL path against the host stand-in, for the tests (NdmSyclHost.cmake).
     ndm_sycl_host_twin(process_medianthreshold process_medianthreshold_sycl.cpp)

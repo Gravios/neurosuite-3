@@ -56,7 +56,7 @@ struct arguments {
 	int totalChannelNumber; // Total number of channels
 	char* channelList;	// List of channels for each group (comma separated integers between 
 							// channel numbers in a group and semicolon separated between two groups)
-	int offset; // Offset at the beginning of the datas
+	long long offset; // -o: first byte of the window in the input file
 
 	bool isInputFileProvided, isOutputFileProvided;
 	bool isInputSizeprovided;

@@ -25,6 +25,7 @@
 #include <neurosuite/core/fileops.hpp>
 #include <neurosuite/core/neurofileio.h>
 #include <neurosuite/core/noise_stats.hpp>
+#include <neurosuite/core/signalfile.hpp>
 #include <neurosuite/core/spike_extract.hpp>
 
 #include <cerrno>
@@ -158,7 +159,7 @@ int reextractFromRes(const Args& args, int** channelList, const int* channelNb_g
                      const NoiseOptions& noise = NoiseOptions{},
                      const SupersampleOptions& ss = SupersampleOptions{})
 {
-    std::FILE* fil = std::fopen(args.inputFileName, "rb");
+    std::FILE* fil = neurosuite::core::openSignal(args.inputFileName);
     if(!fil) {
         std::fprintf(stderr, "[-R] cannot open '%s' for reading: %s\n",
                      args.inputFileName, std::strerror(errno));

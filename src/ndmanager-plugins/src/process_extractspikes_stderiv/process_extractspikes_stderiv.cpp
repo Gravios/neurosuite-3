@@ -37,6 +37,7 @@
 #include <neurosuite/core/fileops.hpp>
 #include <neurosuite/core/stderiv_transform.hpp>   // the one spatial derivative
 #include <neurosuite/core/fileio64.hpp>
+#include <neurosuite/core/signalfile.hpp>
 
 #include <algorithm>
 #include <numeric>
@@ -794,7 +795,7 @@ int main(int argc, char *argv[])
     parseArgs(argc, argv, args);
     buffer_size *= args.totalChannelNumber;
 
-    FILE *inputFile = fopen(args.inputFileName, "rb");
+    FILE *inputFile = neurosuite::core::openSignal(args.inputFileName);
     if(g_super.factor > 1 && !args.useExistingRes) {
         cerr << "error: -X (super-sampling) needs -R." << endl;
         exit(1);
@@ -1606,7 +1607,7 @@ int main(int argc, char *argv[])
         const int rawLen = args.spikeLength * args.totalChannelNumber;
         vector<short> frameBuf(rawLen);
 
-        FILE *seqF = fopen(args.inputFileName, "rb");
+        FILE *seqF = neurosuite::core::openSignal(args.inputFileName);
         if(!seqF) {
             fprintf(stderr,"error: cannot reopen '%s'\n",
                     args.inputFileName); exit(1);
