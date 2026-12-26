@@ -394,6 +394,7 @@
      { "pairFit", "no", "Optional", "subtractionMode = model|knn" },
      { "pairMaxLag", "3", "Optional", "pairFit = yes" },
      { "pairFpr", "1e-3", "Optional", "pairFit = yes" },
+     { "lowPart", "no", "Optional", "subtractionMode = knn" },
      { "naming", "lineage", "Optional" },
      { "round", "", "Optional", "naming = lineage" },
      { "inPlace", "auto", "Optional", "naming = lineage" },

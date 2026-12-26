@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-26 | [ndm_stripdat can take the whole spike out, not only its high-passed part (lowPart)](#2026-12-26--ndm_stripdat-can-take-the-whole-spike-out-not-only-its-high-passed-part-lowpart) |
 | 2026-12-26 | [ndm_drifttracker ends with exit 0](#2026-12-26--ndm_drifttracker-ends-with-exit-0) |
 | 2026-12-26 | [ndm_redetectspikes reads and writes the binary .clu](#2026-12-26--ndm_redetectspikes-reads-and-writes-the-binary-clu) |
 | 2026-12-26 | [The two-round presets subtract with local templates, collisions held out](#2026-12-26--the-two-round-presets-subtract-with-local-templates-collisions-held-out) |
@@ -769,6 +770,21 @@ Each entry is folded — click **Details** to expand it. Newest first.
   Windows' *Update* runs `git submodule update --init` after `git pull`.
 - **Changed:** ruff and test_docs leave `external/` alone.
 - **Tests:** test_cli_lexicon (cli-lexicon 0.7.0 from the submodule: no error), test_docs, lint.sh.
+
+## 2026-12-26 — ndm_stripdat can take the whole spike out, not only its high-passed part (lowPart)
+
+- **Was:** the `.spk` waveforms are high-passed, the recording is not. What a spike has below the filter's edge,
+  and outside the `.spk` window, stayed in the recording, and so in the LFP.
+- **Now**, with `lowPart: yes` (`knn` mode; default `no`): that part is measured on the recording around the spikes a
+  template is made from, less the signal interpolated under them from 10 ms on each side (generalized least squares
+  with the recording's own spectrum, after Zanos, Mineault & Pack 2011), and subtracted with the spike's amplitude.
+  Collided spikes stay held out; an accepted partner (`pairFit`) loses its part too. Without the option the output is
+  byte for byte the one before. `process_subtractspikes --low-part`.
+- **`<outputDat>.low`**: the recording's power per band before and after, and per unit the size of that part, what is
+  left of it on spikes no template was made from, and what chance leaves there.
+- **Measured** on simulated wideband recordings only (3 sets of 8 cells): the share of the spikes' power below 200 Hz
+  that is removed goes from 7-17 % to 63-97 %.
+- **Tests:** test_subtractspikes_low_part.py (28 checks).
 
 ## 2026-12-26 — ndm_drifttracker ends with exit 0
 

@@ -716,6 +716,8 @@
   "Largest partner lag in samples for pairFit. Default 3." },
 { "ndm_stripdat", "pairFpr", "1e-3", "Optional", true,
   "Share of the control fits allowed above the acceptance threshold for pairFit, per host unit. Default 1e-3." },
+{ "ndm_stripdat", "lowPart", "no", "Optional", true,
+  "Whether the whole spike is taken out (knn mode), or only the part its .spk waveform holds. The .spk waveforms are high-passed and the recording is not, so what a spike has below the filter's edge stays in the recording, and in the LFP made from it.\n\nno Only the .spk waveforms are subtracted (default). yes The rest is measured on the recording, from 1 ms before to 2.5 ms after the spikes the template is made from, less the signal interpolated under them from 10 ms on each side, and subtracted with the spike's amplitude. <outputDat>.low is a table of what was found and what is left, per unit, and of the recording's power per band before and after. Takes about as much memory again as the group's .spk, times 2." },
 { "ndm_stripdat", "naming", "lineage", "Optional", true,
   "lineage (default): the output is the signal base the step runs on with round r's units subtracted (rat01-e -> rat01-es1.dat, rat01-es1 -> rat01-es1s2.dat; see ndm_lineage), recorded in <session>.lineage. legacy: <session>-spkclean.dat." },
 { "ndm_stripdat", "round", "", "Optional", true,

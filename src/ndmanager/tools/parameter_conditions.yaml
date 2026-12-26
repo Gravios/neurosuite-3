@@ -115,7 +115,7 @@ ndm_stripdat:
       params: [cleanedSpk, pairFit]
       why: help -- model and knn modes only
     - when: subtractionMode = knn
-      params: [knnK, knnBy]
+      params: [knnK, knnBy, lowPart]
       why: help -- only read when subtractionMode = knn
     - when: pairFit = yes
       params: [pairMaxLag, pairFpr]

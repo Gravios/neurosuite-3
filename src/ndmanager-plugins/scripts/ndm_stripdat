@@ -104,6 +104,13 @@
 #//     pairMaxLag      : largest partner lag in samples.  Default 3.
 #//     pairFpr         : share of the control fits above the acceptance
 #//                       threshold.  Default 1e-3.
+#//     lowPart         : "yes" (knn mode) to take the whole spike out,
+#//                       not only the part its high-passed .spk waveform
+#//                       holds: what it has below that filter, and outside
+#//                       the .spk window, is measured on the recording
+#//                       around the spikes its template is made from.
+#//                       Writes the table <outputDat>.low.  For a
+#//                       recording the LFP is made from.  Default "no".
 #//     autoStrip       : "true" (default) to auto-generate a strip list
 #//                       from the top-level YAML 'units:' block when no
 #//                       per-group sidecar is present.  Any unit whose
@@ -385,6 +392,22 @@ if [ "$pairFit" = "yes" ]
 then
 	modelArgs="$modelArgs --pair-fit --pair-max-lag $pairMaxLag --pair-fpr $pairFpr"
 fi
+
+# lowPart: "yes" also subtracts what each spike has below the filter of the .spk
+# waveforms and outside their window; knn mode only.  Default "no".
+lowPart=$(read_script_parameter $session lowPart)
+check_optional_variable $lowPart || lowPart="no"
+if [ "$lowPart" != "yes" ] && [ "$lowPart" != "no" ]
+then
+	echo_error "lowPart must be 'yes' or 'no', got '$lowPart'"
+	exit $GENERAL_ERROR
+fi
+if [ "$lowPart" = "yes" ] && [ "$subtractionMode" != "knn" ]
+then
+	echo_error "lowPart=yes needs subtractionMode=knn (got '$subtractionMode')"
+	exit $GENERAL_ERROR
+fi
+[ "$lowPart" = "yes" ] && modelArgs="$modelArgs --low-part"
 
 # autoStrip: when "true" (default), missing $session.strip.$g sidecars are
 # auto-generated from the YAML's top-level 'units:' block.  A unit is
@@ -868,6 +891,7 @@ echo_info "Subtraction mode: $subtractionMode"
 [ "$subtractionMode" = "knn" ] && echo_info "knn templates:    median of the $knnK nearest in time, by $knnBy"
 [ "$cleanedSpk" = "yes" ] && echo_info "Cleaned windows:  <group base>.spk.dc.<g>"
 [ "$pairFit" = "yes" ] && echo_info "Pair fit:         lag <= $pairMaxLag samples, control quantile $pairFpr; list in $outputDat.pairs"
+[ "$lowPart" = "yes" ] && echo_info "Low part:         subtracted too (lowPart: yes); table in $outputDat.low"
 [ "$stripRest" = "windows" ] && echo_info "Other spikes:     their stored windows are taken out (stripRest: windows)"
 echo_info "Output:           $outputDat"
 
@@ -897,6 +921,7 @@ then
 		--param subtractionMode=$subtractionMode --param method=$method \
 		$( [ "$subtractionMode" = "knn" ] && echo --param knnK=$knnK --param knnBy=$knnBy ) \
 		$( [ "$stripRest" = "windows" ] && echo --param stripRest=windows ) \
+		$( [ "$lowPart" = "yes" ] && echo --param lowPart=yes ) \
 		${retiredFil:+--param retiredFil=$retiredFil} \
 		-- "${subtractCmd[@]}" || echo_warning "could not record $outBase in $lineageRoot.lineage"
 	ndm_lineage ensure-yaml "$outBase" >/dev/null || echo_warning "could not link $outBase.$param_ext"

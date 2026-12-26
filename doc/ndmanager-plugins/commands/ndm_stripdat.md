@@ -170,6 +170,58 @@ the false ones are partners of the largest unit, whose spikes vary most. The
 troughs over 1,200 ADU left at unit spikes fell from 254 to 131. Treat the
 list as one to review, not as spikes to add.
 
+### The part of a spike below the filter
+
+The `.spk` waveforms are cut from the high-passed recording, and the recording
+they are subtracted from is not high-passed. So what a spike has below the
+filter's edge, and what lies outside the `.spk` window, stays in the
+recording, and in the LFP made from it. `lowPart: yes` (`knn` mode) subtracts it too.
+
+- It is measured on the recording being stripped, for every spike a template
+  can be made from: the window from 1 ms before to 2.5 ms after the spike,
+  less the signal interpolated under it from 10 ms on each side, less the
+  spike's `.spk` waveform. The interpolation is the best linear one for the
+  recording's own spectrum (generalized least squares). This is the local
+  form of the model of Zanos, Mineault & Pack 2011
+  ([doi](https://doi.org/10.1152/jn.00642.2010)): a spike of limited length on
+  a background of known spectrum.
+- Each spike loses the mean of this over its template's own neighbors (the
+  `knnK` nearest in time, itself left out, [collided ones held
+  out](#which-spikes-make-a-template)), times its fitted amplitude. An
+  accepted [partner](#near-synchronous-partners) loses its unit's.
+- What is subtracted in the `.spk` window's band is the same as without it.
+- A spike taken out with its stored window (`stripRest`, a cluster with too
+  few spikes, a group without a sort) has no template, so its low part stays.
+- It takes more memory: for each such spike 3.5 ms of the group's channels
+  as 16-bit samples, about twice the `.spk`.
+
+**The table `<outputDat>.low`** (tab-separated) says what it did:
+
+- `#band` lines: the power of the recording per group and band (1–30, 30–80,
+  80–140, 140–200, 200–420 Hz) before and after the step, and the change in
+  percent. The change is that of the whole step.
+- one line per unit, on its largest channel: `peak` of the whole spike;
+  `low_part`, the largest value of the part the `.spk` waveform does not hold,
+  which stays without the option; `left`, the largest value of what is left
+  now. `left` is measured on `checked` spikes that no template was made from
+  (the collided ones, 30 to 1,000 of them; `-` with fewer), so it does not
+  follow from how the template is made. `chance` is the same measured 70 to
+  190 ms away from those spikes: what the averaging alone leaves. A `left` far
+  above `chance` means the unit's waveform does not fit the window, or the
+  sort is mixed there.
+
+Limits: a field that is the same around every spike of a unit within those
+3.5 ms cannot be told from the spike and goes with it. The spikes of cells
+that were not detected stay.
+
+On three simulated recordings (4 channels, 200 s, 8 cells each, waveforms of
+CA1 cell models, firing locked to theta, gamma and ripples, 420 Hz filter) the
+strip without it removed 7 to 17 % of the spikes' power below 200 Hz, with it 63
+to 97 %. The error left in the ripple band (140–200 Hz) fell from 11–38 % of the
+LFP's power there to 0.8–1.8 %. The lowest of these is a cell whose waveform begins
+2 ms before its trough, outside the window. It has not been measured on a real
+wideband recording yet.
+
 ### Which clusters are stripped
 
 For each group the first match wins:
@@ -274,6 +326,7 @@ Set in the `ndm_stripdat` block (see [parameters](../parameters.md)):
 | `pairFit` | `no` | `model` and `knn` only. `yes`: fit [near-synchronous partners](#near-synchronous-partners) and list them in `<outputDat>.pairs`. |
 | `pairMaxLag` | `3` | Largest partner lag in samples. |
 | `pairFpr` | `1e-3` | Share of the control fits above the acceptance threshold, per host unit. |
+| `lowPart` | `no` | `knn` only. `yes`: subtract also [the part of each spike below the filter](#the-part-of-a-spike-below-the-filter) of the `.spk` waveforms, and list it in `<outputDat>.low`. For a recording the LFP is made from. |
 | `autoStrip` | `true` | Generate `session.autostrip.N` from the YAML `units:` block. Not done when the session has no YAML. |
 | `qualityTags` | `good,great,excellent` | Comma-separated `quality` labels that count as strip-worthy for `autoStrip`. |
 

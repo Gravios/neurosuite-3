@@ -115,7 +115,7 @@ parameter as it is typed ([Pipeline tab](README.md#parameters-that-depend-on-oth
 |---|---|---|
 | `botmRidge` | `subtractionMode` is `botm` | `subtractionMode` = `raw` |
 | `cleanedSpk`, `pairFit` | `subtractionMode` is `model` or `knn` | `subtractionMode` = `raw` |
-| `knnK`, `knnBy` | `subtractionMode` is `knn` | `subtractionMode` = `raw` |
+| `knnK`, `knnBy`, `lowPart` | `subtractionMode` is `knn` | `subtractionMode` = `raw` |
 | `pairMaxLag`, `pairFpr` | `pairFit` is `yes` | `pairFit` = `no` |
 | `qualityTags` | `autoStrip` is `true` or `1` or `yes` | `autoStrip` = `true` |
 | `round`, `inPlace` | `naming` is `lineage` | `naming` = `lineage` |

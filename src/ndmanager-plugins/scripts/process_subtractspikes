@@ -120,7 +120,7 @@
 #//  -----
 #//  process_subtractspikes -n nChannels [-b nBits] [-s samplingRate]
 #//      [--no-burst-correction] [--no-subsample-shift] [--in-place] [--cleaned-spk]
-#//      [--sub-record]
+#//      [--sub-record] [--low-part]
 #//      [--pair-fit [--pair-max-lag L] [--pair-fpr F]] [--min-template-spikes N]
 #//      [--strip-rest windows]
 #//      [--burst-isi-threshold-ms T] [--min-exp-spikes N]
@@ -190,6 +190,23 @@
 #//    gets its own (--in-place).  Needs -b 16 and each channel once in a group.
 #//    ndm_subrecord.py reads it, and checks a pair of recordings against it.
 #//
+#//  --low-part  (knn mode: take the whole spike out, not only its filtered part)
+#//    The .spk waveforms are high-passed and the recording is not: what a spike
+#//    has below the filter's edge, and outside the .spk window, stays in the
+#//    recording, and so in the LFP.  With this option it is subtracted too.
+#//    Measured on INPUT, for each spike a template is made from: the window from
+#//    LOW_BEFORE_MS before to LOW_AFTER_MS after it, less the signal
+#//    interpolated under it from LOW_FLANK_MS on each side, less its .spk
+#//    waveform.  The interpolation is the least-squares one for the spectrum of
+#//    the recording (generalized least squares: a spike of limited length on a
+#//    background of known spectrum, after Zanos, Mineault & Pack 2011).  Spike i
+#//    loses the mean of that over its template's own neighbors (nearest in time,
+#//    itself left out, collided ones held out), times its fitted amplitude; an
+#//    accepted partner (--pair-fit) loses its cluster's in the same way.
+#//    The stored windows (--strip-rest, a cluster too small) are taken out as
+#//    before: such a spike has no template.
+#//    A table of what it did is written to OUTPUT.low.
+#//
 #////////////////////////////////////////////////////////////////////////////
 
 import sys
@@ -231,6 +248,17 @@ EAP_ABSENT                = -128  # .eap: the class is not in the spike
 PAIR_BATCH                = 256   # pair fit: spikes searched at once
 DEFAULT_KNN_K             = 100   # knn mode: neighbors in time per template
 KNN_MIN_NEIGHBOURS        = 10    # knn mode: fewer -> the cluster's model template
+LOW_BEFORE_MS             = 1.0   # --low-part: the spike's window, before its time ...
+LOW_AFTER_MS              = 2.5   # ... and after it (at least the .spk window)
+LOW_FLANK_MS              = 10.0  # the signal on each side the background is interpolated from
+LOW_SPECTRUM_S            = 2.0   # length of one piece of the spectrum estimate
+LOW_SPECTRUM_PIECES       = 120   # pieces, spread evenly over the recording
+LOW_BATCH                 = 256   # windows measured at once
+LOW_CHUNK                 = 1 << 19   # samples read at once while measuring
+LOW_REPORT_SPIKES         = 1000  # spikes per unit the table's `left` is measured on, at most
+LOW_REPORT_MIN            = 30    # ... and at least (else '-')
+LOW_REPORT_SHIFTS_MS      = (-190, -150, -110, -70, 70, 110, 150, 190)   # `chance`: the same measured this far from the spikes
+LOW_BANDS_HZ              = ((1, 30), (30, 80), (80, 140), (140, 200), (200, 420))
 VCACHE_BYTES             = 96 * 1024 * 1024
 VCACHE_TARGET_FRAC       = 0.70
 
@@ -317,6 +345,11 @@ def build_parser():
                         '.res (formats/sub.md).  OUTPUT is INPUT less these records, '
                         'sample for sample; OUTPUT itself is the same with and '
                         'without the option')
+    p.add_argument('--low-part', action='store_true',
+                   help='knn mode: also subtract what each spike has below the '
+                        'filter of the .spk waveforms, and outside their window, '
+                        'measured on INPUT around the spikes its template is made '
+                        'from; writes the table OUTPUT.low')
     p.add_argument('--strip-rest', choices=['no', 'windows'], default='no',
                    help='the spikes of clusters outside the strip set (by default '
                         '0, 1 and the reserved ids): "no" (default) leaves them in '
@@ -1297,6 +1330,8 @@ class GroupData:
     # ── (nSpikes,) bool: the rows the sort's .eap records as collisions, and
     #    with --pair-fit those found with a second spike on their own ───────
     collided        : np.ndarray | None = None
+    # ── --low-part: what the .spk waveforms do not hold (LowPart) ─────────
+    low             : object = None
 
     def clean(self) -> np.ndarray:
         """(nSpikes,) bool: the spikes templates are made from."""
@@ -1714,6 +1749,7 @@ class ModelPlan:
     stats    : dict           # cid -> sigma2: residual variance per sample of its fits
     pair_threshold : float = float('nan')   # median of the per-unit thresholds (log only)
     stored   : np.ndarray | None = None     # (N,) bool: subtracted with its stored window (a cluster too small to model)
+    amp      : np.ndarray | None = None     # (N,) float32: the fitted amplitude of spike i's own template (0 if unfitted)
 
 
 def _is_stripped(grp, cid: int) -> bool:
@@ -1764,14 +1800,22 @@ class KnnTemplates:
     def neighbours(self, i: int) -> np.ndarray | None:
         t = self.times[i]
         for pool in (self.of_unit.get(int(self.units[i])), self.of_cluster.get(int(self.clusters[i]))):
-            if pool is None:
-                continue
-            p = int(np.searchsorted(self.times[pool], t))
-            cand = pool[max(0, p - self.k - 1):p + self.k + 1]
-            cand = cand[cand != i]
-            if cand.size >= KNN_MIN_NEIGHBOURS:
-                return cand[np.argsort(np.abs(self.times[cand] - t), kind='stable')[:self.k]]
+            nb = self.nearest(pool, t, i)
+            if nb is not None:
+                return nb
         return None
+
+    def nearest(self, pool, t, skip=-1) -> np.ndarray | None:
+        """The k rows of the pool (rows in order of time, or None) nearest to t, `skip` left out;
+        None when there are fewer than KNN_MIN_NEIGHBOURS."""
+        if pool is None:
+            return None
+        p = int(np.searchsorted(self.times[pool], t))
+        cand = pool[max(0, p - self.k - 1):p + self.k + 1]
+        cand = cand[cand != skip]
+        if cand.size < KNN_MIN_NEIGHBOURS:
+            return None
+        return cand[np.argsort(np.abs(self.times[cand] - t), kind='stable')[:self.k]]
 
     def template(self, i: int) -> np.ndarray | None:
         nb = self.neighbours(i)
@@ -1957,7 +2001,7 @@ def plan_model_fits(grp, subsample_shift=True, pair_fit=False,
     sub = np.zeros((N, nS, nC), np.float32)
     own = np.zeros((N, nS, nC), np.float32)
     has_sub = np.zeros(N, bool)
-    plan = ModelPlan(sub, has_sub, own, {}, {})
+    plan = ModelPlan(sub, has_sub, own, {}, {}, amp=np.zeros(N, np.float32))
     if not grp.use_clusters:
         return plan
     clean_mask = grp.clean()
@@ -2034,6 +2078,7 @@ def plan_model_fits(grp, subsample_shift=True, pair_fit=False,
         obs, T, D = w
         a, b, J1 = _fit_own(obs.ravel(), T.ravel(), D.ravel())
         own[i] = (a * T + b * D).astype(np.float32)
+        plan.amp[i] = a
         if pair_fit and is_unit(cid) and len(bank):
             batch.append((i, obs, T, D, J1))
             if len(batch) == PAIR_BATCH:
@@ -2083,12 +2128,14 @@ def plan_model_fits(grp, subsample_shift=True, pair_fit=False,
                 if w is not None:
                     a, b, _ = _fit_own(*(v.ravel() for v in w))
                     own[i] = (a * w[1] + b * w[2]).astype(np.float32)
+                    plan.amp[i] = a
         for i, (k, L, _c, delta, m, thr) in list(plan.partner.items()):
             obs, T, D = window(i)
             x, t, d, pt = obs.ravel(), T.ravel(), D.ravel(), bank[m]
             _, _, a, b, c = (v[0] for v in fit_joint(*(np.array([u @ v]) for u, v in ((x, x), (t, t), (t, d), (d, d), (x, t), (x, d))),
                                                      *(np.array([[u @ pt]]) for u in (t, d, x)), bank_g33[m], np.zeros((1, 1), bool)))
             own[i] = (a * T + b * D).astype(np.float32)
+            plan.amp[i] = a
             plan.partner[i] = (k, L, float(c), delta, (c * pt).reshape(nS, nC).astype(np.float32), thr)
         pairs = {}
         for i, (k, _L, _c, _dl, _, _) in plan.partner.items():
@@ -2185,6 +2232,196 @@ def write_pairs(path: str, groups_plans) -> int:
 
 
 # ──────────────────────────────────────────────────────────────────────────────
+# --low-part: what a spike has that its .spk waveform does not hold
+# ──────────────────────────────────────────────────────────────────────────────
+
+def spectrum(rec, channels, sr):
+    """
+    (freqs, power, n): the recording's power spectrum over the channels, the
+    median over pieces of LOW_SPECTRUM_S spread evenly over it (Hann window) --
+    a movement artifact in some of them does not count -- divided so that its
+    sum is the variance.  The same pieces for any recording of the same length.
+    """
+    n = min(int(round(LOW_SPECTRUM_S * sr)), len(rec))
+    pieces = max(1, min(LOW_SPECTRUM_PIECES, len(rec) // n))
+    win = np.hanning(n + 2)[1:-1]
+    P = []
+    for a in np.linspace(0, len(rec) - n, pieces).astype(np.int64):
+        x = np.asarray(rec[a:a + n], np.float64)[:, channels]
+        F = np.abs(np.fft.rfft((x - x.mean(0)) * win[:, None], axis=0)) ** 2
+        P.append(F.mean(1))
+    P = np.median(P, axis=0) / (n * (win @ win))
+    P[1:(n + 1) // 2] *= 2
+    return np.fft.rfftfreq(n, 1.0 / sr), P, n
+
+
+def spike_operator(power, n_fft, before, after, flank):
+    """
+    The (before + after, before + after + 2 flank) matrix M: M @ y is the part
+    of the window y that is the spike, whose samples are the middle ones, on a
+    background with this spectrum and any constant offset.  Written out, the
+    window's middle less the background's best linear prediction from the two
+    flanks: with G the background's covariance and S the middle,
+    M = (G^-1[S, S])^-1 G^-1[S, :].
+    """
+    half = power.copy()
+    half[1:(n_fft + 1) // 2] /= 2
+    r = np.fft.irfft(half, n_fft) * n_fft
+    m = before + after + 2 * flank
+    if m > n_fft // 2:
+        raise RuntimeError(f'--low-part: the recording is too short (its windows are {m} samples)')
+    G = r[np.abs(np.arange(m)[:, None] - np.arange(m)[None, :])]
+    G = G + 50.0 * r[0] + np.eye(m) * max(1e-9 * r[0], 1.0 / 12)     # the offset; the rounding to integers
+    Gi = np.linalg.inv(G)
+    mid = slice(flank, flank + before + after)
+    return np.linalg.solve(Gi[mid, mid], Gi[mid]).astype(np.float32)
+
+
+class LowPart:
+    """
+    A group's spikes as the recording holds them, less their .spk waveforms:
+    one window (before + after, nChanGrp) per clean spike of the clusters that
+    are subtracted, int16.  waves(i) is what spike i, and its accepted partner,
+    lose besides the plan's fits.
+    """
+
+    def __init__(self, grp, rec, sr):
+        self.grp, self.sr = grp, sr
+        self.before = max(int(round(LOW_BEFORE_MS * 1e-3 * sr)), grp.peakSample)
+        self.after = max(int(round(LOW_AFTER_MS * 1e-3 * sr)), grp.nSamples - grp.peakSample)
+        self.flank = int(round(LOW_FLANK_MS * 1e-3 * sr))
+        self.n = self.before + self.after
+        self.freqs, self.power, n_fft = spectrum(rec, grp.channels, sr)
+        self.op = spike_operator(self.power, n_fft, self.before, self.after, self.flank)
+        t = grp.spike_times
+        self.usable = (t - self.before - self.flank >= 0) & (t + self.after + self.flank <= len(rec))
+        cids = [c for c in grp.plan.stats if _is_stripped(grp, c)]
+        rows = np.flatnonzero(grp.clean() & self.usable & np.isin(grp.clu_ids, cids))
+        self.rows = rows[np.argsort(t[rows], kind='stable')]
+        self.times = t[self.rows]
+        self.row_of = np.full(len(t), -1, np.int64)
+        self.row_of[self.rows] = np.arange(self.rows.size)
+        self.waveforms = np.zeros((self.rows.size, self.n, len(grp.channels)), np.int16)
+        # the furthest a window reaches from its spike's time, partners included
+        lag = max((abs(p[1]) for p in grp.plan.partner.values()), default=0)
+        self.reach = (self.before + lag, self.after + lag)
+
+    def measure(self, x, x_start, lo, hi):
+        """Take the windows of self.rows[lo:hi] from x (samples of the group's channels, float32, the
+        first one being x_start of the recording)."""
+        g = self.grp
+        o = self.before - g.peakSample
+        for a in range(lo, hi, LOW_BATCH):
+            r = self.rows[a:min(hi, a + LOW_BATCH)]
+            w = self.spikes(x, g.spike_times[r] - x_start)
+            w[:, o:o + g.nSamples] -= g.spk[r]
+            self.waveforms[a:a + r.size] = np.clip(np.round(w), -32768, 32767)
+
+    def spikes(self, x, times):
+        """The whole spikes at these times of x: (len(times), before + after, channels)."""
+        at = np.asarray(times)[:, None] + np.arange(-self.before - self.flank, self.after + self.flank)
+        return np.moveaxis(np.tensordot(self.op, x[at], axes=(1, 1)), 0, 1)
+
+    def mean(self, nb):
+        """The mean window over these rows, or None (too few of them measured)."""
+        if nb is None:
+            return None
+        k = self.row_of[nb]
+        k = k[k >= 0]
+        return self.waveforms[k].mean(0, dtype=np.float32) if k.size >= KNN_MIN_NEIGHBOURS else None
+
+    def waves(self, i):
+        """[(first sample in the recording, (n, nChanGrp))] to subtract for spike i."""
+        g, plan, knn = self.grp, self.grp.plan, self.grp.knn
+        t, cid, out = int(g.spike_times[i]), int(g.clu_ids[i]), []
+        if plan.amp[i] > 0 and not plan.stored[i] and _is_stripped(g, cid):
+            w = self.mean(knn.neighbours(i))
+            if w is not None:
+                out.append((t - self.before, plan.amp[i] * w))
+        if i in plan.partner and _is_stripped(g, plan.partner[i][0]):
+            k, lag, gain = plan.partner[i][:3]
+            w = self.mean(knn.nearest(knn.of_cluster.get(k), t + lag))
+            if w is not None:
+                out.append((t + lag - self.before, np.float32(gain) * w))
+        return out
+
+
+def measure_low_parts(rec, lows) -> None:
+    """Every LowPart's windows, in one pass over the recording."""
+    lows = [w for w in lows if w is not None and w.rows.size]
+    for a in range(0, len(rec), LOW_CHUNK):
+        for w in lows:
+            t = w.times
+            lo, hi = np.searchsorted(t, [a, a + LOW_CHUNK], 'left')
+            if hi > lo:
+                first = int(t[lo]) - w.before - w.flank
+                x = np.asarray(rec[first:int(t[hi - 1]) + w.after + w.flank])[:, w.grp.channels].astype(np.float32)
+                w.measure(x, first, int(lo), int(hi))
+
+
+def low_report_rows(low, cid) -> np.ndarray:
+    """The spikes of a unit the table's `left` is measured on: subtracted ones no template was made
+    from (they are collided), so what is left on them does not follow from how the template is made."""
+    g = low.grp
+    r = np.flatnonzero((g.clu_ids == cid) & (low.row_of < 0) & low.usable & (g.plan.amp > 0) & ~g.plan.stored)
+    return r[:: max(1, math.ceil(r.size / LOW_REPORT_SPIKES))]
+
+
+def low_left(low, rec, times, channel) -> float:
+    """The largest value of the spike in the mean window of the recording at these times."""
+    m = low.n + 2 * low.flank
+    first = times - low.before - low.flank
+    first = first[(first >= 0) & (first + m <= len(rec))]
+    if not first.size:
+        return float('nan')
+    s = np.zeros(m)
+    for a in first:
+        s += rec[int(a):int(a) + m, channel]
+    return float(np.abs(low.op @ (s / first.size)).max())
+
+
+def write_low_report(path: str, rec, lows) -> None:
+    """OUTPUT.low: what --low-part did.  rec is the recording it left."""
+    with open(path, 'w') as fh:
+        fh.write('# process_subtractspikes --low-part: what the spikes have that their .spk waveforms do not hold\n'
+                 '# power of the recording per group and band, before and after the whole subtraction\n'
+                 '#band\tgroup\tlow_hz\thigh_hz\tbefore\tafter\tchange_percent\n')
+        for low in lows:
+            _, after, _ = spectrum(rec, low.grp.channels, low.sr)
+            for lo, hi in LOW_BANDS_HZ:
+                b = (low.freqs >= lo) & (low.freqs < hi)
+                if not b.any() or low.power[b].sum() <= 0:
+                    continue
+                p0, p1 = float(low.power[b].sum()), float(after[b].sum())
+                fh.write(f'#band\t{low.grp.group_id}\t{lo}\t{hi}\t{p0:.6g}\t{p1:.6g}\t{100 * (p1 / p0 - 1):.2f}\n')
+        fh.write('# per unit, on its largest channel, in the units of the recording: the peak of the whole spike; the\n'
+                 '# largest value of the part the .spk waveform does not hold (without the option it stays); the largest\n'
+                 '# value of what is left now, on `checked` spikes no template was made from; and the same measured away\n'
+                 '# from them, which is what the averaging alone leaves: a `left` near `chance` is nothing found\n'
+                 'group\tunit\tspikes\tchannel\tpeak\tlow_part\tleft\tchance\tchecked\n')
+        for low in lows:
+            g = low.grp
+            o = low.before - g.peakSample
+            for cid in sorted(c for c in g.plan.stats if _is_stripped(g, c)):
+                r = low.rows[g.clu_ids[low.rows] == cid]
+                if r.size < KNN_MIN_NEIGHBOURS:
+                    continue
+                part = low.waveforms[low.row_of[r]].mean(0, dtype=np.float64)
+                whole = part.copy()
+                whole[o:o + g.nSamples] += g.spk[r].mean(0, dtype=np.float64)
+                c = int(np.argmax(np.abs(whole).max(0)))
+                held = low_report_rows(low, cid)
+                left = chance = '-'
+                if held.size >= LOW_REPORT_MIN:
+                    t = g.spike_times[held]
+                    left = f'{low_left(low, rec, t, g.channels[c]):.1f}'
+                    away = [low_left(low, rec, t + int(ms * 1e-3 * low.sr), g.channels[c]) for ms in LOW_REPORT_SHIFTS_MS]
+                    chance = f'{np.mean(away):.1f}'
+                fh.write(f'{g.group_id}\t{cid}\t{int((g.clu_ids == cid).sum())}\t{g.channels[c]}\t'
+                         f'{np.abs(whole[:, c]).max():.1f}\t{np.abs(part[:, c]).max():.1f}\t{left}\t{chance}\t{held.size}\n')
+
+
+# ──────────────────────────────────────────────────────────────────────────────
 # Single-pass chunk subtraction
 # ──────────────────────────────────────────────────────────────────────────────
 
@@ -2192,14 +2429,30 @@ def window_samples(grp, lo: int, hi: int, chunk_start: int, n: int) -> np.ndarra
     """
     The samples of a chunk (0-based within it, ascending) that lie in the window
     of one of the group's spikes lo..hi-1 (in order of time; the spikes whose
-    window touches the chunk).  A group's subtractions change no other sample.
+    window touches the chunk), or in one of --low-part's wider windows.  A
+    group's subtractions change no other sample.
     """
-    a = np.clip(grp.sorted_wstart[lo:hi] - chunk_start, 0, n)
-    b = np.clip(grp.sorted_wend[lo:hi] - chunk_start, 0, n)
+    start, end = grp.sorted_wstart[lo:hi], grp.sorted_wend[lo:hi]
+    if grp.low is not None:
+        llo, lhi = low_range(grp, chunk_start, chunk_start + n)
+        t = grp.sorted_times[llo:lhi]
+        start = np.concatenate([start, t - grp.low.reach[0]])
+        end = np.concatenate([end, t + grp.low.reach[1]])
+    a = np.clip(start - chunk_start, 0, n)
+    b = np.clip(end - chunk_start, 0, n)
     mark = np.zeros(n + 1, np.int32)
     np.add.at(mark, a, 1)
     np.add.at(mark, b, -1)
     return np.flatnonzero(np.cumsum(mark[:n]) > 0)
+
+
+def low_range(grp, chunk_start: int, chunk_end: int) -> tuple[int, int]:
+    """The spikes, in order of time, whose --low-part window touches the chunk."""
+    if grp.low is None:
+        return 0, 0
+    before, after = grp.low.reach
+    return (int(np.searchsorted(grp.sorted_times, chunk_start - after, 'right')),
+            int(np.searchsorted(grp.sorted_times, chunk_end + before, 'left')))
 
 
 def subtract_all_groups_chunked(out_mm, groups, nChannels, dtype,
@@ -2240,7 +2493,8 @@ def subtract_all_groups_chunked(out_mm, groups, nChannels, dtype,
         for g_idx, grp in enumerate(groups):
             lo = int(np.searchsorted(grp.sorted_wend,   chunk_start, 'right'))
             hi = int(np.searchsorted(grp.sorted_wstart, chunk_end,   'left'))
-            if lo >= hi:
+            llo, lhi = low_range(grp, chunk_start, chunk_end)
+            if lo >= hi and llo >= lhi:
                 continue
             chunk_modified = True
 
@@ -2354,6 +2608,18 @@ def subtract_all_groups_chunked(out_mm, groups, nChannels, dtype,
                     for ci in range(nChanGrp):
                         buf[buf_s:buf_s + n_in, channels[ci]] = base[buf_s:buf_s + n_in, ci] - stored[:, ci]
 
+            # ── --low-part: after the stored windows, which are set from the
+            # recording as it was and would put it back ───────────────────
+            for si in range(llo, lhi):
+                i = int(grp.sort_idx[si])
+                if grp.duplicate is not None and grp.duplicate[i]:
+                    continue
+                for start, w in grp.low.waves(i):
+                    a = max(start, chunk_start)
+                    b = min(start + len(w), chunk_end)
+                    if b > a:
+                        buf[a - chunk_start:b - chunk_start, channels] -= w[a - start:b - start]
+
             # ── --sub-record: what this group changed ────────────────────
             if recorders is not None:
                 rows  = window_samples(grp, lo, hi, chunk_start, chunk_end - chunk_start)
@@ -2455,6 +2721,10 @@ def check_args(args) -> str | None:
     any file is read or written."""
     if args.subtraction_mode != 'model' and (args.pair_fit or args.cleaned_spk):
         return '--pair-fit and --cleaned-spk need --subtraction-mode model or knn'
+    if args.low_part and not args.knn:
+        return '--low-part needs --subtraction-mode knn'
+    if args.low_part and args.s is None:
+        return '--low-part needs the sampling rate (-s)'
     if args.sub_record and args.b != 16:
         return f'--sub-record needs 16-bit samples (-b 16), got -b {args.b}'
     if args.pair_max_lag < 1:
@@ -2630,6 +2900,24 @@ def main():
     for grp in groups:                                  # after the plans: model mode's stored rows are theirs
         grp.window_rows = window_rows(grp, args.subtraction_mode, args.strip_rest)
 
+    # ── --low-part: measured on the input, before anything is written ────
+    if args.low_part:
+        rec = np.memmap(args.input_dat, dtype=dtype, mode='r', shape=(nTotalSamples, nChannels))
+        try:
+            for g_idx, grp in enumerate(groups):
+                if grp.knn is None:
+                    print(f'process_subtractspikes: low part: group {g_idx+1} has no sort: none', file=sys.stderr)
+                    continue
+                grp.low = LowPart(grp, rec, samplingRate)
+                print(f'process_subtractspikes: low part: group {g_idx+1}/{len(groups)}: '
+                      f'{grp.low.rows.size} clean spikes, window -{grp.low.before} to +{grp.low.after} samples '
+                      f'({grp.low.waveforms.nbytes / 1e9:.2f} GB)', file=sys.stderr)
+        except RuntimeError as exc:
+            print(f'process_subtractspikes: {exc}', file=sys.stderr)
+            sys.exit(1)
+        measure_low_parts(rec, [g.low for g in groups])
+        del rec                                         # --in-place renames this file
+
     # ── the output: a copy of the input, or the input itself (--in-place) ──
     # Made only now, after every model is built and every fit planned, so a
     # failure before this point leaves the input untouched and no output.
@@ -2708,6 +2996,10 @@ def main():
                         [(g, g.plan) for g in groups if g.plan is not None])
         print(f'process_subtractspikes: {n} near-synchronous partner(s) → '
               f'{args.output_dat}.pairs', file=sys.stderr)
+    if args.low_part:
+        rec = np.memmap(args.output_dat, dtype=dtype, mode='r', shape=(nTotalSamples, nChannels))
+        write_low_report(args.output_dat + '.low', rec, [g.low for g in groups if g.low is not None])
+        print(f'process_subtractspikes: low part: table → {args.output_dat}.low', file=sys.stderr)
     print('process_subtractspikes: done.', file=sys.stderr)
 
 

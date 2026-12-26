@@ -64,6 +64,15 @@ ndm_stripdat:
     describe:
       'no': "the spikes outside the strip list stay in the recording, where the next round can detect and sort them"
       windows: "each spike outside the strip list has its stored window taken out of the recording: for the last round, after which no detected spike is to stay"
+  lowPart:
+    values: ['no', 'yes']
+    about: >-
+      What a spike has below the filter of its .spk waveform (knn mode).
+      no: it stays in the recording, and so in the LFP; yes: it is measured
+      on the recording around the spikes of the template and subtracted too.
+    describe:
+      'no': "only the high-passed .spk waveforms are subtracted: what the spikes have below that filter stays in the recording and in the LFP"
+      'yes': "the whole spike is subtracted (knn mode): the part below the filter is measured on the recording; a table of it is written to <output>.low"
   knnBy:
     values: [atom, cluster]
     about: >-
