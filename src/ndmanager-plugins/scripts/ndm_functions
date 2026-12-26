@@ -508,6 +508,26 @@ ndm_input_extension()
 	inputExtension=${value:-$1}
 }
 
+# Adds nChannels and samplingRate to a $1.fil.params that has none (written
+# before 2026-12-26), from the session's parameter file: a program that filters
+# the recording while it reads needs them.  Its settings are left as they are.
+#  usage: ndm_complete_fil_params session
+ndm_complete_fil_params()
+{
+	local params=$1.fil.params n s
+	grep -q '^nChannels	' "$params" && grep -q '^samplingRate	' "$params" && return 0
+	n=$(yaml_read $1 "//acquisitionSystem/nChannels")
+	s=$(yaml_read $1 "//acquisitionSystem/samplingRate")
+	if param_read_failed "$n" || param_read_failed "$s"; then
+		echo_error "$params has no nChannels / samplingRate, and the session's parameter file neither"
+		return 1
+	fi
+	{
+		grep -v -e '^nChannels	' -e '^samplingRate	' "$params"
+		printf 'nChannels\t%s\nsamplingRate\t%s\n' "$n" "$s"
+	} > "$params.partial" && mv -f "$params.partial" "$params"
+}
+
 # Like inputs_missing for the parameter file and $session.$inputExtension,
 # except that an input named explicitly by inputExtension must exist: a
 # missing one stops the step with an error instead of the usual "skipping

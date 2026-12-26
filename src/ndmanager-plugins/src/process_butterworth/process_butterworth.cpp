@@ -8,7 +8,7 @@
     and single on a GPU (consumer GPUs run double at a small fraction of single
     speed; on the reference data single changes 0.04% of samples by 1 LSB).  The
     computation is split into independent (channel, block) units with a settling
-    margin (see butterworth_core.h), run with OpenMP on the CPU or one thread per
+    margin (see core/butterworth.hpp), run with OpenMP on the CPU or one thread per
     unit on a CUDA / HIP, Apple (Metal, single precision only) or Intel (SYCL;
     double only on a GPU with fp64) GPU when one is available (-c forces the
     CPU).
@@ -48,7 +48,7 @@
 #  include <omp.h>
 #endif
 
-#include "butterworth_core.h"
+#include <neurosuite/core/butterworth.hpp>
 #include "progressbar.h"      // BlockProgress — stage progress on the terminal
 
 using std::cerr;
@@ -273,7 +273,7 @@ int main(int argc, char* argv[])
         gpu = false;
     }
 #endif
-    if (B <= 0) B = gpu ? 8192 : 65536;
+    if (B <= 0) B = gpu ? 8192 : bwCpuBlock(M);
     if (B < 16LL * M && !gpu) B = 16LL * M;     // keep the margin overhead small
     long long C = chunkBytes / ((long long)nCh * (long long)sizeof(short));
     if (C < 4 * B) C = 4 * B;

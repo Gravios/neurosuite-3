@@ -83,5 +83,24 @@ out=$(ndm_lineage refil s-e 2>&1); st=$?
 [ $st != 0 ] && echo "$out" | grep -q "filtered from .emgclean" && [ ! -e s-e.dat ]
 check "a .fil filtered from another input than .dat: refused" $? "$out"
 
+# --settings-only: the settings of a base that has no .fil, for a program that
+# filters while it reads (core/signalfile.hpp)
+ndm_lineage ensure-yaml s-es1 >/dev/null
+NDM_NODE_PARAMS="$PWD/n3.params" bash "$SCRIPTS/ndm_hipass" --settings-only s-es1 >/dev/null 2>&1; st=$?
+[ $st = 0 ] && [ ! -e s-es1.fil ] && head -n1 s-es1.fil.params | grep -qx "program: ndm_hipass" \
+  && grep -qx "highPassHz	1200" s-es1.fil.params && grep -qx "nChannels	4" s-es1.fil.params && grep -qx "samplingRate	20000" s-es1.fil.params
+check "--settings-only: the step's settings, the channels and the rate, and no .fil" $? "$(cat s-es1.fil.params 2>&1)"
+
+printf 'program: ndm_hipass\nhighPassHz\t1111\n' > s-es1.fil.params
+bash "$SCRIPTS/ndm_hipass" --settings-only s-es1 >/dev/null 2>&1; st=$?
+[ $st = 0 ] && [ "$(cat s-es1.fil.params)" = "$(printf 'program: ndm_hipass\nhighPassHz\t1111\nnChannels\t4\nsamplingRate\t20000')" ]
+check "... on settings that are there: kept, and the channels and the rate added" $? "$(cat s-es1.fil.params)"
+
+rm s-es1.fil.params
+printf 'program: ndm_hipass\nfilter\tmedian\nwindowHalfLength\t16\n' > median.params
+out=$(NDM_NODE_PARAMS="$PWD/median.params" bash "$SCRIPTS/ndm_hipass" --settings-only s-es1 2>&1); st=$?
+[ $st != 0 ] && [ ! -e s-es1.fil.params ] && echo "$out" | grep -q "median filter is not made while reading"
+check "NEGATIVE CONTROL: --settings-only with the median filter: refused, nothing written" $? "$out"
+
 [ $fail = 0 ] && echo "test_refil: PASS" || echo "test_refil: $fail FAILED"
 exit $((fail > 0))

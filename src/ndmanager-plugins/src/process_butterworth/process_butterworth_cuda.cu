@@ -1,7 +1,7 @@
 /***************************************************************************
     process_butterworth_cuda.cu  --  CUDA path of process_butterworth
 
-    One thread per (channel, block) unit runs bwFilterBlock (butterworth_core.h,
+    One thread per (channel, block) unit runs bwFilterBlock (core/butterworth.hpp,
     shared with the CPU path) on the chunk held in device memory.  Unit u maps to
     channel u % nCh and block u / nCh, so the threads of a warp read consecutive
     channels of the same interleaved row (coalesced).  The forward-pass scratch is
@@ -21,7 +21,7 @@
 #include <cstdio>
 #include <cstdlib>
 
-#include "butterworth_core.h"
+#include <neurosuite/core/butterworth.hpp>
 
 #define BW_CUDA_CHECK(call)                                                   \
     do {                                                                      \

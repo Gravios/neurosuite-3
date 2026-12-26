@@ -20,7 +20,7 @@
 #include <cstring>
 #include <string>
 
-#include "butterworth_core.h"
+#include <neurosuite/core/butterworth.hpp>
 
 extern const char butterworth_kernels[];   // process_butterworth.metal
 

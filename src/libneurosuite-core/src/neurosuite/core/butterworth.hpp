@@ -1,5 +1,7 @@
 /***************************************************************************
-    butterworth_core.h  --  shared CPU / CUDA core of process_butterworth
+    butterworth.hpp  --  the zero-phase Butterworth filter of the .fil: the shared
+                         CPU / GPU core of process_butterworth and of the
+                         reader that filters while it reads (signalfile.hpp)
 
     Design
     ------
@@ -36,8 +38,8 @@
     the Free Software Foundation; either version 3 of the License, or
     (at your option) any later version.
  ***************************************************************************/
-#ifndef BUTTERWORTH_CORE_H
-#define BUTTERWORTH_CORE_H
+#ifndef NEUROSUITE_CORE_BUTTERWORTH_HPP
+#define NEUROSUITE_CORE_BUTTERWORTH_HPP
 
 #if defined(__CUDACC__) || defined(__HIP__)   // nvcc, or ROCm clang compiling the .cu as HIP
 #  define BW_HD __host__ __device__
@@ -203,6 +205,15 @@ inline int bwMargin(const std::vector<BwSection>& sos, int maxM = 1 << 22)
     return M;
 }
 
+// Samples per block on the CPU for the margin M.  Block k holds the output rows
+// [k * B, (k + 1) * B) of the recording, whatever the chunk it is read in: a
+// reader that filters the same blocks gets the same values as the file.
+inline long long bwCpuBlock(int M)
+{
+    const long long B = 65536;
+    return B < 16LL * M ? 16LL * M : B;                         // keep the margin overhead small
+}
+
 template <typename T>
 inline BwCoefs<T> bwToCoefs(const std::vector<BwSection>& sos)
 {
@@ -233,4 +244,4 @@ BW_HD inline void bwUnit(long long u, const short* chunk, long long row0, long l
     bwFilterBlock<T>(chunk, row0, nRows, nCh, ch, s, e, M, c, scratch + u, nUnits, out, c0);
 }
 
-#endif  // BUTTERWORTH_CORE_H
+#endif  // NEUROSUITE_CORE_BUTTERWORTH_HPP

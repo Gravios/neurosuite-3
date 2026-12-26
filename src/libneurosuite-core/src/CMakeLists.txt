@@ -17,7 +17,8 @@
 
 set(_core_srcs
     neurosuite/core/neurofileio.cpp
-    neurosuite/core/mappedfile.cpp)
+    neurosuite/core/mappedfile.cpp
+    neurosuite/core/signalfile.cpp)
 
 add_library(neurosuite-core SHARED ${_core_srcs})
 
@@ -40,6 +41,10 @@ target_include_directories(neurosuite-core
     PUBLIC
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}>
         $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
+
+# signalfile.cpp filters its blocks on several threads.
+find_package(Threads REQUIRED)
+target_link_libraries(neurosuite-core PRIVATE Threads::Threads)
 
 # No Qt, no yaml-cpp: pure C++/STL.
 # EXPORT_NAME: an installed or build-tree package provides Neurosuite::core,

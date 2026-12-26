@@ -1,7 +1,7 @@
 // process_butterworth — Apple GPU (Metal) kernel, embedded by ns_metal_embed
 // and compiled at run time (process_butterworth_metal.cpp).  Single precision
 // only: Apple GPUs have no double.  The same computation as bwFilterBlock in
-// butterworth_core.h (the CPU and CUDA paths), written out here because the
+// core/butterworth.hpp (the CPU and CUDA paths), written out here because the
 // Metal shading language needs address spaces on its pointers:
 //
 // One thread per (channel, block) unit.  Unit u is channel u % nCh, block
@@ -13,7 +13,7 @@ using namespace metal;
 
 #define BW_MAX_SECTIONS 16
 
-// Same layout as BwCoefs<float> in butterworth_core.h.
+// Same layout as BwCoefs<float> in core/butterworth.hpp.
 struct BwCoefs {
     int   nSec;
     float b0[BW_MAX_SECTIONS], b1[BW_MAX_SECTIONS], b2[BW_MAX_SECTIONS];

@@ -173,6 +173,13 @@ target_compile_features(core_test_rsf PRIVATE cxx_std_20)
 target_link_libraries(core_test_rsf PRIVATE Neurosuite::core)
 add_test(NAME core_test_rsf COMMAND core_test_rsf)
 
+# A filtered recording read without its .fil: the stream openSignal() makes from
+# the .dat is the filter's output, value for value; what it refuses.
+add_executable(core_test_signalfile signalfile_test.cpp)
+target_compile_features(core_test_signalfile PRIVATE cxx_std_20)
+target_link_libraries(core_test_signalfile PRIVATE Neurosuite::core)
+add_test(NAME core_test_signalfile COMMAND core_test_signalfile)
+
 # Running mean/std summaries (running_stats.hpp): the lineage node payload math —
 # meanStdOfRecords + the EXACT weighted combine combineMeanStd.  Headline invariant:
 # combine(A,B) == summary(A∪B), which is why a node keeps no spikes.  Header-only.

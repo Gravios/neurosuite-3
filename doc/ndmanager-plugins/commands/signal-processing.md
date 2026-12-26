@@ -26,15 +26,20 @@ with `naming: legacy`). See
 ### Synopsis
 
 ```bash
-ndm_hipass [session.yaml]
+ndm_hipass [--settings-only] [session.yaml]
 ```
 
 **Input:** `SESSION.dat` (or `SESSION.<inputExtension>`), int16
 
 **Output:** `SESSION.fil`, and `SESSION.fil.params`: the settings it was made
-with (`filter`, `inputExtension` and the filter's own), as a node parameter file
+with (`filter`, `inputExtension`, `nChannels`, `samplingRate` and the filter's own), as a node parameter file
 (`program: ndm_hipass`, then name and value separated by a tab).  It stays when the strip retires the
-`.fil`, so [`ndm_lineage refil`](ndm_lineage.md#commands) can make the same `.fil` again.
+`.fil`, so [`ndm_lineage refil`](ndm_lineage.md#commands) can make the same `.fil` again,
+and a program can [filter the recording while it reads](../formats/dat.md#without-a-fil).
+
+`--settings-only` writes `SESSION.fil.params` and no `.fil`. A `.fil.params` that is
+there keeps its settings; one from before 2026-12-26 gets the `nChannels` and
+`samplingRate` it does not have. For the `median` filter it is an error.
 
 ### Description
 

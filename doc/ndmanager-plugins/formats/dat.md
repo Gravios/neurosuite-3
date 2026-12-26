@@ -7,7 +7,7 @@ interleaved.
 
 **Contents:** [Layout](#layout) · [The files](#the-files) ·
 [Reading another file through `inputExtension`](#reading-another-file-through-inputextension) ·
-[Readers](#readers)
+[Without a `.fil`](#without-a-fil) · [Readers](#readers)
 
 ## Layout
 
@@ -83,6 +83,39 @@ Examples:
 
 The input is used as given: nothing checks that its sampling rate or channel
 count match the session.
+
+## Without a `.fil`
+
+A `.fil` holds nothing that the recording and the filter's settings do not. When
+there is no `SESSION.fil`, a program that opens it with `openSignal()`
+(`neurosuite/core/signalfile.hpp`) gets the same values from the recording,
+filtered block by block while they are read. Nothing is written.
+
+- **A `.fil` that is there is always used**, whatever is beside it.
+- It needs `SESSION.fil.params` and the recording it names
+  (`SESSION.<inputExtension>`, default `.dat`).
+  [`ndm_hipass`](../commands/signal-processing.md) writes the settings with the
+  `.fil`, and they stay when the `.fil` is removed. `ndm_hipass --settings-only`
+  writes them alone.
+- The values are those of a `.fil` made on the CPU, sample for sample. In single
+  precision (`precision: single`, or a `.fil` made on a GPU) a few values per ten
+  thousand differ by one count.
+- **It costs time.** Each pass over the signal filters the recording again: 250 MB in
+  1.3 s on two cores, as long as `process_butterworth` takes for the file.
+- Refused, with the reason: no settings, no recording, the `median` filter, and a
+  setting the reader does not know.
+- Linux and macOS. On Windows a `.fil` is needed.
+
+`.fil.params` is a text file: the line `program: ndm_hipass`, then one
+`name<TAB>value` per line.
+
+| Name | Meaning |
+|---|---|
+| `filter` | `butterworth` (default) or `median` |
+| `inputExtension` | the recording: `SESSION.<inputExtension>` (default `dat`) |
+| `nChannels`, `samplingRate` | its shape and rate |
+| `highPassHz`, `lowPassHz`, `order`, `precision` | the Butterworth filter's, as in [`ndm_hipass`](../commands/signal-processing.md) |
+| `windowHalfLength` | the median filter's |
 
 ## Readers
 

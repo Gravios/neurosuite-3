@@ -3,7 +3,7 @@
                                       process_butterworth
 
     The same work as the CUDA path (process_butterworth_cuda.cu): one work-item
-    per (channel, block) unit runs bwUnit -> bwFilterBlock (butterworth_core.h,
+    per (channel, block) unit runs bwUnit -> bwFilterBlock (core/butterworth.hpp,
     shared with the CPU path) on the chunk held in device memory, with the
     element-major forward-pass scratch.  Double precision needs a GPU with
     fp64 (Intel Arc A-series and most integrated GPUs have none); without it
@@ -20,7 +20,7 @@
  ***************************************************************************/
 #include "ns_sycl.h"
 
-#include "butterworth_core.h"
+#include <neurosuite/core/butterworth.hpp>
 
 #include <utility>
 

@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-26 | [A filtered recording can be read without its .fil: openSignal](#2026-12-26--a-filtered-recording-can-be-read-without-its-fil-opensignal) |
 | 2026-12-26 | [Klusters: T in the child view can be undone, and the curation log has it](#2026-12-26--klusters-t-in-the-child-view-can-be-undone-and-the-curation-log-has-it) |
 | 2026-12-26 | [Klusters: a sort in the child view exchanges the children's ids](#2026-12-26--klusters-a-sort-in-the-child-view-exchanges-the-childrens-ids) |
 | 2026-12-26 | [Klusters: Clusters > Realign in the child view takes the children of the selected parents](#2026-12-26--klusters-clusters--realign-in-the-child-view-takes-the-children-of-the-selected-parents) |
@@ -758,6 +759,25 @@ Each entry is folded — click **Details** to expand it. Newest first.
   Windows' *Update* runs `git submodule update --init` after `git pull`.
 - **Changed:** ruff and test_docs leave `external/` alone.
 - **Tests:** test_cli_lexicon (cli-lexicon 0.7.0 from the submodule: no error), test_docs, lint.sh.
+
+## 2026-12-26 — A filtered recording can be read without its .fil: openSignal
+
+- **New:** `neurosuite::core::openSignal(path)` (`signalfile.hpp`, `libneurosuite-core`) opens `SESSION.fil`.
+  While the file exists it is `fopen`. Without it, the `FILE*` gives the same values from the recording,
+  filtered block by block as they are read, with the settings in `SESSION.fil.params`. Nothing is written.
+  No program uses it yet.
+- The same blocks go through the same code as in `process_butterworth`: the filter core moved from its
+  directory to `neurosuite/core/butterworth.hpp`. In double precision, the CPU's default, the values are the
+  file's, sample for sample. In single precision a few per ten thousand differ by one count.
+- `ndm_hipass` writes `nChannels` and `samplingRate` into `.fil.params` too. `ndm_hipass --settings-only`
+  writes the settings and no `.fil`, and completes a `.fil.params` from before this change.
+- Refused, with the reason: no settings, no recording, the `median` filter, an unknown setting, a recording
+  shorter than the filter's settling length. A recording that cannot be read part way stops the program: it
+  would look like an early end of the file. Linux and macOS; on Windows a missing `.fil` stays an error.
+- **Measured** on two cores, 32 channels, 250 MB: read through the filter in 1.3 s; `process_butterworth`
+  makes the file in 1.6 s; the two are identical.
+- **Tests:** `core_test_signalfile` (new, 20 checks); `test_refil.sh` (3 more).
+- **Docs:** `formats/dat.md` (*Without a `.fil`*, the settings file), `commands/signal-processing.md`.
 
 ## 2026-12-26 — Klusters: T in the child view can be undone, and the curation log has it
 

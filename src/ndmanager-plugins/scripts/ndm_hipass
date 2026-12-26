@@ -16,6 +16,12 @@
 #//   so ndm_lineage refil can make the same .fil again after it was retired
 #//   (ndm_stripdat retireFil).  The .fil.params stays when the .fil goes.
 #//
+#//   With .fil.params and the recording beside it a .fil is not needed: the
+#//   programs that read it filter the recording while they read
+#//   (core/signalfile.hpp).  --settings-only writes .fil.params and no .fil.
+#//   A .fil.params that is there keeps its settings, and gets the nChannels
+#//   and samplingRate that one from before 2026-12-26 does not have.
+#//
 #//   copyright       (C) 2007-2010 by Michaël Zugaro
 #//   email           michael.zugaro@college-de-france.fr
 #//
@@ -31,9 +37,11 @@ source ndm_functions
 
 # Parse command-line
 program=$(basename $0)
+settingsOnly=
+[ "$1" = --settings-only ] && { settingsOnly=1; shift; }
 if [ $# -gt 1 ]
 then
-	echo_error "usage: $program [session]"
+	echo_error "usage: $program [--settings-only] [session]"
 	exit $GENERAL_ERROR
 fi
 ndm_resolve_session "$@"
@@ -41,7 +49,8 @@ ndm_resolve_session "$@"
 param_ext=$(param_file_ext "$session")
 
 # Print a header to indicate current processing step
-print_header "$session - High-pass filtering"
+if [ -n "$settingsOnly" ]; then print_header "$session - High-pass filter settings"
+else print_header "$session - High-pass filtering"; fi
 
 # Input data extension: the filter reads $session.$inputExtension (default dat),
 # so it can filter an alternative, externally-processed source instead of the
@@ -55,12 +64,22 @@ write_fil_params()
 		echo "program: ndm_hipass"
 		printf 'filter\t%s\n' "$filter"
 		printf 'inputExtension\t%s\n' "$inputExtension"
+		printf 'nChannels\t%s\n' "$nChannels"
+		printf 'samplingRate\t%s\n' "$samplingRate"
 		while [ $# -ge 2 ]; do printf '%s\t%s\n' "$1" "$2"; shift 2; done
 	} > "$session.fil.params.partial" && mv -f "$session.fil.params.partial" "$session.fil.params"
 }
 
 # Check input and output files
-outputs_exist $session.fil && exit $OUTPUTS_EXIST
+if [ -n "$settingsOnly" ]; then
+	if [ -f "$session.fil.params" ]; then
+		ndm_complete_fil_params "$session" || exit $GENERAL_ERROR
+		echo_info "$session.fil.params is there; its settings are kept"
+		exit $NO_ERROR
+	fi
+else
+	outputs_exist $session.fil && exit $OUTPUTS_EXIST
+fi
 ndm_input_missing && exit $INPUTS_MISSING
 
 filter=$(read_script_parameter $session filter)
@@ -76,10 +95,10 @@ esac
 
 nChannels=$(yaml_read $session "//acquisitionSystem/nChannels")
 check_mandatory_variable $nChannels "missing number of channels"
+samplingRate=$(yaml_read $session "//acquisitionSystem/samplingRate")
 
 if [ "$filter" = butterworth ]; then
-	check_commands_installed process_butterworth
-	samplingRate=$(yaml_read $session "//acquisitionSystem/samplingRate")
+	[ -n "$settingsOnly" ] || check_commands_installed process_butterworth
 	check_mandatory_variable $samplingRate "missing sampling rate"
 	highPassHz=$(read_script_parameter $session highPassHz)
 	lowPassHz=$(read_script_parameter $session lowPassHz)
@@ -88,11 +107,21 @@ if [ "$filter" = butterworth ]; then
 	highPassHz=${highPassHz:-800}; lowPassHz=${lowPassHz:-0}
 	order=${order:-3}; precision=${precision:-auto}
 	echo_info " Butterworth zero-phase     : high-pass $highPassHz Hz$( [ "$lowPassHz" != 0 ] && echo ", low-pass $lowPassHz Hz"), order $order (x2 forward+backward), precision $precision"
+	if [ -n "$settingsOnly" ]; then
+		write_fil_params highPassHz "$highPassHz" lowPassHz "$lowPassHz" order "$order" precision "$precision"
+		echo_info "Wrote $session.fil.params: the recording is filtered while it is read; no .fil is made"
+		exit $NO_ERROR
+	fi
 	process_butterworth -n $nChannels -s $samplingRate -l $highPassHz -u $lowPassHz \
 		-o $order -p $precision -v "$session.$inputExtension" $session.fil
 	check_command_status process_butterworth
 	write_fil_params highPassHz "$highPassHz" lowPassHz "$lowPassHz" order "$order" precision "$precision"
 	exit $NO_ERROR
+fi
+
+if [ -n "$settingsOnly" ]; then
+	echo_error "--settings-only: the median filter is not made while reading; run ndm_hipass without it"
+	exit $GENERAL_ERROR
 fi
 
 check_commands_installed process_medianfilter
