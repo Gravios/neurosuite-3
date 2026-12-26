@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-26 | [Klusters: T in the child view can be undone, and the curation log has it](#2026-12-26--klusters-t-in-the-child-view-can-be-undone-and-the-curation-log-has-it) |
 | 2026-12-26 | [Klusters: a sort in the child view exchanges the children's ids](#2026-12-26--klusters-a-sort-in-the-child-view-exchanges-the-childrens-ids) |
 | 2026-12-26 | [Klusters: Clusters > Realign in the child view takes the children of the selected parents](#2026-12-26--klusters-clusters--realign-in-the-child-view-takes-the-children-of-the-selected-parents) |
 | 2026-12-26 | [process_subtractspikes --sub-record: the strip writes the record of what it subtracted](#2026-12-26--process_subtractspikes---sub-record-the-strip-writes-the-record-of-what-it-subtracted) |
@@ -757,6 +758,23 @@ Each entry is folded — click **Details** to expand it. Newest first.
   Windows' *Update* runs `git submodule update --init` after `git pull`.
 - **Changed:** ruff and test_docs leave `external/` alone.
 - **Tests:** test_cli_lexicon (cli-lexicon 0.7.0 from the submodule: no error), test_docs, lint.sh.
+
+## 2026-12-26 — Klusters: T in the child view can be undone, and the curation log has it
+
+- **Was:** `T` (Move selection to end) on children changed their ids and left no undo step and no log entry.
+  The next Undo took back the edit before it, and the log did not know the new ids.
+- **Now:** one undo step, and one `RENUMBER_PARTIAL` entry in the curation log with `"layer": "child"`, the
+  parents and the old → new id of every child that moved. Undo marks the entry `bad`, Redo `good` again.
+- Ids, colors, the children shown and the selection follow Undo and Redo. A display order held after a sort
+  over several parents stays, and Undo of a step gives the order from before that step.
+- `T` on children that are the last ones already renames nothing, and the status bar says so.
+- `T` stops the views' running computations before it renames, as every other edit does.
+- The renaming, the log entry and the undo step are one function for `T` and the sort of children
+  (`KlustersDoc::renameChildren`).
+- **Tests:** `test_child_renumber_to_end_undo.py` (new, 25 checks): one child, the log, undo and redo, two
+  children, already last, after a sort over two parents; CONTROL: `T` on a parent. On Klusters from before
+  the change 12 of them fail. `test_child_sort_exchanges_ids.py` passes unchanged.
+- **Docs:** `doc/klusters/hierarchical-clustering.md`, `README.md` (the log's record).
 
 ## 2026-12-26 — Klusters: a sort in the child view exchanges the children's ids
 

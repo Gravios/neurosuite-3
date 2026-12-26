@@ -240,7 +240,9 @@ public:
         MOVE_SPIKES     = 10, ///< Manual subset reassignment between clusters
         UNDO            = 11, ///< Curator reverted the preceding action
         REDO            = 12, ///< Curator re-applied an undone action
-        RENUMBER_PARTIAL = 13, ///< T-key palette rename to tail; pure ID rename, no spike movement
+        RENUMBER_PARTIAL = 13, ///< T-key palette rename to tail; pure ID rename, no spike movement.
+                              ///< In the child view one ACTION_DETAIL (layer=child, the
+                              ///< old → new id map) and no cluster snapshots
         WATERSHED       = 14, ///< 2D density-watershed split: M source → N basin clusters + residual
         SORT_ALL        = 15, ///< A cluster sort renumbered the clusters; one ACTION_DETAIL with the
                               ///< old → new id map, no cluster snapshots (no spike moves).  A sort

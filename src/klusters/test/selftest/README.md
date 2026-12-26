@@ -83,6 +83,9 @@ shown; the noise cluster only when it is among them; the parent view takes every
 palette, the colors, the shown children and the matrices follow -- with one curation-log entry that holds the
 exchange, one undo step, and self children's ids kept with their parents; the `childPalette` step reports
 `colors`),
+`test_child_renumber_to_end_undo.py` (`T` on children is one undo step and one curation-log entry with the old
+and new ids, the colors and the shown child follow both ways, and so does the display order a sort over two
+parents holds; children that are last already make neither; it imports the sort test's session),
 `test_child_ids.py` (the numbering of children, disjoint from the parents': an old-numbering `.clc`
 converted on load and written on Save, the names kept through parent renumbering, sorting, merging,
 child merging, promotion, Flatten, undo and a parent split -- the `hierarchy` step),

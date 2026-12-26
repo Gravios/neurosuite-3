@@ -842,7 +842,7 @@ public:
     /// arbitrary family that looks entirely plausible.  Deliberately does NOT
     /// touch jointChildren: those are ATOM ids and this map speaks the parent
     /// layer -- the working set is translated at the two child-layer renumber
-    /// sites (renumberChildrenToEnd, compactAllClusterIds), with their maps.
+    /// sites (renameChildren, compactAllClusterIds), with their maps.
     void renumberHeldScopeParents(const QMap<int,int>& oldNew);
     /** Restrict the child palette to @p visibleChildren; the rest are hidden via
      *  isChildScopeHidden(), which ClusterPalette::updateClusterList honours. */
@@ -3121,9 +3121,12 @@ public Q_SLOTS:
     /** Child-palette T: move the selected ATOMS to the end of the child palette by
      *  giving them ids above the current child maximum.  Separate from
      *  renumberClustersToEnd because a child rename shares little with a parent
-     *  rename -- see the implementation comment.
+     *  rename -- see the implementation comment.  One undo step; one
+     *  RENUMBER_PARTIAL entry in the curation log, with "layer" child and the
+     *  old -> new ids.  Returns the number of children renamed, 0 when they are
+     *  the last ones already, -1 when there is none to rename.
      */
-    void renumberChildrenToEnd(QList<int> childrenToRenumber);
+    int renumberChildrenToEnd(QList<int> childrenToRenumber);
 
     /** A sort of the children in the matrix scope: they exchange their ids, so that
      *  ascending ids read in the order of @p order (every child of it > 1, each once,
@@ -3779,6 +3782,14 @@ private:
      *  one-to-one, swaps included): the stored parent map, the joint palette's children,
      *  the held order, the visible scope, the colors.  Emits nothing. */
     void carryChildRename(const QMap<int, int>& rename);
+    /** Renames children (old -> new, no spike moves) as one undo step and one entry of
+     *  the curation log: @p details plus the layer, the parents and the old -> new id of
+     *  every child in @p logged (which holds @p rename).  @p heldAfter is the display
+     *  order held afterwards, in the new ids; empty for the order of the ids.  The
+     *  caller refreshes the palette and the views.  False: the rename was refused. */
+    bool renameChildren(const QMap<int, int>& rename, const QList<int>& heldAfter,
+                        CurationLogger::ActionType action, const QMap<int, int>& logged,
+                        QVariantMap details);
     /** After a rename of children: the displays that show some of them show the same
      *  children under their new ids, and the child palette selects them. */
     void showRenamedChildren(const QMap<int, int>& rename);

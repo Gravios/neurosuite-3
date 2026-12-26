@@ -457,70 +457,97 @@ void KlustersDoc::renumberClustersToEnd(QList<int> clustersToRenumber)
 // shared pipeline would have meant guarding most of its body -- a shared policy
 // re-expressed with exceptions, which is how this codebase's worst bugs start.
 //
-// What a child rename actually needs is: the child layer's own renumber, its own
-// colour list kept in step, the parent<-child map re-derived because the rename
-// changes childToParent's KEYS, and the child palette told to refresh and land
-// on the moved children.
+// What a child rename needs is in renameChildren(), which the child sort uses too.
 // ---------------------------------------------------------------------------
-void KlustersDoc::renumberChildrenToEnd(QList<int> childrenToRenumber)
+int KlustersDoc::renumberChildrenToEnd(QList<int> childrenToRenumber)
 {
-    if (!childData || childrenToRenumber.isEmpty()) return;
+    if (!childData) return -1;
 
-    // Reserve children are the artifact/noise self children; renaming them would
-    // break the same special-cluster semantics the parent path protects.
-    childrenToRenumber.removeAll(0);
-    childrenToRenumber.removeAll(1);
-    if (childrenToRenumber.isEmpty()) return;
+    // The artifact/noise self children keep their ids, as in the parent path.
+    QSet<int> wanted(childrenToRenumber.constBegin(), childrenToRenumber.constEnd());
+    wanted.remove(0);
+    wanted.remove(1);
+    QList<int> existing;
+    for (const dataType id : childData->clusterIds()) existing.append(static_cast<int>(id));
+    std::sort(existing.begin(), existing.end());
+    QList<int> kids;                    // ascending, so a selection keeps its relative order at the end
+    for (const int id : std::as_const(existing))
+        if (wanted.contains(id)) kids.append(id);
+    if (kids.isEmpty()) return -1;
+    // They are the last ones already: no undo step and no log entry for nothing.
+    if (existing.mid(existing.size() - kids.size()) == kids) return 0;
 
-    const QList<dataType> existing = childData->clusterIds();
-    if (existing.isEmpty()) return;
-
-    // Ascending, so a multi-child selection keeps its relative order at the end.
-    std::sort(childrenToRenumber.begin(), childrenToRenumber.end());
     int nextNewId = static_cast<int>(childData->nextFreeClusterId());
+    QMap<int,int> rename;
+    for (const int id : std::as_const(kids)) rename.insert(id, nextNewId++);
 
-    QMap<int,int> partialOldToNew;
-    for (int oldId : childrenToRenumber) {
-        if (!existing.contains(static_cast<dataType>(oldId))) continue;
-        partialOldToNew.insert(oldId, nextNewId++);
+    // A held display order keeps the moved children where it has them.
+    QList<int> held = scopeSortOrder;
+    for (int& c : held) c = rename.value(c, c);
+    if (!renameChildren(rename, held, CurationLogger::ActionType::RENUMBER_PARTIAL, rename, {})) return -1;
+
+    emit hierarchyChanged();                            // the palette, and the post-edit matrix update
+    showRenamedChildren(rename);
+    emit hierarchyChildSelectionRequested(rename.values());   // land on the children that moved
+    return static_cast<int>(rename.size());
+}
+
+// ---------------------------------------------------------------------------
+// KlustersDoc::renameChildren
+//
+// The part every rename of children shares: the labels, one entry in the curation
+// log, one undo step, and what is held by child id.  The caller tells the palette
+// and the views.
+// ---------------------------------------------------------------------------
+bool KlustersDoc::renameChildren(const QMap<int, int>& rename, const QList<int>& heldAfter,
+                                 CurationLogger::ActionType action, const QMap<int, int>& logged,
+                                 QVariantMap details)
+{
+    // The rename rebuilds the child layer's row table under any reader.
+    for (KlustersView* view : *viewList)
+        view->supersedeAllViewThreads();
+
+    const QVector<dataType> before = childData->labelByFeatureRow();
+    childData->renumberPartial(rename);
+    if (childData->labelByFeatureRow() == before) return false;   // refused (it said why)
+
+    // One entry with the new id of every child in @p logged by its old one.  No cluster
+    // snapshots: no spike moves.  Its undo step is a child entry, so its status is
+    // flipped by index (logChildUndoRedo).
+    int logIdx = -1;
+    if (curationLogger && curationLogger->isOpen()) {
+        QVariantMap oldToNew;
+        QMap<int, bool> under;                          // the children's parents, ascending
+        for (auto it = logged.constBegin(); it != logged.constEnd(); ++it) {
+            oldToNew.insert(QString::number(it.key()), it.value());
+            under.insert(childToParent.value(it.key()), true);
+        }
+        QVariantList parents;
+        for (const int p : under.keys()) parents << p;
+        details.insert(QStringLiteral("layer"),      QStringLiteral("child"));
+        details.insert(QStringLiteral("parents"),    parents);
+        details.insert(QStringLiteral("n_clusters"), static_cast<int>(logged.size()));
+        details.insert(QStringLiteral("n_renamed"),  static_cast<int>(rename.size()));
+        details.insert(QStringLiteral("old_to_new"), oldToNew);
+        logIdx = lastLoggedActionIdx = curationLogger->beginAction(action, QList<ClusterSnapshot>());
+        curationLogger->recordActionDetails(details);
+        curationLogger->markCurrentActionRevertedByIndex();
     }
-    if (partialOldToNew.isEmpty()) return;
 
-    // renumberPartial refuses a non-injective map and one touching 0/1; the two
-    // filters above and the strictly increasing nextNewId satisfy both, so a
-    // refusal here would mean the child layer's map was already inconsistent.
-    // Child-primary: a child renumber changes the map's KEYS, not its values --
-    // the parent of each renamed child is unchanged.
-    childData->renumberPartial(partialOldToNew);
+    UndoEntry u;
+    u.child            = true;
+    u.childLabels      = before;
+    u.childRename      = rename;
+    u.childOrderBefore = scopeSortOrder;
+    u.childOrder       = heldAfter;
+    u.edit.logIdx      = logIdx;
+    pushUndoEntry(u);
 
-    // The joint working set names ATOMS, and this is the child layer's own
-    // rename, so its map is the right one to translate the held set through
-    // (the parent-layer maps in renumberHeldScopeParents are the wrong id
-    // space for it).  Without this the moved children drop out of the joint
-    // palette at the landing below, which selects them at their NEW ids.
-    for (int& c : jointChildren)
-        if (partialOldToNew.contains(c)) c = partialOldToNew.value(c);
-    for (int& c : scopeSortOrder)                     // same id space, same map
-        if (partialOldToNew.contains(c)) c = partialOldToNew.value(c);
-
-    // Colours follow their child, then re-sort: changeItemId mutates ids in place
-    // without reordering, and the palette renders in storage order, so without the
-    // sort a renamed child would still draw where its OLD id sat.
-    childClusterColors().renameItems(partialOldToNew);
-
-    // The rename changes childToParent's keys, so the derived maps must be
-    // re-derived rather than patched; hierarchyChanged then makes the app
-    // repopulate the child palette for the current parent.
-    rebuildHierarchyFromData();
-    emit hierarchyChanged();
-
-    // Land on the children that just moved, at their new ids.
-    QList<int> moved;
-    for (auto it = partialOldToNew.constBegin(); it != partialOldToNew.constEnd(); ++it)
-        moved.append(it.value());
-    emit hierarchyChildSelectionRequested(moved);
-
+    carryChildRename(rename);
+    rebuildHierarchyFromData();                         // the maps are keyed by child id
+    setScopeSortOrder(heldAfter);
     setModified(true);
+    return true;
 }
 
 // ---------------------------------------------------------------------------
@@ -575,55 +602,13 @@ int KlustersDoc::sortChildrenByExchange(const QList<int>& order, const QString& 
     const QList<int> held = std::is_sorted(newOrder.constBegin(), newOrder.constEnd()) ? QList<int>() : newOrder;
     if (rename.isEmpty()) { setScopeSortOrder(held); return 0; }
 
-    // The rename rebuilds the child layer's row table under any reader.
-    for (KlustersView* view : *viewList)
-        view->supersedeAllViewThreads();
+    if (!renameChildren(rename, held, CurationLogger::ActionType::SORT_ALL, to,
+                        {{ QStringLiteral("sort"), sortName }, { QStringLiteral("detail"), detail }}))
+        return -1;
 
-    const QVector<dataType> before = childData->labelByFeatureRow();
-    childData->renumberPartial(rename);
-    if (childData->labelByFeatureRow() == before) return -1;      // refused (it said why)
-
-    // One SORT_ALL entry with the id of every sorted child before and after.  No cluster
-    // snapshots, as for the parents' sort: no spike moves.  Its undo step is a child entry,
-    // so its status is flipped by index (logChildUndoRedo).
-    int logIdx = -1;
-    if (curationLogger && curationLogger->isOpen()) {
-        QVariantMap oldToNew;
-        for (auto it = to.constBegin(); it != to.constEnd(); ++it)
-            oldToNew.insert(QString::number(it.key()), it.value());
-        QList<int> sortedParents = matrixScopeParents();
-        std::sort(sortedParents.begin(), sortedParents.end());
-        QVariantList parents;
-        for (const int p : std::as_const(sortedParents)) parents << p;
-        logIdx = lastLoggedActionIdx =
-            curationLogger->beginAction(CurationLogger::ActionType::SORT_ALL, QList<ClusterSnapshot>());
-        curationLogger->recordActionDetails({
-            { QStringLiteral("layer"),      QStringLiteral("child") },
-            { QStringLiteral("parents"),    parents },
-            { QStringLiteral("sort"),       sortName },
-            { QStringLiteral("detail"),     detail },
-            { QStringLiteral("n_clusters"), static_cast<int>(order.size()) },
-            { QStringLiteral("n_renamed"),  static_cast<int>(rename.size()) },
-            { QStringLiteral("old_to_new"), oldToNew },
-        });
-        curationLogger->markCurrentActionRevertedByIndex();
-    }
-
-    UndoEntry u;
-    u.child       = true;
-    u.childLabels = before;
-    u.childRename = rename;
-    u.childOrder  = held;
-    u.edit.logIdx = logIdx;
-    pushUndoEntry(u);
-
-    carryChildRename(rename);
-    rebuildHierarchyFromData();                         // the maps are keyed by child id
-    setScopeSortOrder(held);
     emit childPaletteRefreshRequested();                // not hierarchyChanged: no edit to follow up
     showRenamedChildren(rename);
     updateSimilarityMatrices();                         // their rows are under the old ids
-    setModified(true);
     return static_cast<int>(rename.size());
 }
 

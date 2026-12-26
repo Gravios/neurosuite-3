@@ -40,10 +40,12 @@ public:
         int  group = 0;
         QVector<dataType> childLabels;   ///< empty: no child layer when it was pushed
         ChildEdit edit;                  ///< child entries: the ids, for the log
-        /// A sort of the children: the ids it exchanged (old -> new) and the display
-        /// order it left (empty: the order of the ids).  What is keyed by child id
-        /// beside the labelling (colors, shown children) follows them both ways.
+        /// A rename of children (a sort, a move to the end): its ids (old -> new) and
+        /// the display order held before and after it (empty: the order of the ids).
+        /// What is keyed by child id beside the labelling (colors, shown children)
+        /// follows them both ways.
         QMap<int, int> childRename;
+        QList<int>     childOrderBefore;
         QList<int>     childOrder;
         /// A change of one cluster's information on the layer `child` says: no
         /// labelling, no level, and not counted against the depth.

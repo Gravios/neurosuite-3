@@ -716,12 +716,13 @@ void KlustersApp::slotMoveSelectedClustersToEnd()
                 tr("Select a child cluster in the palette first."), 3000);
             return;
         }
-        doc->renumberChildrenToEnd(kids);
+        const int n = doc->renumberChildrenToEnd(kids);
         cp->scrollToSelection();                 // the moved children are at the tail now: follow them
         statusBar()->showMessage(
-            kids.size() == 1
-                ? tr("Child cluster %1 moved to end.").arg(clusterLabel(kids.first()))
-                : tr("%1 child clusters moved to end.").arg(kids.size()),
+            n < 0  ? tr("Selected child cluster(s) cannot be renumbered.")
+          : n == 0 ? tr("The selected child cluster(s) are already at the end.")
+          : n == 1 ? tr("Child cluster %1 moved to end.").arg(clusterLabel(kids.first()))
+                   : tr("%1 child clusters moved to end.").arg(n),
             2500);
         return;
     }

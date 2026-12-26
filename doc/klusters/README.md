@@ -874,7 +874,7 @@ All operations push onto the undo stack. The full session history is preserved u
 | Strip feature outliers (5σ) | menu only (Split → Strip Feature Outliers) | Across **all** clusters, moves every spike lying more than 5σ from its cluster's per-dimension feature mean (in any single feature dimension) into the artifact cluster (0). A non-mutating scan runs first and asks for confirmation with the exact spike/cluster count; undoable. Per-dimension (not Mahalanobis) is deliberate — a raw 5σ Mahalanobis cut in ~24-D would flag roughly half of every cluster |
 | Delete cluster(s) → artifact (0) | `Shift+Delete` | Moves all spikes of selected clusters to cluster 0 |
 | Delete cluster(s) → noise (1) | `Delete` | Moves all spikes of selected clusters to cluster 1 |
-| Renumber selected to end | `T` | Reassigns the selected cluster IDs to be greater than the current maximum, moving them to the tail of the palette |
+| Renumber selected to end | `T` | Reassigns the selected cluster IDs to be greater than the current maximum, moving them to the tail of the palette. In the child view: the selected children. One undo step |
 | Undo | `Ctrl+Z` | Undoes the last editing operation |
 | Redo | `Ctrl+Y` | Redoes the last undone operation |
 | Renumber clusters | `R` | Reassigns cluster IDs to be contiguous starting from 2 (0 and 1 are always noise/artifact) |
@@ -1891,7 +1891,7 @@ actions per kind, undone ones included; gestures as `GESTURE:<name>`).
 | `DELETE_REGION_NOISE` | Lasso → cluster 1 (`Ctrl+4` tool) | 1+ | — | No |
 | `DELETE_REGION_ARTEFACT` | Lasso → cluster 0 (`Ctrl+3` tool) | 1+ | — | No |
 | `MOVE_SPIKES` | Manual subset reassignment | 1 | 1 | No |
-| `RENUMBER_PARTIAL` | Renumber selected to end (`T`) | renamed | renamed | No |
+| `RENUMBER_PARTIAL` | Renumber selected to end (`T`) | renamed (children: —) | renamed (children: —) | Children only (the id map) |
 | `SORT_ALL` | Any renumbering sort: **Clusters → Sort Clusters**, `Shift+S`; in the child view the children's exchange of ids | — | — | Yes (the id map) |
 | `GESTURE` | A hierarchy command (see Layers, gestures) | — | — | Yes (plan, outcome) |
 | `HIERARCHY_EDIT` | `mergeChildren` (atom layer) | N atoms | 1 atom | Yes: the edit, and one `pair` record per pair of children merged |
@@ -2155,6 +2155,17 @@ and what the sort went by. The parents' record has no `layer`.
 
 When the sort is undone its `status` becomes `bad`, and the `UNDO` record
 names it in `reverts_action_idx`.
+
+**Move to end in the child view** (`RENUMBER_PARTIAL`, `T`) is one record like
+the children's sort, with the old and the new id of every child that moved. Its
+`status` follows Undo and Redo the same way. (At the parent level `T` writes
+`before` / `after` cluster records instead.)
+
+```json
+{"event":"ACTION_DETAIL","action":"RENUMBER_PARTIAL","action_idx":14,"status":"good",
+ "layer":"child","parents":[2],"n_clusters":1,"n_renamed":1,
+ "old_to_new":{"20000":20006}}
+```
 
 ### Logs are append-only
 

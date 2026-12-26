@@ -151,6 +151,13 @@ view is left (`V`), and *Save* writes it to the `.clc` and `.clp`. (Before
 
 At the fiber level the same sorts renumber the fibers, as before.
 
+**Moving atoms to the end.** `T` in the child view gives each selected atom an
+id above the highest atom id, so that it is listed last; the atoms keep their
+colors, their fiber and the selection. A display order held after a sort (above)
+keeps them at their place in it. This too is one undo step and one entry of the
+curation log (`RENUMBER_PARTIAL`, `"layer": "child"`, the old → new ids). Atoms
+that are the last ones already stay as they are.
+
 **One matrix refresh per gesture.** A hierarchy gesture (drop an atom to noise,
 merge or promote atoms, dissolve or break up a fiber, atom undo / redo) reaches
 the curation matrices once, after the child scope has settled: the gesture

@@ -689,14 +689,18 @@ bool KlustersDoc::stepOneEntry(UndoHistory::Direction d, KlustersView& activeVie
     }
     if (childData && !e.childLabels.isEmpty() && e.childLabels != now) {
         childData->restoreClusterLabels(e.childLabels);
-        QMap<int, int> rename;                     // a sort of the children: its ids, this way
+        QMap<int, int> rename;                     // a rename of children: its ids, this way
         for (auto it = e.childRename.constBegin(); it != e.childRename.constEnd(); ++it)
             if (isRedo) rename.insert(it.key(), it.value()); else rename.insert(it.value(), it.key());
         if (!rename.isEmpty()) carryChildRename(rename);
         afterChildLabelsRestored(activeView);
         if (!rename.isEmpty()) {
+            // The display order held on that side of the step, if this is still its scope.
+            const QList<int>& held = isRedo ? e.childOrder : e.childOrderBefore;
+            const QList<int> scope = matrixScopeClusters();
             clearScopeSortOrder();
-            if (isRedo) setScopeSortOrder(e.childOrder);
+            if (std::all_of(held.constBegin(), held.constEnd(), [&scope](int c) { return scope.contains(c); }))
+                setScopeSortOrder(held);
             showRenamedChildren(rename);
         }
     } else if (childData && !e.child) {
