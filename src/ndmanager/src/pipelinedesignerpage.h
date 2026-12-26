@@ -196,11 +196,23 @@ public:
     void setEditQuestion(std::function<bool()> ask) { askEdit = std::move(ask); }
 
     // ── Running the pipeline from the tab ───────────────────────────────
-    /** Start ndm_start on the pipeline file, as Run Pipeline does (no
-     *  question asked).  The run is its own process: it goes on when
-     *  ndmanager closes, and writes to runLogFile().  False (and @p error)
-     *  when it cannot be started. */
-    bool startRun(QString* error, const QString& rerunSteps = QString());
+    /** The answer to "run a pipeline with edits that are not saved?". */
+    enum class UnsavedRun { Save, SavedFile, Cancel };
+    /** That question (@p hasFile: there is a saved file to run without the
+     *  edits); a QMessageBox unless set. */
+    void setUnsavedRunQuestion(std::function<UnsavedRun(bool hasFile)> ask) { askUnsavedRun = std::move(ask); }
+    /** Run Pipeline, as the button does.  The run reads the pipeline file, so
+     *  edits that are not saved are asked about; the file is written only when
+     *  the answer is to save.  Nodes that were only moved are no edit of what
+     *  runs: not asked, not saved.  False when nothing was started; @p error
+     *  is empty when that was the answer. */
+    bool runPipeline(QString* error);
+    /** Start ndm_start on the pipeline file as it is saved (no question
+     *  asked).  The run is its own process: it goes on when ndmanager closes,
+     *  and writes to runLogFile().  False (and @p error) when it cannot be
+     *  started, or when the graph holds edits the file does not and
+     *  @p leaveEdits is not given. */
+    bool startRun(QString* error, const QString& rerunSteps = QString(), bool leaveEdits = false);
     /** The steps of node @p id that "Run this step again" offers: each step's key, its label, and
      *  why it cannot be run again now ("" when it can). */
     struct RerunChoice { QString keys; QString label; QString why; };
@@ -393,6 +405,7 @@ private:
     bool    lockShown = false;
     bool    askingEdit = false;    ///< the question is open (a field losing focus to it is not a second edit)
     std::function<bool()> askEdit;
+    std::function<UnsavedRun(bool)> askUnsavedRun;
     std::function<bool()> sessionModified;
     void onLayoutModified();
     void applyLockState();

@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-26 | [ndmanager: Run Pipeline no longer saves the pipeline unasked](#2026-12-26--ndmanager-run-pipeline-no-longer-saves-the-pipeline-unasked) |
 | 2026-12-26 | [The filter settings in .fil.params are the pipeline's](#2026-12-26--the-filter-settings-in-filparams-are-the-pipelines) |
 | 2026-12-26 | [A recording is filtered less its strip records while it is read](#2026-12-26--a-recording-is-filtered-less-its-strip-records-while-it-is-read) |
 | 2026-12-26 | [Spike detection, extraction and alignment run without a .fil](#2026-12-26--spike-detection-extraction-and-alignment-run-without-a-fil) |
@@ -762,6 +763,18 @@ Each entry is folded — click **Details** to expand it. Newest first.
   Windows' *Update* runs `git submodule update --init` after `git pull`.
 - **Changed:** ruff and test_docs leave `external/` alone.
 - **Tests:** test_cli_lexicon (cli-lexicon 0.7.0 from the submodule: no error), test_docs, lint.sh.
+
+## 2026-12-26 — ndmanager: Run Pipeline no longer saves the pipeline unasked
+
+- **Was:** Run Pipeline wrote the graph on screen to the pipeline file first, without asking. It was the one
+  place that saved a pipeline without being told to.
+- **Now:** with edits that are not saved it asks: save and run, run as last saved (the edits stay in the tab,
+  not saved), or cancel. A pipeline with no file yet can only be saved and run. Nodes that were only moved are
+  neither asked about nor saved.
+- **Run this step again** is offered also when nodes were only moved.
+- **Tests:** `test_pipeline_run_unsaved.py` (new, 7 checks), with the new test command
+  `press-run:save|saved|cancel`.
+- **Docs:** `doc/ndmanager/README.md`.
 
 ## 2026-12-26 — The filter settings in .fil.params are the pipeline's
 

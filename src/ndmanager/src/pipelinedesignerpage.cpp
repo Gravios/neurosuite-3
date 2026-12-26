@@ -331,7 +331,8 @@ PipelineDesignerPage::PipelineDesignerPage(QWidget* parent)
     runBtn = new QPushButton(tr("▶  Run Pipeline"));
     runBtn->setObjectName(QStringLiteral("pipelineRun"));
     runBtn->setFixedWidth(140);
-    runBtn->setToolTip(tr("Save the pipeline and run it (ndm_start).  What it prints is shown in the console\n"
+    runBtn->setToolTip(tr("Run the saved pipeline (ndm_start); edits that are not saved are asked about first.\n"
+                          "What it prints is shown in the console\n"
                           "below and kept in <session>.ndm.<name>.log.  The run goes on if ndmanager is closed."));
     connect(runBtn, &QPushButton::clicked, this, [this]() { onRun(); });
     tbox->addWidget(runBtn);
@@ -1203,9 +1204,9 @@ QString PipelineDesignerPage::runLogFile() const
     return run.logFile();
 }
 
-bool PipelineDesignerPage::startRun(QString* error, const QString& rerunSteps)
+bool PipelineDesignerPage::startRun(QString* error, const QString& rerunSteps, bool leaveEdits)
 {
-    if (graph.unsaved()) {
+    if (graph.planUnsaved() && !leaveEdits) {
         if (error) *error = tr("The pipeline has changes that are not saved: save it first.");
         return false;
     }
@@ -1438,9 +1439,50 @@ void PipelineDesignerPage::onRun()
             stopRun();
         return;
     }
-    // what is on screen is what runs: saved first
-    if (graph.unsaved() || currentFile.isEmpty()) emit savePipelineRequested();
-    // ... of the pipeline.  The session file (channel groups, sampling rate,
+    QString why;
+    if (!runPipeline(&why)) {
+        if (!why.isEmpty()) showNotice(why, true, 0);
+        return;
+    }
+    showNotice(graph.planUnsaved() ? tr("Running: %1 as it was last saved; the edits here are not in it")
+                                         .arg(QFileInfo(currentFile).fileName())
+                                   : tr("Running: %1").arg(QFileInfo(currentFile).fileName()), false, 6000);
+    tailLog();
+}
+
+bool PipelineDesignerPage::runPipeline(QString* error)
+{
+    if (error) error->clear();
+    commitEdits();                         // what is typed in a field counts as an edit
+    // The run reads the file.  It is written only when the user says so.
+    const bool hasFile = !currentFile.isEmpty() && QFileInfo(currentFile).isFile();
+    bool leaveEdits = false;
+    if (graph.planUnsaved() || !hasFile) {
+        UnsavedRun answer = UnsavedRun::Cancel;
+        if (askUnsavedRun) {
+            answer = askUnsavedRun(hasFile);
+        } else {
+            QMessageBox box(QMessageBox::Question, tr("Run Pipeline"),
+                hasFile ? tr("The pipeline has changes that are not saved.\n\nThe run reads %1. Save the changes to run "
+                             "with them, or run the pipeline as it was last saved: the changes stay here, not saved.")
+                              .arg(QFileInfo(currentFile).fileName())
+                        : tr("The pipeline is not saved yet.\n\nThe run reads the pipeline file: it has to be saved first."),
+                QMessageBox::NoButton, this);
+            QPushButton* save  = box.addButton(tr("Save and run"), QMessageBox::AcceptRole);
+            QPushButton* saved = hasFile ? box.addButton(tr("Run as last saved"), QMessageBox::DestructiveRole) : nullptr;
+            box.setDefaultButton(box.addButton(QMessageBox::Cancel));
+            box.exec();
+            if (box.clickedButton() == save) answer = UnsavedRun::Save;
+            else if (saved && box.clickedButton() == saved) answer = UnsavedRun::SavedFile;
+        }
+        if (answer == UnsavedRun::Cancel || (answer == UnsavedRun::SavedFile && !hasFile)) return false;
+        if (answer == UnsavedRun::Save) {
+            emit savePipelineRequested();
+            if (graph.planUnsaved() || currentFile.isEmpty()) return false;   // not saved: it said why
+        }
+        leaveEdits = answer == UnsavedRun::SavedFile;
+    }
+    // The session file (channel groups, sampling rate,
     // the plugins' pages) is read by the run as it was last saved.
     if (sessionModified && sessionModified()
         && QMessageBox::question(this, tr("Run Pipeline"),
@@ -1448,11 +1490,8 @@ void PipelineDesignerPage::onRun()
                   "The run reads the file as it was last saved: those changes are not in it. "
                   "Save the session first (Ctrl+S) to run with them.\n\nRun with the saved file?"),
                QMessageBox::Yes | QMessageBox::Cancel, QMessageBox::Cancel) != QMessageBox::Yes)
-        return;
-    QString why;
-    if (!startRun(&why)) { showNotice(why, true, 0); return; }
-    showNotice(tr("Running: %1").arg(QFileInfo(currentFile).fileName()), false, 6000);
-    tailLog();
+        return false;
+    return startRun(error, QString(), leaveEdits);
 }
 
 // ── Run this step again (a node's context menu) ─────────────────────────────
@@ -1472,7 +1511,7 @@ QVector<PipelineDesignerPage::RerunChoice> PipelineDesignerPage::rerunChoices(co
     QString common;
     if (going) common = tr("a run is going: wait until it ends or pauses at a gate");
     else if (node->type == QLatin1String("ndm_gate")) common = tr("a gate is released, not run again");
-    else if (graph.unsaved() || currentFile.isEmpty()) common = tr("save the pipeline first");
+    else if (graph.planUnsaved() || currentFile.isEmpty()) common = tr("save the pipeline first");
     QHash<QString, QString> statusOf;
     for (auto it = runState.cbegin(); it != runState.cend(); ++it)
         for (const PipelineStepState& s : it.value()) statusOf.insert(s.key, s.status);

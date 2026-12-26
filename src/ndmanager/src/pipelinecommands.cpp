@@ -172,6 +172,28 @@ const QVector<Command>& commands()
               waitForRun(c);
               return kGoOn;
           } },
+        { "press-run:", "press-run:save|saved|cancel", "press Run Pipeline, with that answer to \"changes that are not saved\"; wait for the end",
+          [](Context& c, const QString& command, const QString& arg) {
+              using Answer = PipelineDesignerPage::UnsavedRun;
+              if (arg != QLatin1String("save") && arg != QLatin1String("saved") && arg != QLatin1String("cancel"))
+                  return fail(command + QStringLiteral(": press-run:save|saved|cancel"));
+              int asked = 0;
+              c.page.setUnsavedRunQuestion([&asked, &arg](bool) {
+                  ++asked;
+                  return arg == QLatin1String("save") ? Answer::Save : arg == QLatin1String("saved") ? Answer::SavedFile : Answer::Cancel;
+              });
+              // (the window's Save, which this page only asks for)
+              const QMetaObject::Connection save = QObject::connect(&c.page, &PipelineDesignerPage::savePipelineRequested,
+                  &c.page, [&c]() { QString said; c.page.savePipelineFile(c.page.pipelineFile(), &said); });
+              QString why;
+              const bool started = c.page.runPipeline(&why);
+              QObject::disconnect(save);
+              c.page.setUnsavedRunQuestion({});
+              c.out << "press-run: " << (started ? "started" : "not started") << " asked=" << asked
+                    << (why.isEmpty() ? QString() : QStringLiteral(" said=") + why) << "\n";
+              if (started) waitForRun(c);
+              return kGoOn;
+          } },
         { "stop", "stop", "Stop the run (this page's, or the one that holds the lock here), and wait for its end",
           [](Context& c, const QString&, const QString&) {
               c.page.stopRun();

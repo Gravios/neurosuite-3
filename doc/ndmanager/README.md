@@ -808,8 +808,16 @@ file.
 
 ### Run Pipeline, Save, To Plugins list
 
-- **Run Pipeline** — saves the graph (as **Save** does) and runs it: `ndm_start` on the session,
-  from where it would be typed. What it prints is shown in the **console** under the canvas and
+- **Run Pipeline** — runs the saved pipeline: `ndm_start` on the session, from where it would be
+  typed. It does not save by itself. With edits that are not saved it asks:
+  - **Save and run** — saves the graph (as **Save** does), then runs it;
+  - **Run as last saved** — runs the file without the edits; they stay in the tab, not saved;
+  - **Cancel** — runs nothing and saves nothing.
+
+  A pipeline that has no file yet can only be saved and run. Nodes that were only moved are not
+  asked about, and their positions are not saved.
+
+  What it prints is shown in the **console** under the canvas and
   kept in `<session>.ndm.<name>.log` beside the pipeline file (`<name>` is `default` for the
   session's pipeline); every run is added to that file, between a line with the time it began
   and one with the time, the exit status and what it means (`ended: exit 12 (paused at a gate,
@@ -824,9 +832,8 @@ file.
   conda environment that holds NumPy is in it only when ndmanager was started from a shell with
   that environment active ([INSTALL.md](../INSTALL.md#the-python-packages-the-steps-need)).
 
-  Run Pipeline saves the pipeline, not the session file. When the session file has unsaved
-  changes (channel groups, the sampling rate, a plugin's page), it asks first: the run reads
-  the file as it was last saved.
+  When the session file has unsaved changes (channel groups, the sampling rate, a plugin's
+  page), it asks as well: the run reads that file as it was last saved, and does not save it.
 
   A step's progress lines (`<name> [FILTER] 45%`, one per 5 %) made up most of a log. The log
   keeps the last of each stretch (`... [FILTER] 100%`, or where a stopped step had got to); the
