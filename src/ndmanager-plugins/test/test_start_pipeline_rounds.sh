@@ -304,7 +304,11 @@ out=$(PATH="$TMP/bin:$SCRIPTS:$PATH" bash "$SCRIPTS/ndm_start" rat01 2>&1 </dev/
 [ $rc = 12 ] && [ -f rat01/rat01.ndm.default.state ] && grep -q "n9@r1 ndm_klustakwik rat01-e" "$LOG"
 check $? "ndm_start rat01 (no directory named, no suffix): the directory rat01/ is run, up to its gate (exit 12)" "rc=$rc
 $out"
-gout=$(PATH="$SCRIPTS:$PATH" bash "$SCRIPTS/ndm_gate" --release 'n11@r1' rat01 2>&1); grc=$?
+# the command the paused run prints, run from there as it stands
+cmd=$(echo "$out" | grep -o "ndm_gate --release 'n11@r1' [^ ,;)]*" | tail -1)
+[ "$cmd" = "ndm_gate --release 'n11@r1' rat01" ]
+check $? "the paused gate names the session as ndm_start was given it (rat01, not the base rat01-e)" "$cmd"
+gout=$(PATH="$SCRIPTS:$PATH" bash -c "$cmd" 2>&1); grc=$?
 [ $grc = 0 ] && grep -q "released" rat01/rat01.ndm.default.gates && [ ! -e rat01.ndm.default.gates ]
 check $? "ndm_gate --release n11@r1 rat01 beside rat01.yaml: the gates in rat01/ are used, none written beside it" "$gout"
 lout=$(PATH="$SCRIPTS:$PATH" bash "$SCRIPTS/ndm_gate" --list rat01 2>&1)

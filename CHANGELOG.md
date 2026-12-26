@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-26 | [A paused gate prints a command that works](#2026-12-26--a-paused-gate-prints-a-command-that-works) |
 | 2026-12-26 | [ndm_stripdat holds every collided spike out of the templates](#2026-12-26--ndm_stripdat-holds-every-collided-spike-out-of-the-templates) |
 | 2026-12-26 | [ndm_stripdat subtracted every spike one sample early](#2026-12-26--ndm_stripdat-subtracted-every-spike-one-sample-early) |
 | 2026-12-26 | [ndmanager: Run Pipeline no longer saves the pipeline unasked](#2026-12-26--ndmanager-run-pipeline-no-longer-saves-the-pipeline-unasked) |
@@ -765,6 +766,13 @@ Each entry is folded — click **Details** to expand it. Newest first.
   Windows' *Update* runs `git submodule update --init` after `git pull`.
 - **Changed:** ruff and test_docs leave `external/` alone.
 - **Tests:** test_cli_lexicon (cli-lexicon 0.7.0 from the submodule: no error), test_docs, lint.sh.
+
+## 2026-12-26 — A paused gate prints a command that works
+
+- **Was:** the gate named the signal base (`ndm_gate --release 'n10@r1' rat01-e`). Typed where `ndm_start rat01`
+  was typed, that found no waiting run.
+- **Now:** it names the session as `ndm_start` is given it, also in the command to go on.
+- **Tests:** test_start_pipeline_rounds.sh runs the printed command (that check fails on the gate from before).
 
 ## 2026-12-26 — ndm_stripdat holds every collided spike out of the templates
 

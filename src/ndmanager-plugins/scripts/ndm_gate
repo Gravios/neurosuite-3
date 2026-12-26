@@ -191,9 +191,12 @@ case "$waitFor" in
 		exit $GENERAL_ERROR ;;
 esac
 
+# The session as ndm_start is given it: the release looks for the run by that name (gates_file).  The signal
+# base the gate runs on (s-e) is found in the session's directory only.
+name=$(basename "$(ndm_lineage parse "$session" | awk '{ print $1 }')")
 echo_warning "Paused at gate $key${note:+: $note}"
 case "$waitFor" in
-	manual) echo_info "Go on with: ndm_gate --release '$key' $(basename "$session"); then run ndm_start again" ;;
-	*)      echo_info "Goes on once a file matching ${waitFor#newer:} is saved (or: ndm_gate --release '$key' $(basename "$session"))" ;;
+	manual) echo_info "Go on with: ndm_gate --release '$key' $name, then run ndm_start $name again" ;;
+	*)      echo_info "Goes on once a file matching ${waitFor#newer:} is saved (or: ndm_gate --release '$key' $name)" ;;
 esac
 exit $PAUSED
