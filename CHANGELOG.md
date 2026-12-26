@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-26 | [A record of what a strip subtracted: the .sub file and ndm_subrecord.py](#2026-12-26--a-record-of-what-a-strip-subtracted-the-sub-file-and-ndm_subrecordpy) |
 | 2026-12-25 | [Pipeline preset cluster-morpho: a last pass takes out what the rounds left](#2026-12-25--pipeline-preset-cluster-morpho-a-last-pass-takes-out-what-the-rounds-left) |
 | 2026-12-25 | [Pipeline presets: the merge of the rounds makes no .fil again](#2026-12-25--pipeline-presets-the-merge-of-the-rounds-makes-no-fil-again) |
 | 2026-12-25 | [Pipeline plan: the steps behind a left-out node with two parents run once](#2026-12-25--pipeline-plan-the-steps-behind-a-left-out-node-with-two-parents-run-once) |
@@ -753,6 +754,32 @@ Each entry is folded — click **Details** to expand it. Newest first.
   Windows' *Update* runs `git submodule update --init` after `git pull`.
 - **Changed:** ruff and test_docs leave `external/` alone.
 - **Tests:** test_cli_lexicon (cli-lexicon 0.7.0 from the submodule: no error), test_docs, lint.sh.
+
+## 2026-12-26 — A record of what a strip subtracted: the .sub file and ndm_subrecord.py
+
+- **Why:** a strip changes a recording, and the only way back to the recording before it is to run the cleaning
+  steps again from the raw one (`ndm_lineage replay`). With a record of what the strip took out, the stripped
+  recording is the one before it less the record, and the one before it is the stripped one plus the record.
+  This is the first step of the plan of 2026-12-26 for two recording-size files (the raw recording and one
+  `.fil`).
+- **New:** the `.sub` file, one per spike group and strip (`<base>.sub.<group>`; `formats/sub.md`). It holds
+  runs of samples: for every sample that changed, the value before less the value after, on the group's
+  channels, as `int16`. A 64-byte header, the channels, the values, then the index of the runs. The correction
+  at a sample is the sum of the runs that hold it. Runs share no sample, except where a difference does not
+  fit in an `int16` (two `int16` files can differ by 65,535): the rest is in a further run over the same
+  samples.
+- **New:** `ndm_subrecord.py`, beside the `ndm_*` scripts. As a module: `Writer` (stretch by stretch, in order
+  of time; `<name>.partial` with `nRuns` −1 until it is closed), `SubRecord` (`subtract_from`, `add_to`,
+  `dense`), `check_files`, `record_path`. As a program: `info FILE…`, and
+  `check -n nChannels BEFORE AFTER FILE…`, which exits 0 when BEFORE less the records is AFTER in every value.
+- No step writes the file yet.
+- **Tests:** `test_subrecord.py` (new, 48 checks). The file is the documented bytes; taken out of a recording
+  and put back in pieces of 1 to 1,000 samples; two records on one channel add up; a difference of 65,535 is
+  held in further runs, also in an `int16` array; 14 files that are not a record are refused, each made from
+  the good one by one change; the writer's refusals; the name; the program. NEGATIVE CONTROLS: a record left
+  out, a difference cut to an `int16`, one value of AFTER changed inside a run and one outside every run.
+- **Docs:** `formats/sub.md` (new), the format index, `formats/naming.md`, the command reference,
+  `dev/RECIPES.md`.
 
 ## 2026-12-25 — Pipeline preset cluster-morpho: a last pass takes out what the rounds left
 

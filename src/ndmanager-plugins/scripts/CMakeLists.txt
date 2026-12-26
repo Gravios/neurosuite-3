@@ -133,6 +133,7 @@ install(PROGRAMS
     adapt_format.py
     ndm_resolve_io.py
     ndm_pipeline.py
+    ndm_subrecord.py
     probe_geometry.py
     ndm_sdiffpattern.py
     process_spikefilter.py

@@ -45,6 +45,7 @@ differ, fix the page.
 | Which directory a file is in (databank layout, `databank:` key) | `core/databank.hpp` | [formats/databank.md](../ndmanager-plugins/formats/databank.md) | [formats/naming.md](../ndmanager-plugins/formats/naming.md) |
 | `.probe` | `src/libklustersshared/src/klustersshared/parameteryamlreader_probes.cpp`, `src/ndmanager-plugins/scripts/probe_geometry.py` | [formats/probe.md](../ndmanager-plugins/formats/probe.md) | [doc/libklustersshared/README.md](../libklustersshared/README.md) (the `probes:` section of the session YAML) |
 | `.drift`, `.chunks`, `.loc`, `.pos`, `.clc`/`.clp`/`.cli`, Plexon `.px*`, EMG files | the step that writes them | `doc/ndmanager-plugins/formats/<ext>.md` | — |
+| `.sub` (what a strip subtracted) | `src/ndmanager-plugins/scripts/ndm_subrecord.py` | [formats/sub.md](../ndmanager-plugins/formats/sub.md) | — |
 
 `core/` is short for `src/libneurosuite-core/src/neurosuite/core/`.
 

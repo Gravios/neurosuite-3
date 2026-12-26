@@ -136,6 +136,7 @@ YAML.
 | `process_spikecleaner` | Engine of `ndm_spikecleaner`: drop waveforms with a zeroed or flat channel |
 | `process_denoiseuniform` | Engine of `ndm_denoiseuniform`: drop electrically uniform noise events |
 | `process_subtractspikes` | Engine of `ndm_stripdat` (Python): subtract sorted spike waveforms from the recording |
+| `ndm_subrecord.py` | The record of what a strip subtracted ([`.sub`](../formats/sub.md)): `info` says what a record holds, `check` whether a recording less the records is the stripped one; as a module it writes and reads the record |
 | `process_mergespikes` | Used by `ndm_redetectspikes` (Python): merge second-pass spikes into `.res` / `.spk` / `.clu` as cluster 0 and delete the stale `.fet` |
 | `process_shadowcluster` | Used by `ndm_reextractspikes` and `ndm_subcluster_unmatched`: assign new spikes to shadow clusters by Mahalanobis distance |
 | `process_reassignspikes` | Reassign burst-decremented spikes with a waveform-adaptation model (`.adapt` from `adaptmodel.py`); not called by a step |

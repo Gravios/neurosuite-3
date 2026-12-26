@@ -245,6 +245,7 @@ explicit path:
 | [`.pxres`, `.pxclu`, `.pxspk`](pxspikes.md) | `<base>.<type>.<group>` | Deliberately outside the tables so they never stand in for pipeline files. |
 | [`.px<stream>`](pxstream.md), `.emgclean`, `.<ext>.slice.<tag>` | session-wide by convention | Raw signal files read through `inputExtension`; see [`.dat`](dat.md). |
 | [`.evt`](evt.md) | `<base>.<id>.evt` or `<base>.evt.<id>` | NeuroScope convention. |
+| [`.sub`](sub.md) | `<base>.sub.<group>` | What a strip subtracted on the group's channels; `<base>` is the base the strip wrote. No method and no stage. Composed by `ndm_subrecord.record_path`. |
 | `.res.emg.<id>`, `.spk.emg.<id>`, `.flat.emg.<id>`, `.env.emg.<id>`, `.bst.emg.<id>` | type `res`/`spk`/`flat`/`env`/`bst`, method `emg`, group = probe id | Written by `ndm_extractemg`; they parse as Shared files and are visible to `resolveAny` (see the warning above). |
 
 ## EAP template-library family (composed directly)
