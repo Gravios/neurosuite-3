@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-26 | [process_subtractspikes --sub-record: the strip writes the record of what it subtracted](#2026-12-26--process_subtractspikes---sub-record-the-strip-writes-the-record-of-what-it-subtracted) |
 | 2026-12-26 | [A record of what a strip subtracted: the .sub file and ndm_subrecord.py](#2026-12-26--a-record-of-what-a-strip-subtracted-the-sub-file-and-ndm_subrecordpy) |
 | 2026-12-25 | [Pipeline preset cluster-morpho: a last pass takes out what the rounds left](#2026-12-25--pipeline-preset-cluster-morpho-a-last-pass-takes-out-what-the-rounds-left) |
 | 2026-12-25 | [Pipeline presets: the merge of the rounds makes no .fil again](#2026-12-25--pipeline-presets-the-merge-of-the-rounds-makes-no-fil-again) |
@@ -754,6 +755,40 @@ Each entry is folded — click **Details** to expand it. Newest first.
   Windows' *Update* runs `git submodule update --init` after `git pull`.
 - **Changed:** ruff and test_docs leave `external/` alone.
 - **Tests:** test_cli_lexicon (cli-lexicon 0.7.0 from the submodule: no error), test_docs, lint.sh.
+
+## 2026-12-26 — process_subtractspikes --sub-record: the strip writes the record of what it subtracted
+
+- **New:** `process_subtractspikes --sub-record` also writes, per group, the record of what the group's
+  subtractions changed (`.sub`, `formats/sub.md`): OUTPUT's name without `.dat` / `.fil`, then `.sub.<group>`,
+  beside the group's `.res`. OUTPUT is INPUT less the records, sample for sample. What is written to OUTPUT is
+  the same with and without the option.
+- How: the chunk is also kept as integers. After each group's subtractions, the group's channels are brought up
+  to what would be written now, on the samples inside the group's spike windows; the difference is that group's
+  record. So the records of all groups add up to the input less the output, also on a channel two groups list.
+  Before a chunk is written, the run checks that it is the input less the records, and stops if it is not.
+- The records are `<name>.partial` while the run goes. They get their names when it has ended, before the
+  recording gets its own (`--in-place`). A run that fails removes them; when one record cannot be finished,
+  none is left.
+- Refused before anything is read: samples that are not 16-bit, a group that lists a channel twice, two groups
+  that would write one file.
+- A difference can be larger than an `int16` holds. In model mode a flat-topped artifact near the rail, sorted
+  into a unit, had 51,747 taken off a sample in the test: the record holds it in a further run.
+- Cost: on a synthetic recording (16 channels in two groups, 5 minutes, 64 spikes per second and group) the
+  record adds 0.4 s to a run of 2.7 s in raw mode and of 9.5 s in model mode. That is 1.3 to 1.4 s per GB of
+  recording: about 3 minutes on a 132 GB one, if it scales as the recording does.
+- `ndm_stripdat` has no parameter for the option yet.
+- Size, computed from the spike times of session 0312, group 6 (1,354,419 spikes, 48-sample windows, 8
+  channels): a strip of every spike is 64.3 million samples in 1.28 million runs, 1.05 GB; the `.spk` of those
+  rows is 1.04 GB.
+- **Tests:** `test_subtractspikes_record.py` (new, 40 checks): one group in model, raw and botm mode and with
+  `--pair-fit` and `--strip-rest windows`; two groups; two groups that share a channel; `--chunk-frames 777`
+  gives the same record file; `--in-place`; the artifact near the rail; the refusals, with the input left as it
+  was. For each run `ndm_subrecord` checks every value of the recording. NEGATIVE CONTROLS: raw mode's record
+  against model mode's output, one group's record left out, neither record alone on the shared channel, the
+  record cut to an `int16`. With the engine changed so that each group's record is taken against the chunk as
+  it was read, the shared-channel checks fail; with only the bringing up to date left out, the run stops at
+  its own check.
+- **Docs:** `formats/sub.md`, `ndm_stripdat.md` (see also), `dev/ROADMAP.md` (the plan and what is open).
 
 ## 2026-12-26 — A record of what a strip subtracted: the .sub file and ndm_subrecord.py
 

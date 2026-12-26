@@ -116,6 +116,7 @@
 #//  -----
 #//  process_subtractspikes -n nChannels [-b nBits] [-s samplingRate]
 #//      [--no-burst-correction] [--no-subsample-shift] [--in-place] [--cleaned-spk]
+#//      [--sub-record]
 #//      [--pair-fit [--pair-max-lag L] [--pair-fpr F]] [--min-template-spikes N]
 #//      [--strip-rest windows]
 #//      [--burst-isi-threshold-ms T] [--min-exp-spikes N]
@@ -165,6 +166,22 @@
 #//    loses the stored signal once.
 #//    Without the option (the default) those spikes stay in the recording,
 #//    where the next round can detect and sort them.
+#//
+#//  --sub-record  (the record of what was subtracted: formats/sub.md)
+#//    Also writes, per group, what the group's subtractions changed: for
+#//    every sample they changed, the value before less the value after, on
+#//    the group's channels.  The file is OUTPUT's name without .dat / .fil,
+#//    then .sub.<group>, beside the group's .res.  With it
+#//
+#//        OUTPUT = INPUT - the records        sample for sample, as integers
+#//
+#//    and the run checks this for every chunk before it writes the chunk.
+#//    Where two groups list one channel, each group's record is its own part,
+#//    in the order of the specs, and the parts add up.  What is written to
+#//    OUTPUT is the same with and without the option.  A record is
+#//    <name>.partial until the run has ended, and has its name before OUTPUT
+#//    gets its own (--in-place).  Needs -b 16 and each channel once in a group.
+#//    ndm_subrecord.py reads it, and checks a pair of recordings against it.
 #//
 #////////////////////////////////////////////////////////////////////////////
 
@@ -284,6 +301,12 @@ def build_parser():
                    help='model mode: also write each group\'s collision-'
                         'cleaned windows, X.spk.<method>_dc.N (every other '
                         'subtracted spike removed, the own spike kept)')
+    p.add_argument('--sub-record', action='store_true',
+                   help='also write, per group, what was subtracted: OUTPUT\'s name '
+                        'without .dat / .fil, then .sub.<group>, beside the group\'s '
+                        '.res (formats/sub.md).  OUTPUT is INPUT less these records, '
+                        'sample for sample; OUTPUT itself is the same with and '
+                        'without the option')
     p.add_argument('--strip-rest', choices=['no', 'windows'], default='no',
                    help='the spikes of clusters outside the strip set (by default '
                         '0, 1 and the reserved ids): "no" (default) leaves them in '
@@ -2018,9 +2041,29 @@ def write_pairs(path: str, groups_plans) -> int:
 # Single-pass chunk subtraction
 # ──────────────────────────────────────────────────────────────────────────────
 
+def window_samples(grp, lo: int, hi: int, chunk_start: int, n: int) -> np.ndarray:
+    """
+    The samples of a chunk (0-based within it, ascending) that lie in the window
+    of one of the group's spikes lo..hi-1 (in order of time; the spikes whose
+    window touches the chunk).  A group's subtractions change no other sample.
+    """
+    a = np.clip(grp.sorted_wstart[lo:hi] - chunk_start, 0, n)
+    b = np.clip(grp.sorted_wend[lo:hi] - chunk_start, 0, n)
+    mark = np.zeros(n + 1, np.int32)
+    np.add.at(mark, a, 1)
+    np.add.at(mark, b, -1)
+    return np.flatnonzero(np.cumsum(mark[:n]) > 0)
+
+
 def subtract_all_groups_chunked(out_mm, groups, nChannels, dtype,
                                  chunk_len_override=None,
-                                 subtraction_mode='model'):
+                                 subtraction_mode='model',
+                                 recorders=None):
+    """
+    recorders (--sub-record): one ndm_subrecord.Writer per group, or None.
+    Each gets what its group changed in a chunk, as integers, before the chunk
+    is written.
+    """
     nTotalSamples = out_mm.shape[0]
     chunk_len     = compute_chunk_len(nChannels, chunk_len_override)
     n_chunks      = math.ceil(nTotalSamples / chunk_len)
@@ -2041,8 +2084,13 @@ def subtract_all_groups_chunked(out_mm, groups, nChannels, dtype,
 
         buf            = out_mm[chunk_start:chunk_end, :].astype(np.float32)
         chunk_modified = False
+        # --sub-record: the chunk as integers.  After each group's subtractions
+        # its channels are brought up to what would be written now; the
+        # difference is that group's record.  So the records of all groups add
+        # up to the input less the output, also on a channel two groups share.
+        state = np.array(out_mm[chunk_start:chunk_end, :]) if recorders is not None else None
 
-        for grp in groups:
+        for g_idx, grp in enumerate(groups):
             lo = int(np.searchsorted(grp.sorted_wend,   chunk_start, 'right'))
             hi = int(np.searchsorted(grp.sorted_wstart, chunk_end,   'left'))
             if lo >= hi:
@@ -2159,17 +2207,96 @@ def subtract_all_groups_chunked(out_mm, groups, nChannels, dtype,
                     for ci in range(nChanGrp):
                         buf[buf_s:buf_s + n_in, channels[ci]] = base[buf_s:buf_s + n_in, ci] - stored[:, ci]
 
+            # ── --sub-record: what this group changed ────────────────────
+            if recorders is not None:
+                rows  = window_samples(grp, lo, hi, chunk_start, chunk_end - chunk_start)
+                where = np.ix_(rows, channels)
+                after = np.clip(np.round(buf[where]), -32768, 32767).astype(dtype)
+                recorders[g_idx].add_sparse(chunk_start + rows, state[where].astype(np.int32) - after)
+                state[where] = after
+
         if chunk_modified:
             rounded = np.round(buf)
             clipped = np.clip(rounded, -32768, 32767)
             if not np.array_equal(clipped, rounded):
                 n_clipped += 1
-            out_mm[chunk_start:chunk_end, :] = clipped.astype(dtype)
+            written = clipped.astype(dtype)
+            # The records are exact only if the chunk is the input less them:
+            # checked here, before the chunk is written.
+            if state is not None and not np.array_equal(state, written):
+                raise RuntimeError(
+                    f'--sub-record: the records do not account for the chunk from sample '
+                    f'{chunk_start}: {int((state != written).sum())} of its values are not the '
+                    f'input less the records; stopped before writing it')
+            out_mm[chunk_start:chunk_end, :] = written
 
     print('  100%  (done)', file=sys.stderr)
     if n_clipped:
         print(f'process_subtractspikes: {n_clipped} chunk(s) clipped to int16',
               file=sys.stderr)
+
+
+# ──────────────────────────────────────────────────────────────────────────────
+# --sub-record: the record of what was subtracted (formats/sub.md)
+# ──────────────────────────────────────────────────────────────────────────────
+
+def load_subrecord():
+    """ndm_subrecord.py, installed beside this script: it writes the record."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    if here not in sys.path:
+        sys.path.insert(0, here)
+    import ndm_subrecord
+    return ndm_subrecord
+
+
+def record_paths(subrecord, output_dat: str, group_specs) -> list:
+    """
+    Where each group's record goes, in the order of the specs.  ValueError when
+    a group lists a channel twice (its record would count the channel twice) or
+    two groups would write one file.
+    """
+    paths = []
+    for g_idx, spec in enumerate(group_specs):
+        resfile, channels = spec[0], spec[3]
+        gid = group_id(resfile, g_idx + 1)
+        twice = sorted({c for c in channels if channels.count(c) > 1})
+        if twice:
+            raise ValueError(f'--sub-record: group {gid} lists channel {twice[0]} twice')
+        paths.append(subrecord.record_path(output_dat, resfile, gid))
+    seen = {}
+    for g_idx, path in enumerate(paths):
+        key = os.path.abspath(path)
+        if key in seen:
+            raise ValueError(f'--sub-record: specs {seen[key] + 1} and {g_idx + 1} would both write {path} '
+                             f'(the group number comes from the .res name: X.res.<method>.N)')
+        seen[key] = g_idx
+    return paths
+
+
+def close_records(recorders, n_total: int) -> None:
+    """
+    Finish every group's record and say what it holds.  When one cannot be
+    finished none is left -- the ones that have their name already are removed
+    -- and the OSError goes on to the caller.
+    """
+    named = []
+    try:
+        for w in recorders:
+            st = w.close()
+            named.append(st['path'])
+            share = 100.0 * st['samples'] / n_total if n_total else 0.0
+            more = (f'; {st["extra_runs"]} run(s) more for differences an int16 does not hold'
+                    if st['extra_runs'] else '')
+            print(f'process_subtractspikes: record of group {st["group"]}: {st["runs"]:,} run(s), '
+                  f'{st["samples"]:,} sample(s) ({share:.2f} % of the recording), largest difference '
+                  f'{st["max_abs"]:,}{more} → {st["path"]} ({st["bytes"] / 1e6:.1f} MB)', file=sys.stderr)
+    except OSError:
+        for w in recorders:
+            w.abort()
+        for path in named:
+            if os.path.isfile(path):
+                os.remove(path)
+        raise
 
 
 # ──────────────────────────────────────────────────────────────────────────────
@@ -2181,6 +2308,8 @@ def check_args(args) -> str | None:
     any file is read or written."""
     if args.subtraction_mode != 'model' and (args.pair_fit or args.cleaned_spk):
         return '--pair-fit and --cleaned-spk need --subtraction-mode model or knn'
+    if args.sub_record and args.b != 16:
+        return f'--sub-record needs 16-bit samples (-b 16), got -b {args.b}'
     if args.pair_max_lag < 1:
         return f'--pair-max-lag must be at least 1, got {args.pair_max_lag}'
     if not 0.0 < args.pair_fpr < 1.0:
@@ -2278,6 +2407,16 @@ def main():
                       f'[0, {nChannels-1}]', file=sys.stderr)
                 sys.exit(1)
 
+    # ── --sub-record: where each group's record goes ─────────────────────
+    subrecord, sub_paths = None, None
+    if args.sub_record:
+        try:
+            subrecord = load_subrecord()
+            sub_paths = record_paths(subrecord, args.output_dat, group_specs)
+        except (ImportError, ValueError) as exc:
+            print(f'process_subtractspikes: {exc}', file=sys.stderr)
+            sys.exit(1)
+
     groups = []
     for g_idx, (resfile, spkfile, clufile, channels, nSamples, peakSample,
                 drift_path, strip_set, strip_mode) in \
@@ -2347,6 +2486,17 @@ def main():
     # ── the output: a copy of the input, or the input itself (--in-place) ──
     # Made only now, after every model is built and every fit planned, so a
     # failure before this point leaves the input untouched and no output.
+    recorders = None
+    if sub_paths is not None:
+        recorders = []
+        try:
+            for path, spec, grp in zip(sub_paths, group_specs, groups):
+                recorders.append(subrecord.Writer(path, grp.group_id, spec[3], nChannels, nTotalSamples))
+        except (OSError, ValueError) as exc:
+            for w in recorders:
+                w.abort()
+            print(f'process_subtractspikes: --sub-record: {exc}', file=sys.stderr)
+            sys.exit(1)
     work = args.output_dat + '.partial' if args.in_place else args.output_dat
     if args.in_place:
         print(f'process_subtractspikes: in place: '
@@ -2363,11 +2513,14 @@ def main():
     try:
         subtract_all_groups_chunked(out_mm, groups, nChannels, dtype,
                                      args.chunk_frames,
-                                     subtraction_mode=args.subtraction_mode)
+                                     subtraction_mode=args.subtraction_mode,
+                                     recorders=recorders)
     except Exception as exc:
         print(f'process_subtractspikes: {exc}', file=sys.stderr)
         out_mm.flush()
         del out_mm
+        for w in recorders or []:                # the records of a run that did not end are no records
+            w.abort()
         if args.in_place:
             # The input is partly subtracted: neither it nor the output.
             print(f'process_subtractspikes: {work} is partly subtracted and '
@@ -2379,6 +2532,20 @@ def main():
 
     out_mm.flush()
     del out_mm
+    # The records get their names before the recording gets its own: a
+    # recording under its name has its records.
+    if recorders is not None:
+        try:
+            close_records(recorders, nTotalSamples)
+        except OSError as exc:
+            print(f'process_subtractspikes: --sub-record: {exc}', file=sys.stderr)
+            if args.in_place:
+                print(f'process_subtractspikes: {work} is subtracted and has no complete record; '
+                      f'{os.path.basename(args.input_dat)} is gone; rebuild it from the raw recording '
+                      f'(ndm_lineage replay)', file=sys.stderr)
+            else:
+                os.remove(work)
+            sys.exit(1)
     if args.in_place:
         os.replace(work, args.output_dat)
     if args.subtraction_mode == 'model' and args.cleaned_spk:

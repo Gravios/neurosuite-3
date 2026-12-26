@@ -160,6 +160,19 @@ From the three audits (`claude/rounds-pipeline-audit-2026-12-09`,
   three recording-size files.  The two-round pipeline files switch the
   rebuild off (`FK_ROUNDS_REFIL=off` on the merge node); `ndm_lineage refil`
   makes the `.fil` by hand.
+- **Two recording-size files** (planned 2026-12-26; the plan is
+  `claude/plan-two-recording-size-files-raw-dat-and-one-fil-2026-12-26` in the
+  project): the raw recording and one `.fil`, which each strip changes in
+  place and renames with the base.  A cleaned `.dat` is then no file any more:
+  each cleaning step leaves a record, and the filter and the resampler take
+  the records out as they read the raw recording.  Done: the strip's record
+  ([`.sub`](../ndmanager-plugins/formats/sub.md), `ndm_subrecord.py`,
+  `process_subtractspikes --sub-record`).  Open, in this order: a reader in
+  `libneurosuite-core` that subtracts the records, used by
+  `process_butterworth` and `process_resample`; `ndm_lineage` on a base
+  without a `.dat` (`refil`, `export`); the EMG leaving at the filter;
+  `ndm_stripdat` on the `.fil`; `ndm_lfp`; the pipeline file; Klusters' Trace
+  Display on the `.fil`; fiber-kit's default for `FK_ROUNDS_REFIL`.
 - **The round files in the contract and the format docs**: `.rnd`, the assign
   manifest (`.rounds.<method>.<g>.<stage>.tsv`), `.lineage`, the stage names
   `r1` / `rounds`.

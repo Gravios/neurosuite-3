@@ -280,6 +280,7 @@ ndm_lfp         s-es1s2                     # s-es1s2.lfp
 - [`ndm_redetectspikes`](ndm_redetectspikes.md) — usual next step
 - [Iterative refinement](../../workflows/iterative-refinement.md) — strip → re-detect → re-sort recipe
 - [BOTM subtraction](../../design/subtractspikes-botm.md), [model vs BOTM](../../design/modeling-l1-vs-botm.md) — design notes
+- [`.sub`](../formats/sub.md) — the record of what a strip subtracted, per group (`process_subtractspikes --sub-record`; the step has no parameter for it yet)
 - [Pipeline overview](../pipeline.md)
 
 ---

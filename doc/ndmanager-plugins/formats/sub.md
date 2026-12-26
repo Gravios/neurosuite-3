@@ -16,7 +16,8 @@ records, and the one before it from the stripped recording and the records.
 Nothing else of the strip is needed for that: not the sort, not the waveforms,
 not the fits.
 
-No step writes it yet. `ndm_subrecord.py` writes and reads it.
+It is written on request, by `process_subtractspikes --sub-record`.
+`ndm_stripdat` has no parameter for it yet.
 
 **Contents:** [Naming](#naming) · [Layout](#layout) ·
 [What a run holds](#what-a-run-holds) ·
@@ -39,11 +40,12 @@ is no method and no stage in the name. A strip is one step of the
 [lineage](../commands/ndm_lineage.md), whatever sort its spikes came from.
 
 It is a file of the group, so it is in the group's directory
-([databank layout](databank.md)): `record_path` names it beside the group's
+([databank layout](databank.md)): the engine writes it beside the group's
 `.res`.
 
 **Writers / readers.** `ndm_subrecord.py`, installed beside the `ndm_*`
 scripts: `Writer`, `SubRecord`, `check_files`, `record_path`.
+`process_subtractspikes --sub-record` writes with it.
 
 ## Layout
 
@@ -88,18 +90,24 @@ the values of every run that holds it. A sample in no run was not changed.
   Samples that follow one another and differ on some channel of the group are
   one run. A sample with no difference on any channel of the group is in none.
   So the record does not depend on the size of the pieces the writer was given
-  the recording in.
+  the recording in: a strip's chunk length does not show in it.
 - One exception: a difference an `int16` does not hold. Both recordings are
   `int16`, so a difference can be as large as 65,535. The run holds the part
   that fits (−32,768 to 32,767) and a further run over the same samples holds
   the rest. This happens when a fit subtracts more than the rail, for example
   on a flat-topped artifact that the sort put into a unit.
 
-Several records apply to one recording the same way: they add up.
+Several records apply to one recording the same way: they add up. When two
+groups list one channel, both records hold that channel. Each holds its own
+group's part, in the order the engine took the groups, and the parts add up to
+what left the channel.
 
 ## What is exact
 
 `after = before − record` holds for the two files the record was made from.
+The engine checks it for every chunk before it writes the chunk, and stops if
+it does not hold. What it writes to the recording is the same with and without
+the record.
 
 The record is the difference of two `int16` files, not the fitted waveform.
 Where the fit's value was rounded, or the result was clipped at the rail, the
@@ -115,6 +123,18 @@ A record is `<name>.partial` while its writer is open, with `nRuns` −1 in its
 header. The values are written as the writer gets them. When the writer is
 closed, the index is written, the header gets its counts and the file gets its
 name. A writer that gives up removes the unfinished file.
+
+In a strip, the values of a chunk are written before the chunk of the
+recording is. When the strip has ended, the records get their names, and only
+then does the recording get its own (`--in-place`): a recording under its name
+has its records. A strip that fails removes its unfinished records, and when
+one record cannot be finished, none of that strip's records is left. A strip
+that is killed leaves the `.partial` files; the next strip that writes those
+records writes over them.
+
+The engine refuses `--sub-record` before it reads anything when the samples
+are not 16-bit, when a group lists a channel twice, or when two groups would
+write one file.
 
 ## Size
 
