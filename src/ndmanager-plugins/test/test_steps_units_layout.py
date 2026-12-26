@@ -431,9 +431,8 @@ def main():
         # which need probe geometry and curated units, are checked for where they look
         if PDT:
             o = run_both("ndm_drifttracker")
-            # (its exit status is not checked: it ends on print_footer, which nothing defines -- found on
-            # main, not fixed here -- after writing its files)
-            dt = [f"s.clu.{g}.drift" for g in (1, 2)]
+            dt = [f"s.clu.{g}.drift" for g in (1, 2) if os.path.exists(os.path.join(flat, f"s.clu.{g}"))]
+            check(o[flat][0] == 0 and o[units][0] == 0, "ndm_drifttracker exits 0 when it wrote its files", (o[flat][0], o[units][0]))
             check(same_legacy(dt) == dt and "wrote units/probe_0002/spk_group_0002/s.clu.2.drift" in o[units][1],
                   "ndm_drifttracker: each group's .clu.<g>.drift in its directory, the flat run's bytes", o[units][1])
         else:

@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-26 | [ndm_drifttracker ends with exit 0](#2026-12-26--ndm_drifttracker-ends-with-exit-0) |
 | 2026-12-26 | [ndm_redetectspikes reads and writes the binary .clu](#2026-12-26--ndm_redetectspikes-reads-and-writes-the-binary-clu) |
 | 2026-12-26 | [The two-round presets subtract with local templates, collisions held out](#2026-12-26--the-two-round-presets-subtract-with-local-templates-collisions-held-out) |
 | 2026-12-26 | [A paused gate prints a command that works](#2026-12-26--a-paused-gate-prints-a-command-that-works) |
@@ -768,6 +769,12 @@ Each entry is folded — click **Details** to expand it. Newest first.
   Windows' *Update* runs `git submodule update --init` after `git pull`.
 - **Changed:** ruff and test_docs leave `external/` alone.
 - **Tests:** test_cli_lexicon (cli-lexicon 0.7.0 from the submodule: no error), test_docs, lint.sh.
+
+## 2026-12-26 — ndm_drifttracker ends with exit 0
+
+- **Was:** the script ended on `print_footer`, which nothing defines: exit 127 after it had written its files, so a
+  pipeline stopped there.
+- **Tests:** test_steps_units_layout.py checks the exit status; all of its checks pass now.
 
 ## 2026-12-26 — ndm_redetectspikes reads and writes the binary .clu
 

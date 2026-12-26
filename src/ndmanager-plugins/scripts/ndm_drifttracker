@@ -99,4 +99,4 @@ for (( g=1; g<=nSpikeGroups; g++ )); do
         || { echo_error "process_drifttracker failed on group $g"; exit $GENERAL_ERROR; }
 done
 
-print_footer
+exit $NO_ERROR
