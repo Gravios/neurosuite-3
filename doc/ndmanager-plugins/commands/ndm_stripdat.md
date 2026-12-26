@@ -84,7 +84,7 @@ is passed for drift compensation; `P` is the 1-based position of the group's
 |---|---|
 | `raw` (default) | Subtract each spike's own `.spk` snippet. Near-exact cancellation at spike windows, leaving a "hole" in the noise; no modeling, fast. It removes everything inside each stripped window, including spikes the detector missed there (collision partners within its dead time), so a re-detection cannot find those; use `model` when it should. |
 | `model` | Per-cluster templates: Layer 1 (mean template scaled by L2 projection, ISI-based burst templates) or Layer 2 (asymmetric-exponential PC1 shape model) when the cluster has enough spikes. Templates are built from spikes without overlapping neighbors. Each spike's template is fitted in amplitude and in a sub-sample shift (up to half a sample, by a slope term; `process_subtractspikes --no-subsample-shift` turns the shift off). Preserves the noise baseline; suited to LFP extraction. |
-| `knn` | Model mode with local templates: each spike's template is the per-sample median of the `knnK` spikes of its unit nearest to it in time, the spike itself left out and spikes with no other spike in their window taken first. The unit is the spike's `.clc` child within its cluster (`knnBy: atom`; its cluster when there is no `.clc` of the right length) or its cluster (`knnBy: cluster`). Follows drift, slow shape change and clusters holding several cells without a model; no drift shift is applied. The neighbors are not chosen by likeness to the spike, which would copy its noise and any small spike on it into the template. The amplitude and sub-sample fit, `cleanedSpk` and `pairFit` are model mode's; a unit with fewer than 11 spikes keeps the cluster template. |
+| `knn` | Model mode with local templates: each spike's template is the per-sample median of the `knnK` spikes of its unit nearest to it in time, the spike itself left out and every [collided spike held out](#which-spikes-make-a-template). The unit is the spike's `.clc` child within its cluster (`knnBy: atom`; its cluster when there is no `.clc` of the right length) or its cluster (`knnBy: cluster`). Follows drift, slow shape change and clusters holding several cells without a model; no drift shift is applied. The neighbors are not chosen by likeness to the spike, which would copy its noise and any small spike on it into the template. The amplitude and sub-sample fit, `cleanedSpk` and `pairFit` are model mode's; a child with fewer than 10 other clean spikes takes its cluster's, a cluster with fewer keeps model mode's cluster template. |
 | `botm` | Bayes-optimal template matching (Pröpper 2015, §3.4): noise covariance *C* from between-spike periods, matched filter *f* = *C*⁻¹ξ per cluster, amplitude *a* = (xᵀf)/(ξᵀf). Preserves the baseline; slower than `model` (one covariance inversion per group). |
 
 `model`, `knn` and `botm` need a `.clu`; without one the group falls back to raw
@@ -117,6 +117,23 @@ spikes added as rows, the unit spikes whose window leaves more than 1,028 ADU
 against their unit's template fell from 3,069 to 2,517. On the windows it
 changed, 15-nearest-neighbour unit identity rose from 0.807 to 0.832. Without
 the added rows it changed 3.6 % of windows and 4 % of those spikes.
+
+### Which spikes make a template
+
+A collided spike makes no template, in `model`, `knn` and `botm` mode. Collided is:
+
+- a spike with another detected spike in its window;
+- a row the sort records as a collision: two classes in the stage's [`.eap`](../formats/eap.md) (written by
+  fiber-kit's `fiber-place-collided`, Klusters' **Mark Collisions**, `ndm_decomposecollisions`). A stage without
+  its own takes the group's; without that, the other stages' of the group are read, whose rows are the same;
+- with `pairFit: yes` in `knn` mode, a spike found to hold a second one within `pairMaxLag` samples: the local
+  templates are made again without these.
+
+In `knn` mode there is no exception. In `model` and `botm` mode a cluster of which under 30 % are clean falls
+back to a trimmed mean of all its spikes.
+
+On 0312 group 6 the leftover of a spike less its template hardly changes from 75 neighbors on (its energy is
+within 0.4 % from 75 to 200, 1 % more at 50, 3 % more at 25), and over 200 the units that drift most get worse.
 
 ### Near-synchronous partners
 
@@ -250,7 +267,7 @@ Set in the `ndm_stripdat` block (see [parameters](../parameters.md)):
 | `retireFil` | `yes` | After an in-place run, remove the input's `.fil` (`session-e.fil`, filtered for the round just subtracted), recorded in the lineage as `retiredFil`. `no` keeps it. A copy keeps it. Its `.fil.params` stays: `ndm_lineage refil` makes the `.fil` again (fiber-kit's round merge does by default, for Klusters; the two-round pipeline files switch that off). |
 | `method` | *(empty)* | The sort's method token: its `.res.<m>.N` and `.clu.<m>.N` are read. The waveforms are the raw ones whatever the method (`.spk.standard.N`, else `.spk.N`). Empty: the untagged names. |
 | `subtractionMode` | `raw` | `raw`, `model`, `knn` or `botm`; anything else is an error. |
-| `knnK` | `75` | `knn` only: neighbors in time per template, at least 10. The template's noise is about 1.25 sd / sqrt(`knnK`). |
+| `knnK` | `100` | `knn` only: neighbors in time per template, at least 10. The template's noise is about 1.25 sd / sqrt(`knnK`). |
 | `knnBy` | `atom` | `knn` only: `atom` (the spike's `.clc` child within its cluster) or `cluster`. |
 | `botmRidge` | `1e-3` | `botm` only: fraction of trace(*C*)/dim added to the covariance diagonal before inversion. Raise it if inversion fails on short recordings. |
 | `cleanedSpk` | `no` | `model` and `knn` only. `yes`: also write the [collision-cleaned windows](#collision-cleaned-windows). |

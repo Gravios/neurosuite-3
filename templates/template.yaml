@@ -2133,7 +2133,7 @@ programs:
         value: '1e-3'
         status: Optional
       - name: knnK
-        value: '75'
+        value: '100'
         status: Optional
       - name: knnBy
         value: 'atom'
@@ -2213,8 +2213,10 @@ programs:
                            template is the per-sample median of the knnK
                            spikes of its unit (its .clc child within its
                            cluster, or its cluster: knnBy) nearest to it in
-                           TIME, the spike itself left out and spikes with no
-                           other spike in their window taken first.  Follows
+                           TIME, the spike itself left out and every
+                           collided one held out: another detected spike in
+                           its window, a collision in the sort's .eap, or
+                           (pairFit) a second spike found on it.  Follows
                            drift, slow shape change and clusters that hold
                            several cells without a model.  The neighbors
                            are not chosen by likeness to the spike, which
@@ -2298,7 +2300,7 @@ programs:
 
       knn mode: the number of neighbors in time whose median is each
       spike's template.  The template's noise is about 1.25 sd / sqrt(knnK):
-      0.18 sd at 50, 0.14 at 75, 0.12 at 100.  At least 10.  Default 75.
+      0.18 sd at 50, 0.14 at 75, 0.12 at 100.  At least 10.  Default 100.
 
       # knnBy
 

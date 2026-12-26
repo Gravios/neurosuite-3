@@ -112,7 +112,7 @@ def main():
             return 1
         em, ek, ec = energy(ym, c2), energy(yk, c2), energy(yc, c2)
         print(f"  cluster 2 residual energy above noise: model {em:.0f}, knn by atom {ek:.0f}, knn by cluster {ec:.0f}")
-        check("knn templates: median of the 75 nearest in time, by atoms (.clc) within clusters" in log,
+        check("knn templates: median of the 100 nearest in time, by atoms (.clc) within clusters" in log,
               "knn mode reads the .clc beside the .clu and says so")
         check(ek <= 0.6 * em, "knn leaves at most 60 % of model mode's residual on the cluster of three drifting cells")
         check(ek < ec, "by atom leaves less than by cluster (negative control: neighbors of three cells mixed)")

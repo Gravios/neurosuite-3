@@ -52,16 +52,20 @@
 #//   knn — local median templates  (--subtraction-mode knn)
 #//     Model mode with one change: each spike's template is the per-sample
 #//     median of the --knn-k spikes of its unit nearest to it in TIME, the
-#//     spike itself left out and spikes with no other spike in their window
-#//     taken first.  The unit is the spike's atom (.clc child) within its
-#//     cluster (--knn-by atom, default) or its cluster (--knn-by cluster).
+#//     spike itself left out and every collided one held out: one with
+#//     another detected spike in its window, one the sort recorded as a
+#//     collision (two classes in the stage's .eap), and with --pair-fit one
+#//     found to hold a second spike within --pair-max-lag samples.  The unit
+#//     is the spike's atom (.clc child) within its cluster (--knn-by atom,
+#//     default) or its cluster (--knn-by cluster).
 #//     Neighbors in time follow drift and slow shape change without a
 #//     model (no drift shift is applied); neighbors are NOT chosen by
 #//     similarity to the spike, which would copy its noise -- and any small
 #//     spike riding on it -- into the template and remove it with the
 #//     spike.  The amplitude, sub-sample shift, neighbor cleaning, pair fit
-#//     and cleaned windows are model mode's.  A unit with fewer than
-#//     KNN_MIN_NEIGHBOURS other spikes keeps model mode's cluster template.
+#//     and cleaned windows are model mode's.  An atom with fewer than
+#//     KNN_MIN_NEIGHBOURS other such spikes takes its cluster's; a cluster
+#//     with fewer keeps model mode's cluster template.
 #//   botm — Bayes-Optimal Template Matching  (--subtraction-mode botm)
 #//     Proepper 2015, §3.4.  Generative model x = Σ_i Σ_τ s^i_{t-τ}·ξ^i_τ
 #//     + η with η ~ N(0, C).  Noise covariance C is estimated from
@@ -190,7 +194,9 @@
 
 import sys
 import os
+import glob
 import math
+import re
 import argparse
 import shutil
 import warnings
@@ -221,9 +227,10 @@ SCALE_MAX                = 3.0
 EXP_FIT_MAX_RMS_FRAC     = 0.15   # quality gate for exponential fits
 PC1_SCORE_CLIP_PERCENTILE = 0.5   # clip to [0.5th, 99.5th] of training scores
 SUBSAMPLE_SHIFT_MAX       = 0.5   # |sub-sample shift| bound, samples (model mode)
-DEFAULT_KNN_K             = 75    # knn mode: neighbors in time per template
+EAP_ABSENT                = -128  # .eap: the class is not in the spike
+PAIR_BATCH                = 256   # pair fit: spikes searched at once
+DEFAULT_KNN_K             = 100   # knn mode: neighbors in time per template
 KNN_MIN_NEIGHBOURS        = 10    # knn mode: fewer -> the cluster's model template
-KNN_SPAN                  = 4     # knn mode: candidates looked at, in units of k
 VCACHE_BYTES             = 96 * 1024 * 1024
 VCACHE_TARGET_FRAC       = 0.70
 
@@ -608,6 +615,48 @@ def find_clean_mask(spike_times: np.ndarray, nSamples: int) -> np.ndarray:
     clean = np.ones(n, dtype=bool)
     clean[sort_idx] = ~contaminated_sorted
     return clean
+
+
+def eap_paths(clufile: str) -> list:
+    """The collision records to read for a .clu: its stage's <base>.eap.<g>.<stage>;
+    without one the group's <base>.eap.<g>, which it inherits (formats/eap.md);
+    without that every other stage's of the group: the stages share the rows,
+    and a second spike in a row is there whatever the sort calls the first."""
+    d, b = os.path.split(clufile)
+    m = re.match(r'^(.*)\.clu\.(?:[^.\d][^.]*\.)?(\d+)(?:\.(.+))?$', b)
+    if not m:
+        return []
+    root = os.path.join(d, f'{m.group(1)}.eap.{m.group(2)}')
+    for p in ([f'{root}.{m.group(3)}'] if m.group(3) else []) + [root]:
+        if os.path.exists(p):
+            return [p]
+    return sorted(glob.glob(glob.escape(root) + '.*'))
+
+
+def recorded_collisions(clufile: str, nSpikes: int) -> tuple[np.ndarray, str]:
+    """(nSpikes,) bool: the rows the sort's .eap gives two classes or more, and
+    the line that says so ('' with no record).  A record of another number of
+    rows is another detection's and is not used."""
+    out, notes = np.zeros(nSpikes, bool), []
+    for path in eap_paths(clufile):
+        name = os.path.basename(path)
+        with open(path, 'rb') as fh:
+            head = fh.read(32)
+        if len(head) < 32 or head[:4] != b'EAP\x01':
+            notes.append(f'{name} is no .eap: not used')
+            continue
+        n, t = (int(v) for v in np.frombuffer(head[4:12], '<u4'))
+        if n != nSpikes or os.path.getsize(path) < 32 + n * t:
+            notes.append(f'{name} has {n} rows for {nSpikes} spikes: not used')
+            continue
+        two = np.zeros(n, bool)
+        if n * t:
+            cell = np.memmap(path, np.int8, 'r', offset=32, shape=(n, t))
+            for a in range(0, n, 65536):
+                two[a:a + 65536] = (cell[a:a + 65536] != EAP_ABSENT).sum(1) >= 2
+        out |= two
+        notes.append(f'{int(two.sum())} recorded as collisions in {name}')
+    return out, '; '.join(notes)
 
 
 def trimmed_mean_waveforms(spk_f: np.ndarray, frac: float = TRIMMED_MEAN_FRAC
@@ -1245,6 +1294,14 @@ class GroupData:
     # ── (nSpikes,) bool: the spikes whose stored window is taken out of the
     #    recording (window_rows); None: none ────────────────────────────────
     window_rows     : np.ndarray | None = None
+    # ── (nSpikes,) bool: the rows the sort's .eap records as collisions, and
+    #    with --pair-fit those found with a second spike on their own ───────
+    collided        : np.ndarray | None = None
+
+    def clean(self) -> np.ndarray:
+        """(nSpikes,) bool: the spikes templates are made from."""
+        c = find_clean_mask(self.spike_times, self.nSamples)
+        return c if self.collided is None else c & ~self.collided
 
 
 # ──────────────────────────────────────────────────────────────────────────────
@@ -1365,6 +1422,10 @@ def load_group(resfile, spkfile, clufile, channels, nSamples, peakSample,
     botm_models    : dict = {}
     isi_per_spike  = np.full(nSpikes, np.inf, dtype=np.float64)
 
+    collided, collided_note = np.zeros(nSpikes, bool), ''
+    if use_clusters and subtraction_mode != 'raw':
+        collided, collided_note = recorded_collisions(clufile, nSpikes)
+
     if subtraction_mode == 'raw':
         print('    raw-subtraction mode: skipping contamination check, '
               'ISI computation, and cluster model building',
@@ -1391,7 +1452,7 @@ def load_group(resfile, spkfile, clufile, channels, nSamples, peakSample,
             subtraction_mode_effective = 'botm'
 
         if subtraction_mode_effective == 'botm':
-            clean_mask_all = find_clean_mask(spike_times, nSamples)
+            clean_mask_all = find_clean_mask(spike_times, nSamples) & ~collided
             n_clean_tot = int(clean_mask_all.sum())
             print(f'    contamination check: {n_clean_tot}/{nSpikes} spikes '
                   f'uncontaminated ({100*n_clean_tot/max(nSpikes,1):.0f}%)',
@@ -1444,11 +1505,14 @@ def load_group(resfile, spkfile, clufile, channels, nSamples, peakSample,
                       file=sys.stderr)
 
     else:
-        clean_mask_all = find_clean_mask(spike_times, nSamples)
+        clean_mask_all = find_clean_mask(spike_times, nSamples) & ~collided
         n_clean_tot = int(clean_mask_all.sum())
         print(f'    contamination check: {n_clean_tot}/{nSpikes} spikes '
               f'uncontaminated ({100*n_clean_tot/max(nSpikes,1):.0f}%)',
               file=sys.stderr)
+
+        if collided_note:
+            print(f'    collision record: {collided_note}', file=sys.stderr)
 
         # ── per-cluster ISI ───────────────────────────────────────────────
         prev_t = {}
@@ -1584,6 +1648,7 @@ def load_group(resfile, spkfile, clufile, channels, nSamples, peakSample,
         strip_set       = strip_set,
         strip_mode      = strip_mode,
         duplicate       = duplicate,
+        collided        = collided,
     )
 
 
@@ -1671,35 +1736,42 @@ def _shift_time(T: np.ndarray, lag: int) -> np.ndarray:
 
 class KnnTemplates:
     """knn mode: spike i's template is the per-sample median of the k spikes
-    of its unit nearest to it in time, i itself left out.  Among the
-    candidates (the KNN_SPAN*k nearest in time) the uncontaminated ones come
-    first, then the nearest.  A unit with fewer than KNN_MIN_NEIGHBOURS other
-    spikes has no template here (None: model mode's cluster template)."""
+    of its unit nearest to it in time, i itself left out, all of them `clean`:
+    a collided spike is never one of them, however few are left.  An atom with
+    fewer than KNN_MIN_NEIGHBOURS other clean spikes takes its cluster's; a
+    cluster with fewer has no template here (None: model mode's cluster
+    template)."""
 
-    def __init__(self, spk, times, units, clean, k):
+    def __init__(self, spk, times, units, clusters, clean, k):
         self.spk, self.k = spk, int(k)
         self.units = np.asarray(units, np.int64)
-        self.pos = np.zeros(len(self.units), np.int64)
-        self.members = {}
-        times = np.asarray(times)
-        for u in np.unique(self.units):
-            idx = np.flatnonzero(self.units == u)
-            idx = idx[np.argsort(times[idx], kind='stable')]
-            self.members[int(u)] = (idx, np.asarray(clean)[idx])
-            self.pos[idx] = np.arange(idx.size)
+        self.clusters = np.asarray(clusters, np.int64)
+        self.times = np.asarray(times, np.int64)
+        self.set_clean(clean)
+
+    def set_clean(self, clean) -> None:
+        """The spikes templates are made from."""
+        rows = np.flatnonzero(clean)
+        rows = rows[np.argsort(self.times[rows], kind='stable')]
+
+        def by(label):
+            o = np.argsort(label[rows], kind='stable')      # within a label still in order of time
+            g = rows[o]
+            ids, first = np.unique(label[g], return_index=True)
+            return dict(zip(ids.tolist(), np.split(g, first[1:]), strict=True)) if g.size else {}
+        self.of_unit, self.of_cluster = by(self.units), by(self.clusters)
 
     def neighbours(self, i: int) -> np.ndarray | None:
-        idx, cl = self.members[int(self.units[i])]
-        n = idx.size
-        if n - 1 < KNN_MIN_NEIGHBOURS:
-            return None
-        p = int(self.pos[i])
-        w = min(n, KNN_SPAN * self.k + 1)
-        lo = max(0, min(p - w // 2, n - w))
-        cand = np.arange(lo, lo + w)
-        cand = cand[cand != p]
-        order = np.lexsort((np.abs(cand - p), ~cl[cand]))   # clean first, then nearest
-        return idx[cand[order[:self.k]]]
+        t = self.times[i]
+        for pool in (self.of_unit.get(int(self.units[i])), self.of_cluster.get(int(self.clusters[i]))):
+            if pool is None:
+                continue
+            p = int(np.searchsorted(self.times[pool], t))
+            cand = pool[max(0, p - self.k - 1):p + self.k + 1]
+            cand = cand[cand != i]
+            if cand.size >= KNN_MIN_NEIGHBOURS:
+                return cand[np.argsort(np.abs(self.times[cand] - t), kind='stable')[:self.k]]
+        return None
 
     def template(self, i: int) -> np.ndarray | None:
         nb = self.neighbours(i)
@@ -1740,12 +1812,14 @@ def attach_knn(grp, clufile: str, k: int, by: str) -> str:
         else:
             note = '; no .clc beside the .clu'
     units, what = knn_units(grp.clu_ids, clc, by)
-    clean = find_clean_mask(grp.spike_times, grp.nSamples)
-    grp.knn = KnnTemplates(grp.spk, grp.spike_times, units, clean, k)
-    small = sum(1 for u, (idx, _) in grp.knn.members.items() if idx.size - 1 < KNN_MIN_NEIGHBOURS)
+    clean = grp.clean()
+    grp.knn = KnnTemplates(grp.spk, grp.spike_times, units, grp.clu_ids, clean, k)
+    n_units = np.unique(units).size
+    wide = n_units - sum(1 for v in grp.knn.of_unit.values() if v.size > KNN_MIN_NEIGHBOURS)
+    few = np.unique(grp.clu_ids).size - sum(1 for v in grp.knn.of_cluster.values() if v.size > KNN_MIN_NEIGHBOURS)
     return (f'knn templates: median of the {k} nearest in time, by {what}{note}; '
-            f'{len(grp.knn.members)} units, {small} with fewer than '
-            f'{KNN_MIN_NEIGHBOURS + 1} spikes keep the cluster template')
+            f'{int((~clean).sum())} collided spikes held out; {n_units} units, {wide} with fewer than '
+            f'{KNN_MIN_NEIGHBOURS + 1} others take their cluster\'s, {few} clusters with fewer keep the cluster template')
 
 
 def _own_template(grp, i: int, obs: np.ndarray) -> np.ndarray | None:
@@ -1831,13 +1905,49 @@ def pair_thresholds(hosts: np.ndarray, dctrl: np.ndarray, pair_fpr: float) -> di
     for u in np.unique(hosts):
         dc = dctrl[hosts == u]
         fin = dc[np.isfinite(dc)]
+        with np.errstate(invalid='ignore'):         # -inf on both sides of the quantile: not finite
+            at_q = np.quantile(dc, q)
         if fin.size == 0:
             thr_of[int(u)] = 0.0
-        elif dc.size * pair_fpr >= 1 and np.isfinite(np.quantile(dc, q)):
-            thr_of[int(u)] = float(np.quantile(dc, q))
+        elif dc.size * pair_fpr >= 1 and np.isfinite(at_q):
+            thr_of[int(u)] = float(at_q)
         else:
             thr_of[int(u)] = float(fin.max())
     return thr_of
+
+
+def fit_joint(xx, tt, td, dd, xt, xd, tp, dp, xp, pp, exclude):
+    """
+    Each of n spikes as a*T + b*D + c*P for each of m partners P, the best one
+    kept.  In: the inner products xx, tt, td, dd, xt, xd (n,) of the spike x,
+    its template T and slope D, and tp, dp, xp (n, m), pp (m,) or (n, m) with
+    the partners; exclude (n, m) partners not allowed.  a and c are clamped to
+    [SCALE_MIN, SCALE_MAX] and [0, SCALE_MAX], b to +-SUBSAMPLE_SHIFT_MAX * |a|.
+    Returns J (the residual energy), m, a, b, c, each (n,).
+    """
+    flat = dd <= 0                                          # no slope term
+    dd = np.where(flat, 1.0, dd); td = np.where(flat, 0.0, td); xd = np.where(flat, 0.0, xd)
+    dp = np.where(flat[:, None], 0.0, dp)
+    pp = np.broadcast_to(pp, tp.shape)
+    ridge = lambda v: v + 1e-9 * np.maximum(v, 1.0)         # noqa: E731
+    A, C, F = ridge(tt)[:, None], ridge(dd)[:, None], ridge(pp)
+    B, y1, y2 = td[:, None], xt[:, None], xd[:, None]
+    # the 3 x 3 normal equations [[A, B, tp], [B, C, dp], [tp, dp, F]] by cofactors
+    m00, m01, m02 = C * F - dp * dp, tp * dp - B * F, B * dp - C * tp
+    m11, m12, m22 = A * F - tp * tp, B * tp - A * dp, A * C - B * B
+    det = A * m00 + B * m01 + tp * m02
+    det = np.where(np.abs(det) > 0, det, 1.0)
+    a = np.clip((m00 * y1 + m01 * y2 + m02 * xp) / det, SCALE_MIN, SCALE_MAX)
+    b = (m01 * y1 + m11 * y2 + m12 * xp) / det
+    lim = SUBSAMPLE_SHIFT_MAX * np.abs(a)
+    b = np.clip(b, -lim, lim)
+    c = np.clip((m02 * y1 + m12 * y2 + m22 * xp) / det, 0.0, SCALE_MAX)
+    J = (xx[:, None] - 2 * (a * y1 + b * y2 + c * xp) + a * a * tt[:, None] + b * b * dd[:, None] + c * c * pp
+         + 2 * (a * b * B + a * c * tp + b * c * dp))
+    J[exclude] = np.inf
+    m = np.argmin(J, 1)
+    at = np.arange(len(m))
+    return J[at, m], m, a[at, m], b[at, m], c[at, m]
 
 
 def plan_model_fits(grp, subsample_shift=True, pair_fit=False,
@@ -1850,12 +1960,12 @@ def plan_model_fits(grp, subsample_shift=True, pair_fit=False,
     plan = ModelPlan(sub, has_sub, own, {}, {})
     if not grp.use_clusters:
         return plan
-    clean_mask = find_clean_mask(grp.spike_times, nS)
+    clean_mask = grp.clean()
     stats = _cluster_stats(grp, clean_mask, subsample_shift, min_template_spikes)
     plan.stats = stats
 
     # ── partner bank: unit mean templates at every lag, and the control ───
-    bank_cid, bank_lag, bank, bank_ctrl = [], [], [], []
+    bank_cid, bank_lag, bank = [], [], []
     if pair_fit:
         span = pair_max_lag + PAIR_LAG_MARGIN
         for cid in stats:
@@ -1865,70 +1975,72 @@ def plan_model_fits(grp, subsample_shift=True, pair_fit=False,
             for L in range(-span, span + 1):
                 P = _shift_time(M, L)
                 bank_cid.append(cid); bank_lag.append(L)
-                bank.append(P.ravel()); bank_ctrl.append(-P.ravel())
-        bank = np.asarray(bank); bank_ctrl = np.asarray(bank_ctrl)
+                bank.append(P.ravel())
+        bank = np.asarray(bank)
         bank_cid = np.asarray(bank_cid); bank_lag = np.asarray(bank_lag)
-        bank_g33 = (bank * bank).sum(1); ctrl_g33 = (bank_ctrl * bank_ctrl).sum(1)
+        bank_g33 = (bank * bank).sum(1)
 
-    def joint(x, t, d, B, g33, exclude):
-        """Best partner of bank B fitted jointly with the own template: (J, m, a, b, c)."""
-        g11, g12, g22 = t @ t, t @ d, d @ d
-        if g22 <= 0:
-            d = np.zeros_like(t); g22 = 1.0
-        g13, g23, y3 = B @ t, B @ d, B @ x
-        y1, y2 = t @ x, d @ x
-        M = B.shape[0]
-        A = np.zeros((M, 3, 3))
-        A[:, 0, 0] = g11; A[:, 0, 1] = A[:, 1, 0] = g12; A[:, 1, 1] = g22
-        A[:, 0, 2] = A[:, 2, 0] = g13; A[:, 1, 2] = A[:, 2, 1] = g23; A[:, 2, 2] = g33
-        rhs = np.stack([np.full(M, y1), np.full(M, y2), y3], 1)
-        A[:, [0, 1, 2], [0, 1, 2]] += 1e-9 * np.maximum(A[:, [0, 1, 2], [0, 1, 2]], 1.0)
-        sol = np.linalg.solve(A, rhs[..., None])[..., 0]
-        a = np.clip(sol[:, 0], SCALE_MIN, SCALE_MAX)
-        b = np.clip(sol[:, 1], -SUBSAMPLE_SHIFT_MAX * np.abs(a), SUBSAMPLE_SHIFT_MAX * np.abs(a))
-        c = np.clip(sol[:, 2], 0.0, SCALE_MAX)
-        J = (x @ x - 2 * (a * y1 + b * y2 + c * y3) + a * a * g11 + b * b * g22 + c * c * g33
-             + 2 * (a * b * g12 + a * c * g13 + b * c * g23))
-        J[exclude] = np.inf
-        m = int(np.argmin(J))
-        return J[m], m, a[m], b[m], c[m]
-
-    pending = []                 # (i, cid, delta, m, a, b, c, delta_ctrl, T, D)
+    pending = []                 # (i, cid, delta, m, a, b, c, delta_ctrl)
     dup = grp.duplicate if grp.duplicate is not None else np.zeros(N, bool)
+    self_lags = [L for L in range(-pair_max_lag, pair_max_lag + 1) if abs(L) >= 2]
+
+    def window(i):
+        """Spike i: its window less its neighbors (nS, nC), its template and the template's slope."""
+        obs = clean_obs_waveform(grp.spk[i].astype(np.float32), i, grp).astype(np.float64)
+        T = _own_template(grp, i, obs.astype(np.float32))
+        if T is None:
+            return None
+        return obs, T, np.gradient(T, axis=0) if subsample_shift else np.zeros_like(T)
+
+    def search(batch):
+        """The best partner of each spike of the batch [(i, obs, T, D, J1)], and of its controls."""
+        X, T, D = (np.stack([v[k].ravel() for v in batch]) for k in (1, 2, 3))
+        J1 = np.array([v[4] for v in batch])
+        dot = lambda u, v: np.einsum('ij,ij->i', u, v)      # noqa: E731
+        own_ = (dot(X, X), dot(T, T), dot(T, D), dot(D, D), dot(X, T), dot(X, D))
+        cids = np.array([int(grp.clu_ids[v[0]]) for v in batch])
+        excl = bank_cid[None, :] == cids[:, None]
+        tp, dp, xp = T @ bank.T, D @ bank.T, X @ bank.T
+        J2, m, a2, b2, c2 = fit_joint(*own_, tp, dp, xp, bank_g33, excl)
+        # Sign-flipped partners as the control.  It obeys the acceptance rules
+        # too (lag, gain).
+        Jc, mc, _, _, cc = fit_joint(*own_, -tp, -dp, -xp, bank_g33, excl)
+        s2 = np.maximum(np.array([stats[c] for c in cids]), 1e-9)
+        ok = (np.abs(bank_lag[mc]) <= pair_max_lag) & (cc >= PAIR_GAIN_MIN) & (cc <= PAIR_GAIN_MAX)
+        dctrl = np.where(ok, (J1 - Jc) / s2, -np.inf)
+        # Self control: the spike's own template as its partner, 2 to
+        # pair_max_lag samples away.  A neuron cannot fire twice that
+        # close, so what that fit gains is the spike's own shape
+        # variability -- exactly what a similar-footprint partner
+        # template can be fitted to when no partner is there.
+        # (none at a maximum lag of 1: the sign-flipped control stands alone)
+        if self_lags:
+            S = np.stack([np.stack([_shift_time(v[2], L).ravel() for L in self_lags]) for v in batch])
+            by = lambda u: np.einsum('ij,ikj->ik', u, S)    # noqa: E731
+            Js, _, _, _, cs = fit_joint(*own_, by(T), by(D), by(X), (S * S).sum(2), np.zeros(S.shape[:2], bool))
+            ok = (cs >= PAIR_GAIN_MIN) & (cs <= PAIR_GAIN_MAX)
+            dctrl = np.where(ok, np.maximum(dctrl, (J1 - Js) / s2), dctrl)
+        for j, v in enumerate(batch):
+            pending.append((v[0], int(cids[j]), float((J1[j] - J2[j]) / s2[j]), int(m[j]), a2[j], b2[j], c2[j], dctrl[j]))
+
+    batch = []
     for i in range(N):
         cid = int(grp.clu_ids[i])
         if cid not in stats or dup[i]:
             continue
-        obs = clean_obs_waveform(grp.spk[i].astype(np.float32), i, grp).astype(np.float64)
-        T = _own_template(grp, i, obs.astype(np.float32))
-        if T is None:
+        w = window(i)
+        if w is None:
             continue
-        D = np.gradient(T, axis=0) if subsample_shift else np.zeros_like(T)
-        s2 = stats[cid]
-        x, t, d = obs.ravel(), T.ravel(), D.ravel()
-        a, b, J1 = _fit_own(x, t, d)
+        obs, T, D = w
+        a, b, J1 = _fit_own(obs.ravel(), T.ravel(), D.ravel())
         own[i] = (a * T + b * D).astype(np.float32)
         if pair_fit and is_unit(cid) and len(bank):
-            excl = bank_cid == cid
-            J2, m, a2, b2, c2 = joint(x, t, d, bank, bank_g33, excl)
-            Jc, mc, _, _, cc = joint(x, t, d, bank_ctrl, ctrl_g33, excl)
-            # the controls obey the acceptance rules too (lag, gain)
-            ctrl_ok = abs(int(bank_lag[mc])) <= pair_max_lag and PAIR_GAIN_MIN <= cc <= PAIR_GAIN_MAX
-            dctrl = (J1 - Jc) / max(s2, 1e-9) if ctrl_ok else -np.inf
-            # Self control: the spike's own template as its partner, 2 to
-            # pair_max_lag samples away.  A neuron cannot fire twice that
-            # close, so what that fit gains is the spike's own shape
-            # variability -- exactly what a similar-footprint partner
-            # template can be fitted to when no partner is there.
-            # (none at a maximum lag of 1: the sign-flipped control stands alone)
-            self_lags = [L for L in range(-pair_max_lag, pair_max_lag + 1) if abs(L) >= 2]
-            if self_lags:
-                selfB = np.stack([_shift_time(T, L).ravel() for L in self_lags])
-                Js, _, _, _, cs = joint(x, t, d, selfB, (selfB * selfB).sum(1),
-                                        np.zeros(len(selfB), bool))
-                if PAIR_GAIN_MIN <= cs <= PAIR_GAIN_MAX:
-                    dctrl = max(dctrl, (J1 - Js) / max(s2, 1e-9))
-            pending.append((i, cid, (J1 - J2) / max(s2, 1e-9), m, a2, b2, c2, dctrl, T, D))
+            batch.append((i, obs, T, D, J1))
+            if len(batch) == PAIR_BATCH:
+                search(batch)
+                batch = []
+    if batch:
+        search(batch)
     if pair_fit and pending:
         # One threshold per host unit, from its own control fits: units differ
         # in how much shape variability a partner template can explain (a
@@ -1942,7 +2054,7 @@ def plan_model_fits(grp, subsample_shift=True, pair_fit=False,
         plan.pair_threshold = float(np.median(list(thr_of.values())))
         n_ctrl = int(sum(np.sum(dctrl[hosts == u] > t) for u, t in thr_of.items()))
         n_edge = n_gain = 0
-        for (i, cid, delta, m, a2, b2, c2, _, T, D) in pending:
+        for (i, cid, delta, m, _, _, c2, _) in pending:
             if delta > thr_of[cid]:
                 if abs(int(bank_lag[m])) > pair_max_lag:
                     n_edge += 1
@@ -1950,9 +2062,34 @@ def plan_model_fits(grp, subsample_shift=True, pair_fit=False,
                 if not (PAIR_GAIN_MIN <= c2 <= PAIR_GAIN_MAX):
                     n_gain += 1
                     continue
-                own[i] = (a2 * T + b2 * D).astype(np.float32)
-                P = (c2 * bank[m]).reshape(nS, nC).astype(np.float32)
-                plan.partner[i] = (int(bank_cid[m]), int(bank_lag[m]), float(c2), float(delta), P, thr_of[cid])
+                plan.partner[i] = (int(bank_cid[m]), int(bank_lag[m]), float(c2), float(delta), m, thr_of[cid])
+        # The spikes with a partner on them are collisions: held out of the
+        # local templates too, which are then made, and fitted, again.
+        if grp.knn is not None and plan.partner:
+            held = np.zeros(N, bool)
+            held[list(plan.partner)] = True
+            grp.collided = held if grp.collided is None else grp.collided | held
+            again = []                                  # the spikes whose template had one of them
+            for i in range(N):
+                if int(grp.clu_ids[i]) in stats and not dup[i] and i not in plan.partner:
+                    nb = grp.knn.neighbours(i)
+                    if nb is not None and held[nb].any():
+                        again.append(i)
+            grp.knn.set_clean(grp.clean())
+            print(f'    pair fit: {len(plan.partner)} held out of the local templates; '
+                  f'{len(again)} of those made again', file=log)
+            for i in again:
+                w = window(i)
+                if w is not None:
+                    a, b, _ = _fit_own(*(v.ravel() for v in w))
+                    own[i] = (a * w[1] + b * w[2]).astype(np.float32)
+        for i, (k, L, _c, delta, m, thr) in list(plan.partner.items()):
+            obs, T, D = window(i)
+            x, t, d, pt = obs.ravel(), T.ravel(), D.ravel(), bank[m]
+            _, _, a, b, c = (v[0] for v in fit_joint(*(np.array([u @ v]) for u, v in ((x, x), (t, t), (t, d), (d, d), (x, t), (x, d))),
+                                                     *(np.array([[u @ pt]]) for u in (t, d, x)), bank_g33[m], np.zeros((1, 1), bool)))
+            own[i] = (a * T + b * D).astype(np.float32)
+            plan.partner[i] = (k, L, float(c), delta, (c * pt).reshape(nS, nC).astype(np.float32), thr)
         pairs = {}
         for i, (k, _L, _c, _dl, _, _) in plan.partner.items():
             key = (int(grp.clu_ids[i]), k); pairs[key] = pairs.get(key, 0) + 1

@@ -59,7 +59,8 @@
 #//                                  to hold no detected spike.
 #//     subtractionMode : Four strategies available (knn: model mode with
 #//                       each spike's template the median of its knnK
-#//                       nearest-in-time spikes of its atom or cluster).
+#//                       nearest-in-time spikes of its atom or cluster,
+#//                       the collided ones held out).
 #//                       "raw" (default) — subtract the raw .spk.N
 #//                       waveform directly (Layer 0).  Near-exact
 #//                       cancellation at spike windows; skips all
@@ -318,7 +319,7 @@ fi
 # spikes of its unit nearest to it in time; the unit is its .clc child
 # within its cluster (knnBy: atom) or its cluster (knnBy: cluster).
 knnK=$(read_script_parameter $session knnK)
-check_optional_variable $knnK || knnK="75"
+check_optional_variable $knnK || knnK="100"
 if ! [[ "$knnK" =~ ^[0-9]+$ ]] || [ "$knnK" -lt 10 ]
 then
 	echo_error "knnK must be an integer of at least 10, got '$knnK'"

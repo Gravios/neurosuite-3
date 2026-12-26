@@ -388,7 +388,7 @@
      { "overwrite", "false", "Optional" },
      { "subtractionMode", "raw", "Optional" },
      { "botmRidge", "1e-3", "Optional", "subtractionMode = botm" },
-     { "knnK", "75", "Optional", "subtractionMode = knn" },
+     { "knnK", "100", "Optional", "subtractionMode = knn" },
      { "knnBy", "atom", "Optional", "subtractionMode = knn" },
      { "cleanedSpk", "no", "Optional", "subtractionMode = model|knn" },
      { "pairFit", "no", "Optional", "subtractionMode = model|knn" },

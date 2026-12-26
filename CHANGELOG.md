@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-26 | [ndm_stripdat holds every collided spike out of the templates](#2026-12-26--ndm_stripdat-holds-every-collided-spike-out-of-the-templates) |
 | 2026-12-26 | [ndm_stripdat subtracted every spike one sample early](#2026-12-26--ndm_stripdat-subtracted-every-spike-one-sample-early) |
 | 2026-12-26 | [ndmanager: Run Pipeline no longer saves the pipeline unasked](#2026-12-26--ndmanager-run-pipeline-no-longer-saves-the-pipeline-unasked) |
 | 2026-12-26 | [The filter settings in .fil.params are the pipeline's](#2026-12-26--the-filter-settings-in-filparams-are-the-pipelines) |
@@ -764,6 +765,24 @@ Each entry is folded — click **Details** to expand it. Newest first.
   Windows' *Update* runs `git submodule update --init` after `git pull`.
 - **Changed:** ruff and test_docs leave `external/` alone.
 - **Tests:** test_cli_lexicon (cli-lexicon 0.7.0 from the submodule: no error), test_docs, lint.sh.
+
+## 2026-12-26 — ndm_stripdat holds every collided spike out of the templates
+
+- **Was:** a spike was collided when another *detected* spike lay in its window. `knn` mode took such spikes
+  after the others, so a stretch with few clean ones still had them in its templates. A second spike without a
+  row of its own was not known to be one, although the sort had recorded it.
+- **Now**, in every mode with templates, the rows the sort's `.eap`
+  gives two classes are held out too. In `knn` mode no collided spike is ever a neighbor: the nearest clean
+  ones on both sides are taken instead.
+- **Very close ones** (within `pairMaxLag` samples, under one trough): with `pairFit: yes` in `knn` mode those
+  found are held out as well, and the templates that had one are made again.
+- **`knnK`** is 100 by default (was 75).
+- **Measured** on 0312 group 6. Neighbors, 60 units: the energy left by 100 is within 0.4 % of the best (200),
+  3 % lower than by 25; the units with the most left are best at 100. Close collisions made of the group's own
+  units (15 min, lags to 4): at `pairFpr` 0.01, 76 % found, the partner right in 81 % of them, 1.1 % of the real
+  spikes marked; at the default 0.001, 31 %, 85 % and 0.3 %.
+- **The pair search** runs on 256 spikes at a time: the same formulas, byte-identical output.
+- **Tests:** test_subtractspikes_held_out.py (13 checks); the strip tests.
 
 ## 2026-12-26 — ndm_stripdat subtracted every spike one sample early
 
