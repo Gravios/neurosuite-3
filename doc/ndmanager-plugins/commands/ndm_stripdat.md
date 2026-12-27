@@ -195,6 +195,8 @@ recording, and in the LFP made from it. `lowPart: yes` (`knn` mode) subtracts it
 - It takes more memory: for each such spike 3.5 ms of the group's channels
   as 16-bit samples, about twice the `.spk`.
 
+Both two-round pipeline files set it, in both rounds.
+
 **The table `<outputDat>.low`** (tab-separated) says what it did:
 
 - `#band` lines: the power of the recording per group and band (1–30, 30–80,

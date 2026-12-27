@@ -44,7 +44,9 @@
 # THE STRIP (n11) subtracts from each spike the median of the 100 spikes of its unit nearest in time.  No
 # collided spike is among them: not one with another detected spike in its window, nor one the sort recorded as
 # a collision (.eap), nor one that is found to hold a second spike within 4 samples (pairFit; listed in
-# <session>-es<r>.dat.pairs).
+# <session>-es<r>.dat.pairs).  The whole spike goes, not only the part its high-passed .spk waveform holds
+# (lowPart: yes; what was found and what is left, per unit, in <session>-es<r>.dat.low): the LFP is made from
+# this recording.  The last pass (n22) has no sort, so no template and no lowPart.
 #
 connectors: vertical
 
@@ -165,6 +167,7 @@ nodes:
       pairFit: 'yes'
       pairMaxLag: '4'
       pairFpr: '0.01'
+      lowPart: 'yes'
       naming: 'lineage'
       round: '${round}'
       inPlace: 'auto'

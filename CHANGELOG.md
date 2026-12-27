@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-27 | [The two-round presets take the whole spike out (lowPart)](#2026-12-27--the-two-round-presets-take-the-whole-spike-out-lowpart) |
 | 2026-12-26 | [ndm_stripdat can take the whole spike out, not only its high-passed part (lowPart)](#2026-12-26--ndm_stripdat-can-take-the-whole-spike-out-not-only-its-high-passed-part-lowpart) |
 | 2026-12-26 | [ndm_drifttracker ends with exit 0](#2026-12-26--ndm_drifttracker-ends-with-exit-0) |
 | 2026-12-26 | [ndm_redetectspikes reads and writes the binary .clu](#2026-12-26--ndm_redetectspikes-reads-and-writes-the-binary-clu) |
@@ -770,6 +771,14 @@ Each entry is folded — click **Details** to expand it. Newest first.
   Windows' *Update* runs `git submodule update --init` after `git pull`.
 - **Changed:** ruff and test_docs leave `external/` alone.
 - **Tests:** test_cli_lexicon (cli-lexicon 0.7.0 from the submodule: no error), test_docs, lint.sh.
+
+## 2026-12-27 — The two-round presets take the whole spike out (lowPart)
+
+- *Strip DAT* in the loop of `two-round-cleaning.pipeline` and `two-round-cluster-morpho.pipeline` has `lowPart: yes`,
+  in both rounds: the LFP is made from the recording they leave. The last pass has no sort and stays as it was. The
+  setting's own default is still `no`.
+- A session's own `.ndm.default.pipeline` is not changed: choose the preset again, or set it there.
+- **Tests:** test_pipeline_presets.py.
 
 ## 2026-12-26 — ndm_stripdat can take the whole spike out, not only its high-passed part (lowPart)
 

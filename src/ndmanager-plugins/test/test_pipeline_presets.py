@@ -8,6 +8,8 @@
   - the cluster-morpho pipeline: the profile, rounds reading fc_cluster_final, round 1 subtracting the sort the
     gate recorded;
   - in every shipped file the strip of the last round, and of no other, has stripRest windows;
+  - in every shipped file the loop's strip takes the whole spike out (lowPart, which needs knn mode), and no
+    strip without a sort has it;
   - the cluster-morpho pipeline's last pass: after the loop a high-pass, a detection, an extraction and a strip
     on the base the last round made, the strip without a sort (cluStage base, allowNoClusters yes) and in the
     next round, the LFP on the base it makes;
@@ -113,6 +115,9 @@ def main():
         check(f"{f.name}: only the last round's strip takes the spikes of no unit out (stripRest: no, then windows)",
               len(strips) == 1 and rest == [["no"] * (loops_f[0][1] - 1) + ["windows"]]
               and "stripRest" not in nodes_f[strips[0]][1], rest)
+        low = {i: (n[1].get("lowPart"), n[1].get("subtractionMode")) for i, n in nodes_f.items() if n[0] == "ndm_stripdat"}
+        check(f"{f.name}: the loop's strip takes the whole spike out (lowPart yes, knn), a strip without a sort does not",
+              len(strips) == 1 and low.pop(strips[0]) == ("yes", "knn") and all(v[0] is None for v in low.values()), low)
 
     with tempfile.TemporaryDirectory() as d:
         for f in files:
