@@ -16,6 +16,39 @@ cmake --build build --parallel
 ctest --test-dir build --output-on-failure
 ```
 
+### With a report to send back
+
+`scripts/run-tests.py` runs the same tests through `ctest`, on every core, and writes what failed
+and how:
+
+```sh
+scripts/run-tests.py build                 # every registered test, as many at a time as there are cores
+scripts/run-tests.py build -j 8            # 8 at a time
+scripts/run-tests.py build -R klusters     # only the tests whose name matches (-E: all but those)
+scripts/run-tests.py build -L selftest     # only a label
+scripts/run-tests.py build --failed        # only what did not pass last time
+```
+
+`build/test-report/report.txt` holds the machine, the versions and the build, the counts, and for
+each failure its kind, the lines that name what failed and the last 25 lines of its output; the
+skipped tests are listed with their reason. `logs/<test>.log` beside it holds the whole output of
+each test that did not pass, `report.json` the same for a program. When a test fails, `report.txt`
+is the file to send.
+
+| Kind | Means |
+|---|---|
+| `check failed` | the test ran and one of its own checks said FAIL |
+| `exception: <Type>` | a Python test stopped with a traceback |
+| `missing package: <name>` | an import failed |
+| `timeout` | the test took longer than `--timeout` (1500 s) |
+| `crash (<signal>)` | the program was killed (SEGFAULT, abort) |
+| `sanitizer: <kind>` | AddressSanitizer or ThreadSanitizer reported |
+| `assertion` | a C++ assertion or an uncaught C++ exception |
+| `not built` | the test is registered but its program is not in the build: `cmake --build build --parallel` first |
+| `failed` | anything else; see the lines below it |
+
+Without a display the Qt tests run with `QT_QPA_PLATFORM=offscreen`.
+
 `ctest` options worth knowing:
 
 | Option | Does |

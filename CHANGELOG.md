@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-29 | [scripts/run-tests.py: the tests on every core, with a report of what failed](#2026-12-29--scriptsrun-testspy-the-tests-on-every-core-with-a-report-of-what-failed) |
 | 2026-12-29 | [Klusters self-test: the collision curation test counts steps, not realigns](#2026-12-29--klusters-self-test-the-collision-curation-test-counts-steps-not-realigns) |
 | 2026-12-29 | [Klusters: the collision rows are fitted on every core](#2026-12-29--klusters-the-collision-rows-are-fitted-on-every-core) |
 | 2026-12-29 | [Klusters: the save lock covers the collision step after the save](#2026-12-29--klusters-the-save-lock-covers-the-collision-step-after-the-save) |
@@ -777,6 +778,18 @@ Each entry is folded — click **Details** to expand it. Newest first.
   Windows' *Update* runs `git submodule update --init` after `git pull`.
 - **Changed:** ruff and test_docs leave `external/` alone.
 - **Tests:** test_cli_lexicon (cli-lexicon 0.7.0 from the submodule: no error), test_docs, lint.sh.
+
+## 2026-12-29 — scripts/run-tests.py: the tests on every core, with a report of what failed
+
+- `scripts/run-tests.py [BUILD]` runs the registered tests through `ctest` on every core (`-j`, `-R`, `-E`, `-L`,
+  `--failed`, `--timeout`) and writes `<BUILD>/test-report/`: `report.txt` with the machine, versions and build, the
+  counts, and for each failure its kind (`check failed`, `exception: <Type>`, `missing package: <name>`, `timeout`,
+  `crash (<signal>)`, `sanitizer: <kind>`, `assertion`, `not built`, `failed`), the lines that name what failed and the
+  end of its output; the skipped tests with their reason; `report.json`; `logs/<test>.log` with the whole output of
+  what did not pass.
+- A registered test whose program is not in the build counts as failed (`not built`): ctest lists it as skipped.
+- tests/README.md: the script and the table of kinds.
+- **Tests:** test_run_tests_report.py (16 checks).
 
 ## 2026-12-29 — Klusters self-test: the collision curation test counts steps, not realigns
 
