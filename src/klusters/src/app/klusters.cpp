@@ -213,10 +213,14 @@ KlustersApp::KlustersApp()
     // Corrected collision rows are built on the clustering as it was; when an edit has changed
     // it (a move, a merge, a split, an undo) they are rebuilt, once nothing else is running.
     collisionRowsTimer = new QTimer(this);
-    collisionRowsTimer->setInterval(300);
+    collisionRowsTimer->setInterval(150);
     connect(collisionRowsTimer, &QTimer::timeout, this, [this]() {
-        if (doc && !isInit && !fileJobRunning() && processFinished && processOutputsFinished
-            && doc->collisionRowsOutdated())
+        // Quiet for three ticks in a row, not just now: the realigns an edit queues run one after
+        // the other with a moment of nothing between them, and a rebuild in each such moment --
+        // every collided spike of the group -- is what made a new cluster slow.
+        const bool quiet = doc && !isInit && !fileJobRunning() && processFinished && processOutputsFinished;
+        collisionRowsQuietTicks = quiet ? collisionRowsQuietTicks + 1 : 0;
+        if (quiet && collisionRowsQuietTicks >= 3 && doc->collisionRowsOutdated())
             doc->refreshCollisionRows();
     });
     collisionRowsTimer->start();
@@ -3901,6 +3905,9 @@ bool KlustersApp::startSave(const QString& url, bool saveAs)
     // reads, and a recluster or plugin ending during the save changes the
     // clustering after its snapshot: none of them was checked here.
     if (refuseWhileBlocked(saveAs ? tr("Save As") : tr("Save"))) return false;
+    // The save writes the offsets the last rebuild fitted: one that an edit or a realign has
+    // outdated since is made now, not by the idle poll after the snapshot is taken.
+    if (doc->collisionRowsOutdated()) doc->refreshCollisionRows();
     if (!doc->prepareSave(url)) {
         QMessageBox::critical(this, saveAs ? tr("Save As") : tr("Save"), doc->lastSaveError());
         slotStatusMsg(tr("Ready."));

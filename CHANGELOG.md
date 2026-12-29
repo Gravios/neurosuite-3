@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-29 | [Klusters: the collision rows are rebuilt once per edit, not per realign](#2026-12-29--klusters-the-collision-rows-are-rebuilt-once-per-edit-not-per-realign) |
 | 2026-12-29 | [Klusters: no "older than" line for a .spkr that is not there](#2026-12-29--klusters-no-older-than-line-for-a-spkr-that-is-not-there) |
 | 2026-12-29 | [scripts/run-tests.py: the tests on every core, with a report of what failed](#2026-12-29--scriptsrun-testspy-the-tests-on-every-core-with-a-report-of-what-failed) |
 | 2026-12-29 | [Klusters self-test: the collision curation test counts steps, not realigns](#2026-12-29--klusters-self-test-the-collision-curation-test-counts-steps-not-realigns) |
@@ -779,6 +780,24 @@ Each entry is folded — click **Details** to expand it. Newest first.
   Windows' *Update* runs `git submodule update --init` after `git pull`.
 - **Changed:** ruff and test_docs leave `external/` alone.
 - **Tests:** test_cli_lexicon (cli-lexicon 0.7.0 from the submodule: no error), test_docs, lint.sh.
+
+## 2026-12-29 — Klusters: the collision rows are rebuilt once per edit, not per realign
+
+- **Was:** a new cluster or child is realigned automatically, and so is every child it took spikes from, one realign
+  after the other. Each ended with a rebuild of the corrected collision rows: every collided spike of the group fitted
+  again, its features projected again. A new child out of a parent with 200 children cost 200 rebuilds.
+- **Now** a realign, an undone or redone realign and a nudge only mark the rows as outdated. The idle poll rebuilds
+  them once nothing has been running for three ticks (450 ms), so after the last realign of the edit. A save rebuilds
+  first when they are outdated. The self-test harness waits for that rebuild.
+- The projection of the corrected rows onto the PCA basis runs on every core, and a row whose projection is the one
+  already written is left alone, with its cluster's extrema and views.
+- The `[collision rows]` log line ends with the milliseconds of each part (rows, classes, search offsets, fit, put
+  together, features and caches), and a second line gives the views' refresh when it takes over 50 ms.
+- **Measured** on a made-up session (12,000 spikes, 400 children, 1,222 collided spikes into one new child): 200
+  realigns, and 1 to 3 rebuilds over three runs instead of one after each (a pause between two realigns of over 450 ms
+  still lets one in).
+- **Tests:** test_collision_rows_once_per_edit.py (19 realigns, 1 rebuild; the rows and their features as a rebuild on
+  demand makes them); the 89 self-tests (84 pass, 5 skipped without KiloKlustaKwik).
 
 ## 2026-12-29 — Klusters: no "older than" line for a .spkr that is not there
 

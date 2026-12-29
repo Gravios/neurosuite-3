@@ -1890,6 +1890,8 @@ private:
     SaveInputBlocker* mSaveBlocker = nullptr;
     QPointer<QProgressDialog> mSaveProgress;
     bool mSaveLocked = false;
+    /** Ticks of collisionRowsTimer in a row with nothing running (the idle rebuild waits for three). */
+    int collisionRowsQuietTicks = 0;
     /** Whether the lock was still on when the document's work after the last save ended. */
     bool mLockedThroughSave = false;
 

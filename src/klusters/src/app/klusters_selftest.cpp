@@ -416,7 +416,8 @@ void KlustersApp::selfTestTick()
     }
     const bool busy = fileJobRunning() || isInit || !(processFinished && processOutputsFinished)
                    || (nudgeFollowTimer && nudgeFollowTimer->isActive())
-                   || mSaveLocked;                 // the work after a save (collision rows, .spkc, .spkr) has not ended
+                   || mSaveLocked                  // the work after a save (collision rows, .spkc, .spkr) has not ended
+                   || (doc && doc->collisionRowsOutdated());   // the idle poll has yet to rebuild the collision rows
     if (busy) { selfTestIdleTicks_ = 0; }
     else      { ++selfTestIdleTicks_; }
     // {"whileBusy": true} on a step: it runs on the next tick, without waiting for the

@@ -2182,6 +2182,11 @@ public:
      *  longer be what they were built on.  Always false without an .eap or with the preference
      *  off.  The application polls it when idle and calls refreshCollisionRows(). */
     bool collisionRowsOutdated() const;
+    /** The records or the times the corrected rows were built from have changed (a realign, a nudge):
+     *  they are outdated, and the application's idle poll rebuilds them once nothing else runs.
+     *  One edit can end in a dozen realigns, one after the other; rebuilding after each -- every
+     *  collided spike of the group, each time -- made the edit wait for all of them. */
+    void markCollisionRowsOutdated() { collisionRowsBuiltOn.reset(); }
     /** What the last rebuild found, and how many rebuilds this session has had. */
     const CollisionRowsReport& collisionRowsLastReport() const { return lastCollisionReport; }
     /** Rows the last realign measured on their corrected record instead of the raw one. */

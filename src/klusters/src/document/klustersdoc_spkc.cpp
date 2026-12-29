@@ -253,6 +253,10 @@ bool KlustersDoc::rebuildCollisionRows(CollisionRowsReport* report)
         return finish(false);
     }
     QElapsedTimer timer; timer.start();
+    // How long each part takes, for the log: the next thing to make faster is the largest.
+    QStringList parts;
+    QElapsedTimer phase; phase.start();
+    auto timed = [&](const char* what) { parts << QStringLiteral("%1 %2").arg(QLatin1String(what)).arg(phase.restart()); };
 
     // ── the cluster of every row, and each cluster's rows in time order ──
     const std::shared_ptr<const Data::ClusteringSnapshot> snap = clusteringData->currentSnapshot();
@@ -276,8 +280,10 @@ bool KlustersDoc::rebuildCollisionRows(CollisionRowsReport* report)
     }
     auto moved = [&](qint64 row) { return timeNow(row) - collisionRefTimes[static_cast<std::size_t>(row)]; };
 
+    timed("rows");
     // ── which cluster each class is ──
     const std::vector<int> home = collisionClassHomes(eap, clu);
+    timed("classes");
 
     // ── the collision rows ──
     std::vector<char> isCollision(static_cast<std::size_t>(nSpikes), 0);
@@ -438,6 +444,7 @@ bool KlustersDoc::rebuildCollisionRows(CollisionRowsReport* report)
             todo.push_back(Todo{i, c, own, partners});
         }
     }
+    timed("search offsets");
     struct Done {
         bool notFittedInRaw = false, noOwnTemplate = false;
         int partnersWithoutTemplate = 0, partnersFitted = 0, refusedHere = 0, partnersSubtracted = 0, offsetsDiffer = 0;
@@ -503,6 +510,7 @@ bool KlustersDoc::rebuildCollisionRows(CollisionRowsReport* report)
             d.record = std::make_shared<const QByteArray>(reinterpret_cast<const char*>(rowBuf.data()), static_cast<int>(recBytes));
         }
     }
+    timed("fit");
     auto overlay = std::make_shared<SpkOverlay>();
     QList<int> clusters;
     QSet<int> seen;
@@ -522,8 +530,10 @@ bool KlustersDoc::rebuildCollisionRows(CollisionRowsReport* report)
         ++rep.corrected;
         if (!seen.contains(todo[q].cluster)) { seen.insert(todo[q].cluster); clusters.append(todo[q].cluster); }
     }
-    rep.milliseconds = timer.elapsed();
+    timed("put together");
     publish(overlay, clusters);
+    timed("features and caches");
+    rep.milliseconds = timer.elapsed();
     qInfo().noquote() << "[collision rows]" << QFileInfo(rep.eapPath).fileName() << ":" << rep.collisionRows
                       << "rows with two or more classes," << rep.corrected << "corrected ("
                       << rep.partnersSubtracted << "of" << rep.partnersFitted << "partners subtracted,"
@@ -535,7 +545,7 @@ bool KlustersDoc::rebuildCollisionRows(CollisionRowsReport* report)
                           : QStringLiteral("decided in %1 (%2 rows it did not fit, %3 partners with no positive "
                                            "amplitude here);").arg(QFileInfo(rep.decidedIn).fileName())
                                 .arg(rep.notFittedInRaw).arg(rep.refusedHere))
-                      << rep.milliseconds << "ms";
+                      << rep.milliseconds << "ms (" + parts.join(QStringLiteral(", ")) + ")";
     return finish(true);
 }
 
@@ -639,25 +649,45 @@ void KlustersDoc::applyCollisionFeatures(const std::shared_ptr<const SpkOverlay>
         held.remove(row);
     }
     // Corrected rows: the projection of the corrected record; the other feature columns as they are.
+    // The projections are made side by side (they need the record and the basis alone); a row whose
+    // projection is the one written last time is left as it is -- after an edit that is nearly all
+    // of them, and neither its feature row nor its cluster's extrema are touched.
     if (usable) {
         const int nPca = pca.nCh * pca.nComp;
-        std::vector<int64_t> coef(static_cast<std::size_t>(nPca));
+        struct Row { qint64 row; const int16_t* rec; };
+        std::vector<Row> rows;
+        rows.reserve(static_cast<std::size_t>(overlay->records.size()));
         for (auto it = overlay->records.constBegin(); it != overlay->records.constEnd(); ++it) {
             if (it.key() % recBytes != 0 || static_cast<qint64>(it.value()->size()) != recBytes) continue;
             const qint64 row = it.key() / recBytes;
             if (row < 0 || row >= nSpikes) continue;
-            const int16_t* rec = reinterpret_cast<const int16_t*>(it.value()->constData());
+            // reinterpret_cast: the overlay's bytes are the int16 record.
+            rows.push_back(Row{row, reinterpret_cast<const int16_t*>(it.value()->constData())});
+        }
+        std::sort(rows.begin(), rows.end(), [](const Row& x, const Row& y) { return x.row < y.row; });
+        std::vector<int64_t> coefs(rows.size() * static_cast<std::size_t>(nPca));
+        const long long nRows = static_cast<long long>(rows.size());
+#ifdef _OPENMP
+#pragma omp parallel for schedule(static)
+#endif
+        for (long long k = 0; k < nRows; ++k) {
+            const int16_t* rec = rows[static_cast<std::size_t>(k)].rec;
             klusters::projectSpikeOntoPca(pca, [&](int ch, int j) {
                 return static_cast<double>(rec[static_cast<std::size_t>(pca.recShift + j) * nChan + ch]);
-            }, coef.data());
+            }, &coefs[static_cast<std::size_t>(k) * nPca]);
+        }
+        for (std::size_t k = 0; k < rows.size(); ++k) {
+            const qint64 row = rows[k].row;
+            const int64_t* coef = &coefs[k * static_cast<std::size_t>(nPca)];
             CollisionFeatureRow& h = held[row];
             if (h.original.isEmpty()) h.original = readRow(row);
             QVector<dataType> v = h.original;
-            for (int k = 0; k < nPca; ++k) v[k] = static_cast<dataType>(coef[static_cast<std::size_t>(k)]);
+            for (int q = 0; q < nPca; ++q) v[q] = static_cast<dataType>(coef[q]);
+            ++rep.featuresProjected;
+            if (v == h.written && readRow(row) == v) continue;      // what the row holds already
             h.written = v;
             writeRow(row, v);
             touchedRows.insert(row);
-            ++rep.featuresProjected;
         }
     }
     if (touchedRows.isEmpty()) return;
@@ -786,7 +816,10 @@ void KlustersDoc::refreshCollisionRows()
         }
     }
     for (const int c : collisionRowClusters) if (!before.contains(c)) before.append(c);
+    QElapsedTimer views; views.start();
     for (const int c : before) forceClusterRefresh(c);
+    if (views.elapsed() > 50)
+        qInfo().noquote() << "[collision rows] views of" << before.size() << "clusters refreshed in" << views.elapsed() << "ms";
     // The residuals are of the partners just fitted: while they are shown, they follow.
     if (residualsOn) { rebuildResiduals(); pushResiduals(); }
 }
