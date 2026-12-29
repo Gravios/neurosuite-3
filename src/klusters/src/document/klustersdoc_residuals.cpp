@@ -68,6 +68,10 @@
 #include <random>
 #include <vector>
 
+#ifdef _OPENMP
+#include <omp.h>
+#endif
+
 using namespace klustersdoc_internal;   // featureMethod, methodIsStderiv
 
 namespace {
@@ -97,6 +101,41 @@ double edgeLevel(const int16_t* rec, int nSamp, int nChan)
     return std::fabs(sum / (2.0 * e * nChan));
 }
 
+/** A cursor into the recording for each thread that cuts windows (extractSpikeWindows seeks and
+ *  reads its FILE*): as many as OpenMP would start, one when the build has no OpenMP or a
+ *  further cursor does not open.  Empty when the recording itself does not open. */
+struct Cursors {
+    std::vector<FILE*> files;
+    explicit Cursors(const QString& path, bool wanted = true)
+    {
+        if (!wanted) return;
+        int n = 1;
+#ifdef _OPENMP
+        n = std::max(1, omp_get_max_threads());
+#endif
+        for (int i = 0; i < n; ++i) {
+            FILE* f = std::fopen(path.toLocal8Bit().constData(), "rb");
+            if (!f) break;
+            files.push_back(f);
+        }
+        while (files.size() > 1 && static_cast<int>(files.size()) < n) { std::fclose(files.back()); files.pop_back(); }
+    }
+    ~Cursors() { for (FILE* f : files) std::fclose(f); }
+    Cursors(const Cursors&) = delete;
+    Cursors& operator=(const Cursors&) = delete;
+    int threads() const { return std::max<int>(1, static_cast<int>(files.size())); }
+    /** The calling thread's cursor (null when the recording did not open). */
+    FILE* mine() const
+    {
+        if (files.empty()) return nullptr;
+#ifdef _OPENMP
+        return files[static_cast<std::size_t>(omp_get_thread_num()) % files.size()];
+#else
+        return files.front();
+#endif
+    }
+};
+
 /** The windows of a set of jobs: per job its target's, then its neighbours'. */
 struct WindowSet {
     std::vector<std::size_t> first;      ///< jobs + 1: where each job's windows start
@@ -117,8 +156,12 @@ void cutWindows(FILE* fil, const neurosuite::core::SpikeWindowSpec& window, std:
     for (std::size_t j = 0; j < times.size(); ++j)
         for (std::size_t k = 0; k < times[j].size(); ++k) requests.push_back(Request{times[j][k], ws.first[j] + k});
     std::sort(requests.begin(), requests.end(), [](const Request& a, const Request& b) { return a.time < b.time; });
+    // The windows of a job lie minutes apart: one window per read.  With the extractor's
+    // 8 MB buffer each of them was a refill, about a thousand times what it used.
+    neurosuite::core::SpikeWindowSpec one = window;
+    one.bufferBytes = 0;
     neurosuite::core::extractSpikeWindows(
-        fil, static_cast<int64_t>(requests.size()), window,
+        fil, static_cast<int64_t>(requests.size()), one,
         [&](int64_t i) { return static_cast<int64_t>(requests[static_cast<std::size_t>(i)].time); },
         [&](int64_t i, const int16_t* row) {
             std::copy(row, row + rec, ws.windows.begin() + static_cast<std::ptrdiff_t>(requests[static_cast<std::size_t>(i)].slot * rec));
@@ -567,35 +610,53 @@ KlustersDoc::ResidualReport KlustersDoc::rebuildResiduals()
             todo.push_back(w);
     }
 
-    FILE* fil = (recordingThere && !todo.empty())
-                    ? std::fopen(recording.toLocal8Bit().constData(), "rb") : nullptr;
+    const Cursors cursors(recording, recordingThere && !todo.empty());
+    const bool fromFil0 = cursors.mine() != nullptr;
     SpikeCutSpec cut;
     QString cutLog;
-    if (fil) {
+    bool cutFits = fromFil0;
+    if (fromFil0) {
         QTextStream log(&cutLog);
         spikeCutSpecFor(spkMethod, nullptr, cut, log);
-        if (cut.window.nSamp != nSamp || cut.window.nChan != nChan) { std::fclose(fil); fil = nullptr; }
+        if (cut.window.nSamp != nSamp || cut.window.nChan != nChan) cutFits = false;
     }
-    R.fromRecording = fil != nullptr || (recordingThere && todo.empty());
-    R.source = fil ? QFileInfo(recording).fileName() : QFileInfo(clusteringData->getSpkFileName()).fileName();
+    const bool fromFil = fromFil0 && cutFits;
+    R.fromRecording = fromFil || (recordingThere && todo.empty());
+    R.source = fromFil ? QFileInfo(recording).fileName() : QFileInfo(clusteringData->getSpkFileName()).fileName();
 
     // ── the records ──
-    std::vector<int16_t> own(rec);
-    std::vector<double> edgeNew, edgeOld;
+    // A chunk of rows is one job: its neighbours, its windows and its medians need nothing of
+    // another's, so the chunks run side by side (a cursor into the recording each) and what
+    // they made is put into the table afterwards, in row order.
+    struct Made { qint64 row; Residual r; double edgeNew; double edgeOld; bool hasOld; };
+    const long long nChunks = static_cast<long long>((todo.size() + kChunk - 1) / kChunk);
+    std::vector<std::vector<Made>> made(static_cast<std::size_t>(nChunks));
+    std::vector<std::vector<qint64>> alone(static_cast<std::size_t>(nChunks));   // rows without neighbours
+    std::vector<int64_t> outside(static_cast<std::size_t>(nChunks), 0);
+    for (const Want& w : todo) cleanRows(clu[static_cast<std::size_t>(w.row)]);  // filled here, only read below
+    const QHash<int, QVector<int>>& cleanKnown = cleanOf;
     struct Job { Want want; std::vector<int> neighbours; qint64 time; };
-    for (std::size_t c0 = 0; c0 < todo.size(); c0 += kChunk) {
+#ifdef _OPENMP
+#pragma omp parallel for schedule(dynamic, 1) num_threads(cursors.threads())
+#endif
+    for (long long chunk = 0; chunk < nChunks; ++chunk) {
+        const std::size_t c0 = static_cast<std::size_t>(chunk) * kChunk;
         const std::size_t c1 = std::min(todo.size(), c0 + kChunk);
+        FILE* fil = fromFil ? cursors.mine() : nullptr;
         std::vector<Job> jobs;
         for (std::size_t q = c0; q < c1; ++q) {
             const Want& w = todo[q];
             const int cluster = clu[static_cast<std::size_t>(w.row)];
-            const QVector<int>& clean = cleanRows(cluster);
-            if (cluster <= 1 || clean.size() < kMinNeighbours) { ++R.withoutNeighbours; residuals.remove(w.row); continue; }
+            const auto known = cleanKnown.constFind(cluster);
+            if (cluster <= 1 || known == cleanKnown.constEnd() || known->size() < kMinNeighbours) {
+                alone[static_cast<std::size_t>(chunk)].push_back(w.row);
+                continue;
+            }
             // Near in time, and of those near in waveform.
             Job j;
             j.want = w; j.time = timeOf(w.row);
-            j.neighbours = residualNeighbours(w.row, clean);
-            if (static_cast<int>(j.neighbours.size()) < kMinNeighbours) { ++R.withoutNeighbours; residuals.remove(w.row); continue; }
+            j.neighbours = residualNeighbours(w.row, *known);
+            if (static_cast<int>(j.neighbours.size()) < kMinNeighbours) { alone[static_cast<std::size_t>(chunk)].push_back(w.row); continue; }
             jobs.push_back(std::move(j));
         }
         if (jobs.empty()) continue;
@@ -610,9 +671,7 @@ KlustersDoc::ResidualReport KlustersDoc::rebuildResiduals()
                 times[j].push_back(jobs[j].time + jobs[j].want.tau);
                 for (const int nb : jobs[j].neighbours) times[j].push_back(timeOf(nb) + jobs[j].want.tau);
             }
-            int64_t outOfRange = 0;
-            cutWindows(fil, cut.window, rec, times, ws, &outOfRange);
-            R.outOfRecording += outOfRange;
+            cutWindows(fil, cut.window, rec, times, ws, &outside[static_cast<std::size_t>(chunk)]);
         } else {
             ws.first.assign(jobs.size() + 1, 0);
             for (std::size_t j = 0; j < jobs.size(); ++j) ws.first[j + 1] = ws.first[j] + 1 + jobs[j].neighbours.size();
@@ -624,24 +683,36 @@ KlustersDoc::ResidualReport KlustersDoc::rebuildResiduals()
             }
         }
 
-        std::vector<int16_t> out(rec);
+        std::vector<int16_t> out(rec), own(rec);
         for (std::size_t j = 0; j < jobs.size(); ++j) {
             targetLessMedian(ws, j, rec, out.data());
-            Residual r;
-            r.time = jobs[j].time;
-            r.cluster = clu[static_cast<std::size_t>(jobs[j].want.row)];
-            r.offset = fil ? jobs[j].want.tau : 0;             // where the record is centred
-            r.madeFor = jobs[j].want.tau;                      // the fitted offset it was made for
-            r.classId = jobs[j].want.classId;
+            Made m;
+            m.row = jobs[j].want.row;
+            m.r.time = jobs[j].time;
+            m.r.cluster = clu[static_cast<std::size_t>(jobs[j].want.row)];
+            m.r.offset = fil ? jobs[j].want.tau : 0;           // where the record is centred
+            m.r.madeFor = jobs[j].want.tau;                    // the fitted offset it was made for
+            m.r.classId = jobs[j].want.classId;
             // reinterpret_cast: the int16 record as the bytes the overlay serves.
-            r.bytes = std::make_shared<const QByteArray>(reinterpret_cast<const char*>(out.data()), static_cast<qsizetype>(recBytes));
-            residuals.insert(jobs[j].want.row, r);
-            ++R.computed;
-            edgeNew.push_back(edgeLevel(out.data(), nSamp, nChan));
-            if (snap->readSpkRaw(own.data(), recBytes, jobs[j].want.row * recBytes)) edgeOld.push_back(edgeLevel(own.data(), nSamp, nChan));
+            m.r.bytes = std::make_shared<const QByteArray>(reinterpret_cast<const char*>(out.data()), static_cast<qsizetype>(recBytes));
+            m.edgeNew = edgeLevel(out.data(), nSamp, nChan);
+            m.hasOld = snap->readSpkRaw(own.data(), recBytes, jobs[j].want.row * recBytes);
+            m.edgeOld = m.hasOld ? edgeLevel(own.data(), nSamp, nChan) : 0.0;
+            made[static_cast<std::size_t>(chunk)].push_back(std::move(m));
         }
     }
-    if (fil) std::fclose(fil);
+    std::vector<double> edgeNew, edgeOld;
+    for (long long chunk = 0; chunk < nChunks; ++chunk) {
+        const std::size_t c = static_cast<std::size_t>(chunk);
+        R.outOfRecording += outside[c];
+        for (const qint64 row : alone[c]) { ++R.withoutNeighbours; residuals.remove(row); }
+        for (const Made& m : made[c]) {
+            residuals.insert(m.row, m.r);
+            ++R.computed;
+            edgeNew.push_back(m.edgeNew);
+            if (m.hasOld) edgeOld.push_back(m.edgeOld);
+        }
+    }
     R.edgeOfResiduals = medianOf(edgeNew);
     R.edgeOfRecords = medianOf(edgeOld);
     if (R.computed > 0 || R.withoutNeighbours > 0) ++residualsEpoch;
@@ -839,23 +910,33 @@ KlustersDoc::FetrReport KlustersDoc::writeFetrFiles()
                 }
                 cleanOf.insert(static_cast<int>(id), clean);
             }
-            FILE* fil = std::fopen(recording.toLocal8Bit().constData(), "rb");
-            if (!fil) return nullptr;
-            for (std::size_t c0 = 0; c0 < rows.size(); c0 += kChunk) {
+            const Cursors cursors(recording);
+            if (!cursors.mine()) return nullptr;
+            const QHash<int, QVector<int>>& cleanKnown = cleanOf;          // only read below
+            const QHash<qint64, Residual>& made = residuals;
+            const neurosuite::core::SpikeWindowSpec& window = cutOf.at(m)->window;
+            const long long nChunks = static_cast<long long>((rows.size() + kChunk - 1) / kChunk);
+            // A chunk is one job, as in rebuildResiduals: side by side, a cursor each.
+#ifdef _OPENMP
+#pragma omp parallel for schedule(dynamic, 1) num_threads(cursors.threads())
+#endif
+            for (long long chunk = 0; chunk < nChunks; ++chunk) {
+                const std::size_t c0 = static_cast<std::size_t>(chunk) * kChunk;
                 const std::size_t c1 = std::min(rows.size(), c0 + kChunk);
                 std::vector<std::vector<qint64>> times(c1 - c0);
                 for (std::size_t k = c0; k < c1; ++k) {
-                    const int offset = residuals[rows[k]].offset;
+                    const int offset = made.value(rows[k]).offset;
                     times[k - c0].push_back(timeOf(rows[k]) + offset);
-                    for (const int nb : residualNeighbours(rows[k], cleanOf.value(clu[static_cast<std::size_t>(rows[k])])))
+                    const auto known = cleanKnown.constFind(clu[static_cast<std::size_t>(rows[k])]);
+                    if (known == cleanKnown.constEnd()) continue;
+                    for (const int nb : residualNeighbours(rows[k], *known))
                         times[k - c0].push_back(timeOf(nb) + offset);
                 }
                 WindowSet ws;
                 int64_t outOfRange = 0;
-                cutWindows(fil, cutOf.at(m)->window, rec, times, ws, &outOfRange);
+                cutWindows(cursors.mine(), window, rec, times, ws, &outOfRange);
                 for (std::size_t k = c0; k < c1; ++k) targetLessMedian(ws, k - c0, rec, &out[k * rec]);
             }
-            std::fclose(fil);
             F.recut << m;
         }
         return &recordsOf.insert(m, std::move(out)).value();

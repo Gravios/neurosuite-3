@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-29 | [Klusters: the partners' spikes are made on every core at a save, with small reads](#2026-12-29--klusters-the-partners-spikes-are-made-on-every-core-at-a-save-with-small-reads) |
 | 2026-12-27 | [The two-round presets take the whole spike out (lowPart)](#2026-12-27--the-two-round-presets-take-the-whole-spike-out-lowpart) |
 | 2026-12-26 | [ndm_stripdat can take the whole spike out, not only its high-passed part (lowPart)](#2026-12-26--ndm_stripdat-can-take-the-whole-spike-out-not-only-its-high-passed-part-lowpart) |
 | 2026-12-26 | [ndm_drifttracker ends with exit 0](#2026-12-26--ndm_drifttracker-ends-with-exit-0) |
@@ -771,6 +772,20 @@ Each entry is folded — click **Details** to expand it. Newest first.
   Windows' *Update* runs `git submodule update --init` after `git pull`.
 - **Changed:** ruff and test_docs leave `external/` alone.
 - **Tests:** test_cli_lexicon (cli-lexicon 0.7.0 from the submodule: no error), test_docs, lint.sh.
+
+## 2026-12-29 — Klusters: the partners' spikes are made on every core at a save, with small reads
+
+- **Was:** after a save, Klusters makes the residual record of every collided spike (its partner's spike, cut from the
+  recording with 50 neighbors) in the window's own thread, on one core. Each of those windows refilled the extractor's
+  8 MB buffer for the 6 kB it used. A realign of every spike makes all the records anew: on a 6 h session with 347,178
+  such spikes the window did not answer for 14 minutes, and then the same again for each further waveform type.
+- **Now** a window is one read, and the chunks of 64 spikes run side by side on every core (OpenMP), each with its own
+  cursor into the recording; the records go into the table afterwards, in row order. The `.spkr` and `.fetr` files of
+  the other waveform types are made the same way. Cutting one spike's windows: 1.49 ms to 0.13 ms on a 96-channel
+  recording. The window still waits for it.
+- The files are byte for byte those of before (29 `.spkr`, `.fetr`, `.spkc` and `.spkx` files of two self-tests compared).
+- **Tests:** test_collision_residuals.py, test_residual_spikes.py, test_residual_spikes_recut.py,
+  test_residual_spikes_spaces.py.
 
 ## 2026-12-27 — The two-round presets take the whole spike out (lowPart)
 
