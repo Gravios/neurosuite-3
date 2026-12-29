@@ -543,7 +543,7 @@ KlustersDoc::ResidualReport KlustersDoc::rebuildResiduals()
         // and its records were cut at other times.  Two seconds: files of one save.
         bool current = true;
         for (const QString& of : {origResPath, origSpkPath})
-            if (!path.isEmpty() && QFileInfo::exists(of)
+            if (!path.isEmpty() && QFileInfo::exists(path) && QFileInfo::exists(of)
                 && QFileInfo(path).lastModified().addSecs(2) < QFileInfo(of).lastModified()) {
                 current = false;
                 qInfo().noquote() << "[residuals]" << QFileInfo(path).fileName() << "is older than" << QFileInfo(of).fileName()

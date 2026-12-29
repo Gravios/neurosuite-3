@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-29 | [Klusters: no "older than" line for a .spkr that is not there](#2026-12-29--klusters-no-older-than-line-for-a-spkr-that-is-not-there) |
 | 2026-12-29 | [scripts/run-tests.py: the tests on every core, with a report of what failed](#2026-12-29--scriptsrun-testspy-the-tests-on-every-core-with-a-report-of-what-failed) |
 | 2026-12-29 | [Klusters self-test: the collision curation test counts steps, not realigns](#2026-12-29--klusters-self-test-the-collision-curation-test-counts-steps-not-realigns) |
 | 2026-12-29 | [Klusters: the collision rows are fitted on every core](#2026-12-29--klusters-the-collision-rows-are-fitted-on-every-core) |
@@ -778,6 +779,11 @@ Each entry is folded — click **Details** to expand it. Newest first.
   Windows' *Update* runs `git submodule update --init` after `git pull`.
 - **Changed:** ruff and test_docs leave `external/` alone.
 - **Tests:** test_cli_lexicon (cli-lexicon 0.7.0 from the submodule: no error), test_docs, lint.sh.
+
+## 2026-12-29 — Klusters: no "older than" line for a .spkr that is not there
+
+- With no `.spkr` on disk the log said it was "older than" the `.res` (a save that did not finish), at every first
+  save of a stage. Nothing was read or lost; the line now comes only for a file that exists.
 
 ## 2026-12-29 — scripts/run-tests.py: the tests on every core, with a report of what failed
 
