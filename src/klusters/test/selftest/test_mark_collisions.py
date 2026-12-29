@@ -136,7 +136,9 @@ def build(d, name, plant=True, children=False):
 
 def run(klusters, base, steps, d):
     rep = R.run(klusters, f"{base}.clu.standard.1", steps, d)
-    st = rep.get("results", [])
+    # One result per step: the automatic realign that follows an edit (a split, a new child) is
+    # recorded as an entry of its own (realignDone), which is not a step's.
+    st = [r for r in rep.get("results", []) if "realignDone" not in r]
     ok = rep.get("rc") == 0 and len(st) == len(steps)
     if not ok:
         print(rep.get("stderr", "")[-3000:])

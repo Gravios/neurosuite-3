@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-29 | [Klusters self-test: the collision curation test counts steps, not realigns](#2026-12-29--klusters-self-test-the-collision-curation-test-counts-steps-not-realigns) |
 | 2026-12-29 | [Klusters: the collision rows are fitted on every core](#2026-12-29--klusters-the-collision-rows-are-fitted-on-every-core) |
 | 2026-12-29 | [Klusters: the save lock covers the collision step after the save](#2026-12-29--klusters-the-save-lock-covers-the-collision-step-after-the-save) |
 | 2026-12-29 | [Klusters: a class's stated cluster counts only in the stage that made it](#2026-12-29--klusters-a-classs-stated-cluster-counts-only-in-the-stage-that-made-it) |
@@ -776,6 +777,13 @@ Each entry is folded — click **Details** to expand it. Newest first.
   Windows' *Update* runs `git submodule update --init` after `git pull`.
 - **Changed:** ruff and test_docs leave `external/` alone.
 - **Tests:** test_cli_lexicon (cli-lexicon 0.7.0 from the submodule: no error), test_docs, lint.sh.
+
+## 2026-12-29 — Klusters self-test: the collision curation test counts steps, not realigns
+
+- `test_collision_curation.py` failed at its first check ("the session opened and every step ran") since a new child is
+  realigned automatically: the harness records each such realign as an entry of its own, and the test counted one result
+  per step. `test_mark_collisions.run` now leaves the `realignDone` entries out, for every test that uses it.
+- **Tests:** test_collision_curation.py (22 checks pass again), the other eight self-tests on the same helper.
 
 ## 2026-12-29 — Klusters: the collision rows are fitted on every core
 
