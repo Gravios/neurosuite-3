@@ -222,6 +222,11 @@ KlustersApp::KlustersApp()
         collisionRowsQuietTicks = quiet ? collisionRowsQuietTicks + 1 : 0;
         if (quiet && collisionRowsQuietTicks >= 3 && doc->collisionRowsOutdated())
             doc->refreshCollisionRows();
+        // Fitted on demand: say once, when the first edit leaves the last fit behind, where the fit is.
+        const bool deferred = doc && doc->collisionRowsDeferred();
+        if (deferred && !collisionRowsDeferredSaid && quiet)
+            statusBar()->showMessage(tr("Collision rows: shown as last fitted (Clusters > Fit Collision Rows Now fits them again)."), 8000);
+        if (quiet || !deferred) collisionRowsDeferredSaid = deferred;
     });
     collisionRowsTimer->start();
 
@@ -611,6 +616,7 @@ void KlustersApp::createMenus()
     mCollisionRowsToChild = addCommand(nullptr, "action.collisionRowsToChild");
     mRemoveCollisionMarks = addCommand(nullptr, "action.removeCollisionMarks");
     mRemoveUnconfirmedMarks = addCommand(nullptr, "action.removeUnconfirmedCollisionMarks");
+    mFitCollisionRows = addCommand(nullptr, "action.fitCollisionRows");
 
     mSortSpikesByTime = addCommand(nullptr, "action.sortSpikesByTime");
 
@@ -831,7 +837,7 @@ void KlustersApp::createMenus()
     fill(viewMenu, { mIncreasePointSize, mDecreasePointSize, nullptr, mImmediateSelection, mDelaySelection });
 
     fill(clustersMenu, { mGroupeClusters, mDeleteArtifact, mDeleteNoisy, nullptr,
-                         mRenumberClusters, mPurgeSmallClusters, mRemoveDuplicateSpikes, mAutoMerge, mPcaAlignAllClusters, nullptr, mMarkCollisions, mCollisionRowsToChild, mRemoveCollisionMarks, mRemoveUnconfirmedMarks, mAddResidualSpikes, mRebuildExtendedRecords, nullptr,
+                         mRenumberClusters, mPurgeSmallClusters, mRemoveDuplicateSpikes, mAutoMerge, mPcaAlignAllClusters, nullptr, mMarkCollisions, mCollisionRowsToChild, mRemoveCollisionMarks, mRemoveUnconfirmedMarks, mFitCollisionRows, mAddResidualSpikes, mRebuildExtendedRecords, nullptr,
                          mMarkAsTemplate, mGenerateTemplate, nullptr });
     clustersMenu->addMenu(mClusterSortMenu);
     fill(splitMenu, { mWatershed, mDipSplit, mSplitByKnn, mPartitionByTime, nullptr,
@@ -3907,7 +3913,12 @@ bool KlustersApp::startSave(const QString& url, bool saveAs)
     if (refuseWhileBlocked(saveAs ? tr("Save As") : tr("Save"))) return false;
     // The save writes the offsets the last rebuild fitted: one that an edit or a realign has
     // outdated since is made now, not by the idle poll after the snapshot is taken.
-    if (doc->collisionRowsOutdated() || doc->collisionRowsFollowed()) doc->refreshCollisionRows();
+    // Fitted on demand: the offsets are written as carried along with their rows; nothing is fitted.
+    // A row something moved without its fit being carried is the exception: its offset would be
+    // of the old time, so the rows are fitted after all.
+    if (doc->collisionRowsOutdated() || (doc->collisionRowsFollowed() && !doc->collisionFitOnDemand())
+        || (doc->collisionFitOnDemand() && doc->collisionRowsBehindTimes()))
+        doc->refreshCollisionRows();
     if (!doc->prepareSave(url)) {
         QMessageBox::critical(this, saveAs ? tr("Save As") : tr("Save"), doc->lastSaveError());
         slotStatusMsg(tr("Ready."));

@@ -1175,8 +1175,12 @@ void KlustersDoc::runAfterSave(const QStringList& inSave){
     QElapsedTimer phase; phase.start();
     auto timed = [&](const QString& what) { after << QStringLiteral("%1 %2 ms").arg(what).arg(phase.restart()); };
     carryEapToSavedName();                   // a Save As: the membership table follows
-    refreshCollisionRows();
-    timed(QStringLiteral("collision rows rebuilt"));
+    // Fitted on demand: the Save has written the offsets as carried, and fits nothing now either.
+    const bool deferred = collisionRowsDeferred();
+    if (!collisionFitOnDemand() || collisionRowsOutdated()) {
+        refreshCollisionRows();
+        timed(QStringLiteral("collision rows rebuilt"));
+    }
     // With the preference off the file is left alone: an .spkc written now would say
     // "no row is corrected" of a stage whose .eap names partners.
     const QString path = spkcPathFor(activeFeatureMethod());
@@ -1189,7 +1193,12 @@ void KlustersDoc::runAfterSave(const QStringList& inSave){
     // The partners' spikes of the same rows (formats/spkr.md), brought up to the saved
     // times first.  Like the .spkc: with the preference off the file is left alone.
     const QString residualPath = spkrPathFor(activeFeatureMethod());
-    if (configuration().getCorrectCollisionRows() && !residualPath.isEmpty()
+    if (deferred) {
+        // The partners' spikes are cut for every fitted row and are of the last fit's units: they
+        // wait for the Save after the next fit.  A file the times have since left is not read.
+        qInfo().noquote() << "[residuals] not written: the collision rows are fitted on demand and were last fitted before"
+                             " the edits of this Save (Clusters > Fit Collision Rows Now, then Save)";
+    } else if (configuration().getCorrectCollisionRows() && !residualPath.isEmpty()
         && (collisionRowsActive() > 0 || QFileInfo::exists(residualPath))) {
         QString why;
         rebuildResiduals();

@@ -1243,6 +1243,7 @@ line says how many were left.
 | Split ▸ Partition Cluster by Time… | `Shift+T` | Cuts the selected cluster into consecutive blocks of the length you enter (minutes), counted from the start of the session |
 | Clusters ▸ Remove Duplicate Spikes… | — | Finds the rows of the selected clusters (or children) within 0.2 ms of another row of the same cluster — one spike detected more than once — and, after a confirmation, moves all but one of each to the artifact cluster. See [Duplicate spikes](#duplicate-spikes--one-spike-held-by-more-than-one-row) |
 | Clusters ▸ Collision Rows to a Child | — | Makes the rows of the selected clusters (or children) that name a partner one child of their cluster, to be looked at beside its other spikes. No row leaves its cluster |
+| Clusters ▸ Fit Collision Rows Now | — | Fits the partner of every collision row again, with the clusters as they are, as when a stage opens. The fit on demand of *Preferences > Cluster view > Fit collision rows only when a stage opens and on demand*. Changes neither the clustering nor the `.spk`. |
 | Clusters ▸ Remove Collision Marks Not in Every Space… | — | Fits the marked rows of the selected clusters (or children) in every waveform space of the group and, after a confirmation, takes the partner out of those where it is not accepted in all of them; written at Save |
 | Clusters ▸ Remove Collision Marks… | — | Takes the partners out of the rows of the selected clusters (or children) that name one, after a confirmation; written at Save |
 | Waveforms ▸ Residual of Collision Rows | — | Toggle: rows that name a partner are drawn as the partner's spike — re-cut from the recording around the partner, the row's own unit subtracted — and written as `.spkr` at Save |
@@ -1370,6 +1371,16 @@ of such a row — the waveform view, the mean and median waveforms, the tools th
   fitted, and rows that did not move are not touched.  The partner's fit is not looked at again
   until the save, which fits every row.  A split, a merge or a move of spikes between clusters
   changes the templates and still fits again at once.
+- **Or fitted on demand only** (*Preferences > Cluster view > Fit collision rows only when a stage
+  opens and on demand*, off by default; for a long curation).  The rows are fitted when a stage
+  opens, when the feature space is switched, when collisions are marked or unmarked, and by
+  **Clusters → Fit Collision Rows Now** -- not after a split, a merge or a move of spikes, and not
+  at Save.  A realign or a nudge is followed as above.  Until the next fit each partner is
+  subtracted with the template of the last one, so the rows of a cluster cut or joined since are
+  corrected as their unit was then.  Save writes each partner's offset as carried along with its
+  row (`.eap`) and the corrected rows (`.spkc`); the partners' own spikes (`.spkr`, `.fetr`) are
+  left for the first Save after a fit.  The status bar says once when an edit leaves the last fit
+  behind.  End the curation with *Fit Collision Rows Now* and a Save.
 - The corrected rows are rebuilt when a session opens, after a realign, a nudge or a rejected
   realign (the rows were re-cut and the templates moved), after a switch of feature space, after a
   save, when the preference changes, and -- once the application is idle -- after any edit of the

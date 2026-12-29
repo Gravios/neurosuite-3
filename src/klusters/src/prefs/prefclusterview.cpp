@@ -94,6 +94,15 @@ PrefClusterView::PrefClusterView(QWidget *parent) : PrefClusterViewLayout(parent
         "partner as it was fitted -- its size, its place in time and its template -- so nothing\n"
         "is fitted until Save, which fits them all.  A split, a merge or a move of spikes between\n"
         "clusters still fits again at once: the templates are other ones then."));
+    fitCollisionRowsOnDemandCheckBox->setToolTip(tr(
+        "For a long curation.  Checked: the collision rows are fitted when a stage opens, when the\n"
+        "feature space is switched and when Clusters > Fit Collision Rows Now is chosen -- not\n"
+        "after a split, a merge or a move of spikes, and not at Save.  A realign or a nudge is\n"
+        "followed as with the box above.  Until the next fit the partners are subtracted with\n"
+        "the templates of the last one, so a cluster cut or joined since is corrected as its\n"
+        "unit was then.  Save writes each partner's offset as carried along with its row (.eap)\n"
+        "and the corrected rows (.spkc); the partners' own spikes (.spkr, .fetr) are written by\n"
+        "the first Save after a fit.  End the curation with Fit Collision Rows Now and a Save."));
     showCollisionsCheckBox->setToolTip(tr(
         "Overlay a ring on feature-view spikes whose .eap row has two or more template\n"
         "classes set (collisions) — so multi-membership is visible over the .clu colours."));

@@ -121,6 +121,11 @@ QList<CommandSpec> KlustersApp::commandTable()
             .toolTip(tr("Make the rows of the selected clusters (or children) that name a partner one child\n"
                      "of their cluster, so they can be looked at beside its other spikes.  No row leaves\n"
                      "its cluster.  Needs a hierarchical session.  Undoable.")).editing();
+    t << CommandSpec("action.fitCollisionRows", "Clusters", tr("Fit Collision Ro&ws Now"), ON(triggered, slotFitCollisionRows))
+            .toolTip(tr("Fit the partner of every collision row again, with the clusters as they are now, and\n"
+                     "show the rows with it subtracted.  For Preferences > Cluster view > Fit collision rows\n"
+                     "only when a stage opens and on demand: there no edit and no Save fits them.  The\n"
+                     "clustering and the .spk are not changed.")).editing();
     t << CommandSpec("action.removeCollisionMarks", "Clusters", tr("Remove Collision Mar&ks…"), ON(triggered, slotRemoveCollisionMarks))
             .toolTip(tr("Take the partners out of the rows of the selected clusters (or children) that name\n"
                      "one: each row keeps its own cluster's class and is shown as the .spk holds it.\n"

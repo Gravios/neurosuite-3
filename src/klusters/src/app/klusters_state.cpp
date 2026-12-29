@@ -197,6 +197,7 @@ void KlustersApp::slotStateChanged(const QString& state)
         mCollisionRowsToChild->setEnabled(false);
         mRemoveCollisionMarks->setEnabled(false);
         mRemoveUnconfirmedMarks->setEnabled(false);
+        mFitCollisionRows->setEnabled(false);
         nudgeMinusAction->setEnabled(false);
         nudgePlusAction->setEnabled(false);
         mGenerateProbeDrift->setEnabled(false);
@@ -284,6 +285,7 @@ void KlustersApp::slotStateChanged(const QString& state)
         mCollisionRowsToChild->setEnabled(true);
         mRemoveCollisionMarks->setEnabled(true);
         mRemoveUnconfirmedMarks->setEnabled(true);
+        mFitCollisionRows->setEnabled(true);
         nudgeMinusAction->setEnabled(true);
         nudgePlusAction->setEnabled(true);
         mGenerateProbeDrift->setEnabled(true);

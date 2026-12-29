@@ -15,9 +15,11 @@
 #include "klustersview.h"
 #include "clusterpalette.h"
 #include "configuration.h"
+#include "serialjobqueue.h"
 
 #include <QApplication>
 #include <QComboBox>
+#include <QElapsedTimer>
 #include <QMap>
 #include <QMessageBox>
 #include <QSet>
@@ -204,6 +206,32 @@ void KlustersApp::slotCollisionRowsToChild()
     collisionRowsToChildren(selected, childScope, summary);
     QApplication::restoreOverrideCursor();
     slotStatusMsg(summary);
+}
+
+void KlustersApp::slotFitCollisionRows()
+{
+    if (!doc || doc->url().isEmpty()) return;
+    if (refuseWhileBlocked(tr("Fit Collision Rows Now"))) return;
+    if (realignQueue && realignQueue->isBusy()) {
+        slotStatusMsg(tr("Fit collision rows: wait for the realignment to finish."));
+        return;
+    }
+    if (!configuration().getCorrectCollisionRows()) {
+        slotStatusMsg(tr("Fit collision rows: Preferences > Cluster view > Subtract the partner from collision rows is off."));
+        return;
+    }
+    QElapsedTimer timer; timer.start();
+    QApplication::setOverrideCursor(Qt::WaitCursor);
+    doc->refreshCollisionRows();
+    QApplication::restoreOverrideCursor();
+    const KlustersDoc::CollisionRowsReport rep = doc->collisionRowsLastReport();
+    if (!rep.eapFound)
+        slotStatusMsg(tr("Fit collision rows: this stage has no collision record (.eap)."));
+    else if (!rep.skipped.isEmpty())
+        slotStatusMsg(tr("Fit collision rows: %1.").arg(rep.skipped));
+    else
+        slotStatusMsg(tr("Collision rows fitted: %1 of %2 corrected, %3 ms.")
+                          .arg(rep.corrected).arg(rep.collisionRows).arg(timer.elapsed()));
 }
 
 void KlustersApp::slotRemoveCollisionMarks()

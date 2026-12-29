@@ -400,6 +400,11 @@
           <property name="text"><string>After a realign or nudge keep each partner's fit; fit again at Save</string></property>
          </widget>
         </item>
+        <item row="7" column="0" colspan="2">
+         <widget class="QCheckBox" name="fitCollisionRowsOnDemandCheckBox">
+          <property name="text"><string>Fit collision rows only when a stage opens and on demand (Clusters &gt; Fit Collision Rows Now)</string></property>
+         </widget>
+        </item>
        </layout>
       </widget>
      </item>

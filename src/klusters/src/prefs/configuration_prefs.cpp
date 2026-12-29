@@ -141,6 +141,7 @@ const QList<PrefSpec>& Configuration::prefTable()
         t << pref("General", "projectionOutOfScopeHidden", &Configuration::projectionOutOfScopeHidden, false).on("projHideOutOfScopeCheckBox");
         t << pref("General", "correctCollisionRows", &Configuration::correctCollisionRows, true).on("correctCollisionRowsCheckBox");
         t << pref("General", "followCollisionRows", &Configuration::followCollisionRows, false).on("followCollisionRowsCheckBox");
+        t << pref("General", "fitCollisionRowsOnDemand", &Configuration::fitCollisionRowsOnDemand, false).on("fitCollisionRowsOnDemandCheckBox");
         t << pref("General", "showEapCollisions", &Configuration::showEapCollisions, false).on("showCollisionsCheckBox");
         t << pref("General", "showEapClassMembers", &Configuration::showEapClassMembers, false).on("showClassMembersCheckBox");
         t << prefVia("General", "densitySigmaPx", &Configuration::densitySigmaPx, 3.0, &Configuration::setDensitySigmaPx).on("densitySigmaSpinBox");

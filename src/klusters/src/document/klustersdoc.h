@@ -2182,6 +2182,18 @@ public:
      *  longer be what they were built on.  Always false without an .eap or with the preference
      *  off.  The application polls it when idle and calls refreshCollisionRows(). */
     bool collisionRowsOutdated() const;
+    /** Preferences > Cluster view > "Fit collision rows only when a stage opens and on demand", for
+     *  a session that has corrected rows.  An edit of the clustering then does not outdate them (a
+     *  realign or nudge is followed, as with "keep each partner's fit"), and no Save fits them. */
+    bool collisionFitOnDemand() const;
+    /** True, on demand only, when something has changed since the rows were fitted -- a move was
+     *  followed or the clustering was edited: the partners are subtracted as last fitted.  The
+     *  Save then leaves the partners' own spikes (.spkr, .fetr) for the Save after the next fit. */
+    bool collisionRowsDeferred() const;
+    /** True when a fitted row is no longer at the time it was fitted or last followed at: something
+     *  moved it without collisionRowsMoved().  The offsets a Save without a fit would write for it
+     *  are of the old time, so the Save fits first.  Never true after a rebuild or a follow. */
+    bool collisionRowsBehindTimes() const;
     /** The records or the times the corrected rows were built from have changed (a realign, a nudge):
      *  they are outdated, and the application's idle poll rebuilds them once nothing else runs.
      *  One edit can end in a dozen realigns, one after the other; rebuilding after each -- every
@@ -3954,6 +3966,7 @@ private:
     CollisionRowsReport  lastCollisionReport;        // of the last rebuildCollisionRows()
     int                  collisionRowBuilds = 0;
     std::shared_ptr<const void> collisionRowsBuiltOn; // the membership table the corrected rows were built on
+    qint64 collisionRowsBuiltSpikes = -1;            // ... and the session's spike count then (rows added since: outdated)
     // The .eap's offsets are relative to the spike times it was written for.  Realign and nudge
     // move times in memory long before a Save, so the times the .eap holds for are kept (taken
     // when the .eap is first read after open, and again when the offsets are written back), and

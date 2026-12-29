@@ -726,6 +726,10 @@ public:
     /** Clusters > Collision Rows to a Child: the rows of the selection that name a partner become
      *  one child of their parent, to be looked at beside the cluster's other spikes. */
     void slotCollisionRowsToChild();
+    /** Clusters > Fit Collision Rows Now: every collision row is fitted again, as when a stage
+     *  opens.  The fit on demand of Preferences > Cluster view > "Fit collision rows only when a
+     *  stage opens and on demand"; it does the same without that preference. */
+    void slotFitCollisionRows();
     /** Clusters > Remove Collision Marks: the rows of the selection that name a partner keep
      *  their own class only (KlustersDoc::removeCollisionMarks). */
     void slotRemoveCollisionMarks();
@@ -1809,6 +1813,7 @@ private:
     QAction *mCollisionRowsToChild = nullptr;   ///< Clusters > Collision Rows to a Child
     QAction *mRemoveCollisionMarks = nullptr;   ///< Clusters > Remove Collision Marks
     QAction *mRemoveUnconfirmedMarks = nullptr; ///< Clusters > Remove Collision Marks Not in Every Space
+    QAction *mFitCollisionRows = nullptr;       ///< Clusters > Fit Collision Rows Now
     QAction *mDipSplit;
     QAction *mGenerateProbeDrift;
     QAction *mApplyDriftSiblings;
@@ -1892,6 +1897,8 @@ private:
     bool mSaveLocked = false;
     /** Ticks of collisionRowsTimer in a row with nothing running (the idle rebuild waits for three). */
     int collisionRowsQuietTicks = 0;
+    /** Fitted on demand: the status bar has said that the rows are no longer fitted (once per fit). */
+    bool collisionRowsDeferredSaid = false;
     /** Whether the lock was still on when the document's work after the last save ended. */
     bool mLockedThroughSave = false;
 

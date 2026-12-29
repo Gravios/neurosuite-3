@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-29 | [klusters: option to fit collision rows only on open and on demand](#2026-12-29--klusters-option-to-fit-collision-rows-only-on-open-and-on-demand) |
 | 2026-12-29 | [klusters: a batch realign keeps the partners' fit too](#2026-12-29--klusters-a-batch-realign-keeps-the-partners-fit-too) |
 | 2026-12-29 | [ndmanager: the two-round preset with the energy-band sort uses cluster-gates](#2026-12-29--ndmanager-the-two-round-preset-with-the-energy-band-sort-uses-cluster-gates) |
 | 2026-12-29 | [ndmanager: a preset for a new fiber-kit sort of the spikes on disk](#2026-12-29--ndmanager-a-preset-for-a-new-fiber-kit-sort-of-the-spikes-on-disk) |
@@ -785,6 +786,34 @@ Each entry is folded — click **Details** to expand it. Newest first.
   Windows' *Update* runs `git submodule update --init` after `git pull`.
 - **Changed:** ruff and test_docs leave `external/` alone.
 - **Tests:** test_cli_lexicon (cli-lexicon 0.7.0 from the submodule: no error), test_docs, lint.sh.
+
+## 2026-12-29 — klusters: option to fit collision rows only on open and on demand
+
+- New preference, *Preferences > Cluster view > Fit collision rows only when a stage opens and on demand
+  (Clusters > Fit Collision Rows Now)*, off by default, for a long curation. With it the collision rows are
+  fitted when a stage opens, when the feature space is switched, when collisions are marked or unmarked, and by
+  the new command -- not after a split, a merge or a move of spikes, and not at Save.
+- A realign or a nudge is followed as with *keep each partner's fit* (ns-0520): the rows that moved are
+  corrected again from their new record and the partner as fitted. After an edit of the clustering the follow
+  refreshes the cluster a row is in now.
+- **Save without a fit.** The `.eap` gets each partner's offset as carried along with its row, and the `.spkc`
+  the corrected rows as shown. The partners' own spikes (`.spkr`, `.fetr`) are cut for every fitted row and are
+  of the last fit's units: they are left for the first Save after a fit (a `.spkr` the times have left is not
+  read, ns-0512). The log says so.
+- **Clusters → Fit Collision Rows Now** fits every row again with the clusters as they are, as when a stage
+  opens; it does the same without the preference. The status bar says once when an edit leaves the last fit
+  behind.
+- **What still fits by itself, on demand:** rows that could not be followed (moved by more than a window, or
+  a record that could not be read), rows added to the session (the fits are by row), and, before a Save, a
+  fitted row something moved without its fit being carried -- its offset would be of the old time.
+- **What it costs:** until the next fit each partner is subtracted with the template of the last one, so the
+  rows of a cluster cut or joined since are corrected as their unit was then. End the curation with *Fit
+  Collision Rows Now* and a Save.
+- **Tests:** test_collision_rows_on_demand.py on the built binary: a nudge, an edit of the clustering and a
+  Save end in no rebuild, the rows stay corrected, the saved `.eap` holds each moved row's partner one sample
+  earlier and the `.spkr` is left; the command is one rebuild and the next Save writes the `.spkr`; negative
+  control, without the preference each of the three ends in a rebuild. commands.golden.json and
+  settings.golden.json hold the new command and key.
 
 ## 2026-12-29 — klusters: a batch realign keeps the partners' fit too
 

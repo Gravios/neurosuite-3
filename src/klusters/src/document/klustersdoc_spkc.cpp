@@ -213,6 +213,7 @@ bool KlustersDoc::rebuildCollisionRows(CollisionRowsReport* report)
         collisionRowsFollowedFlag = false;            // every row is fitted for the times as they are
         // What was built holds for this membership; a later edit replaces the table.
         collisionRowsBuiltOn = clusteringData ? clusteringData->currentSnapshot()->spikesByCluster : nullptr;
+        collisionRowsBuiltSpikes = clusteringData ? static_cast<qint64>(clusteringData->totalNbOfSpikes()) : -1;
         if (report) *report = rep;
         return ok;
     };
@@ -556,9 +557,10 @@ bool KlustersDoc::rebuildCollisionRows(CollisionRowsReport* report)
 
 void KlustersDoc::collisionRowsMoved()
 {
-    if (configuration().getFollowCollisionRows() && configuration().getCorrectCollisionRows() && followCollisionRows() >= 0)
+    const bool follow = configuration().getFollowCollisionRows() || configuration().getFitCollisionRowsOnDemand();
+    if (follow && configuration().getCorrectCollisionRows() && followCollisionRows() >= 0)
         return;
-    markCollisionRowsOutdated();
+    markCollisionRowsOutdated();                     // on demand too: rows that could not be followed are fitted
 }
 
 qint64 KlustersDoc::followCollisionRows()
@@ -582,6 +584,7 @@ qint64 KlustersDoc::followCollisionRows()
     std::vector<int16_t> buf(rec);
     std::vector<float> w(rec), q;
     qint64 followed = 0;
+    std::vector<qint64> movedRows;
     for (std::size_t a = 0; a < collisionFits.size();) {
         std::size_t b = a;
         while (b < collisionFits.size() && collisionFits[b].row == collisionFits[a].row) ++b;
@@ -606,11 +609,25 @@ qint64 KlustersDoc::followCollisionRows()
         overlay->records.insert(row * recBytes, std::make_shared<const QByteArray>(reinterpret_cast<const char*>(buf.data()),
                                                                                    static_cast<int>(recBytes)));
         ++followed;
+        movedRows.push_back(row);
         const int c = collisionFits[a].cluster;
         if (!seen.contains(c)) { seen.insert(c); clusters.append(c); }
         a = b;
     }
     if (followed == 0) return 0;
+    if (snap->spikesByCluster != collisionRowsBuiltOn) {
+        // On demand, the clustering has been edited since the fit: a row may be in another cluster
+        // now than the one it was fitted in, and that one is the cluster whose views show it.
+        std::sort(movedRows.begin(), movedRows.end());
+        for (const dataType id : clusteringData->clusterIds()) {
+            if (seen.contains(static_cast<int>(id))) continue;
+            for (const int r : clusteringData->clusterSpkIndices(static_cast<int>(id)))
+                if (std::binary_search(movedRows.begin(), movedRows.end(), static_cast<qint64>(r))) {
+                    seen.insert(static_cast<int>(id)); clusters.append(static_cast<int>(id));
+                    break;
+                }
+        }
+    }
     CollisionRowsReport rep = lastCollisionReport;
     applyCollisionFeatures(overlay, rep);
     clusteringData->setSpkcOverlay(overlay, clusters);
@@ -619,7 +636,9 @@ qint64 KlustersDoc::followCollisionRows()
     collisionRowsFollowedCount += followed;
     for (const int c : clusters) forceClusterRefresh(c);
     qInfo().noquote() << "[collision rows]" << followed << "moved rows corrected again with their fitted partner, in"
-                      << clusters.size() << "cluster(s); none fitted (the next Save fits them all);" << timer.elapsed() << "ms";
+                      << clusters.size() << "cluster(s); none fitted"
+                      << (collisionFitOnDemand() ? "(fitted on demand: Clusters > Fit Collision Rows Now);" : "(the next Save fits them all);")
+                      << timer.elapsed() << "ms";
     return followed;
 }
 
@@ -901,7 +920,35 @@ void KlustersDoc::refreshCollisionRows()
 bool KlustersDoc::collisionRowsOutdated() const
 {
     if (!clusteringData || !lastCollisionReport.eapFound || !configuration().getCorrectCollisionRows()) return false;
-    return clusteringData->currentSnapshot()->spikesByCluster != collisionRowsBuiltOn;
+    if (!configuration().getFitCollisionRowsOnDemand())
+        return clusteringData->currentSnapshot()->spikesByCluster != collisionRowsBuiltOn;
+    // On demand an edit of the clustering does not outdate the rows.  What does: rows that could not
+    // be followed (markCollisionRowsOutdated()), and rows added to the session -- the fits are by row.
+    return !collisionRowsBuiltOn || static_cast<qint64>(clusteringData->totalNbOfSpikes()) != collisionRowsBuiltSpikes;
+}
+
+bool KlustersDoc::collisionFitOnDemand() const
+{
+    return clusteringData && lastCollisionReport.eapFound && configuration().getCorrectCollisionRows()
+        && configuration().getFitCollisionRowsOnDemand();
+}
+
+bool KlustersDoc::collisionRowsBehindTimes() const
+{
+    if (!clusteringData || collisionFits.empty()) return false;
+    const qint64 nSpikes = static_cast<qint64>(clusteringData->totalNbOfSpikes());
+    const int timeDim = clusteringData->nbOfDimensionsTotal();
+    for (const CollisionFit& f : collisionFits) {
+        if (f.row < 0 || f.row >= nSpikes) return true;
+        if (static_cast<qint64>(clusteringData->featureValue(static_cast<dataType>(f.row + 1), timeDim)) != f.time) return true;
+    }
+    return false;
+}
+
+bool KlustersDoc::collisionRowsDeferred() const
+{
+    if (!collisionFitOnDemand()) return false;
+    return collisionRowsFollowedFlag || clusteringData->currentSnapshot()->spikesByCluster != collisionRowsBuiltOn;
 }
 
 qint64 KlustersDoc::collisionRowsActive() const

@@ -149,6 +149,7 @@ public:
     void setProjectionScopeMode(int m)         {projectionScopeMode = (m == 1) ? 1 : 0;}      // 0 session-spanning, 1 temporally-restricted
     void setProjectionScopeMinutes(double v)   {projectionScopeMinutes = qBound(0.1, v, 600.0);}
     void setFollowCollisionRows(bool b)        {followCollisionRows = b;}                      // a moved collision row keeps its fit until Save
+    void setFitCollisionRowsOnDemand(bool b)   {fitCollisionRowsOnDemand = b;}                 // no fit after an edit or at Save: on open and on demand
     void setCorrectCollisionRows(bool b)       {correctCollisionRows = b;}                     // subtract the .eap partner from collision rows
     void setDensitySigmaPx(double v)           {densitySigmaPx = qBound(0.0, v, 30.0);}        // heatmap smoothing kernel, 0 = none
 
@@ -323,6 +324,7 @@ public:
     bool   getProjectionOutOfScopeHidden() const {return projectionOutOfScopeHidden;}
     bool   getCorrectCollisionRows()       const {return correctCollisionRows;}
     bool   getFollowCollisionRows()        const {return followCollisionRows;}
+    bool   getFitCollisionRowsOnDemand()   const {return fitCollisionRowsOnDemand;}
     bool   getShowEapCollisions()          const {return showEapCollisions;}
     bool   getShowEapClassMembers()        const {return showEapClassMembers;}
     double getDensitySigmaPx()             const {return densitySigmaPx;}
@@ -629,6 +631,7 @@ private:
     bool    projectionOutOfScopeHidden; ///< true = hide out-of-scope spikes; false = grey/non-selectable
     bool    correctCollisionRows;       ///< serve collision rows (>=2 .eap classes) with the partner subtracted
     bool    followCollisionRows;        ///< after a realign or nudge the moved rows keep their fitted partner; the refit waits for Save
+    bool    fitCollisionRowsOnDemand;   ///< collision rows are fitted when a stage opens and on demand only: no edit and no Save fits them
     bool    showEapCollisions;          ///< ring feature-view spikes with >=2 active .eap classes
     bool    showEapClassMembers;        ///< ring the highlighted template class's .eap members
     double  densitySigmaPx;             ///< density heatmap Gaussian kernel sigma (screen px); 0 = no smoothing

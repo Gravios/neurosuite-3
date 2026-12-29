@@ -1108,6 +1108,8 @@ bool KlustersApp::selfTestRunStep(const QJsonObject& step, QJsonObject& result)
     if (step.contains(QStringLiteral("collisionRows"))) {
         // {"collisionRows": {...}}: the collision rows (.eap rows naming a partner unit) as corrected.
         //   "prefs": {"enabled": bool}   Preferences > Cluster view > Subtract the partner from collision rows;
+        //   "prefs": {"onDemand": bool}  ... > Fit collision rows only when a stage opens and on demand;
+        //   "fitNow": true               Clusters > Fit Collision Rows Now;
         //   "refresh": true              rebuild (or drop) them now, as Apply does (without it the
         //                                step only reports: "builds" counts the rebuilds so far);
         //   "rows": [r, ...]             0-based rows whose record is reported: "served" (what every
@@ -1123,8 +1125,11 @@ bool KlustersApp::selfTestRunStep(const QJsonObject& step, QJsonObject& result)
                 configuration().setCorrectCollisionRows(pr.value(QStringLiteral("enabled")).toBool());
             if (pr.contains(QStringLiteral("follow")))            // ... > After a realign or nudge keep each partner's fit
                 configuration().setFollowCollisionRows(pr.value(QStringLiteral("follow")).toBool());
+            if (pr.contains(QStringLiteral("onDemand")))          // ... > Fit collision rows only when a stage opens and on demand
+                configuration().setFitCollisionRowsOnDemand(pr.value(QStringLiteral("onDemand")).toBool());
         }
         if (o.value(QStringLiteral("refresh")).toBool()) doc->refreshCollisionRows();
+        if (o.value(QStringLiteral("fitNow")).toBool()) slotFitCollisionRows();      // Clusters > Fit Collision Rows Now
         // The report is of the rebuild the application made ITSELF (on open, after a realign, a
         // nudge, a save, an edit): the step does not rebuild, so a hook that is missing shows.
         const KlustersDoc::CollisionRowsReport rep = doc->collisionRowsLastReport();
@@ -1132,6 +1137,8 @@ bool KlustersApp::selfTestRunStep(const QJsonObject& step, QJsonObject& result)
         result.insert(QStringLiteral("followed"), static_cast<double>(doc->collisionRowsFollowedTotal()));   // rows corrected again without a fit
         result.insert(QStringLiteral("followedSinceBuild"), doc->collisionRowsFollowed());
         result.insert(QStringLiteral("outdated"), doc->collisionRowsOutdated());
+        result.insert(QStringLiteral("onDemand"), doc->collisionFitOnDemand());
+        result.insert(QStringLiteral("deferred"), doc->collisionRowsDeferred());   // edited or moved since the last fit, on demand
         result.insert(QStringLiteral("enabled"), configuration().getCorrectCollisionRows());
         result.insert(QStringLiteral("eap"), QFileInfo(rep.eapPath).fileName());
         result.insert(QStringLiteral("eapFound"), rep.eapFound);
