@@ -12,7 +12,9 @@ until Save.  The session of test_mark_collisions, cluster 2 nudged by one sample
     close to what a full fit of the moved rows serves (what differs is under a tenth of the partner
     that was subtracted, in the median); the record is the moved one, not the one from before;
   - a fit on demand then changes little, and Save fits again: afterwards nothing counts as followed;
-  - NEGATIVE CONTROL: without the preference the same nudge ends in a rebuild and follows no row.
+  - NEGATIVE CONTROL: without the preference the same nudge ends in a rebuild and follows no row;
+  - Clusters > Realign, the batch over every cluster, ends in no rebuild either (it fitted again at
+    its end whatever the preference said); NEGATIVE CONTROL: without the preference it does.
 """
 import os
 import sys
@@ -83,6 +85,20 @@ def main():
         check(ok and st[4]["builds"] > st[2]["builds"] and st[4].get("followed") == 0,
               "NEGATIVE CONTROL: without the preference the nudge ends in a rebuild and no row is followed",
               str((st[2].get("builds"), st[4].get("builds"), st[4].get("followed"))) if ok else "")
+
+    # Clusters > Realign (every cluster, one batch) fitted again at its end whatever the preference said.
+    builds = {}
+    for follow in (True, False):
+        with tempfile.TemporaryDirectory() as d:
+            base, _clu, _plan, _before, _raw = M.build(d, "batch" + str(int(follow)))
+            ok, st = M.run(klusters, base, [{"collisionRows": {"prefs": {"follow": follow}}},
+                                            {"markCollisions": {"clusters": [2], "apply": True}}, {"collisionRows": {}},
+                                            {"alignAll": True}, {"collisionRows": {}}], d)
+            builds[follow] = (st[4]["builds"] - st[2]["builds"], st[3].get("clusters"), st[4].get("corrected")) if ok else None
+    check(builds[True] is not None and builds[True][0] == 0 and (builds[True][2] or 0) > 0,
+          "a batch realign of every cluster ends in no rebuild with the preference; the rows stay corrected", str(builds[True]))
+    check(builds[False] is not None and builds[False][0] >= 1,
+          "NEGATIVE CONTROL: without the preference the same batch ends in a rebuild", str(builds[False]))
 
     print("FAILED" if M.fails else "PASSED", f"({M.fails} failure(s))" if M.fails else "")
     return 1 if M.fails else 0

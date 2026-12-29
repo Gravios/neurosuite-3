@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-29 | [klusters: a batch realign keeps the partners' fit too](#2026-12-29--klusters-a-batch-realign-keeps-the-partners-fit-too) |
 | 2026-12-29 | [ndmanager: the two-round preset with the energy-band sort uses cluster-gates](#2026-12-29--ndmanager-the-two-round-preset-with-the-energy-band-sort-uses-cluster-gates) |
 | 2026-12-29 | [ndmanager: a preset for a new fiber-kit sort of the spikes on disk](#2026-12-29--ndmanager-a-preset-for-a-new-fiber-kit-sort-of-the-spikes-on-disk) |
 | 2026-12-29 | [ndmanager: the fiber-kit profile list without fk has cluster-morpho and cluster-gates](#2026-12-29--ndmanager-the-fiber-kit-profile-list-without-fk-has-cluster-morpho-and-cluster-gates) |
@@ -784,6 +785,16 @@ Each entry is folded — click **Details** to expand it. Newest first.
   Windows' *Update* runs `git submodule update --init` after `git pull`.
 - **Changed:** ruff and test_docs leave `external/` alone.
 - **Tests:** test_cli_lexicon (cli-lexicon 0.7.0 from the submodule: no error), test_docs, lint.sh.
+
+## 2026-12-29 — klusters: a batch realign keeps the partners' fit too
+
+- With *Preferences > Cluster view > After a realign or nudge keep each partner's fit; fit again at Save*
+  (ns-0520), **Clusters → Realign** over every cluster still fitted every collision row again when the batch
+  ended: that path called the rebuild itself. It now does what a single realign does: the rows that moved are
+  corrected again with their partner as fitted, and nothing is fitted. Without the preference the batch ends
+  in one rebuild, as before.
+- **Tests:** test_collision_rows_follow.py: the batch ends in no rebuild with the preference and the rows stay
+  corrected; negative control, without the preference it ends in a rebuild.
 
 ## 2026-12-29 — ndmanager: the two-round preset with the energy-band sort uses cluster-gates
 

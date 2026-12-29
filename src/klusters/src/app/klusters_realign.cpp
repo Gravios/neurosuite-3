@@ -675,8 +675,10 @@ void KlustersApp::flushRealignBatchRefresh()
         doc->notifyClusterFeaturesReprojected(id);
     }
     // The realigned rows were re-cut and their units' waveforms moved: the corrected
-    // collision rows -- theirs, and other units' rows that name them -- are rebuilt.
-    doc->refreshCollisionRows();
+    // collision rows -- theirs, and other units' rows that name them -- are rebuilt, or, where a
+    // preference keeps each partner's fit, the moved ones are corrected again as fitted.
+    doc->collisionRowsMoved();
+    if (doc->collisionRowsOutdated()) doc->refreshCollisionRows();
     for (int id : realignBatchTouched)
         doc->forceClusterRefresh(id);
     realignBatchTouched.clear();
