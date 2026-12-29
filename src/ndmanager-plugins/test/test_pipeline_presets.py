@@ -5,12 +5,12 @@
   - choosing one brings its nodes, rows, loops and table, the file's comment with them, and Undo brings the
     graph before it back; Save writes the session's own file and never the template;
   - every shipped file is one ndm_start takes (ndm_pipeline.py check), and saving it as loaded keeps its plan;
-  - the cluster-morpho pipeline: the profile, rounds reading fc_cluster_final, round 1 subtracting the sort the
+  - the cluster-gates pipeline: the profile, rounds reading fc_cluster_final, round 1 subtracting the sort the
     gate recorded;
   - in every shipped file the strip of the last round, and of no other, has stripRest windows;
   - in every shipped file the loop's strip takes the whole spike out (lowPart, which needs knn mode), and no
     strip without a sort has it;
-  - the cluster-morpho pipeline's last pass: after the loop a high-pass, a detection, an extraction and a strip
+  - the cluster-gates pipeline's last pass: after the loop a high-pass, a detection, an extraction and a strip
     on the base the last round made, the strip without a sort (cluStage base, allowNoClusters yes) and in the
     next round, the LFP on the base it makes;
     NEGATIVE CONTROL: with those four nodes disabled the LFP is made from the last round's base;
@@ -104,10 +104,10 @@ def main():
     for f in every:
         r = subprocess.run([sys.executable, str(CHECKER), "check", str(f)], capture_output=True, text=True)
         check(f"{f.name}: ndm_start takes it", r.returncode == 0 and not r.stdout.strip(), r.stdout + r.stderr)
-    nodes, _edges, loops = plan(FILES / "two-round-cluster-morpho.pipeline")
+    nodes, _edges, loops = plan(FILES / "two-round-cluster-gates.pipeline")
     fk = [p for t, p, _r, _n in nodes.values() if t == "ndm_fiber-kit"]
-    check("cluster-morpho: the profile, updated with fiber-kit, and `rounds` on fc_cluster_final",
-          any(p.get("profile") == "cluster-morpho" and p.get("profileUpdate") == "auto" for p in fk)
+    check("cluster-gates: the profile, updated with fiber-kit, and `rounds` on fc_cluster_final",
+          any(p.get("profile") == "cluster-gates" and p.get("profileUpdate") == "auto" for p in fk)
           and any("FK_ROUNDS_IN=fc_cluster_final" in p.get("profileOverrides", "") for p in fk), fk)
     new, _e, new_loops = plan(FILES / "fiber-kit-new-run.pipeline")
     fk = [(p, yaml.safe_load((FILES / "fiber-kit-new-run.pipeline").read_text())["nodes"][1].get("base")) for t, p, _r, _n in new.values()
@@ -160,7 +160,7 @@ def main():
             check(f"{f.name}: the merge, and no other node, makes no .fil again (FK_ROUNDS_REFIL=off)",
                   refil == [merge], refil)
 
-        doc = yaml.safe_load((FILES / "two-round-cluster-morpho.pipeline").read_text())
+        doc = yaml.safe_load((FILES / "two-round-cluster-gates.pipeline").read_text())
         _merge, strip = merge_and_strip(doc)
         after = [n["id"] for n in doc["nodes"] if n["id"] not in in_loop(doc)
                  and n["type"] in ("ndm_hipass", "ndm_detectspikes", "ndm_extractspikes", "ndm_stripdat")]
@@ -168,7 +168,7 @@ def main():
         def tail(steps):
             return [(s["type"], s["base"]) for s in steps if not s["round"] and s["type"] != "ndm_extractemg"]
         steps = planned(doc, d)
-        check("cluster-morpho: the last pass after the loop: high-pass, detection, extraction and strip on es1s2, "
+        check("cluster-gates: the last pass after the loop: high-pass, detection, extraction and strip on es1s2, "
               "the LFP on es1s2s3",
               tail(steps) == [("ndm_hipass", "es1s2"), ("ndm_detectspikes", "es1s2"), ("ndm_extractspikes", "es1s2"),
                               ("ndm_stripdat", "es1s2"), ("ndm_lfp", "es1s2s3")]
@@ -205,7 +205,7 @@ def main():
         names = listed(nd_run("presets"))
         check("the combo lists them after the chains, by their first sentence",
               names[-3:] == ["A new fiber-kit sort of the spikes already detected", "Two cleaning rounds",
-                             "Two cleaning rounds with the cluster-morpho sort"]
+                             "Two cleaning rounds with the cluster-gates sort"]
               and names[0].startswith("Pipeline A"), names)
         check("NEGATIVE CONTROL: with an empty folder only the chains",
               listed(nd_run("presets", folder=Path(d, "none"))) == names[:len(names) - len(every)])

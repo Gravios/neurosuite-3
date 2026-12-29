@@ -46,11 +46,10 @@ holds the chain. Copy it as `rat01.ndm.default.pipeline` beside the parameter fi
 `rat01.yaml`, in the directory that holds the session directory `rat01/` (with `rat01/rat01.dat`),
 and open it in ndmanager's
 [Pipeline tab](../ndmanager/README.md#run-flow-multi-nodes-loops-gates) -- or choose it there in the
-**Preset** combo. *Two cleaning rounds with the cluster-morpho sort*
-([`two-round-cluster-morpho.pipeline`](../../templates/pipelines/two-round-cluster-morpho.pipeline)) is the
-same chain with fiber-kit's `cluster-morpho` profile in both rounds: in round 1 curate its `fc_cluster_final`, in round 2 `r1`
-(`ndm_stripdat` and `rounds` do not read `fc_cluster_final_pursue`, which keeps the spikes it adds in files of
-its own). It ends with a [last pass](#the-last-pass) that takes out what the rounds left. The first one:
+**Preset** combo. *Two cleaning rounds with the cluster-gates sort*
+([`two-round-cluster-gates.pipeline`](../../templates/pipelines/two-round-cluster-gates.pipeline)) is the
+same chain with fiber-kit's `cluster-gates` profile in both rounds: in round 1 curate its `fc_cluster_final`
+(the profile's last stage), in round 2 `r1`. It ends with a [last pass](#the-last-pass) that takes out what the rounds left. The first one:
 
 - **Extract Spikes** is a multi-node with rows `standard` and `stderiv`.
 - *PCA* `standard` hangs on row 1, and two *PCA* nodes (`stderiv`, `stderivex`) hang on row 2.
@@ -145,7 +144,7 @@ The guards, the ids and the merge rules are in fiber-kit's `docs/stages.md`
 
 After the last round the recording still holds spikes that have no row: a
 second spike beside one that is subtracted now, and what a detection finds only
-on the cleaned recording. *Two cleaning rounds with the cluster-morpho sort*
+on the cleaned recording. *Two cleaning rounds with the cluster-gates sort*
 ends with a pass that takes them out, four nodes after its loop:
 
 | Node | Step | Runs on | What it does |

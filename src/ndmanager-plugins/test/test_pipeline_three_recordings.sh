@@ -24,7 +24,7 @@
 #     merge leaves four (round 1's .fil is back), and that .fil is left at the
 #     end;
 #   * a file with a last pass after its loop (a strip outside the loop, as in
-#     two-round-cluster-morpho.pipeline): the pass filters the base the last
+#     two-round-cluster-gates.pipeline): the pass filters the base the last
 #     round made (three files), its strip carries the recording on once more
 #     and removes that .fil (two), and the LFP is made from the base it made;
 #     NEGATIVE CONTROL: with the pass's nodes disabled none of its steps runs

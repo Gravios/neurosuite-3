@@ -970,7 +970,7 @@ fails stops the steps that depend on it; the others still run.
   `ndm_start` in front) and, below a line, the shipped pipeline files whole, with their loops,
   rows and values: *A new fiber-kit sort of the spikes already detected* (one fiber-kit node with the
   cluster-gates profile and a stage prefix, then a gate: `fk run --prefix` for every group), *Two
-  cleaning rounds* and *Two cleaning rounds with the cluster-morpho sort*
+  cleaning rounds* and *Two cleaning rounds with the cluster-gates sort*
   (`templates/pipelines/*.pipeline`, installed as `share/ndmanager/templates/pipelines/`; another
   folder with `$NEUROSUITE_PIPELINE_TEMPLATES`, so a `.pipeline` of yours put there is a preset
   too). The tooltip is the file's comment. A preset is one edit: Undo brings the graph before it

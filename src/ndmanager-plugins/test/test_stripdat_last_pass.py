@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """
-The last pass of the cluster-morpho pipeline file: ndm_stripdat after the loop, on the base the last round
+The last pass of the cluster-gates pipeline file: ndm_stripdat after the loop, on the base the last round
 made, takes every detection out with its stored window, without a sort.
 
 The step is run as ndm_start runs the file's node: with the parameters and the upstream parameters that
-ndm_pipeline.py emits for it from templates/pipelines/two-round-cluster-morpho.pipeline (method standard,
+ndm_pipeline.py emits for it from templates/pipelines/two-round-cluster-gates.pipeline (method standard,
 cluStage base, allowNoClusters yes, no round; the rounds' merge is the nearest fiber-kit step before it),
 outside a loop (NDM_ROUND empty).  The session: a recording carried on to s-es1s2, the pass's .fil, its
 detections (.res.cmstd.1) and their raw windows (.spk.standard.1), and no .clu on that base.
@@ -30,7 +30,7 @@ from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCRIPTS = os.path.abspath(os.path.join(HERE, "..", "scripts"))
-PIPELINE = os.path.abspath(os.path.join(HERE, "..", "..", "..", "templates", "pipelines", "two-round-cluster-morpho.pipeline"))
+PIPELINE = os.path.abspath(os.path.join(HERE, "..", "..", "..", "templates", "pipelines", "two-round-cluster-gates.pipeline"))
 sys.path.insert(0, HERE)
 import test_subtractspikes_pairfit as PF  # noqa: E402
 
@@ -46,7 +46,7 @@ spikeDetection:
       nSamples: {PF.NS}
       peakSampleIndex: {PF.PEAK + 1}
 """
-SORT = "program: ndm_fiber-kit\nprofile\tcluster-morpho\nprofileFile\tfiber-kit-r2.yaml\n"
+SORT = "program: ndm_fiber-kit\nprofile\tcluster-gates\nprofileFile\tfiber-kit-r2.yaml\n"
 
 
 def check(ok, what, detail=""):

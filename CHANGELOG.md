@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-29 | [ndmanager: the two-round preset with the energy-band sort uses cluster-gates](#2026-12-29--ndmanager-the-two-round-preset-with-the-energy-band-sort-uses-cluster-gates) |
 | 2026-12-29 | [ndmanager: a preset for a new fiber-kit sort of the spikes on disk](#2026-12-29--ndmanager-a-preset-for-a-new-fiber-kit-sort-of-the-spikes-on-disk) |
 | 2026-12-29 | [ndmanager: the fiber-kit profile list without fk has cluster-morpho and cluster-gates](#2026-12-29--ndmanager-the-fiber-kit-profile-list-without-fk-has-cluster-morpho-and-cluster-gates) |
 | 2026-12-29 | [Klusters: option to keep each partner's fit after a realign or nudge](#2026-12-29--klusters-option-to-keep-each-partners-fit-after-a-realign-or-nudge) |
@@ -783,6 +784,20 @@ Each entry is folded — click **Details** to expand it. Newest first.
   Windows' *Update* runs `git submodule update --init` after `git pull`.
 - **Changed:** ruff and test_docs leave `external/` alone.
 - **Tests:** test_cli_lexicon (cli-lexicon 0.7.0 from the submodule: no error), test_docs, lint.sh.
+
+## 2026-12-29 — ndmanager: the two-round preset with the energy-band sort uses cluster-gates
+
+- The preset *Two cleaning rounds with the cluster-morpho sort* sorts with fiber-kit's `cluster-gates` profile now and
+  is named after it: `templates/pipelines/two-round-cluster-gates.pipeline`, *Two cleaning rounds with the
+  cluster-gates sort*. Nodes, edges, loop and table are as they were; only the sort's profile and the file's comment
+  changed.
+- cluster-gates' plan ends at `fc_cluster_final` and has no fiber-pursue step, so the stage to curate in round 1 is
+  the profile's last one, and the strip takes it as sorted for a group that was not saved at the gate.
+- A session's own pipeline file keeps the profile it was saved with. *Two cleaning rounds* (the `klusters` profile)
+  is unchanged.
+- Docs: doc/workflows/two-round-cleaning.md, doc/ndmanager/README.md, ndm_stripdat's page and help.
+- **Tests:** test_pipeline_presets.py, test_pipeline_left_out_nodes.py, test_stripdat_last_pass.py,
+  test_pipeline_three_recordings.sh, test_pipeline_designer_roundtrip.py, test_docs.py.
 
 ## 2026-12-29 — ndmanager: a preset for a new fiber-kit sort of the spikes on disk
 

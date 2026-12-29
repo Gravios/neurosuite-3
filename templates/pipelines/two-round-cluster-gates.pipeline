@@ -1,5 +1,5 @@
-# Two cleaning rounds with the cluster-morpho sort.  EMG removed, then in each round detect, sort (fiber-kit's
-# cluster-morpho profile), curate and subtract; a last pass without a sort; then the LFP without spikes.
+# Two cleaning rounds with the cluster-gates sort.  EMG removed, then in each round detect, sort (fiber-kit's
+# cluster-gates profile), curate and subtract; a last pass without a sort; then the LFP without spikes.
 #
 #   dat -> e (EMG removed) -> [round r: high-pass 420-12000 Hz, detect (cmstd, hybrid), extract
 #   standard + stderiv, PCA (standard; stderivex, which writes stderiv too), fiber-kit,
@@ -23,19 +23,22 @@
 #   the reserved ones), with their stored windows (stripRest: windows in the loop's table),
 #   so no detected spike stays in the last recording.  Round 1 leaves them in, for round 2.
 #
-# fiber-kit >= 0.164: cluster-morpho sorts in 30-min time chunks sharing 10 and ends with fiber-pursue.
+# fiber-kit >= 0.184: cluster-gates is the cluster-morpho sort (30-min time chunks sharing 10) with each gate
+# used once, and after it the cells built from pure children (fiber-cells), look-alike units taken apart
+# (fiber-divide), noisy children sifted spike by spike (fiber-sift) and the collisions inside the units
+# recorded (fiber-collide).  Its plan ends at fc_cluster_final; it has no fiber-pursue step for now.
 # The config of each round, fiber-kit-r<round>.yaml, is written by the node and written anew when
-# fiber-kit is updated, unless you edited it by hand.
+# fiber-kit is updated, unless you edited it by hand.  (Until 2026-12-29 this preset used the cluster-morpho
+# profile and was named after it; a session's own pipeline file keeps what it was saved with.)
 #
 # WHAT TO CURATE, and save for every group before the gate is released:
-#   round 1   fc_cluster_final, not fc_cluster_final_pursue: that stage keeps the spikes it adds in files of
-#             its own (formats/addedrows.md), which Klusters reads and ndm_stripdat and `rounds` do not.
+#   round 1   fc_cluster_final, the profile's last stage.
 #   round 2   r1: round 2's spikes with round 1's units given to them (n15).  The merge (n16) and the strip
 #             (n11) read this stage; what is changed in round 2's fc_cluster_final reaches neither.
 # The gate records round 1's curated sorts, and n11 (cluStage empty in round 1) subtracts those.  For a group
-# that was not saved while the gate waited, n11 takes the pursue stage, the profile's last step; when that
-# stage has added spikes n11 stops and names it.  To subtract fc_cluster_final uncurated, give round 1 its
-# stage: n11.cluStage: ['fc_cluster_final', 'r1'] in the loop's table.
+# that was not saved while the gate waited, n11 takes the profile's last stage, fc_cluster_final, as it was
+# sorted.  To say so yourself, give round 1 its stage: n11.cluStage: ['fc_cluster_final', 'r1'] in the
+# loop's table.
 #
 # BEFORE THE FIRST RUN: every spike group needs its sdiffPairs in the session file (method stderiv; without
 # them n6 stops, after the detection), and the morphology stages need fiber-morpho's morph_pyr_est folder
@@ -129,7 +132,7 @@ nodes:
     pos: [300.0, 700.0]
     enabled: true
     params:
-      profile: 'cluster-morpho'
+      profile: 'cluster-gates'
       profileFile: 'fiber-kit-r${round}.yaml'
       profileUpdate: 'auto'
   - id: n15
