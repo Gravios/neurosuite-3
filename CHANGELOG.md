@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-29 | [ndmanager: the fiber-kit profile list without fk has cluster-morpho and cluster-gates](#2026-12-29--ndmanager-the-fiber-kit-profile-list-without-fk-has-cluster-morpho-and-cluster-gates) |
 | 2026-12-29 | [Klusters: option to keep each partner's fit after a realign or nudge](#2026-12-29--klusters-option-to-keep-each-partners-fit-after-a-realign-or-nudge) |
 | 2026-12-29 | [Klusters: the collision rows are rebuilt once per edit, not per realign](#2026-12-29--klusters-the-collision-rows-are-rebuilt-once-per-edit-not-per-realign) |
 | 2026-12-29 | [Klusters: no "older than" line for a .spkr that is not there](#2026-12-29--klusters-no-older-than-line-for-a-spkr-that-is-not-there) |
@@ -781,6 +782,15 @@ Each entry is folded — click **Details** to expand it. Newest first.
   Windows' *Update* runs `git submodule update --init` after `git pull`.
 - **Changed:** ruff and test_docs leave `external/` alone.
 - **Tests:** test_cli_lexicon (cli-lexicon 0.7.0 from the submodule: no error), test_docs, lint.sh.
+
+## 2026-12-29 — ndmanager: the fiber-kit profile list without fk has cluster-morpho and cluster-gates
+
+- The profile list ndmanager offers for an `ndm_fiber-kit` node when `fk` is not on the PATH lacked `cluster-morpho`
+  and `cluster-gates`; both are in it now, with their one-line descriptions. With `fk` installed the list is its own,
+  as before.
+- test_parameter_choices.py expected that list without `morpho`, which was added to it earlier: its check "without fk
+  on PATH" failed wherever the test ran with ndmanager. It names the whole list now.
+- **Tests:** test_parameter_choices.py.
 
 ## 2026-12-29 — Klusters: option to keep each partner's fit after a realign or nudge
 

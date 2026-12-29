@@ -9,7 +9,7 @@ what it prints, asked when the list is first opened; the values below stand when
 
 | Plugin | Parameter | Values | Asked from | What |
 |---|---|---|---|---|
-| `ndm_fiber-kit` | `profile` | `klusters`, `best`, `exp`, `base`, `cluster`, `rounds`, `klusters-manifold`, `morpho` | `fk list profiles --names` | fiber-kit's shipped profiles, as the installed fiber-kit lists them (fk list profiles --names); a path to a profile file of your own can be typed instead. |
+| `ndm_fiber-kit` | `profile` | `klusters`, `best`, `exp`, `base`, `cluster`, `rounds`, `klusters-manifold`, `morpho`, `cluster-morpho`, `cluster-gates` | `fk list profiles --names` | fiber-kit's shipped profiles, as the installed fiber-kit lists them (fk list profiles --names); a path to a profile file of your own can be typed instead. |
 | `ndm_fiber-kit` | `overwrite` | `no`, `yes` | — | no: a spike group already sorted (every .clu of its plan there, newer than its .res) is skipped; yes: every group is sorted again. |
 | `ndm_stripdat` | `subtractionMode` | `raw`, `model`, `knn`, `botm` | — | raw: each spike's own window; model: one template per cluster (Layer 1/2); knn: each spike's template the median of its knnK nearest-in-time spikes of its atom or cluster; botm: Bayes-optimal template matching. |
 | `ndm_stripdat` | `stripRest` | `no`, `windows` | — | The spikes of the clusters that are not stripped (by default 0, 1 and the reserved ids). no: they stay in the recording, for the next round; windows: each one's stored window is taken out (the last round). |
@@ -35,6 +35,8 @@ the field is empty) of every parameter that applies with the node's other values
 - `ndm_fiber-kit` `profile` = `rounds`: the cleaning-rounds step (fiber-rounds): round 2's spikes to round 1's curated units, or the merge of both
 - `ndm_fiber-kit` `profile` = `klusters-manifold`: the refinement Klusters runs on a selected unit: fiber-manifold alone
 - `ndm_fiber-kit` `profile` = `morpho`: the morphology steps alone on a finished sort: positions, the sort by place and the census of missing cells
+- `ndm_fiber-kit` `profile` = `cluster-morpho`: the energy-band sort with the morphology in it, in time chunks that share a part
+- `ndm_fiber-kit` `profile` = `cluster-gates`: the cluster-morpho stages with each gate used once: what cuts does not veto a join
 - `ndm_fiber-kit` `overwrite` = `no`: a spike group already sorted (every .clu of its plan there, newer than its .res) is skipped
 - `ndm_fiber-kit` `overwrite` = `yes`: every group is sorted again
 - `ndm_stripdat` `subtractionMode` = `raw`: each spike's own window is subtracted (removes whatever overlaps it too)

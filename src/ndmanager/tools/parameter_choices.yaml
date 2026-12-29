@@ -19,7 +19,7 @@
 
 ndm_fiber-kit:
   profile:
-    values: [klusters, best, exp, base, cluster, rounds, klusters-manifold, morpho]
+    values: [klusters, best, exp, base, cluster, rounds, klusters-manifold, morpho, cluster-morpho, cluster-gates]
     from: [fk, list, profiles, --names]
     about: >-
       fiber-kit's shipped profiles, as the installed fiber-kit lists them
@@ -34,6 +34,8 @@ ndm_fiber-kit:
       rounds: "the cleaning-rounds step (fiber-rounds): round 2's spikes to round 1's curated units, or the merge of both"
       klusters-manifold: "the refinement Klusters runs on a selected unit: fiber-manifold alone"
       morpho: "the morphology steps alone on a finished sort: positions, the sort by place and the census of missing cells"
+      cluster-morpho: "the energy-band sort with the morphology in it, in time chunks that share a part"
+      cluster-gates: "the cluster-morpho stages with each gate used once: what cuts does not veto a join"
   overwrite:
     values: ['no', 'yes']
     about: >-

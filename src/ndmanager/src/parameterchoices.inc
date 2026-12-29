@@ -3,10 +3,10 @@
 // Included by pipelinedefs.cpp inside the ndmParamChoices() initializer.
 // { plugin, parameter, {values}, {command}, about, {{value, what it does}, ...} }
 { "ndm_fiber-kit", "profile",
-    {"klusters", "best", "exp", "base", "cluster", "rounds", "klusters-manifold", "morpho"},
+    {"klusters", "best", "exp", "base", "cluster", "rounds", "klusters-manifold", "morpho", "cluster-morpho", "cluster-gates"},
     {"fk", "list", "profiles", "--names"},
     "fiber-kit's shipped profiles, as the installed fiber-kit lists them (fk list profiles --names); a path to a profile file of your own can be typed instead.",
-    {{ "klusters", "the recluster profile Klusters' fiber-kit plugin runs on a selection: best, made session-agnostic" }, { "best", "the tuned profile: the fiber-tune exp-search winner, knobs ordered by relevance" }, { "exp", "the experimental profile: the newest gates turned on" }, { "base", "the plain defaults (fiber-kit.yaml)" }, { "cluster", "the energy-band sort from the waveforms (fiber-cluster), then the morphology steps, autoclean, sparse and lowmix" }, { "rounds", "the cleaning-rounds step (fiber-rounds): round 2's spikes to round 1's curated units, or the merge of both" }, { "klusters-manifold", "the refinement Klusters runs on a selected unit: fiber-manifold alone" }, { "morpho", "the morphology steps alone on a finished sort: positions, the sort by place and the census of missing cells" }} },
+    {{ "klusters", "the recluster profile Klusters' fiber-kit plugin runs on a selection: best, made session-agnostic" }, { "best", "the tuned profile: the fiber-tune exp-search winner, knobs ordered by relevance" }, { "exp", "the experimental profile: the newest gates turned on" }, { "base", "the plain defaults (fiber-kit.yaml)" }, { "cluster", "the energy-band sort from the waveforms (fiber-cluster), then the morphology steps, autoclean, sparse and lowmix" }, { "rounds", "the cleaning-rounds step (fiber-rounds): round 2's spikes to round 1's curated units, or the merge of both" }, { "klusters-manifold", "the refinement Klusters runs on a selected unit: fiber-manifold alone" }, { "morpho", "the morphology steps alone on a finished sort: positions, the sort by place and the census of missing cells" }, { "cluster-morpho", "the energy-band sort with the morphology in it, in time chunks that share a part" }, { "cluster-gates", "the cluster-morpho stages with each gate used once: what cuts does not veto a join" }} },
 { "ndm_fiber-kit", "overwrite",
     {"no", "yes"},
     {},

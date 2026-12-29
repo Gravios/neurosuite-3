@@ -125,7 +125,8 @@ def main():
               t["choices"] == ["klusters exp base cluster newone (asked)"], t["out"])
         t = tab("choices:n3.profile", path=bare)
         check("NEGATIVE CONTROL: without fk on PATH, the values of the file",
-              t["choices"] == ["klusters best exp base cluster rounds klusters-manifold (listed)"], t["out"])
+              t["choices"] == ["klusters best exp base cluster rounds klusters-manifold morpho cluster-morpho cluster-gates (listed)"],
+              t["out"])
 
         t = tab("pick:n3.profile=cluster", "model", "undo", path=bare)
         model = [x for x in t["out"].splitlines() if x.startswith("model: ")]
