@@ -348,6 +348,8 @@
   "auto (default): the file is rewritten when the profile, the overrides or the fiber-kit release changed, and one edited by hand is left alone. force: always rewritten. never: only a missing one is written." },
 { "ndm_fiber-kit", "overwrite", "no", "Optional", true,
   "no (default): a spike group already sorted is skipped -- every .clu its plan writes is there and newer than the group's .res, so a group detected again is sorted again. yes: every group is sorted again. Needs fiber-kit 0.109.0 or newer; an older one ignores it." },
+{ "ndm_fiber-kit", "prefix", "", "Optional", true,
+  "Put before every stage name the profile's plan writes (r3_ gives r3_fc_cluster_final), as fk run --prefix does: a new sort of the same spikes beside the ones on disk, none of them overwritten. \"Already sorted\" then asks for the stages with the prefix. Letters, digits, _ and -. Empty (default): the plan's own names. Needs fiber-kit 0.199.0 or newer and a profile with a plan; an older fiber-kit ignores it." },
 { "ndm_fiber-kit", "intrachunk.gate", "band", "Optional", true,
   "Shape gate: cosine|mmd|kcov|cfiber|band (default band: energy-scaled median+/-sigma overlap). One of: cosine, mmd, kcov, cfiber, band. fiber-kit: FK_INTRA_GATE." },
 { "ndm_fiber-kit", "intrachunk.cos_thr", "0.85", "Optional", true,

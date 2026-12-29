@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-29 | [ndmanager: a preset for a new fiber-kit sort of the spikes on disk](#2026-12-29--ndmanager-a-preset-for-a-new-fiber-kit-sort-of-the-spikes-on-disk) |
 | 2026-12-29 | [ndmanager: the fiber-kit profile list without fk has cluster-morpho and cluster-gates](#2026-12-29--ndmanager-the-fiber-kit-profile-list-without-fk-has-cluster-morpho-and-cluster-gates) |
 | 2026-12-29 | [Klusters: option to keep each partner's fit after a realign or nudge](#2026-12-29--klusters-option-to-keep-each-partners-fit-after-a-realign-or-nudge) |
 | 2026-12-29 | [Klusters: the collision rows are rebuilt once per edit, not per realign](#2026-12-29--klusters-the-collision-rows-are-rebuilt-once-per-edit-not-per-realign) |
@@ -782,6 +783,24 @@ Each entry is folded — click **Details** to expand it. Newest first.
   Windows' *Update* runs `git submodule update --init` after `git pull`.
 - **Changed:** ruff and test_docs leave `external/` alone.
 - **Tests:** test_cli_lexicon (cli-lexicon 0.7.0 from the submodule: no error), test_docs, lint.sh.
+
+## 2026-12-29 — ndmanager: a preset for a new fiber-kit sort of the spikes on disk
+
+- A third pipeline preset, `templates/pipelines/fiber-kit-new-run.pipeline`: the start, one `ndm_fiber-kit` node and a
+  gate. The node sorts the spikes already on disk again with fiber-kit's cluster-gates profile, every stage named with
+  a prefix (`r1_fc_cluster_final`), on `<session>-e` (the node's base). It is `fk run <group> --lineage e --profile
+  cluster-gates --prefix r1_` for every spike group. Nothing is detected, extracted or subtracted, and no sort on disk
+  is overwritten. The gate records no sort in the session's lineage (curatedStage: none), so the cleaning pipeline's
+  strip and rounds go on reading their own.
+- `ndm_fiber-kit` has the parameter `prefix` (templates/template.yaml, with its help; fiber-kit 0.199.0 reads it).
+- The rules of test_pipeline_presets.py and test_pipeline_three_recordings.sh for "every shipped file" are for the
+  files with rounds.
+- doc/ndmanager/README.md names the preset.
+- **Tests:** test_pipeline_presets.py (the preset's nodes, its plan: the sort on `e`, the gate after it, the prefix among
+  the step's values; without the node's base the session itself; listed, chosen and saved by ndmanager),
+  test_pipeline_left_out_nodes.py, test_pipeline_three_recordings.sh, test_pipeline_designer_*.py, test_parameter_*.py.
+- Seen while running the plugin tests here, both failing without this change as well: test_manpages.py (ndm_stripdat's
+  page has markdown left) and test_focus_audit.sh (a Tab loop in one dialog).
 
 ## 2026-12-29 — ndmanager: the fiber-kit profile list without fk has cluster-morpho and cluster-gates
 

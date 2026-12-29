@@ -124,7 +124,7 @@ import sys, json
 steps = [json.loads(ln) for ln in sys.stdin if ln.startswith("{")]
 print("rat01-" + next(s["base"] for s in steps if s["type"] == "ndm_lfp"))'; }
 
-for f in "$FILES"/*.pipeline
+for f in "$FILES"/two-round-*.pipeline      # the cleaning pipelines; the others make no recording
 do
 	name=$(basename "$f"); merge=$(merge_of "$f")
 	run "$f"

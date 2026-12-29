@@ -4338,6 +4338,9 @@ programs:
       - name: overwrite
         value: 'no'
         status: Optional
+      - name: prefix
+        value: ''
+        status: Optional
       - name: intrachunk.gate
         value: band
         status: Optional
@@ -4501,6 +4504,15 @@ programs:
       plan writes is there and newer than the group's .res, so a group detected
       again is sorted again. yes: every group is sorted again. Needs fiber-kit
       0.109.0 or newer; an older one ignores it.
+
+      # prefix
+
+      Put before every stage name the profile's plan writes (r3_ gives
+      r3_fc_cluster_final), as fk run --prefix does: a new sort of the same
+      spikes beside the ones on disk, none of them overwritten. "Already
+      sorted" then asks for the stages with the prefix. Letters, digits, _ and
+      -. Empty (default): the plan's own names. Needs fiber-kit 0.199.0 or
+      newer and a profile with a plan; an older fiber-kit ignores it.
 
       INTRACHUNK STAGE
 

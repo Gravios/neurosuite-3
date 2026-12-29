@@ -19,6 +19,9 @@
     NEGATIVE CONTROL: without the edge between them the order is the order of the list;
   - in every shipped file the rounds' merge, and no other node, has FK_ROUNDS_REFIL=off: it makes no .fil again
     (test_pipeline_three_recordings.sh runs the files and counts the recordings);
+  - the new fiber-kit run: start, one sort (profile cluster-gates, a prefix, on <session>-e), a gate that records
+    no sort; NEGATIVE CONTROL: without the node's base it runs on the session itself;
+  - the rules for "every shipped file" above are for the files with rounds (the cleaning pipelines);
   - NEGATIVE CONTROLS: a name that is no preset is refused; with an empty folder only the chains are listed.
 
 Needs the ndmanager binary (NDMANAGER_BIN, set by ctest, else on PATH); SKIPPED without it.
@@ -95,9 +98,10 @@ def order(doc, d):
 
 
 def main():
-    files = sorted(FILES.glob("*.pipeline"))
-    check("two pipeline files ship", len(files) >= 2, files)
-    for f in files:
+    every = sorted(FILES.glob("*.pipeline"))
+    files = [f for f in every if (yaml.safe_load(f.read_text()) or {}).get("loops")]     # the cleaning pipelines
+    check("three pipeline files ship, two of them with rounds", len(every) >= 3 and len(files) == 2, every)
+    for f in every:
         r = subprocess.run([sys.executable, str(CHECKER), "check", str(f)], capture_output=True, text=True)
         check(f"{f.name}: ndm_start takes it", r.returncode == 0 and not r.stdout.strip(), r.stdout + r.stderr)
     nodes, _edges, loops = plan(FILES / "two-round-cluster-morpho.pipeline")
@@ -105,6 +109,27 @@ def main():
     check("cluster-morpho: the profile, updated with fiber-kit, and `rounds` on fc_cluster_final",
           any(p.get("profile") == "cluster-morpho" and p.get("profileUpdate") == "auto" for p in fk)
           and any("FK_ROUNDS_IN=fc_cluster_final" in p.get("profileOverrides", "") for p in fk), fk)
+    new, _e, new_loops = plan(FILES / "fiber-kit-new-run.pipeline")
+    fk = [(p, yaml.safe_load((FILES / "fiber-kit-new-run.pipeline").read_text())["nodes"][1].get("base")) for t, p, _r, _n in new.values()
+          if t == "ndm_fiber-kit"]
+    gate = [p for t, p, _r, _n in new.values() if t == "ndm_gate"]
+    check("the new fiber-kit run: one sort with the cluster-gates profile, a prefix and a file of its own, on the "
+          "recording with the EMG removed; nothing else but the start and a gate that records no sort",
+          len(fk) == 1 and fk[0][0].get("profile") == "cluster-gates" and fk[0][0].get("prefix") == "r1_"
+          and fk[0][0].get("profileFile") == "fiber-kit-new-run.yaml" and fk[0][1] == "e" and not new_loops
+          and sorted(t for t, _p, _r, _n in new.values()) == ["ndm_fiber-kit", "ndm_gate", "ndm_start"]
+          and len(gate) == 1 and gate[0].get("curatedStage") == "none", (fk, gate))
+    with tempfile.TemporaryDirectory() as d:
+        steps = planned(yaml.safe_load((FILES / "fiber-kit-new-run.pipeline").read_text()), d)
+        check("... planned: the sort runs on <session>-e, the gate after it",
+              [(s["type"], s["base"]) for s in steps] == [("ndm_fiber-kit", "e"), ("ndm_gate", "-")]
+              and steps[1]["deps"] == [steps[0]["key"]], [(s["type"], s["base"], s["deps"]) for s in steps])
+        there = [dict(s["params"]).get("prefix") for s in steps if s["type"] == "ndm_fiber-kit"]
+        check("... and the node's prefix is among what the step is given", there == ["r1_"], there)
+        moved = yaml.safe_load((FILES / "fiber-kit-new-run.pipeline").read_text())
+        del moved["nodes"][1]["base"]
+        check("NEGATIVE CONTROL: without the node's base the sort runs on the session itself",
+              [(s["type"], s["base"]) for s in planned(moved, d)][0] == ("ndm_fiber-kit", "-"))
     strip = next(i for i, n in nodes.items() if n[0] == "ndm_stripdat" and i in loops[0][2])
     check("... round 1 subtracts the sort the gate recorded, round 2 stage r1",
           loops[0][3].get(f"{strip}.cluStage") == ["", "r1"], loops)
@@ -164,7 +189,7 @@ def main():
     if not nd or not os.path.isfile(nd):
         print("test_pipeline_presets: the combo SKIPPED (ndmanager not found)")
         return 1 if fails else 0
-    before = {f: hashlib.sha256(f.read_bytes()).hexdigest() for f in files}
+    before = {f: hashlib.sha256(f.read_bytes()).hexdigest() for f in every}
     with tempfile.TemporaryDirectory() as d:
         own = Path(d, "rat01.ndm.default.pipeline")
         own.write_text(OWN)
@@ -179,11 +204,12 @@ def main():
             return [x[len("preset: "):] for x in r.stdout.splitlines() if x.startswith("preset: ")]
         names = listed(nd_run("presets"))
         check("the combo lists them after the chains, by their first sentence",
-              names[-2:] == ["Two cleaning rounds", "Two cleaning rounds with the cluster-morpho sort"]
+              names[-3:] == ["A new fiber-kit sort of the spikes already detected", "Two cleaning rounds",
+                             "Two cleaning rounds with the cluster-morpho sort"]
               and names[0].startswith("Pipeline A"), names)
         check("NEGATIVE CONTROL: with an empty folder only the chains",
-              listed(nd_run("presets", folder=Path(d, "none"))) == names[:len(names) - len(files)])
-        for f in files:
+              listed(nd_run("presets", folder=Path(d, "none"))) == names[:len(names) - len(every)])
+        for f in every:
             out = Path(d, "out.pipeline")
             r = nd_run(f"preset:{f.stem}", f"save:{out}")
             check(f"{f.name}: chosen and saved, the same nodes, rows, edges, loops and table",
@@ -197,7 +223,7 @@ def main():
         r = nd_run("preset:nothing")
         check("NEGATIVE CONTROL: no such preset is refused", r.returncode == 1 and "no preset 'nothing'" in r.stdout + r.stderr,
               r.stdout + r.stderr)
-    check("the shipped files are unchanged", before == {f: hashlib.sha256(f.read_bytes()).hexdigest() for f in files})
+    check("the shipped files are unchanged", before == {f: hashlib.sha256(f.read_bytes()).hexdigest() for f in every})
     print("test_pipeline_presets: " + ("PASS" if not fails else f"FAIL ({fails} failed)"))
     return 1 if fails else 0
 

@@ -1,0 +1,56 @@
+# A new fiber-kit sort of the spikes already detected.  The spikes of the recording named in n2's base are sorted
+# again with fiber-kit's cluster-gates profile, under stage names of their own, then the run waits for the curation.
+#
+#   start -> fiber-kit (profile cluster-gates, every stage with the prefix) -> gate (curate in Klusters)
+#
+# Nothing is detected, extracted or subtracted: the .res, .spk and .fet of that recording are read as they are,
+# and no sort on disk is overwritten.  The run is what
+#     fk run <group> --lineage e --profile cluster-gates --prefix r1_
+# does, for every spike group of the session.
+#
+# BEFORE YOU RUN IT, two values of n2:
+#   prefix   r1_ here.  The stages are named with it (r1_fc_cluster_final, ...).  Give each new run its own
+#            (r2_, r3_, ...): a group whose stages with this prefix are all on disk, and newer than its spikes,
+#            is skipped (overwrite: yes sorts it again under the same names).
+#   base     e here: <session>-e, the recording with the EMG removed, where round 1's spikes are.  es1 for round
+#            2's spikes; empty for a session without cleaned recordings (the session itself).
+#
+# The profile's config is written beside the session file as fiber-kit-new-run.yaml, and written anew when
+# fiber-kit is updated, unless you edited it by hand.  Needs fiber-kit 0.199.0 or newer (the node's prefix); an
+# older one ignores the prefix and writes the profile's own stage names.
+#
+# WHAT TO CURATE: the last stage of the run, <prefix>fc_cluster_final, in Klusters.  The gate records nothing in
+# the session's lineage (curatedStage: none): this run is beside the pipeline that cleans the recording, and
+# ndm_stripdat and fiber-kit's rounds go on reading the sort that pipeline's own gate recorded.
+#
+connectors: vertical
+
+nodes:
+  - id: n1
+    type: ndm_start
+    pos: [300.0, 40.0]
+    enabled: true
+    params: {}
+  - id: n2
+    type: ndm_fiber-kit
+    pos: [300.0, 160.0]
+    enabled: true
+    base: 'e'
+    params:
+      profile: 'cluster-gates'
+      profileFile: 'fiber-kit-new-run.yaml'
+      profileUpdate: 'auto'
+      prefix: 'r1_'
+      overwrite: 'no'
+  - id: n3
+    type: ndm_gate
+    pos: [300.0, 300.0]
+    enabled: true
+    params:
+      waitFor: 'manual'
+      note: 'curate the new sort in Klusters: the stage <prefix>fc_cluster_final'
+      id: 'new-run'
+      curatedStage: 'none'
+edges:
+  - {from: n1, to: n2}
+  - {from: n2, to: n3}
