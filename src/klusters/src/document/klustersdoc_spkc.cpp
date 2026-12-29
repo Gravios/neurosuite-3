@@ -60,7 +60,12 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <mutex>
 #include <vector>
+
+#ifdef _OPENMP
+#include <omp.h>
+#endif
 
 namespace {
 
@@ -291,6 +296,7 @@ bool KlustersDoc::rebuildCollisionRows(CollisionRowsReport* report)
     QHash<int, QVector<int>> cleanRowsOf;             // class -> its home cluster's non-collision rows, ascending
     QHash<qint64, std::shared_ptr<std::vector<float>>> templateCache;   // (class, stretch) -> mean record
     std::vector<int16_t> buf(rec);
+    std::mutex cacheLock;                             // the template caches, while the rows are fitted side by side
     auto cleanRows = [&](int cls) -> const QVector<int>& {
         auto it = cleanRowsOf.find(cls);
         if (it != cleanRowsOf.end()) return it.value();
@@ -305,15 +311,24 @@ bool KlustersDoc::rebuildCollisionRows(CollisionRowsReport* report)
     // raw ones that decide -- below), cached per (class, stretch) in `cache`.
     using Reader = std::function<bool(qint64 row, int16_t* out)>;
     using Cache = QHash<qint64, std::shared_ptr<std::vector<float>>>;
+    // Called from several threads at once: the clean rows of every class asked for are known by
+    // then (the pass before the fit), the caches are behind cacheLock, and a template two threads
+    // miss together is made twice, the same -- it is the mean of the same records in the same order.
+    const QVector<int> noRows;
     auto templateIn = [&](const Reader& read, Cache& cache, int cls, qint64 row) -> std::shared_ptr<std::vector<float>> {
-        const QVector<int>& rows = cleanRows(cls);
+        const auto known = cleanRowsOf.constFind(cls);
+        const QVector<int>& rows = known != cleanRowsOf.constEnd() ? known.value() : noRows;
         if (rows.size() < 30) return nullptr;         // too few for a template
         const int step = kTemplateSpikes / 2;
         const int pos = static_cast<int>(std::lower_bound(rows.begin(), rows.end(), static_cast<int>(row)) - rows.begin());
         const int stretch = pos / step;
         const qint64 key = (static_cast<qint64>(cls) << 32) | static_cast<qint64>(stretch);
-        auto it = cache.find(key);
-        if (it != cache.end()) return it.value();
+        {
+            const std::lock_guard<std::mutex> hold(cacheLock);
+            const auto it = cache.constFind(key);
+            if (it != cache.constEnd()) return it.value();
+        }
+        std::vector<int16_t> buf(rec);                // the caller's thread's own
         int lo = std::max(0, stretch * step + step / 2 - kTemplateSpikes / 2);
         int hi = std::min(static_cast<int>(rows.size()), lo + kTemplateSpikes);
         lo = std::max(0, hi - kTemplateSpikes);
@@ -326,6 +341,9 @@ bool KlustersDoc::rebuildCollisionRows(CollisionRowsReport* report)
         }
         if (used < 30) t.reset();
         else for (float& v : *t) v /= static_cast<float>(used);
+        const std::lock_guard<std::mutex> hold(cacheLock);
+        const auto it = cache.constFind(key);
+        if (it != cache.constEnd()) return it.value();
         cache.insert(key, t);
         return t;
     };
@@ -339,7 +357,12 @@ bool KlustersDoc::rebuildCollisionRows(CollisionRowsReport* report)
     // another space shown (a stderiv .spk) follows: only the amplitude is fitted there, at that
     // shift.  So a row is corrected in every space or in none.  With no standard .spk of these
     // rows the shown space decides, as before.
+    int nThreads = 1;
+#ifdef _OPENMP
+    nThreads = std::max(1, omp_get_max_threads());
+#endif
     QFile rawFile;
+    std::vector<std::unique_ptr<QFile>> rawFiles;     // a cursor into the raw .spk for each thread
     Cache rawCache;
     {
         const QString shown = isBorrowedSpace() ? activeSpkPath : origSpkPath;
@@ -355,10 +378,20 @@ bool KlustersDoc::rebuildCollisionRows(CollisionRowsReport* report)
                 if (rawFile.open(QIODevice::ReadOnly)) { rep.decidedIn = fs.spkPath; break; }
             }
         }
+        for (int k = 0; rawFile.isOpen() && k < nThreads; ++k) {
+            auto f = std::make_unique<QFile>(rawFile.fileName());
+            if (!f->open(QIODevice::ReadOnly)) break;
+            rawFiles.push_back(std::move(f));
+        }
+        if (static_cast<int>(rawFiles.size()) < nThreads) nThreads = 1;      // not a cursor each: one thread, rawFile
     }
     const Reader readRaw = [&](qint64 row, int16_t* out) {
+        QFile* f = &rawFile;
+#ifdef _OPENMP
+        if (nThreads > 1) f = rawFiles[static_cast<std::size_t>(omp_get_thread_num()) % rawFiles.size()].get();
+#endif
         // reinterpret_cast: the .spk's native int16 records.
-        return rawFile.seek(row * recBytes) && rawFile.read(reinterpret_cast<char*>(out), recBytes) == recBytes;
+        return f->seek(row * recBytes) && f->read(reinterpret_cast<char*>(out), recBytes) == recBytes;
     };
     const bool rawDecides = rawFile.isOpen();
 
@@ -385,60 +418,109 @@ bool KlustersDoc::rebuildCollisionRows(CollisionRowsReport* report)
     collisionFits.clear();
 
     // ── fit and subtract ──
+    // First, in row order and on this thread, what the rows share: where each partner is looked
+    // for now (the rows' and the units' moves), and the clean rows of every class a template is
+    // asked of.  Then the rows are fitted side by side -- each needs only its own records and the
+    // templates -- and what they give is put together afterwards, in row order again.
+    struct Todo { qint64 row; int cluster; df::Member own; std::vector<df::Member> partners; };
+    std::vector<Todo> todo;
+    {
+        df::Member own; std::vector<df::Member> partners;
+        for (const qint64 i : collisions) {
+            const int c = clu[static_cast<std::size_t>(i)];
+            if (!df::splitRow(eap, i, c, home, own, partners)) continue;
+            // Where to look for each partner NOW: the row moved, and so may the partner's unit have.
+            const qint64 rowMoved = moved(i);
+            if (rowMoved != 0) ++rep.rowsMoved;
+            for (df::Member& p : partners)
+                p.offset = static_cast<int>(std::clamp<qint64>(p.offset - rowMoved + shiftOf(p.classId), -127, 127));
+            cleanRows(own.classId);
+            todo.push_back(Todo{i, c, own, partners});
+        }
+    }
+    struct Done {
+        bool notFittedInRaw = false, noOwnTemplate = false;
+        int partnersWithoutTemplate = 0, partnersFitted = 0, refusedHere = 0, partnersSubtracted = 0, offsetsDiffer = 0;
+        int deltas[9] = {0, 0, 0, 0, 0, 0, 0, 0, 0};
+        std::vector<CollisionFit> fits;
+        std::shared_ptr<const QByteArray> record;      // the corrected record; null when nothing was subtracted
+    };
+    std::vector<Done> done(todo.size());
+    const long long nTodo = static_cast<long long>(todo.size());
+#ifdef _OPENMP
+#pragma omp parallel num_threads(nThreads)
+#endif
+    {
+        std::vector<float> w(rec), wr(rec);
+        std::vector<int16_t> rowBuf(rec), rawBuf(rec);
+        std::vector<df::Fit> fits, rawFits;
+#ifdef _OPENMP
+#pragma omp for schedule(dynamic, 64)
+#endif
+        for (long long q = 0; q < nTodo; ++q) {
+            const Todo& t = todo[static_cast<std::size_t>(q)];
+            Done& d = done[static_cast<std::size_t>(q)];
+            const qint64 i = t.row;
+            const df::Member& own = t.own;
+            const std::vector<df::Member>& partners = t.partners;
+            if (rawDecides) {                                         // the raw records' fit of this row
+                if (!readRaw(i, rawBuf.data())) { d.notFittedInRaw = true; continue; }
+                std::map<int, std::vector<float>> rawT;
+                if (const auto tp = templateIn(readRaw, rawCache, own.classId, i)) rawT.emplace(own.classId, *tp);
+                else { d.notFittedInRaw = true; continue; }
+                for (const df::Member& p : partners)
+                    if (const auto tp = templateIn(readRaw, rawCache, p.classId, i)) rawT.emplace(p.classId, *tp);
+                for (std::size_t k = 0; k < rec; ++k) wr[k] = static_cast<float>(rawBuf[k]);
+                df::correctRow(wr, nSamp, nChan, own, partners, rawT, rawFits);
+            }
+            if (!snap->readSpkRaw(rowBuf.data(), recBytes, i * recBytes)) continue;
+            for (std::size_t k = 0; k < rec; ++k) w[k] = static_cast<float>(rowBuf[k]);
+            std::map<int, std::vector<float>> templates;
+            if (const auto tp = templateFor(own.classId, i)) templates.emplace(own.classId, *tp);
+            else { d.noOwnTemplate = true; continue; }             // nothing is subtracted without it (correctRow)
+            for (const df::Member& p : partners) {
+                const auto tp = templateFor(p.classId, i);
+                if (tp) templates.emplace(p.classId, *tp);
+                else ++d.partnersWithoutTemplate;
+            }
+            const int subtracted = df::correctRow(w, nSamp, nChan, own, partners, templates, fits, {},
+                                                  rawDecides ? &rawFits : nullptr);
+            for (std::size_t k = 0; k < fits.size(); ++k) {
+                if (templates.count(partners[k].classId)) ++d.partnersFitted;
+                if (rawDecides && rawFits[k].accepted && templates.count(partners[k].classId) && !fits[k].accepted)
+                    ++d.refusedHere;
+                if (fits[k].accepted) {
+                    ++d.partnersSubtracted;
+                    if (fits[k].tau != partners[k].offset) ++d.offsetsDiffer;
+                    const int delta = fits[k].tau - partners[k].offset;
+                    if (delta >= -4 && delta <= 4) ++d.deltas[delta + 4];
+                    d.fits.push_back(CollisionFit{i, partners[k].classId, fits[k].tau});
+                }
+            }
+            if (subtracted == 0) continue;
+            df::toInt16(w, rowBuf.data());
+            // reinterpret_cast: the int16 record as the bytes the overlay serves.
+            d.record = std::make_shared<const QByteArray>(reinterpret_cast<const char*>(rowBuf.data()), static_cast<int>(recBytes));
+        }
+    }
     auto overlay = std::make_shared<SpkOverlay>();
     QList<int> clusters;
-    std::vector<float> w(rec), wr(rec);
-    std::vector<int16_t> rawBuf(rec);
-    df::Member own; std::vector<df::Member> partners; std::vector<df::Fit> fits, rawFits;
-    for (const qint64 i : collisions) {
-        const int c = clu[static_cast<std::size_t>(i)];
-        if (!df::splitRow(eap, i, c, home, own, partners)) continue;
-        // Where to look for each partner NOW: the row moved, and so may the partner's unit have.
-        const qint64 rowMoved = moved(i);
-        if (rowMoved != 0) ++rep.rowsMoved;
-        for (df::Member& p : partners)
-            p.offset = static_cast<int>(std::clamp<qint64>(p.offset - rowMoved + shiftOf(p.classId), -127, 127));
-        if (rawDecides) {                                         // the raw records' fit of this row
-            if (!readRaw(i, rawBuf.data())) { ++rep.notFittedInRaw; continue; }
-            std::map<int, std::vector<float>> rawT;
-            if (const auto t = templateIn(readRaw, rawCache, own.classId, i)) rawT.emplace(own.classId, *t);
-            else { ++rep.notFittedInRaw; continue; }
-            for (const df::Member& p : partners)
-                if (const auto t = templateIn(readRaw, rawCache, p.classId, i)) rawT.emplace(p.classId, *t);
-            for (std::size_t q = 0; q < rec; ++q) wr[q] = static_cast<float>(rawBuf[q]);
-            df::correctRow(wr, nSamp, nChan, own, partners, rawT, rawFits);
-        }
-        if (!snap->readSpkRaw(buf.data(), recBytes, i * recBytes)) continue;
-        for (std::size_t q = 0; q < rec; ++q) w[q] = static_cast<float>(buf[q]);
-        std::map<int, std::vector<float>> templates;
-        if (const auto t = templateFor(own.classId, i)) templates.emplace(own.classId, *t);
-        else { ++rep.rowsWithoutOwnTemplate; continue; }       // nothing is subtracted without it (correctRow)
-        for (const df::Member& p : partners) {
-            const auto t = templateFor(p.classId, i);
-            if (t) templates.emplace(p.classId, *t);
-            else ++rep.partnersWithoutTemplate;
-        }
-        const int done = df::correctRow(w, nSamp, nChan, own, partners, templates, fits, {},
-                                        rawDecides ? &rawFits : nullptr);
-        for (std::size_t k = 0; k < fits.size(); ++k) {
-            if (templates.count(partners[k].classId)) ++rep.partnersFitted;
-            if (rawDecides && rawFits[k].accepted && templates.count(partners[k].classId) && !fits[k].accepted)
-                ++rep.refusedHere;
-            if (fits[k].accepted) {
-                ++rep.partnersSubtracted;
-                if (fits[k].tau != partners[k].offset) ++rep.offsetsDiffer;
-                const int delta = fits[k].tau - partners[k].offset;
-                if (delta >= -4 && delta <= 4) ++rep.offsetDeltas[delta + 4];
-                collisionFits.push_back(CollisionFit{i, partners[k].classId, fits[k].tau});
-            }
-        }
-        if (done == 0) continue;
-        df::toInt16(w, buf.data());
-        overlay->records.insert(i * recBytes,
-                                std::make_shared<const QByteArray>(reinterpret_cast<const char*>(buf.data()),
-                                                                   static_cast<int>(recBytes)));
+    QSet<int> seen;
+    for (std::size_t q = 0; q < todo.size(); ++q) {
+        const Done& d = done[q];
+        rep.notFittedInRaw += d.notFittedInRaw ? 1 : 0;
+        rep.rowsWithoutOwnTemplate += d.noOwnTemplate ? 1 : 0;
+        rep.partnersWithoutTemplate += d.partnersWithoutTemplate;
+        rep.partnersFitted += d.partnersFitted;
+        rep.refusedHere += d.refusedHere;
+        rep.partnersSubtracted += d.partnersSubtracted;
+        rep.offsetsDiffer += d.offsetsDiffer;
+        for (int k = 0; k < 9; ++k) rep.offsetDeltas[k] += d.deltas[k];
+        collisionFits.insert(collisionFits.end(), d.fits.begin(), d.fits.end());
+        if (!d.record) continue;
+        overlay->records.insert(todo[q].row * recBytes, d.record);
         ++rep.corrected;
-        if (!clusters.contains(c)) clusters.append(c);
+        if (!seen.contains(todo[q].cluster)) { seen.insert(todo[q].cluster); clusters.append(todo[q].cluster); }
     }
     rep.milliseconds = timer.elapsed();
     publish(overlay, clusters);

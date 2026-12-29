@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-29 | [Klusters: the collision rows are fitted on every core](#2026-12-29--klusters-the-collision-rows-are-fitted-on-every-core) |
 | 2026-12-29 | [Klusters: the save lock covers the collision step after the save](#2026-12-29--klusters-the-save-lock-covers-the-collision-step-after-the-save) |
 | 2026-12-29 | [Klusters: a class's stated cluster counts only in the stage that made it](#2026-12-29--klusters-a-classs-stated-cluster-counts-only-in-the-stage-that-made-it) |
 | 2026-12-29 | [Klusters: a .spkr older than the spike times is made again](#2026-12-29--klusters-a-spkr-older-than-the-spike-times-is-made-again) |
@@ -775,6 +776,18 @@ Each entry is folded — click **Details** to expand it. Newest first.
   Windows' *Update* runs `git submodule update --init` after `git pull`.
 - **Changed:** ruff and test_docs leave `external/` alone.
 - **Tests:** test_cli_lexicon (cli-lexicon 0.7.0 from the submodule: no error), test_docs, lint.sh.
+
+## 2026-12-29 — Klusters: the collision rows are fitted on every core
+
+- **Was:** the corrected collision rows are made anew after every realign, nudge and save: every collided spike of the
+  group is fitted against its unit's and its partners' templates, one after the other on the window's thread.
+- **Now** the rows are fitted side by side on every core (OpenMP). What they share is settled first, in row order (where
+  each partner is looked for, the clean rows of each class); the template caches are behind a lock, with a cursor into
+  the raw `.spk` for each thread; the results are put together in row order.
+- The files are byte for byte those of before: 78 `.eap`, `.tcl`, `.spkc`, `.spkr`, `.fetr`, `.fet` and `.clu` files of
+  five self-tests, the old build on 2 threads against this one on 8. Not timed on a full session.
+- **Tests:** test_collision_rows.py, test_collision_rows_raw_decides.py, test_collision_residuals.py,
+  test_mark_collisions.py, test_collision_spaces.py.
 
 ## 2026-12-29 — Klusters: the save lock covers the collision step after the save
 
