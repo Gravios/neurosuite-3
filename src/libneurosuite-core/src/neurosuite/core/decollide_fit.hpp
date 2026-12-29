@@ -291,6 +291,23 @@ inline void preferProvenance(std::vector<int>& home, const neurofileio::EapFile&
         if (held[j] >= minRows) home[j] = provenance[j];
 }
 
+/** Per class (column) the cluster its .tcl entry was made from, or -1.  The .tcl is one for all
+ *  the stages of a group, and a cluster id means something only in the sort it was written for:
+ *  with @p stage, only the entries made in that stage count.  preferProvenance asks the
+ *  membership as well and may be given every entry; a caller that takes the id on its word --
+ *  a class with no row of its own -- passes the stage. */
+inline std::vector<int> statedProvenance(const neurofileio::TclRegistry& tcl, std::size_t nClasses,
+                                         const std::string* stage = nullptr)
+{
+    std::vector<int> out(nClasses, -1);
+    if (!tcl.ok) return out;
+    for (const neurofileio::TclEntry& t : tcl.entries)
+        if (t.col >= 0 && static_cast<std::size_t>(t.col) < nClasses && t.provenanceClu > 1
+            && (!stage || t.provenanceStage == *stage))
+            out[static_cast<std::size_t>(t.col)] = t.provenanceClu;
+    return out;
+}
+
 /** One class in a row. */
 struct Member { int classId = -1; int offset = 0; };
 

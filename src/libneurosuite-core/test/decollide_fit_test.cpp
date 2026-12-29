@@ -197,6 +197,22 @@ int main()
             df::preferProvenance(h, big, c2, {5, 9}, 41);
             check(h == std::vector<int>({77, 77}), "preferProvenance: fewer rows than minRows is not enough");
         }
+        {
+            // the .tcl is the group's: an entry made in another stage names another sort's cluster
+            neurofileio::TclRegistry reg; reg.ok = true; reg.nClasses = 3; reg.entries.resize(3);
+            for (int j = 0; j < 3; ++j) reg.entries[static_cast<std::size_t>(j)].col = j;
+            reg.entries[0].provenanceClu = 5;  reg.entries[0].provenanceStage = "a";
+            reg.entries[1].provenanceClu = 9;  reg.entries[1].provenanceStage = "b";
+            reg.entries[2].provenanceClu = 1;  reg.entries[2].provenanceStage = "a";     // noise is nobody's
+            const std::string a = "a", none;
+            check(df::statedProvenance(reg, 3) == std::vector<int>({5, 9, -1}), "statedProvenance: every entry's cluster");
+            check(df::statedProvenance(reg, 3, &a) == std::vector<int>({5, -1, -1}),
+                  "statedProvenance: with a stage, NEGATIVE CONTROL: an entry made in another stage is left out");
+            check(df::statedProvenance(reg, 3, &none) == std::vector<int>({-1, -1, -1}) && df::statedProvenance(reg, 2).size() == 2,
+                  "statedProvenance: the untagged stage takes none of them; as many as asked");
+            reg.ok = false;
+            check(df::statedProvenance(reg, 3) == std::vector<int>({-1, -1, -1}), "statedProvenance: no registry, no cluster");
+        }
         for (int& c : clu) c = c == 5 ? 31 : c == 9 ? 12 : c;  // the clusters are renumbered
         home = df::homeClusters(e, clu);
         check(home[0] == 31 && home[2] == 12 && df::splitRow(e, 7, clu[7], home, own, partners) && own.classId == 0,

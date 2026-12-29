@@ -135,15 +135,17 @@ std::vector<int> KlustersDoc::collisionClassHomes(const neurofileio::EapFile& ea
     std::vector<int> home = df::homeClusters(eap, clu);
     QSet<int> exists;
     for (const int c : clu) exists.insert(c);
-    std::vector<int> provenance(home.size(), -1);
     const QString tclPath = groupTclPath();
     const nf::TclRegistry tcl = tclPath.isEmpty() ? nf::TclRegistry{} : nf::readTcl(tclPath.toStdString());
-    if (tcl.ok)
-        for (const nf::TclEntry& t : tcl.entries)
-            if (t.col >= 0 && t.col < static_cast<int>(home.size()) && t.provenanceClu > 1
-                && exists.contains(t.provenanceClu))
-                provenance[static_cast<std::size_t>(t.col)] = t.provenanceClu;
-    std::vector<int> stated = provenance;             // what the .tcl on disk says
+    std::string base, stage; int group = 0;
+    sessionAnchor(url(), base, group, stage);
+    // What the .tcl on disk says.  Every entry may be preferred below, where the membership is
+    // asked too; taken on its word -- for a class with no row of its own -- only an entry made
+    // in THIS stage: the .tcl is the group's, and another sort's cluster 8 is not this one's.
+    std::vector<int> provenance = df::statedProvenance(tcl, home.size());
+    std::vector<int> stated = df::statedProvenance(tcl, home.size(), &stage);
+    for (std::vector<int>* v : {&provenance, &stated})
+        for (int& c : *v) if (c > 1 && !exists.contains(c)) c = -1;
     // A class made by a mark not yet saved is in no .tcl: the cluster it was made for.
     for (const PendingClass& c : pendingMarks.classes)
         if (c.col >= 0 && c.col < static_cast<int>(home.size()) && c.cluster > 1 && exists.contains(c.cluster))

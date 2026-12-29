@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-29 | [Klusters: a class's stated cluster counts only in the stage that made it](#2026-12-29--klusters-a-classs-stated-cluster-counts-only-in-the-stage-that-made-it) |
 | 2026-12-29 | [Klusters: a .spkr older than the spike times is made again](#2026-12-29--klusters-a-spkr-older-than-the-spike-times-is-made-again) |
 | 2026-12-29 | [Klusters: the partners' spikes are made on every core at a save, with small reads](#2026-12-29--klusters-the-partners-spikes-are-made-on-every-core-at-a-save-with-small-reads) |
 | 2026-12-27 | [The two-round presets take the whole spike out (lowPart)](#2026-12-27--the-two-round-presets-take-the-whole-spike-out-lowpart) |
@@ -773,6 +774,16 @@ Each entry is folded — click **Details** to expand it. Newest first.
   Windows' *Update* runs `git submodule update --init` after `git pull`.
 - **Changed:** ruff and test_docs leave `external/` alone.
 - **Tests:** test_cli_lexicon (cli-lexicon 0.7.0 from the submodule: no error), test_docs, lint.sh.
+
+## 2026-12-29 — Klusters: a class's stated cluster counts only in the stage that made it
+
+- **Was:** the `.tcl` is one registry for all the stages of a group, and each class remembers the cluster id it was made
+  from. For a class with no row of its own, Klusters took that id on its word, in whatever stage was open. In another
+  sort the id is another cluster, whose template was then subtracted as the partner.
+- **Now** the id is taken on its word only from an entry made in the open stage (`provenanceStage`). Where the membership
+  is asked as well (a cluster that still holds 30 rows of the class), every entry counts, as before.
+- Not covered: a renumbering inside Klusters in the same stage, for a class that has no row of its own.
+- **Tests:** decollide_fit_test.cpp (`statedProvenance`, 4 checks).
 
 ## 2026-12-29 — Klusters: a .spkr older than the spike times is made again
 
