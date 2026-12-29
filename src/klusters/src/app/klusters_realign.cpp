@@ -927,7 +927,7 @@ void KlustersApp::applyRealignResult(bool ok, int /*nShifted*/,
             // Re-cut rows, moved templates: the corrected collision rows are rebuilt -- once, by the
             // idle poll, after the last of the realigns an edit queued (a new child realigns its
             // source and its neighbours too), not after each of them.
-            doc->markCollisionRowsOutdated();
+            doc->collisionRowsMoved();
             doc->forceClusterRefresh(realignClusterId);
             // Realign reprojected this cluster's .fet features (membership
             // unchanged), so no group/split/renumber signal fires for it.  Tell

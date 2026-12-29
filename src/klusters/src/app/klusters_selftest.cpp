@@ -1121,12 +1121,16 @@ bool KlustersApp::selfTestRunStep(const QJsonObject& step, QJsonObject& result)
             const QJsonObject pr = o.value(QStringLiteral("prefs")).toObject();
             if (pr.contains(QStringLiteral("enabled")))
                 configuration().setCorrectCollisionRows(pr.value(QStringLiteral("enabled")).toBool());
+            if (pr.contains(QStringLiteral("follow")))            // ... > After a realign or nudge keep each partner's fit
+                configuration().setFollowCollisionRows(pr.value(QStringLiteral("follow")).toBool());
         }
         if (o.value(QStringLiteral("refresh")).toBool()) doc->refreshCollisionRows();
         // The report is of the rebuild the application made ITSELF (on open, after a realign, a
         // nudge, a save, an edit): the step does not rebuild, so a hook that is missing shows.
         const KlustersDoc::CollisionRowsReport rep = doc->collisionRowsLastReport();
         result.insert(QStringLiteral("builds"), doc->collisionRowsBuildCount());
+        result.insert(QStringLiteral("followed"), static_cast<double>(doc->collisionRowsFollowedTotal()));   // rows corrected again without a fit
+        result.insert(QStringLiteral("followedSinceBuild"), doc->collisionRowsFollowed());
         result.insert(QStringLiteral("outdated"), doc->collisionRowsOutdated());
         result.insert(QStringLiteral("enabled"), configuration().getCorrectCollisionRows());
         result.insert(QStringLiteral("eap"), QFileInfo(rep.eapPath).fileName());

@@ -2926,7 +2926,7 @@ bool KlustersDoc::applyRealignBatch(const PendingRealign& batch, bool forward, Q
     if (parent_ >= 0) refeaturizeRealignedClusters(QList<int>{ parent_ });   // 0: the noise cluster (realigned per spike)
     invalidateWaveformCache(id);
     invalidateCorrelogramCache(id);
-    markCollisionRowsOutdated();             // rebuilt once, when the undo or redo has ended (the idle poll)
+    collisionRowsMoved();                    // rebuilt once, when the undo or redo has ended (the idle poll), or followed
     forceClusterRefresh(id);
     notifyClusterFeaturesReprojected(id);
     if (batch.onChildLayer && parent_ > 0) notifyClusterFeaturesReprojected(parent_);
@@ -4525,8 +4525,9 @@ bool KlustersDoc::nudgeClusterTimestamps(int clusterId, int deltaSamples)
     // ... except the one just written: its working copy IS the new times.
     if (!ws.isOrigin) syncedGeneration.insert(ws.fetCommitted, spikeTimesGeneration.load());
     // The nudged rows were re-cut: the corrected collision rows are rebuilt from the new records,
-    // once the nudging has stopped (the idle poll) -- not at every step of a held key.
-    markCollisionRowsOutdated();
+    // once the nudging has stopped (the idle poll) -- not at every step of a held key; or, with the
+    // preference, the moved rows keep their fitted partner.
+    collisionRowsMoved();
     return true;
 }
 

@@ -54,6 +54,7 @@
 #include <QSet>
 #include <QDate>
 #include <QDebug>
+#include <cmath>
 #include <cstring>
 
 #include <algorithm>
@@ -209,6 +210,7 @@ bool KlustersDoc::rebuildCollisionRows(CollisionRowsReport* report)
     auto finish = [&](bool ok) {
         lastCollisionReport = rep;
         ++collisionRowBuilds;
+        collisionRowsFollowedFlag = false;            // every row is fitted for the times as they are
         // What was built holds for this membership; a later edit replaces the table.
         collisionRowsBuiltOn = clusteringData ? clusteringData->currentSnapshot()->spikesByCluster : nullptr;
         if (report) *report = rep;
@@ -501,7 +503,10 @@ bool KlustersDoc::rebuildCollisionRows(CollisionRowsReport* report)
                     if (fits[k].tau != partners[k].offset) ++d.offsetsDiffer;
                     const int delta = fits[k].tau - partners[k].offset;
                     if (delta >= -4 && delta <= 4) ++d.deltas[delta + 4];
-                    d.fits.push_back(CollisionFit{i, partners[k].classId, fits[k].tau});
+                    CollisionFit f{i, partners[k].classId, fits[k].tau};
+                    f.shift = fits[k].shift; f.amp = fits[k].amp; f.cluster = t.cluster;
+                    f.partner = templateFor(partners[k].classId, i);         // the cached one it was fitted with
+                    d.fits.push_back(std::move(f));
                 }
             }
             if (subtracted == 0) continue;
@@ -524,7 +529,7 @@ bool KlustersDoc::rebuildCollisionRows(CollisionRowsReport* report)
         rep.partnersSubtracted += d.partnersSubtracted;
         rep.offsetsDiffer += d.offsetsDiffer;
         for (int k = 0; k < 9; ++k) rep.offsetDeltas[k] += d.deltas[k];
-        collisionFits.insert(collisionFits.end(), d.fits.begin(), d.fits.end());
+        for (CollisionFit f : d.fits) { f.time = timeNow(todo[q].row); collisionFits.push_back(std::move(f)); }
         if (!d.record) continue;
         overlay->records.insert(todo[q].row * recBytes, d.record);
         ++rep.corrected;
@@ -547,6 +552,75 @@ bool KlustersDoc::rebuildCollisionRows(CollisionRowsReport* report)
                                 .arg(rep.notFittedInRaw).arg(rep.refusedHere))
                       << rep.milliseconds << "ms (" + parts.join(QStringLiteral(", ")) + ")";
     return finish(true);
+}
+
+void KlustersDoc::collisionRowsMoved()
+{
+    if (configuration().getFollowCollisionRows() && configuration().getCorrectCollisionRows() && followCollisionRows() >= 0)
+        return;
+    markCollisionRowsOutdated();
+}
+
+qint64 KlustersDoc::followCollisionRows()
+{
+    namespace df = neurosuite::decollide_fit;
+    if (!clusteringData || !lastCollisionReport.eapFound || collisionRowsOutdated()) return -1;
+    if (clusteringData->supersampleFactor() != 1) return -1;
+    const std::shared_ptr<const Data::ClusteringSnapshot> snap = clusteringData->currentSnapshot();
+    if (!snap->spkcOverlay) return collisionFits.empty() ? 0 : -1;    // not served now (another .spk is read): rebuild
+    const int nSamp = clusteringData->nbSamplesPerWaveform(), nChan = clusteringData->nbOfChannels();
+    const std::size_t rec = static_cast<std::size_t>(nSamp) * nChan;
+    const qint64 recBytes = static_cast<qint64>(rec * sizeof(int16_t));
+    const int timeDim = clusteringData->nbOfDimensionsTotal();
+    auto timeNow = [&](qint64 row) { return static_cast<qint64>(clusteringData->featureValue(static_cast<dataType>(row + 1), timeDim)); };
+    QElapsedTimer timer; timer.start();
+
+    // The fits are in row order, a row's together.
+    std::shared_ptr<SpkOverlay> overlay;                 // a copy, made at the first row that moved
+    QList<int> clusters;
+    QSet<int> seen;
+    std::vector<int16_t> buf(rec);
+    std::vector<float> w(rec), q;
+    qint64 followed = 0;
+    for (std::size_t a = 0; a < collisionFits.size();) {
+        std::size_t b = a;
+        while (b < collisionFits.size() && collisionFits[b].row == collisionFits[a].row) ++b;
+        const qint64 row = collisionFits[a].row;
+        const qint64 moved = timeNow(row) - collisionFits[a].time;
+        if (moved == 0) { a = b; continue; }
+        if (moved < -nSamp || moved > nSamp || !snap->readSpkRaw(buf.data(), recBytes, row * recBytes)) return -1;
+        for (std::size_t i = 0; i < rec; ++i) w[i] = static_cast<float>(buf[i]);
+        for (std::size_t k = a; k < b; ++k) {
+            CollisionFit& f = collisionFits[k];
+            if (!f.partner || f.partner->size() != rec) return -1;
+            f.shift -= static_cast<double>(moved);           // the partner did not move: it lies that much earlier in the window
+            f.tau = static_cast<int>(std::lround(f.shift));
+            f.time += moved;
+            df::shifted(f.partner->data(), nSamp, nChan, f.shift, q);
+            const float amp = static_cast<float>(f.amp);
+            for (std::size_t i = 0; i < rec; ++i) w[i] -= amp * q[i];
+        }
+        df::toInt16(w, buf.data());
+        if (!overlay) overlay = std::make_shared<SpkOverlay>(*snap->spkcOverlay);
+        // reinterpret_cast: the int16 record as the bytes the overlay serves.
+        overlay->records.insert(row * recBytes, std::make_shared<const QByteArray>(reinterpret_cast<const char*>(buf.data()),
+                                                                                   static_cast<int>(recBytes)));
+        ++followed;
+        const int c = collisionFits[a].cluster;
+        if (!seen.contains(c)) { seen.insert(c); clusters.append(c); }
+        a = b;
+    }
+    if (followed == 0) return 0;
+    CollisionRowsReport rep = lastCollisionReport;
+    applyCollisionFeatures(overlay, rep);
+    clusteringData->setSpkcOverlay(overlay, clusters);
+    if (childData) childData->setSpkcOverlay(overlay, childrenOf(clusters));
+    collisionRowsFollowedFlag = true;
+    collisionRowsFollowedCount += followed;
+    for (const int c : clusters) forceClusterRefresh(c);
+    qInfo().noquote() << "[collision rows]" << followed << "moved rows corrected again with their fitted partner, in"
+                      << clusters.size() << "cluster(s); none fitted (the next Save fits them all);" << timer.elapsed() << "ms";
+    return followed;
 }
 
 void KlustersDoc::carryEapToSavedName()

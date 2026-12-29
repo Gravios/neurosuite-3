@@ -3907,7 +3907,7 @@ bool KlustersApp::startSave(const QString& url, bool saveAs)
     if (refuseWhileBlocked(saveAs ? tr("Save As") : tr("Save"))) return false;
     // The save writes the offsets the last rebuild fitted: one that an edit or a realign has
     // outdated since is made now, not by the idle poll after the snapshot is taken.
-    if (doc->collisionRowsOutdated()) doc->refreshCollisionRows();
+    if (doc->collisionRowsOutdated() || doc->collisionRowsFollowed()) doc->refreshCollisionRows();
     if (!doc->prepareSave(url)) {
         QMessageBox::critical(this, saveAs ? tr("Save As") : tr("Save"), doc->lastSaveError());
         slotStatusMsg(tr("Ready."));

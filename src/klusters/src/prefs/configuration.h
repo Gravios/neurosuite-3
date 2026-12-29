@@ -148,6 +148,7 @@ public:
     // EAP template-class projection scope (claude/eap-template-class-design §7).
     void setProjectionScopeMode(int m)         {projectionScopeMode = (m == 1) ? 1 : 0;}      // 0 session-spanning, 1 temporally-restricted
     void setProjectionScopeMinutes(double v)   {projectionScopeMinutes = qBound(0.1, v, 600.0);}
+    void setFollowCollisionRows(bool b)        {followCollisionRows = b;}                      // a moved collision row keeps its fit until Save
     void setCorrectCollisionRows(bool b)       {correctCollisionRows = b;}                     // subtract the .eap partner from collision rows
     void setDensitySigmaPx(double v)           {densitySigmaPx = qBound(0.0, v, 30.0);}        // heatmap smoothing kernel, 0 = none
 
@@ -321,6 +322,7 @@ public:
     double getProjectionScopeMinutes()     const {return projectionScopeMinutes;}
     bool   getProjectionOutOfScopeHidden() const {return projectionOutOfScopeHidden;}
     bool   getCorrectCollisionRows()       const {return correctCollisionRows;}
+    bool   getFollowCollisionRows()        const {return followCollisionRows;}
     bool   getShowEapCollisions()          const {return showEapCollisions;}
     bool   getShowEapClassMembers()        const {return showEapClassMembers;}
     double getDensitySigmaPx()             const {return densitySigmaPx;}
@@ -626,6 +628,7 @@ private:
     double  projectionScopeMinutes;     ///< scope-chunk granularity (minutes); default 12
     bool    projectionOutOfScopeHidden; ///< true = hide out-of-scope spikes; false = grey/non-selectable
     bool    correctCollisionRows;       ///< serve collision rows (>=2 .eap classes) with the partner subtracted
+    bool    followCollisionRows;        ///< after a realign or nudge the moved rows keep their fitted partner; the refit waits for Save
     bool    showEapCollisions;          ///< ring feature-view spikes with >=2 active .eap classes
     bool    showEapClassMembers;        ///< ring the highlighted template class's .eap members
     double  densitySigmaPx;             ///< density heatmap Gaussian kernel sigma (screen px); 0 = no smoothing

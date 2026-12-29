@@ -87,6 +87,13 @@ PrefClusterView::PrefClusterView(QWidget *parent) : PrefClusterViewLayout(parent
         "partner's fitted template subtracted, so the row shows as its own unit's spike.\n"
         "The .spk file is never changed; the corrected rows are rebuilt from it and are\n"
         "written as a sparse .spkc at Save.  Unchecked: the raw records."));
+    followCollisionRowsCheckBox->setToolTip(tr(
+        "A realign or a nudge moves spikes and cuts them again from the recording.  Unchecked:\n"
+        "every collision row of the group is then fitted again (once the realigns have ended).\n"
+        "Checked: only the rows that moved are corrected again, from their new record and the\n"
+        "partner as it was fitted -- its size, its place in time and its template -- so nothing\n"
+        "is fitted until Save, which fits them all.  A split, a merge or a move of spikes between\n"
+        "clusters still fits again at once: the templates are other ones then."));
     showCollisionsCheckBox->setToolTip(tr(
         "Overlay a ring on feature-view spikes whose .eap row has two or more template\n"
         "classes set (collisions) — so multi-membership is visible over the .clu colours."));

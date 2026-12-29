@@ -1359,6 +1359,17 @@ of such a row — the waveform view, the mean and median waveforms, the tools th
   cluster (fiber-unmix's one-unit spikes) does not make that mixture the unit.
 - A row whose own unit has no template is left as it is: fitted alone, a look-alike partner would
   take the row's own spike for itself.
+- **Rebuilt once per edit.**  A realign or a nudge marks the rows as outdated; they are fitted again
+  when nothing has been running for 450 ms, so after the last of the realigns an edit sets off (a new
+  child realigns every child it took spikes from), and always before a save.  The log line
+  `[collision rows] …` ends with the milliseconds of each part.
+- **Or not fitted until Save** (*Preferences > Cluster view > After a realign or nudge keep each
+  partner's fit; fit again at Save*, off by default).  A row that moved is corrected again from its
+  new record -- the realign has cut it again from the recording -- and the partner as it was fitted:
+  its size, its template, its place in time, now that much earlier in the row's window.  Nothing is
+  fitted, and rows that did not move are not touched.  The partner's fit is not looked at again
+  until the save, which fits every row.  A split, a merge or a move of spikes between clusters
+  changes the templates and still fits again at once.
 - The corrected rows are rebuilt when a session opens, after a realign, a nudge or a rejected
   realign (the rows were re-cut and the templates moved), after a switch of feature space, after a
   save, when the preference changes, and -- once the application is idle -- after any edit of the

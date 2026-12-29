@@ -395,6 +395,11 @@
           <property name="text"><string>Subtract the partner from collision rows (waveforms shown as their own unit's spike)</string></property>
          </widget>
         </item>
+        <item row="6" column="0" colspan="2">
+         <widget class="QCheckBox" name="followCollisionRowsCheckBox">
+          <property name="text"><string>After a realign or nudge keep each partner's fit; fit again at Save</string></property>
+         </widget>
+        </item>
        </layout>
       </widget>
      </item>

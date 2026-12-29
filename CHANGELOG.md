@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-29 | [Klusters: option to keep each partner's fit after a realign or nudge](#2026-12-29--klusters-option-to-keep-each-partners-fit-after-a-realign-or-nudge) |
 | 2026-12-29 | [Klusters: the collision rows are rebuilt once per edit, not per realign](#2026-12-29--klusters-the-collision-rows-are-rebuilt-once-per-edit-not-per-realign) |
 | 2026-12-29 | [Klusters: no "older than" line for a .spkr that is not there](#2026-12-29--klusters-no-older-than-line-for-a-spkr-that-is-not-there) |
 | 2026-12-29 | [scripts/run-tests.py: the tests on every core, with a report of what failed](#2026-12-29--scriptsrun-testspy-the-tests-on-every-core-with-a-report-of-what-failed) |
@@ -780,6 +781,24 @@ Each entry is folded — click **Details** to expand it. Newest first.
   Windows' *Update* runs `git submodule update --init` after `git pull`.
 - **Changed:** ruff and test_docs leave `external/` alone.
 - **Tests:** test_cli_lexicon (cli-lexicon 0.7.0 from the submodule: no error), test_docs, lint.sh.
+
+## 2026-12-29 — Klusters: option to keep each partner's fit after a realign or nudge
+
+- *Preferences > Cluster view > After a realign or nudge keep each partner's fit; fit again at Save*
+  (`followCollisionRows`, off by default). A realign or a nudge moves spikes and cuts them again from the recording.
+  With the option, each collision row that moved is corrected again from its new record and the partner as the last
+  rebuild fitted it: its size, its template, its place in time, now that much earlier in the row's window. Nothing is
+  fitted, and rows that did not move are not touched. A save fits every row first, so the `.eap` and the `.spkc` hold
+  fitted offsets.
+- No extra samples are stored: the moved row's own samples come from the recording (the realign's re-cut), and the
+  partner's are its template's.
+- Refused, and the rows fitted again, when the clustering changed since the last rebuild (other templates), when the
+  rows are not served (another `.spk` shown), or when a row moved further than a window.
+- The log says how many rows were corrected this way and in how many clusters.
+- doc/klusters/README.md: the rebuild rule of the entry before this one, and the option.
+- **Tests:** test_collision_rows_follow.py (a nudge with the option: no rebuild, every corrected row that moved is
+  followed, served as a full fit serves it; Save fits again; without the option a rebuild); test_settings_file.py
+  (the new key in the snapshot); the 90 self-tests (85 pass, 5 skipped without KiloKlustaKwik).
 
 ## 2026-12-29 — Klusters: the collision rows are rebuilt once per edit, not per realign
 

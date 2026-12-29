@@ -2187,6 +2187,20 @@ public:
      *  One edit can end in a dozen realigns, one after the other; rebuilding after each -- every
      *  collided spike of the group, each time -- made the edit wait for all of them. */
     void markCollisionRowsOutdated() { collisionRowsBuiltOn.reset(); }
+    /** Spikes were moved in time and cut again (a realign, a nudge).  With Preferences > Cluster view >
+     *  "After a realign or nudge keep each partner's fit" the rows that moved are corrected again by
+     *  followCollisionRows(); else, or when that cannot be done, the rows are marked outdated. */
+    void collisionRowsMoved();
+    /** Corrects again every collision row whose time is no longer the one it was fitted at: its record
+     *  as it is now, less each accepted partner at its fitted size and template, where it now lies in
+     *  the row's window (its fitted place less the row's move).  Nothing is fitted; the rows that did
+     *  not move are not touched.  Exact as long as the templates are the ones of the last rebuild, so
+     *  it is refused (-1) once the clustering has changed since; else the number of rows followed. */
+    qint64 followCollisionRows();
+    /** True when a move was followed since the last rebuild: the offsets and sizes are the last
+     *  rebuild's, carried along.  A save rebuilds first. */
+    bool collisionRowsFollowed() const { return collisionRowsFollowedFlag; }
+    qint64 collisionRowsFollowedTotal() const { return collisionRowsFollowedCount; }
     /** What the last rebuild found, and how many rebuilds this session has had. */
     const CollisionRowsReport& collisionRowsLastReport() const { return lastCollisionReport; }
     /** Rows the last realign measured on their corrected record instead of the raw one. */
@@ -3947,7 +3961,17 @@ private:
     //     stored offset - (the row's time change) + (the partner unit's time change).
     std::vector<qint64>  collisionRefTimes;          // per row: the time the .eap's offsets hold for
     QString              collisionRefEap;            // the .eap those times belong to
-    struct CollisionFit { qint64 row; int classId; int tau; };
+    /** An accepted fit of the last rebuild.  The last five are what followCollisionRows needs to
+     *  correct the row again after it moved, without a fit: when it was fitted (the row's time),
+     *  where the partner then lay in its window and how large, with which template, and the row's
+     *  cluster. */
+    struct CollisionFit {
+        qint64 row; int classId; int tau;
+        qint64 time = 0; double shift = 0.0; double amp = 0.0; int cluster = 0;
+        std::shared_ptr<const std::vector<float>> partner;
+    };
+    bool   collisionRowsFollowedFlag = false;        // a move was followed since the last rebuild: Save fits again
+    qint64 collisionRowsFollowedCount = 0;           // rows corrected again without a fit, this session
     QHash<int, qint64>   collisionClassShift;        // per partner class: its unit's time change, at the last rebuild
     std::vector<CollisionFit> collisionFits;         // accepted fits of the last rebuild (row, partner class, fitted offset)
     // Marks made by markCollisions() and not yet saved: membership cells, the classes made for
