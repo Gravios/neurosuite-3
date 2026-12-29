@@ -52,6 +52,7 @@
 #include "neurosuite/core/fileio64.hpp"
 #include "pca_row_projection.h"
 
+#include <QDateTime>
 #include <QDebug>
 #include <QElapsedTimer>
 #include <QDir>
@@ -537,7 +538,18 @@ KlustersDoc::ResidualReport KlustersDoc::rebuildResiduals()
         residualsRead = true;
         const QString path = spkrPathFor(activeFeatureMethod());
         const nf::SpkrFile f = path.isEmpty() ? nf::SpkrFile{} : nf::readSpkr(path.toStdString());
-        if (f.ok && f.nSpikes == nSpikes && f.nSamples == nSamp && f.nChannels == nChan) {
+        // Written after the save's files: a .spkr older than the times or the waveforms it was made
+        // for is of the save before (the last one did not get to it -- Klusters was ended first),
+        // and its records were cut at other times.  Two seconds: files of one save.
+        bool current = true;
+        for (const QString& of : {origResPath, origSpkPath})
+            if (!path.isEmpty() && QFileInfo::exists(of)
+                && QFileInfo(path).lastModified().addSecs(2) < QFileInfo(of).lastModified()) {
+                current = false;
+                qInfo().noquote() << "[residuals]" << QFileInfo(path).fileName() << "is older than" << QFileInfo(of).fileName()
+                                  << "(a save that did not finish): its records are made again";
+            }
+        if (current && f.ok && f.nSpikes == nSpikes && f.nSamples == nSamp && f.nChannels == nChan) {
             for (std::size_t k = 0; k < f.rows.size(); ++k) {
                 Residual r;
                 r.time = timeOf(f.rows[k]);                 // the file was written for the saved times

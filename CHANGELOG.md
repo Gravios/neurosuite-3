@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-29 | [Klusters: a .spkr older than the spike times is made again](#2026-12-29--klusters-a-spkr-older-than-the-spike-times-is-made-again) |
 | 2026-12-29 | [Klusters: the partners' spikes are made on every core at a save, with small reads](#2026-12-29--klusters-the-partners-spikes-are-made-on-every-core-at-a-save-with-small-reads) |
 | 2026-12-27 | [The two-round presets take the whole spike out (lowPart)](#2026-12-27--the-two-round-presets-take-the-whole-spike-out-lowpart) |
 | 2026-12-26 | [ndm_stripdat can take the whole spike out, not only its high-passed part (lowPart)](#2026-12-26--ndm_stripdat-can-take-the-whole-spike-out-not-only-its-high-passed-part-lowpart) |
@@ -772,6 +773,15 @@ Each entry is folded — click **Details** to expand it. Newest first.
   Windows' *Update* runs `git submodule update --init` after `git pull`.
 - **Changed:** ruff and test_docs leave `external/` alone.
 - **Tests:** test_cli_lexicon (cli-lexicon 0.7.0 from the submodule: no error), test_docs, lint.sh.
+
+## 2026-12-29 — Klusters: a .spkr older than the spike times is made again
+
+- **Was:** on open, a stage's `.spkr` (the partners' spikes of its collided rows) was taken as made for the times in
+  the `.res`. It is written after the save's own files; with Klusters ended in between, the `.spkr` on disk is of the
+  save before, and a row that moved together with its partner kept a record cut at the old time.
+- **Now** a `.spkr` more than 2 s older than the `.res` or the `.spk` it is read with is not read: every record is
+  made again, and the log says so.
+- **Tests:** test_collision_residuals.py (a `.spkr` older than the times: none kept; a current one: all kept).
 
 ## 2026-12-29 — Klusters: the partners' spikes are made on every core at a save, with small reads
 

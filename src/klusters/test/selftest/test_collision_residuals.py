@@ -23,7 +23,8 @@ Through the `residuals` step:
     record for every other row while the display is on, and no residual when it is off;
   - the corrected records are untouched by the display;
   - Save writes the .spkr: rows, offsets, classes, kinds, twins and records as reported; opened
-    again every record is kept from the file (none recomputed) and is the same;
+    again every record is kept from the file (none recomputed) and is the same -- NEGATIVE CONTROL of: a .spkr
+    older than the spike times (a save that did not finish) is not read, every record is made again;
   - Save also writes a .fetr for every feature space with a basis: the .spkr's rows, each record
     through that space's basis, the columns the basis does not give from the row's own .fet row,
     the residual spike's time last; none for a space with no basis; a planted residual lies
@@ -32,6 +33,7 @@ Through the `residuals` step:
   - WITHOUT a recording the record is made from the .spk: the row's own window, offset 0 -- the
     partner as far as it lies in that window.
 """
+import glob
 import os
 import struct
 import sys
@@ -238,13 +240,25 @@ def main():
             print(f"      planted residuals in feature space: {int((d3 < d2).sum())} of {int(isp.sum())} nearer cluster 3's centre than cluster 2's")
             check((d3 < d2).mean() > 0.9, "in feature space a planted residual lies with the partner's cluster")
 
+        # a save that did not get to the .spkr (Klusters ended first) leaves one older than the times it is read with
+        res = [p for p in glob.glob(f"{base}.res*.1") if not p.endswith(".pending")]
+        was = {p: os.stat(p) for p in res}
+        for p in res:
+            os.utime(p, (was[p].st_atime, os.stat(path).st_mtime + 60))
+        ok, st = M.run(klusters, base, [{"collisionRows": {}}, {"residuals": {"rows": marked}}], d)
+        check(ok and len(res) > 0 and st[1].get("kept") == 0 and st[1].get("computed") == len(marked),
+              "a .spkr older than the spike times is not read: every record is made again",
+              str({k: st[1].get(k) for k in ("kept", "computed")}) if ok else "")
+        for p in res:
+            os.utime(p, (was[p].st_atime, was[p].st_mtime))
+
         ok, st = M.run(klusters, base, [{"collisionRows": {}}, {"residuals": {"show": True, "rows": marked}},
                                         {"unmarkCollisions": {"clusters": [2]}}, {"save": True}, {"residuals": {"rows": marked}}], d)
         check(ok, "opened again")
         if ok:
             r2 = st[1]
             again = {x["row"]: x for x in r2.get("records", [])}
-            check(r2.get("kept") == len(marked) and r2.get("computed") == 0, "every record is kept from the file, none made again",
+            check(r2.get("kept") == len(marked) and r2.get("computed") == 0, "NEGATIVE CONTROL: a current .spkr is read: every record is kept from the file, none made again",
                   str({k: r2.get(k) for k in ("kept", "computed", "wanted")}))
             check(all(again[m]["has"] and again[m]["record"] == recs[m]["record"] and again[m]["kind"] == recs[m]["kind"] for m in marked),
                   "... and is the same record with the same kind")
