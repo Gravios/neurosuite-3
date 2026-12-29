@@ -1890,6 +1890,8 @@ private:
     SaveInputBlocker* mSaveBlocker = nullptr;
     QPointer<QProgressDialog> mSaveProgress;
     bool mSaveLocked = false;
+    /** Whether the lock was still on when the document's work after the last save ended. */
+    bool mLockedThroughSave = false;
 
     /**Amount of time used when looking for the spikes when the presentation mode is time frame.
     * This amount is in second and the default is 30.

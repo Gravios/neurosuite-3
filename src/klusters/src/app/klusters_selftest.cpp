@@ -415,7 +415,8 @@ void KlustersApp::selfTestTick()
         return;
     }
     const bool busy = fileJobRunning() || isInit || !(processFinished && processOutputsFinished)
-                   || (nudgeFollowTimer && nudgeFollowTimer->isActive());
+                   || (nudgeFollowTimer && nudgeFollowTimer->isActive())
+                   || mSaveLocked;                 // the work after a save (collision rows, .spkc, .spkr) has not ended
     if (busy) { selfTestIdleTicks_ = 0; }
     else      { ++selfTestIdleTicks_; }
     // {"whileBusy": true} on a step: it runs on the next tick, without waiting for the
@@ -2095,6 +2096,8 @@ bool KlustersApp::selfTestRunStep(const QJsonObject& step, QJsonObject& result)
         result.insert(QStringLiteral("realignRunning"), realignRunning || realignBatchActive || (realignQueue && realignQueue->isBusy()));
         result.insert(QStringLiteral("processRunning"), !(processFinished && processOutputsFinished));
         result.insert(QStringLiteral("saveRunning"), saveThread && saveThread->isRunning());
+        result.insert(QStringLiteral("saveLocked"), mSaveLocked);
+        result.insert(QStringLiteral("lockedThroughSave"), mLockedThroughSave);
         return true;
     }
     if (step.contains(QStringLiteral("annotate"))) {

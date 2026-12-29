@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-29 | [Klusters: the save lock covers the collision step after the save](#2026-12-29--klusters-the-save-lock-covers-the-collision-step-after-the-save) |
 | 2026-12-29 | [Klusters: a class's stated cluster counts only in the stage that made it](#2026-12-29--klusters-a-classs-stated-cluster-counts-only-in-the-stage-that-made-it) |
 | 2026-12-29 | [Klusters: a .spkr older than the spike times is made again](#2026-12-29--klusters-a-spkr-older-than-the-spike-times-is-made-again) |
 | 2026-12-29 | [Klusters: the partners' spikes are made on every core at a save, with small reads](#2026-12-29--klusters-the-partners-spikes-are-made-on-every-core-at-a-save-with-small-reads) |
@@ -774,6 +775,18 @@ Each entry is folded — click **Details** to expand it. Newest first.
   Windows' *Update* runs `git submodule update --init` after `git pull`.
 - **Changed:** ruff and test_docs leave `external/` alone.
 - **Tests:** test_cli_lexicon (cli-lexicon 0.7.0 from the submodule: no error), test_docs, lint.sh.
+
+## 2026-12-29 — Klusters: the save lock covers the collision step after the save
+
+- **Was:** after a save Klusters rebuilds the corrected collision rows and writes the `.spkc` and `.spkr`, one turn of
+  the event loop after the save's done-event, where the lock on the curator's input was released. An edit made in
+  between was written with those files, under the saved stage's name.
+- **Now** the lock (and the "Saving…" dialog) stays until that work has ended (`KlustersDoc::afterSaveDone`). A failed
+  save releases it at once, as before.
+- The self-test harness waits for the lock before the next step; `actionsEnabled` reports `saveLocked` and
+  `lockedThroughSave`.
+- **Tests:** test_save_lock_covers_collision_step.py; the 89 self-tests (83 pass, 5 skipped without KiloKlustaKwik;
+  test_collision_curation.py fails as it does without this change).
 
 ## 2026-12-29 — Klusters: a class's stated cluster counts only in the stage that made it
 

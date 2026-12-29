@@ -881,6 +881,10 @@ void KlustersApp::createMenus()
     // How long the last save took, part by part: the save itself and the work after it -- the
     // document's, then the application's (template generation, a working stage's install and
     // reopen), which the line waits for.
+    connect(doc, &KlustersDoc::afterSaveDone, this, [this]() {
+        mLockedThroughSave = mSaveLocked;         // for the self-test: was input still held off?
+        endSaveLock();
+    });
     connect(doc, &KlustersDoc::saveTimed, this, [this](const QString& summary) {
         saveTiming = summary;
         if (saveTail == 0) reportSaveTiming();
@@ -3616,7 +3620,11 @@ void KlustersApp::customEvent (QEvent* event){
     if(event->type() == QEvent::User + 100){
         slotStatusMsg(tr("Save file done."));
         SaveThread::SaveDoneEvent* saveEvent = static_cast<SaveThread::SaveDoneEvent*>(event);
-        endSaveLock();
+        // After a save that worked the document rebuilds the collision rows and writes the .spkc
+        // and .spkr, deferred to the next turn of the event loop: the lock stays until that has
+        // ended (KlustersDoc::afterSaveDone), so that no edit made in between is written with it.
+        // A failed save has no such work.
+        if (!saveEvent->isSaveOk()) endSaveLock();
         // Drop the save snapshot; a failed save leaves the document modified.
         doc->finishSave(saveEvent->isSaveOk());
         // A Save As can move the session and still fail at a later step; the

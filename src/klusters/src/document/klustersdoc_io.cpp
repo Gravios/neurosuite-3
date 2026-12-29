@@ -1168,7 +1168,7 @@ void KlustersDoc::finishSave(bool ok, bool afterSaveNow){
 }
 
 void KlustersDoc::runAfterSave(const QStringList& inSave){
-    if (!clusteringData) return;
+    if (!clusteringData) { emit afterSaveDone(); return; }
     // How long each part took: the save itself (on the SaveThread) and the work here,
     // on the GUI thread, which keeps Klusters busy after "Save file done".
     QStringList after;
@@ -1205,6 +1205,7 @@ void KlustersDoc::runAfterSave(const QStringList& inSave){
     QString summary = QStringLiteral("Save: %1").arg(inSave.join(QStringLiteral(", ")));
     if (!after.isEmpty()) summary += QStringLiteral("; then %1").arg(after.join(QStringLiteral(", ")));
     emit saveTimed(summary);                 // the application writes the [save] line (with its own work after)
+    emit afterSaveDone();                    // ... and lets the curator edit again
 }
 
 bool KlustersDoc::stageIdTarget(const QString& path, int32_t header, const std::vector<int32_t>& ids,

@@ -3058,6 +3058,12 @@ Q_SIGNALS:
      *  the status bar. */
     void saveTimed(const QString& summary);
 
+    /** The work after a successful save (runAfterSave) has ended, whatever it did.  The application
+     *  keeps its save lock until then: that work reads the clustering on the GUI thread, a moment
+     *  after the save's done-event, and an edit in between would have it write the .spkc and the
+     *  .spkr of an unsaved clustering under the saved stage's name. */
+    void afterSaveDone();
+
     /** Repopulate the child palette for the current parent.  Separate from
      *  hierarchyChanged: that signal also drives the deferred post-edit automation
      *  and the merge-recommendation refresh, so emitting it from a generic palette
