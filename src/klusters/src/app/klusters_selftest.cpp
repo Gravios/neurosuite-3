@@ -111,6 +111,8 @@
  *        {"close": true}                 File > Close (its question answered by "answerNo" / "answerYes" or the default)
  *        {"templatePursuit": {...}}      Template Pursuit from a sample, without dialogs ("apply": added)
  *        {"tracePress": {...}}           a real press in the trace view ("dialogs": what it opened)
+ *        {"tracePan": {...}}             a real Ctrl+drag in the trace view (the pan)
+ *        {"trigger": "<command id>"}     a command of the menus, as a click on it
  *        {"traceCollision": "next"}      View > Traces > Next / Previous Collision, Show Collision Fits
  *        {"traceProbe": {...}}           the trace view's pixels at samples: detected grey, trace colour
  *        {"open": "<path.clu>"}          File > Open, with no document open
@@ -760,6 +762,8 @@ bool KlustersApp::selfTestRunStep(const QJsonObject& step, QJsonObject& result)
             probes.append(p);
         }
         result.insert(QStringLiteral("probes"), probes);
+        // "zoom": n wheel-zoom steps at the view's centre first (0: none); then what is shown of the whole
+        result.insert(QStringLiteral("zoom"), tv->zoomProbe(o.value(QStringLiteral("zoom")).toInt(0)));
         if (o.contains(QStringLiteral("saveTo")))                 // "saveTo": a path the trace view's picture is written to
             result.insert(QStringLiteral("saved"), tv->grab().save(o.value(QStringLiteral("saveTo")).toString()));
         for (TraceWidget* tw : activeView()->findChildren<TraceWidget*>()) {
@@ -789,6 +793,44 @@ bool KlustersApp::selfTestRunStep(const QJsonObject& step, QJsonObject& result)
                 result.insert(QStringLiteral("windowMs"), static_cast<double>(tw->shownTimeWindow()));
                 break;
             }
+        return true;
+    }
+    if (step.contains(QStringLiteral("tracePan"))) {
+        // {"tracePan": {"from": [fx, fy], "to": [fx, fy]}}: a real Ctrl+drag with the left button in
+        // the trace view, from one fraction of it to another in twelve moves -- the pan, which
+        // pages the recording when it reaches the edge of what is loaded.  Then the window shown
+        // ("startMs", "windowMs") and what is shown of the view's whole ("zoom").
+        TraceView* tv = nullptr;
+        if (KlustersView* v = activeView())
+            for (TraceView* t : v->findChildren<TraceView*>()) if (t->isVisible() || !tv) tv = t;
+        if (!tv) { result.insert(QStringLiteral("error"), QStringLiteral("no trace view")); return false; }
+        const QJsonObject o = step.value(QStringLiteral("tracePan")).toObject();
+        const QJsonArray from = o.value(QStringLiteral("from")).toArray(), to = o.value(QStringLiteral("to")).toArray();
+        auto at = [&](const QJsonArray& f) { return QPointF(std::round(f.at(0).toDouble(0.5) * tv->width()), std::round(f.at(1).toDouble(0.5) * tv->height())); };
+        const QPointF a = at(from), b = at(to), origin = tv->mapToGlobal(QPoint(0, 0));
+        QWidget* topWidget = static_cast<QWidget*>(tv)->window();
+        QWindow* top = topWidget ? topWidget->windowHandle() : nullptr;
+        QObject* target = top ? static_cast<QObject*>(top) : tv;
+        auto send = [&](QEvent::Type type, const QPointF& p, Qt::MouseButton button, Qt::MouseButtons buttons) {
+            const QPointF inTop = top ? QPointF(tv->mapTo(topWidget, p.toPoint())) : p;
+            QMouseEvent e(type, inTop, p + origin, button, buttons, Qt::ControlModifier);
+            QApplication::sendEvent(target, &e);
+            for (int k = 0; k < 3; ++k) QApplication::processEvents();
+        };
+        send(QEvent::MouseButtonPress, a, Qt::LeftButton, Qt::LeftButton);
+        for (int i = 1; i <= 12; ++i) {
+            send(QEvent::MouseMove, a + (b - a) * (i / 12.0), Qt::NoButton, Qt::LeftButton);
+            QThread::msleep(30);
+        }
+        send(QEvent::MouseButtonRelease, b, Qt::LeftButton, Qt::NoButton);
+        QElapsedTimer t; t.start();
+        while (t.elapsed() < 600) { QApplication::processEvents(QEventLoop::AllEvents, 50); QThread::msleep(10); }
+        result.insert(QStringLiteral("zoom"), tv->zoomProbe(0));
+        for (TraceWidget* tw : activeView()->findChildren<TraceWidget*>()) {
+            result.insert(QStringLiteral("startMs"), static_cast<double>(tw->shownStartTime()));
+            result.insert(QStringLiteral("windowMs"), static_cast<double>(tw->shownTimeWindow()));
+            break;
+        }
         return true;
     }
     if (step.contains(QStringLiteral("tracePress"))) {
@@ -2071,6 +2113,21 @@ bool KlustersApp::selfTestRunStep(const QJsonObject& step, QJsonObject& result)
         result.insert(QStringLiteral("onToolBar"), mCancelJob && mMainToolBar && mMainToolBar->actions().contains(mCancelJob));
         result.insert(QStringLiteral("hasIcon"), mCancelJob && !mCancelJob->icon().isNull());
         cancelRunningJob();
+        return true;
+    }
+    if (step.contains(QStringLiteral("trigger"))) {
+        // {"trigger": "<command id>"}: that command of the menus, as a click on it (its id as
+        // commandDump lists it); "found", and "enabled" before the click.
+        const QString id = step.value(QStringLiteral("trigger")).toString();
+        QAction* action = nullptr;
+        for (const ActionCatalogEntry& e : actionCatalog()) if (e.id == id) { action = const_cast<QAction*>(e.action); break; }
+        result.insert(QStringLiteral("found"), action != nullptr);
+        if (!action) { result.insert(QStringLiteral("error"), QStringLiteral("no command ") + id); return false; }
+        result.insert(QStringLiteral("enabled"), action->isEnabled());
+        action->trigger();
+        QElapsedTimer t; t.start();
+        while (t.elapsed() < 500) { QApplication::processEvents(QEventLoop::AllEvents, 50); QThread::msleep(10); }
+        result.insert(QStringLiteral("checked"), action->isChecked());
         return true;
     }
     if (step.contains(QStringLiteral("commandDump"))) {

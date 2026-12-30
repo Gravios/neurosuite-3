@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-29 | [klusters: the trace view keeps its zoom when it pages through the recording](#2026-12-29--klusters-the-trace-view-keeps-its-zoom-when-it-pages-through-the-recording) |
 | 2026-12-29 | [klusters: the trace view shows the collision rows' partners](#2026-12-29--klusters-the-trace-view-shows-the-collision-rows-partners) |
 | 2026-12-29 | [klusters: option to fit collision rows only on open and on demand](#2026-12-29--klusters-option-to-fit-collision-rows-only-on-open-and-on-demand) |
 | 2026-12-29 | [klusters: a batch realign keeps the partners' fit too](#2026-12-29--klusters-a-batch-realign-keeps-the-partners-fit-too) |
@@ -787,6 +788,23 @@ Each entry is folded — click **Details** to expand it. Newest first.
   Windows' *Update* runs `git submodule update --init` after `git pull`.
 - **Changed:** ruff and test_docs leave `external/` alone.
 - **Tests:** test_cli_lexicon (cli-lexicon 0.7.0 from the submodule: no error), test_docs, lint.sh.
+
+## 2026-12-29 — klusters: the trace view keeps its zoom when it pages through the recording
+
+- **The trace view keeps its zoom across a page.** Zoomed in, a `Ctrl`+drag that reached the edge of the loaded
+  stretch loaded the next one, and the new data rebuilt the view's window to show the whole stretch: the zoom
+  was lost at every page. The same happened with the scroll bar, Next / Previous Spike and a change of the
+  start or duration. New data for the same layout now show the part of the view that was shown before
+  (`TraceView::updateWindowKeepingZoom`). A change of the layout -- the channels shown, Show Labels, a resize
+  -- still shows the whole.
+- **Fix to ns-0526:** after the collision rows were fitted again the trace views rebuilt their window too, so
+  the zoom was lost at every fit. They now only draw again.
+- Self-test: `{"tracePan": …}` (a real Ctrl+drag in the trace view), `{"trigger": "<command id>"}` (a command
+  of the menus), and the trace probe's `"zoom"` (wheel-zoom steps, then what is shown of the whole).
+- **Tests:** test_trace_zoom_kept.py on the built binary: after three zoom steps the same part is shown after
+  two pages, after a real pan past the right edge (which pages the recording) and after a change of duration.
+  Negative control: Show Labels, which rebuilds the window for another layout, shows the whole. With the one
+  changed line taken back the test fails in four of its checks.
 
 ## 2026-12-29 — klusters: the trace view shows the collision rows' partners
 

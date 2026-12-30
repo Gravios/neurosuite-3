@@ -157,6 +157,10 @@ public:
     /** Takes the partners (and their fits) anew and draws again: after the setting changed, or
      *  the collision rows were fitted again. */
     void collisionFitsChanged();
+    /** Self-test probe: after @p zoomSteps wheel-zoom steps at the view's centre (in for a
+     *  positive count, out for a negative one), the part of the world shown and the whole
+     *  ("shown", "whole": left, top, right, bottom) and whether they differ ("zoomed"). */
+    QJsonObject zoomProbe(int zoomSteps = 0);
     /** Self-test probe: the partners in the window ("partners", "fits" of them with a fit to
      *  draw), and for the partner whose span holds @p recordingSample on @p channelId: its
      *  cluster, its offset from its row, the colour it is drawn in, the pixels of that colour and
@@ -1083,6 +1087,11 @@ private:
      *  trace's own colour and stand out.  The shown clusters' spikes are drawn in their colour on
      *  top, as before. */
     QHash<QString, std::vector<long>> detectedSpikes;
+    /** The whole world updateWindow() last built: what is shown when nothing is zoomed. */
+    QRect wholeWindow;
+    /** updateWindow(), then the part of the world shown before is shown again when the whole is
+     *  the same as before -- new data for the same duration and layout keep the zoom. */
+    void updateWindowKeepingZoom();
     /** The collision rows' partners in the window, per cluster file: a second spike a row holds
      *  that is no row itself.  Drawn dashed over its own span -- in its cluster's colour when that
      *  cluster is shown, else in the detected spikes' grey -- so that it is not taken for a spike

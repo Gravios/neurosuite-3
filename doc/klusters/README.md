@@ -864,6 +864,12 @@ are those of the last fit of the collision rows (see *Collision rows*); they nee
   is zoomed in to single samples, and in a `standard` waveform space only: the fits of another
   space (stderiv, super-sampled) are not in the recording's own samples.
 - Navigate with the start / duration fields in the Parameters toolbar.
+- **The zoom stays while the trace pages through the recording.** `Ctrl`+wheel zooms toward the
+  cursor and `Ctrl`+drag pans; a pan that reaches the edge of the loaded stretch loads the next
+  one. The part of the view shown stays the same across that page, and across the scroll bar,
+  Next / Previous Spike or Collision, and a change of the start or duration. (Before 2026-12-30
+  every new stretch of data showed the whole view again.) A change of the view's layout -- the
+  channels shown, Show Labels, a resize -- still shows the whole.
 - **View → Traces → Next Spike** (`Ctrl+Shift+Right`) and **Previous Spike** (`Ctrl+Shift+Left`) scroll the trace to the next or previous spike of the selected clusters.
 - **View → Traces → Increase / Decrease Channel Amplitudes** (`Ctrl+Shift+I` / `Ctrl+Shift+D`) scale the selected channels.
 - **View → Traces → Show Labels** (`Ctrl+L`): display channel names on the trace view.

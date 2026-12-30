@@ -20,6 +20,7 @@
 #include "traceview.h"
 
 #include <QImage>
+#include <QJsonArray>
 #include <QJsonObject>
 #include <klustersshared/channelcolors.h>
 #include "input/bindingregistry.h"   // registerInput: the primary-press trigger (seam)
@@ -204,7 +205,9 @@ void TraceView::dataAvailable(Array<dataType>& newData,QObject* initiator){
     dataReady = true;
     refreshDetectedSpikes();
 
-    updateWindow();
+    // New data for the same layout (a page through the recording: a pan past the edge of what
+    // is loaded, the scroll bar, Next Spike) keep the zoom; updateWindow() alone shows the whole.
+    updateWindowKeepingZoom();
 
     //On the very first data arrival (initial load), fit the amplitude to the data: the historical
     //default gain is calibrated for a 0.4 mV theta LFP and leaves wide-band/spike traces clipped or
@@ -1021,6 +1024,7 @@ void TraceView::updateWindow(){
 
     //Set the window
     window = ZoomWindow(QRect(QPoint(abscissaMin,ordinateMin),QPoint(abscissaMax,ordinateMax)));
+    wholeWindow = static_cast<QRect>(window);
 
     if(columnDisplayChanged || groupsChanged){
         columnDisplayChanged = false;
@@ -2875,7 +2879,29 @@ bool TraceView::showCollisionFits = false;
 void TraceView::collisionFitsChanged()
 {
     refreshDetectedSpikes();
+    invalidate(REDRAW);                                        // the window is as it was: the zoom stays
+    update();
+}
+
+void TraceView::updateWindowKeepingZoom()
+{
+    const QRect before = static_cast<QRect>(window), whole = wholeWindow;
     updateWindow();
+    // The same whole (the same duration and layout): what was shown of it is shown again.
+    if (whole.isValid() && before != whole && static_cast<QRect>(window) == whole)
+        window.setVisible(static_cast<float>(before.left()), static_cast<float>(before.top()),
+                          static_cast<float>(before.right()), static_cast<float>(before.bottom()));
+}
+
+QJsonObject TraceView::zoomProbe(int zoomSteps)
+{
+    for (int i = 0; i < std::abs(zoomSteps); ++i) wheelZoomAtCursor(zoomSteps > 0, QPoint(width() / 2, height() / 2));
+    auto arr = [](const QRect& r) { return QJsonArray{ r.left(), r.top(), r.right(), r.bottom() }; };
+    QJsonObject o;
+    o.insert(QStringLiteral("shown"), arr(static_cast<QRect>(window)));
+    o.insert(QStringLiteral("whole"), arr(wholeWindow));
+    o.insert(QStringLiteral("zoomed"), static_cast<QRect>(window) != wholeWindow);
+    return o;
 }
 
 QColor TraceView::collisionFitColor() const
