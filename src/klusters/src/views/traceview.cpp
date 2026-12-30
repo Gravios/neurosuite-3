@@ -2962,9 +2962,24 @@ void TraceView::drawPartnersOnTrace(QPainter& painter, const QPolygon& trace, in
         pen.setCosmetic(true);
         pen.setDashPattern({4.0, 3.0});
         painter.setPen(pen);
+        // One pixel below the trace: the row's own spike, drawn solid along the same samples, stays
+        // visible in the gaps AND beside the dashes.
+        painter.save();
+        const QPointF down = onePixelDown(painter);
+        painter.translate(down);
         painter.drawPolyline(trace.mid(static_cast<int>(a - 1), static_cast<int>(b - a + 1)));
+        painter.restore();
     }
     painter.setPen(was);
+}
+
+QPointF TraceView::onePixelDown(const QPainter& painter)
+{
+    // The painter draws in the view's own coordinates: what one device pixel downwards is there.
+    bool ok = false;
+    const QTransform inv = painter.combinedTransform().inverted(&ok);
+    if (!ok) return QPointF(0, 0);
+    return inv.map(QPointF(0, 1)) - inv.map(QPointF(0, 0));
 }
 
 void TraceView::drawPartnerColumns(QPainter& painter, int limit, int basePosition, int X, int channelId, int nbSamplesToDraw, const QColor& traceColor)
@@ -2977,7 +2992,10 @@ void TraceView::drawPartnerColumns(QPainter& painter, int limit, int basePositio
         QPen pen(partnerColor(q, channelId, traceColor), std::max(1, was.width()));
         pen.setCosmetic(true);
         painter.setPen(pen);
+        painter.save();
+        painter.translate(onePixelDown(painter));                  // as in drawPartnersOnTrace
         drawSpanColumns(painter, limit, basePosition, X, channelId, nbSamplesToDraw, q.index, 2);
+        painter.restore();
     }
     painter.setPen(was);
 }

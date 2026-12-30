@@ -848,8 +848,9 @@ detector missed, for [Template Pursuit](#template-pursuit).
 
 **A collision row's partner is dashed.** A collision row holds two spikes: its own unit's and a
 partner's, which is no row of its own (the `.eap` names it by an offset from its row). The partner
-is drawn dashed over its own span: in its cluster's colour when that cluster is shown, else in
-the grey of the detected spikes. So it is not taken for a spike the detector missed. A partner
+is drawn dashed over its own span, one pixel below the trace so that the row's own spike shows
+beside it: in its cluster's colour when that cluster is shown, else in the grey of the detected
+spikes. So it is not taken for a spike the detector missed. A partner
 that is a row as well is drawn as that row.
 
 The partners are read from the stage's `.eap` itself (marks not yet saved included), so they show

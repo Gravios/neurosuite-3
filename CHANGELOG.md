@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-30 | [klusters: a partner is drawn one pixel below the trace](#2026-12-30--klusters-a-partner-is-drawn-one-pixel-below-the-trace) |
 | 2026-12-30 | [klusters: the collision displays read one table; Show Only Collisions reaches the trace view](#2026-12-30--klusters-the-collision-displays-read-one-table-show-only-collisions-reaches-the-trace-view) |
 | 2026-12-30 | [klusters: a collision-only display for the waveform and cluster views](#2026-12-30--klusters-a-collision-only-display-for-the-waveform-and-cluster-views) |
 | 2026-12-29 | [doc: the ndm_stripdat manual page had a link left as markdown](#2026-12-29--doc-the-ndmstripdat-manual-page-had-a-link-left-as-markdown) |
@@ -791,6 +792,19 @@ Each entry is folded — click **Details** to expand it. Newest first.
   Windows' *Update* runs `git submodule update --init` after `git pull`.
 - **Changed:** ruff and test_docs leave `external/` alone.
 - **Tests:** test_cli_lexicon (cli-lexicon 0.7.0 from the submodule: no error), test_docs, lint.sh.
+
+## 2026-12-30 — klusters: a partner is drawn one pixel below the trace
+
+<details><summary>Details</summary>
+
+A collision row's partner is drawn dashed along the same samples as the row's own spike, so its dashes lay on the row and hid
+it.  They are drawn one device pixel lower now (`TraceView::onePixelDown`, in `drawPartnersOnTrace` and in the column path
+`drawPartnerColumns`), whatever the zoom.  The fit line is where it was.
+
+Checked by eye on a planted collision at two zooms and with the trace tests (`test_trace_collision_partners.py`,
+`test_collisions_one_table.py`, `test_trace_detected_spikes.py`, `test_trace_zoom_kept.py`); no test measures the pixel.
+
+</details>
 
 ## 2026-12-30 — klusters: the collision displays read one table; Show Only Collisions reaches the trace view
 

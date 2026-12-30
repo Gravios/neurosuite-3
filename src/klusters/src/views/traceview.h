@@ -1112,6 +1112,9 @@ private:
     QColor collisionFitColor() const;
     /** The colour a partner is drawn in over a trace of colour @p trace. */
     QColor partnerColor(const ClustersProvider::Partner& p, int channelId, const QColor& trace) const;
+    /** One device pixel downwards, in the coordinates @p painter draws in: a partner's dashes are
+     *  drawn that far below the trace, so the row's own spike shows beside them. */
+    static QPointF onePixelDown(const QPainter& painter);
     /** Draws the partners over a full-rate @p trace of colour @p traceColor, and the fits when on. */
     void drawPartnersOnTrace(QPainter& painter, const QPolygon& trace, int channelId, const QColor& traceColor);
     /** The same over drawTrace's columns (every other column of a partner's span; no fits). */
