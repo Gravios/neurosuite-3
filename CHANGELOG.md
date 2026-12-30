@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-29 | [doc: the ndm_stripdat manual page had a link left as markdown](#2026-12-29--doc-the-ndmstripdat-manual-page-had-a-link-left-as-markdown) |
 | 2026-12-29 | [klusters: the trace view keeps its zoom when it pages through the recording](#2026-12-29--klusters-the-trace-view-keeps-its-zoom-when-it-pages-through-the-recording) |
 | 2026-12-29 | [klusters: the trace view shows the collision rows' partners](#2026-12-29--klusters-the-trace-view-shows-the-collision-rows-partners) |
 | 2026-12-29 | [klusters: option to fit collision rows only on open and on demand](#2026-12-29--klusters-option-to-fit-collision-rows-only-on-open-and-on-demand) |
@@ -788,6 +789,16 @@ Each entry is folded — click **Details** to expand it. Newest first.
   Windows' *Update* runs `git submodule update --init` after `git pull`.
 - **Changed:** ruff and test_docs leave `external/` alone.
 - **Tests:** test_cli_lexicon (cli-lexicon 0.7.0 from the submodule: no error), test_docs, lint.sh.
+
+## 2026-12-29 — doc: the ndm_stripdat manual page had a link left as markdown
+
+<details><summary>Details</summary>
+
+- `doc/ndmanager-plugins/commands/ndm_stripdat.md`: a link in the list under *The part of a spike below the filter* ran over two
+  lines, which the manual-page converter leaves as markdown in a list item, so `ndm_stripdat(1)` showed `[...](#...)` and
+  `test_manpages.py` failed.  The link is on one line now.  No program changed.
+
+</details>
 
 ## 2026-12-29 — klusters: the trace view keeps its zoom when it pages through the recording
 

@@ -186,9 +186,9 @@ recording, and in the LFP made from it. `lowPart: yes` (`knn` mode) subtracts it
   ([doi](https://doi.org/10.1152/jn.00642.2010)): a spike of limited length on
   a background of known spectrum.
 - Each spike loses the mean of this over its template's own neighbors (the
-  `knnK` nearest in time, itself left out, [collided ones held
-  out](#which-spikes-make-a-template)), times its fitted amplitude. An
-  accepted [partner](#near-synchronous-partners) loses its unit's.
+  `knnK` nearest in time, itself left out,
+  [collided ones held out](#which-spikes-make-a-template)), times its fitted
+  amplitude. An accepted [partner](#near-synchronous-partners) loses its unit's.
 - What is subtracted in the `.spk` window's band is the same as without it.
 - A spike taken out with its stored window (`stripRest`, a cluster with too
   few spikes, a group without a sort) has no template, so its low part stays.
