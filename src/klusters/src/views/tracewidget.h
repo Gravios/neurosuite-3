@@ -273,6 +273,9 @@ public Q_SLOTS:
   * @param show true if the labels have to be shown, false otherwise.
   */
     void showLabels(bool show){view.showHideLabels(show);}
+    /** The window shown: its start and its length, ms. */
+    long shownStartTime() const { return startTime; }
+    long shownTimeWindow() const { return timeWindow; }
 
     /**Displays the traces starting at the given time @p time in milliseconds and for the given duration @p duration.
   * The selection widgets are updated accordingly.

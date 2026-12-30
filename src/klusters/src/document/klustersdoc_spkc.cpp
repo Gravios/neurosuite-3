@@ -506,6 +506,8 @@ bool KlustersDoc::rebuildCollisionRows(CollisionRowsReport* report)
                     if (delta >= -4 && delta <= 4) ++d.deltas[delta + 4];
                     CollisionFit f{i, partners[k].classId, fits[k].tau};
                     f.shift = fits[k].shift; f.amp = fits[k].amp; f.cluster = t.cluster;
+                    f.partnerCluster = partners[k].classId >= 0 && partners[k].classId < static_cast<int>(home.size())
+                                           ? home[static_cast<std::size_t>(partners[k].classId)] : -1;
                     f.partner = templateFor(partners[k].classId, i);         // the cached one it was fitted with
                     d.fits.push_back(std::move(f));
                 }
@@ -931,6 +933,48 @@ bool KlustersDoc::collisionFitOnDemand() const
 {
     return clusteringData && lastCollisionReport.eapFound && configuration().getCorrectCollisionRows()
         && configuration().getFitCollisionRowsOnDemand();
+}
+
+bool KlustersDoc::collisionFitDrawable() const
+{
+    if (!clusteringData || supersampleFactor() != 1) return false;
+    const QString m = activeFeatureMethod();
+    return m == QLatin1String("standard") || (m.startsWith(QLatin1String("standard_")) && !m.contains(QLatin1String("_D")));
+}
+
+std::vector<KlustersDoc::CollisionPartnerMark> KlustersDoc::collisionPartnersBetween(qint64 start, qint64 end, bool withFit) const
+{
+    std::vector<CollisionPartnerMark> out;
+    if (!clusteringData || collisionFits.empty() || !configuration().getCorrectCollisionRows()) return out;
+    const int nSamp = clusteringData->nbSamplesPerWaveform(), nChan = clusteringData->nbOfChannels();
+    const bool fit = withFit && collisionFitDrawable();
+    std::vector<float> moved;
+    for (const CollisionFit& f : collisionFits) {
+        const qint64 t = f.time + f.tau;
+        if (t < start || t > end) continue;
+        CollisionPartnerMark m;
+        m.time = t; m.rowTime = f.time; m.rowCluster = f.cluster; m.partnerCluster = f.partnerCluster;
+        if (fit && f.partner && f.partner->size() == static_cast<std::size_t>(nSamp) * nChan) {
+            neurosuite::decollide_fit::shifted(f.partner->data(), nSamp, nChan, f.shift, moved);
+            const float a = static_cast<float>(f.amp);
+            m.part.resize(moved.size());
+            for (std::size_t i = 0; i < moved.size(); ++i) m.part[i] = a * moved[i];
+            m.nSamp = nSamp; m.nChan = nChan; m.peak = clusteringData->peakSampleIndex() - 1;
+        }
+        out.push_back(std::move(m));
+    }
+    std::sort(out.begin(), out.end(), [](const CollisionPartnerMark& a, const CollisionPartnerMark& b) { return a.time < b.time; });
+    return out;
+}
+
+qint64 KlustersDoc::nextCollisionTime(qint64 from, bool forward, const QList<int>& clusters) const
+{
+    qint64 best = -1;
+    for (const CollisionFit& f : collisionFits) {
+        if (!clusters.isEmpty() && !clusters.contains(f.cluster) && !clusters.contains(f.partnerCluster)) continue;
+        if (forward ? (f.time > from && (best < 0 || f.time < best)) : (f.time < from && f.time > best)) best = f.time;
+    }
+    return best;
 }
 
 bool KlustersDoc::collisionRowsBehindTimes() const

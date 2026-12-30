@@ -23,6 +23,7 @@
 #include "clustercolor.h"
 // application specific includes
 #include "klusters.h"
+#include "tracewidget.h"
 #include "reservedclusters.h"
 #include "clusterlabel.h"
 
@@ -222,6 +223,11 @@ KlustersApp::KlustersApp()
         collisionRowsQuietTicks = quiet ? collisionRowsQuietTicks + 1 : 0;
         if (quiet && collisionRowsQuietTicks >= 3 && doc->collisionRowsOutdated())
             doc->refreshCollisionRows();
+        // The trace views draw the collision rows' partners: anew after the rows were fitted again.
+        if (doc && doc->collisionRowsBuildCount() != traceCollisionBuildsSeen) {
+            traceCollisionBuildsSeen = doc->collisionRowsBuildCount();
+            for (TraceView* t : findChildren<TraceView*>()) t->collisionFitsChanged();
+        }
         // Fitted on demand: say once, when the first edit leaves the last fit behind, where the fit is.
         const bool deferred = doc && doc->collisionRowsDeferred();
         if (deferred && !collisionRowsDeferredSaid && quiet)
@@ -700,6 +706,14 @@ void KlustersApp::createMenus()
 
 
     showHideLabels = addCommand(nullptr, "trace.showLabels");
+    mNextCollision = addCommand(nullptr, "trace.nextCollision");
+    mPreviousCollision = addCommand(nullptr, "trace.previousCollision");
+    mShowCollisionFits = addCommand(nullptr, "trace.showCollisionFits");
+    // Enabled with the other trace commands: when the active display has a trace view.
+    for (QAction* a : { mNextCollision, mPreviousCollision, mShowCollisionFits }) a->setEnabled(showHideLabels->isEnabled());
+    connect(showHideLabels, &QAction::enabledChanged, this, [this](bool on) {
+        for (QAction* a : { mNextCollision, mPreviousCollision, mShowCollisionFits }) a->setEnabled(on);
+    });
 
     //Displays menu
     QMenu *displayMenu = menuBar()->addMenu(tr("&Displays"));
@@ -823,7 +837,8 @@ void KlustersApp::createMenus()
     fill(correlationsMenu, { scaleByMax, scaleByShouler, noScale, nullptr, shoulderLine, nullptr,
                              mIncreaseAmplitudeCorrelation, mDecreaseAmplitudeCorrelation });
     fill(traceMenu, { mIncreaseChannelAmplitudes, mDecreaseChannelAmplitudes, nullptr,
-                      mNextSpike, mPreviousSpike, nullptr, showHideLabels });
+                      mNextSpike, mPreviousSpike, mNextCollision, mPreviousCollision, nullptr,
+                      mShowCollisionFits, showHideLabels });
     fill(toolbarsMenu, { viewMainToolBar, viewActionBar, viewToolBar, viewParameterBar, viewClusterInfo, mViewStatusBar });
     fill(viewMenu, { mShowReservedClusters, nullptr, mShowChildPalette, mFollowSelectionInMatrices, mShowTemplatePalette, nullptr,
                      mChunkMode, mPrevChunk, mNextChunk, nullptr, mNextFeatureSpace, mPreviousFeatureSpace, mLocalPcaSpace,
@@ -8586,6 +8601,41 @@ void KlustersApp::slotShowNextCluster(){
         KlustersView* view = activeView();
         view->showNextCluster();
     }
+}
+
+void KlustersApp::slotShowNextCollision(){ showCollision(true); }
+void KlustersApp::slotShowPreviousCollision(){ showCollision(false); }
+
+void KlustersApp::showCollision(bool forward)
+{
+    if (!doc || doesActiveDisplayContainProcessWidget()) return;
+    KlustersView* view = activeView();
+    TraceWidget* tw = nullptr;
+    if (view) for (TraceWidget* t : view->findChildren<TraceWidget*>()) { tw = t; break; }
+    if (!tw) { slotStatusMsg(tr("Collisions: the active display has no trace view.")); return; }
+    const double rate = doc->getSamplingRate();
+    const long start = tw->shownStartTime(), span = tw->shownTimeWindow();
+    // From the middle of the window, past the collision it may be centred on (1 ms: the start is in ms).
+    const qint64 centre = static_cast<qint64>((start + span / 2.0) * rate / 1000.0);
+    const qint64 margin = static_cast<qint64>(rate / 1000.0) + 1;
+    const QList<int> clusters = view->clusters();
+    const qint64 t = doc->nextCollisionTime(forward ? centre + margin : centre - margin, forward, clusters);
+    if (t < 0) {
+        slotStatusMsg(forward ? tr("No later collision row of the shown clusters (collision rows fitted: %1).").arg(doc->collisionRowsLastReport().corrected)
+                              : tr("No earlier collision row of the shown clusters (collision rows fitted: %1).").arg(doc->collisionRowsLastReport().corrected));
+        return;
+    }
+    const long ms = static_cast<long>(t * 1000.0 / rate);
+    tw->moveToTime(std::max(0L, ms - span / 2));
+    slotStatusMsg(tr("Collision row at %1 s.").arg(t / rate, 0, 'f', 4));
+}
+
+void KlustersApp::slotShowCollisionFits()
+{
+    TraceView::setShowCollisionFits(mShowCollisionFits->isChecked());
+    if (mShowCollisionFits->isChecked() && doc && !doc->collisionFitDrawable())
+        slotStatusMsg(tr("Collision fits are drawn in a standard waveform space only: this space's fits are not in the recording's own samples."));
+    for (TraceView* t : findChildren<TraceView*>()) t->collisionFitsChanged();
 }
 
 void KlustersApp::slotShowPreviousCluster(){

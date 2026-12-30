@@ -93,6 +93,15 @@ std::vector<long> ClustersProvider::allSpikeIndices(long startTime, long endTime
     return out;
 }
 
+std::vector<ClustersProvider::Partner> ClustersProvider::collisionPartners(long startTime, long endTime, long startTimeInRecordingUnits, bool withFit){
+    if (!partnerSource) return {};
+    const dataType start = startTimeInRecordingUnits != 0 ? startTimeInRecordingUnits
+                                                          : static_cast<dataType>(startTime * samplingRate / 1000.0);
+    const dataType end = std::min(static_cast<dataType>(endTime * samplingRate / 1000.0), fileMaxTime);
+    if (start > fileMaxTime) return {};
+    return partnerSource(start, end, withFit);
+}
+
 void ClustersProvider::retrieveData(long startTime,long endTime,QObject* initiator,long startTimeInRecordingUnits){
     syncWithFeatureSpace();
     SortableTable data;

@@ -1039,6 +1039,13 @@ public:
 
     /**Retrieves the previous cluster.*/
     void slotShowPreviousCluster();
+    /** View > Traces > Next / Previous Collision: the trace is centred on the nearest collision
+     *  row after / before the one in the middle of the window, in which a shown cluster is the
+     *  row's unit or the partner's. */
+    void slotShowNextCollision();
+    void slotShowPreviousCollision();
+    /** View > Traces > Show Collision Fits (TraceView::setShowCollisionFits, every trace view). */
+    void slotShowCollisionFits();
 
     /**Updates, if needed, the browsing possibility of the traceView.*/
     void slotSpikesDeleted();
@@ -1839,6 +1846,11 @@ private:
     QAction *mDecreaseChannelAmplitudes;
     QAction *mNextSpike;
     QAction *mPreviousSpike;
+    QAction *mNextCollision = nullptr;       ///< View > Traces > Next Collision
+    QAction *mPreviousCollision = nullptr;   ///< View > Traces > Previous Collision
+    QAction *mShowCollisionFits = nullptr;   ///< View > Traces > Show Collision Fits
+    void showCollision(bool forward);
+    int traceCollisionBuildsSeen = -1;       ///< the collision-row rebuild the trace views were last drawn for
     QAction *mPrintAction;
     QAction *mImmediateSelection;
     QAction *mDelaySelection;

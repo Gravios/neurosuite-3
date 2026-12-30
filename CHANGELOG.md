@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-29 | [klusters: the trace view shows the collision rows' partners](#2026-12-29--klusters-the-trace-view-shows-the-collision-rows-partners) |
 | 2026-12-29 | [klusters: option to fit collision rows only on open and on demand](#2026-12-29--klusters-option-to-fit-collision-rows-only-on-open-and-on-demand) |
 | 2026-12-29 | [klusters: a batch realign keeps the partners' fit too](#2026-12-29--klusters-a-batch-realign-keeps-the-partners-fit-too) |
 | 2026-12-29 | [ndmanager: the two-round preset with the energy-band sort uses cluster-gates](#2026-12-29--ndmanager-the-two-round-preset-with-the-energy-band-sort-uses-cluster-gates) |
@@ -786,6 +787,36 @@ Each entry is folded — click **Details** to expand it. Newest first.
   Windows' *Update* runs `git submodule update --init` after `git pull`.
 - **Changed:** ruff and test_docs leave `external/` alone.
 - **Tests:** test_cli_lexicon (cli-lexicon 0.7.0 from the submodule: no error), test_docs, lint.sh.
+
+## 2026-12-29 — klusters: the trace view shows the collision rows' partners
+
+- **The trace view draws a collision row's partner.** A collision row holds two spikes; the partner is no row of
+  its own (the `.eap` names it by an offset from its row), so the trace view drew it in the trace's own colour,
+  like a spike the detector missed. It is now drawn dashed over its own span, at the row's time plus the fitted
+  offset: in its cluster's colour when that cluster is shown, else in the grey of the detected spikes. A
+  partner that is a row as well (another row within 2 samples) is drawn as that row. Zoomed out, every other
+  column of the span is drawn.
+- **View → Traces → Show Collision Fits** (off by default, one setting for every trace view): over each
+  collision row, the trace with what the fit takes out of the row subtracted -- the partner's template at its
+  fitted size and shift -- in white (black on a light background), from the first to the last sample it
+  changes. Drawn when the trace is zoomed in to single samples and in a `standard` waveform space only; in
+  another space the status bar says so.
+- **View → Traces → Next Collision** (`Ctrl+Shift+Down`) and **Previous Collision** (`Ctrl+Shift+Up`): the
+  trace is centred on the next or previous collision row in which a shown cluster is the row's unit or the
+  partner's; any cluster when none is shown.
+- The partners are those of the last fit of the collision rows, moved with their rows since; the trace views
+  take them anew after every fit. A fit now records the cluster its partner's class was
+  (`CollisionFit::partnerCluster`). With the rows fitted on demand (ns-0525) that cluster and the fit are of
+  the last fit.
+- Code: `KlustersDoc::collisionPartnersBetween`, `nextCollisionTime`, `collisionFitDrawable`;
+  `ClustersProvider::setPartnerSource` / `collisionPartners`; `TraceView::drawPartnersOnTrace`,
+  `drawPartnerColumns`, `collisionPartnerProbe`.
+- **Tests:** test_trace_collision_partners.py on the built binary: past the row's own span the partner is
+  drawn in the grey, and in cluster 3's colour once cluster 3 is shown; the fit appears with the option and
+  goes with it; Next and Previous Collision centre the window on marked rows. Negative controls: without the
+  marks the view has no partner, that sample has the trace's own colour and Next Collision does not move the
+  window; the same place after a row that is no collision holds no partner. The trace probe of the self-test
+  can save the view's picture (`saveTo`).
 
 ## 2026-12-29 — klusters: option to fit collision rows only on open and on demand
 

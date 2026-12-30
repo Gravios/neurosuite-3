@@ -111,6 +111,7 @@
  *        {"close": true}                 File > Close (its question answered by "answerNo" / "answerYes" or the default)
  *        {"templatePursuit": {...}}      Template Pursuit from a sample, without dialogs ("apply": added)
  *        {"tracePress": {...}}           a real press in the trace view ("dialogs": what it opened)
+ *        {"traceCollision": "next"}      View > Traces > Next / Previous Collision, Show Collision Fits
  *        {"traceProbe": {...}}           the trace view's pixels at samples: detected grey, trace colour
  *        {"open": "<path.clu>"}          File > Open, with no document open
  *        {"guiState": {...}}             arrange displays ("newDisplay", "addView", "dims", "label",
@@ -752,11 +753,42 @@ bool KlustersApp::selfTestRunStep(const QJsonObject& step, QJsonObject& result)
         for (const QJsonValue& v : o.value(QStringLiteral("samples")).toArray()) {
             const int x = tv->viewportXOfSample(static_cast<long>(v.toDouble()));
             QJsonObject p = x >= 0 ? tv->detectedSpikeProbe(x, o.value(QStringLiteral("channel")).toInt(0)) : QJsonObject();
+            // the collision rows' partners there (TraceView::collisionPartnerProbe)
+            p.insert(QStringLiteral("partner"), tv->collisionPartnerProbe(static_cast<long>(v.toDouble()), x, o.value(QStringLiteral("channel")).toInt(0)));
             p.insert(QStringLiteral("sample"), v.toDouble());
             p.insert(QStringLiteral("x"), x);
             probes.append(p);
         }
         result.insert(QStringLiteral("probes"), probes);
+        if (o.contains(QStringLiteral("saveTo")))                 // "saveTo": a path the trace view's picture is written to
+            result.insert(QStringLiteral("saved"), tv->grab().save(o.value(QStringLiteral("saveTo")).toString()));
+        for (TraceWidget* tw : activeView()->findChildren<TraceWidget*>()) {
+            result.insert(QStringLiteral("startMs"), static_cast<double>(tw->shownStartTime()));
+            result.insert(QStringLiteral("windowMs"), static_cast<double>(tw->shownTimeWindow()));
+            break;
+        }
+        return true;
+    }
+    if (step.contains(QStringLiteral("traceCollision"))) {
+        // {"traceCollision": "next" | "previous" | "fits" | "nofits"}: View > Traces > Next / Previous
+        // Collision, or Show Collision Fits on / off, through their commands; then the window shown.
+        const QString what = step.value(QStringLiteral("traceCollision")).toString();
+        if (what == QLatin1String("next")) mNextCollision->trigger();
+        else if (what == QLatin1String("previous")) mPreviousCollision->trigger();
+        else if (what == QLatin1String("fits") || what == QLatin1String("nofits")) {
+            if (mShowCollisionFits->isChecked() != (what == QLatin1String("fits"))) mShowCollisionFits->trigger();
+        } else { result.insert(QStringLiteral("error"), QStringLiteral("traceCollision: next, previous, fits or nofits")); return false; }
+        QElapsedTimer t; t.start();
+        while (t.elapsed() < 800) { QApplication::processEvents(QEventLoop::AllEvents, 50); QThread::msleep(10); }
+        result.insert(QStringLiteral("enabled"), mNextCollision->isEnabled());
+        result.insert(QStringLiteral("fitsShown"), TraceView::collisionFitsShown());
+        result.insert(QStringLiteral("drawable"), doc && doc->collisionFitDrawable());
+        if (KlustersView* v = activeView())
+            for (TraceWidget* tw : v->findChildren<TraceWidget*>()) {
+                result.insert(QStringLiteral("startMs"), static_cast<double>(tw->shownStartTime()));
+                result.insert(QStringLiteral("windowMs"), static_cast<double>(tw->shownTimeWindow()));
+                break;
+            }
         return true;
     }
     if (step.contains(QStringLiteral("tracePress"))) {

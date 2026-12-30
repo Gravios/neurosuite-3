@@ -846,6 +846,23 @@ a dark background, lighter on a light one. A shown cluster's spikes are drawn in
 top, as before. So a spike that keeps the trace's own colour is one no row holds: a spike the
 detector missed, for [Template Pursuit](#template-pursuit).
 
+**A collision row's partner is dashed.** A collision row holds two spikes: its own unit's and a
+partner's, which is no row of its own (the `.eap` names it by an offset from its row). The partner
+is drawn dashed over its own span, at the row's time plus the fitted offset: in its cluster's
+colour when that cluster is shown, else in the grey of the detected spikes. So it is not taken for
+a spike the detector missed. A partner that is a row as well is drawn as that row. The partners
+are those of the last fit of the collision rows (see *Collision rows*); they need
+*Preferences > Cluster view > Subtract the partner from collision rows*.
+
+- **View → Traces → Next Collision** (`Ctrl+Shift+Down`) and **Previous Collision**
+  (`Ctrl+Shift+Up`) centre the trace on the next or previous collision row in which a shown
+  cluster is the row's unit or the partner's (any cluster when none is shown).
+- **View → Traces → Show Collision Fits**: over each collision row, the trace with what the fit
+  takes out of the row subtracted -- the partner at its fitted size and place -- in white (black on
+  a light background), from the first to the last sample it changes. What is left is the row's own
+  spike as fitted, so the picture shows whether the row was divided rightly. Drawn when the trace
+  is zoomed in to single samples, and in a `standard` waveform space only: the fits of another
+  space (stderiv, super-sampled) are not in the recording's own samples.
 - Navigate with the start / duration fields in the Parameters toolbar.
 - **View → Traces → Next Spike** (`Ctrl+Shift+Right`) and **Previous Spike** (`Ctrl+Shift+Left`) scroll the trace to the next or previous spike of the selected clusters.
 - **View → Traces → Increase / Decrease Channel Amplitudes** (`Ctrl+Shift+I` / `Ctrl+Shift+D`) scale the selected channels.

@@ -748,6 +748,18 @@ void KlustersDoc::createProviders(){
     spikeGroupsChannels.insert(0,trashGroup);
 
     clustersProvider = new ClustersProvider(docUrl,samplingRate,samplingRate,*clusteringData,tracesProvider->getTotalNbSamples());
+    // The trace view draws the collision rows' partners too: the provider asks the document.
+    clustersProvider->setPartnerSource([this](dataType start, dataType end, bool withFit) {
+        std::vector<ClustersProvider::Partner> out;
+        for (CollisionPartnerMark& m : collisionPartnersBetween(start, end, withFit)) {
+            ClustersProvider::Partner p;
+            p.index = static_cast<long>(m.time - start); p.rowIndex = static_cast<long>(m.rowTime - start);
+            p.cluster = m.partnerCluster; p.rowCluster = m.rowCluster;
+            p.part = std::move(m.part); p.nSamp = m.nSamp; p.nChan = m.nChan; p.peak = m.peak;
+            out.push_back(std::move(p));
+        }
+        return out;
+    }, currentChannels);
 
     //The current cluster file contains the data for the unique display group.
     QList<int> list;

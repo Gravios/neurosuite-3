@@ -29,6 +29,7 @@
 
 #include <QList>
 
+#include <functional>
 #include <vector>
 
 
@@ -94,6 +95,25 @@ public:
      *  what the trace view draws as detected (TraceView::refreshDetectedSpikes). */
     std::vector<long> allSpikeIndices(long startTime, long endTime, long startTimeInRecordingUnits);
 
+    /** A collision row's partner for the trace view: the second spike of a row, no row of its own. */
+    struct Partner {
+        long index = 0;          ///< the partner's peak, as an index from the window's start
+        long rowIndex = 0;       ///< its row's time, the same way
+        int  cluster = -1;       ///< the partner's cluster (-1: not known)
+        int  rowCluster = 0;     ///< the row's cluster
+        /** What the fit takes out of the row, in the row's window (sample-major, nSamp x nChan,
+         *  the row's time at sample peak), in the order of recordChannels(); empty when not asked
+         *  for or not drawable. */
+        std::vector<float> part;
+        int nSamp = 0, nChan = 0, peak = 0;
+    };
+    using PartnerSource = std::function<std::vector<Partner>(dataType start, dataType end, bool withFit)>;
+    /** Who knows the partners (the document), and the group's channels in the order of a record. */
+    void setPartnerSource(PartnerSource source, const QList<int>& channels) { partnerSource = std::move(source); channels_ = channels; }
+    /** The partners whose peak is in the window, by time; none without a source. */
+    std::vector<Partner> collisionPartners(long startTime, long endTime, long startTimeInRecordingUnits, bool withFit);
+    const QList<int>& recordChannels() const { return channels_; }
+
 
     /**Returns the name of the provider which is the cluster file number.
   * @return provider'name.
@@ -156,6 +176,9 @@ private:
 
     /** Takes the column count and the last time from the feature space shown now. */
     void syncWithFeatureSpace();
+
+    PartnerSource partnerSource;     // the collision rows' partners (the document)
+    QList<int> channels_;            // the group's channels, in the order of a record
 
     /**The start time in recording units for the previously requested data.*/
     long previousStartTime;

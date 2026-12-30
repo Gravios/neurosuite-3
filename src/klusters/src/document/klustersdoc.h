@@ -2190,6 +2190,29 @@ public:
      *  followed or the clustering was edited: the partners are subtracted as last fitted.  The
      *  Save then leaves the partners' own spikes (.spkr, .fetr) for the Save after the next fit. */
     bool collisionRowsDeferred() const;
+    /** A collision row's partner as the trace view draws it: the second spike a row holds, which is
+     *  no row of its own (the .eap names it by an offset from its row). */
+    struct CollisionPartnerMark {
+        qint64 time = 0;             ///< the partner's peak, recording samples: the row's time + the fitted offset
+        qint64 rowTime = 0;          ///< the row it lies in
+        int    rowCluster = 0;       ///< the row's cluster, at the fit
+        int    partnerCluster = -1;  ///< the partner's cluster, at the fit (-1: not known)
+        /** With @c withFit and a space the trace can be compared with: what the fit takes out of
+         *  the row -- the partner's template at its fitted size and shift, in the row's window
+         *  (sample-major, @c nSamp x @c nChan, the row's time at sample @c peak).  Else empty. */
+        std::vector<float> part;
+        int nSamp = 0, nChan = 0, peak = 0;
+    };
+    /** The partners of the fitted collision rows whose own peak is between @p start and @p end
+     *  (recording samples, inclusive), by time.  From the last fit, moved with the rows since. */
+    std::vector<CollisionPartnerMark> collisionPartnersBetween(qint64 start, qint64 end, bool withFit) const;
+    /** True when what a fit takes out of a row can be drawn on the trace: the space shown holds
+     *  the recording's own samples (a `standard` space, not super-sampled, not lagged). */
+    bool collisionFitDrawable() const;
+    /** The time of the nearest fitted collision row after (@p forward) or before @p from in which
+     *  one of @p clusters is the row's unit or the partner's; any cluster when the list is empty.
+     *  -1 when there is none. */
+    qint64 nextCollisionTime(qint64 from, bool forward, const QList<int>& clusters) const;
     /** True when a fitted row is no longer at the time it was fitted or last followed at: something
      *  moved it without collisionRowsMoved().  The offsets a Save without a fit would write for it
      *  are of the old time, so the Save fits first.  Never true after a rebuild or a follow. */
@@ -3982,6 +4005,7 @@ private:
         qint64 row; int classId; int tau;
         qint64 time = 0; double shift = 0.0; double amp = 0.0; int cluster = 0;
         std::shared_ptr<const std::vector<float>> partner;
+        int partnerCluster = -1;                     // the cluster the partner's class was, at the fit
     };
     bool   collisionRowsFollowedFlag = false;        // a move was followed since the last rebuild: Save fits again
     qint64 collisionRowsFollowedCount = 0;           // rows corrected again without a fit, this session

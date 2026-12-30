@@ -45,7 +45,7 @@
 // forward declaration of the Neuroscope classes
 class ChannelColors;
 class ItemColors;
-class ClustersProvider;
+#include "clustersprovider.h"
 class EventsProvider;
 namespace input { class BindingRegistry; }   // registerInput (input-remapping plan)
 
@@ -150,6 +150,18 @@ public:
      *  detected spikes' grey for channel @p channelId's trace colour, how many the trace's own colour
      *  (as drawn, grey-scaled), and the detected spikes in the window. */
     QJsonObject detectedSpikeProbe(int x, int channelId);
+    /** View > Traces > Show Collision Fits: one setting for every trace view; a view shows it at
+     *  its next collisionFitsChanged() or redraw of a new window. */
+    static void setShowCollisionFits(bool show) { showCollisionFits = show; }
+    static bool collisionFitsShown() { return showCollisionFits; }
+    /** Takes the partners (and their fits) anew and draws again: after the setting changed, or
+     *  the collision rows were fitted again. */
+    void collisionFitsChanged();
+    /** Self-test probe: the partners in the window ("partners", "fits" of them with a fit to
+     *  draw), and for the partner whose span holds @p recordingSample on @p channelId: its
+     *  cluster, its offset from its row, the colour it is drawn in, the pixels of that colour and
+     *  of the fit's colour ("foreground") within 3 columns of @p x. */
+    QJsonObject collisionPartnerProbe(long recordingSample, int x, int channelId);
 
     /**
   * Updates the list of channels shown with @p channelsToShow.
@@ -1071,6 +1083,25 @@ private:
      *  trace's own colour and stand out.  The shown clusters' spikes are drawn in their colour on
      *  top, as before. */
     QHash<QString, std::vector<long>> detectedSpikes;
+    /** The collision rows' partners in the window, per cluster file: a second spike a row holds
+     *  that is no row itself.  Drawn dashed over its own span -- in its cluster's colour when that
+     *  cluster is shown, else in the detected spikes' grey -- so that it is not taken for a spike
+     *  the detector missed.  A partner that is a row of its own is left out (it is drawn as one). */
+    QHash<QString, std::vector<ClustersProvider::Partner>> collisionPartners;
+    /** View > Traces > Show Collision Fits: over each partner's row, the trace with what the fit
+     *  takes out of the row subtracted (the row's own spike as fitted), in collisionFitColor(). */
+    static bool showCollisionFits;
+    /** The colour of a fit: white on a dark background, black on a light one. */
+    QColor collisionFitColor() const;
+    /** The colour a partner is drawn in over a trace of colour @p trace. */
+    QColor partnerColor(const ClustersProvider::Partner& p, int channelId, const QColor& trace) const;
+    /** Draws the partners over a full-rate @p trace of colour @p traceColor, and the fits when on. */
+    void drawPartnersOnTrace(QPainter& painter, const QPolygon& trace, int channelId, const QColor& traceColor);
+    /** The same over drawTrace's columns (every other column of a partner's span; no fits). */
+    void drawPartnerColumns(QPainter& painter, int limit, int basePosition, int X, int channelId, int nbSamplesToDraw, const QColor& traceColor);
+    /** One span of drawTrace's columns, index - before .. index + after, with the painter's pen;
+     *  @p stride 2 draws every other column. */
+    void drawSpanColumns(QPainter& painter, int limit, int basePosition, int X, int channelId, int nbSamplesToDraw, long index, int stride);
     /** Takes the detected spikes of the window from the cluster providers. */
     void refreshDetectedSpikes();
     /** The grey a detected spike is drawn in over a trace of colour @p trace: half way to the
