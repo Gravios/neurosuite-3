@@ -69,7 +69,7 @@ QList<CommandSpec> KlustersApp::commandTable()
     // ── View ──────────────────────────────────────────────────────────────────────────────
     // Of every cluster only its collision rows, in the waveform and the cluster views.  Unbound.
     t << CommandSpec("view.onlyCollisions", "View", tr("Show Only &Collisions"), ON(triggered, slotShowOnlyCollisions))
-            .toolTip(tr("In the waveform and the cluster views, show of every cluster only its collision rows:\n"
+            .toolTip(tr("In the waveform, cluster and trace views, show of every cluster only its collision rows:\n"
                      "the spikes that hold a second one (two classes in the stage's .eap, marks not yet saved\n"
                      "included).  The mean and the spread drawn are theirs, and a region drawn in the cluster\n"
                      "view takes only them.  Counts, templates, correlograms and the tools still use every spike.")).checkable();

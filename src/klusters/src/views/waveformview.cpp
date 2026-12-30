@@ -1262,7 +1262,10 @@ void WaveformView::drawClusterIds(QPainter& painter){
         painter.setPen(clusterColor);
 
         const long nSpk = static_cast<long>(clusteringData.nbOfSpikes(static_cast<dataType>(cid)));
-        const QString label = QString("%1 (%2)").arg(clusterLabel(cid)).arg(nSpk);
+        // Show Only Collisions: how many of the cluster's spikes the view is drawn from.
+        const QString label = clusteringData.shownRows()
+            ? QString("%1 (%2 / %3)").arg(clusterLabel(cid)).arg(static_cast<long>(clusteringData.nbOfShownSpikes(static_cast<dataType>(cid)))).arg(nSpk)
+            : QString("%1 (%2)").arg(clusterLabel(cid)).arg(nSpk);
 
         painter.drawText(worldToViewport(X,-Y).x() + 8,
                          worldToViewport(X,-Y).y(),

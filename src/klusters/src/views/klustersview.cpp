@@ -537,6 +537,8 @@ void KlustersView::shownRowsChanged()
 {
     for (ViewWidget* w : getViewList())
         if (ClusterView* cv = qobject_cast<ClusterView*>(w)) cv->shownRowsChanged();
+    // The trace view colours a cluster's spikes: it asks for them again.
+    for (TraceWidget* t : findChildren<TraceWidget*>()) t->updateClusterData(true);
 }
 
 void KlustersView::stopAllViewThreads()

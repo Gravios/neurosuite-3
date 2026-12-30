@@ -1821,6 +1821,10 @@ private:
     QAction *mRemoveDuplicateSpikes = nullptr;  ///< Clusters > Remove Duplicate Spikes
     QAction *mResidualWaveforms    = nullptr;   ///< Waveforms > Residual of Collision Rows (checkable)
     QAction *mOnlyCollisions       = nullptr;   ///< View > Show Only Collisions (checkable)
+    QLabel  *onlyCollisionsNote    = nullptr;   ///< status bar, while it is on: how many rows are shown
+    int      collisionTableSeen    = 0;         ///< KlustersDoc::collisionTableGeneration() the trace views were drawn for
+    /** Shows, hides and words the status bar's note for View > Show Only Collisions. */
+    void syncOnlyCollisionsNote();
     QAction *mCollisionRowsToChild = nullptr;   ///< Clusters > Collision Rows to a Child
     QAction *mRemoveCollisionMarks = nullptr;   ///< Clusters > Remove Collision Marks
     QAction *mRemoveUnconfirmedMarks = nullptr; ///< Clusters > Remove Collision Marks Not in Every Space

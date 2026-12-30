@@ -1768,6 +1768,19 @@ public:
     * reload.*/
     void setShownRows(std::shared_ptr<const std::vector<char>> rows);
     std::shared_ptr<const std::vector<char>> shownRows() const;
+    /**How many spikes of @p clusterId the views show: all of them without setShownRows().*/
+    dataType nbOfShownSpikes(dataType clusterId){
+        if(!shownRows()) return nbOfSpikes(clusterId);
+        dataType n = 0;
+        for(Iterator it = shownIterator(clusterId); it.hasNext(); it.next()) ++n;
+        return n;
+    }
+    /**Whether the 1-based feature row @p featuresRowIndex is in @p shown (null: every row is).*/
+    static bool rowShownIn(const std::shared_ptr<const std::vector<char>>& shown, dataType featuresRowIndex){
+        if(!shown) return true;
+        const std::size_t r0 = static_cast<std::size_t>(featuresRowIndex) - 1;
+        return featuresRowIndex >= 1 && r0 < shown->size() && (*shown)[r0];
+    }
     /**Takes the rows that are not shown out of @p positions (one row of 1-based feature rows,
     * as spikePositions() fills it).  Nothing is done without setShownRows().*/
     void keepShownRows(SortableTable& positions) const;

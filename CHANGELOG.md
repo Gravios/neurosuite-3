@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-30 | [klusters: the collision displays read one table; Show Only Collisions reaches the trace view](#2026-12-30--klusters-the-collision-displays-read-one-table-show-only-collisions-reaches-the-trace-view) |
 | 2026-12-30 | [klusters: a collision-only display for the waveform and cluster views](#2026-12-30--klusters-a-collision-only-display-for-the-waveform-and-cluster-views) |
 | 2026-12-29 | [doc: the ndm_stripdat manual page had a link left as markdown](#2026-12-29--doc-the-ndmstripdat-manual-page-had-a-link-left-as-markdown) |
 | 2026-12-29 | [klusters: the trace view keeps its zoom when it pages through the recording](#2026-12-29--klusters-the-trace-view-keeps-its-zoom-when-it-pages-through-the-recording) |
@@ -790,6 +791,37 @@ Each entry is folded — click **Details** to expand it. Newest first.
   Windows' *Update* runs `git submodule update --init` after `git pull`.
 - **Changed:** ruff and test_docs leave `external/` alone.
 - **Tests:** test_cli_lexicon (cli-lexicon 0.7.0 from the submodule: no error), test_docs, lint.sh.
+
+## 2026-12-30 — klusters: the collision displays read one table; Show Only Collisions reaches the trace view
+
+<details><summary>Details</summary>
+
+Reported: the trace view's collision display and **View → Show Only Collisions** did not behave as expected.  The two did not
+agree on what a collision is: Show Only Collisions read the stage's `.eap`, the trace view only the rows Klusters had fitted.
+
+- **The trace view's partners come from the `.eap`.**  `KlustersDoc::collisionPartnersBetween` and `nextCollisionTime` returned
+  nothing with *Subtract the partner from collision rows* off, or with nothing fitted.  They now read the collision table
+  itself (`KlustersDoc::eapRows`: per row its only class, and for the rows with two or more their classes and offsets; built on
+  first use, forgotten when a mark is made or taken out, at a save and with another session).  A fitted row puts its partner
+  where the fit found it and carries the fit line; any other, at the offset the table holds.  The partner's cluster is the one
+  holding most of its class's single-class rows now (`eapHomes`, kept until the next edit); the row's own class is picked by
+  `df::splitRow`'s rule.
+- **Show Only Collisions reaches the trace view.**  `ClustersProvider` passes over the rows that are not shown, in the window
+  it hands the view and in Next / Previous Spike: such a spike is drawn in the grey of the detected spikes.  The trace views
+  ask for their clusters' spikes again when the set changes.
+- **It says that it is on.**  A note in the status bar, *Collisions only: N rows*, while it is on; the waveform view's label of
+  a cluster reads *shown / total* (`Data::nbOfShownSpikes`).
+- The trace views are drawn again when the table changes (`collisionTableGeneration`), not only after a fit.
+- `setCollisionsOnly` builds its rows from the same table.
+
+Test: `test_collisions_one_table.py` (correction off: partner held and Next Collision moves; negative control without marks;
+the clean spike of a shown cluster turns grey and leaves the cluster's spikes while a collision row stays; the note; the
+count).  With the old condition put back the first check fails.  Not driven by a test: the text of the waveform view's label.
+
+Cost to know: the table is read once from the whole `.eap` (rows x classes bytes) at the first trace paint or toggle, and again
+after a mark or a save.
+
+</details>
 
 ## 2026-12-30 — klusters: a collision-only display for the waveform and cluster views
 

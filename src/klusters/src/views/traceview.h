@@ -161,6 +161,14 @@ public:
      *  positive count, out for a negative one), the part of the world shown and the whole
      *  ("shown", "whole": left, top, right, bottom) and whether they differ ("zoomed"). */
     QJsonObject zoomProbe(int zoomSteps = 0);
+    /** For the self-test: how many spikes of the shown clusters the view holds for its window
+     *  (the ones it draws in a cluster's colour). */
+    long clusterSpikesHeld() const {
+        long n = 0;
+        for (auto it = clustersData.constBegin(); it != clustersData.constEnd(); ++it)
+            if (it.value() && it.value()->status()) n += static_cast<long>(it.value()->getData().nbOfColumns());
+        return n;
+    }
     /** Self-test probe: the partners in the window ("partners", "fits" of them with a fit to
      *  draw), and for the partner whose span holds @p recordingSample on @p channelId: its
      *  cluster, its offset from its row, the colour it is drawn in, the pixels of that colour and

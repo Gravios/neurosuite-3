@@ -678,6 +678,7 @@ void KlustersDoc::resetCollisionRows()
     collisionClassShift.clear();
     collisionFits.clear();
     pendingMarks.clear();
+    forgetEapRows();
     collisionsOnlyOn = false;                        // the flags are indexed by that document's rows
     collisionsOnlyCount = 0;
     if (clusteringData && clusteringData->shownRows()) clusteringData->setShownRows(nullptr);
@@ -882,6 +883,7 @@ bool KlustersDoc::collisionTableToSave(const QString& cluUrl, bool marksOnly, Co
 void KlustersDoc::applySavedCollisionTable(const CollisionSave& saved)
 {
     if (!saved.write) return;
+    forgetEapRows();                                  // the table on disk is another now
     const QString target = QString::fromStdString(saved.eapTarget);
     if (saved.changed > 0)
         qInfo().noquote() << "[collision rows]" << saved.changed << "fitted offsets written to" << QFileInfo(target).fileName();
@@ -946,26 +948,133 @@ bool KlustersDoc::collisionFitDrawable() const
     return m == QLatin1String("standard") || (m.startsWith(QLatin1String("standard_")) && !m.contains(QLatin1String("_D")));
 }
 
+// ── the stage's .eap reduced to rows, classes and offsets: what the displays read ──
+std::shared_ptr<const KlustersDoc::EapRows> KlustersDoc::eapRows() const
+{
+    namespace nf = neurofileio;
+    if (eapRowsCache) return eapRowsCache;
+    auto t = std::make_shared<EapRows>();
+    if (clusteringData) {
+        const qint64 nSpikes = static_cast<qint64>(clusteringData->totalNbOfSpikes());
+        const nf::EapFile eap = currentEap(stageEapPath(), nSpikes);
+        if (eap.ok && eap.nSpikes == nSpikes && eap.nClasses > 0) {
+            t->single.assign(static_cast<std::size_t>(nSpikes), -1);
+            for (qint64 i = 0; i < nSpikes; ++i) {
+                const int8_t* row = &eap.cells[static_cast<std::size_t>(i) * eap.nClasses];
+                int n = 0, only = -1;
+                for (int j = 0; j < eap.nClasses; ++j) if (nf::eapPresent(row[j])) { ++n; only = j; }
+                if (n == 1) t->single[static_cast<std::size_t>(i)] = only;
+                if (n < 2) continue;
+                t->rows.push_back(static_cast<qint32>(i));
+                t->first.push_back(static_cast<qint32>(t->cls.size()));
+                for (int j = 0; j < eap.nClasses; ++j)
+                    if (nf::eapPresent(row[j])) { t->cls.push_back(j); t->off.push_back(static_cast<qint8>(row[j])); }
+            }
+            t->first.push_back(static_cast<qint32>(t->cls.size()));
+        }
+    }
+    eapRowsCache = t;
+    return eapRowsCache;
+}
+
+void KlustersDoc::forgetEapRows()
+{
+    eapRowsCache.reset();
+    eapHomeFor.reset();
+    ++eapRowsGeneration;
+}
+
+void KlustersDoc::eapHomes(const EapRows& t, const std::vector<int>*& home, const std::vector<int>*& clu) const
+{
+    const std::shared_ptr<const void> now = clusteringData->currentSnapshot()->spikesByCluster;
+    if (eapHomeFor != now || eapCluCache.size() != t.single.size()) {
+        const std::size_t n = t.single.size();
+        eapCluCache.assign(n, 0);
+        for (const dataType id : clusteringData->clusterIds())
+            for (const int r : clusteringData->clusterSpkIndices(static_cast<int>(id)))
+                if (r >= 0 && static_cast<std::size_t>(r) < n) eapCluCache[static_cast<std::size_t>(r)] = static_cast<int>(id);
+        int nClasses = 0;
+        for (const qint32 c : t.single) nClasses = std::max(nClasses, c + 1);
+        for (const qint32 c : t.cls) nClasses = std::max(nClasses, c + 1);
+        std::vector<std::map<int, qint64>> votes(static_cast<std::size_t>(nClasses));
+        for (std::size_t i = 0; i < n; ++i)
+            if (t.single[i] >= 0 && eapCluCache[i] > 1) ++votes[static_cast<std::size_t>(t.single[i])][eapCluCache[i]];
+        eapHomeCache.assign(static_cast<std::size_t>(nClasses), -1);
+        for (std::size_t j = 0; j < votes.size(); ++j) {
+            qint64 most = 0;
+            for (const auto& kv : votes[j]) if (kv.second > most) { most = kv.second; eapHomeCache[j] = kv.first; }
+        }
+        eapHomeFor = now;
+    }
+    home = &eapHomeCache; clu = &eapCluCache;
+}
+
+int KlustersDoc::eapOwnOf(const EapRows& t, std::size_t k, int cluster, const std::vector<int>& home) const
+{
+    const int lo = t.first[k], hi = t.first[k + 1];
+    int pick = -1;
+    for (int q = lo; q < hi; ++q)
+        if (cluster > 1 && static_cast<std::size_t>(t.cls[q]) < home.size() && home[static_cast<std::size_t>(t.cls[q])] == cluster
+            && (pick < 0 || std::abs(t.off[q]) < std::abs(t.off[pick]))) pick = q;
+    if (pick < 0) {
+        pick = lo;
+        for (int q = lo + 1; q < hi; ++q) if (std::abs(t.off[q]) < std::abs(t.off[pick])) pick = q;
+    }
+    return pick;
+}
+
 std::vector<KlustersDoc::CollisionPartnerMark> KlustersDoc::collisionPartnersBetween(qint64 start, qint64 end, bool withFit) const
 {
+    // From the collision table itself, so that a partner shows whether or not its row was fitted
+    // (Correct collision rows off, or fitted on demand and not yet); a fitted row adds where the
+    // fit put the partner, and what it took out.
     std::vector<CollisionPartnerMark> out;
-    if (!clusteringData || collisionFits.empty() || !configuration().getCorrectCollisionRows()) return out;
+    if (!clusteringData) return out;
+    const std::shared_ptr<const EapRows> t = eapRows();
+    if (t->rows.empty()) return out;
+    const std::vector<int>* home = nullptr; const std::vector<int>* clu = nullptr;
+    eapHomes(*t, home, clu);
+    if (eapFitIndexBuild != collisionRowBuilds) {
+        eapFitIndex.clear();
+        for (int i = 0; i < static_cast<int>(collisionFits.size()); ++i)
+            eapFitIndex.insert((static_cast<qint64>(collisionFits[static_cast<std::size_t>(i)].row) << 20) | collisionFits[static_cast<std::size_t>(i)].classId, i);
+        eapFitIndexBuild = collisionRowBuilds;
+    }
     const int nSamp = clusteringData->nbSamplesPerWaveform(), nChan = clusteringData->nbOfChannels();
+    const int timeDim = clusteringData->nbOfDimensionsTotal();
     const bool fit = withFit && collisionFitDrawable();
+    auto timeOf = [&](qint32 row) { return static_cast<qint64>(clusteringData->featureValue(static_cast<dataType>(row) + 1, timeDim)); };
+    // Rows are in time order but for the few samples a realign moves one: a margin covers both
+    // that and the offset of a partner (an int8).
+    const qint64 margin = 400;
+    std::size_t k = static_cast<std::size_t>(std::lower_bound(t->rows.begin(), t->rows.end(), start - margin,
+                        [&](qint32 row, qint64 v) { return timeOf(row) < v; }) - t->rows.begin());
     std::vector<float> moved;
-    for (const CollisionFit& f : collisionFits) {
-        const qint64 t = f.time + f.tau;
-        if (t < start || t > end) continue;
-        CollisionPartnerMark m;
-        m.time = t; m.rowTime = f.time; m.rowCluster = f.cluster; m.partnerCluster = f.partnerCluster;
-        if (fit && f.partner && f.partner->size() == static_cast<std::size_t>(nSamp) * nChan) {
-            neurosuite::decollide_fit::shifted(f.partner->data(), nSamp, nChan, f.shift, moved);
-            const float a = static_cast<float>(f.amp);
-            m.part.resize(moved.size());
-            for (std::size_t i = 0; i < moved.size(); ++i) m.part[i] = a * moved[i];
-            m.nSamp = nSamp; m.nChan = nChan; m.peak = clusteringData->peakSampleIndex() - 1;
+    for (; k < t->rows.size(); ++k) {
+        const qint32 row = t->rows[k];
+        const qint64 rt = timeOf(row);
+        if (rt > end + margin) break;
+        const int cluster = static_cast<std::size_t>(row) < clu->size() ? (*clu)[static_cast<std::size_t>(row)] : 0;
+        const int own = eapOwnOf(*t, k, cluster, *home);
+        for (int q = t->first[k]; q < t->first[k + 1]; ++q) {
+            if (q == own) continue;
+            const int cls = t->cls[q];
+            const auto fi = eapFitIndex.constFind((static_cast<qint64>(row) << 20) | cls);
+            const CollisionFit* f = fi != eapFitIndex.constEnd() ? &collisionFits[static_cast<std::size_t>(fi.value())] : nullptr;
+            CollisionPartnerMark m;
+            m.time = f ? f->time + f->tau : rt + t->off[q];
+            if (m.time < start || m.time > end) continue;
+            m.rowTime = f ? f->time : rt; m.rowCluster = cluster; m.fitted = f != nullptr;
+            m.partnerCluster = f ? f->partnerCluster : (static_cast<std::size_t>(cls) < home->size() ? (*home)[static_cast<std::size_t>(cls)] : -1);
+            if (f && fit && f->partner && f->partner->size() == static_cast<std::size_t>(nSamp) * nChan) {
+                neurosuite::decollide_fit::shifted(f->partner->data(), nSamp, nChan, f->shift, moved);
+                const float a = static_cast<float>(f->amp);
+                m.part.resize(moved.size());
+                for (std::size_t i = 0; i < moved.size(); ++i) m.part[i] = a * moved[i];
+                m.nSamp = nSamp; m.nChan = nChan; m.peak = clusteringData->peakSampleIndex() - 1;
+            }
+            out.push_back(std::move(m));
         }
-        out.push_back(std::move(m));
     }
     std::sort(out.begin(), out.end(), [](const CollisionPartnerMark& a, const CollisionPartnerMark& b) { return a.time < b.time; });
     return out;
@@ -973,12 +1082,34 @@ std::vector<KlustersDoc::CollisionPartnerMark> KlustersDoc::collisionPartnersBet
 
 qint64 KlustersDoc::nextCollisionTime(qint64 from, bool forward, const QList<int>& clusters) const
 {
-    qint64 best = -1;
-    for (const CollisionFit& f : collisionFits) {
-        if (!clusters.isEmpty() && !clusters.contains(f.cluster) && !clusters.contains(f.partnerCluster)) continue;
-        if (forward ? (f.time > from && (best < 0 || f.time < best)) : (f.time < from && f.time > best)) best = f.time;
+    if (!clusteringData) return -1;
+    const std::shared_ptr<const EapRows> t = eapRows();
+    if (t->rows.empty()) return -1;
+    const std::vector<int>* home = nullptr; const std::vector<int>* clu = nullptr;
+    eapHomes(*t, home, clu);
+    const int timeDim = clusteringData->nbOfDimensionsTotal();
+    auto timeOf = [&](qint32 row) { return static_cast<qint64>(clusteringData->featureValue(static_cast<dataType>(row) + 1, timeDim)); };
+    auto wanted = [&](std::size_t k) {
+        if (clusters.isEmpty()) return true;
+        const qint32 row = t->rows[k];
+        if (static_cast<std::size_t>(row) < clu->size() && clusters.contains((*clu)[static_cast<std::size_t>(row)])) return true;
+        for (int q = t->first[k]; q < t->first[k + 1]; ++q)
+            if (static_cast<std::size_t>(t->cls[q]) < home->size() && clusters.contains((*home)[static_cast<std::size_t>(t->cls[q])])) return true;
+        return false;
+    };
+    const std::size_t n = t->rows.size();
+    // The first row at or after `from` in row order; rows a realign put a few samples out of
+    // order are caught by starting a little before (after) it.
+    std::size_t at = static_cast<std::size_t>(std::lower_bound(t->rows.begin(), t->rows.end(), from,
+                         [&](qint32 row, qint64 v) { return timeOf(row) < v; }) - t->rows.begin());
+    if (forward) {
+        for (std::size_t k = at >= 8 ? at - 8 : 0; k < n; ++k)
+            if (timeOf(t->rows[k]) > from && wanted(k)) return timeOf(t->rows[k]);
+    } else {
+        for (std::size_t k = std::min(n, at + 8); k-- > 0; )
+            if (timeOf(t->rows[k]) < from && wanted(k)) return timeOf(t->rows[k]);
     }
-    return best;
+    return -1;
 }
 
 bool KlustersDoc::collisionRowsBehindTimes() const

@@ -132,6 +132,9 @@ void ClustersProvider::retrieveData(long startTime,long endTime,QObject* initiat
     //Obtain a copy of the internal variables of data storing the information the clusters.
     //A copy is needed because the clusters can changed while the look up of information is in process.
     clusteringData.duplicate(spikesByCluster,clusterInfoMap);
+    // Show Only Collisions: a spike that is not shown is not this cluster's in the trace view
+    // either -- it stays in the grey of a detected spike -- and Next / Previous Spike pass it.
+    const std::shared_ptr<const std::vector<char>> shownRows = clusteringData.shownRows();
 
     QList<int>::const_iterator iterator;
     dataType nbSpikes = 0;
@@ -151,6 +154,7 @@ void ClustersProvider::retrieveData(long startTime,long endTime,QObject* initiat
 
         for(dataType i = firstSpikePosition; i < lastPosition;++i){
             dataType featuresRowIndex = static_cast<dataType>((*spikesByCluster)(1,i));
+            if(!Data::rowShownIn(shownRows,featuresRowIndex)) continue;
             time = static_cast<dataType>(clusteringData.features(featuresRowIndex,nbOfDimensions));
             if(time < startInRecordingUnits) continue;
             if(time > endInRecordingUnits) break;
@@ -204,6 +208,9 @@ void ClustersProvider::requestNextClusterData(long startTime,long timeFrame,cons
     //Obtain a copy of the internal variables of data storing the information the clusters.
     //A copy is needed because the clusters can changed while the look up of information is in process.
     clusteringData.duplicate(spikesByCluster,clusterInfoMap);
+    // Show Only Collisions: a spike that is not shown is not this cluster's in the trace view
+    // either -- it stays in the grey of a detected spike -- and Next / Previous Spike pass it.
+    const std::shared_ptr<const std::vector<char>> shownRows = clusteringData.shownRows();
 
     QList<int>::const_iterator iterator;
     dataType nbSpikes = 0;
@@ -225,6 +232,7 @@ void ClustersProvider::requestNextClusterData(long startTime,long timeFrame,cons
 
         for(dataType i = firstSpikePosition; i < lastPosition;++i){
             dataType featuresRowIndex = static_cast<dataType>((*spikesByCluster)(1,i));
+            if(!Data::rowShownIn(shownRows,featuresRowIndex)) continue;
             time = static_cast<dataType>(clusteringData.features(featuresRowIndex,nbOfDimensions));
             if(time < startInRecordingUnits) continue;
             if(time > startInRecordingUnits){
@@ -265,6 +273,7 @@ void ClustersProvider::requestNextClusterData(long startTime,long timeFrame,cons
 
             for(dataType i = firstSpikePosition; i < lastPosition;++i){
                 dataType featuresRowIndex = static_cast<dataType>((*spikesByCluster)(1,i));
+                if(!Data::rowShownIn(shownRows,featuresRowIndex)) continue;
                 time = static_cast<dataType>(clusteringData.features(featuresRowIndex,nbOfDimensions));
                 if(time < startInRecordingUnits) continue;
                 if(time > startInRecordingUnits){
@@ -302,6 +311,7 @@ void ClustersProvider::requestNextClusterData(long startTime,long timeFrame,cons
 
         for(dataType i = firstSpikePosition; i < lastPosition;++i){
             dataType featuresRowIndex = static_cast<dataType>((*spikesByCluster)(1,i));
+            if(!Data::rowShownIn(shownRows,featuresRowIndex)) continue;
             time = static_cast<dataType>(clusteringData.features(featuresRowIndex,nbOfDimensions));
             if(time < startingInRecordingUnits)
                 continue;
@@ -359,6 +369,9 @@ void ClustersProvider::requestPreviousClusterData(long startTime,long timeFrame,
     //Obtain a copy of the internal variables of data storing the information the clusters.
     //A copy is needed because the clusters can changed while the look up of information is in process.
     clusteringData.duplicate(spikesByCluster,clusterInfoMap);
+    // Show Only Collisions: a spike that is not shown is not this cluster's in the trace view
+    // either -- it stays in the grey of a detected spike -- and Next / Previous Spike pass it.
+    const std::shared_ptr<const std::vector<char>> shownRows = clusteringData.shownRows();
 
     QList<int>::const_iterator iterator;
     dataType nbSpikes = 0;
@@ -381,6 +394,7 @@ void ClustersProvider::requestPreviousClusterData(long startTime,long timeFrame,
 
         for(dataType i = firstPosition; i > lastPosition;--i){
             dataType featuresRowIndex = static_cast<dataType>((*spikesByCluster)(1,i));
+            if(!Data::rowShownIn(shownRows,featuresRowIndex)) continue;
             time = static_cast<dataType>(clusteringData.features(featuresRowIndex,nbOfDimensions));
             if(time > startInRecordingUnits)
                 continue;
@@ -417,6 +431,7 @@ void ClustersProvider::requestPreviousClusterData(long startTime,long timeFrame,
 
         for(dataType i = firstSpikePosition; i < lastPosition;++i){
             dataType featuresRowIndex = static_cast<dataType>((*spikesByCluster)(1,i));
+            if(!Data::rowShownIn(shownRows,featuresRowIndex)) continue;
             time = static_cast<dataType>(clusteringData.features(featuresRowIndex,nbOfDimensions));
             if(time < startingInRecordingUnits) continue;
             if(time > endInRecordingUnits) break;

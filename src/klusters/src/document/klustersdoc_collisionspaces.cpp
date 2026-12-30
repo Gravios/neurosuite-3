@@ -221,19 +221,13 @@ qint64 KlustersDoc::setCollisionsOnly(bool on)
     if (!clusteringData) return 0;
     std::shared_ptr<std::vector<char>> shown;
     if (on) {
-        const qint64 nSpikes = static_cast<qint64>(clusteringData->totalNbOfSpikes());
-        const nf::EapFile eap = currentEap(stageEapPath(), nSpikes);
-        if (eap.ok && eap.nSpikes == nSpikes && eap.nClasses > 0) {
-            shown = std::make_shared<std::vector<char>>(static_cast<std::size_t>(nSpikes), 0);
-            for (qint64 i = 0; i < nSpikes; ++i) {
-                const int8_t* row = &eap.cells[static_cast<std::size_t>(i) * eap.nClasses];
-                int n = 0;
-                for (int j = 0; j < eap.nClasses && n < 2; ++j) if (nf::eapPresent(row[j])) ++n;
-                if (n >= 2) { (*shown)[static_cast<std::size_t>(i)] = 1; ++collisionsOnlyCount; }
-            }
+        const std::shared_ptr<const EapRows> t = eapRows();          // the table the trace view's partners are read from
+        if (!t->rows.empty()) {
+            shown = std::make_shared<std::vector<char>>(t->single.size(), 0);
+            for (const qint32 row : t->rows) (*shown)[static_cast<std::size_t>(row)] = 1;
+            collisionsOnlyCount = static_cast<qint64>(t->rows.size());
+            collisionsOnlyOn = true;
         }
-        if (collisionsOnlyCount == 0) shown.reset();     // nothing to show: the views are left as they are
-        else collisionsOnlyOn = true;
     }
     const bool was = clusteringData->shownRows() != nullptr;
     if (!was && !shown) return 0;

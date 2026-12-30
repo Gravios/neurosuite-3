@@ -2197,6 +2197,7 @@ public:
         qint64 rowTime = 0;          ///< the row it lies in
         int    rowCluster = 0;       ///< the row's cluster, at the fit
         int    partnerCluster = -1;  ///< the partner's cluster, at the fit (-1: not known)
+        bool   fitted = false;       ///< the row was fitted: @c time is where the fit put the partner; else the table's offset
         /** With @c withFit and a space the trace can be compared with: what the fit takes out of
          *  the row -- the partner's template at its fitted size and shift, in the row's window
          *  (sample-major, @c nSamp x @c nChan, the row's time at sample @c peak).  Else empty. */
@@ -2241,6 +2242,10 @@ public:
     /** Rows the last realign measured on their corrected record instead of the raw one. */
     int realignMeasuredCorrectedRows() const { return realignRowsMeasuredCorrected; }
     int collisionRowsBuildCount() const { return collisionRowBuilds; }
+    /** Counts every change of the collision table itself (a mark made or taken out, a save,
+     *  another session): what is drawn from the table -- the trace view's partners, the rows
+     *  Show Only Collisions leaves -- is made again when it moves. */
+    int collisionTableGeneration() const { return eapRowsGeneration; }
     /** Corrected rows served now (0 when hidden, stale or none). */
     qint64 collisionRowsActive() const;
     /** True when corrected rows are held for another .spk than the one read now. */
@@ -4042,6 +4047,30 @@ private:
     };
     QHash<qint64, Residual> residuals;
     bool residualsOn = false;        // shown in the waveform view
+    /** The stage's .eap (marks not yet saved included) reduced to what a display needs, so
+     *  that nothing drawn from it depends on the rows having been fitted: per row its class when
+     *  it has exactly one, and for the rows with two or more -- the collision rows -- their
+     *  classes and offsets.  Built on first use; forgetEapRows() after the table changed. */
+    struct EapRows {
+        std::vector<qint32> single;      ///< per row: its only class, or -1
+        std::vector<qint32> rows;        ///< the rows with two or more classes, ascending
+        std::vector<qint32> first;       ///< rows.size() + 1 indices into cls / off
+        std::vector<qint32> cls;
+        std::vector<qint8>  off;
+    };
+    std::shared_ptr<const EapRows> eapRows() const;
+    void forgetEapRows();
+    /** Per class its home cluster and per row its cluster, for the clustering as it is now
+     *  (the cluster holding most of a class's single-class rows; kept until the next edit). */
+    void eapHomes(const EapRows& t, const std::vector<int>*& home, const std::vector<int>*& clu) const;
+    /** The row's own class and its partners (df::splitRow's rule), from the reduced table. */
+    int eapOwnOf(const EapRows& t, std::size_t k, int cluster, const std::vector<int>& home) const;
+    mutable std::shared_ptr<const EapRows> eapRowsCache;
+    mutable std::vector<int> eapHomeCache, eapCluCache;
+    mutable std::shared_ptr<const void> eapHomeFor;        // the membership table the two were made for
+    mutable QHash<qint64, int> eapFitIndex;                 // (row, class) -> index into collisionFits
+    mutable int eapFitIndexBuild = -1;
+    int eapRowsGeneration = 0;
     bool   collisionsOnlyOn = false;     // setCollisionsOnly(): the views show the collision rows alone
     qint64 collisionsOnlyCount = 0;      // ... how many those are
     quint64 residualsEpoch = 1;      // raised whenever a record is made or dropped

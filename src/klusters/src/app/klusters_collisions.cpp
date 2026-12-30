@@ -348,6 +348,22 @@ void KlustersApp::slotResidualWaveforms()
                       .arg(R.withoutNeighbours > 0 ? tr("  %1 rows have too few clean neighbours.").arg(R.withoutNeighbours) : QString()));
 }
 
+void KlustersApp::syncOnlyCollisionsNote()
+{
+    const bool on = doc && !doc->url().isEmpty() && doc->collisionsOnly();
+    if (!on) { if (onlyCollisionsNote) onlyCollisionsNote->hide(); return; }
+    if (!onlyCollisionsNote) {
+        onlyCollisionsNote = new QLabel(this);
+        onlyCollisionsNote->setObjectName(QStringLiteral("onlyCollisionsNote"));
+        onlyCollisionsNote->setToolTip(tr("View > Show Only Collisions is on: the waveform, cluster and trace views show of every cluster\n"
+                                          "only its collision rows, and a region drawn takes only them."));
+        statusBar()->addPermanentWidget(onlyCollisionsNote);
+    }
+    const QString text = tr("Collisions only: %1 rows").arg(doc->collisionsOnlyRows());
+    if (onlyCollisionsNote->text() != text) onlyCollisionsNote->setText(text);
+    if (onlyCollisionsNote->isHidden()) onlyCollisionsNote->show();
+}
+
 void KlustersApp::slotShowOnlyCollisions()
 {
     if (!doc || doc->url().isEmpty()) { if (mOnlyCollisions) mOnlyCollisions->setChecked(false); return; }
@@ -355,13 +371,14 @@ void KlustersApp::slotShowOnlyCollisions()
     QApplication::setOverrideCursor(Qt::WaitCursor);
     const qint64 rows = doc->setCollisionsOnly(on);
     QApplication::restoreOverrideCursor();
+    syncOnlyCollisionsNote();
     if (!on) { slotStatusMsg(tr("Every spike is shown again.")); return; }
     if (!doc->collisionsOnly()) {
         mOnlyCollisions->setChecked(false);
         slotStatusMsg(tr("Show Only Collisions: this stage has no collision row (Clusters > Mark Collisions finds them)."));
         return;
     }
-    slotStatusMsg(tr("Only the %1 collision rows are shown in the waveform and cluster views; a region drawn takes "
+    slotStatusMsg(tr("Only the %1 collision rows are shown in the waveform, cluster and trace views; a region drawn takes "
                      "only them.  View > Show Only Collisions shows every spike again.").arg(rows));
 }
 

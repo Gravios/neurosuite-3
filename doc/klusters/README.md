@@ -848,16 +848,20 @@ detector missed, for [Template Pursuit](#template-pursuit).
 
 **A collision row's partner is dashed.** A collision row holds two spikes: its own unit's and a
 partner's, which is no row of its own (the `.eap` names it by an offset from its row). The partner
-is drawn dashed over its own span, at the row's time plus the fitted offset: in its cluster's
-colour when that cluster is shown, else in the grey of the detected spikes. So it is not taken for
-a spike the detector missed. A partner that is a row as well is drawn as that row. The partners
-are those of the last fit of the collision rows (see *Collision rows*); they need
-*Preferences > Cluster view > Subtract the partner from collision rows*.
+is drawn dashed over its own span: in its cluster's colour when that cluster is shown, else in
+the grey of the detected spikes. So it is not taken for a spike the detector missed. A partner
+that is a row as well is drawn as that row.
+
+The partners are read from the stage's `.eap` itself (marks not yet saved included), so they show
+whether or not the rows were fitted: with *Preferences > Cluster view > Subtract the partner from
+collision rows* off, and while the rows are fitted on demand. A row that was fitted puts its
+partner where the fit found it; any other, at the offset the `.eap` holds. The partner's cluster is
+the one that holds most of its class's own rows now.
 
 - **View → Traces → Next Collision** (`Ctrl+Shift+Down`) and **Previous Collision**
   (`Ctrl+Shift+Up`) centre the trace on the next or previous collision row in which a shown
   cluster is the row's unit or the partner's (any cluster when none is shown).
-- **View → Traces → Show Collision Fits**: over each collision row, the trace with what the fit
+- **View → Traces → Show Collision Fits**: over each fitted collision row, the trace with what the fit
   takes out of the row subtracted -- the partner at its fitted size and place -- in white (black on
   a light background), from the first to the last sample it changes. What is left is the row's own
   spike as fitted, so the picture shows whether the row was divided rightly. Drawn when the trace
@@ -1269,7 +1273,7 @@ line says how many were left.
 | Clusters ▸ Fit Collision Rows Now | — | Fits the partner of every collision row again, with the clusters as they are, as when a stage opens. The fit on demand of *Preferences > Cluster view > Fit collision rows only when a stage opens and on demand*. Changes neither the clustering nor the `.spk`. |
 | Clusters ▸ Remove Collision Marks Not in Every Space… | — | Fits the marked rows of the selected clusters (or children) in every waveform space of the group and, after a confirmation, takes the partner out of those where it is not accepted in all of them; written at Save |
 | Clusters ▸ Remove Collision Marks… | — | Takes the partners out of the rows of the selected clusters (or children) that name one, after a confirmation; written at Save |
-| View ▸ Show Only Collisions | — | Toggle: the waveform and cluster views show of every cluster only its collision rows; a region drawn in the cluster view takes only them (see *Looking at the collision rows alone*) |
+| View ▸ Show Only Collisions | — | Toggle: the waveform, cluster and trace views show of every cluster only its collision rows; a region drawn in the cluster view takes only them (see *Looking at the collision rows alone*) |
 | Waveforms ▸ Residual of Collision Rows | — | Toggle: rows that name a partner are drawn as the partner's spike — re-cut from the recording around the partner, the row's own unit subtracted — and written as `.spkr` at Save |
 | Clusters ▸ Add Residual Spikes as Clusters… | — | The residual spikes of the selected clusters' collision rows that no row holds, each aligned at its own peak, become rows of new clusters — one per partner named; the session reopens with them, the displays kept, and Save puts them in the open stage (`rs` for an untagged session). See [Adding the residual spikes](#adding-the-residual-spikes) |
 | Clusters ▸ Rebuild Residual Spikes' Extended Records… | — | In a stage Add Residual Spikes wrote before it kept extended records: finds the rows of residual spikes and writes their `.spkx`, after a confirmation. See [Adding the residual spikes](#adding-the-residual-spikes) |
@@ -1563,8 +1567,8 @@ space was shown.
 
 **Looking at the collision rows alone.**
 
-**View → Show Only Collisions** (a toggle, no key) leaves in the waveform view and in the cluster
-views, of every cluster shown, only its collision rows: the spikes that hold a second one (two or
+**View → Show Only Collisions** (a toggle, no key) leaves in the waveform view, the cluster views
+and the trace view, of every cluster shown, only its collision rows: the spikes that hold a second one (two or
 more classes in the stage's `.eap`, the marks not yet saved included).
 
 - **Waveform view.** The spikes drawn, and the mean and the spread drawn from them, are those of
@@ -1574,9 +1578,16 @@ more classes in the stage's `.eap`, the marks not yet saved included).
 - **A region drawn takes only what is drawn.** New cluster, the lassos, delete to noise or to
   artifact: the spikes that are not shown stay where they are. What a multi-lasso leaves behind is
   the remainder of the collision rows only.
+- **Trace view.** Of a shown cluster only its collision rows are drawn in the cluster's colour;
+  its other spikes fall back to the grey of the detected spikes, and Next / Previous Spike pass
+  them. The partners (dashed, see *Trace Display*) are drawn as before.
+- **While it is on** the status bar holds a note, *Collisions only: N rows*, and the waveform
+  view's label of a cluster reads *shown / total*, e.g. `64 (120417 / 495313)`.
 - **Nothing else changes.** The palette's counts, templates, correlograms, the matrices, realign,
-  recluster and every other tool use all the spikes of a cluster, as before. The trace view is not
-  filtered (it has its own collision display, above).
+  recluster and every other tool use all the spikes of a cluster, as before.
+- **One table.** What counts as a collision row here is what the trace view draws a partner for:
+  a row with two or more classes in the stage's `.eap`. Neither depends on the rows having been
+  fitted.
 - **Kept in step.** Marking or unmarking collisions while it is on changes what is shown at once.
   It is off again when another session or space is opened.
 - With no collision row in the stage the command stays unchecked and the status bar says so.

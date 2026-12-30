@@ -763,6 +763,7 @@ bool KlustersApp::selfTestRunStep(const QJsonObject& step, QJsonObject& result)
             probes.append(p);
         }
         result.insert(QStringLiteral("probes"), probes);
+        result.insert(QStringLiteral("clusterSpikes"), static_cast<double>(tv->clusterSpikesHeld()));
         // "zoom": n wheel-zoom steps at the view's centre first (0: none); then what is shown of the whole
         result.insert(QStringLiteral("zoom"), tv->zoomProbe(o.value(QStringLiteral("zoom")).toInt(0)));
         if (o.contains(QStringLiteral("saveTo")))                 // "saveTo": a path the trace view's picture is written to
@@ -815,6 +816,8 @@ bool KlustersApp::selfTestRunStep(const QJsonObject& step, QJsonObject& result)
         result.insert(QStringLiteral("on"), doc->collisionsOnly());
         result.insert(QStringLiteral("rows"), static_cast<double>(doc->collisionsOnlyRows()));
         result.insert(QStringLiteral("status"), statusBar()->currentMessage());
+        syncOnlyCollisionsNote();
+        result.insert(QStringLiteral("note"), (onlyCollisionsNote && !onlyCollisionsNote->isHidden()) ? onlyCollisionsNote->text() : QString());
         Data& data_ = doc->data();
         const dataType n = static_cast<dataType>(o.value(QStringLiteral("nbSpikes")).toInt(100000));
         QJsonObject per;
@@ -825,6 +828,7 @@ bool KlustersApp::selfTestRunStep(const QJsonObject& step, QJsonObject& result)
             qint64 drawn = 0;
             for (Data::Iterator it = data_.shownIterator(static_cast<dataType>(id)); it.hasNext(); it.next()) ++drawn;
             j.insert(QStringLiteral("drawn"), static_cast<double>(drawn));
+            j.insert(QStringLiteral("counted"), static_cast<double>(data_.nbOfShownSpikes(static_cast<dataType>(id))));
             data_.loadSampleWaveformTable(id, n);
             std::unique_ptr<Data::WaveformIterator> it(data_.sampleWaveformIterator(static_cast<dataType>(id), n));
             j.insert(QStringLiteral("waveforms"), (it && it->areSpikesAvailable()) ? static_cast<double>(it->nbOfSpikes()) : -1.0);

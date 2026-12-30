@@ -224,10 +224,12 @@ KlustersApp::KlustersApp()
         if (quiet && collisionRowsQuietTicks >= 3 && doc->collisionRowsOutdated())
             doc->refreshCollisionRows();
         // The trace views draw the collision rows' partners: anew after the rows were fitted again.
-        if (doc && doc->collisionRowsBuildCount() != traceCollisionBuildsSeen) {
+        if (doc && (doc->collisionRowsBuildCount() != traceCollisionBuildsSeen || doc->collisionTableGeneration() != collisionTableSeen)) {
             traceCollisionBuildsSeen = doc->collisionRowsBuildCount();
+            collisionTableSeen = doc->collisionTableGeneration();           // a mark made or taken out, a save
             for (TraceView* t : findChildren<TraceView*>()) t->collisionFitsChanged();
         }
+        syncOnlyCollisionsNote();
         // Fitted on demand: say once, when the first edit leaves the last fit behind, where the fit is.
         const bool deferred = doc && doc->collisionRowsDeferred();
         if (deferred && !collisionRowsDeferredSaid && quiet)
