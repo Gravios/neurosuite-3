@@ -313,6 +313,7 @@ bool KlustersDoc::loadChildClustering(QString& errorInformation){
         return false;
     }
     childData->setFreshIdFloor(hierarchyfiles::kFreeChildBase);
+    childData->setShownRows(clusteringData->shownRows());   // Show Only Collisions holds for the children too
     {
         // A .clc written before 2026-11-21 numbers its children like parents.  Bring it to the
         // numbering above; the labels are restored, not edited, so nothing lands on the

@@ -678,6 +678,10 @@ void KlustersDoc::resetCollisionRows()
     collisionClassShift.clear();
     collisionFits.clear();
     pendingMarks.clear();
+    collisionsOnlyOn = false;                        // the flags are indexed by that document's rows
+    collisionsOnlyCount = 0;
+    if (clusteringData && clusteringData->shownRows()) clusteringData->setShownRows(nullptr);
+    if (childData && childData->shownRows()) childData->setShownRows(nullptr);
     residuals.clear();
     residualsOn = false;
     residualsRead = false;

@@ -1269,6 +1269,7 @@ line says how many were left.
 | Clusters ▸ Fit Collision Rows Now | — | Fits the partner of every collision row again, with the clusters as they are, as when a stage opens. The fit on demand of *Preferences > Cluster view > Fit collision rows only when a stage opens and on demand*. Changes neither the clustering nor the `.spk`. |
 | Clusters ▸ Remove Collision Marks Not in Every Space… | — | Fits the marked rows of the selected clusters (or children) in every waveform space of the group and, after a confirmation, takes the partner out of those where it is not accepted in all of them; written at Save |
 | Clusters ▸ Remove Collision Marks… | — | Takes the partners out of the rows of the selected clusters (or children) that name one, after a confirmation; written at Save |
+| View ▸ Show Only Collisions | — | Toggle: the waveform and cluster views show of every cluster only its collision rows; a region drawn in the cluster view takes only them (see *Looking at the collision rows alone*) |
 | Waveforms ▸ Residual of Collision Rows | — | Toggle: rows that name a partner are drawn as the partner's spike — re-cut from the recording around the partner, the row's own unit subtracted — and written as `.spkr` at Save |
 | Clusters ▸ Add Residual Spikes as Clusters… | — | The residual spikes of the selected clusters' collision rows that no row holds, each aligned at its own peak, become rows of new clusters — one per partner named; the session reopens with them, the displays kept, and Save puts them in the open stage (`rs` for an untagged session). See [Adding the residual spikes](#adding-the-residual-spikes) |
 | Clusters ▸ Rebuild Residual Spikes' Extended Records… | — | In a stage Add Residual Spikes wrote before it kept extended records: finds the rows of residual spikes and writes their `.spkx`, after a confirmation. See [Adding the residual spikes](#adding-the-residual-spikes) |
@@ -1559,6 +1560,29 @@ by partner named. A row whose cluster or partner has no template in a space is n
 there. Like Remove Collision Marks it is written at Save and not undone by Undo. After it, the
 rows that are corrected, and so the `.spkc`, `.spkr` and `.fetr`, no longer depend on which
 space was shown.
+
+**Looking at the collision rows alone.**
+
+**View → Show Only Collisions** (a toggle, no key) leaves in the waveform view and in the cluster
+views, of every cluster shown, only its collision rows: the spikes that hold a second one (two or
+more classes in the stage's `.eap`, the marks not yet saved included).
+
+- **Waveform view.** The spikes drawn, and the mean and the spread drawn from them, are those of
+  the collision rows. A cluster without one draws nothing.
+- **Cluster views.** Only the collision rows are drawn, in the feature planes and in the
+  embedding; hover, the density overlay and automatic scaling go by what is drawn.
+- **A region drawn takes only what is drawn.** New cluster, the lassos, delete to noise or to
+  artifact: the spikes that are not shown stay where they are. What a multi-lasso leaves behind is
+  the remainder of the collision rows only.
+- **Nothing else changes.** The palette's counts, templates, correlograms, the matrices, realign,
+  recluster and every other tool use all the spikes of a cluster, as before. The trace view is not
+  filtered (it has its own collision display, above).
+- **Kept in step.** Marking or unmarking collisions while it is on changes what is shown at once.
+  It is off again when another session or space is opened.
+- With no collision row in the stage the command stays unchecked and the status bar says so.
+
+Together with **Waveforms → Residual of Collision Rows** it shows, of each collision row, the
+partner's spike and nothing else.
 
 **Looking at the collided spike: the residual.**
 

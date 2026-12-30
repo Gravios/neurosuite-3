@@ -114,6 +114,7 @@
  *        {"tracePan": {...}}             a real Ctrl+drag in the trace view (the pan)
  *        {"trigger": "<command id>"}     a command of the menus, as a click on it
  *        {"traceCollision": "next"}      View > Traces > Next / Previous Collision, Show Collision Fits
+ *        {"onlyCollisions": {...}}       View > Show Only Collisions on / off; per cluster what the views show
  *        {"traceProbe": {...}}           the trace view's pixels at samples: detected grey, trace colour
  *        {"open": "<path.clu>"}          File > Open, with no document open
  *        {"guiState": {...}}             arrange displays ("newDisplay", "addView", "dims", "label",
@@ -793,6 +794,66 @@ bool KlustersApp::selfTestRunStep(const QJsonObject& step, QJsonObject& result)
                 result.insert(QStringLiteral("windowMs"), static_cast<double>(tw->shownTimeWindow()));
                 break;
             }
+        return true;
+    }
+    if (step.contains(QStringLiteral("onlyCollisions"))) {
+        // {"onlyCollisions": {"on": bool, "clusters": [ids], "nbSpikes": n, "cut": [ids]}}: View > Show Only
+        // Collisions through its command (when "on" is given and differs), then per cluster of "clusters":
+        // "total" its spikes, "drawn" the spikes the cluster view walks (Data::shownIterator), "waveforms"
+        // the spikes of its waveform table when up to "nbSpikes" are asked for.  Per cluster view of the
+        // active display the pixels that are not background.  "cut": a region over the whole of
+        // dimensions 1 x 2 on those clusters, with the row scope the cluster view gives a region it draws;
+        // reports the new cluster and its size.
+        const QJsonObject o = step.value(QStringLiteral("onlyCollisions")).toObject();
+        if (!doc || doc->url().isEmpty()) { result.insert(QStringLiteral("error"), QStringLiteral("no document")); return false; }
+        if (o.contains(QStringLiteral("on")) && mOnlyCollisions->isChecked() != o.value(QStringLiteral("on")).toBool())
+            mOnlyCollisions->trigger();
+        QElapsedTimer t; t.start();
+        while (t.elapsed() < 600) { QApplication::processEvents(QEventLoop::AllEvents, 50); QThread::msleep(10); }
+        result.insert(QStringLiteral("checked"), mOnlyCollisions->isChecked());
+        result.insert(QStringLiteral("enabled"), mOnlyCollisions->isEnabled());
+        result.insert(QStringLiteral("on"), doc->collisionsOnly());
+        result.insert(QStringLiteral("rows"), static_cast<double>(doc->collisionsOnlyRows()));
+        result.insert(QStringLiteral("status"), statusBar()->currentMessage());
+        Data& data_ = doc->data();
+        const dataType n = static_cast<dataType>(o.value(QStringLiteral("nbSpikes")).toInt(100000));
+        QJsonObject per;
+        for (const QJsonValue& v : o.value(QStringLiteral("clusters")).toArray()) {
+            const int id = v.toInt();
+            QJsonObject j;
+            j.insert(QStringLiteral("total"), static_cast<double>(data_.nbOfSpikes(static_cast<dataType>(id))));
+            qint64 drawn = 0;
+            for (Data::Iterator it = data_.shownIterator(static_cast<dataType>(id)); it.hasNext(); it.next()) ++drawn;
+            j.insert(QStringLiteral("drawn"), static_cast<double>(drawn));
+            data_.loadSampleWaveformTable(id, n);
+            std::unique_ptr<Data::WaveformIterator> it(data_.sampleWaveformIterator(static_cast<dataType>(id), n));
+            j.insert(QStringLiteral("waveforms"), (it && it->areSpikesAvailable()) ? static_cast<double>(it->nbOfSpikes()) : -1.0);
+            per.insert(QString::number(id), j);
+        }
+        result.insert(QStringLiteral("clusters"), per);
+        QJsonArray pixels;
+        if (KlustersView* av = activeView())
+            for (ViewWidget* w : av->getViewList())
+                if (ClusterView* cv = qobject_cast<ClusterView*>(w)) {
+                    const QImage img = cv->grab().toImage();
+                    const QRgb bg = img.pixel(1, 1);
+                    qint64 drawnPx = 0;
+                    for (int y = 0; y < img.height(); ++y)
+                        for (int x = 0; x < img.width(); ++x)
+                            if ((img.pixel(x, y) & 0x00ffffff) != (bg & 0x00ffffff)) ++drawnPx;
+                    pixels.append(static_cast<double>(drawnPx));
+                    if (o.contains(QStringLiteral("saveTo"))) img.save(o.value(QStringLiteral("saveTo")).toString());
+                }
+        result.insert(QStringLiteral("clusterViewPixels"), pixels);
+        if (o.contains(QStringLiteral("cut"))) {
+            QList<int> from;
+            for (const QJsonValue& v : o.value(QStringLiteral("cut")).toArray()) from.append(v.toInt());
+            SpikeSelection selection(QRegion(QRect(-(1 << 28), -(1 << 28), 1 << 29, 1 << 29)), 1, 2);
+            selection.setRowScope(data_.shownRows());
+            const int made = doc->createNewCluster(selection, from);
+            result.insert(QStringLiteral("newCluster"), made);
+            result.insert(QStringLiteral("newClusterSize"), made > 0 ? static_cast<double>(doc->data().nbOfSpikes(static_cast<dataType>(made))) : 0.0);
+        }
         return true;
     }
     if (step.contains(QStringLiteral("tracePan"))) {

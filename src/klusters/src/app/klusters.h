@@ -723,6 +723,9 @@ public:
      *  as the PARTNER's spike -- re-cut around the partner, the row's own unit subtracted
      *  (KlustersDoc::showResiduals, formats/spkr.md) -- every other row as it is. */
     void slotResidualWaveforms();
+    /** View > Show Only Collisions (checkable): the waveform and cluster views show of every
+     *  cluster only its collision rows (KlustersDoc::setCollisionsOnly). */
+    void slotShowOnlyCollisions();
     /** Clusters > Collision Rows to a Child: the rows of the selection that name a partner become
      *  one child of their parent, to be looked at beside the cluster's other spikes. */
     void slotCollisionRowsToChild();
@@ -1817,6 +1820,7 @@ private:
     QAction *mRebuildExtendedRecords = nullptr; ///< Clusters > Rebuild Residual Spikes' Extended Records
     QAction *mRemoveDuplicateSpikes = nullptr;  ///< Clusters > Remove Duplicate Spikes
     QAction *mResidualWaveforms    = nullptr;   ///< Waveforms > Residual of Collision Rows (checkable)
+    QAction *mOnlyCollisions       = nullptr;   ///< View > Show Only Collisions (checkable)
     QAction *mCollisionRowsToChild = nullptr;   ///< Clusters > Collision Rows to a Child
     QAction *mRemoveCollisionMarks = nullptr;   ///< Clusters > Remove Collision Marks
     QAction *mRemoveUnconfirmedMarks = nullptr; ///< Clusters > Remove Collision Marks Not in Every Space

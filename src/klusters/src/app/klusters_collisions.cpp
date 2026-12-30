@@ -348,6 +348,23 @@ void KlustersApp::slotResidualWaveforms()
                       .arg(R.withoutNeighbours > 0 ? tr("  %1 rows have too few clean neighbours.").arg(R.withoutNeighbours) : QString()));
 }
 
+void KlustersApp::slotShowOnlyCollisions()
+{
+    if (!doc || doc->url().isEmpty()) { if (mOnlyCollisions) mOnlyCollisions->setChecked(false); return; }
+    const bool on = mOnlyCollisions && mOnlyCollisions->isChecked();
+    QApplication::setOverrideCursor(Qt::WaitCursor);
+    const qint64 rows = doc->setCollisionsOnly(on);
+    QApplication::restoreOverrideCursor();
+    if (!on) { slotStatusMsg(tr("Every spike is shown again.")); return; }
+    if (!doc->collisionsOnly()) {
+        mOnlyCollisions->setChecked(false);
+        slotStatusMsg(tr("Show Only Collisions: this stage has no collision row (Clusters > Mark Collisions finds them)."));
+        return;
+    }
+    slotStatusMsg(tr("Only the %1 collision rows are shown in the waveform and cluster views; a region drawn takes "
+                     "only them.  View > Show Only Collisions shows every spike again.").arg(rows));
+}
+
 void KlustersApp::slotRemoveDuplicateSpikes()
 {
     if (!doc || doc->url().isEmpty()) return;

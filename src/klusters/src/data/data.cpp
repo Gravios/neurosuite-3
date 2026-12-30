@@ -383,6 +383,38 @@ std::shared_ptr<const SpkOverlay> Data::residualRecords() const{
     return residualShown;
 }
 
+void Data::setShownRows(std::shared_ptr<const std::vector<char>> rows){
+    {
+        QMutexLocker lk(&mutex);
+        shownRowFlags = std::move(rows);
+    }
+    // The tables hold the spikes chosen under the previous setting: every cluster's is dropped.
+    for(const dataType id : clusterIds()) dropWaveformEntry(static_cast<int>(id));
+}
+
+std::shared_ptr<const std::vector<char>> Data::shownRows() const{
+    QMutexLocker lk(&mutex);
+    return shownRowFlags;
+}
+
+void Data::keepShownRows(SortableTable& positions) const{
+    const std::shared_ptr<const std::vector<char>> shown = shownRows();
+    if(!shown) return;
+    const dataType n = positions.nbOfColumns();
+    std::vector<dataType> kept;
+    kept.reserve(static_cast<std::size_t>(n));
+    for(dataType i = 1; i <= n; ++i){
+        const dataType row = positions(1,i);
+        const std::size_t r0 = static_cast<std::size_t>(row) - 1;
+        if(row >= 1 && r0 < shown->size() && (*shown)[r0]) kept.push_back(row);
+    }
+    if(static_cast<dataType>(kept.size()) == n) return;
+    SortableTable out;
+    out.setSize(static_cast<dataType>(kept.size()),false);
+    for(std::size_t i = 0; i < kept.size(); ++i) out(1,static_cast<dataType>(i) + 1) = kept[i];
+    positions = out;
+}
+
 namespace {
 /**With the residual display on, a row that has a residual record is shown as it: @p dst (one
  * record already read at @p offset) is overwritten.*/
@@ -5743,6 +5775,7 @@ Data::Status Data::getSampleWaveformPointsInner(const std::shared_ptr<const Data
         //tables; cannot fail — hasCluster was checked above and the epoch's
         //membership is immutable.  Kept as an invariant guard.)
         if(!snap->spikePositions(clusterId,positionOfSpikes)) return NOT_AVAILABLE;
+        keepShownRows(positionOfSpikes);
         waveforms->setNbOfSpikesAsked(nbSpkToDisplay);
         //Get the spikes information
         nbSpikesOfCluster = positionOfSpikes.nbOfColumns();
@@ -5760,6 +5793,7 @@ Data::Status Data::getSampleWaveformPointsInner(const std::shared_ptr<const Data
             store.status.remove(clusterId);
             return NOT_AVAILABLE;
         }
+        keepShownRows(positionOfSpikes);
 
         waveforms->setNbOfSpikesAsked(nbSpkToDisplay);
         //Get the spikes information
@@ -5861,6 +5895,7 @@ Data::Status Data::getTimeFrameWaveformPointsInner(const std::shared_ptr<const D
 
         //Get the spikes positions (invariant guard — see the sample variant).
         if(!snap->spikePositions(clusterId,positionOfSpikes)) return NOT_AVAILABLE;
+        keepShownRows(positionOfSpikes);
 
         //Get the spikes information
         nbSpikesOfCluster = positionOfSpikes.nbOfColumns();
@@ -5881,6 +5916,7 @@ Data::Status Data::getTimeFrameWaveformPointsInner(const std::shared_ptr<const D
             store.status.remove(clusterId);
             return NOT_AVAILABLE;
         }
+        keepShownRows(positionOfSpikes);
         //Get the spikes information
         nbSpikesOfCluster = positionOfSpikes.nbOfColumns();
 

@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-30 | [klusters: a collision-only display for the waveform and cluster views](#2026-12-30--klusters-a-collision-only-display-for-the-waveform-and-cluster-views) |
 | 2026-12-29 | [doc: the ndm_stripdat manual page had a link left as markdown](#2026-12-29--doc-the-ndmstripdat-manual-page-had-a-link-left-as-markdown) |
 | 2026-12-29 | [klusters: the trace view keeps its zoom when it pages through the recording](#2026-12-29--klusters-the-trace-view-keeps-its-zoom-when-it-pages-through-the-recording) |
 | 2026-12-29 | [klusters: the trace view shows the collision rows' partners](#2026-12-29--klusters-the-trace-view-shows-the-collision-rows-partners) |
@@ -789,6 +790,34 @@ Each entry is folded — click **Details** to expand it. Newest first.
   Windows' *Update* runs `git submodule update --init` after `git pull`.
 - **Changed:** ruff and test_docs leave `external/` alone.
 - **Tests:** test_cli_lexicon (cli-lexicon 0.7.0 from the submodule: no error), test_docs, lint.sh.
+
+## 2026-12-30 — klusters: a collision-only display for the waveform and cluster views
+
+<details><summary>Details</summary>
+
+**View → Show Only Collisions** (`view.onlyCollisions`, a toggle, no key): the waveform view and the cluster views show, of
+every cluster, only its collision rows -- the rows with two or more classes in the stage's `.eap`, the marks not yet saved
+included.
+
+- **Waveform view**: the spikes sampled for a cluster's table are its collision rows (`Data::setShownRows`,
+  `Data::keepShownRows` in the sample and the time-frame path), so the mean and the spread drawn are theirs.  Every
+  cluster's table is dropped when the set changes.
+- **Cluster views**: `Data::shownIterator` passes over the rows that are not shown; the view's drawing, hit tests, hover,
+  density overlay and automatic scaling use it, and the embedding's points are tested the same way.  A change draws the
+  whole scatter again (`ClusterView::shownRowsChanged`): a per-cluster update leaves the points that went.
+- **A region drawn takes only what is drawn**: `SpikeSelection::setRowScope`, tested in `Data::selectionContains` beside the
+  time scope; the lassos collect rows through the same iterator, and a multi-lasso's remainder is of the rows shown.
+- **Nothing else reads it**: counts, templates, correlograms, matrices and tools see every spike.
+- `KlustersDoc::setCollisionsOnly` builds the set (parent and child layer; a child layer loaded later takes it over), and
+  again after Mark Collisions and Remove Collision Marks.  With no collision row it stays off and the status bar says why.
+  A new session or space starts with it off.
+
+Test: `test_only_collisions.py` (16 checks: counts per cluster in both views, pixels of the cluster view, marks made while
+on, a region cut, off again; negative control: the same region with the command off takes the whole cluster; a session
+without `.eap`).  The cluster view's own line that gives a drawn region its row scope is not driven by the test (it needs a
+drawn polygon); the step builds the same selection.  Self-test step `onlyCollisions`; `commands.golden.json` updated.
+
+</details>
 
 ## 2026-12-29 — doc: the ndm_stripdat manual page had a link left as markdown
 

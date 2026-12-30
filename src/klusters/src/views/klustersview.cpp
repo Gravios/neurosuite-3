@@ -533,6 +533,12 @@ void KlustersView::forceClusterRefresh(int clusterId)
     emit spikesAddedToCluster(clusterId, true);
 }
 
+void KlustersView::shownRowsChanged()
+{
+    for (ViewWidget* w : getViewList())
+        if (ClusterView* cv = qobject_cast<ClusterView*>(w)) cv->shownRowsChanged();
+}
+
 void KlustersView::stopAllViewThreads()
 {
     // Standard ViewWidget descendants (WaveformView, etc.) — covered by

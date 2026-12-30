@@ -545,6 +545,7 @@ KlustersDoc::CollisionMarks KlustersDoc::markCollisions(const std::vector<Collis
     pendingMarks.rows.insert(pendingMarks.rows.end(), add.rows.begin(), add.rows.end());
     setModified(true);
     refreshCollisionRows();
+    if (collisionsOnlyOn) setCollisionsOnly(true);       // the rows just marked are collision rows now
     qInfo().noquote() << "[mark collisions]" << M.marked << "rows marked," << M.classesCreated << "classes made;"
                       << M.strayRows << "of the rows named another cluster's class and were given their own;"
                       << M.withoutClass << "hits without a class left as they are";
@@ -609,6 +610,7 @@ int KlustersDoc::removeCollisionMarks(const std::vector<qint64>& rows)
     if (changed == 0) return 0;
     setModified(true);
     refreshCollisionRows();
+    if (collisionsOnlyOn) setCollisionsOnly(true);       // these are no longer collision rows
     qInfo().noquote() << "[mark collisions]" << changed << "rows no longer name a partner";
     return changed;
 }

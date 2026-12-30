@@ -26,6 +26,7 @@
 #include "klustersdoc.h"
 #include "klustersdoc_internal.h"
 #include "data.h"
+#include "klustersview.h"   // shownRowsChanged(), for Show Only Collisions
 
 #include "neurosuite/core/custody.hpp"
 #include "neurosuite/core/decollide_fit.hpp"
@@ -209,4 +210,36 @@ std::vector<qint64> KlustersDoc::unconfirmedCollisionRows(const QList<int>& clus
                       << "not confirmed in all of them (not accepted in" << per.join(QStringLiteral("; ")) << ");"
                       << R.unchecked << "fits without a template;" << R.milliseconds << "ms";
     return out;
+}
+
+// ── the views show only the collision rows (View > Show Only Collisions) ──
+qint64 KlustersDoc::setCollisionsOnly(bool on)
+{
+    namespace nf = neurofileio;
+    collisionsOnlyOn = false;
+    collisionsOnlyCount = 0;
+    if (!clusteringData) return 0;
+    std::shared_ptr<std::vector<char>> shown;
+    if (on) {
+        const qint64 nSpikes = static_cast<qint64>(clusteringData->totalNbOfSpikes());
+        const nf::EapFile eap = currentEap(stageEapPath(), nSpikes);
+        if (eap.ok && eap.nSpikes == nSpikes && eap.nClasses > 0) {
+            shown = std::make_shared<std::vector<char>>(static_cast<std::size_t>(nSpikes), 0);
+            for (qint64 i = 0; i < nSpikes; ++i) {
+                const int8_t* row = &eap.cells[static_cast<std::size_t>(i) * eap.nClasses];
+                int n = 0;
+                for (int j = 0; j < eap.nClasses && n < 2; ++j) if (nf::eapPresent(row[j])) ++n;
+                if (n >= 2) { (*shown)[static_cast<std::size_t>(i)] = 1; ++collisionsOnlyCount; }
+            }
+        }
+        if (collisionsOnlyCount == 0) shown.reset();     // nothing to show: the views are left as they are
+        else collisionsOnlyOn = true;
+    }
+    const bool was = clusteringData->shownRows() != nullptr;
+    if (!was && !shown) return 0;
+    clusteringData->setShownRows(shown);
+    if (childData) childData->setShownRows(shown);
+    for (const dataType id : clusteringData->clusterIds()) forceClusterRefresh(static_cast<int>(id));
+    for (int i = 0; i < viewList->count(); ++i) viewList->at(i)->shownRowsChanged();
+    return collisionsOnlyCount;
 }

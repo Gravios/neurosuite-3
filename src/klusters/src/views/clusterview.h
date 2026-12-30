@@ -109,6 +109,9 @@ public:
      *  refresh after a preferences change.  No-op bookkeeping when nothing pins. */
     void refreshProjectionScope();
 
+    /** The rows the views show have changed (Data::setShownRows): the whole scatter is drawn
+     *  again -- a spike that is no longer shown has to go, which a per-cluster update leaves. */
+    void shownRowsChanged() { invalidate(REDRAW); update(); }
     /** Highlight template class @p col's .eap members in the feature views (reads
      *  the stage .eap for that column); @p col < 0 clears the highlight.  Pushed in
      *  by KlustersApp on behalf of the template-library view's class selection. */
@@ -703,6 +706,11 @@ private:
     // .eap exists for the stage.
     std::vector<char> eapCollision;
     bool resolveSessionPaths(std::string& base, int& group, std::string& tag) const;
+    /** Data::setShownRows' test for a 0-based row (the embedding's points are not walked by
+     *  an iterator): true without a shown set. */
+    static bool rowShown(const std::shared_ptr<const std::vector<char>>& shown, long row0) {
+        return !shown || (row0 >= 0 && static_cast<std::size_t>(row0) < shown->size() && (*shown)[static_cast<std::size_t>(row0)]);
+    }
     void loadEapCollisions();                     ///< read the stage .eap, fill eapCollision
     bool spikeIsCollision(long spk0) const {      ///< 0-based spike row -> is a collision
         return spk0 >= 0 && spk0 < static_cast<long>(eapCollision.size()) && eapCollision[spk0];

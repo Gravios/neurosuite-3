@@ -582,9 +582,11 @@ void ClusterView::applyTsneLasso(){
     const QRegion area(selectionPolygon);   // viewport pixels in this view
     QSet<dataType> rows;                    // 1-based feature rows
     const bool scopeGate = projScopeActive();   // temporally-restricted: exclude out-of-scope
+    const std::shared_ptr<const std::vector<char>> shownRows = doc.data().shownRows();
     const int n = qMin(static_cast<int>(tsneXY.size() / 2), tsneRowSpike.size());
     for (int i = 0; i < n; ++i) {
         if (!area.contains(tsneViewportPos(i))) continue;
+        if (!rowShown(shownRows, tsneRowSpike.at(i))) continue;   // Show Only Collisions: not selectable
         if (scopeGate) {
             const double t = static_cast<double>(doc.data().featureValue(
                 static_cast<dataType>(tsneRowSpike.at(i)) + 1, timeDimension));
@@ -880,8 +882,10 @@ void ClusterView::paintTsne(QPainter& painter){
     const bool gate    = projScopeActive();
     const bool hideOOS = gate && configuration().getProjectionOutOfScopeHidden();
     const QColor greyOOS(110, 110, 110);
+    const std::shared_ptr<const std::vector<char>> shownRows = doc.data().shownRows();
     for (int i = 0; i < N; ++i) {
         const int id = tsneRowCluster.at(i);
+        if (i < tsneRowSpike.size() && !rowShown(shownRows, tsneRowSpike.at(i))) continue;
         bool oos = false;
         if (gate && i < tsneRowSpike.size()) {
             const double t = static_cast<double>(doc.data().featureValue(
@@ -911,6 +915,7 @@ void ClusterView::paintTsne(QPainter& painter){
             const bool coll = ovColl && spikeIsCollision(s0);
             const bool mem  = ovMem  && spikeIsHighlightMember(s0);
             if (!coll && !mem) continue;
+            if (!rowShown(shownRows, s0)) continue;      // nor a spike Show Only Collisions hides
             if (hideOOS) {                               // don't ring a hidden out-of-scope spike
                 const double t = static_cast<double>(doc.data().featureValue(
                     static_cast<dataType>(s0) + 1, timeDimension));
@@ -1008,7 +1013,7 @@ void ClusterView::drawClusters(QPainter& painter,const QList<int>& clustersList,
         const QColor clusterColor = clusterColors.color(clustId);
         painter.setPen(clusterColor);
         //Get the iterator on the spikes of the current cluster
-        Data::Iterator spikeIterator = clusteringData.iterator(static_cast<dataType>(clustId));
+        Data::Iterator spikeIterator = clusteringData.shownIterator(static_cast<dataType>(clustId));
         //Iterate over the spikes of the cluster and draw them
         if(drawCircles)  {
             painter.setBrush(clusterColor);
@@ -1056,7 +1061,7 @@ void ClusterView::drawClusters(QPainter& painter,const QList<int>& clustersList,
         QPen memPen (QColor(0, 200, 255)); memPen.setWidth(1);    // cyan: highlighted-class member
         const int rc = r + 2, rm = r + 4;
         for (int clustId : clustersList) {
-            Data::Iterator it = clusteringData.iterator(static_cast<dataType>(clustId));
+            Data::Iterator it = clusteringData.shownIterator(static_cast<dataType>(clustId));
             for (; it.hasNext(); it.next()) {
                 const long s0  = static_cast<long>(it.featureRow()) - 1;
                 const bool coll = ovColl && spikeIsCollision(s0);
@@ -1210,7 +1215,7 @@ QSet<dataType> ClusterView::rowsInScatterPolygon(const QPolygon& worldPolygon)
     QSet<dataType> rows;
     Data& clusteringData = doc.data();
     for (int clustId : view.clusters()) {
-        Data::Iterator it = clusteringData.iterator(static_cast<dataType>(clustId));
+        Data::Iterator it = clusteringData.shownIterator(static_cast<dataType>(clustId));
         for (; it.hasNext(); it.next()) {
             const QPoint px = worldToViewport(it(dimensionX, dimensionY));
             if (!bounds.contains(px) || !vpPoly.containsPoint(px, Qt::OddEvenFill)) continue;
@@ -1228,9 +1233,11 @@ QSet<dataType> ClusterView::rowsInEmbeddingPolygon(const QPolygon& viewportPolyg
     const QRegion area(viewportPolygon);
     const bool gate = projScopeActive();
     QSet<dataType> rows;
+    const std::shared_ptr<const std::vector<char>> shownRows = doc.data().shownRows();
     const int n = qMin(static_cast<int>(tsneXY.size() / 2), tsneRowSpike.size());
     for (int i = 0; i < n; ++i) {
         if (!area.contains(tsneViewportPos(i))) continue;
+        if (!rowShown(shownRows, tsneRowSpike.at(i))) continue;
         if (gate) {
             const double t = static_cast<double>(doc.data().featureValue(
                 static_cast<dataType>(tsneRowSpike.at(i)) + 1, timeDimension));
@@ -1390,8 +1397,10 @@ void ClusterView::applyMultiLasso()
         for (int src : allSources) {
             if (src <= 1 || isReservedClusterId(static_cast<dataType>(src))) continue;
             QSet<dataType> rest;
+            // Show Only Collisions: the remainder is of the spikes drawn; the others stay in src.
+            const std::shared_ptr<const std::vector<char>> shownRows = doc.data().shownRows();
             for (int r = 1; r < after.size(); ++r)
-                if (static_cast<int>(after.at(r)) == src) rest.insert(static_cast<dataType>(r));
+                if (static_cast<int>(after.at(r)) == src && rowShown(shownRows, r - 1)) rest.insert(static_cast<dataType>(r));
             if (rest.isEmpty()) continue;                 // the lassos consumed it
             doc.setActiveClustering(onChild);
             const int id = doc.createNewCluster(
@@ -1518,7 +1527,9 @@ void ClusterView::hoverAt(const QPoint& vp)
     double best = static_cast<double>(hoverRadiusPx) * hoverRadiusPx;   // squared pixels; beyond the radius is no hover
     if (tsneMode) {
         const int n = qMin(static_cast<int>(tsneXY.size() / 2), qMin(tsneRowSpike.size(), tsneRowCluster.size()));
+        const std::shared_ptr<const std::vector<char>> shownRows = doc.data().shownRows();
         for (int i = 0; i < n; ++i) {
+            if (!rowShown(shownRows, tsneRowSpike.at(i))) continue;
             const QPoint q = tsneViewportPos(i);
             const double dx = q.x() - vp.x(), dy = q.y() - vp.y(), d = dx * dx + dy * dy;
             if (d < best) { best = d; bestIndex = i; }
@@ -1537,7 +1548,7 @@ void ClusterView::hoverAt(const QPoint& vp)
         const bool hideOOS = gate && configuration().getProjectionOutOfScopeHidden();
         Data& clusteringData = doc.data();
         for (int clustId : view.clusters()) {
-            for (Data::Iterator it = clusteringData.iterator(static_cast<dataType>(clustId)); it.hasNext(); it.next()) {
+            for (Data::Iterator it = clusteringData.shownIterator(static_cast<dataType>(clustId)); it.hasNext(); it.next()) {
                 const QPoint w = it(dimensionX, dimensionY);
                 const double dx = (w.x() - cw.x()) * ax, dy = (w.y() - cw.y()) * ay, d = dx * dx + dy * dy;
                 if (d >= best) continue;
@@ -1561,7 +1572,7 @@ bool ClusterView::spikeViewportPos(long row0, QPoint& px)
     }
     Data& clusteringData = doc.data();
     for (int clustId : view.clusters())
-        for (Data::Iterator it = clusteringData.iterator(static_cast<dataType>(clustId)); it.hasNext(); it.next())
+        for (Data::Iterator it = clusteringData.shownIterator(static_cast<dataType>(clustId)); it.hasNext(); it.next())
             if (static_cast<long>(it.featureRow()) - 1 == row0) { px = worldToViewport(it(dimensionX, dimensionY)); return true; }
     return false;
 }
@@ -1637,7 +1648,9 @@ void ClusterView::buildDensityImage(const QRect& area, bool embedding)
     const bool hideOOS = gate && configuration().getProjectionOutOfScopeHidden();
     if (embedding) {
         const int N = static_cast<int>(tsneXY.size() / 2);
+        const std::shared_ptr<const std::vector<char>> shownRows = doc.data().shownRows();
         for (int i = 0; i < N; ++i) {
+            if (i < tsneRowSpike.size() && !rowShown(shownRows, tsneRowSpike.at(i))) continue;
             if (hideOOS && i < tsneRowSpike.size()) {
                 const double t = static_cast<double>(doc.data().featureValue(
                     static_cast<dataType>(tsneRowSpike.at(i) + 1), timeDimension));
@@ -1648,7 +1661,7 @@ void ClusterView::buildDensityImage(const QRect& area, bool embedding)
     } else {
         Data& clusteringData = doc.data();
         for (int clustId : view.clusters()) {
-            Data::Iterator it = clusteringData.iterator(static_cast<dataType>(clustId));
+            Data::Iterator it = clusteringData.shownIterator(static_cast<dataType>(clustId));
             for (; it.hasNext(); it.next()) {
                 if (hideOOS && !spikeTimeInScope(
                         static_cast<double>(it(static_cast<dataType>(timeDimension))))) continue;
@@ -2160,7 +2173,7 @@ void ClusterView::pickSelectionTime(const QPoint& viewportPos)
     dataType bestTimeValue = 0;
     bool     found = false;
     for(int clustId : clustersList){
-        Data::Iterator it = clusteringData.iterator(static_cast<dataType>(clustId));
+        Data::Iterator it = clusteringData.shownIterator(static_cast<dataType>(clustId));
         for(; it.hasNext(); it.next()){
             const QPoint px = worldToViewport(it(dimensionX, dimensionY));
             const double dx = static_cast<double>(px.x() - viewportPos.x());
@@ -3834,7 +3847,7 @@ void ClusterView::autoscaleToVisibleClusters()
     // is O(totalShownSpikes); same order as a single paintEvent pass, so
     // adding this on autoscale toggle is not a performance concern.
     for (int clustId : shown) {
-        Data::Iterator it = clusteringData.iterator(static_cast<dataType>(clustId));
+        Data::Iterator it = clusteringData.shownIterator(static_cast<dataType>(clustId));
         for (; it.hasNext(); it.next()) {
             const QPoint p = it(dimensionX, dimensionY);
             if (!haveAny) {
@@ -4085,6 +4098,8 @@ void ClusterView::customEvent(QEvent* event){
             // SpikeSelection, just without a scope).
             SpikeSelection selection(selectionArea,
                                      static_cast<int>(Xdimension), static_cast<int>(Ydimension));
+            // Show Only Collisions: the spikes that are not drawn are not taken.
+            selection.setRowScope(doc.data().shownRows());
             if(projScopeActive()){
                 std::vector<std::pair<double,double> > win;
                 win.reserve(projScopeRU.size());

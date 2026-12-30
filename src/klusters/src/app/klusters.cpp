@@ -456,6 +456,7 @@ void KlustersApp::createMenus()
     QMenu *viewMenu = menuBar()->addMenu(tr("&View"));
     viewMenu->setToolTipsVisible(true);
     mShowReservedClusters = addCommand(nullptr, "view.showReservedClusters");
+    mOnlyCollisions = addCommand(nullptr, "view.onlyCollisions");
     mShowChildPalette = addCommand(nullptr, "view.showChildPalette");
     mFollowSelectionInMatrices = addCommand(nullptr, "view.followSelectionInMatrices");
     mShowTemplatePalette = addCommand(nullptr, "view.showTemplatePalette");
@@ -840,7 +841,7 @@ void KlustersApp::createMenus()
                       mNextSpike, mPreviousSpike, mNextCollision, mPreviousCollision, nullptr,
                       mShowCollisionFits, showHideLabels });
     fill(toolbarsMenu, { viewMainToolBar, viewActionBar, viewToolBar, viewParameterBar, viewClusterInfo, mViewStatusBar });
-    fill(viewMenu, { mShowReservedClusters, nullptr, mShowChildPalette, mFollowSelectionInMatrices, mShowTemplatePalette, nullptr,
+    fill(viewMenu, { mShowReservedClusters, mOnlyCollisions, nullptr, mShowChildPalette, mFollowSelectionInMatrices, mShowTemplatePalette, nullptr,
                      mChunkMode, mPrevChunk, mNextChunk, nullptr, mNextFeatureSpace, mPreviousFeatureSpace, mLocalPcaSpace,
                      mLocalPcaUp, mLocalPcaDown, mLocalPcaSibling, nullptr,
                      mUpdateDisplay, mUpdateErrorMatrix, nullptr });

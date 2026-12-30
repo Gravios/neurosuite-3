@@ -67,6 +67,12 @@ QList<CommandSpec> KlustersApp::commandTable()
             .shortcut(Qt::CTRL | Qt::SHIFT | Qt::Key_A);
 
     // ── View ──────────────────────────────────────────────────────────────────────────────
+    // Of every cluster only its collision rows, in the waveform and the cluster views.  Unbound.
+    t << CommandSpec("view.onlyCollisions", "View", tr("Show Only &Collisions"), ON(triggered, slotShowOnlyCollisions))
+            .toolTip(tr("In the waveform and the cluster views, show of every cluster only its collision rows:\n"
+                     "the spikes that hold a second one (two classes in the stage's .eap, marks not yet saved\n"
+                     "included).  The mean and the spread drawn are theirs, and a region drawn in the cluster\n"
+                     "view takes only them.  Counts, templates, correlograms and the tools still use every spike.")).checkable();
     t << CommandSpec("view.showReservedClusters", "View", tr("Show &Reserved Chunk Clusters"), ON(toggled, slotShowReservedClusters))
             .toolTip(tr("List the reserved chunk clusters (R0 … R99: the chunks a fiber-kit\n"
                      "chunk run left unsorted) in the cluster palette.  Unchecked, they\n"

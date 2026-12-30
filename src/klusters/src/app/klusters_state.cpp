@@ -194,6 +194,8 @@ void KlustersApp::slotStateChanged(const QString& state)
         mRemoveDuplicateSpikes->setEnabled(false);
         mResidualWaveforms->setEnabled(false);
         mResidualWaveforms->setChecked(false);       // a new session shows its rows as they are
+        mOnlyCollisions->setEnabled(false);
+        mOnlyCollisions->setChecked(false);          // ... and all of them
         mCollisionRowsToChild->setEnabled(false);
         mRemoveCollisionMarks->setEnabled(false);
         mRemoveUnconfirmedMarks->setEnabled(false);
@@ -282,6 +284,8 @@ void KlustersApp::slotStateChanged(const QString& state)
         mRemoveDuplicateSpikes->setEnabled(true);
         mResidualWaveforms->setEnabled(true);
         mResidualWaveforms->setChecked(doc && doc->residualsShown());
+        mOnlyCollisions->setEnabled(true);
+        mOnlyCollisions->setChecked(doc && doc->collisionsOnly());
         mCollisionRowsToChild->setEnabled(true);
         mRemoveCollisionMarks->setEnabled(true);
         mRemoveUnconfirmedMarks->setEnabled(true);

@@ -101,6 +101,15 @@ public:
     void setTimeScope(const std::vector<std::pair<double,double> >& windows, int timeDim) {
         timeScope_ = windows; timeScopeDim_ = timeDim;
     }
+    /**Optionally restrict the selection to the rows a view shows (Data::setShownRows: a flag
+  * per 0-based row).  While set, a spike that is not shown is not in the selection, so a
+  * region drawn on a view that shows only some spikes takes only those.*/
+    void setRowScope(std::shared_ptr<const std::vector<char>> shown) { rowScope_ = std::move(shown); }
+    bool inRowScope(dataType featuresRowIndex) const {
+        if (!rowScope_) return true;
+        const std::size_t r0 = static_cast<std::size_t>(featuresRowIndex) - 1;
+        return featuresRowIndex >= 1 && r0 < rowScope_->size() && (*rowScope_)[r0];
+    }
     bool timeRestricted() const { return !timeScope_.empty(); }
     int  timeScopeDim()   const { return timeScopeDim_; }
     /**True iff @p t (a spike's time-column value) is in any scope window.  A
@@ -112,6 +121,7 @@ public:
     }
 
 private:
+    std::shared_ptr<const std::vector<char>> rowScope_;
     QRegion region_;
     QSet<dataType> rows_;
     QString algorithm_;
@@ -360,6 +370,8 @@ public:
         if(in && selection.timeRestricted())
             in = selection.inTimeScope(
                     static_cast<double>(features(featuresRowIndex, selection.timeScopeDim())));
+        // A view that shows only some rows (Show Only Collisions): the others are not selectable.
+        if(in) in = selection.inRowScope(featuresRowIndex);
         return in;
     }
 
@@ -696,6 +708,11 @@ public:
     Iterator iterator(dataType clusterId){
         return Iterator(clusterId, *this);
     }
+    /** iterator() over the spikes the views show: with setShownRows() the rows that are not
+     *  shown are passed over.  For what a view draws, hit-tests and scales by. */
+    Iterator shownIterator(dataType clusterId){
+        return Iterator(clusterId, *this, shownRows());
+    }
 
     /**
   * Specialized iterator which iterate on the features contained in features for
@@ -706,6 +723,7 @@ public:
         //Only the method iterator of data has access to the private part of Iterator,
         //the constructor of Iterator being private, only this method con create a new Iterator
         friend Iterator Data::iterator(dataType clusterId);
+        friend Iterator Data::shownIterator(dataType clusterId);
 
     public:
         ~Iterator(){}
@@ -736,7 +754,7 @@ public:
             return data.features((*data.spikesByCluster)(1,index),dimension);
         }
         /**Increments the iterator.*/
-        void next(){index++;}
+        void next(){index++; skipHidden();}
         /**Check if there is more spikes*/
         bool hasNext(){return (lastIndex >= index);}
 
@@ -749,6 +767,18 @@ public:
             index = clusterInfo.firstSpikePosition();
             lastIndex = index + clusterInfo.nbSpikes() - 1;
         }
+        Iterator(dataType cluster, const Data& d, std::shared_ptr<const std::vector<char>> shownRows)
+            : Iterator(cluster, d) { shown = std::move(shownRows); skipHidden(); }
+        /** Moves on to the next shown spike (shownIterator); nothing without a shown set. */
+        void skipHidden(){
+            if(!shown) return;
+            while(index <= lastIndex){
+                const std::size_t r0 = static_cast<std::size_t>((*data.spikesByCluster)(1,index)) - 1;
+                if(r0 < shown->size() && (*shown)[r0]) break;
+                ++index;
+            }
+        }
+        std::shared_ptr<const std::vector<char>> shown;
         /**Returns true if the iterator has reach the last spike for the cluster on which it iterates,
       * false otherwise.
       */
@@ -1730,6 +1760,17 @@ public:
     bool waveformEntryStatus(int clusterId, bool sampleMode, qint64& epoch, int& spikes, int& mean) const;
     /**The residual records now shown, or null.*/
     std::shared_ptr<const SpkOverlay> residualRecords() const;
+    /**The rows the waveform and cluster views show (View > Show Only Collisions): a flag per
+    * spike row, 0-based; a row past its end is not shown.  Null: every row.  Read by the
+    * waveform TABLES (which spikes of a cluster are sampled, and so the mean and the spread
+    * drawn from them) and by the cluster view's drawing and selecting -- never by a template,
+    * a correlogram, a count or any tool.  Drops every cluster's waveform table so the views
+    * reload.*/
+    void setShownRows(std::shared_ptr<const std::vector<char>> rows);
+    std::shared_ptr<const std::vector<char>> shownRows() const;
+    /**Takes the rows that are not shown out of @p positions (one row of 1-based feature rows,
+    * as spikePositions() fills it).  Nothing is done without setShownRows().*/
+    void keepShownRows(SortableTable& positions) const;
     /**True when corrected rows are held but were built against another
     * .spk than the one read now (a space switch, a re-opened file).*/
     bool spkcIsStale() const;
@@ -2044,6 +2085,7 @@ private:
     /**Boolean use to inform the MinMaxThread that an undo or a redo is in process and that it has to stop.*/
     std::atomic_bool undoRedoInProcess;
     std::shared_ptr<const SpkOverlay> residualShown;   // guarded by mutex; see setResidualRecords
+    std::shared_ptr<const std::vector<char>> shownRowFlags;   // guarded by mutex; see setShownRows
 
     /**Boolean use to inform the MinMaxThread that the cluster 0 has changed and that it has to stop.*/
     std::atomic_bool clusterZeroJustModified;

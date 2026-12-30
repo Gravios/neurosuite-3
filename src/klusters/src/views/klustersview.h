@@ -129,6 +129,8 @@ public:
      *  starts new fetch threads for both the waveform and correlation views.
      *  @param clusterId cluster whose data should be refreshed.
      */
+    /** Data::setShownRows changed what the views show: every cluster view draws itself again. */
+    void shownRowsChanged();
     void forceClusterRefresh(int clusterId);
 
     /** Prints the views in the display, for multiple-view displays, each view is printed on a separate page.

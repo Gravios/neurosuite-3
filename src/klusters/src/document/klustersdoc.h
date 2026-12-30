@@ -2332,6 +2332,15 @@ public:
      *  them first), or the rows as they are. */
     ResidualReport showResiduals(bool on);
     bool residualsShown() const { return residualsOn; }
+    /** View > Show Only Collisions: the waveform and cluster views show, of every cluster, only
+     *  its collision rows -- the rows with two or more classes in the stage's .eap, the marks not
+     *  yet saved included (Data::setShownRows, on the parent and the child layer).  A region drawn
+     *  in the cluster view then takes only those.  Nothing else changes: counts, templates,
+     *  correlograms and every tool still see all the spikes.  Returns the number of collision
+     *  rows; with none the views stay as they are (0, and the display is off). */
+    qint64 setCollisionsOnly(bool on);
+    bool collisionsOnly() const { return collisionsOnlyOn; }
+    qint64 collisionsOnlyRows() const { return collisionsOnlyCount; }
     qint64 residualCount() const { return residuals.size(); }
     /** The residual record of @p row (0-based): false when it has none. */
     bool residualRecord(qint64 row, std::vector<int16_t>& record, int* offset = nullptr, int* classId = nullptr,
@@ -4033,6 +4042,8 @@ private:
     };
     QHash<qint64, Residual> residuals;
     bool residualsOn = false;        // shown in the waveform view
+    bool   collisionsOnlyOn = false;     // setCollisionsOnly(): the views show the collision rows alone
+    qint64 collisionsOnlyCount = 0;      // ... how many those are
     quint64 residualsEpoch = 1;      // raised whenever a record is made or dropped
     QHash<QString, quint64> fetrEpochs;   // .fetr path -> the epoch it was written for
     bool residualsRead = false;      // the stage's .spkr was looked for
