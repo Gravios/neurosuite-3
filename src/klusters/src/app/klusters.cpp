@@ -712,6 +712,7 @@ void KlustersApp::createMenus()
     mNextCollision = addCommand(nullptr, "trace.nextCollision");
     mPreviousCollision = addCommand(nullptr, "trace.previousCollision");
     mShowCollisionFits = addCommand(nullptr, "trace.showCollisionFits");
+    mShowCollisionFits->setChecked(TraceView::collisionFitsShown());   // on from the start
     // Enabled with the other trace commands: when the active display has a trace view.
     for (QAction* a : { mNextCollision, mPreviousCollision, mShowCollisionFits }) a->setEnabled(showHideLabels->isEnabled());
     connect(showHideLabels, &QAction::enabledChanged, this, [this](bool on) {

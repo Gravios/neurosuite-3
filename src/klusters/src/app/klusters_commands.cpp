@@ -587,16 +587,16 @@ QList<CommandSpec> KlustersApp::commandTable()
             .shortcut(Qt::CTRL | Qt::SHIFT | Qt::Key_Down)
             .toolTip(tr("Scroll the trace to the next collision row in which a shown cluster is the row's unit or\n"
                      "the partner's (any cluster when none is shown).  A collision row holds two spikes; the\n"
-                     "second one, the partner, is drawn dashed."));
+                     "second one, the partner, is marked by a bracket under the trace."));
     t << CommandSpec("trace.previousCollision", "Traces", tr("Previous C&ollision"), ON(triggered, slotShowPreviousCollision))
             .shortcut(Qt::CTRL | Qt::SHIFT | Qt::Key_Up)
             .toolTip(tr("Scroll the trace to the collision row before the one shown."));
     t << CommandSpec("trace.showCollisionFits", "Traces", tr("Show Collision &Fits"), ON(triggered, slotShowCollisionFits))
             .checkable()
-            .toolTip(tr("Over each collision row, draw the trace with what the fit takes out of the row subtracted\n"
-                     "(the partner at its fitted size and place): what is left is the row's own spike as fitted.\n"
-                     "In a standard waveform space only; the fits of another space are not in the recording's\n"
-                     "own samples."));
+            .toolTip(tr("Divide each fitted collision row into its two spikes on the trace: a line shows the trace\n"
+                     "less the partner (the row's own spike as fitted), and the band between that line and the\n"
+                     "trace, in the partner's colour, is the partner. On from the start. In a standard waveform\n"
+                     "space only; the fits of another space are not in the recording's own samples."));
     t << CommandSpec("trace.showLabels", "Traces", tr("Show &Labels"), ON(triggered, slotShowLabels))
             .shortcut(Qt::CTRL | Qt::Key_L).checkable();
 

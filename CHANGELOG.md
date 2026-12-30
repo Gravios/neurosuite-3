@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-30 | [Klusters: a collision row shows its two spikes on the trace](#2026-12-30--klusters-a-collision-row-shows-its-two-spikes-on-the-trace) |
 | 2026-12-30 | [klusters: a partner is drawn one pixel below the trace](#2026-12-30--klusters-a-partner-is-drawn-one-pixel-below-the-trace) |
 | 2026-12-30 | [klusters: the collision displays read one table; Show Only Collisions reaches the trace view](#2026-12-30--klusters-the-collision-displays-read-one-table-show-only-collisions-reaches-the-trace-view) |
 | 2026-12-30 | [klusters: a collision-only display for the waveform and cluster views](#2026-12-30--klusters-a-collision-only-display-for-the-waveform-and-cluster-views) |
@@ -792,6 +793,25 @@ Each entry is folded — click **Details** to expand it. Newest first.
   Windows' *Update* runs `git submodule update --init` after `git pull`.
 - **Changed:** ruff and test_docs leave `external/` alone.
 - **Tests:** test_cli_lexicon (cli-lexicon 0.7.0 from the submodule: no error), test_docs, lint.sh.
+
+## 2026-12-30 — Klusters: a collision row shows its two spikes on the trace
+
+**Klusters.** In the trace view a collision row's partner was the trace itself, redrawn dashed
+over the partner's span. That showed where the second spike was, but not which part of the trace
+was whose: the recording, the row's own spike and the partner were one curve. Now the trace is
+always the recording, and on it:
+
+- a bracket under the trace spans the partner's window, with a tick at its peak, in the partner's
+  cluster colour whether or not that cluster is shown;
+- where the row was fitted, a line shows the trace less the partner (the row's own spike as
+  fitted) and the band between that line and the trace, in the partner's colour, is the partner.
+
+*View > Traces > Show Collision Fits*, which turns the band and the line on and off, is now on
+from the start. A band where the trace shows no second spike is a partner made out of noise; a
+bracket that runs past the row's span is a partner whose peak the row's record does not hold.
+Checked by `test_trace_collision_partners.py` (the bracket's colour, with and without the
+partner's cluster shown; the line with and without the fits) and by eye on a planted collision;
+no test measures the band.
 
 ## 2026-12-30 — klusters: a partner is drawn one pixel below the trace
 

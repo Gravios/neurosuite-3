@@ -25,6 +25,7 @@
 #include <klustersshared/channelcolors.h>
 #include "input/bindingregistry.h"   // registerInput: the primary-press trigger (seam)
 #include <QScopedValueRollback>       // re-entrancy guard for the MEASURE press (traceMeasurePress)
+#include <climits>                    // INT_MIN
 #include <cmath>                      // std::log / std::fabs for autoScaleAmplitude
 
 // include files for QT
@@ -2874,7 +2875,7 @@ void TraceView::refreshDetectedSpikes()
         }
 }
 
-bool TraceView::showCollisionFits = false;
+bool TraceView::showCollisionFits = true;      // on from the start: a fitted row shows its two spikes
 
 void TraceView::collisionFitsChanged()
 {
@@ -2911,10 +2912,11 @@ QColor TraceView::collisionFitColor() const
 
 QColor TraceView::partnerColor(const ClustersProvider::Partner& p, int channelId, const QColor& trace) const
 {
+    // The partner's cluster colour whether or not that cluster is shown: the band and the bracket
+    // say whose spike the second one is.  Grey when the cluster is not known.
     const int file = (*channelClusterFiles)[channelId];
     const QString name = QString::number(file);
-    if (waveforms && p.cluster >= 0 && selectedClusters.contains(file) && selectedClusters[file].contains(p.cluster)
-        && providerItemColors.contains(name) && providerItemColors[name])
+    if (p.cluster >= 0 && providerItemColors.contains(name) && providerItemColors[name] && providerItemColors[name]->contains(p.cluster))
         return providerItemColors[name]->color(p.cluster);
     return detectedSpikeColor(trace);
 }
@@ -2926,15 +2928,20 @@ void TraceView::drawPartnersOnTrace(QPainter& painter, const QPolygon& trace, in
     const auto it = collisionPartners.constFind(name);
     if (it == collisionPartners.constEnd()) return;
     const QPen was = painter.pen();
+    const QBrush wasBrush = painter.brush();
     const long n = trace.size();
     int channelInRecord = -1;
     if (showCollisionFits)
         if (auto* p = static_cast<ClustersProvider*>(clusterProviders.value(name))) channelInRecord = p->recordChannels().indexOf(channelId);
+    const QTransform toDevice = painter.combinedTransform();
     for (const ClustersProvider::Partner& q : *it) {
-        // The fit first, under the dashes: the trace less what the fit takes out of the row.
+        const QColor colour = partnerColor(q, channelId, traceColor);
+        // 1. With a fit: the row divided into its two spikes.  The trace is the recording; the line
+        //    is the trace less what the fit takes out (the row's own spike as fitted); the band
+        //    between the two, in the partner's colour, is the partner.
         if (channelInRecord >= 0 && !q.part.empty() && channelInRecord < q.nChan) {
             // Only where the fit takes something out: from the first to the last sample it moves
-            // the trace by a pixel, so the row's own colour stays where the partner is not.
+            // the trace by a pixel, so the trace stays as it is where the partner is not.
             auto moves = [&](int smp) {
                 return static_cast<int>(std::lround(q.part[static_cast<std::size_t>(smp) * q.nChan + channelInRecord] * channelFactors[channelId]));
             };
@@ -2942,35 +2949,55 @@ void TraceView::drawPartnersOnTrace(QPainter& painter, const QPolygon& trace, in
             while (s0 < q.nSamp && moves(s0) == 0) ++s0;
             while (s1 > s0 && moves(s1) == 0) --s1;
             s0 = std::max(0, s0 - 1); s1 = std::min(q.nSamp - 1, s1 + 1);       // joined to the trace at both ends
-            QPolygon rest;
+            QPolygon rest, raw;
             for (int s = s0; s <= s1 && s0 < q.nSamp; ++s) {
                 const long i = q.rowIndex - q.peak + s;                // the window's sample (1-based) of the row's sample s
                 if (i < 1 || i > n) continue;
                 const QPoint at = trace.at(static_cast<int>(i - 1));
+                raw << at;
                 rest << QPoint(at.x(), at.y() + moves(s));
             }
             if (rest.size() > 1) {
+                QPolygon band = raw;
+                for (int i = rest.size() - 1; i >= 0; --i) band << rest.at(i);
+                QColor fill = colour;
+                fill.setAlpha(partnerBandAlpha);
+                painter.setPen(Qt::NoPen);
+                painter.setBrush(fill);
+                painter.drawPolygon(band);
+                painter.setBrush(wasBrush);
                 QPen pen(collisionFitColor(), 1);
                 pen.setCosmetic(true);
                 painter.setPen(pen);
                 painter.drawPolyline(rest);
             }
         }
+        // 2. Always: a bracket under the trace over the partner's own span, a tick at its peak.  It
+        //    is drawn beside the trace, not on it, so the recording stays readable; a span that
+        //    runs past the row's shows a partner whose peak the row's record does not hold.
         const long a = std::max(1L, q.index - nbSamplesBefore), b = std::min(n, q.index + nbSamplesAfter);
         if (b <= a) continue;
-        QPen pen(partnerColor(q, channelId, traceColor), std::max(1, was.width()));
-        pen.setCosmetic(true);
-        pen.setDashPattern({4.0, 3.0});
-        painter.setPen(pen);
-        // One pixel below the trace: the row's own spike, drawn solid along the same samples, stays
-        // visible in the gaps AND beside the dashes.
+        int low = INT_MIN;                                         // the lowest pixel of the trace over the span
+        for (long i = a; i <= b; ++i) low = std::max(low, toDevice.map(trace.at(static_cast<int>(i - 1))).y());
+        const int xa = toDevice.map(trace.at(static_cast<int>(a - 1))).x(), xb = toDevice.map(trace.at(static_cast<int>(b - 1))).x();
+        const int y = low + partnerBracketGap;
         painter.save();
-        const QPointF down = onePixelDown(painter);
-        painter.translate(down);
-        painter.drawPolyline(trace.mid(static_cast<int>(a - 1), static_cast<int>(b - a + 1)));
+        painter.setWorldMatrixEnabled(false);
+        painter.setViewTransformEnabled(false);
+        QPen pen(colour, 2);
+        pen.setCapStyle(Qt::FlatCap);
+        painter.setPen(pen);
+        painter.drawLine(xa, y, xb, y);
+        painter.drawLine(xa, y, xa, y - 3);
+        painter.drawLine(xb, y, xb, y - 3);
+        if (q.index >= a && q.index <= b) {
+            const int xp = toDevice.map(trace.at(static_cast<int>(q.index - 1))).x();
+            painter.drawLine(xp, y, xp, y - partnerBracketGap + 2);       // up to just under the trace
+        }
         painter.restore();
     }
     painter.setPen(was);
+    painter.setBrush(wasBrush);
 }
 
 QPointF TraceView::onePixelDown(const QPainter& painter)

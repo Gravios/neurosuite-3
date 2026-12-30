@@ -1101,8 +1101,8 @@ private:
      *  the same as before -- new data for the same duration and layout keep the zoom. */
     void updateWindowKeepingZoom();
     /** The collision rows' partners in the window, per cluster file: a second spike a row holds
-     *  that is no row itself.  Drawn dashed over its own span -- in its cluster's colour when that
-     *  cluster is shown, else in the detected spikes' grey -- so that it is not taken for a spike
+     *  that is no row itself.  Marked by a bracket under the trace over its own span -- in its
+     *  cluster's colour, grey when the cluster is not known -- so that it is not taken for a spike
      *  the detector missed.  A partner that is a row of its own is left out (it is drawn as one). */
     QHash<QString, std::vector<ClustersProvider::Partner>> collisionPartners;
     /** View > Traces > Show Collision Fits: over each partner's row, the trace with what the fit
@@ -1112,10 +1112,15 @@ private:
     QColor collisionFitColor() const;
     /** The colour a partner is drawn in over a trace of colour @p trace. */
     QColor partnerColor(const ClustersProvider::Partner& p, int channelId, const QColor& trace) const;
-    /** One device pixel downwards, in the coordinates @p painter draws in: a partner's dashes are
-     *  drawn that far below the trace, so the row's own spike shows beside them. */
+    /** One device pixel downwards, in the coordinates @p painter draws in: drawTrace's partner
+     *  columns are drawn that far below the trace, so the row's own spike shows beside them. */
     static QPointF onePixelDown(const QPainter& painter);
-    /** Draws the partners over a full-rate @p trace of colour @p traceColor, and the fits when on. */
+    /** The band of a fitted partner: how opaque; the bracket under the trace: how far below, pixels. */
+    static constexpr int partnerBandAlpha = 130, partnerBracketGap = 7;
+    /** Draws the partners over a full-rate @p trace of colour @p traceColor: under the trace a
+     *  bracket over each partner's span with a tick at its peak; with the fits on and a fitted row,
+     *  also the trace less the partner (a line in collisionFitColor()) and, between that line and
+     *  the trace, a band in the partner's colour -- the row divided into its two spikes. */
     void drawPartnersOnTrace(QPainter& painter, const QPolygon& trace, int channelId, const QColor& traceColor);
     /** The same over drawTrace's columns (every other column of a partner's span; no fits). */
     void drawPartnerColumns(QPainter& painter, int limit, int basePosition, int X, int channelId, int nbSamplesToDraw, const QColor& traceColor);

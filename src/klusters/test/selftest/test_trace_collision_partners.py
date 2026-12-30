@@ -2,8 +2,8 @@
 """The trace view draws a collision row's partner, the second spike the row holds.
 
 A partner is no row of its own (the .eap names it by an offset from its row), so the trace view
-drew it like a spike the detector missed.  Now it is drawn dashed over its own span: in its
-cluster's colour when that cluster is shown, else in the detected spikes' grey.  View > Traces >
+drew it like a spike the detector missed.  Now a bracket under the trace marks its span, in its
+cluster's colour whether or not that cluster is shown.  View > Traces >
 Show Collision Fits adds, over the row, the trace with what the fit takes out subtracted; Next and
 Previous Collision centre the trace on the collision rows of the shown clusters.
 
@@ -11,9 +11,9 @@ The session of test_mark_collisions (cluster 2's rows with unit 3's spike plante
 away).  One planted row is taken whose partner's span reaches past the row's own; the probe looks
 at a sample that only the partner's span holds:
 
-  - with the collisions marked and no cluster shown, that sample is drawn in the grey, as a partner
-    of cluster 3;
-  - with cluster 3 shown, in cluster 3's colour and not the grey;
+  - with the collisions marked and no cluster shown, that sample holds a partner's bracket, in
+    cluster 3's colour;
+  - with cluster 3 shown, in the same colour;
   - NEGATIVE CONTROL: without the marks (no collision record) the view has no partner, and that
     sample has the trace's own colour;
   - NEGATIVE CONTROL: the same place after a row that is no collision holds no partner;
@@ -68,7 +68,7 @@ def main():
                 break
         t0 = max(0, int(t * 1000 // S.SR) - 10)
         probe = {"traceProbe": {"window": [t0, 40], "samples": [only_partner, t + k], "channel": 0}}
-        # zoomed in (every sample a point): the fits are drawn there, and the dashes sample by sample
+        # zoomed in (every sample a point): the fits are drawn there, and the brackets sample by sample
         close = {"traceProbe": {"window": [max(0, int(t * 1000 // S.SR) - 4), 10], "samples": [only_partner, t + k], "channel": 0}}
         c0 = max(0, int(clean * 1000 // S.SR) - 10)
         probe_clean = {"traceProbe": {"window": [c0, 40], "samples": [clean + AFTER + k - 2], "channel": 0}}
@@ -89,14 +89,14 @@ def main():
         p = hidden[0].get("partner", {})
         check(p.get("partners", 0) >= 1 and p.get("cluster") == 3 and p.get("offset") in (k - 1, k, k + 1),
               "marked: the view holds the row's partner, of cluster 3, at the planted offset", str(p))
-        check(p.get("isGrey") is True and p.get("pixels", 0) >= 2 and hidden[0].get("grey", 0) >= 2,
-              "no cluster shown: past the row's own span the partner is drawn in the grey", str(hidden[0]))
+        check(p.get("isGrey") is False and p.get("pixels", 0) >= 2,
+              "no cluster shown: the partner is marked in its cluster's colour, not the grey of detected spikes", str(hidden[0]))
         q = at_clean[0].get("partner", {})
         check("pixels" not in q and at_clean[0].get("grey", 1) == 0,
               "NEGATIVE CONTROL: the same place after a row that is no collision holds no partner and no grey", str(at_clean[0]))
         s = shown[0].get("partner", {})
-        check(s.get("isGrey") is False and s.get("pixels", 0) >= 2 and s.get("color") != p.get("color"),
-              "cluster 3 shown: the partner is drawn in cluster 3's colour, not the grey", str(shown[0]))
+        check(s.get("isGrey") is False and s.get("pixels", 0) >= 2 and s.get("color") == p.get("color"),
+              "cluster 3 shown: the partner keeps that colour", str(shown[0]))
         f, n = fits[1].get("partner", {}), nofits[1].get("partner", {})
         check(f.get("fits", 0) >= 1 and f.get("fitsShown") is True and f.get("foreground", 0) > n.get("foreground", 0),
               "Show Collision Fits: the partners carry a fit and the foreground colour appears at the row",

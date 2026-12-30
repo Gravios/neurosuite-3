@@ -846,12 +846,22 @@ a dark background, lighter on a light one. A shown cluster's spikes are drawn in
 top, as before. So a spike that keeps the trace's own colour is one no row holds: a spike the
 detector missed, for [Template Pursuit](#template-pursuit).
 
-**A collision row's partner is dashed.** A collision row holds two spikes: its own unit's and a
-partner's, which is no row of its own (the `.eap` names it by an offset from its row). The partner
-is drawn dashed over its own span, one pixel below the trace so that the row's own spike shows
-beside it: in its cluster's colour when that cluster is shown, else in the grey of the detected
-spikes. So it is not taken for a spike the detector missed. A partner
-that is a row as well is drawn as that row.
+**A collision row shows its two spikes.** A collision row holds two spikes: its own unit's and a
+partner's, which is no row of its own (the `.eap` names it by an offset from its row). The trace
+itself is always the recording. On it:
+
+- **A bracket under the trace** spans the partner's window, with a tick at its peak, in the
+  partner's cluster colour whether or not that cluster is shown (grey when its cluster is not
+  known). It is drawn beside the trace, not on it. A bracket that runs past the row's own span is
+  a partner whose peak the row's record does not hold.
+- **A band and a line, when the row was fitted** (*View → Traces → Show Collision Fits*, on from
+  the start): the line is the trace less the partner, the row's own spike as fitted; the band
+  between that line and the trace, in the partner's colour, is the partner. A band where the
+  trace shows no second spike is a partner the fit made out of noise.
+
+So a partner is not taken for a spike the detector missed. A partner that is a row as well is
+drawn as that row. (Before 2026-12-30 the partner was the trace redrawn dashed over its span,
+which showed where it was but not which part of the trace was whose.)
 
 The partners are read from the stage's `.eap` itself (marks not yet saved included), so they show
 whether or not the rows were fitted: with *Preferences > Cluster view > Subtract the partner from
@@ -862,12 +872,10 @@ the one that holds most of its class's own rows now.
 - **View → Traces → Next Collision** (`Ctrl+Shift+Down`) and **Previous Collision**
   (`Ctrl+Shift+Up`) centre the trace on the next or previous collision row in which a shown
   cluster is the row's unit or the partner's (any cluster when none is shown).
-- **View → Traces → Show Collision Fits**: over each fitted collision row, the trace with what the fit
-  takes out of the row subtracted -- the partner at its fitted size and place -- in white (black on
-  a light background), from the first to the last sample it changes. What is left is the row's own
-  spike as fitted, so the picture shows whether the row was divided rightly. Drawn when the trace
-  is zoomed in to single samples, and in a `standard` waveform space only: the fits of another
-  space (stderiv, super-sampled) are not in the recording's own samples.
+- **View → Traces → Show Collision Fits** (on from the start) turns the band and the line of the
+  fitted rows on and off; the brackets stay. They are drawn when the trace is zoomed in to single
+  samples, and in a `standard` waveform space only: the fits of another space (stderiv,
+  super-sampled) are not in the recording's own samples.
 - Navigate with the start / duration fields in the Parameters toolbar.
 - **The zoom stays while the trace pages through the recording.** `Ctrl`+wheel zooms toward the
   cursor and `Ctrl`+drag pans; a pan that reaches the edge of the loaded stretch loads the next
@@ -1581,7 +1589,7 @@ more classes in the stage's `.eap`, the marks not yet saved included).
   the remainder of the collision rows only.
 - **Trace view.** Of a shown cluster only its collision rows are drawn in the cluster's colour;
   its other spikes fall back to the grey of the detected spikes, and Next / Previous Spike pass
-  them. The partners (dashed, see *Trace Display*) are drawn as before.
+  them. The partners (bracketed, see *Trace Display*) are drawn as before.
 - **While it is on** the status bar holds a note, *Collisions only: N rows*, and the waveform
   view's label of a cluster reads *shown / total*, e.g. `64 (120417 / 495313)`.
 - **Nothing else changes.** The palette's counts, templates, correlograms, the matrices, realign,
