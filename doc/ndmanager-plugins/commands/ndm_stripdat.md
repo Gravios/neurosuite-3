@@ -262,7 +262,8 @@ number of entries stops the step before the recording is touched; the message
 gives both counts. It used to be a warning, after which every detected spike of
 the group was subtracted with its stored window, clusters 0 and 1 and the
 reserved ones included. A [stage with added rows](../formats/addedrows.md)
-(Klusters' *Add Residual Spikes as Clusters*, fiber-kit's `fiber-pursue`) is
+(Klusters' *Add Residual Spikes as Clusters*, fiber-kit's `fiber-pursue` and
+`fiber-partner-rows`, and the stages made from theirs: `fc_cluster_grown_final`) is
 such a sort, and is refused by name: strip with the stage it was made from, and
 curate that one. To subtract every spike of a group on purpose, give it no
 `.clu` (`allowNoClusters: yes`).

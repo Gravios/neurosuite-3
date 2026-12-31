@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-31 | [Docs: fiber-kit's stages with added rows](#2026-12-31--docs-fiber-kits-stages-with-added-rows) |
 | 2026-12-30 | [Klusters: a collision row shows its two spikes on the trace](#2026-12-30--klusters-a-collision-row-shows-its-two-spikes-on-the-trace) |
 | 2026-12-30 | [klusters: a partner is drawn one pixel below the trace](#2026-12-30--klusters-a-partner-is-drawn-one-pixel-below-the-trace) |
 | 2026-12-30 | [klusters: the collision displays read one table; Show Only Collisions reaches the trace view](#2026-12-30--klusters-the-collision-displays-read-one-table-show-only-collisions-reaches-the-trace-view) |
@@ -793,6 +794,21 @@ Each entry is folded — click **Details** to expand it. Newest first.
   Windows' *Update* runs `git submodule update --init` after `git pull`.
 - **Changed:** ruff and test_docs leave `external/` alone.
 - **Tests:** test_cli_lexicon (cli-lexicon 0.7.0 from the submodule: no error), test_docs, lint.sh.
+
+## 2026-12-31 — Docs: fiber-kit's stages with added rows
+
+**Docs.** fiber-kit 0.200.0 lets the `cluster-gates` profile go on after `fc_cluster_final`: the spikes no
+row holds become rows (`fiber-pursue`, the new `fiber-partner-rows`), four stages run once more on them, and
+the profile's last stage is `fc_cluster_grown_final`, a stage with added rows. Three pages say what that means
+here:
+
+- the two-round workflow: `fc_cluster_final` stays the stage to curate in a round, because the strip and
+  `fiber-rounds` do not read a stage with added rows; `fc_cluster_grown_final` is the one to curate in a sort
+  that is not stripped;
+- the added-rows format: `fiber-partner-rows` writes such a stage, and five fiber-kit stages now read one;
+- `ndm_stripdat`: the stages it refuses by name include those.
+
+No program changed. The presets run the profile by name and need no change.
 
 ## 2026-12-30 — Klusters: a collision row shows its two spikes on the trace
 

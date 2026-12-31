@@ -119,7 +119,10 @@ custody type list is closed and shared with fiber-kit's conformance vectors. The
 files are resolved beside the group's files, never by `custody::resolve`.
 
 fiber-kit's `fiber-pursue` (0.162.0: the spikes the detector missed, added to a sort by
-each cluster's median waveform) writes such a stage; no fiber-kit stage reads one. Its
+each cluster's median waveform) and `fiber-partner-rows` (0.200.0: the second spikes of the
+collision rows that stand apart from their row) write such a stage. Since 0.200.0 `fiber-partner-rows`,
+`fiber-cells`, `fiber-divide`, `fiber-sift` and `fiber-collide` read one and pass its rows on to the stage
+they write; the other fiber-kit stages read the group's own rows only. Its
 dedup, which drops rows of the group, sets aside a stage's `.clu` whose row count no longer matches (as it did a full
 copy). The index and deltas are left behind. Their `nShared` is no longer the
 group's row count, so nothing reads them.
