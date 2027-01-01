@@ -176,7 +176,9 @@ void QRecentFileAction::addRecentFile(const QString &file)
         QStringList lst = d->recentFiles;
         lst.prepend(file);
         QStringList newLst;
-        for (int i = 0; i < d->maximumFileCount; ++i) {
+        // The menu can hold more entries than the list (a file added twice is two entries of
+        // the menu and one of the list): never read past the list.
+        for (int i = 0; i < d->maximumFileCount && i < lst.size(); ++i) {
             newLst.append(lst.at(i));
         }
 

@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2027-01-01 | [Klusters: the recent files list is not read past its end](#2027-01-01--klusters-the-recent-files-list-is-not-read-past-its-end) |
 | 2026-12-31 | [Docs: fiber-kit's stages with added rows](#2026-12-31--docs-fiber-kits-stages-with-added-rows) |
 | 2026-12-30 | [Klusters: a collision row shows its two spikes on the trace](#2026-12-30--klusters-a-collision-row-shows-its-two-spikes-on-the-trace) |
 | 2026-12-30 | [klusters: a partner is drawn one pixel below the trace](#2026-12-30--klusters-a-partner-is-drawn-one-pixel-below-the-trace) |
@@ -744,6 +745,16 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2027-01-01 — Klusters: the recent files list is not read past its end
+
+**Fixed.** Klusters could end with a segmentation fault when a file was opened while the File > Open Recent
+menu was full. A file added to the recent files twice is two entries of the menu and one of the list behind it,
+and the step that drops the oldest entry read as many names as the menu may hold, past the end of that list. It
+now stops at the end of the list.
+
+Found while testing Save As Stage (next entry), where a first version added the new stage to the recent files
+just before opening it. Not tested on its own: the list is only reachable through the application.
 
 ## 2026-12-20 — test_cli_lexicon runs on Python 3.9 and 3.10 too
 
