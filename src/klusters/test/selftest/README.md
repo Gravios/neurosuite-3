@@ -8,7 +8,7 @@ succeeded; 1: a step failed; 2: the spec or the open failed). A modal dialog ope
 is closed with its default button and recorded in the report, so a run never hangs.
 
 Steps: `{"show": method}`, `{"realign": cluster}` (with `"children": true` a child, from the child view), `{"tabRefresh": true}`, `{"clickParent": cluster}`, `{"waveformQuality": {"show", "children", "nbSpikes", "overlay", "prefs", "saveTo", "windowSize"}}`, `{"nudge": [cluster, delta]}`,
-`{"supersample": factor}`, `{"follow": true}`, `{"burstFollowers": [a, b]}`, `{"save": true}`, `{"saveas": "<path.clu>"}`,
+`{"supersample": factor}`, `{"follow": true}`, `{"burstFollowers": [a, b]}`, `{"save": true}`, `{"saveas": "<path.clu>"}`, `{"saveasstage": "<stage>"}` (or `{"saveasstage": {"stage": "<stage>", "replace": true}}`),
 `{"dump": true, "cluster": id}` (the spaces, their files and working copies, whether each is held in memory, the loaded times
 and phases of the cluster's spikes). A realign's completion is recorded as a `realignDone`
 entry with its shift count and log. Spec keys `realignFromAnySpace`, `realignVerbose`,

@@ -421,6 +421,7 @@ void KlustersApp::selfTestTick()
     const bool busy = fileJobRunning() || isInit || !(processFinished && processOutputsFinished)
                    || (nudgeFollowTimer && nudgeFollowTimer->isActive())
                    || mSaveLocked                  // the work after a save (collision rows, .spkc, .spkr) has not ended
+                   || mSaveAsStage.active          // Save As Stage: the exchange of names and the reopen are to come
                    || (doc && doc->collisionRowsOutdated());   // the idle poll has yet to rebuild the collision rows
     if (busy) { selfTestIdleTicks_ = 0; }
     else      { ++selfTestIdleTicks_; }
@@ -690,6 +691,18 @@ bool KlustersApp::selfTestRunStep(const QJsonObject& step, QJsonObject& result)
         slotFileSave();
         answer.stop();
         return true;                                  // the next step waits for the save thread
+    }
+    if (step.contains(QStringLiteral("saveasstage"))) {
+        // File > Save As Stage without its dialog: {"saveasstage": "<stage>"}, or
+        // {"saveasstage": {"stage": "<stage>", "replace": true}} to replace a stage of that name.
+        const QJsonValue v = step.value(QStringLiteral("saveasstage"));
+        const QJsonObject o = v.toObject();
+        QString why;
+        const bool started = startSaveAsStage(v.isObject() ? o.value(QStringLiteral("stage")).toString() : v.toString(),
+                                              o.value(QStringLiteral("replace")).toBool(), &why);
+        result.insert(QStringLiteral("started"), started);
+        if (!started) result.insert(QStringLiteral("reason"), why);
+        return true;
     }
     if (step.contains(QStringLiteral("saveas"))) {
         // File > Save As to the given .clu path (a token naming an existing space

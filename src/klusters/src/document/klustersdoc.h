@@ -238,6 +238,9 @@ public:
      *  exist -- a super-sampled space, say): the .clu now belongs to that space but the
      *  loaded tables are the old space's, so the caller reopens the document. */
     bool saveAdoptedSpace() const { return lastSaveAdoptedSpace; }
+    /** True when a realignment or nudge not yet saved has moved rows of the .clu space's .res, .spk
+     *  or .fet (their working copies differ from the files). */
+    bool rowsMovedSinceSave() const;
     /**Returns the QString of the document. */
     const QString& url() const{return docUrl;}
     /** Absolute paths of the session's loaded sibling files, resolved at open

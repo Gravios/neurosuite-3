@@ -23,10 +23,11 @@ using S = ActionIconSpec::Source;
 
 // Grouped by menu, in menu order.  Standard rows give the freedesktop name first;
 // a fallback is listed only where the bundled copy has another name.
-constexpr std::array<ActionIconSpec, 26> kTable{{
+constexpr std::array<ActionIconSpec, 27> kTable{{
     // File
     { "file.open",            S::Standard, "document-open" },
     { "file.save",            S::Standard, "document-save" },
+    { "file.saveAsStage",     S::Standard, "document-save-as" },
     { "file.saveAs",          S::Standard, "document-save-as" },
     { "file.renumberAndSave", S::Standard, "document-save" },
     { "file.print",           S::Standard, "document-print" },

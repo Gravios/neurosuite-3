@@ -9,6 +9,7 @@ Each entry is folded — click **Details** to expand it. Newest first.
 
 | Date | Change |
 |---|---|
+| 2027-01-01 | [Klusters: Save As Stage saves the session under another stage name](#2027-01-01--klusters-save-as-stage-saves-the-session-under-another-stage-name) |
 | 2027-01-01 | [Klusters: the recent files list is not read past its end](#2027-01-01--klusters-the-recent-files-list-is-not-read-past-its-end) |
 | 2026-12-31 | [Docs: fiber-kit's stages with added rows](#2026-12-31--docs-fiber-kits-stages-with-added-rows) |
 | 2026-12-30 | [Klusters: a collision row shows its two spikes on the trace](#2026-12-30--klusters-a-collision-row-shows-its-two-spikes-on-the-trace) |
@@ -745,6 +746,37 @@ Each entry is folded — click **Details** to expand it. Newest first.
 | earlier | [jg05-20120316.yaml (sample session)](#earlier-changes--jg05-20120316yaml-sample-session) |
 
 ---
+
+## 2027-01-01 — Klusters: Save As Stage saves the session under another stage name
+
+**New.** File → Save As Stage… saves the open stage, with the edits not yet saved, under another stage name and
+goes on in it; the open stage stays as it is on disk. The dialog asks for the stage name only, lists the files
+it will write, and says when a stage of that name exists.
+
+- **Every file of the stage goes along:** `.clu`, `.clc`, `.clp`, `.cli`, `.cur`, `.pct`, `.eap`, `.spkc`, `.spkr`,
+  `.fetr`, `.spkx`, and the rows of a stage that has rows of its own (its `.res`/`.spk`/`.fet`, or its added-rows
+  index and deltas). Save As left the `.spkc` and the residual files behind and refused a stage with rows of its
+  own, which every `fc_cluster_grown…` stage of fiber-kit 0.200 is.
+- **How:** the stage's files are copied to the new name as they are on disk; the session is saved to the open
+  stage, with the work after a save; the document is closed; the two sets of files exchange their stage names;
+  the new stage is opened with the displays as they were. The save itself is the one File → Save does, so a stage
+  with added rows is written where its rows live. A copy or a save that fails removes the copies and leaves the
+  session as it was.
+- **What it cannot keep from the old stage:** the group's own `.res`, `.spk` and `.fet` belong to no stage. A
+  realignment or nudge not yet saved moves rows of those files, and every stage that reads them sees it. The
+  dialog says so when there is one (`KlustersDoc::rowsMovedSinceSave`).
+- **Refused** while another method's feature space is shown and while added spikes are not saved (a working
+  stage); a name with a dot, of digits only, or the open stage's own.
+- **The former Save As is File → Save As File…** (same command id, `file.saveAs`): a file dialog, for another
+  base name, group or method.
+
+Self-test step `{"saveasstage": "<stage>"}` (or `{"stage": …, "replace": true}`); `test_save_as_stage.py` (new): on
+a stage with added rows, after an edit of the ids and a nudge of the added rows, every file of the old stage and
+the group's shared files are byte for byte as they were, the new stage has a file for each and holds the edits,
+nothing is left beside them; the same for a stage on the group's rows and for a clustering without a stage name.
+Negative controls: the same edits with File → Save change the old stage; three names are refused and write
+nothing. Not covered by a test: the dialog itself, a stage with full copies of `.res`/`.spk`/`.fet` (the same
+code as the added-rows form), and a close that has to wait for a running job.
 
 ## 2027-01-01 — Klusters: the recent files list is not read past its end
 

@@ -1682,6 +1682,20 @@ bool KlustersDoc::differsFromDisk(){
     return false;
 }
 
+bool KlustersDoc::rowsMovedSinceSave() const {
+    if (!clusteringData || docUrl.isEmpty()) return false;
+    if (!pendingRealign.empty()) return true;
+    if (pendingCluPath.isEmpty()) return false;
+    const QList<QPair<QString, QString>> pairs = {
+        {pendingSpkPath, origSpkPath}, {pendingResPath, origResPath}, {pendingFetPath, origFetPath}};
+    for (const auto& pr : pairs) {
+        if (pr.first.isEmpty()) continue;
+        filecommit::SyncStamp stamp = syncStamps.value(pr.first);
+        if (!filecommit::atParity(localPath(pr.first), localPath(pr.second), stamp)) return true;
+    }
+    return false;
+}
+
 
 bool KlustersDoc::canCloseView(){
     bool returnValue = false;

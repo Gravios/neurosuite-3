@@ -80,7 +80,10 @@ The merged file Klusters builds while the stage is open is
   file, as a save of any stage that shares it would be. Every stage that shares
   the group's files then sees it. A save that moves no row (a cluster edit)
   rewrites neither.
-- **Refused in such a stage:** Save As (the new name would have no added rows),
+- **Another name for such a stage:** File > Save As Stage copies the index and the deltas to
+  the new stage name with the stage's other files, saves, and lets the two stages exchange
+  names, so the new stage has the rows and the old one is as it was.
+- **Refused in such a stage:** Save As File (the new name would have no added rows),
   Sort Spikes by Time (a reorder would move the group's rows under every other
   stage; the added rows are put in time order when they are added), and building
   a super-sampled space.

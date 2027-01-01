@@ -422,7 +422,15 @@ void KlustersApp::createMenus()
 
     mSaveAction = addCommand(fileMenu, "file.save");
 
+    mSaveAsStageAction = addCommand(fileMenu, "file.saveAsStage");
+
     mSaveAsAction = addCommand(fileMenu, "file.saveAs");
+    // Save As Stage is there whenever Save As File is (the state tables name the one action).
+    connect(mSaveAsAction, &QAction::changed, this, [this]() {
+        if (mSaveAsStageAction && mSaveAsStageAction->isEnabled() != mSaveAsAction->isEnabled())
+            mSaveAsStageAction->setEnabled(mSaveAsAction->isEnabled());
+    });
+    mSaveAsStageAction->setEnabled(mSaveAsAction->isEnabled());
 
     mRenumberAndSave = addCommand(fileMenu, "file.renumberAndSave");
 
@@ -3742,6 +3750,12 @@ void KlustersApp::customEvent (QEvent* event){
             else
                 QTimer::singleShot(0, this, [this]() { promoteSavedClustering(); });
         }
+        // Save As Stage saved the open stage first; the names are exchanged once the work after
+        // the save has ended (finishSaveAsStage waits for it).
+        if(mSaveAsStage.active && !mSaveAsStage.swapAtClose){
+            const bool saved = saveEvent->isSaveOk();
+            QTimer::singleShot(0, this, [this, saved]() { finishSaveAsStage(saved); });
+        }
     }
     //Event sent by klusterDoc to advice that there is some threads still running.
     if(event->type() == QEvent::User + 400){
@@ -3771,7 +3785,8 @@ void KlustersApp::customEvent (QEvent* event){
                     const QString url = mReopenUrlAfterClose, why = mReopenReasonAfterClose;
                     const GuiState state = mReopenStateAfterClose;
                     mReopenUrlAfterClose.clear(); mReopenReasonAfterClose.clear(); mReopenStateAfterClose = GuiState();
-                    openDocumentFile(url);
+                    // Save As Stage whose close waited: the names are exchanged now, and the new stage opened.
+                    openDocumentFile(mSaveAsStage.swapAtClose ? exchangeSaveAsStage() : url);
                     restoreGuiStateLater(state);
                     statusBar()->showMessage(tr("Reloaded \"%1\" after %2.").arg(QFileInfo(url).fileName(), why), 5000);
                 }

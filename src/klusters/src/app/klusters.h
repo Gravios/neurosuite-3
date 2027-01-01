@@ -259,6 +259,8 @@ private Q_SLOTS:
     void slotFileRenumberAndSave();
     /** Save the document with a new filename.*/
     void slotFileSaveAs();
+    /** File > Save As Stage: asks for the stage name (startSaveAsStage). */
+    void slotFileSaveAsStage();
     /** Asks for saving if the file is modified, then closes the actual file and window*/
     void slotFileClose();
     /** Prints the views in the current display, for multiple-view displays, each view is printed on a separate page. */
@@ -688,6 +690,28 @@ public:
      *  session's own files (klusters_workingstage.cpp says how).  False when the commit failed:
      *  the files are as they were and the working stage is kept (said, and in @p log). */
     bool foldWorkingStage(const KlustersDoc::WorkingStage& w, QStringList& done, QString* log);
+    /** File > Save As Stage (klusters_workingstage.cpp says how): the open stage, with the edits not
+     *  yet saved, under stage name @p stage; the open stage stays as it is on disk.  @p replace: a
+     *  stage of that name is removed first.  False, with @p why, when it did not start. */
+    bool startSaveAsStage(const QString& stage, bool replace, QString* why = nullptr);
+    /** After the save Save As Stage started: the document is closed, the saved files and the copy
+     *  of the stage as it was exchange names, and the new stage is opened. */
+    void finishSaveAsStage(bool saved);
+    /** The exchange of names, once the document is closed; the .clu to open. */
+    QString exchangeSaveAsStage();
+    /** The files Save As Stage would write for @p stage (those of the open stage, renamed). */
+    QStringList saveAsStageFiles(const QString& stage) const;
+    /** What Save As Stage cannot keep from the open stage ("" when nothing): an unsaved move of
+     *  rows of the group's shared files. */
+    QString saveAsStageNote() const;
+    struct SaveAsStage {
+        bool active = false;
+        QString from, to;          ///< the open stage, the new one
+        QString oldClu, newClu;
+        QStringList copies;        ///< the open stage's files as they were, under the new name
+        bool swapAtClose = false;  ///< the save is done: the close exchanges the names
+    };
+    SaveAsStage mSaveAsStage;
     /** The working stage's .clu when its install failed at the close: the rows are there, and a
      *  reopen that was to open the target opens it instead (reopenKeepingState). */
     QString workingStageKeptAt;
@@ -1845,6 +1869,7 @@ private:
     QAction *mSelectAllExceptAction;
     QAction *mSaveAction;
     QAction *mSaveAsAction;
+    QAction *mSaveAsStageAction = nullptr;
     QAction *mCloseAction;
     QAction *mImportFile;
     QAction *mIncreaseAmplitude;

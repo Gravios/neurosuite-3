@@ -40,7 +40,8 @@ QList<CommandSpec> KlustersApp::commandTable()
             .shortcut(Qt::CTRL | Qt::Key_I).editing();
     t << CommandSpec("file.save", "File", tr("Save…"), ON(triggered, slotFileSave))
             .shortcut(QKeySequence::Save).editing();
-    t << CommandSpec("file.saveAs", "File", tr("&Save As…"), ON(triggered, slotFileSaveAs)).editing();
+    t << CommandSpec("file.saveAsStage", "File", tr("Save As S&tage…"), ON(triggered, slotFileSaveAsStage)).editing();
+    t << CommandSpec("file.saveAs", "File", tr("Save As &File…"), ON(triggered, slotFileSaveAs)).editing();
     t << CommandSpec("file.renumberAndSave", "File", tr("Re&number and Save"), ON(triggered, slotFileRenumberAndSave))
             .shortcut(Qt::CTRL | Qt::SHIFT | Qt::Key_S).editing();
     t << CommandSpec("file.print", "File", tr("Print"), ON(triggered, slotFilePrint))

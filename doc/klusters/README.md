@@ -99,6 +99,41 @@ so all edits go back to the same files.
 | `session.pct.<method>.N[.<stage>]` | The tree of local PCA spaces of the curation: a per-channel basis for each cluster after each step that changed its members, saved with the clustering (with the curation log on) — [format](../ndmanager-plugins/formats/pct.md) |
 | `.session.clu.<method>.N.autosave`, `.session.clc.<method>.N.autosave` | Crash-recovery copies of the unit (and atom) ids, written while there are unsaved changes; removed by a save or a normal close |
 
+### Save As Stage — the session under another stage name
+
+**File → Save As Stage…** saves the open stage, with the edits not yet saved, under another stage name
+and goes on in it. The open stage stays as it is on disk. The dialog asks for the name only (letters,
+digits, `_`, `-`, `+`; the base name, the method and the group stay), lists the files it will write and
+says when a stage of that name exists (its files are then replaced, after a second question).
+
+Every file of the stage goes along, that is every `session.<type>[.<method>].N.<stage>`: the `.clu`,
+`.clc` and `.clp`, the cluster information (`.cli`), the curation log (`.cur`) and the tree of PCA spaces
+(`.pct`), the collision table (`.eap`) and what is made from it (`.spkc`, `.spkr`, `.fetr`, `.spkx`), and
+the rows of a stage that has rows of its own: its `.res`, `.spk` and `.fet`, or its added-rows index and
+deltas ([format](../ndmanager-plugins/formats/addedrows.md)). So a stage with added rows, which Save As
+File refuses, can be saved under a new name.
+
+How it is done: the stage's files are copied to the new name as they are on disk, the session is saved
+to the open stage (with the work after a save), the document is closed, the two sets of files exchange
+their stage names, and the new stage is opened with the displays as they were. A copy or a save that
+fails removes the copies and leaves the session as it was. The copy of a stage's own `.spk` takes as
+long as the file is large; the added-rows form copies only the deltas.
+
+Two things it does not do:
+
+- The group's own `.res`, `.spk` and `.fet` belong to no stage. A realignment or nudge that is not yet
+  saved moves rows of those files, the save writes them, and every stage that reads them sees it, the
+  old one included. The dialog says so when that is the case.
+- Files that are not named by the stage's tail are not copied: the morphology tables and the reports
+  fiber-kit writes beside a sort (`*.tsv`).
+
+It is refused while another method's feature space is shown (switch back first) and while spikes that
+Add Residual Spikes or Template Pursuit added are not saved (Save first). A clustering without a stage
+name is saved as a stage too; its rows are the group's, so only the ids, the cluster information and the
+collision table are written.
+
+**File → Save As File…** is the former Save As: a file dialog for another base name, group or method.
+
 ### File variant resolution
 
 Klusters resolves files through the shared
@@ -1687,7 +1722,7 @@ from the files on disk.
   residual spikes stay in the working stage (a message says so) and that is what opens. **Closing without saving**
   (answering No) removes the working stage. A second add before saving replaces the working
   stage (`_rw2`). An untagged session's stage is `rs` (`rs2`, ... when taken), so the session's
-  own files never change. In a working stage, Save As, Sort Spikes by Time, decollide,
+  own files never change. In a working stage, Save As File, Save As Stage, Sort Spikes by Time, decollide,
   plugins and Promote to Hierarchical Session are refused: save first. Old rows keep their
   order and content; a new row sits beside the row it was found in, on the side its time
   says, so a time-sorted session stays sorted. Its `.eap` row names no class. The `.spkc` and
@@ -1703,7 +1738,8 @@ from the files on disk.
   rewrites neither. A stage made from such a stage, or from one with no rows of its own, keeps
   only its added rows too. So does one made from an older full-copy stage whose group rows are
   the group's. Otherwise the new stage is a full copy, and the summary says why. In such a
-  stage **Save As**, **Sort Spikes by Time** and building a super-sampled space are refused.
+  stage **Save As File**, **Sort Spikes by Time** and building a super-sampled space are refused
+  (**Save As Stage** is how such a stage gets another name).
   An older full-copy stage opens as before;
   [`process_compactstage`](../ndmanager-plugins/commands/process_compactstage.md) converts it.
 - **Extended records (`.spkx`).** A new row is a window *less* another unit's spike, so the

@@ -17,6 +17,7 @@
 
 #include "klusters.h"
 #include "klustersdoc.h"
+#include "savethread.h"
 
 #include <neurosuite/core/custody.hpp>
 
@@ -34,6 +35,16 @@
 #include <neurosuite/core/addedrows.hpp>
 
 #include <QDateTime>
+#include <QDialog>
+#include <QDialogButtonBox>
+#include <QLabel>
+#include <QLineEdit>
+#include <QProgressDialog>
+#include <QPushButton>
+#include <QTimer>
+#include <QVBoxLayout>
+#include <chrono>
+#include <future>
 #include <QStorageInfo>
 
 #include <algorithm>
@@ -589,4 +600,312 @@ QString KlustersApp::backupGroupFiles(QString& error)
     }
     qInfo().noquote() << "[template pursuit] backup of" << files.size() << "file(s)," << (bytes >> 20) << "MB, in" << dir;
     return dir;
+}
+
+
+// ── File > Save As Stage ─────────────────────────────────────────────────────
+//
+// The open stage, with the edits not yet saved, under another stage name; the open stage stays
+// as it is on disk.  Done with the paths that are already proven, in this order:
+//
+//   1. every file of the stage (`<base>.<type>[.<method>].<group>.<stage>`: .clu .clc .clp .cli
+//      .eap .spkc .spkr .fetr .spkx, a stage's own .res .spk .fet or its added-rows index and
+//      deltas, ...) is copied to the new stage's name: what is on disk now;
+//   2. File > Save, to the open stage (it knows where each row of a stage with rows of its own
+//      is written), and the work after it (.spkc, .spkr);
+//   3. the document is closed and the two sets of files exchange their stage names: the saved
+//      one becomes the new stage, the copy of step 1 the old one;
+//   4. the new stage is opened, with the displays as they were.
+//
+// A copy or a save that fails removes the copies and leaves the session as it was.  The group's
+// shared .res/.spk/.fet are no stage's files: a realignment or nudge of their rows is written to
+// them by the save, for every stage (saveAsStageNote says so beforehand).
+
+namespace {
+
+/** A name a stage may take: letters, digits, `_`, `-`, `+`; not all digits (a group's number);
+ *  not one a program makes beside a file.  "" or why not. */
+QString stageNameFault(const QString& stage)
+{
+    static const QRegularExpression ok(QStringLiteral("^[A-Za-z0-9][A-Za-z0-9_+-]*$"));
+    if (stage.isEmpty()) return QObject::tr("Give the stage a name.");
+    if (!ok.match(stage).hasMatch())
+        return QObject::tr("A stage name holds letters, digits, _, - and + only (no dot, no space).");
+    if (std::all_of(stage.begin(), stage.end(), [](QChar ch) { return ch.isDigit(); }))
+        return QObject::tr("A stage name of digits only would read as a group number.");
+    if (transientStage(stage)) return QObject::tr("\"%1\" is a name Klusters gives its own working files.").arg(stage);
+    return QString();
+}
+
+/** Every file of stage @p from of the group, and what was made beside it (`.merged`, `.pending`, ...),
+ *  renamed to stage @p to.  False, with @p failed the file, when one could not be: those renamed
+ *  before it are put back. */
+bool renameStage(const CluName& c, const QString& from, const QString& to, QString* failed)
+{
+    const QString token = QLatin1Char('.') + QString::number(c.group) + QLatin1Char('.');
+    const QRegularExpression re(QLatin1Char('^') + QRegularExpression::escape(c.base) + QStringLiteral("\\..*")
+                                + QRegularExpression::escape(token + from) + QStringLiteral("(\\..*)?$"));
+    QList<QPair<QString, QString>> done;
+    for (const QString& f : QDir(c.dir).entryList(QDir::Files)) {
+        if (!re.match(f).hasMatch()) continue;
+        const qsizetype at = f.lastIndexOf(token + from);
+        const QString dest = f.left(at) + token + to + f.mid(at + token.size() + from.size());
+        if (QFileInfo::exists(c.dir + dest) || !moveOver(c.dir + f, c.dir + dest)) {
+            if (failed) *failed = f;
+            for (const auto& pr : done) moveOver(pr.second, pr.first);
+            return false;
+        }
+        done.append({c.dir + f, c.dir + dest});
+    }
+    return true;
+}
+
+} // namespace
+
+QStringList KlustersApp::saveAsStageFiles(const QString& stage) const
+{
+    QStringList out;
+    const CluName c = cluName(doc ? doc->url() : QString());
+    if (!c.ok || c.stage.isEmpty()) return out;
+    const QString tail = QLatin1Char('.') + c.stage;
+    for (const QString& f : filesOfStage(c, c.stage))
+        out << f.left(f.size() - tail.size()) + QLatin1Char('.') + stage;
+    return out;
+}
+
+QString KlustersApp::saveAsStageNote() const
+{
+    if (!doc || !doc->rowsMovedSinceSave()) return QString();
+    const CluName c = cluName(doc->url());
+    if (!c.ok || c.stage.isEmpty()) return QString();
+    // A stage with full copies of its own .res/.spk/.fet shares no row with the group's files.
+    if (doc->stageHasOwnRows() && !doc->keepsAddedRowsOnly()) return QString();
+    return tr("A realignment or nudge not yet saved moves rows of the group's own .res, .spk and .fet.  "
+              "Those files belong to no stage: the save writes them, and stage \"%1\" reads them too.").arg(c.stage);
+}
+
+bool KlustersApp::startSaveAsStage(const QString& stage, bool replace, QString* why)
+{
+    auto no = [&](const QString& text) { if (why) *why = text; return false; };
+    if (!doc || doc->url().isEmpty()) return no(tr("No clustering is open."));
+    if (mSaveAsStage.active || saveThread->isRunning() || mSaveLocked) return no(tr("A save is already in progress."));
+    if (doc->isBorrowedSpace()) return no(tr("Switch back to the clustering's own feature space first."));
+    if (doc->inWorkingStage()) return no(tr("Save the spikes that were added first (File > Save)."));
+    const CluName c = cluName(doc->url());
+    if (!c.ok) return no(tr("The open file is not named <base>.clu.<method>.<group>[.<stage>]."));
+    const QString fault = stageNameFault(stage);
+    if (!fault.isEmpty()) return no(fault);
+    if (stage == c.stage) return no(tr("That is the open stage: use File > Save."));
+    const QString newClu = cluOfStage(c, stage);
+    const bool exists = !filesOfStage(c, stage).isEmpty();
+    if (exists && !replace) return no(tr("Stage \"%1\" exists already.").arg(stage));
+
+    // An untagged clustering has no files of a stage to copy: its rows are the group's, and the
+    // ids, the notes and the collision table are written under the new name by Save As.
+    if (c.stage.isEmpty()) {
+        if (exists) removeStage(c, stage);
+        slotStatusMsg(tr("Saving as stage \"%1\"…").arg(stage));
+        if (!startSave(newClu, true)) return no(doc->lastSaveError().isEmpty() ? tr("The save could not start.") : doc->lastSaveError());
+        return true;
+    }
+
+    const QStringList from = filesOfStage(c, c.stage);
+    qint64 bytes = 0;
+    for (const QString& f : from) bytes += QFileInfo(f).size();
+    const QStorageInfo disk(c.dir);
+    if (disk.isValid() && disk.bytesAvailable() >= 0 && disk.bytesAvailable() < bytes + (qint64(64) << 20))
+        return no(tr("Not enough room beside the session for a copy of the stage (%1 MB needed, %2 MB free).")
+                      .arg(bytes >> 20).arg(disk.bytesAvailable() >> 20));
+    if (exists) removeStage(c, stage);
+
+    // 1. what is on disk, under the new name (off the GUI thread: a stage's own .spk is large)
+    const QString tail = QLatin1Char('.') + c.stage;
+    QStringList to;
+    for (const QString& f : from) to << f.left(f.size() - tail.size()) + QLatin1Char('.') + stage;
+    slotStatusMsg(tr("Copying stage \"%1\" (%2 MB)…").arg(c.stage).arg(bytes >> 20));
+    QApplication::setOverrideCursor(QCursor(Qt::WaitCursor));
+    auto copying = std::async(std::launch::async, [from, to]() -> QString {
+        for (qsizetype i = 0; i < from.size(); ++i) {
+            std::error_code ec;
+            std::filesystem::copy_file(QFile::encodeName(from[i]).toStdString(), QFile::encodeName(to[i]).toStdString(),
+                                       std::filesystem::copy_options::none, ec);
+            std::string fe;
+            if (ec || !filecommit::flushFile(QFile::encodeName(to[i]).toStdString(), &fe))
+                return QObject::tr("%1: %2").arg(QFileInfo(to[i]).fileName(), QString::fromStdString(ec ? ec.message() : fe));
+        }
+        return QString();
+    });
+    {
+        QProgressDialog wait(tr("Copying stage \"%1\" to \"%2\"…").arg(c.stage, stage), QString(), 0, 0, this);
+        wait.setWindowTitle(tr("Save As Stage"));
+        wait.setCancelButton(nullptr);
+        wait.setWindowModality(Qt::ApplicationModal);
+        wait.setMinimumDuration(700);
+        while (copying.wait_for(std::chrono::milliseconds(30)) != std::future_status::ready)
+            QApplication::processEvents(QEventLoop::ExcludeUserInputEvents);
+    }
+    QApplication::restoreOverrideCursor();
+    const QString failure = copying.get();
+    if (!failure.isEmpty()) {
+        for (const QString& f : to) QFile::remove(f);
+        slotStatusMsg(tr("Ready."));
+        return no(tr("The stage could not be copied (%1).  Nothing was changed.").arg(failure));
+    }
+
+    // 2. the save, to the open stage; customEvent goes on from there (finishSaveAsStage)
+    mSaveAsStage = SaveAsStage{true, c.stage, stage, doc->url(), newClu, to};
+    slotStatusMsg(tr("Saving as stage \"%1\"…").arg(stage));
+    if (!startSave(doc->url(), false)) {
+        for (const QString& f : to) QFile::remove(f);
+        mSaveAsStage = SaveAsStage();
+        return no(tr("The save could not start; nothing was changed."));
+    }
+    return true;
+}
+
+void KlustersApp::finishSaveAsStage(bool saved)
+{
+    if (!mSaveAsStage.active) return;
+    // The work after the save (.spkc, .spkr, templates) writes the stage's files too: after it.
+    if (saved && (mSaveLocked || saveTail > 0 || saveThread->isRunning())) {
+        QTimer::singleShot(50, this, [this]() { finishSaveAsStage(true); });
+        return;
+    }
+    if (!saved || !doc || doc->url() != mSaveAsStage.oldClu || doc->isModified()) {
+        const SaveAsStage s = mSaveAsStage;
+        mSaveAsStage = SaveAsStage();
+        for (const QString& f : s.copies) QFile::remove(f);
+        const QString text = saved
+            ? tr("The clustering was edited while it was being saved, so it was saved in stage \"%1\" and not as "
+                 "\"%2\".  Repeat Save As Stage.").arg(s.from, s.to)
+            : tr("Not saved as stage \"%1\": the save failed.  Stage \"%2\" is as it was.").arg(s.to, s.from);
+        qWarning().noquote() << "[save as stage]" << text;
+        if (saved) QMessageBox::information(this, tr("Save As Stage"), text);
+        else statusBar()->showMessage(text, 8000);
+        return;
+    }
+    // 3. and 4.: close, exchange the names, open the new stage
+    const GuiState state = captureGuiState();
+    mSaveAsStage.swapAtClose = true;
+    slotFileClose();
+    if (mainDock) {
+        // The close waits for a job (CloseDocumentEvent): customEvent exchanges and opens then.
+        mReopenUrlAfterClose = mSaveAsStage.oldClu;
+        mReopenReasonAfterClose = tr("Save As Stage");
+        mReopenStateAfterClose = state;
+        return;
+    }
+    const QString open = exchangeSaveAsStage();
+    openDocumentFile(open);
+    if (mainDock && doc && !doc->url().isEmpty()) restoreGuiStateLater(state);
+}
+
+QString KlustersApp::exchangeSaveAsStage()
+{
+    const SaveAsStage s = mSaveAsStage;
+    mSaveAsStage = SaveAsStage();
+    if (!s.active || !s.swapAtClose) return s.oldClu;
+    const CluName c = cluName(s.oldClu);
+    // a name no stage has, for the saved files while the copy takes the old name
+    QString park = s.to + QStringLiteral("-saving");
+    for (int i = 2; !filesOfStage(c, park).isEmpty(); ++i) park = s.to + QStringLiteral("-saving") + QString::number(i);
+    QString failed;
+    QString text;
+    if (!renameStage(c, s.from, park, &failed)) {
+        for (const QString& f : s.copies) QFile::remove(f);
+        text = tr("Not saved as stage \"%1\": %2 could not be renamed.  The edits are saved in stage \"%3\".")
+                   .arg(s.to, failed, s.from);
+    } else if (!renameStage(c, s.to, s.from, &failed)) {
+        renameStage(c, park, s.from, nullptr);
+        for (const QString& f : s.copies) QFile::remove(f);
+        text = tr("Not saved as stage \"%1\": %2 could not be renamed.  The edits are saved in stage \"%3\".")
+                   .arg(s.to, failed, s.from);
+    } else if (!renameStage(c, park, s.to, &failed)) {
+        text = tr("Stage \"%1\" is as it was before the save, but the saved files could not take the name \"%2\" "
+                  "(%3): they are in stage \"%4\".").arg(s.from, s.to, failed, park);
+        qWarning().noquote() << "[save as stage]" << text;
+        QMessageBox::warning(this, tr("Save As Stage"), text);
+        return cluOfStage(c, park);
+    }
+    if (!text.isEmpty()) {
+        qWarning().noquote() << "[save as stage]" << text;
+        QMessageBox::warning(this, tr("Save As Stage"), text);
+        return s.oldClu;
+    }
+    qInfo().noquote() << "[save as stage]" << tr("saved as stage \"%1\" (%2 file(s) of stage \"%3\" kept as they were)")
+                                                   .arg(s.to).arg(s.copies.size()).arg(s.from);
+    statusBar()->showMessage(tr("Saved as stage \"%1\".  Stage \"%2\" is as it was.").arg(s.to, s.from), 8000);
+    return s.newClu;
+}
+
+void KlustersApp::slotFileSaveAsStage()
+{
+    if (!doc || doc->url().isEmpty()) return;
+    if (refuseInBorrowedSpace(tr("Save As Stage"))) return;
+    if (refuseInWorkingStage(tr("Save As Stage"))) return;
+    const CluName c = cluName(doc->url());
+    if (!c.ok) {
+        QMessageBox::information(this, tr("Save As Stage"),
+            tr("The open file is not named <base>.clu.<method>.<group>[.<stage>], so it has no stage to name.  "
+               "Use File > Save As File."));
+        return;
+    }
+    QDialog dialog(this);
+    dialog.setWindowTitle(tr("Save As Stage"));
+    auto* layout = new QVBoxLayout(&dialog);
+    layout->addWidget(new QLabel(c.stage.isEmpty() ? tr("The open clustering has no stage name.")
+                                                   : tr("Open stage: <b>%1</b>").arg(c.stage.toHtmlEscaped()), &dialog));
+    layout->addWidget(new QLabel(tr("New stage name:"), &dialog));
+    auto* edit = new QLineEdit(c.stage.isEmpty() ? QStringLiteral("curated") : c.stage + QStringLiteral("_cur"), &dialog);
+    layout->addWidget(edit);
+    auto* files = new QLabel(&dialog);
+    files->setWordWrap(true);
+    files->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    layout->addWidget(files);
+    const QString note = saveAsStageNote();
+    if (!note.isEmpty()) {
+        auto* warn = new QLabel(note, &dialog);
+        warn->setWordWrap(true);
+        layout->addWidget(warn);
+    }
+    auto* buttons = new QDialogButtonBox(QDialogButtonBox::Save | QDialogButtonBox::Cancel, &dialog);
+    layout->addWidget(buttons);
+    connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+    connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+    auto show = [&]() {
+        const QString stage = edit->text().trimmed();
+        QString fault = stageNameFault(stage);
+        if (fault.isEmpty() && stage == c.stage) fault = tr("That is the open stage: use File > Save.");
+        buttons->button(QDialogButtonBox::Save)->setEnabled(fault.isEmpty());
+        if (!fault.isEmpty()) { files->setText(fault); return; }
+        QStringList names;
+        qint64 bytes = 0;
+        if (c.stage.isEmpty()) names << QFileInfo(cluOfStage(c, stage)).fileName() << tr("its .clc, .clp, unit notes and collision table");
+        else {
+            const QStringList from = filesOfStage(c, c.stage);
+            for (const QString& f : from) bytes += QFileInfo(f).size();
+            for (const QString& f : saveAsStageFiles(stage)) names << QFileInfo(f).fileName();
+        }
+        QString text = tr("Written (%1 MB copied first):<br>%2").arg(bytes >> 20).arg(names.join(QStringLiteral("<br>")).toHtmlEscaped()
+                                                                                       .replace(QStringLiteral("&lt;br&gt;"), QStringLiteral("<br>")));
+        if (!filesOfStage(c, stage).isEmpty())
+            text += tr("<br><b>Stage \"%1\" exists already: its files would be replaced.</b>").arg(stage.toHtmlEscaped());
+        files->setText(text);
+    };
+    connect(edit, &QLineEdit::textChanged, &dialog, show);
+    show();
+    edit->selectAll();
+    if (dialog.exec() != QDialog::Accepted) return;
+    const QString stage = edit->text().trimmed();
+    bool replace = false;
+    if (!filesOfStage(c, stage).isEmpty()) {
+        if (QMessageBox::question(this, tr("Save As Stage"),
+                tr("Stage \"%1\" exists already.  Replace its files?").arg(stage),
+                QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes)
+            return;
+        replace = true;
+    }
+    QString why;
+    if (!startSaveAsStage(stage, replace, &why) && !why.isEmpty())
+        QMessageBox::warning(this, tr("Save As Stage"), why);
 }
